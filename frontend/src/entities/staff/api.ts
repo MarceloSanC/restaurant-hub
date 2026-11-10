@@ -1,0 +1,104 @@
+import { apiFetch } from '@/shared/api/client'
+import {
+  PLANNED,
+  type JobFunctionWithUnits,
+  type LinkLoginRequest,
+  type SetJobFunctionUnitsRequest,
+} from '@/shared/api/planned'
+import type {
+  CreateEmployeeRequest,
+  CreateLoginRequest,
+  DayPeriod,
+  Employee,
+  EmployeeLoginResponse,
+  JobFunctionResponse,
+  UnavailabilityPayload,
+  WorkloadProfile,
+} from '@/shared/api/schema'
+
+const enc = encodeURIComponent
+const emp = (unitId: string, employeeId: string) => `/units/${enc(unitId)}/employees/${enc(employeeId)}`
+
+/** Rotas de staff (A.4). Todas exigem bearer; o tenant vem do token. */
+export const staffApi = {
+  // ── catálogo de funções (tenant-wide, `manage_job_functions`) ──────────────
+  listJobFunctions: () => apiFetch<JobFunctionResponse[]>('/job-functions'),
+  createJobFunction: (name: string) =>
+    apiFetch<JobFunctionResponse>('/job-functions', { method: 'POST', body: { name } }),
+  renameJobFunction: (id: string, name: string) =>
+    apiFetch<JobFunctionResponse>(`/job-functions/${enc(id)}`, { method: 'PATCH', body: { name } }),
+  deleteJobFunction: (id: string) => apiFetch<void>(`/job-functions/${enc(id)}`, { method: 'DELETE' }),
+
+  // ── habilitação por unidade (PREVISTO — Stage 3.11) ────────────────────────
+  listJobFunctionsWithUnits: () =>
+    apiFetch<JobFunctionWithUnits[]>('/job-functions', {
+      query: { include: 'units' },
+      planned: PLANNED.jobFunctionUnits,
+    }),
+  listUnitJobFunctions: (unitId: string) =>
+    apiFetch<JobFunctionWithUnits[]>(`/units/${enc(unitId)}/job-functions`, { planned: PLANNED.jobFunctionUnits }),
+  setJobFunctionUnits: (id: string, body: SetJobFunctionUnitsRequest) =>
+    apiFetch<JobFunctionWithUnits>(`/job-functions/${enc(id)}/units`, {
+      method: 'PUT',
+      body,
+      planned: PLANNED.jobFunctionUnits,
+    }),
+
+  // ── funcionários (por unidade, `manage_staff`) ─────────────────────────────
+  listEmployees: (unitId: string, includeInactive = false) =>
+    apiFetch<Employee[]>(`/units/${enc(unitId)}/employees`, { query: { include_inactive: includeInactive } }),
+  createEmployee: (unitId: string, body: CreateEmployeeRequest) =>
+    apiFetch<Employee>(`/units/${enc(unitId)}/employees`, { method: 'POST', body }),
+  renameEmployee: (unitId: string, employeeId: string, name: string) =>
+    apiFetch<Employee>(emp(unitId, employeeId), { method: 'PATCH', body: { name } }),
+  deleteEmployee: (unitId: string, employeeId: string) =>
+    apiFetch<void>(emp(unitId, employeeId), { method: 'DELETE' }),
+  assignJobFunctions: (unitId: string, employeeId: string, jobFunctionIds: string[]) =>
+    apiFetch<Employee>(`${emp(unitId, employeeId)}/job-functions`, {
+      method: 'PUT',
+      body: { job_function_ids: jobFunctionIds },
+    }),
+  changeWorkloadProfile: (unitId: string, employeeId: string, profile: WorkloadProfile) =>
+    apiFetch<Employee>(`${emp(unitId, employeeId)}/workload-profile`, {
+      method: 'PUT',
+      body: { workload_profile: profile },
+    }),
+  declareShiftPreference: (unitId: string, employeeId: string, periods: DayPeriod[] | null) =>
+    apiFetch<Employee>(`${emp(unitId, employeeId)}/shift-preference`, {
+      method: 'PUT',
+      body: { shift_preference: periods },
+    }),
+  registerUnavailability: (unitId: string, employeeId: string, period: UnavailabilityPayload) =>
+    apiFetch<Employee>(`${emp(unitId, employeeId)}/unavailabilities`, { method: 'POST', body: period }),
+  /** Remoção por igualdade de valor — o período não tem id (A.4). */
+  removeUnavailability: (unitId: string, employeeId: string, period: UnavailabilityPayload) =>
+    apiFetch<Employee>(`${emp(unitId, employeeId)}/unavailabilities`, {
+      method: 'DELETE',
+      query: { start: period.start, end: period.end },
+    }),
+  terminate: (unitId: string, employeeId: string) =>
+    apiFetch<Employee>(`${emp(unitId, employeeId)}/termination`, { method: 'POST' }),
+  rehire: (unitId: string, employeeId: string) =>
+    apiFetch<Employee>(`${emp(unitId, employeeId)}/rehire`, { method: 'POST' }),
+  copyToUnit: (unitId: string, employeeId: string, targetUnitId: string) =>
+    apiFetch<Employee>(`${emp(unitId, employeeId)}/copies`, { method: 'POST', body: { target_unit_id: targetUnitId } }),
+  /** `setup_link` só vem no canal `link`, UMA vez — não há rota que o reemita. */
+  createLogin: (unitId: string, employeeId: string, body: CreateLoginRequest) =>
+    apiFetch<EmployeeLoginResponse>(`${emp(unitId, employeeId)}/login`, { method: 'POST', body }),
+
+  // ── vínculo de login (PREVISTO — Stage 3.10) ───────────────────────────────
+  linkLogin: (unitId: string, employeeId: string, body: LinkLoginRequest) =>
+    apiFetch<Employee>(`${emp(unitId, employeeId)}/login`, { method: 'PUT', body, planned: PLANNED.loginLink }),
+  unlinkLogin: (unitId: string, employeeId: string) =>
+    apiFetch<Employee>(`${emp(unitId, employeeId)}/login`, { method: 'DELETE', planned: PLANNED.loginLink }),
+}
+
+export const staffKeys = {
+  all: ['staff'] as const,
+  jobFunctions: () => ['staff', 'job-functions'] as const,
+  jobFunctionsWithUnits: () => ['staff', 'job-functions', 'with-units'] as const,
+  unitJobFunctions: (unitId: string) => ['staff', 'job-functions', 'unit', unitId] as const,
+  employees: (unitId: string) => ['staff', 'employees', unitId] as const,
+  employeeList: (unitId: string, includeInactive: boolean) =>
+    ['staff', 'employees', unitId, { includeInactive }] as const,
+}

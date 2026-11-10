@@ -1,0 +1,31 @@
+import type { UnitDetails } from '@/shared/api/planned'
+import { readJson, STORAGE_PREFIX, writeJson } from '@/shared/lib/storage'
+
+/**
+ * Diretório LOCAL de unidades — ponte enquanto o backend não expõe `GET /me` nem a
+ * listagem de unidades (ADR 0.0.0007). Só é usado no modo `live` quando a rota prevista
+ * responde `not_available`. É alimentado:
+ *   - automaticamente, quando o dono cria uma unidade por esta SPA (a resposta traz id e nome);
+ *   - manualmente, em Configurações → Unidades → "Adicionar unidade existente" (id + nome).
+ * O backend continua decidindo o acesso: uma unidade registrada aqui que o usuário não
+ * enxerga devolve 403 nas telas da unidade.
+ */
+const key = (tenantId: string) => `${STORAGE_PREFIX}unit-directory:${tenantId}`
+
+export function readUnitDirectory(tenantId: string): UnitDetails[] {
+  const list = readJson<UnitDetails[]>(key(tenantId), [])
+  return Array.isArray(list) ? list : []
+}
+
+export function saveToUnitDirectory(tenantId: string, unit: UnitDetails): UnitDetails[] {
+  const list = readUnitDirectory(tenantId).filter((u) => u.id !== unit.id)
+  const next = [...list, unit].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+  writeJson(key(tenantId), next)
+  return next
+}
+
+export function removeFromUnitDirectory(tenantId: string, unitId: string): UnitDetails[] {
+  const next = readUnitDirectory(tenantId).filter((u) => u.id !== unitId)
+  writeJson(key(tenantId), next)
+  return next
+}
