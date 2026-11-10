@@ -1,0 +1,58 @@
+import { API_PREFIX } from '@/shared/api/client'
+import type { Transport } from '@/shared/api/transport'
+import { configureDb, getDb, saveDb } from './db'
+import { registerHubHandlers } from './handlers/hub'
+import { registerIdentityHandlers } from './handlers/identity'
+import { registerSchedulingHandlers } from './handlers/scheduling'
+import { registerStaffHandlers } from './handlers/staff'
+import { registerTimeclockHandlers } from './handlers/timeclock'
+import { MockRouter } from './http'
+import { seedEmpty } from './seed/empty'
+import { seedPilot } from './seed/pilot'
+
+/**
+ * Servidor mock em memória (ADR 0.0.0004). Instalado pelo `app/` como transporte do
+ * `apiFetch` quando `VITE_USE_MOCK=true`; importado por `import()` dinâmico para não
+ * entrar no bundle de produção.
+ */
+export const MOCK_SCENARIOS = ['nominal', 'empty', 'slow'] as const
+export type MockScenario = (typeof MOCK_SCENARIOS)[number]
+
+export function resolveScenario(raw: string | undefined): MockScenario {
+  return MOCK_SCENARIOS.includes(raw as MockScenario) ? (raw as MockScenario) : 'nominal'
+}
+
+export function buildMockRouter(): MockRouter {
+  const router = new MockRouter()
+  registerIdentityHandlers(router)
+  registerStaffHandlers(router)
+  registerSchedulingHandlers(router)
+  registerTimeclockHandlers(router)
+  registerHubHandlers(router)
+  return router
+}
+
+export interface MockOptions {
+  scenario?: MockScenario
+  /** Persistir no localStorage (desligado nos testes). */
+  persist?: boolean
+  latencyMs?: number
+}
+
+export function createMockTransport(options: MockOptions = {}): Transport {
+  const scenario = options.scenario ?? 'nominal'
+  configureDb(scenario === 'empty' ? seedEmpty : seedPilot, { persist: options.persist ?? true })
+  const router = buildMockRouter()
+  const latency = options.latencyMs ?? (scenario === 'slow' ? 1200 : 150)
+  return async (request) => {
+    getDb()
+    if (latency > 0) await new Promise((resolve) => setTimeout(resolve, latency))
+    // O corpo atravessa o "fio" como JSON — o handler nunca segura referência do chamador.
+    const body = request.body === undefined ? undefined : (JSON.parse(JSON.stringify(request.body)) as unknown)
+    const response = await router.handle({ ...request, body }, API_PREFIX)
+    if (request.method !== 'GET') saveDb()
+    return { status: response.status, body: response.body === null ? null : (JSON.parse(JSON.stringify(response.body)) as unknown) }
+  }
+}
+
+export { DEMO_ACCOUNTS, DEMO_PASSWORD } from './seed/pilot'

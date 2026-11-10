@@ -1,0 +1,166 @@
+import type {
+  AccountStatus,
+  OperationalCalendar,
+  ScheduleSummary,
+  SchedulingSettings,
+  TimeclockSettings,
+  TimeRange,
+} from '@/shared/api/planned'
+import type { Employee, Role } from '@/shared/api/schema'
+import type { IsoDate, NaiveDateTime } from '@/shared/lib/datetime'
+import { readJson, removeKey, STORAGE_PREFIX, writeJson } from '@/shared/lib/storage'
+
+/**
+ * Banco em memória do mock. Persistido no localStorage para a demo sobreviver ao
+ * recarregar (as mudanças feitas na interface continuam lá); "Restaurar dados de
+ * demonstração" (Configurações → Sistema) recria a semente.
+ */
+export interface MockRestaurant {
+  id: string
+  name: string
+}
+
+export interface MockUnit {
+  id: string
+  restaurant_id: string
+  name: string
+  timezone: string
+}
+
+export interface MockUser {
+  id: string
+  email: string
+  role: Role
+  tenant_id: string | null
+  unit_ids: string[]
+  /** `null` = conta pendente (hash inutilizável no backend real). */
+  password: string | null
+  status: AccountStatus
+}
+
+export interface MockSession {
+  sid: string
+  user_id: string
+  refresh_token: string
+  refresh_expires_at: string
+  revoked: boolean
+}
+
+export interface MockSetupToken {
+  token: string
+  user_id: string
+  purpose: 'invitation' | 'password_reset'
+  expires_at: string
+  used: boolean
+}
+
+export interface MockJobFunction {
+  id: string
+  tenant_id: string
+  name: string
+  /** Stage 3.11 (prevista): `true` = vale em todas as unidades. */
+  all_units: boolean
+  unit_ids: string[]
+}
+
+export interface MockAssignment {
+  assignment_id: string
+  employee_id: string
+  counts_toward_workload: boolean
+  break_minutes: number | null
+  function_exception: boolean
+}
+
+export interface MockDemand {
+  demand_id: string
+  job_function_id: string
+  quantity: number
+  assignments: MockAssignment[]
+}
+
+export interface MockBand {
+  band_id: string
+  operational_day: IsoDate
+  time_range: TimeRange
+  demands: MockDemand[]
+}
+
+export interface MockScheduleChange {
+  version: number
+  author_id: string
+  at: string
+  operations: number
+  accepted_warnings: number
+}
+
+export interface MockSchedule {
+  summary: ScheduleSummary
+  /** Calendário fotografado na criação (a escala mantém o calendário em que nasceu). */
+  calendar: OperationalCalendar
+  bands: MockBand[]
+  changes: MockScheduleChange[]
+}
+
+export interface MockTimeRecord {
+  employee_id: string
+  unit_id: string
+  at: NaiveDateTime
+  kind: 'in' | 'out'
+}
+
+export interface MockEmail {
+  id: string
+  to: string
+  subject: string
+  body: string
+  link: string | null
+  sent_at: string
+}
+
+export interface MockDb {
+  version: 1
+  restaurants: MockRestaurant[]
+  units: MockUnit[]
+  users: MockUser[]
+  sessions: MockSession[]
+  setupTokens: MockSetupToken[]
+  jobFunctions: MockJobFunction[]
+  employees: Employee[]
+  schedules: MockSchedule[]
+  settings: Record<string, SchedulingSettings>
+  timeclock: Record<string, TimeclockSettings & { last_sync_at: string | null }>
+  timeRecords: MockTimeRecord[]
+  outbox: MockEmail[]
+}
+
+const KEY = `${STORAGE_PREFIX}mock-db:v1`
+
+let db: MockDb | null = null
+let seedFn: (() => MockDb) | null = null
+let persist = true
+
+export function configureDb(seed: () => MockDb, options: { persist: boolean }): void {
+  seedFn = seed
+  persist = options.persist
+  db = null
+}
+
+export function getDb(): MockDb {
+  if (db) return db
+  if (!seedFn) throw new Error('[mock] banco não configurado')
+  const stored = persist ? readJson<MockDb | null>(KEY, null) : null
+  db = stored && stored.version === 1 ? stored : seedFn()
+  return db
+}
+
+export function saveDb(): void {
+  if (persist && db) writeJson(KEY, db)
+}
+
+export function resetDb(): MockDb {
+  removeKey(KEY)
+  db = null
+  const fresh = getDb()
+  saveDb()
+  return fresh
+}
