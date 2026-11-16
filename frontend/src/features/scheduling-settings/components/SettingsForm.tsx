@@ -5,6 +5,8 @@ import { useId, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { errorMessage } from '@/shared/api/errors'
 import { PLANNED, type SchedulingSettings } from '@/shared/api/planned'
+import { env } from '@/shared/config/env'
+import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Callout, PreviewBadge } from '@/shared/ui/callout'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card'
@@ -72,7 +74,11 @@ export function SettingsForm({ settings, readOnly }: { settings: SchedulingSetti
               title={
                 <span className="flex flex-wrap items-center gap-2">
                   Notificar a equipe por e-mail a cada publicação
-                  <PreviewBadge planned={PLANNED.publishNotifications} />
+                  {env.apiMode === 'mock' ? (
+                    <PreviewBadge planned={PLANNED.publishNotifications} />
+                  ) : (
+                    <Badge variant="neutral">Stage {PLANNED.publishNotifications.stage}</Badge>
+                  )}
                 </span>
               }
               description="Ligado, cada publicação envia um e-mail para os funcionários afetados que têm login."

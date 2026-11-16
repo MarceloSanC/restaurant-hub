@@ -180,6 +180,8 @@ describe('SchedulingSettingsPage — modo live (Stage 4.8 ainda não entregue)',
     expect(restHours()).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Salvar configuração' })).not.toBeInTheDocument()
     expect(screen.queryByText(/prévia com dados de demonstração/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^prévia/i)).not.toBeInTheDocument()
+    expect(screen.getByText('Stage 4.6')).toBeInTheDocument()
   })
 })
 
