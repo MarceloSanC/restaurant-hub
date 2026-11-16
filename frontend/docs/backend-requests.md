@@ -30,6 +30,14 @@ Levantados na Stage 1.1 do frontend contra `restaurant-hub @ df6147c` (catálogo
 | 13 | **Erro de validação que diga o campo** (ou catálogo de códigos estável) | O 422 de schema é constante; a SPA duplica as regras para apontar o campo | validação espelhada no cliente | decisão do backend (o corpo é uma constante em `error_handlers.py` › `_VALIDATION_422_BODY`) |
 | 14 | **Limites de tamanho** em nomes e listas | Nome de 5 MiB é aceito; alguns extremos dão 500 (auditoria de 2026-09-28) | tetos no cliente (nome ≤ 120, horas ≤ 80) | validação no domínio |
 
+## Pedidos para a Stage 4.5 (descobertos ao construir o editor de escala)
+
+| # | Pedido | Por que | O que a SPA faz hoje |
+|---|---|---|---|
+| 15 | **Calendário fotografado na resposta da escala** (`week_start`, `day_cutoff` em `ScheduleResult`) | A escala mantém o calendário em que nasceu; o formulário de turno precisa do corte DAQUELA escala para prever o dia operacional | usa o `day_cutoff` atual do restaurante; o servidor continua decidindo o dia |
+| 16 | **Leitura da trilha de alterações** da escala (autor, instante, versão) | A trilha é gravada (ADR 4.3.0004 do backend), mas não há use case de leitura; a tela mostra "última alteração" | rota só do mock (`GET …/schedules/{id}/changes`), tipo local à feature |
+| 17 | **"Minha escala" dizer se o login está vinculado** a algum cadastro | Resposta vazia não distingue "sem turnos no período" de "login sem cadastro" | infere pelo papel: funcionário vê "não está escalado"; outros papéis veem "login não vinculado" |
+
 ## Contratos previstos que a SPA já consome (forma inferida)
 
 Cada um está tipado em `src/shared/api/planned.ts` e servido pelo mock. Quando a Stage do backend fechar a
