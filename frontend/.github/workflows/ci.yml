@@ -1,0 +1,57 @@
+name: ci
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+jobs:
+  # PRs para main só vêm de develop ou hotfix/* (mesma regra do backend).
+  guard-main-source:
+    if: github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Bloquear se origem não for develop ou hotfix/*
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          if [[ "$HEAD_REF" == "develop" || "$HEAD_REF" == hotfix/* ]]; then
+            echo "OK: PR para main vindo de '$HEAD_REF'"
+          else
+            echo "PRs para main só são aceitos de 'develop' ou 'hotfix/*'. Origem: $HEAD_REF" >&2
+            exit 1
+          fi
+
+  # Gate de qualidade — o mesmo `npm run check` local, em passos separados para o
+  # log dizer qual falhou. Fonte: docs/adr/0_0_0005-quality-gates.md.
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # `npm ci` exige lockfile em sincronia — também é o gate contra drift do lock.
+      - run: npm ci
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Lint (inclui as fronteiras de camada)
+        run: npm run lint
+
+      # Uma execução só da suíte: testes + gate de cobertura (o molde rodava duas).
+      - name: Testes com cobertura
+        run: npm run test:coverage
+
+      - name: Build
+        run: npm run build
+
+      # O contrato gerado tem de estar em dia com o snapshot versionado do OpenAPI.
+      - name: Tipos gerados em sincronia com o snapshot
+        run: |
+          npm run gen:api:snapshot
+          git diff --exit-code -- src/shared/api/generated/types.ts
