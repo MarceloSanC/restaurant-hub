@@ -677,6 +677,107 @@ describe('POST /users/invitations (A.3.10)', () => {
   })
 })
 
+/**
+ * Paridade fina com o backend real (lido em `restaurant-hub/src/restaurant_hub/features/identity`):
+ * ordem de avaliação autenticar → schema → autorizar → regra, e detalhes da rotação.
+ */
+describe('paridade com o backend — ordem de avaliação e rotação', () => {
+  const claims = (token: string) => JSON.parse(atob(token.split('.')[1] ?? '')) as { sid: string; sub: string }
+
+  it('refresh: a rotação abre uma sessão NOVA (sid novo no access)', async () => {
+    const first = await login(TEST_ACCOUNTS.manager, PASSWORD)
+    const second = await refresh(first.refresh_token)
+    expect(claims(second.access_token).sub).toBe(IDS.users.manager)
+    expect(claims(second.access_token).sid).not.toBe(claims(first.access_token).sid)
+  })
+
+  it('refresh: token já rotacionado E vencido ainda conta como REUSO (revogado é checado antes de expirado)', async () => {
+    const deviceA = await login(TEST_ACCOUNTS.manager, PASSWORD)
+    await refresh(deviceA.refresh_token)
+    travel(14 * 86_400_000 + 60_000)
+    const deviceB = await login(TEST_ACCOUNTS.manager, PASSWORD)
+    expect(await apiFailure(refresh(deviceA.refresh_token))).toMatchObject(UNAUTHORIZED)
+    expect(await apiFailure(refresh(deviceB.refresh_token))).toMatchObject(UNAUTHORIZED)
+  })
+
+  it('login: o schema é validado antes do e-mail (corpo sem senha + e-mail ruim → 422 de schema)', async () => {
+    expect(await apiFailure(pub('/auth/login', { email: 'ruim' }))).toMatchObject(SCHEMA)
+  })
+
+  it.each(['/users', '/users/invitations'])('%s: schema → papel → autorização → e-mail → conflito', async (path) => {
+    const body = (overrides: Record<string, unknown>) => ({ email: 'novo@bellavista.dev', password: 'p', role: 'employee', unit_ids: [IDS.centro], ...overrides })
+    await loginAs('employee')
+    // Quem não pode criar usuário não descobre se o e-mail é válido ou já existe: 403 vem antes.
+    expect(await apiFailure(post(path, body({ email: 'ruim' })))).toMatchObject(FORBIDDEN)
+    expect(await apiFailure(post(path, body({ email: TEST_ACCOUNTS.owner })))).toMatchObject(FORBIDDEN)
+    // …mas o schema e o papel inválido vêm antes da autorização.
+    expect(await apiFailure(post(path, { email: 'novo@bellavista.dev', unit_ids: [IDS.centro] }))).toMatchObject(SCHEMA)
+    expect(await apiFailure(post(path, body({ role: 'chef', email: 'ruim' })))).toMatchObject({ status: 422, type: 'identity_error', detail: "papel inválido: 'chef'" })
+    await loginAs('owner')
+    expect(await apiFailure(post(path, body({ email: 'ruim' })))).toMatchObject({ status: 422, type: 'identity_error', detail: "e-mail inválido: 'ruim'" })
+  })
+
+  it('POST /restaurants: schema antes da autorização; autorização antes do e-mail', async () => {
+    await loginAs('manager')
+    expect(await apiFailure(post('/restaurants', {}))).toMatchObject(SCHEMA)
+    expect(await apiFailure(post('/restaurants', { name: '', owner: { email: 'ruim' } }))).toMatchObject(FORBIDDEN)
+  })
+
+  it('POST /restaurants/{id}/owners: schema → autorização → e-mail inválido → e-mail em uso (409) → restaurante (404)', async () => {
+    await loginAs('manager')
+    expect(await apiFailure(post('/restaurants/nao-existe/owners', {}))).toMatchObject(SCHEMA)
+    expect(await apiFailure(post('/restaurants/nao-existe/owners', { email: 'ruim' }))).toMatchObject(FORBIDDEN)
+    await loginAs('admin')
+    expect(await apiFailure(post('/restaurants/nao-existe/owners', { email: 'ruim' }))).toMatchObject({ status: 422, type: 'identity_error' })
+    expect(await apiFailure(post('/restaurants/nao-existe/owners', { email: TEST_ACCOUNTS.owner }))).toMatchObject({
+      status: 409,
+      type: 'identity_error',
+      detail: `e-mail já registrado: '${TEST_ACCOUNTS.owner}'`,
+    })
+  })
+
+  it('POST /restaurants/{id}/units: schema antes da autorização; autorização antes do nome', async () => {
+    await loginAs('manager')
+    expect(await apiFailure(post(`/restaurants/${IDS.restaurant}/units`, {}))).toMatchObject(SCHEMA)
+    expect(await apiFailure(post(`/restaurants/${IDS.restaurant}/units`, { name: '' }))).toMatchObject(FORBIDDEN)
+  })
+
+  it('restaurante novo nasce com a configuração de escala DEFAULT — não herda a de outro restaurante', async () => {
+    await loginAs('owner')
+    const current = await apiFetch<{ version: number; calendar: unknown; validation: unknown }>('/scheduling-settings')
+    await apiFetch('/scheduling-settings', {
+      method: 'PUT',
+      body: { calendar: { week_start: 'sunday', day_cutoff: '03:00' }, validation: current.validation, notify_on_publish: true, expected_version: current.version },
+    })
+    await loginAs('admin')
+    await post('/restaurants', { name: 'Trattoria Nova', owner: { email: 'dona@trattoria.dev' } })
+    const [mail] = await outbox()
+    await pub('/auth/password', { token: tokenOf(mail?.link), password: 'senha-da-dona-1' })
+    writeStoredSession(toStoredSession(await login('dona@trattoria.dev', 'senha-da-dona-1')))
+    expect(await apiFetch('/scheduling-settings')).toMatchObject({
+      calendar: { week_start: 'monday', day_cutoff: '05:00' },
+      notify_on_publish: false,
+      version: 1,
+    })
+  })
+
+  it('dono criado com unit_ids mantém os vínculos na resposta (o backend grava a membership)', async () => {
+    await loginAs('owner')
+    const created = await post<UserResponse>('/users', { email: 'socio@bellavista.dev', password: 'p', role: 'owner', unit_ids: [IDS.shopping] })
+    expect(created).toMatchObject({ role: 'owner', unit_ids: [IDS.shopping] })
+  })
+
+  it('access vale até o instante de expiração EXCLUSIVE (exp ≤ agora já é 401, como no PyJWT)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-10T12:00:00.000Z'))
+    await loginAs('owner')
+    vi.setSystemTime(new Date('2026-11-10T12:14:59.999Z'))
+    await expect(apiFetch<MeResponse>('/me')).resolves.toMatchObject({ user: { id: IDS.users.owner } })
+    vi.setSystemTime(new Date('2026-11-10T12:15:00.000Z'))
+    expect(await apiFailure(apiFetch('/me'))).toMatchObject(UNAUTHORIZED)
+  })
+})
+
 describe('lacunas servidas só no mock (previstas): /me, listagens e edição de acesso', () => {
   it('GET /me por papel', async () => {
     await loginAs('employee')

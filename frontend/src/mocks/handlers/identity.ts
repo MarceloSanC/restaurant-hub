@@ -17,10 +17,15 @@ import {
   unprocessable,
   type MockRouter,
 } from '../http'
+import { DEFAULT_SCHEDULING_SETTINGS } from '../seed/defaults'
 
 /**
  * identity — rotas REAIS (A.3) com a mesma semântica do backend, mais as lacunas
  * (`GET /me`, listagens, edição de acesso) que a SPA consome no modo mock.
+ *
+ * As rotas reais seguem a ORDEM de avaliação do backend (`router.py` de identity):
+ * autenticar (401) → schema do corpo (422 constante) → papel (422) → autorizar (403) →
+ * e-mail como value object (422) → caso de uso (409/404/422 de domínio).
  */
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 const ROLES: readonly Role[] = ['platform_admin', 'owner', 'manager', 'hr', 'employee']
@@ -93,7 +98,8 @@ function newUser(email: string, role: Role, tenantId: string, unitIds: string[],
     email,
     role,
     tenant_id: tenantId,
-    unit_ids: role === 'owner' ? [] : [...new Set(unitIds)],
+    // O backend grava a membership de qualquer papel de tenant (o dono só não DEPENDE dela).
+    unit_ids: [...new Set(unitIds)],
     password,
     status: password === null ? 'pending' : 'active',
   }
@@ -115,8 +121,9 @@ export function registerIdentityHandlers(router: MockRouter): void {
   // ── auth (público) ────────────────────────────────────────────────────────
   router.post('/auth/login', (req) => {
     const body = asObject(req.body)
-    const email = normalizeEmail(str(body, 'email'))
+    const rawEmail = str(body, 'email')
     const password = str(body, 'password')
+    const email = normalizeEmail(rawEmail)
     const user = getDb().users.find((u) => u.email === email)
     if (!user || user.password === null || user.password !== password || user.status === 'disabled') throw unauthorized()
     return ok(issueTokens(user))
@@ -126,7 +133,9 @@ export function registerIdentityHandlers(router: MockRouter): void {
     const token = str(asObject(req.body), 'refresh_token')
     const db = getDb()
     const session = db.sessions.find((s) => s.refresh_token === token)
-    if (!session || new Date(session.refresh_expires_at).getTime() < Date.now()) throw unauthorized()
+    if (!session) throw unauthorized()
+    // Revogado é checado ANTES de expirado: reapresentar um refresh já usado é reuso
+    // mesmo depois de vencido.
     if (session.revoked) {
       // REUSO: derruba todas as sessões do usuário (A.2).
       db.sessions.forEach((s) => {
@@ -134,10 +143,12 @@ export function registerIdentityHandlers(router: MockRouter): void {
       })
       throw unauthorized()
     }
+    if (new Date(session.refresh_expires_at).getTime() <= Date.now()) throw unauthorized()
     const user = db.users.find((u) => u.id === session.user_id)
     if (!user) throw unauthorized()
     session.revoked = true
-    return ok(issueTokens(user, session.sid))
+    // A rotação abre uma sessão NOVA (sid novo), como o `RefreshSessionUseCase`.
+    return ok(issueTokens(user))
   })
 
   router.post('/auth/logout', (req) => {
@@ -204,30 +215,35 @@ export function registerIdentityHandlers(router: MockRouter): void {
   })
 
   router.post('/restaurants', (req) => {
-    authorize(actorOf(req), 'manage_platform')
+    const actor = actorOf(req)
     const body = asObject(req.body)
     const name = str(body, 'name')
-    const owner = asObject(body.owner)
-    const email = normalizeEmail(str(owner, 'email'))
+    const rawEmail = str(asObject(body.owner), 'email')
+    authorize(actor, 'manage_platform')
+    const email = normalizeEmail(rawEmail)
     if (name.trim() === '') throw unprocessable('identity_error', 'nome de restaurante não pode ser vazio')
     ensureEmailFree(email)
     const db = getDb()
     const restaurant: { id: string; name: string } = { id: crypto.randomUUID(), name }
     db.restaurants.push(restaurant)
-    db.settings[restaurant.id] = structuredClone(Object.values(db.settings)[0] ?? ({} as never))
+    // Restaurante novo roda com os DEFAULTS — nunca com a configuração de outro tenant.
+    db.settings[restaurant.id] = structuredClone(DEFAULT_SCHEDULING_SETTINGS)
     const user = newUser(email, 'owner', restaurant.id, [], null)
     sendSetupLink(user, 'invitation', INVITE_TTL_MS)
     return created({ id: restaurant.id, name: restaurant.name, owner: toUserResponse(user) })
   })
 
   router.post('/restaurants/:restaurantId/owners', (req) => {
-    authorize(actorOf(req), 'manage_platform')
+    const actor = actorOf(req)
+    const rawEmail = str(asObject(req.body), 'email')
+    authorize(actor, 'manage_platform')
     const { restaurantId = '' } = req.params
+    const email = normalizeEmail(rawEmail)
+    // O caso de uso confere o e-mail (409) antes de procurar o restaurante (404).
+    ensureEmailFree(email)
     if (!getDb().restaurants.some((r) => r.id === restaurantId)) {
       throw notFound('identity_error', `restaurante não encontrado: '${restaurantId}'`)
     }
-    const email = normalizeEmail(str(asObject(req.body), 'email'))
-    ensureEmailFree(email)
     const user = newUser(email, 'owner', restaurantId, [], null)
     sendSetupLink(user, 'invitation', INVITE_TTL_MS)
     return created(toUserResponse(user))
@@ -249,8 +265,8 @@ export function registerIdentityHandlers(router: MockRouter): void {
   // ── unidades ──────────────────────────────────────────────────────────────
   router.post('/restaurants/:restaurantId/units', (req) => {
     const actor = actorOf(req)
-    if (!can(actor, 'manage_tenant') || actor.tenant_id !== req.params.restaurantId) throw forbidden()
     const name = str(asObject(req.body), 'name')
+    if (!can(actor, 'manage_tenant') || actor.tenant_id !== req.params.restaurantId) throw forbidden()
     if (name.trim() === '') throw unprocessable('identity_error', 'nome de unidade não pode ser vazio')
     const unit = { id: crypto.randomUUID(), restaurant_id: actor.tenant_id, name, timezone: 'America/Sao_Paulo' }
     getDb().units.push(unit)
@@ -295,11 +311,13 @@ export function registerIdentityHandlers(router: MockRouter): void {
   router.post('/users', (req) => {
     const actor = actorOf(req)
     const body = asObject(req.body)
-    const email = normalizeEmail(str(body, 'email'))
+    const rawEmail = str(body, 'email')
     const password = str(body, 'password')
-    const role = parseRole(str(body, 'role'))
+    const rawRole = str(body, 'role')
     const unitIds = strList(body, 'unit_ids', [])
+    const role = parseRole(rawRole)
     authorizeGrant(actor, role, unitIds)
+    const email = normalizeEmail(rawEmail)
     ensureEmailFree(email)
     return created(toUserResponse(newUser(email, role, tenantOf(actor), unitIds, password)))
   })
@@ -307,10 +325,12 @@ export function registerIdentityHandlers(router: MockRouter): void {
   router.post('/users/invitations', (req) => {
     const actor = actorOf(req)
     const body = asObject(req.body)
-    const email = normalizeEmail(str(body, 'email'))
-    const role = parseRole(str(body, 'role'))
+    const rawEmail = str(body, 'email')
+    const rawRole = str(body, 'role')
     const unitIds = strList(body, 'unit_ids', [])
+    const role = parseRole(rawRole)
     authorizeGrant(actor, role, unitIds)
+    const email = normalizeEmail(rawEmail)
     ensureEmailFree(email)
     const user = newUser(email, role, tenantOf(actor), unitIds, null)
     sendSetupLink(user, 'invitation', INVITE_TTL_MS)
