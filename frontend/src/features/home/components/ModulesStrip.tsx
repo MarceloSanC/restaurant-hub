@@ -21,7 +21,7 @@ export function ModulesStrip() {
         <CardDescription>O que o restaurante usa hoje e o que vem nos próximos passos do produto.</CardDescription>
       </CardHeader>
       <CardContent>
-        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {modules.map((module) => {
             const Icon = module.icon
             return (
@@ -31,7 +31,7 @@ export function ModulesStrip() {
                   className="flex h-full items-center gap-3 rounded-md border border-border p-3 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
                 >
                   <Icon className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{module.label}</span>
+                  <span className="min-w-0 flex-1 text-sm font-medium">{module.label}</span>
                   <Badge variant={TONE[module.availability]}>{AVAILABILITY_LABELS[module.availability]}</Badge>
                 </Link>
               </li>
