@@ -1,4 +1,4 @@
-import { apiFetch } from '@/shared/api/client'
+import { apiFetch, configureAuth } from '@/shared/api/client'
 import { ApiError } from '@/shared/api/errors'
 import type { TokenResponse } from '@/shared/api/schema'
 import { getTransport, setTransport, type Transport, type TransportRequest, type TransportResponse } from '@/shared/api/transport'
@@ -47,6 +47,19 @@ export function toStoredSession(tokens: TokenResponse): StoredSessionShape {
     accessExpiresAt: tokens.access_token_expires_at,
     refreshExpiresAt: tokens.refresh_token_expires_at,
   }
+}
+
+/**
+ * Liga a porta de auth do cliente à sessão do storage SEM montar o `SessionProvider` —
+ * para testes de contrato que chamam `apiFetch` direto depois de `loginAs(...)`.
+ * Não renova: um 401 chega ao teste como 401. Desfaça com `configureAuth(null)`.
+ */
+export function connectStoredSessionAuth(): void {
+  configureAuth({
+    getAccessToken: () => readStoredSession()?.accessToken ?? null,
+    refresh: async () => false,
+    onSessionLost: () => {},
+  })
 }
 
 /** Login direto no mock, sem tocar no storage — devolve o par de tokens. */
