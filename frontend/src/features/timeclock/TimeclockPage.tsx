@@ -15,6 +15,7 @@ import { Grid, Page, PageHeader, Stat } from '@/shared/ui/page'
 import { Select } from '@/shared/ui/select'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
+import { hubKeys } from '@/entities/hub'
 import { useSchedulingSettings } from '@/entities/schedule'
 import { useSession } from '@/entities/session'
 import { useEmployees } from '@/entities/staff'
@@ -65,6 +66,8 @@ export function TimeclockPage() {
     mutationFn: () => timeclockApi.sync(unitId),
     onSuccess: (result) => {
       void queryClient.invalidateQueries({ queryKey: timeclockKeys.unit(unitId) })
+      // Horas cumpridas e pontualidade do hub (e do início) saem destas marcações.
+      void queryClient.invalidateQueries({ queryKey: hubKeys.all })
       toast.success(
         result.imported_records > 0
           ? `${plural(result.imported_records, 'marcação importada', 'marcações importadas')} do Control iD.`

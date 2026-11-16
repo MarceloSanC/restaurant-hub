@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/shared/api/errors'
 import { env } from '@/shared/config/env'
 import { toast, Toaster } from '@/shared/ui/misc'
-import { renderPage, type TestAccount } from '@/test/render'
+import { apiFetch } from '@/shared/api/client'
+import { summarizeHub, useHubOverview } from '@/entities/hub'
+import { IDS, renderPage, type TestAccount } from '@/test/render'
 import { timeclockApi } from './api'
 import { TimeclockSettingsPage } from './TimeclockSettingsPage'
 
@@ -21,6 +23,7 @@ function renderSettings(options: { as?: TestAccount; scenario?: 'nominal' | 'emp
 }
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
   mutableEnv.apiMode = 'mock'
   // O sonner guarda os toasts num store global e os reapresenta a cada Toaster novo.
@@ -62,6 +65,33 @@ describe('TimeclockSettingsPage', () => {
     })
     await waitFor(() => expect(screen.getByRole('button', { name: 'Salvar tolerâncias' })).toBeDisabled())
     expect(screen.getByLabelText(/Tolerância de atraso/)).toHaveValue(15)
+  })
+
+  it('salvar tolerâncias reclassifica os atrasos também no hub', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 19, 14, 0, 0) })
+    function HubProbe() {
+      const { data } = useHubOverview(IDS.centro, '2026-11-16', '2026-11-22')
+      return <output aria-label="Atrasos no hub">{data ? summarizeHub(data).attendance.late : 'carregando'}</output>
+    }
+    const user = userEvent.setup()
+    await renderPage(
+      <>
+        <TimeclockSettingsPage />
+        <HubProbe />
+      </>,
+      { route: '/configuracoes/ponto', path: '/configuracoes/ponto', as: 'owner' },
+    )
+    const late = await screen.findByLabelText(/Tolerância de atraso/)
+    await apiFetch(`/units/${IDS.centro}/time-records/sync`, { method: 'POST' })
+    // Com 120 min de tolerância, o único atraso da semana passa a contar como pontual.
+    await user.clear(late)
+    await user.type(late, '120')
+    await user.click(screen.getByRole('button', { name: 'Salvar tolerâncias' }))
+    await waitFor(() => expect(screen.getByLabelText('Atrasos no hub')).toHaveTextContent('0'))
+    await user.clear(screen.getByLabelText(/Tolerância de atraso/))
+    await user.type(screen.getByLabelText(/Tolerância de atraso/), '10')
+    await user.click(screen.getByRole('button', { name: 'Salvar tolerâncias' }))
+    await waitFor(() => expect(screen.getByLabelText('Atrasos no hub')).toHaveTextContent('1'))
   })
 
   it('valida os limites no cliente antes de chamar o servidor', async () => {

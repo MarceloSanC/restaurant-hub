@@ -16,6 +16,7 @@ import { toast } from '@/shared/ui/misc'
 import { useDocumentTitle } from '@/shared/ui/page'
 import { PageSkeleton } from '@/shared/ui/skeleton'
 import { ErrorState } from '@/shared/ui/states'
+import { hubKeys } from '@/entities/hub'
 import { useSession } from '@/entities/session'
 import { timeclockApi, timeclockKeys } from './api'
 import { timeclockSettingsSchema, TOLERANCE_MAX_MINUTES, type TimeclockSettingsValues } from './schemas'
@@ -51,8 +52,9 @@ export function TimeclockSettingsPage() {
     mutationFn: timeclockApi.updateSettings,
     onSuccess: (saved) => {
       queryClient.setQueryData(timeclockKeys.settings(), saved)
-      // As tolerâncias mudam a classificação de atraso e saída antecipada do relatório.
+      // As tolerâncias mudam a classificação de atraso e saída antecipada — no relatório e no hub.
       void queryClient.invalidateQueries({ queryKey: timeclockKeys.all })
+      void queryClient.invalidateQueries({ queryKey: hubKeys.all })
       toast.success('Tolerâncias do ponto salvas.')
     },
   })

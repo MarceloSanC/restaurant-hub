@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/shared/api/errors'
 import { env } from '@/shared/config/env'
 import { toast, Toaster } from '@/shared/ui/misc'
+import { summarizeHub, useHubOverview } from '@/entities/hub'
 import { IDS, renderPage, type TestAccount } from '@/test/render'
 import { timeclockApi } from './api'
 import { TimeclockPage } from './TimeclockPage'
@@ -16,6 +17,12 @@ const mutableEnv = env as { apiMode: 'live' | 'mock' }
 function LocationProbe() {
   const location = useLocation()
   return <output aria-label="URL atual">{`${location.pathname}${location.search}`}</output>
+}
+
+/** Um consumidor do hub montado ao lado da tela: prova que sincronizar renova o painel. */
+function HubProbe() {
+  const { data } = useHubOverview(IDS.centro, '2026-11-16', '2026-11-22')
+  return <output aria-label="Pontuais no hub">{data ? summarizeHub(data).attendance.on_time : 'carregando'}</output>
 }
 
 function renderTimeclock(options: { as?: TestAccount; unitId?: string; search?: string; scenario?: 'nominal' | 'empty' } = {}) {
@@ -97,6 +104,20 @@ describe('TimeclockPage', () => {
     // Sincronizar de novo não duplica.
     await syncNow(user)
     expect(await screen.findByText('Nenhuma marcação nova no Control iD.')).toBeInTheDocument()
+  })
+
+  it('sincronizar renova os painéis do hub que dependem das marcações', async () => {
+    const user = userEvent.setup()
+    await renderPage(
+      <>
+        <TimeclockPage />
+        <HubProbe />
+      </>,
+      { route: `/u/${IDS.centro}/ponto`, path: '/u/:unitId/ponto', as: 'owner' },
+    )
+    await waitFor(() => expect(screen.getByLabelText('Pontuais no hub')).toHaveTextContent('0'))
+    await syncNow(user)
+    await waitFor(() => expect(screen.getByLabelText('Pontuais no hub')).toHaveTextContent('18'))
   })
 
   it('filtra por status e por funcionário, guardando os filtros na URL', async () => {
