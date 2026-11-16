@@ -116,6 +116,8 @@ describe('actorOf', () => {
     ['token sem payload', 'Bearer abc'],
     ['payload que não é base64', 'Bearer a.@@.c'],
     ['payload que não é JSON', `Bearer a.${btoa('texto')}.c`],
+    ['payload JSON null', `Bearer ${makeJwt(null)}`],
+    ['payload JSON lista', `Bearer ${makeJwt([1])}`],
     ['sem exp', `Bearer ${makeJwt({ sub: IDS.users.owner })}`],
     ['sub desconhecido (usuário apagado)', `Bearer ${makeJwt({ sub: 'fantasma', exp: 9_999_999_999 })}`],
     ['sem sub', `Bearer ${makeJwt({ exp: 9_999_999_999 })}`],
@@ -135,6 +137,16 @@ describe('actorOf', () => {
     vi.setSystemTime(new Date('2026-11-10T12:14:59.000Z'))
     expect(status(() => actorOf(req(header)))).toBe('ok')
     vi.setSystemTime(new Date('2026-11-10T12:15:01.000Z'))
+    expect(status(() => actorOf(req(header)))).toBe(401)
+  })
+
+  it('no instante exato da expiração já é 401 (exp ≤ agora, como o PyJWT)', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-11-10T12:00:00.000Z'))
+    const header = `Bearer ${issueTokens(user('owner')).access_token}`
+    vi.setSystemTime(new Date('2026-11-10T12:14:59.999Z'))
+    expect(status(() => actorOf(req(header)))).toBe('ok')
+    vi.setSystemTime(new Date('2026-11-10T12:15:00.000Z'))
     expect(status(() => actorOf(req(header)))).toBe(401)
   })
 

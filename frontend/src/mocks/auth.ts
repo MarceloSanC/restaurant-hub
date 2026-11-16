@@ -53,11 +53,12 @@ export function actorOf(req: MockRequest): MockUser {
   if (!payload) throw unauthorized()
   let claims: { sub?: string; sid?: string; exp?: number }
   try {
-    claims = JSON.parse(decodeURIComponent(escape(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))))) as typeof claims
+    claims = (JSON.parse(decodeURIComponent(escape(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))))) ?? {}) as typeof claims
   } catch {
     throw unauthorized()
   }
-  if (!claims.exp || claims.exp * 1000 < Date.now()) throw unauthorized()
+  // `exp <= agora` já é expirado (mesma fronteira do PyJWT no backend).
+  if (!claims.exp || claims.exp * 1000 <= Date.now()) throw unauthorized()
   const user = getDb().users.find((u) => u.id === claims.sub)
   if (!user) throw unauthorized()
   return user

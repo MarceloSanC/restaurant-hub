@@ -53,6 +53,15 @@ export const conflict = (type: Bc, detail: string, extra: Record<string, unknown
 export const unprocessable = (type: Bc, detail: string, extra: Record<string, unknown> = {}) =>
   new HttpError(422, { detail, type, ...extra })
 
+/** `%` malformado no path não derruba o roteador (viraria "erro de rede" no cliente): o segmento segue cru. */
+function safeDecode(segment: string): string {
+  try {
+    return decodeURIComponent(segment)
+  } catch {
+    return segment
+  }
+}
+
 export class MockRouter {
   private readonly routes: Route[] = []
 
@@ -91,7 +100,7 @@ export class MockRouter {
       }
       const params: Record<string, string> = {}
       route.keys.forEach((key, i) => {
-        params[key] = decodeURIComponent(match[i + 1] ?? '')
+        params[key] = safeDecode(match[i + 1] ?? '')
       })
       try {
         return await route.handler({

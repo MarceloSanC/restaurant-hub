@@ -74,6 +74,12 @@ describe('MockRouter', () => {
     expect(response.body).toEqual({ id: 'a b/cç' })
   })
 
+  it('"%" malformado no path não derruba o roteador: o segmento chega cru ao handler', async () => {
+    const router = new MockRouter().get('/job-functions/:id', (req) => ok(req.params))
+    const response = await router.handle(request('GET', '/api/v1/job-functions/100%25%E0%A4%A'), '/api/v1')
+    expect(response).toEqual({ status: 200, body: { id: '100%25%E0%A4%A' } })
+  })
+
   it('decodifica a query (horário ingênuo URL-encoded)', async () => {
     const router = new MockRouter().delete('/x', (req) => ok({ start: req.query.get('start') }))
     const response = await router.handle(request('DELETE', '/api/v1/x?start=2026-11-10T08%3A00%3A00'), '/api/v1')

@@ -4,6 +4,7 @@ import type { MeResponse } from '@/shared/api/planned'
 import type { JobFunctionResponse, TokenResponse } from '@/shared/api/schema'
 import { fetchTransport, setTransport, type Transport } from '@/shared/api/transport'
 import { configureDb, getDb, resetDb, saveDb } from './db'
+import type { MockRouter } from './http'
 import { buildMockRouter, createMockTransport, DEMO_ACCOUNTS, DEMO_PASSWORD, MOCK_SCENARIOS, resolveScenario } from './index'
 import { seedEmpty } from './seed/empty'
 import { IDS, seedPilot } from './seed/pilot'
@@ -124,6 +125,20 @@ describe('createMockTransport — o corpo atravessa o "fio" como JSON', () => {
       body: { shift_preference: undefined },
     })
     expect(response).toEqual({ status: 422, body: { detail: 'requisição inválida', type: 'validation_error' } })
+  })
+
+  it('handler que devolve corpo undefined responde null em vez de derrubar o transporte', async () => {
+    vi.resetModules()
+    vi.doMock('./handlers/hub', () => ({
+      registerHubHandlers: (router: MockRouter) => {
+        router.get('/__teste/sem-corpo', () => ({ status: 200, body: undefined }))
+      },
+    }))
+    const fresh = await import('./index')
+    const transport = fresh.createMockTransport({ persist: false, latencyMs: 0 })
+    await expect(transport({ method: 'GET', url: '/api/v1/__teste/sem-corpo', headers: {}, body: undefined })).resolves.toEqual({ status: 200, body: null })
+    vi.doUnmock('./handlers/hub')
+    vi.resetModules()
   })
 
   it('204/202 chegam com corpo null', async () => {
