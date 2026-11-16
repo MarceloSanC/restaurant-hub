@@ -28,9 +28,13 @@ export interface RequestOptions {
  */
 export interface AuthHandlers {
   getAccessToken: () => string | null
-  /** Renova a sessão. `true` = há um access token novo; `false` = sessão perdida. */
+  /**
+   * Renova a sessão. `true` = há um access token novo; `false` = sessão perdida.
+   * Falha TRANSITÓRIA (rede, 5xx) deve REJEITAR: o erro sobe para quem chamou `apiFetch`
+   * e a sessão é mantida.
+   */
   refresh: () => Promise<boolean>
-  /** Chamado quando a renovação falha: a sessão local deve ser encerrada. */
+  /** Chamado quando a renovação é RECUSADA: a sessão local deve ser encerrada. */
   onSessionLost: () => void
 }
 
