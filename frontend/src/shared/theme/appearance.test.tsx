@@ -159,6 +159,26 @@ describe('AppearanceProvider', () => {
     expect(root.style.getPropertyValue('--accent')).toBe(ACCENT_PRESETS.find((p) => p.id === 'wine')?.dark)
   })
 
+  it.each([
+    ['valores fora do vocabulário', { theme: 'neon', accent: 'laranja', density: 'gigante' }],
+    ['tipos errados', { theme: 1, accent: null, density: ['compact'] }],
+    ['uma string', 'dark'],
+    ['uma lista', ['dark']],
+    ['null', null],
+  ])('preferência salva inválida (%s) cai no default em vez de vazar para o DOM', (_, saved) => {
+    window.localStorage.setItem(KEY, JSON.stringify(saved))
+    render(<AppearanceProvider><Probe /></AppearanceProvider>)
+    expect(state()).toBe('system/brand/comfortable/light')
+    expect(root.dataset.density).toBe('comfortable')
+    expect(root).not.toHaveClass('dark')
+  })
+
+  it('campo inválido não derruba os campos válidos ao lado', () => {
+    window.localStorage.setItem(KEY, JSON.stringify({ theme: 'dark', accent: 'inexistente', density: 'compact' }))
+    render(<AppearanceProvider><Probe /></AppearanceProvider>)
+    expect(state()).toBe('dark/brand/compact/dark')
+  })
+
   it('restaurar volta ao default, grava e limpa o DOM', async () => {
     window.localStorage.setItem(KEY, JSON.stringify({ theme: 'dark', accent: 'basil', density: 'compact' }))
     render(<AppearanceProvider><Probe /></AppearanceProvider>)
