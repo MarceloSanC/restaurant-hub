@@ -1,0 +1,161 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { env } from '@/shared/config/env'
+import { setModuleEnabled } from '@/entities/modules'
+import { IDS, renderPage, type TestAccount } from '@/test/render'
+import { ModulePage } from './ModulePage'
+
+const mutableEnv = env as { apiMode: 'live' | 'mock' }
+
+const renderModule = (moduleId: string, as: TestAccount = 'owner') =>
+  renderPage(<ModulePage />, { route: `/modulos/${moduleId}`, path: '/modulos/:moduleId', as })
+
+/** Os atalhos de tela ficam no cartão "Telas deste módulo"; espera a unidade em foco carregar. */
+async function screens(): Promise<HTMLElement> {
+  const title = await screen.findByRole('heading', { level: 2, name: 'Telas deste módulo' })
+  const card = title.closest('section')
+  if (!card) throw new Error('cartão de telas ausente')
+  await waitFor(() => expect(card.querySelector('[aria-busy="true"]')).toBeNull())
+  return card
+}
+
+const linkTargets = (card: HTMLElement) =>
+  within(card)
+    .getAllByRole('link')
+    .map((link) => link.getAttribute('href'))
+
+afterEach(() => {
+  mutableEnv.apiMode = 'mock'
+  setModuleEnabled(IDS.restaurant, 'timeclock', true)
+})
+
+describe('ModulePage', () => {
+  it('Escala: explica o módulo e leva às telas da unidade em foco', async () => {
+    await renderModule('scheduling', 'manager')
+    expect(screen.getByRole('heading', { level: 1, name: 'Escala' })).toBeInTheDocument()
+    expect(screen.getByText('Step 4 do roteiro')).toBeInTheDocument()
+    expect(screen.getByText(/planilha e papel são aposentados/)).toBeInTheDocument()
+    expect(screen.getByText('Auto-preenchimento com justiça distributiva')).toBeInTheDocument()
+    expect(screen.getByText(/Stages 4\.1 → 4\.8/)).toBeInTheDocument()
+    expect(screen.getByText('Sempre ativo: a escala é o núcleo do produto.')).toBeInTheDocument()
+    expect(screen.getByText('Equipe e funções cadastradas')).toBeInTheDocument()
+    // Módulo obrigatório não oferece ocultar.
+    expect(screen.queryByRole('link', { name: /Configurações → Módulos/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('Ainda não decomposto no backend')).not.toBeInTheDocument()
+
+    const card = await screens()
+    expect(await within(card).findByText(/abrem em Centro, a unidade em foco/)).toBeInTheDocument()
+    expect(linkTargets(card)).toEqual([
+      `/u/${IDS.centro}/escalas`,
+      `/u/${IDS.centro}/calendario`,
+      '/minha-escala',
+      '/configuracoes/escala',
+    ])
+    expect(screen.getByRole('link', { name: 'Módulos' })).toHaveAttribute('href', '/modulos')
+  })
+
+  it('Ponto: depende da Escala e o dono chega às tolerâncias', async () => {
+    await renderModule('timeclock', 'owner')
+    expect(screen.getByRole('heading', { level: 1, name: 'Ponto' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Escala' })).toHaveAttribute('href', '/modulos/scheduling')
+    expect(screen.getByText(/spike da Stage 7\.1/)).toBeInTheDocument()
+    expect(screen.getByText('Ativo: aparece na navegação.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ocultar em Configurações → Módulos' })).toHaveAttribute('href', '/configuracoes/modulos')
+    const card = await screens()
+    await within(card).findByText(/abrem em Centro/)
+    expect(linkTargets(card)).toEqual([`/u/${IDS.centro}/ponto`, '/configuracoes/ponto'])
+  })
+
+  it('Ponto: o RH abre o relatório, mas não as tolerâncias', async () => {
+    await renderModule('timeclock', 'hr')
+    const card = await screens()
+    await within(card).findByText(/abrem em Centro/)
+    expect(linkTargets(card)).toEqual([`/u/${IDS.centro}/ponto`])
+    expect(screen.queryByRole('link', { name: /Configurações → Módulos/ })).not.toBeInTheDocument()
+  })
+
+  it('Ponto oculto pelo dono aparece como oculto, com o caminho para reativar', async () => {
+    setModuleEnabled(IDS.restaurant, 'timeclock', false)
+    await renderModule('timeclock', 'owner')
+    expect(screen.getByText('Oculto neste restaurante')).toBeInTheDocument()
+    expect(screen.getByText(/Oculto da navegação pelo dono/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ativar em Configurações → Módulos' })).toBeInTheDocument()
+  })
+
+  it('Hub: consome Escala e Ponto; quem não tem acesso é avisado', async () => {
+    await renderModule('hub', 'owner')
+    expect(screen.getByRole('link', { name: 'Escala' })).toHaveAttribute('href', '/modulos/scheduling')
+    expect(screen.getByRole('link', { name: 'Ponto' })).toHaveAttribute('href', '/modulos/timeclock')
+    expect(linkTargets(await screens())).toEqual(['/hub'])
+  })
+
+  it('Hub para o RH: sem tela disponível para o papel', async () => {
+    await renderModule('hub', 'hr')
+    const card = await screens()
+    expect(within(card).getByText('Seu papel não tem acesso às telas deste módulo.')).toBeInTheDocument()
+    expect(within(card).queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('funcionário na Escala só tem a própria escala', async () => {
+    await renderModule('scheduling', 'employee')
+    expect(linkTargets(await screens())).toEqual(['/minha-escala'])
+  })
+
+  it('Estoque (planejado): estado honesto de "ainda não decomposto", com o que vem e do que depende', async () => {
+    await renderModule('inventory')
+    expect(screen.getByRole('heading', { level: 1, name: 'Estoque' })).toBeInTheDocument()
+    expect(screen.getByText('Ainda não decomposto no backend')).toBeInTheDocument()
+    expect(screen.getByText(/Exige levantar as fichas técnicas e receitas/)).toBeInTheDocument()
+    expect(screen.getByText('Step 9 do roteiro')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'O que vem' })).toBeInTheDocument()
+    expect(screen.getByText('Baixa automática pelo fechamento')).toBeInTheDocument()
+    expect(screen.getByText(/Step 9 — ainda sem Stages definidas\./)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Caixa (Eyemobile)' })).toHaveAttribute('href', '/modulos/pos')
+    expect(screen.queryByRole('heading', { level: 2, name: 'Telas deste módulo' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['pos', 'Caixa (Eyemobile)', 10],
+    ['table-orders', 'Pedidos em mesa', 11],
+    ['delivery', 'Delivery', 12],
+    ['billing', 'Assinatura', 13],
+  ] as const)('%s (planejado) renderiza o escopo do Step', async (id, label, step) => {
+    await renderModule(id)
+    expect(screen.getByRole('heading', { level: 1, name: label })).toBeInTheDocument()
+    expect(screen.getByText(`Step ${step} do roteiro`)).toBeInTheDocument()
+    expect(screen.getByText('Ainda não decomposto no backend')).toBeInTheDocument()
+    if (id === 'delivery') expect(screen.getByText('Não depende de outro módulo do Restaurant Hub.')).toBeInTheDocument()
+  })
+
+  it('id desconhecido: não encontrado, com volta para a lista', async () => {
+    await renderModule('folha-de-pagamento')
+    expect(screen.getByRole('heading', { level: 1, name: 'Módulo não encontrado' })).toBeInTheDocument()
+    expect(screen.getByText('Este módulo não existe')).toBeInTheDocument()
+    expect(screen.getByText(/“folha-de-pagamento”/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver todos os módulos' })).toHaveAttribute('href', '/modulos')
+  })
+
+  it('admin da plataforma lê o roteiro sem selo de restaurante', async () => {
+    await renderModule('timeclock', 'admin')
+    expect(screen.getByRole('heading', { level: 1, name: 'Ponto' })).toBeInTheDocument()
+    expect(screen.queryByText('Ativo neste restaurante')).not.toBeInTheDocument()
+    expect(screen.queryByText('Neste restaurante')).not.toBeInTheDocument()
+  })
+
+  it('sem unidade em foco (modo live, diretório vazio): avisa e mantém os atalhos que não dependem de unidade', async () => {
+    mutableEnv.apiMode = 'live'
+    await renderModule('scheduling', 'owner')
+    const card = await screens()
+    expect(await within(card).findByText('Nenhuma unidade em foco')).toBeInTheDocument()
+    expect(within(card).getByText(/Cadastre a primeira unidade em Configurações → Unidades/)).toBeInTheDocument()
+    expect(linkTargets(card)).toEqual(['/minha-escala', '/configuracoes/escala'])
+  })
+
+  it('sem unidade em foco para quem não é dono: pedir o vínculo', async () => {
+    mutableEnv.apiMode = 'live'
+    await renderModule('timeclock', 'hr')
+    const card = await screens()
+    expect(await within(card).findByText(/Peça ao dono do restaurante para vincular você/)).toBeInTheDocument()
+    expect(within(card).queryByRole('link')).not.toBeInTheDocument()
+  })
+})

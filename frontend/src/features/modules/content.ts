@@ -1,0 +1,226 @@
+import type { ModuleId } from '@/shared/api/planned'
+import type { Permission } from '@/entities/session'
+import type { ModuleAvailability } from '@/entities/modules'
+
+/**
+ * Texto de produto de cada módulo — o que faz, o resultado de negócio, do que depende e
+ * por onde entrar. Fonte: roadmap do backend (tabela de Steps e "Steps 9–13 — backlog") e
+ * overview §3. O catálogo (`entities/modules`) traz rótulo, Step e as entregas previstas;
+ * aqui fica só o que é próprio desta tela.
+ */
+export interface ModuleDependency {
+  label: string
+  reason: string
+  /** Quando a dependência é outro módulo, a tela dele. */
+  moduleId?: ModuleId
+}
+
+export interface ModuleLink {
+  label: string
+  description: string
+  /** Rota da tela; recebe a unidade em foco quando a tela é por unidade. */
+  to: (unitId: string) => string
+  needsUnit: boolean
+  permission: Permission
+}
+
+export interface ModuleDetails {
+  /** O que o módulo faz, em linguagem do restaurante. */
+  summary: string
+  /** Resultado de negócio do Step (roadmap, "Tabela de Steps"). */
+  businessResult: string
+  /** Stages do backend que entregam o módulo; ausente = Step ainda não decomposto. */
+  stages?: string
+  /** Por que o Step ainda não foi decomposto (roadmap, "Steps 9–13"). */
+  pendingReason?: string
+  dependencies: ModuleDependency[]
+  links: ModuleLink[]
+}
+
+export const AVAILABILITY_INFO: Record<ModuleAvailability, { tone: 'positive' | 'info' | 'neutral'; description: string }> = {
+  live: {
+    tone: 'positive',
+    description: 'Backend entregue: as telas funcionam com os dados reais do restaurante.',
+  },
+  preview: {
+    tone: 'info',
+    description:
+      'O contrato previsto já é conhecido e as telas existem. No modo de demonstração elas usam dados de exemplo; com o backend real ficam como “Recurso em desenvolvimento” até a Stage correspondente ser entregue.',
+  },
+  planned: {
+    tone: 'neutral',
+    description: 'O Step ainda não foi decomposto em Stages no backend: não há contrato nem tela, só o escopo combinado.',
+  },
+}
+
+export const MODULE_DETAILS: Record<ModuleId, ModuleDetails> = {
+  scheduling: {
+    summary:
+      'A escala da semana de cada unidade: por dia, os turnos em que a casa funciona e quantas pessoas de cada função cada turno pede. Quem monta aloca a equipe, vê os avisos na hora (sobreposição, descanso, tetos de horas, carga contratada) e publica — salvar é publicar. Quem tem login consulta a própria escala no celular.',
+    businessResult:
+      'O gerente monta, valida e publica a escala e o funcionário consulta; planilha e papel são aposentados. Com o auto-preenchimento (Step 5), a escala se monta sozinha respeitando as regras e a justiça distributiva, e o gerente só ajusta.',
+    stages: 'Stages 4.1 → 4.8 (a API da escala é a 4.5) e Step 5 para o auto-preenchimento',
+    dependencies: [
+      {
+        label: 'Equipe e funções cadastradas',
+        reason: 'A demanda é declarada por função e as alocações usam os funcionários ativos da unidade (Step 3, já entregue).',
+      },
+    ],
+    links: [
+      {
+        label: 'Escalas',
+        description: 'A escala vigente e as anteriores da unidade.',
+        to: (unitId) => `/u/${unitId}/escalas`,
+        needsUnit: true,
+        permission: 'view_schedule',
+      },
+      {
+        label: 'Calendário',
+        description: 'Dia, semana e mês com quem trabalha em cada turno.',
+        to: (unitId) => `/u/${unitId}/calendario`,
+        needsUnit: true,
+        permission: 'view_schedule',
+      },
+      {
+        label: 'Minha escala',
+        description: 'Os seus próximos turnos.',
+        to: () => '/minha-escala',
+        needsUnit: false,
+        permission: 'view_own_schedule',
+      },
+      {
+        label: 'Escala e validações',
+        description: 'Início da semana, corte do dia e as regras que bloqueiam ou avisam.',
+        to: () => '/configuracoes/escala',
+        needsUnit: false,
+        permission: 'view_schedule',
+      },
+    ],
+  },
+  timeclock: {
+    summary:
+      'Traz as marcações do relógio Control iD (sincronização agendada ou pelo botão) e compara com a escala publicada: para cada turno, o previsto, o realizado e o status — pontual, atraso, saída antecipada, falta ou marcação fora da escala —, com tolerâncias configuráveis. Na v1 é só relatório: sem alertas em tempo real e sem valores monetários.',
+    businessResult: 'O previsto × realizado fica visível por funcionário e por dia, sem conferência manual.',
+    stages: 'Stages 7.1 → 7.4',
+    dependencies: [
+      {
+        label: 'Escala',
+        reason: 'É a escala publicada que diz o que era previsto; sem ela não há com o que conciliar as marcações.',
+        moduleId: 'scheduling',
+      },
+      {
+        label: 'Conta do Control iD Cloud',
+        reason: 'A integração com a API em nuvem do relógio é validada no spike da Stage 7.1, com a conta real do piloto.',
+      },
+    ],
+    links: [
+      {
+        label: 'Ponto',
+        description: 'Previsto × realizado da unidade, semana a semana.',
+        to: (unitId) => `/u/${unitId}/ponto`,
+        needsUnit: true,
+        permission: 'view_timeclock',
+      },
+      {
+        label: 'Tolerâncias do ponto',
+        description: 'Conexão com o relógio, tolerâncias de atraso e de saída antecipada.',
+        to: () => '/configuracoes/ponto',
+        needsUnit: false,
+        permission: 'manage_scheduling_settings',
+      },
+    ],
+  },
+  hub: {
+    summary:
+      'Os painéis da direção sobre a escala: cobertura da demanda, horas contratadas × escaladas × cumpridas, uso de extras e pontualidade. Cada unidade tem a sua visão e o dono tem a Unidade Geral, que soma e compara as unidades do restaurante.',
+    businessResult:
+      'Os diretores analisam a operação — cobertura, cumprimento e extras — por unidade e na Unidade Geral.',
+    stages: 'Stages 8.1 → 8.2',
+    dependencies: [
+      {
+        label: 'Escala',
+        reason: 'Cobertura, horas escaladas e uso de extras saem da escala publicada.',
+        moduleId: 'scheduling',
+      },
+      {
+        label: 'Ponto',
+        reason: 'Horas cumpridas e pontualidade saem do previsto × realizado.',
+        moduleId: 'timeclock',
+      },
+    ],
+    links: [
+      {
+        label: 'Hub de análise',
+        description: 'Indicadores e gráficos por unidade e na Unidade Geral.',
+        to: () => '/hub',
+        needsUnit: false,
+        permission: 'view_hub',
+      },
+    ],
+  },
+  inventory: {
+    summary:
+      'Controle do estoque de insumos: a entrada vem da nota fiscal de compra, a baixa é calculada pelo que foi vendido (fechamento de caixa) multiplicado pela ficha técnica de cada produto, e o sistema avisa quando um insumo chega ao ponto de reposição.',
+    businessResult: 'Entrada por nota fiscal, baixa por fechamento × ficha técnica e alertas de reposição.',
+    pendingReason: 'Exige levantar as fichas técnicas e receitas e o formato das notas fiscais do restaurante piloto.',
+    dependencies: [
+      {
+        label: 'Caixa (Eyemobile)',
+        reason: 'A baixa automática usa os dados de fechamento do PDV: o que foi vendido no dia.',
+        moduleId: 'pos',
+      },
+      {
+        label: 'Fichas técnicas dos produtos',
+        reason: 'Quanto de cada insumo um produto consome — cadastro que nasce com o próprio módulo.',
+      },
+    ],
+    links: [],
+  },
+  pos: {
+    summary:
+      'Integração com o PDV Getnet Eyemobile: o fechamento de caixa de cada dia entra sozinho no sistema, com o resumo do mês, e passa a alimentar a baixa de estoque.',
+    businessResult: 'O fechamento de caixa entra sozinho no sistema.',
+    pendingReason:
+      'A forma de obter os dados do Eyemobile (API ou exportação) ainda precisa de um spike próprio antes de virar Stages.',
+    dependencies: [
+      {
+        label: 'Acesso aos dados do PDV Getnet Eyemobile',
+        reason: 'API ou arquivo de exportação do fechamento — é o que o spike vai confirmar.',
+      },
+    ],
+    links: [],
+  },
+  'table-orders': {
+    summary:
+      'O cliente faz o pedido da própria mesa: num tablet fixo ou lendo um QR code que abre o cardápio no celular. O pedido cai na fila da cozinha.',
+    businessResult: 'O cliente pede pelo tablet da mesa ou pelo QR code.',
+    pendingReason: 'A experiência do cliente e o hardware (tablet ou QR code) ainda vão ser definidos com o restaurante piloto.',
+    dependencies: [
+      {
+        label: 'Cardápio digital',
+        reason: 'Produtos, preços e disponibilidade — cadastro que nasce com o próprio módulo.',
+      },
+    ],
+    links: [],
+  },
+  delivery: {
+    summary: 'Gestão das entregas: cadastro dos entregadores, montagem das rotas e acompanhamento de cada entrega.',
+    businessResult: 'Entregadores e rotas gerenciados pelo sistema.',
+    pendingReason: 'Depende de decisões de logística do restaurante piloto.',
+    dependencies: [],
+    links: [],
+  },
+  billing: {
+    summary:
+      'O dono cadastra o próprio restaurante, escolhe o plano, paga a assinatura e passa por um onboarding guiado — sem depender do admin da plataforma. Hoje cada restaurante é provisionado manualmente.',
+    businessResult: 'O dono se cadastra, paga e usa sem intervenção do admin.',
+    pendingReason: 'Envolve gateway de pagamento e termos de uso; só entra quando o SaaS abrir a outros restaurantes.',
+    dependencies: [
+      {
+        label: 'Gateway de pagamento',
+        reason: 'Cobrança recorrente dos planos — fornecedor ainda não escolhido.',
+      },
+    ],
+    links: [],
+  },
+}
