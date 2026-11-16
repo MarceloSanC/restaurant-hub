@@ -146,3 +146,22 @@ describe('formatNumber / formatPercent / plural', () => {
     expect(plural(1000, 'turno', 'turnos')).toBe('1.000 turnos')
   })
 })
+
+describe('entradas degeneradas', () => {
+  it('data que não existe no calendário vira travessão, não outro dia', () => {
+    expect(formatDate('2026-02-31')).toBe(DASH)
+    expect(formatDateTime('2026-02-30T08:00:00')).toBe(DASH)
+    expect(formatTime('2026-11-10T25:00:00')).toBe(DASH)
+    expect(formatDateRange('2026-02-31', '2026-03-05')).toBe(DASH)
+  })
+
+  it('carga semanal em branco não vira "0 h"', () => {
+    expect(formatWeeklyHours('')).toBe(DASH)
+    expect(formatWeeklyHours('   ')).toBe(DASH)
+  })
+
+  it('duração que arredonda para zero não ganha sinal', () => {
+    expect(formatMinutes(-0.4)).toBe('0min')
+    expect(formatMinutes(-0.6)).toBe('-1min')
+  })
+})

@@ -63,3 +63,38 @@ describe('compareBytes (colação C das listagens do backend)', () => {
     expect('Zeca'.localeCompare('ana', 'pt-BR')).toBeGreaterThan(0)
   })
 })
+
+describe('compareBytes — ordem de BYTES UTF-8, não de unidades UTF-16', () => {
+  const pizza = String.fromCodePoint(0x1f355) + ' Pizzaiolo' // UTF-8 F0 9F 8D 95
+  const beer = String.fromCodePoint(0x1f37a)
+  const fullwidth = String.fromCodePoint(0xff21) + 'tendente' // UTF-8 EF BC A1
+  const privateUse = String.fromCodePoint(0xe000) // UTF-8 EE 80 80
+
+  it('caractere fora do BMP (emoji) vem DEPOIS de qualquer caractere do BMP, como no Postgres', () => {
+    expect(compareBytes(fullwidth, pizza)).toBe(-1)
+    expect(compareBytes(pizza, fullwidth)).toBe(1)
+    expect(compareBytes(privateUse, pizza)).toBe(-1)
+    expect([pizza, 'Zeca', fullwidth, 'Álvaro'].sort(compareBytes)).toEqual(['Zeca', 'Álvaro', fullwidth, pizza])
+  })
+
+  it('dois emojis se ordenam pelo code point', () => {
+    expect(compareBytes(pizza, beer)).toBe(-1)
+    expect(compareBytes(beer, pizza)).toBe(1)
+    expect(compareBytes(beer, beer)).toBe(0)
+  })
+
+  it('concorda com a comparação dos bytes UTF-8 em uma amostra variada', () => {
+    const encoder = new TextEncoder()
+    const byBytes = (a: string, b: string) => {
+      const x = encoder.encode(a)
+      const y = encoder.encode(b)
+      for (let i = 0; i < Math.min(x.length, y.length); i++) {
+        const diff = (x[i] ?? 0) - (y[i] ?? 0)
+        if (diff !== 0) return Math.sign(diff)
+      }
+      return Math.sign(x.length - y.length)
+    }
+    const sample = ['', 'a', 'A', 'ab', 'Z', 'é', 'É', 'ç', '中', pizza, beer, fullwidth, privateUse, 'a' + beer, 'a' + fullwidth]
+    for (const a of sample) for (const b of sample) expect(compareBytes(a, b), `${a} × ${b}`).toBe(byBytes(a, b))
+  })
+})

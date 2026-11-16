@@ -21,11 +21,11 @@ function safe(fn: () => string): string {
 export const formatDate = (iso: IsoDate | null | undefined): string =>
   iso ? safe(() => fnsFormat(parseIsoDate(iso), 'dd/MM/yyyy')) : DASH
 
-/** `2026-11-10` → `ter., 10/11`. */
+/** `2026-11-10` → `terça, 10/11`. */
 export const formatDayShort = (iso: IsoDate): string =>
   safe(() => fnsFormat(parseIsoDate(iso), 'EEE, dd/MM', { locale: ptBR }))
 
-/** `2026-11-10` → `ter.`. */
+/** `2026-11-10` → `terça`. */
 export const formatWeekdayShort = (iso: IsoDate): string =>
   safe(() => fnsFormat(parseIsoDate(iso), 'EEE', { locale: ptBR }))
 
@@ -56,8 +56,9 @@ export const formatInstant = (iso: string | null | undefined): string =>
 /** Minutos inteiros → `7h30`, `8h`, `45min`, `-1h15`. */
 export function formatMinutes(minutes: number | null | undefined): string {
   if (minutes === null || minutes === undefined || !Number.isFinite(minutes)) return DASH
-  const sign = minutes < 0 ? '-' : ''
-  const abs = Math.abs(Math.round(minutes))
+  const rounded = Math.round(minutes)
+  const sign = rounded < 0 ? '-' : ''
+  const abs = Math.abs(rounded)
   const h = Math.floor(abs / 60)
   const m = abs % 60
   if (h === 0) return `${sign}${m}min`
@@ -66,7 +67,7 @@ export function formatMinutes(minutes: number | null | undefined): string {
 
 /** Horas decimais do fio (`"40"`, `"22.50"`) → `40 h`, `22,5 h`. */
 export function formatWeeklyHours(value: string | number | null | undefined): string {
-  const n = typeof value === 'string' ? Number(value) : value
+  const n = typeof value === 'string' ? (value.trim() === '' ? Number.NaN : Number(value)) : value
   if (n === null || n === undefined || !Number.isFinite(n)) return DASH
   return `${n.toLocaleString(LOCALE, { maximumFractionDigits: 2 })} h`
 }

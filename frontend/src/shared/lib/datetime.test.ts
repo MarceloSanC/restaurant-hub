@@ -257,3 +257,72 @@ describe('today', () => {
     expect(today()).toBe('2026-11-11')
   })
 })
+
+describe('datas e horários que não existem no calendário', () => {
+  it.each(['2026-02-31', '2027-02-29', '2026-04-31', '2026-13-01', '2026-00-10', '2026-11-00', '2026-11-32', '0099-01-01'])(
+    'parseIsoDate recusa %s em vez de rolar para outro dia',
+    (value) => {
+      expect(() => parseIsoDate(value)).toThrow(/data inválida/)
+    },
+  )
+
+  it.each(['2026-02-30T08:00:00', '2026-11-10T24:00:00', '2026-11-10T08:60:00', '2026-11-10T08:00:60', '2026-13-10T08:00'])(
+    'parseNaive recusa %s em vez de rolar para outro instante',
+    (value) => {
+      expect(() => parseNaive(value)).toThrow(/horário ingênuo inválido/)
+    },
+  )
+
+  it('os limites válidos continuam aceitos', () => {
+    expect(toIsoDate(parseIsoDate('2028-02-29'))).toBe('2028-02-29')
+    expect(toNaive(parseNaive('2026-12-31T23:59:59'))).toBe('2026-12-31T23:59:59')
+    expect(toNaive(parseNaive('2026-01-01T00:00:00'))).toBe('2026-01-01T00:00:00')
+  })
+
+  it('addDays e normalizeNaive não aceitam entrada inválida', () => {
+    expect(() => addDays('2026-02-31', 1)).toThrow()
+    expect(() => normalizeNaive('2026-11-10T25:00')).toThrow()
+  })
+})
+
+/**
+ * O horário de parede é o da UNIDADE, não o do navegador: a aritmética não pode depender
+ * do horário de verão do fuso local (o backend calcula `end - start` com datetimes ingênuos).
+ * Nova York adianta 1 h em 2026-03-08 02:00 e atrasa em 2026-11-01 02:00; Lisboa, em
+ * 2026-03-29 01:00 e 2026-10-25 02:00.
+ */
+describe.each(['America/New_York', 'Europe/Lisbon', 'UTC', 'Pacific/Auckland'])(
+  'aritmética independente do fuso do navegador (%s)',
+  (zone) => {
+    it('duração nominal atravessando a virada do horário de verão', () => {
+      vi.stubEnv('TZ', zone)
+      expect(minutesBetween('2026-03-08T01:30:00', '2026-03-08T03:30:00')).toBe(120)
+      expect(minutesBetween('2026-10-31T22:00:00', '2026-11-01T06:00:00')).toBe(480)
+      expect(minutesBetween('2026-03-28T22:00:00', '2026-03-29T06:00:00')).toBe(480)
+      expect(minutesBetween('2026-10-24T22:00:00', '2026-10-25T06:00:00')).toBe(480)
+    })
+
+    it('addMinutes e normalizeNaive preservam o horário de parede que não existe no fuso local', () => {
+      vi.stubEnv('TZ', zone)
+      expect(addMinutes('2026-03-08T01:30:00', 60)).toBe('2026-03-08T02:30:00')
+      expect(addMinutes('2026-03-29T00:30:00', 30)).toBe('2026-03-29T01:00:00')
+      expect(normalizeNaive('2026-03-08T02:30')).toBe('2026-03-08T02:30:00')
+      expect(normalizeNaive('2026-03-29T01:30')).toBe('2026-03-29T01:30:00')
+    })
+
+    it('aritmética de dias', () => {
+      vi.stubEnv('TZ', zone)
+      expect(addDays('2026-03-07', 1)).toBe('2026-03-08')
+      expect(addDays('2026-03-08', 1)).toBe('2026-03-09')
+      expect(addDays('2026-11-01', -1)).toBe('2026-10-31')
+      expect(daysBetween('2026-03-07', '2026-03-09')).toBe(2)
+      expect(daysBetween('2026-10-31', '2026-11-02')).toBe(2)
+      expect(dateRange('2026-03-27', '2026-03-30')).toHaveLength(4)
+      expect(combine('2026-03-07', '02:30', 1)).toBe('2026-03-08T02:30:00')
+      expect(weekdayOf('2026-03-08')).toBe('sunday')
+      expect(startOfWeek('2026-03-08', 'monday')).toBe('2026-03-02')
+      expect(endOfMonth('2026-03-08')).toBe('2026-03-31')
+      expect(operationalDayOf('2026-03-08T02:30:00')).toBe('2026-03-07')
+    })
+  },
+)
