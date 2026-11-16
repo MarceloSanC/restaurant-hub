@@ -4,6 +4,7 @@ import { configureDb, getDb, saveDb } from './db'
 import { registerHubHandlers } from './handlers/hub'
 import { registerIdentityHandlers } from './handlers/identity'
 import { registerSchedulingHandlers } from './handlers/scheduling'
+import { registerSettingsHandlers } from './handlers/settings'
 import { registerStaffHandlers } from './handlers/staff'
 import { registerTimeclockHandlers } from './handlers/timeclock'
 import { MockRouter } from './http'
@@ -26,6 +27,7 @@ export function buildMockRouter(): MockRouter {
   const router = new MockRouter()
   registerIdentityHandlers(router)
   registerStaffHandlers(router)
+  registerSettingsHandlers(router)
   registerSchedulingHandlers(router)
   registerTimeclockHandlers(router)
   registerHubHandlers(router)
