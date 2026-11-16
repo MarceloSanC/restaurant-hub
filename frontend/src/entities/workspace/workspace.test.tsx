@@ -226,6 +226,16 @@ describe('diretório local de unidades', () => {
     expect(readUnitDirectory('t1')).toEqual([unit('2', 'Shopping')])
   })
 
+  it('entradas que não são unidade (storage adulterado) são descartadas em vez de derrubar a tela', () => {
+    window.localStorage.setItem(
+      'rh:unit-directory:t1',
+      JSON.stringify([null, 7, 'texto', { id: 1, name: 'Sem id' }, { id: 'x' }, unit('ok', 'Centro'), { id: 'so-nome', name: 'Shopping' }]),
+    )
+    expect(readUnitDirectory('t1').map((u) => u.id)).toEqual(['ok', 'so-nome'])
+    expect(saveToUnitDirectory('t1', unit('novo', 'Matriz')).map((u) => u.id)).toEqual(['ok', 'novo', 'so-nome'])
+    expect(removeFromUnitDirectory('t1', 'ok').map((u) => u.id)).toEqual(['novo', 'so-nome'])
+  })
+
   it.each(['{', '"texto"', '{"a":1}', 'null', '42'])('storage corrompido (%s) é lido como lista vazia', (raw) => {
     window.localStorage.setItem('rh:unit-directory:t1', raw)
     expect(readUnitDirectory('t1')).toEqual([])

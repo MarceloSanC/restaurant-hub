@@ -12,9 +12,16 @@ import { readJson, STORAGE_PREFIX, writeJson } from '@/shared/lib/storage'
  */
 const key = (tenantId: string) => `${STORAGE_PREFIX}unit-directory:${tenantId}`
 
+const isUnit = (value: unknown): value is UnitDetails =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as UnitDetails).id === 'string' &&
+  typeof (value as UnitDetails).name === 'string'
+
 export function readUnitDirectory(tenantId: string): UnitDetails[] {
-  const list = readJson<UnitDetails[]>(key(tenantId), [])
-  return Array.isArray(list) ? list : []
+  const list = readJson<unknown>(key(tenantId), [])
+  // Storage é entrada não confiável: uma entrada malformada derrubaria toda tela que lê `unit.id`.
+  return Array.isArray(list) ? list.filter(isUnit) : []
 }
 
 export function saveToUnitDirectory(tenantId: string, unit: UnitDetails): UnitDetails[] {
