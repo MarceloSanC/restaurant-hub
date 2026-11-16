@@ -22,6 +22,8 @@ import { UnitEnablementDialog } from './components/UnitEnablementDialog'
 import { deleteErrorMessage } from './messages'
 
 const TITLE = 'Funções'
+/** No celular os botões de linha são só ícone: garante o alvo de toque de 36 px (DESIGN §6). */
+const TOUCH = 'max-sm:size-9 max-sm:px-0'
 const DESCRIPTION =
   'Catálogo de funções de trabalho do restaurante (cozinheiro, atendente, caixa…). Todo funcionário tem ao menos uma, e a escala pede gente por função.'
 
@@ -148,6 +150,7 @@ export function JobFunctionsPage() {
                             <Button
                               variant="ghost"
                               size="sm"
+                              className={TOUCH}
                               aria-label={`Renomear ${jobFunction.name}`}
                               onClick={() => setNameDialog({ jobFunction })}
                             >
@@ -156,7 +159,7 @@ export function JobFunctionsPage() {
                             </Button>
                             <ConfirmDialog
                               trigger={
-                                <Button variant="ghost" size="sm" aria-label={`Apagar ${jobFunction.name}`}>
+                                <Button variant="ghost" size="sm" className={TOUCH} aria-label={`Apagar ${jobFunction.name}`}>
                                   <Trash2 aria-hidden />
                                   <span className="hidden sm:inline">Apagar</span>
                                 </Button>
@@ -247,7 +250,7 @@ function EnablementCell({
         </>
       )}
       {canEdit && (
-        <Button variant="ghost" size="sm" aria-label={`Editar unidades de ${entry.name}`} onClick={onEdit}>
+        <Button variant="ghost" size="sm" className={TOUCH} aria-label={`Editar unidades de ${entry.name}`} onClick={onEdit}>
           <Pencil aria-hidden />
           <span className="hidden sm:inline">Editar</span>
         </Button>
