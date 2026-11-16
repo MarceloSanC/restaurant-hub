@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest'
+import { ROLES, type Role } from '@/shared/api/schema'
+import { grantableRoles, hasPermission, isUnitScoped, permissionsOf, ROLE_DESCRIPTIONS, ROLE_LABELS, type Permission } from './access'
+
+const ALL: Permission[] = [
+  'manage_platform',
+  'manage_tenant',
+  'manage_users',
+  'manage_staff',
+  'manage_job_functions',
+  'view_schedule',
+  'manage_schedule',
+  'view_own_schedule',
+  'manage_scheduling_settings',
+  'view_timeclock',
+  'view_hub',
+]
+
+/**
+ * Matriz papel × permissão. As cinco primeiras colunas são o mapa REAL do backend
+ * (catálogo B.1, `role.py`); as de escala seguem o ADR 4.1.0004 (RH lê, não edita);
+ * as três últimas são nomes provisórios da SPA.
+ */
+const MATRIX: Record<Role, Permission[]> = {
+  platform_admin: ['manage_platform'],
+  owner: ALL.filter((p) => p !== 'manage_platform'),
+  manager: ['manage_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'manage_schedule', 'view_own_schedule', 'view_timeclock', 'view_hub'],
+  hr: ['manage_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule', 'view_timeclock'],
+  employee: ['view_own_schedule'],
+}
+
+describe('mapa de permissões', () => {
+  it.each(ROLES)('%s tem exatamente as permissões da matriz', (role) => {
+    for (const permission of ALL) {
+      expect(hasPermission(role, permission), `${role} × ${permission}`).toBe(MATRIX[role].includes(permission))
+    }
+    expect([...permissionsOf(role)].sort()).toEqual([...MATRIX[role]].sort())
+  })
+
+  it('backend (B.1): só o admin gerencia a plataforma e só o dono gerencia o tenant', () => {
+    expect(ROLES.filter((r) => hasPermission(r, 'manage_platform'))).toEqual(['platform_admin'])
+    expect(ROLES.filter((r) => hasPermission(r, 'manage_tenant'))).toEqual(['owner'])
+  })
+
+  it('backend (B.1): dono, gerente e RH têm usuários, equipe e funções; funcionário e admin não', () => {
+    for (const permission of ['manage_users', 'manage_staff', 'manage_job_functions'] as const) {
+      expect(ROLES.filter((r) => hasPermission(r, permission))).toEqual(['owner', 'manager', 'hr'])
+    }
+  })
+
+  it('escala (ADR 4.1.0004): RH lê mas não edita; funcionário só vê a própria', () => {
+    expect(hasPermission('hr', 'view_schedule')).toBe(true)
+    expect(hasPermission('hr', 'manage_schedule')).toBe(false)
+    expect(ROLES.filter((r) => hasPermission(r, 'manage_schedule'))).toEqual(['owner', 'manager'])
+    expect(permissionsOf('employee')).toEqual(['view_own_schedule'])
+  })
+
+  it('configuração de escala é só do dono (opção mais restritiva enquanto a 4.8 não decide)', () => {
+    expect(ROLES.filter((r) => hasPermission(r, 'manage_scheduling_settings'))).toEqual(['owner'])
+  })
+
+  it('sem papel (anônimo) nada é permitido', () => {
+    for (const permission of ALL) {
+      expect(hasPermission(null, permission)).toBe(false)
+      expect(hasPermission(undefined, permission)).toBe(false)
+    }
+  })
+
+  it('papel desconhecido (token de versão futura) não tem permissão nenhuma', () => {
+    const unknown = 'auditor' as Role
+    expect(permissionsOf(unknown)).toEqual([])
+    expect(hasPermission(unknown, 'manage_staff')).toBe(false)
+  })
+})
+
+describe('isUnitScoped', () => {
+  it('gerente, RH e funcionário são escopados por unidade; dono e admin não', () => {
+    expect(ROLES.filter(isUnitScoped)).toEqual(['manager', 'hr', 'employee'])
+  })
+})
+
+describe('grantableRoles ("não se concede o que não se detém", A.3.9)', () => {
+  it('dono cria qualquer papel do tenant, nunca admin da plataforma', () => {
+    expect(grantableRoles('owner')).toEqual(['owner', 'manager', 'hr', 'employee'])
+  })
+
+  it('gerente e RH criam gerente, RH e funcionário — não dono', () => {
+    expect(grantableRoles('manager')).toEqual(['manager', 'hr', 'employee'])
+    expect(grantableRoles('hr')).toEqual(['manager', 'hr', 'employee'])
+  })
+
+  it('funcionário e admin da plataforma não criam usuário de tenant', () => {
+    expect(grantableRoles('employee')).toEqual([])
+    expect(grantableRoles('platform_admin')).toEqual([])
+  })
+
+  it('ninguém concede platform_admin', () => {
+    for (const role of ROLES) expect(grantableRoles(role)).not.toContain('platform_admin')
+  })
+
+  it('só concede quem tem manage_users', () => {
+    for (const role of ROLES) expect(grantableRoles(role).length > 0).toBe(hasPermission(role, 'manage_users'))
+  })
+})
+
+describe('rótulos', () => {
+  it('todo papel tem rótulo e descrição em PT', () => {
+    expect(ROLE_LABELS).toEqual({
+      platform_admin: 'Admin da plataforma',
+      owner: 'Dono',
+      manager: 'Gerente',
+      hr: 'RH',
+      employee: 'Funcionário',
+    })
+    for (const role of ROLES) expect(ROLE_DESCRIPTIONS[role].length).toBeGreaterThan(10)
+  })
+})
