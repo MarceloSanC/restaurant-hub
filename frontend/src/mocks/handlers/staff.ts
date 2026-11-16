@@ -1,8 +1,9 @@
 import type { JobFunctionWithUnits } from '@/shared/api/planned'
 import type { DayPeriod, Employee, JobFunctionResponse, WorkloadProfile } from '@/shared/api/schema'
+import { normalizeNaive } from '@/shared/lib/datetime'
 import { compareBytes } from '@/shared/lib/utils'
 import { actorOf, authorize, can, tenantOf, visibleUnitIds } from '../auth'
-import { getDb, type MockJobFunction } from '../db'
+import { getDb, type MockJobFunction, type MockUser } from '../db'
 import {
   asObject,
   conflict,
@@ -20,9 +21,16 @@ import {
 } from '../http'
 import { normalizeEmail, sendSetupLink } from './identity'
 
-/** staff — rotas REAIS (A.4) + Stage 3.10 (vínculo de login) + Stage 3.11 (função por unidade). */
+/**
+ * staff — rotas REAIS (A.4) + Stage 3.10 (vínculo de login) + Stage 3.11 (função por unidade).
+ *
+ * As rotas reais seguem a ORDEM de avaliação do backend (`router.py` + use cases de staff):
+ * autenticar (401) → schema do corpo/query (422 constante) → identificadores (422 staff_error)
+ * → autorizar (403) → value objects (422) → carregar o recurso (404) → regra de domínio (409/422).
+ */
 const PERIODS: readonly DayPeriod[] = ['morning', 'afternoon', 'night', 'overnight']
-const NAIVE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/
+/** Data/hora ISO com ou sem segundos; o sufixo de fuso (`Z`, `-03:00`) é capturado à parte. */
+const INSTANT_RE = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?)(Z|[+-]\d{2}:?\d{2})?$/
 
 const byName = <T extends { name: string; id: string }>(a: T, b: T) => compareBytes(a.name, b.name) || compareBytes(a.id, b.id)
 
@@ -38,14 +46,23 @@ function checkId(value: string | undefined, entity: string): string {
   return value
 }
 
-function parseWorkload(raw: unknown): WorkloadProfile {
+// ── schema (forma do fio — 422 constante) × value object (regra — 422 de domínio) ──
+type WorkloadShape = { type: 'on_demand' } | { type: 'fixed'; weekly_hours: string }
+
+/** União discriminada por `type`; as DUAS variantes proíbem campo extra (`extra="forbid"`). */
+function workloadShape(raw: unknown): WorkloadShape {
   const obj = asObject(raw)
-  if (obj.type === 'on_demand') {
-    if (Object.keys(obj).length !== 1) throw invalidRequest()
-    return { type: 'on_demand' }
+  const fields = Object.keys(obj).length
+  if (obj.type === 'on_demand' && fields === 1) return { type: 'on_demand' }
+  if (obj.type === 'fixed' && typeof obj.weekly_hours === 'string' && fields === 2) {
+    return { type: 'fixed', weekly_hours: obj.weekly_hours }
   }
-  if (obj.type !== 'fixed' || typeof obj.weekly_hours !== 'string') throw invalidRequest()
-  const text = obj.weekly_hours
+  throw invalidRequest()
+}
+
+function toWorkload(shape: WorkloadShape): WorkloadProfile {
+  if (shape.type === 'on_demand') return { type: 'on_demand' }
+  const text = shape.weekly_hours
   const n = Number(text)
   if (!/^\d+(\.\d+)?$/.test(text) || !(n > 0) || !Number.isFinite(n)) {
     throw unprocessable('staff_error', `carga semanal contratada inválida: '${text}' (deve ser > 0 e finita)`)
@@ -53,14 +70,62 @@ function parseWorkload(raw: unknown): WorkloadProfile {
   return { type: 'fixed', weekly_hours: text }
 }
 
-function parsePreference(raw: unknown): DayPeriod[] | null {
+/** `list[str] | None` do schema. */
+function preferenceShape(raw: unknown): string[] | null {
   if (raw === null) return null
-  if (!Array.isArray(raw)) throw invalidRequest()
-  if (raw.length === 0) throw unprocessable('staff_error', 'preferência de turno exige ao menos um período')
-  for (const p of raw) {
-    if (!PERIODS.includes(p as DayPeriod)) throw unprocessable('staff_error', `período do dia inválido: '${String(p)}'`)
+  if (!Array.isArray(raw) || raw.some((p) => typeof p !== 'string')) throw invalidRequest()
+  return raw as string[]
+}
+
+function toPreference(shape: string[] | null): DayPeriod[] | null {
+  if (shape === null) return null
+  for (const p of shape) {
+    if (!PERIODS.includes(p as DayPeriod)) throw unprocessable('staff_error', `período do dia inválido: '${p}'`)
   }
-  return PERIODS.filter((p) => raw.includes(p))
+  if (shape.length === 0) throw unprocessable('staff_error', 'preferência de turno exige ao menos um período')
+  return PERIODS.filter((p) => shape.includes(p))
+}
+
+interface Instant {
+  /** Horário de parede normalizado (`YYYY-MM-DDTHH:mm:ss`). */
+  naive: string
+  /** Veio com fuso no fio — o value object recusa (nunca converte). */
+  aware: boolean
+}
+
+/** `datetime` do schema: texto que não é data/hora (ou data impossível) é 422 de schema. */
+function instant(raw: unknown): Instant {
+  const match = typeof raw === 'string' ? INSTANT_RE.exec(raw) : null
+  if (!match?.[1]) throw invalidRequest()
+  try {
+    return { naive: normalizeNaive(match[1]), aware: match[2] !== undefined }
+  } catch {
+    throw invalidRequest()
+  }
+}
+
+/** `UnavailabilityPeriod`: instantes ingênuos, início antes do fim. */
+function toPeriod(start: Instant, end: Instant): { start: string; end: string } {
+  if (start.aware || end.aware) {
+    throw unprocessable(
+      'staff_error',
+      'período de indisponibilidade inválido: instantes devem ser ingênuos (wall-clock do fuso da unidade, sem tzinfo)',
+    )
+  }
+  if (start.naive >= end.naive) {
+    throw unprocessable('staff_error', 'período de indisponibilidade inválido: início deve anteceder o fim')
+  }
+  return { start: start.naive, end: end.naive }
+}
+
+/** Query booleana como o FastAPI/Pydantic a lê; valor fora da lista é 422 de schema. */
+function queryBool(req: MockRequest, key: string, fallback: boolean): boolean {
+  const raw = req.query.get(key)
+  if (raw === null) return fallback
+  const value = raw.toLowerCase()
+  if (['1', 'true', 't', 'yes', 'y', 'on'].includes(value)) return true
+  if (['0', 'false', 'f', 'no', 'n', 'off'].includes(value)) return false
+  throw invalidRequest()
 }
 
 function toJobFunction(f: MockJobFunction): JobFunctionResponse {
@@ -77,21 +142,41 @@ function findFunction(tenant: string, id: string): MockJobFunction {
   return f
 }
 
-function checkFunctions(tenant: string, ids: string[]): string[] {
+/** Todas as funções existem no restaurante? Reporta a ausente de MENOR id, como o use case. */
+function requireFunctions(tenant: string, ids: string[]): void {
+  const known = new Set(
+    getDb()
+      .jobFunctions.filter((f) => f.tenant_id === tenant)
+      .map((f) => f.id),
+  )
+  const [firstMissing] = [...new Set(ids)].filter((id) => !known.has(id)).sort(compareBytes)
+  if (firstMissing !== undefined) throw notFound('staff_error', `função de trabalho não encontrada: '${firstMissing}'`)
+}
+
+/** Conjunto de funções do registro: não-vazio; sai ordenado por id e sem repetição. */
+function functionSet(ids: string[]): string[] {
   if (ids.length === 0) throw unprocessable('staff_error', 'funcionário exige ao menos uma função atribuída')
-  ids.forEach((id) => findFunction(tenant, checkId(id, 'função de trabalho')))
-  return [...new Set(ids)].sort()
+  return [...new Set(ids)].sort(compareBytes)
+}
+
+/** Identificadores do path de um funcionário (422 antes de qualquer autorização). */
+function employeePath(req: MockRequest): { unitId: string; employeeId: string } {
+  return { unitId: checkId(req.params.unitId, 'unidade'), employeeId: checkId(req.params.employeeId, 'funcionário') }
 }
 
 /** Funcionário DA UNIDADE do path (de outra unidade = 404 "não existe aqui"). */
-function findEmployee(req: MockRequest): Employee {
-  const actor = actorOf(req)
-  const unitId = checkId(req.params.unitId, 'unidade')
-  const employeeId = checkId(req.params.employeeId, 'funcionário')
-  authorize(actor, 'manage_staff', unitId)
+function loadEmployee(actor: MockUser, unitId: string, employeeId: string): Employee {
   const employee = getDb().employees.find((e) => e.id === employeeId && e.unit_id === unitId && e.tenant_id === actor.tenant_id)
   if (!employee) throw notFound('staff_error', `funcionário não encontrado: '${employeeId}'`)
   return employee
+}
+
+/** Rotas sem corpo: identificadores → `manage_staff` na unidade → registro. */
+function findEmployee(req: MockRequest): Employee {
+  const actor = actorOf(req)
+  const { unitId, employeeId } = employeePath(req)
+  authorize(actor, 'manage_staff', unitId)
+  return loadEmployee(actor, unitId, employeeId)
 }
 
 function overlaps(a: { start: string; end: string }, b: { start: string; end: string }): boolean {
@@ -111,17 +196,17 @@ export function registerStaffHandlers(router: MockRouter): void {
 
   router.post('/job-functions', (req) => {
     const actor = actorOf(req)
-    authorize(actor, 'manage_job_functions')
-    const tenant = tenantOf(actor)
     const body = asObject(req.body)
     const name = str(body, 'name')
+    const unitIds = body.unit_ids === undefined || body.unit_ids === null ? null : strList(body, 'unit_ids')
+    authorize(actor, 'manage_job_functions')
+    const tenant = tenantOf(actor)
+    unitIds?.forEach((id) => authorize(actor, 'manage_job_functions', id))
     checkName(name, 'função de trabalho')
     const db = getDb()
     if (db.jobFunctions.some((f) => f.tenant_id === tenant && f.name === name)) {
       throw conflict('staff_error', `nome de função de trabalho já usado no restaurante: '${name}'`)
     }
-    const unitIds = body.unit_ids === undefined || body.unit_ids === null ? null : strList(body, 'unit_ids')
-    unitIds?.forEach((id) => authorize(actor, 'manage_job_functions', id))
     const f: MockJobFunction = { id: crypto.randomUUID(), tenant_id: tenant, name, all_units: unitIds === null, unit_ids: unitIds ?? [] }
     db.jobFunctions.push(f)
     return created(toJobFunction(f))
@@ -129,12 +214,12 @@ export function registerStaffHandlers(router: MockRouter): void {
 
   router.patch('/job-functions/:id', (req) => {
     const actor = actorOf(req)
+    const name = str(asObject(req.body), 'name')
+    const id = checkId(req.params.id, 'função de trabalho')
     authorize(actor, 'manage_job_functions')
     const tenant = tenantOf(actor)
-    const id = checkId(req.params.id, 'função de trabalho')
-    const name = str(asObject(req.body), 'name')
-    checkName(name, 'função de trabalho')
     const f = findFunction(tenant, id)
+    checkName(name, 'função de trabalho')
     if (getDb().jobFunctions.some((x) => x.tenant_id === tenant && x.name === name && x.id !== id)) {
       throw conflict('staff_error', `nome de função de trabalho já usado no restaurante: '${name}'`)
     }
@@ -144,9 +229,9 @@ export function registerStaffHandlers(router: MockRouter): void {
 
   router.delete('/job-functions/:id', (req) => {
     const actor = actorOf(req)
+    const id = checkId(req.params.id, 'função de trabalho')
     authorize(actor, 'manage_job_functions')
     const tenant = tenantOf(actor)
-    const id = checkId(req.params.id, 'função de trabalho')
     findFunction(tenant, id)
     const db = getDb()
     if (db.employees.some((e) => e.tenant_id === tenant && e.job_function_ids.includes(id))) {
@@ -193,9 +278,9 @@ export function registerStaffHandlers(router: MockRouter): void {
   // ── funcionários ─────────────────────────────────────────────────────────
   router.get('/units/:unitId/employees', (req) => {
     const actor = actorOf(req)
+    const includeInactive = queryBool(req, 'include_inactive', false)
     const unitId = checkId(req.params.unitId, 'unidade')
     authorize(actor, 'manage_staff', unitId)
-    const includeInactive = req.query.get('include_inactive') === 'true'
     const list = getDb()
       .employees.filter((e) => e.unit_id === unitId && (includeInactive || e.active))
       .sort(byName)
@@ -204,21 +289,27 @@ export function registerStaffHandlers(router: MockRouter): void {
 
   router.post('/units/:unitId/employees', (req) => {
     const actor = actorOf(req)
+    const body = asObject(req.body)
+    const name = str(body, 'name')
+    const workloadPayload = workloadShape(body.workload_profile)
+    const functionIds = strList(body, 'job_function_ids')
+    const preferencePayload = body.shift_preference === undefined ? null : preferenceShape(body.shift_preference)
     const unitId = checkId(req.params.unitId, 'unidade')
+    functionIds.forEach((id) => checkId(id, 'função de trabalho'))
     authorize(actor, 'manage_staff', unitId)
     const tenant = tenantOf(actor)
-    const body = asObject(req.body)
-    const jobFunctionIds = checkFunctions(tenant, strList(body, 'job_function_ids'))
-    const name = str(body, 'name')
+    const workload = toWorkload(workloadPayload)
+    const preference = toPreference(preferencePayload)
+    requireFunctions(tenant, functionIds)
     checkName(name, 'funcionário')
     const employee: Employee = {
       id: crypto.randomUUID(),
       tenant_id: tenant,
       unit_id: unitId,
       name,
-      workload_profile: parseWorkload(body.workload_profile),
-      shift_preference: body.shift_preference === undefined ? null : parsePreference(body.shift_preference),
-      job_function_ids: jobFunctionIds,
+      workload_profile: workload,
+      shift_preference: preference,
+      job_function_ids: functionSet(functionIds),
       unavailabilities: [],
       active: true,
       user_id: null,
@@ -228,8 +319,11 @@ export function registerStaffHandlers(router: MockRouter): void {
   })
 
   router.patch('/units/:unitId/employees/:employeeId', (req) => {
-    const employee = findEmployee(req)
+    const actor = actorOf(req)
     const name = str(asObject(req.body), 'name')
+    const { unitId, employeeId } = employeePath(req)
+    authorize(actor, 'manage_staff', unitId)
+    const employee = loadEmployee(actor, unitId, employeeId)
     checkName(name, 'funcionário')
     employee.name = name
     return ok(employee)
@@ -246,37 +340,51 @@ export function registerStaffHandlers(router: MockRouter): void {
   })
 
   router.put('/units/:unitId/employees/:employeeId/job-functions', (req) => {
-    const employee = findEmployee(req)
-    employee.job_function_ids = checkFunctions(employee.tenant_id, strList(asObject(req.body), 'job_function_ids'))
+    const actor = actorOf(req)
+    const functionIds = strList(asObject(req.body), 'job_function_ids')
+    const { unitId, employeeId } = employeePath(req)
+    functionIds.forEach((id) => checkId(id, 'função de trabalho'))
+    authorize(actor, 'manage_staff', unitId)
+    const employee = loadEmployee(actor, unitId, employeeId)
+    requireFunctions(employee.tenant_id, functionIds)
+    employee.job_function_ids = functionSet(functionIds)
     return ok(employee)
   })
 
   router.put('/units/:unitId/employees/:employeeId/workload-profile', (req) => {
-    const employee = findEmployee(req)
-    employee.workload_profile = parseWorkload(asObject(req.body).workload_profile)
+    const actor = actorOf(req)
+    const payload = workloadShape(asObject(req.body).workload_profile)
+    const { unitId, employeeId } = employeePath(req)
+    authorize(actor, 'manage_staff', unitId)
+    const workload = toWorkload(payload)
+    const employee = loadEmployee(actor, unitId, employeeId)
+    employee.workload_profile = workload
     return ok(employee)
   })
 
   router.put('/units/:unitId/employees/:employeeId/shift-preference', (req) => {
-    const employee = findEmployee(req)
+    const actor = actorOf(req)
     const body = asObject(req.body)
+    // Campo OBRIGATÓRIO: `null` limpa a preferência; ausente é erro (não "não mexa").
     if (!('shift_preference' in body)) throw invalidRequest()
-    employee.shift_preference = parsePreference(body.shift_preference)
+    const payload = preferenceShape(body.shift_preference)
+    const { unitId, employeeId } = employeePath(req)
+    authorize(actor, 'manage_staff', unitId)
+    const preference = toPreference(payload)
+    const employee = loadEmployee(actor, unitId, employeeId)
+    employee.shift_preference = preference
     return ok(employee)
   })
 
   router.post('/units/:unitId/employees/:employeeId/unavailabilities', (req) => {
-    const employee = findEmployee(req)
+    const actor = actorOf(req)
     const body = asObject(req.body)
-    const start = str(body, 'start')
-    const end = str(body, 'end')
-    if (!NAIVE_RE.test(start) || !NAIVE_RE.test(end)) {
-      throw unprocessable('staff_error', 'período de indisponibilidade inválido: instantes devem ser ingênuos (sem fuso)')
-    }
-    const period = { start: start.length === 16 ? `${start}:00` : start, end: end.length === 16 ? `${end}:00` : end }
-    if (period.start >= period.end) {
-      throw unprocessable('staff_error', 'período de indisponibilidade inválido: início deve anteceder o fim')
-    }
+    const start = instant(body.start)
+    const end = instant(body.end)
+    const { unitId, employeeId } = employeePath(req)
+    authorize(actor, 'manage_staff', unitId)
+    const period = toPeriod(start, end)
+    const employee = loadEmployee(actor, unitId, employeeId)
     if (employee.unavailabilities.some((p) => overlaps(p, period))) {
       throw unprocessable('staff_error', 'períodos de indisponibilidade não podem se sobrepor')
     }
@@ -285,11 +393,15 @@ export function registerStaffHandlers(router: MockRouter): void {
   })
 
   router.delete('/units/:unitId/employees/:employeeId/unavailabilities', (req) => {
-    const employee = findEmployee(req)
-    const start = req.query.get('start')
-    const end = req.query.get('end')
-    if (!start || !end) throw invalidRequest()
-    const index = employee.unavailabilities.findIndex((p) => p.start === start && p.end === end)
+    const actor = actorOf(req)
+    const start = instant(req.query.get('start'))
+    const end = instant(req.query.get('end'))
+    const { unitId, employeeId } = employeePath(req)
+    authorize(actor, 'manage_staff', unitId)
+    const period = toPeriod(start, end)
+    const employee = loadEmployee(actor, unitId, employeeId)
+    // Remoção por igualdade de VALOR (o período não tem id) — instantes, não texto.
+    const index = employee.unavailabilities.findIndex((p) => p.start === period.start && p.end === period.end)
     if (index < 0) throw unprocessable('staff_error', 'período de indisponibilidade não encontrado no registro')
     employee.unavailabilities = employee.unavailabilities.filter((_, i) => i !== index)
     return ok(employee)
@@ -320,10 +432,14 @@ export function registerStaffHandlers(router: MockRouter): void {
   })
 
   router.post('/units/:unitId/employees/:employeeId/copies', (req) => {
-    const employee = findEmployee(req)
     const actor = actorOf(req)
-    const target = checkId(str(asObject(req.body), 'target_unit_id'), 'unidade')
+    const rawTarget = str(asObject(req.body), 'target_unit_id')
+    const { unitId, employeeId } = employeePath(req)
+    const target = checkId(rawTarget, 'unidade')
+    // As DUAS unidades são alvo de autorização — antes de revelar se o registro existe.
+    authorize(actor, 'manage_staff', unitId)
     authorize(actor, 'manage_staff', target)
+    const employee = loadEmployee(actor, unitId, employeeId)
     if (target === employee.unit_id) {
       throw unprocessable('staff_error', `cópia exige unidade destino diferente da origem: '${target}'`)
     }
@@ -333,20 +449,24 @@ export function registerStaffHandlers(router: MockRouter): void {
   })
 
   router.post('/units/:unitId/employees/:employeeId/login', (req) => {
-    const employee = findEmployee(req)
     const actor = actorOf(req)
-    authorize(actor, 'manage_users', employee.unit_id)
     const body = asObject(req.body)
+    const rawEmail = str(body, 'email')
     const delivery = str(body, 'delivery')
     if (delivery !== 'email' && delivery !== 'link') throw invalidRequest()
-    let email: string
-    try {
-      email = normalizeEmail(str(body, 'email'))
-    } catch {
-      throw unprocessable('staff_error', `e-mail de login inválido: '${String(body.email)}'`)
-    }
+    const { unitId, employeeId } = employeePath(req)
+    authorize(actor, 'manage_staff', unitId)
+    authorize(actor, 'manage_users', unitId)
+    const employee = loadEmployee(actor, unitId, employeeId)
+    // Guardas do REGISTRO primeiro (já vinculado, depois desligado); só então o e-mail.
     if (employee.user_id) throw conflict('staff_error', `funcionário já tem login vinculado: '${employee.id}'`)
     if (!employee.active) throw conflict('staff_error', `funcionário desligado não pode receber login: '${employee.id}'`)
+    let email: string
+    try {
+      email = normalizeEmail(rawEmail)
+    } catch {
+      throw unprocessable('staff_error', `e-mail de login inválido: '${rawEmail}'`)
+    }
     const db = getDb()
     if (db.users.some((u) => u.email === email)) throw conflict('staff_error', `e-mail já usado como login: '${email}'`)
     const user = {

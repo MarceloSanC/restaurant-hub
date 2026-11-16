@@ -501,7 +501,7 @@ describe('indisponibilidades', () => {
   it('POST: 422 de schema, 404, 403', async () => {
     await loginAs('manager')
     expect(await apiFailure(post(path, { start: '2026-12-01T08:00:00' }))).toMatchObject(SCHEMA)
-    expect(await apiFailure(post(path, { start: 1, end: 2 }))).toMatchObject(SCHEMA)
+    expect(await apiFailure(post(path, { start: null, end: null }))).toMatchObject(SCHEMA)
     expect(await apiFailure(post(`${CENTRO}/nao-existe/unavailabilities`, period('2026-12-01T08:00:00', '2026-12-01T09:00:00')))).toMatchObject(
       missing("funcionário não encontrado: 'nao-existe'"),
     )
@@ -752,6 +752,140 @@ describe('POST …/login (criar login do funcionário)', () => {
   it.each(['owner', 'hr'] as const)('%s também cria login', async (account) => {
     await loginAs(account)
     await expect(post<EmployeeLoginResponse>(path(BRUNO), { email: 'bruno@bellavista.dev', delivery: 'email' })).resolves.toMatchObject({ setup_link: null })
+  })
+})
+
+/**
+ * Paridade fina com o backend real (lido em `restaurant-hub/.../staff/adapters/inbound/http/router.py`
+ * e nos use cases): toda rota avalia autenticar → schema → identificadores → autorizar →
+ * value objects → carregar (404) → regra de domínio.
+ */
+describe('paridade com o backend — ordem de avaliação', () => {
+  const idError = (entity: string) => invalid(`identificador de ${entity} não pode ser vazio`)
+
+  it('schema vem ANTES da autorização (quem receberia 403 recebe 422 pelo corpo torto)', async () => {
+    await loginAs('manager')
+    expect(await apiFailure(post(SHOPPING, {}))).toMatchObject(SCHEMA)
+    expect(await apiFailure(patch(`${SHOPPING}/${LARISSA}`, {}))).toMatchObject(SCHEMA)
+    expect(await apiFailure(post(`${SHOPPING}/${LARISSA}/copies`, {}))).toMatchObject(SCHEMA)
+    expect(await apiFailure(post(`${SHOPPING}/${LARISSA}/login`, { email: 'a@b.dev' }))).toMatchObject(SCHEMA)
+    await loginAs('employee')
+    expect(await apiFailure(post('/job-functions', {}))).toMatchObject(SCHEMA)
+    expect(await apiFailure(patch(`/job-functions/${FN(1)}`, {}))).toMatchObject(SCHEMA)
+  })
+
+  it('identificador vazio/só espaços no path, na query ou no corpo → 422 staff_error ANTES da autorização', async () => {
+    await loginAs('employee')
+    expect(await apiFailure(get('/units/%20/employees'))).toMatchObject(idError('unidade'))
+    expect(await apiFailure(patch('/job-functions/%20', { name: 'X' }))).toMatchObject(idError('função de trabalho'))
+    expect(await apiFailure(del('/job-functions/%20%20'))).toMatchObject(idError('função de trabalho'))
+    expect(await apiFailure(post(`${CENTRO}/%20/termination`))).toMatchObject(idError('funcionário'))
+    expect(await apiFailure(post(CENTRO, newEmployee({ job_function_ids: [' '] })))).toMatchObject(idError('função de trabalho'))
+    expect(await apiFailure(put(`${CENTRO}/${ANA}/job-functions`, { job_function_ids: [FN(1), '\u0000'] }))).toMatchObject(idError('função de trabalho'))
+    expect(await apiFailure(post(`${CENTRO}/${ANA}/copies`, { target_unit_id: ' ' }))).toMatchObject(idError('unidade'))
+  })
+
+  it('criação: carga e preferência inválidas (value objects) vêm antes do 404 de função', async () => {
+    await loginAs('manager')
+    const ghost = { job_function_ids: ['nao-existe'] }
+    expect(await apiFailure(post(CENTRO, newEmployee({ ...ghost, workload_profile: { type: 'fixed', weekly_hours: 'abc' } })))).toMatchObject(invalid(/carga semanal contratada inválida/))
+    expect(await apiFailure(post(CENTRO, newEmployee({ ...ghost, shift_preference: [] })))).toMatchObject(invalid('preferência de turno exige ao menos um período'))
+    expect(await apiFailure(post(CENTRO, newEmployee({ ...ghost, name: '' })))).toMatchObject(missing("função de trabalho não encontrada: 'nao-existe'"))
+  })
+
+  it('criação: nome vazio é checado antes de "sem função"; a função ausente reportada é a de MENOR id', async () => {
+    await loginAs('manager')
+    expect(await apiFailure(post(CENTRO, newEmployee({ name: ' ', job_function_ids: [] })))).toMatchObject(invalid('nome de funcionário não pode ser vazio'))
+    expect(await apiFailure(post(CENTRO, newEmployee({ job_function_ids: [FN(1), 'zzz', 'aaa'] })))).toMatchObject(missing("função de trabalho não encontrada: 'aaa'"))
+    expect(await apiFailure(put(`${CENTRO}/${ANA}/job-functions`, { job_function_ids: ['zzz', 'aaa'] }))).toMatchObject(missing("função de trabalho não encontrada: 'aaa'"))
+  })
+
+  it('jornada fixa também proíbe campo extra; preferência exige lista de STRINGS (422 de schema)', async () => {
+    await loginAs('manager')
+    expect(await apiFailure(post(CENTRO, newEmployee({ workload_profile: { type: 'fixed', weekly_hours: '40', bonus: 1 } })))).toMatchObject(SCHEMA)
+    expect(await apiFailure(put(`${CENTRO}/${ANA}/workload-profile`, { workload_profile: { type: 'fixed', weekly_hours: '40', extra: null } }))).toMatchObject(SCHEMA)
+    expect(await apiFailure(put(`${CENTRO}/${ANA}/shift-preference`, { shift_preference: [1] }))).toMatchObject(SCHEMA)
+    expect(await apiFailure(post(CENTRO, newEmployee({ shift_preference: ['night', null] })))).toMatchObject(SCHEMA)
+  })
+
+  it('edições de jornada/preferência: value object inválido vem antes do 404 de funcionário', async () => {
+    await loginAs('manager')
+    expect(await apiFailure(put(`${CENTRO}/nao-existe/workload-profile`, { workload_profile: { type: 'fixed', weekly_hours: '0' } }))).toMatchObject(invalid(/carga semanal/))
+    expect(await apiFailure(put(`${CENTRO}/nao-existe/shift-preference`, { shift_preference: [] }))).toMatchObject(invalid(/ao menos um período/))
+  })
+
+  it('renomear função: 404 vem antes do nome inválido; renomear funcionário idem', async () => {
+    await loginAs('manager')
+    expect(await apiFailure(patch('/job-functions/nao-existe', { name: '' }))).toMatchObject(missing("função de trabalho não encontrada: 'nao-existe'"))
+    expect(await apiFailure(patch(`${CENTRO}/nao-existe`, { name: '' }))).toMatchObject(missing("funcionário não encontrado: 'nao-existe'"))
+  })
+
+  it('indisponibilidade: texto que não é data/hora (ou data impossível) → 422 de SCHEMA, não de domínio', async () => {
+    await loginAs('manager')
+    const path = `${CENTRO}/${BRUNO}/unavailabilities`
+    for (const [start, end] of [
+      ['ontem', 'amanhã'],
+      ['2026-02-30T08:00:00', '2026-03-01T08:00:00'],
+      ['2026-12-01T25:00:00', '2026-12-02T08:00:00'],
+      ['', ''],
+    ] as const) {
+      expect(await apiFailure(post(path, { start, end })), start).toMatchObject(SCHEMA)
+      expect(await apiFailure(del(path, { start, end })), start).toMatchObject(SCHEMA)
+    }
+  })
+
+  it('indisponibilidade: a mensagem de "ingênuo" é a do backend; value object vem antes do 404', async () => {
+    await loginAs('manager')
+    const naive = invalid('período de indisponibilidade inválido: instantes devem ser ingênuos (wall-clock do fuso da unidade, sem tzinfo)')
+    expect(await apiFailure(post(`${CENTRO}/${BRUNO}/unavailabilities`, { start: '2026-12-01T08:00:00Z', end: '2026-12-01T12:00:00Z' }))).toMatchObject(naive)
+    expect(await apiFailure(post(`${CENTRO}/nao-existe/unavailabilities`, { start: '2026-12-01T12:00:00', end: '2026-12-01T08:00:00' }))).toMatchObject(
+      invalid('período de indisponibilidade inválido: início deve anteceder o fim'),
+    )
+    expect(await apiFailure(del(`${CENTRO}/nao-existe/unavailabilities`, { start: '2026-12-01T08:00:00+00:00', end: '2026-12-01T12:00:00+00:00' }))).toMatchObject(naive)
+    expect(await apiFailure(del(`${CENTRO}/${BRUNO}/unavailabilities`, { start: '2026-12-01T12:00:00', end: '2026-12-01T08:00:00' }))).toMatchObject(
+      invalid('período de indisponibilidade inválido: início deve anteceder o fim'),
+    )
+  })
+
+  it('remoção de indisponibilidade compara INSTANTES: o mesmo horário sem segundos casa com o gravado', async () => {
+    await loginAs('manager')
+    const path = `${CENTRO}/${BRUNO}/unavailabilities`
+    await post(path, { start: '2026-12-10T08:00:00', end: '2026-12-10T12:00:00' })
+    const updated = await del<Employee>(path, { start: '2026-12-10T08:00', end: '2026-12-10T12:00' })
+    expect(updated.unavailabilities).toEqual([])
+  })
+
+  it('cópia: as DUAS unidades são autorizadas antes de procurar o funcionário', async () => {
+    await loginAs('manager')
+    expect(await apiFailure(post(`${CENTRO}/nao-existe/copies`, { target_unit_id: IDS.shopping }))).toMatchObject(FORBIDDEN)
+    expect(await apiFailure(post(`${CENTRO}/nao-existe/copies`, { target_unit_id: 'unidade-fantasma' }))).toMatchObject(FORBIDDEN)
+  })
+
+  it('login: o corpo sem e-mail é 422 de schema (não "e-mail inválido: undefined")', async () => {
+    await loginAs('manager')
+    expect(await apiFailure(post(`${CENTRO}/${BRUNO}/login`, { delivery: 'email' }))).toMatchObject(SCHEMA)
+    expect(await apiFailure(post(`${CENTRO}/${BRUNO}/login`, { email: 7, delivery: 'email' }))).toMatchObject(SCHEMA)
+  })
+
+  it('login: as guardas do registro (já tem login, desligado) vêm antes da validação do e-mail', async () => {
+    await loginAs('manager')
+    expect(await apiFailure(post(`${CENTRO}/${ANA}/login`, { email: 'ruim', delivery: 'email' }))).toMatchObject(taken(`funcionário já tem login vinculado: '${ANA}'`))
+    expect(await apiFailure(post(`${CENTRO}/${KARINA}/login`, { email: 'ruim', delivery: 'email' }))).toMatchObject(taken(/desligado não pode receber login/))
+    // "Já tem login" é checado antes de "desligado".
+    await post(`${CENTRO}/${ANA}/termination`)
+    expect(await apiFailure(post(`${CENTRO}/${ANA}/login`, { email: 'nova@bellavista.dev', delivery: 'email' }))).toMatchObject(taken(/já tem login vinculado/))
+  })
+
+  it('include_inactive aceita os booleanos do FastAPI (1/0, yes/no, on/off) e recusa o resto com 422 de schema', async () => {
+    await loginAs('manager')
+    for (const truthy of ['1', 'true', 'True', 'yes', 'on']) {
+      expect((await get<Employee[]>(CENTRO, { include_inactive: truthy })).length, truthy).toBe(11)
+    }
+    for (const falsy of ['0', 'false', 'no', 'off']) {
+      expect((await get<Employee[]>(CENTRO, { include_inactive: falsy })).length, falsy).toBe(10)
+    }
+    expect(await apiFailure(get(CENTRO, { include_inactive: 'talvez' }))).toMatchObject(SCHEMA)
+    expect(await apiFailure(get(CENTRO, { include_inactive: '' }))).toMatchObject(SCHEMA)
   })
 })
 
