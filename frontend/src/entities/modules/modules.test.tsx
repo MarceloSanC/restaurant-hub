@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { ModuleId } from '@/shared/api/planned'
 import { AVAILABILITY_LABELS, getModule, MODULES } from './catalog'
 import { setModuleEnabled, useModulePreferences } from './preferences'
@@ -118,6 +118,54 @@ describe('preferências de módulos', () => {
     const first = result.current.preferences
     rerender()
     expect(result.current.preferences).toBe(first)
+  })
+
+  it('storage adulterado não desliga o módulo obrigatório nem aceita valor que não é booleano', () => {
+    const tenant = freshTenant()
+    window.localStorage.setItem(`rh:modules:${tenant}`, JSON.stringify({ scheduling: false, hub: 'não', pos: 0, delivery: false, desconhecido: false }))
+    const { result } = renderHook(() => useModulePreferences(tenant))
+    expect(result.current.preferences).toEqual({ ...ALL_ON, delivery: false })
+  })
+
+  it.each(['[false]', '"hub"', 'null', '{'])('storage com forma errada (%s) cai no default', (raw) => {
+    const tenant = freshTenant()
+    window.localStorage.setItem(`rh:modules:${tenant}`, raw)
+    const { result } = renderHook(() => useModulePreferences(tenant))
+    expect(result.current.preferences).toEqual(ALL_ON)
+  })
+
+  it('não serve cache velho: storage limpo (logout em outra aba, reset da demo) volta ao default', () => {
+    const tenant = freshTenant()
+    setModuleEnabled(tenant, 'hub', false)
+    window.localStorage.clear()
+    const { result } = renderHook(() => useModulePreferences(tenant))
+    expect(result.current.preferences).toEqual(ALL_ON)
+  })
+
+  it('mudança feita em OUTRA aba chega ao hook montado (evento storage)', () => {
+    const tenant = freshTenant()
+    const { result } = renderHook(() => useModulePreferences(tenant))
+    expect(result.current.preferences.timeclock).toBe(true)
+    act(() => {
+      window.localStorage.setItem(`rh:modules:${tenant}`, JSON.stringify({ ...ALL_ON, timeclock: false }))
+      window.dispatchEvent(new StorageEvent('storage', { key: `rh:modules:${tenant}` }))
+    })
+    expect(result.current.preferences.timeclock).toBe(false)
+  })
+
+  it('com storage indisponível a preferência vale em memória durante a sessão', () => {
+    const tenant = freshTenant()
+    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('negado', 'SecurityError')
+    })
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('negado', 'SecurityError')
+    })
+    const { result } = renderHook(() => useModulePreferences(tenant))
+    act(() => result.current.setEnabled('hub', false))
+    expect(result.current.preferences.hub).toBe(false)
+    getItem.mockRestore()
+    setItem.mockRestore()
   })
 
   it('trocar de restaurante troca o snapshot', () => {
