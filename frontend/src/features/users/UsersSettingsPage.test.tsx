@@ -259,6 +259,7 @@ describe('UsersSettingsPage (modo live — sem listagem de usuários)', () => {
     expect(await screen.findByText('Recurso em desenvolvimento')).toBeInTheDocument()
     expect(screen.getByText(/convidar e criar usuário funcionam normalmente/i)).toBeInTheDocument()
     expect(screen.queryByText(/prévia com dados de demonstração/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^prévia/i)).not.toBeInTheDocument()
 
     const dialog = await openNewUser(user)
     // Sem `GET /me` não há unidades conhecidas: o id entra à mão.

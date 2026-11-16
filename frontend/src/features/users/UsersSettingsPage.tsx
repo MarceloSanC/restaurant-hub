@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { ApiError, isApiError } from '@/shared/api/errors'
 import { PLANNED, type UnitDetails } from '@/shared/api/planned'
 import type { Role, UserResponse } from '@/shared/api/schema'
+import { env } from '@/shared/config/env'
 import { plural } from '@/shared/lib/format'
 import { Badge } from '@/shared/ui/badge'
 import { PreviewBadge, PreviewNotice } from '@/shared/ui/callout'
@@ -52,7 +53,7 @@ export function UsersSettingsPage() {
           <div className="flex flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2">
               <CardTitle>Usuários e acessos</CardTitle>
-              <PreviewBadge planned={PLANNED.userList} />
+              {env.apiMode === 'mock' && <PreviewBadge planned={PLANNED.userList} />}
             </div>
             <CardDescription>
               Quem entra no sistema, com qual papel e em quais unidades. “Usuário” é a conta de acesso; o cadastro de
