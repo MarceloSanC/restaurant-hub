@@ -48,33 +48,39 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     configureAuth({
       getAccessToken: () => readSession()?.accessToken ?? null,
+      // `false` = o servidor recusou o refresh (sessão perdida). Falha de rede ou 5xx NÃO
+      // é perda de sessão: a rejeição sobe para a requisição e o par guardado continua valendo.
       refresh: async () => {
-        try {
-          const next = await refreshSession()
-          setSession(next)
-          return next !== null
-        } catch {
-          return false
-        }
+        const next = await refreshSession()
+        setSession(next)
+        return next !== null
       },
       onSessionLost: endSession,
     })
     return () => configureAuth(null)
   }, [endSession])
 
-  // Outra aba fez login, logout ou rotacionou: adota o estado do storage.
+  // Outra aba fez login, logout ou rotacionou: adota o estado do storage. `key === null`
+  // é o storage limpo por inteiro. Se a CONTA mudou, o cache guarda dados da anterior.
   useEffect(() => {
+    const currentUser = session ? (decodeClaims(session.accessToken)?.sub ?? null) : null
     const onStorage = (event: StorageEvent) => {
-      if (event.key === SESSION_KEY) setSession(readSession())
+      if (event.key !== SESSION_KEY && event.key !== null) return
+      const next = readSession()
+      const nextUser = next ? (decodeClaims(next.accessToken)?.sub ?? null) : null
+      if (nextUser !== currentUser) queryClient.clear()
+      setSession(next)
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
-  }, [])
+  }, [session, queryClient])
 
   // Renovação proativa: evita o 401 → refresh → retry na primeira requisição após 15 min.
   useEffect(() => {
     if (!session) return
-    const delay = Math.max(msUntilExpiry(session) - REFRESH_MARGIN_MS, 5_000)
+    const remaining = msUntilExpiry(session)
+    // Expiração ilegível (NaN) cai no piso em vez de virar um timer imediato.
+    const delay = Math.max(Number.isFinite(remaining) ? remaining - REFRESH_MARGIN_MS : 0, 5_000)
     const timer = window.setTimeout(() => {
       refreshSession()
         .then((next) => {

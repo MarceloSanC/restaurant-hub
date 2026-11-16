@@ -372,6 +372,100 @@ describe('SessionProvider — renovação proativa', () => {
   })
 })
 
+describe('SessionProvider — a sessão não cai por instabilidade', () => {
+  it('rede cai DURANTE a renovação disparada por um 401: mantém a sessão e devolve erro de rede', async () => {
+    await loginAs('manager')
+    const before = readStoredSession()
+    const { result } = mount()
+    spy.intercept((request) => {
+      if (request.url.endsWith('/auth/refresh')) throw new TypeError('Failed to fetch')
+      if (request.url.endsWith('/job-functions')) return UNAUTHORIZED
+      return undefined
+    })
+
+    let error: unknown
+    await act(async () => {
+      error = await apiFailure(apiFetch('/job-functions'))
+    })
+
+    expect(error).toMatchObject({ status: 0, type: 'network' })
+    expect(result.current.status).toBe('authenticated')
+    expect(readStoredSession()).toEqual(before)
+
+    // A rede voltou: a mesma sessão renova e a requisição segue.
+    spy.clearIntercept()
+    let failed = false
+    spy.intercept((request) => {
+      if (request.url.endsWith('/job-functions') && !failed) {
+        failed = true
+        return UNAUTHORIZED
+      }
+      return undefined
+    })
+    await act(async () => {
+      await apiFetch('/job-functions')
+    })
+    expect(result.current.status).toBe('authenticated')
+  })
+
+  it('expiração ilegível no storage não dispara renovação imediata (respeita o piso de 5 s)', async () => {
+    vi.useFakeTimers()
+    const tokens = toStoredSession(await loginTokens('manager'))
+    writeStoredSession({ ...tokens, accessExpiresAt: 'data-invalida' })
+    mount()
+    await act(() => vi.advanceTimersByTimeAsync(4999))
+    expect(spy.to('/auth/refresh')).toHaveLength(0)
+    await act(() => vi.advanceTimersByTimeAsync(1))
+    expect(spy.to('/auth/refresh', 'POST')).toHaveLength(1)
+  })
+})
+
+describe('SessionProvider — troca de conta em outra aba', () => {
+  it('storage limpo por inteiro em outra aba (evento com key null) encerra a sessão aqui', async () => {
+    await loginAs('manager')
+    const { result } = mount()
+    window.localStorage.clear()
+    storageEvent(null)
+    expect(result.current.status).toBe('anonymous')
+  })
+
+  it('outra conta entrou em outra aba: o cache de dados da conta anterior é descartado', async () => {
+    await loginAs('manager')
+    client.setQueryData(['staff', 'employees', IDS.centro], [{ id: 'e1', name: 'Ana' }])
+    const { result } = mount()
+
+    writeStoredSession(toStoredSession(await loginTokens('employee')))
+    storageEvent(SESSION_STORAGE_KEY)
+
+    expect(result.current).toMatchObject({ status: 'authenticated', role: 'employee', userId: IDS.users.employee })
+    expect(client.getQueryData(['staff', 'employees', IDS.centro])).toBeUndefined()
+  })
+
+  it('logout em outra aba descarta o cache de dados', async () => {
+    await loginAs('manager')
+    client.setQueryData(['x'], 1)
+    mount()
+    window.localStorage.removeItem(SESSION_STORAGE_KEY)
+    storageEvent(SESSION_STORAGE_KEY)
+    expect(client.getQueryData(['x'])).toBeUndefined()
+  })
+
+  it('a MESMA conta rotacionando o token em outra aba preserva o cache', async () => {
+    await loginAs('manager')
+    client.setQueryData(['x'], 1)
+    const { result } = mount()
+    const rotated = await apiFetch<Parameters<typeof toStoredSession>[0]>('/auth/refresh', {
+      method: 'POST',
+      body: { refresh_token: readStoredSession()?.refreshToken },
+      auth: false,
+    })
+    writeStoredSession(toStoredSession(rotated))
+    storageEvent(SESSION_STORAGE_KEY)
+    expect(result.current.sessionExpiresAt).toBe(rotated.refresh_token_expires_at)
+    expect(client.getQueryData(['x'])).toBe(1)
+  })
+})
+
 describe('sessão expirada no servidor', () => {
   it('access vencido de verdade: a primeira requisição renova e segue (fluxo completo no mock)', async () => {
     vi.useFakeTimers()
