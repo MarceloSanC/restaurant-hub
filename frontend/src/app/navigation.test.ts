@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest'
+import type { ModuleId } from '@/shared/api/planned'
+import { ROLES, type Role } from '@/shared/api/schema'
+import { MODULES, type ModulePreferences } from '@/entities/modules'
+import { buildNavigation, type NavSection } from './navigation'
+
+const ALL_ON = Object.fromEntries(MODULES.map((m) => [m.id, true])) as ModulePreferences
+const without = (...ids: ModuleId[]): ModulePreferences => ({ ...ALL_ON, ...Object.fromEntries(ids.map((id) => [id, false])) })
+
+const UNIT = 'u1'
+const nav = (role: Role | null, options: { unitId?: string | null; unitName?: string | null; modules?: ModulePreferences } = {}) =>
+  buildNavigation({
+    role,
+    unitId: options.unitId === undefined ? UNIT : options.unitId,
+    unitName: options.unitName === undefined ? 'Centro' : options.unitName,
+    modules: options.modules ?? ALL_ON,
+  })
+
+const labels = (sections: NavSection[]) => sections.map((s) => [s.title ?? null, s.items.map((i) => i.label)] as const)
+const links = (sections: NavSection[]) => sections.flatMap((s) => s.items.map((i) => i.to))
+const section = (sections: NavSection[], title: string) => sections.find((s) => s.title === title)
+
+describe('buildNavigation — por papel (todos os módulos ligados, com unidade em foco)', () => {
+  it('dono: unidade (equipe, escalas, calendário, ponto), restaurante (minha escala, funções, hub), em breve e configurações', () => {
+    expect(labels(nav('owner'))).toEqual([
+      [null, ['Início']],
+      ['Centro', ['Equipe', 'Escalas', 'Calendário', 'Ponto']],
+      ['Restaurante', ['Minha escala', 'Funções', 'Hub de análise']],
+      ['Em breve', ['Estoque', 'Caixa (Eyemobile)', 'Pedidos em mesa', 'Delivery', 'Assinatura']],
+      [null, ['Configurações']],
+    ])
+  })
+
+  it('gerente: igual ao dono na navegação (a diferença está dentro de Configurações)', () => {
+    expect(labels(nav('manager'))).toEqual(labels(nav('owner')))
+  })
+
+  it('RH: equipe, escala (leitura) e ponto; sem hub e sem "em breve"', () => {
+    expect(labels(nav('hr'))).toEqual([
+      [null, ['Início']],
+      ['Centro', ['Equipe', 'Escalas', 'Calendário', 'Ponto']],
+      ['Restaurante', ['Minha escala', 'Funções']],
+      [null, ['Configurações']],
+    ])
+  })
+
+  it('funcionário: só a própria escala — nenhuma seção de unidade, mesmo com unidade em foco', () => {
+    expect(labels(nav('employee'))).toEqual([
+      [null, ['Início']],
+      ['Restaurante', ['Minha escala']],
+      [null, ['Configurações']],
+    ])
+  })
+
+  it('admin da plataforma: só restaurantes — nada de tenant', () => {
+    expect(labels(nav('platform_admin', { unitId: null, unitName: null }))).toEqual([
+      [null, ['Início']],
+      ['Plataforma', ['Restaurantes']],
+      [null, ['Configurações']],
+    ])
+    expect(labels(nav('platform_admin'))).toEqual(labels(nav('platform_admin', { unitId: null })))
+  })
+
+  it('sem papel (sessão ainda não resolvida): só início e configurações', () => {
+    expect(labels(nav(null))).toEqual([
+      [null, ['Início']],
+      [null, ['Configurações']],
+    ])
+  })
+
+  it('todo papel tem "Início" primeiro e "Configurações" por último', () => {
+    for (const role of ROLES) {
+      const sections = nav(role)
+      expect(sections[0]?.items[0]).toMatchObject({ to: '/', label: 'Início', end: true })
+      expect(sections[sections.length - 1]?.items).toEqual([expect.objectContaining({ to: '/configuracoes', label: 'Configurações' })])
+    }
+  })
+})
+
+describe('buildNavigation — unidade em foco', () => {
+  it('os links da unidade levam o id da unidade no path', () => {
+    expect(section(nav('owner', { unitId: 'abc' }), 'Centro')?.items.map((i) => i.to)).toEqual([
+      '/u/abc/equipe',
+      '/u/abc/escalas',
+      '/u/abc/calendario',
+      '/u/abc/ponto',
+    ])
+  })
+
+  it('sem unidade em foco, a seção de unidade some (nada de link para /u/null)', () => {
+    for (const role of ['owner', 'manager', 'hr'] as const) {
+      const sections = nav(role, { unitId: null, unitName: null })
+      expect(links(sections).some((to) => to.startsWith('/u/'))).toBe(false)
+      expect(section(sections, 'Restaurante')).toBeDefined()
+    }
+  })
+
+  it('unidade do path que o ator não enxerga (sem nome): a seção aparece com o título genérico', () => {
+    expect(nav('manager', { unitId: 'x', unitName: null })[1]?.title).toBe('Unidade')
+  })
+
+  it('o título da seção é o nome da unidade', () => {
+    expect(nav('owner', { unitName: 'Shopping Norte' })[1]?.title).toBe('Shopping Norte')
+  })
+})
+
+describe('buildNavigation — módulos do restaurante', () => {
+  it('ponto desligado: some o item da unidade', () => {
+    const sections = nav('owner', { modules: without('timeclock') })
+    expect(section(sections, 'Centro')?.items.map((i) => i.label)).toEqual(['Equipe', 'Escalas', 'Calendário'])
+  })
+
+  it('hub desligado: some do restaurante', () => {
+    expect(section(nav('owner', { modules: without('hub') }), 'Restaurante')?.items.map((i) => i.label)).toEqual(['Minha escala', 'Funções'])
+  })
+
+  it('escala desligada (defensivo — o módulo é obrigatório): somem escalas, calendário e minha escala; equipe e funções ficam', () => {
+    const sections = nav('manager', { modules: without('scheduling') })
+    expect(section(sections, 'Centro')?.items.map((i) => i.label)).toEqual(['Equipe', 'Ponto'])
+    expect(section(sections, 'Restaurante')?.items.map((i) => i.label)).toEqual(['Funções', 'Hub de análise'])
+  })
+
+  it('funcionário com a escala desligada fica sem a seção Restaurante (seção vazia não aparece)', () => {
+    expect(labels(nav('employee', { modules: without('scheduling') }))).toEqual([
+      [null, ['Início']],
+      [null, ['Configurações']],
+    ])
+  })
+
+  it('"Em breve" lista só os módulos planejados que o restaurante deixou ligados, com o Step', () => {
+    const upcoming = section(nav('owner', { modules: without('pos', 'billing') }), 'Em breve')
+    expect(upcoming?.items.map((i) => [i.label, i.to, i.badge])).toEqual([
+      ['Estoque', '/modulos/inventory', 'Step 9'],
+      ['Pedidos em mesa', '/modulos/table-orders', 'Step 11'],
+      ['Delivery', '/modulos/delivery', 'Step 12'],
+    ])
+  })
+
+  it('com todos os planejados desligados, "Em breve" some', () => {
+    const sections = nav('owner', { modules: without('inventory', 'pos', 'table-orders', 'delivery', 'billing') })
+    expect(section(sections, 'Em breve')).toBeUndefined()
+  })
+
+  it('preferência ausente para um módulo conta como ligado (módulo novo aparece)', () => {
+    const partial = { hub: true } as ModulePreferences
+    expect(labels(nav('owner', { modules: partial }))).toEqual(labels(nav('owner')))
+  })
+})
+
+describe('buildNavigation — integridade', () => {
+  it('itens de recurso previsto levam o selo "Prévia"; os reais, não', () => {
+    const items = nav('owner').flatMap((s) => s.items)
+    const badge = (label: string) => items.find((i) => i.label === label)?.badge
+    for (const label of ['Escalas', 'Calendário', 'Ponto', 'Minha escala', 'Hub de análise']) expect(badge(label), label).toBe('Prévia')
+    for (const label of ['Início', 'Equipe', 'Funções', 'Configurações']) expect(badge(label), label).toBeUndefined()
+  })
+
+  it('nenhum destino repetido e todo item tem ícone', () => {
+    for (const role of ROLES) {
+      const items = nav(role).flatMap((s) => s.items)
+      expect(new Set(items.map((i) => i.to)).size, role).toBe(items.length)
+      for (const item of items) expect(item.icon, `${role}/${item.label}`).toBeTruthy()
+    }
+  })
+})
