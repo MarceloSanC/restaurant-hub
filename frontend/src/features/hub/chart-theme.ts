@@ -4,9 +4,12 @@
  */
 export const SERIES_COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)', 'var(--chart-6)'] as const
 
-/** Cor da N-ésima série. Não cicla: além da paleta, tudo cai no neutro (`--chart-6`). */
+/** Tom neutro de "Outros": série além dos 6 slots nunca ganha um matiz gerado nem repete um slot. */
+export const OTHER_SERIES_COLOR = 'var(--muted-foreground)'
+
+/** Cor da N-ésima série. Não cicla: além da paleta, tudo cai no neutro de "Outros". */
 export function seriesColor(index: number): string {
-  return SERIES_COLORS[index] ?? 'var(--chart-6)'
+  return SERIES_COLORS[index] ?? OTHER_SERIES_COLOR
 }
 
 export const AXIS_TICK = { fill: 'var(--muted-foreground)', fontSize: 12 } as const

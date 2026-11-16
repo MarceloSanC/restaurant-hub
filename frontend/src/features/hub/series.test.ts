@@ -85,7 +85,7 @@ describe('chart-theme', () => {
   it('as séries usam os tokens de gráfico em ordem fixa e o eixo lê em horas', () => {
     expect(seriesColor(0)).toBe('var(--chart-1)')
     expect(seriesColor(5)).toBe('var(--chart-6)')
-    expect(seriesColor(6)).toBe('var(--chart-6)')
+    expect(seriesColor(6)).toBe('var(--muted-foreground)')
     expect(toHours(90)).toBe(1.5)
     expect(toHours(100)).toBe(1.67)
   })
