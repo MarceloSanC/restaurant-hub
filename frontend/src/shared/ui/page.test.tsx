@@ -97,9 +97,9 @@ describe('initials', () => {
 })
 
 describe('Avatar / VisuallyHidden / Kbd', () => {
-  it('Avatar mostra as iniciais', async () => {
+  it('Avatar mostra as iniciais já no primeiro render (sem quadro vazio)', () => {
     render(<Avatar name="Ana Souza" className="size-7" />)
-    expect(await screen.findByText('AS')).toBeInTheDocument()
+    expect(screen.getByText('AS')).toBeInTheDocument()
   })
 
   it('VisuallyHidden fica só para leitor de tela; Kbd usa <kbd>', () => {
