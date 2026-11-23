@@ -6,7 +6,7 @@ const envState = vi.hoisted(() => ({ apiBaseUrl: 'http://api.test', apiMode: 'mo
 vi.mock('@/shared/config/env', () => ({ env: envState }))
 
 import { API_PREFIX, apiFetch, buildUrl, configureAuth, type AuthHandlers } from './client'
-import { ApiError } from './errors'
+import { ApiError, plannedObject } from './errors'
 
 type TransportMock = ReturnType<typeof vi.fn<Transport>>
 
@@ -347,7 +347,7 @@ describe('apiFetch — rotas previstas (ADR 0.0.0004)', () => {
     const error = await failure(apiFetch('/me', { planned: PLANNED.me }))
     expect(transport).not.toHaveBeenCalled()
     expect(error).toMatchObject({ status: 501, type: 'not_available', isNotAvailable: true, planned: PLANNED.me })
-    expect(error.message).toContain(PLANNED.me.title)
+    expect(error.message).toContain(plannedObject(PLANNED.me))
   })
 
   it('modo live: a mensagem cita a Stage quando há uma', async () => {

@@ -4,15 +4,15 @@ import { ApiError, errorMessage, isApiError, messageFor } from './errors'
 describe('messageFor', () => {
   it('not_available com Stage', () => {
     expect(messageFor({ status: 501, type: 'not_available', planned: { stage: '4.5', title: 'A montagem da escala' } })).toBe(
-      'A montagem da escala ainda não está disponível na API — depende de Stage 4.5 do backend.',
+      'A API ainda não oferece a montagem da escala — depende de Stage 4.5 do backend.',
     )
   })
 
   it('not_available de lacuna (sem Stage) e sem referência', () => {
     expect(messageFor({ status: 501, type: 'not_available', planned: { stage: null, title: 'O perfil' } })).toBe(
-      'O perfil ainda não está disponível na API — depende de um endpoint ainda não planejado no backend.',
+      'A API ainda não oferece o perfil — depende de um endpoint ainda não planejado no backend.',
     )
-    expect(messageFor({ status: 501, type: 'not_available' })).toMatch(/^Este recurso ainda não está disponível/)
+    expect(messageFor({ status: 501, type: 'not_available' })).toMatch(/^A API ainda não oferece este recurso/)
   })
 
   it('rede: pelo tipo ou pelo status 0', () => {

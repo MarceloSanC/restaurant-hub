@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { CalendarX } from 'lucide-react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError } from '@/shared/api/errors'
+import { ApiError, plannedObject } from '@/shared/api/errors'
 import { PLANNED } from '@/shared/api/planned'
 
 const envState = vi.hoisted(() => ({ apiBaseUrl: 'http://api.test', apiMode: 'mock' as 'mock' | 'live', mockScenario: undefined }))
@@ -65,7 +65,7 @@ describe('ErrorState', () => {
     render(<ErrorState error={new ApiError({ status: 501, type: 'not_available', planned: PLANNED.schedules })} onRetry={vi.fn()} />)
     const status = screen.getByRole('status')
     expect(status).toHaveTextContent('Recurso em desenvolvimento')
-    expect(status).toHaveTextContent(PLANNED.schedules.title)
+    expect(status).toHaveTextContent(plannedObject(PLANNED.schedules))
     expect(status).toHaveTextContent('Stage 4.5')
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.queryByRole('button')).toBeNull()
@@ -81,7 +81,7 @@ describe('NotAvailableState', () => {
 
   it('sem referência usa um texto genérico', () => {
     render(<NotAvailableState />)
-    expect(screen.getByRole('status')).toHaveTextContent(/Esta tela depende de uma rota/)
+    expect(screen.getByRole('status')).toHaveTextContent(/O backend ainda não oferece/)
   })
 })
 
@@ -132,7 +132,7 @@ describe('PreviewNotice / PreviewBadge', () => {
     render(<PreviewNotice planned={PLANNED.schedules} />)
     const note = screen.getByRole('note')
     expect(note).toHaveTextContent('Prévia com dados de demonstração')
-    expect(note).toHaveTextContent(`${PLANNED.schedules.title} ainda não existe no backend (chega com a Stage 4.5)`)
+    expect(note).toHaveTextContent('O backend ainda não oferece a montagem e a consulta da escala (chega com a Stage 4.5)')
     expect(note).toHaveTextContent(/nada aqui é gravado no servidor real/)
   })
 

@@ -83,11 +83,21 @@ export function isApiError(value: unknown): value is ApiError {
   return value instanceof ApiError
 }
 
+/**
+ * O título de um `PlannedRef` como OBJETO da frase ("as tolerâncias do ponto"). Os títulos
+ * variam em gênero e número ("A configuração…", "As tolerâncias…"); usá-los como sujeito
+ * obrigaria a concordar o verbo com cada um. Como objeto, a frase vale para todos.
+ */
+export function plannedObject(planned: PlannedRef | undefined): string {
+  if (!planned) return 'este recurso'
+  return planned.title.charAt(0).toLowerCase() + planned.title.slice(1)
+}
+
 /** Mensagem PT-BR exibível para um erro. Mensagens de domínio do servidor passam direto. */
 export function messageFor({ status, type, detail, planned }: ApiErrorInit): string {
   if (type === 'not_available') {
     const who = planned?.stage ? `Stage ${planned.stage} do backend` : 'um endpoint ainda não planejado no backend'
-    return `${planned?.title ?? 'Este recurso'} ainda não está disponível na API — depende de ${who}.`
+    return `A API ainda não oferece ${plannedObject(planned)} — depende de ${who}.`
   }
   if (type === 'network' || status === 0) {
     return 'Não foi possível conectar à API. Verifique sua conexão ou se o servidor está no ar.'

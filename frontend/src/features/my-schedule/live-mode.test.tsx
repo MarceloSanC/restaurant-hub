@@ -11,7 +11,7 @@ describe('minha escala no modo live (rota prevista sem backend)', () => {
     await renderPage(<MySchedulePage />, { route: '/minha-escala', path: '/minha-escala', as: account })
     const state = await screen.findByRole('status')
     expect(state).toHaveTextContent('Recurso em desenvolvimento')
-    expect(state).toHaveTextContent('A consulta da própria escala')
+    expect(state).toHaveTextContent('O backend ainda não oferece a consulta da própria escala')
     expect(state).toHaveTextContent('Stage 4.5')
     expect(screen.queryByText('Prévia com dados de demonstração')).not.toBeInTheDocument()
     // A navegação de semana continua disponível (não depende do dado).

@@ -25,7 +25,7 @@ describe('escala no modo live (rota prevista sem backend)', () => {
     await renderPage(element, { route, path, as: 'manager' })
     const state = await screen.findByRole('status')
     expect(state).toHaveTextContent('Recurso em desenvolvimento')
-    expect(state).toHaveTextContent('A montagem e a consulta da escala')
+    expect(state).toHaveTextContent('O backend ainda não oferece a montagem e a consulta da escala')
     expect(state).toHaveTextContent('Stage 4.5')
     // Sem a faixa de prévia (ela é do modo demonstração) e sem ações que dependem do dado.
     expect(screen.queryByText('Prévia com dados de demonstração')).not.toBeInTheDocument()
