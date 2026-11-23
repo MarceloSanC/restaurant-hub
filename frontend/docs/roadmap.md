@@ -66,4 +66,3 @@ Cada uma é disparada por um evento do backend ou do piloto — não têm data.
 | Diretório de unidades e módulos por navegador | ADR 0.0.0007 | pedidos #1–#2 |
 | O mock de escala é uma aproximação da application do backend | `technical.md` §Simplificações | Stage 4.5 do backend |
 | Sem teste em navegador real; validação visual feita só por inspeção de código e jsdom | `technical.md` §Não verificado | Stage `1.x-e2e-browser` |
-| Limiar de cobertura do front abaixo do `fail_under = 90` do backend | `vitest.config.ts` | subir conforme a base de testes cresce |
