@@ -71,7 +71,8 @@ describe('SettingsLayout — estrutura', () => {
   it('cabeçalho da página, grupos nomeados e a seção ativa marcada', async () => {
     await renderSettings('owner', '/configuracoes/usuarios')
     expect(screen.getByRole('heading', { level: 1, name: 'Configurações' })).toBeInTheDocument()
-    expect(document.title).toBe('Configurações · Restaurant Hub')
+    // O <title> é da SEÇÃO, não do layout (o efeito do pai sobrescreveria o do filho).
+    expect(document.title).not.toBe('Configurações · Restaurant Hub')
     expect(within(sectionNav()).getByText('Restaurante')).toBeInTheDocument()
     expect(within(sectionNav()).getByText('Pessoal')).toBeInTheDocument()
     expect(within(sectionNav()).getByRole('link', { name: 'Usuários e acessos' })).toHaveAttribute('aria-current', 'page')
