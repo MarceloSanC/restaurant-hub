@@ -40,7 +40,7 @@ explica o escopo; não há contrato para construir tela.
 
 | Stage | Título | Status | Depende de |
 |---|---|---|---|
-| `1.1-spa-v1` | SPA v1: fundação + todas as telas (reais e em prévia) | review | backend `df6147c` |
+| `1.1-spa-v1` | SPA v1: fundação + todas as telas (reais e em prévia) — [concept](stages/1.1-spa-v1/concept.md), [technical](stages/1.1-spa-v1/technical.md) | review | backend `df6147c` |
 
 **Legenda de status (Stage):** `draft`, `in_progress`, `review`, `done`, `archived`.
 
@@ -65,4 +65,4 @@ Cada uma é disparada por um evento do backend ou do piloto — não têm data.
 | Refresh token em storage legível por script | ADR 0.0.0006 | pedido #6 ao backend |
 | Diretório de unidades e módulos por navegador | ADR 0.0.0007 | pedidos #1–#2 |
 | O mock de escala é uma aproximação da application do backend | `technical.md` §Simplificações | Stage 4.5 do backend |
-| Sem teste em navegador real; validação visual feita só por inspeção de código e jsdom | `technical.md` §Não verificado | Stage `1.x-e2e-browser` |
+| Sem suíte e2e em navegador; houve um passeio manual por script no Chrome (34 telas × papéis × larguras), não versionado | `technical.md` §3 e §6 | Stage `1.x-e2e-browser` |
