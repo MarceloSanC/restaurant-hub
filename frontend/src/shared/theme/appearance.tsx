@@ -1,4 +1,5 @@
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { branding } from '@/shared/config/branding'
 import { readJson, STORAGE_PREFIX, writeJson } from '@/shared/lib/storage'
 
 /**
@@ -81,6 +82,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     const preset = ACCENT_PRESETS.find((p) => p.id === appearance.accent)
     const value = preset ? (resolvedTheme === 'dark' ? preset.dark : preset.light) : null
     if (value) root.style.setProperty('--accent', value)
+    else if (branding.accentColor) root.style.setProperty('--accent', branding.accentColor)
     else root.style.removeProperty('--accent')
   }, [resolvedTheme, appearance.density, appearance.accent])
 
