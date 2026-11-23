@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, use, useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import { configureAuth } from '@/shared/api/client'
 import type { Role } from '@/shared/api/schema'
 import { hasPermission, type Permission } from './access'
@@ -27,6 +27,11 @@ export interface SessionContextValue {
   can: (permission: Permission) => boolean
   login: (email: string, password: string) => Promise<void>
   logout: () => Promise<void>
+  /**
+   * `true` depois de um "Sair" explícito NESTA aba, até o próximo login. Distingue a saída
+   * voluntária da sessão que caiu sozinha: só a segunda guarda o destino para depois do login.
+   */
+  loggedOut: boolean
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null)
@@ -45,7 +50,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [queryClient])
 
   // Porta de auth do cliente HTTP: o shared/api só conhece estas três funções.
-  useEffect(() => {
+  // Efeito de LAYOUT, não passivo: os efeitos passivos rodam de filho para pai, então as
+  // consultas das telas (que disparam num efeito passivo) sairiam ANTES de a porta existir —
+  // sem token, tomando 401 e rotacionando o refresh a cada carregamento de página.
+  useLayoutEffect(() => {
     configureAuth({
       getAccessToken: () => readSession()?.accessToken ?? null,
       // `false` = o servidor recusou o refresh (sessão perdida). Falha de rede ou 5xx NÃO
@@ -94,8 +102,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer)
   }, [session, endSession])
 
+  const [loggedOut, setLoggedOut] = useState(false)
+
   const login = useCallback(async (email: string, password: string) => {
     const tokens = await authApi.login({ email, password })
+    setLoggedOut(false)
     setSession(writeSession(tokens))
   }, [])
 
@@ -108,6 +119,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         /* logout local acontece de qualquer forma */
       }
     }
+    setLoggedOut(true)
     endSession()
   }, [endSession])
 
@@ -124,8 +136,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       can: (permission) => hasPermission(role, permission),
       login,
       logout,
+      loggedOut,
     }
-  }, [session, login, logout])
+  }, [session, login, logout, loggedOut])
 
   return <SessionContext value={value}>{children}</SessionContext>
 }

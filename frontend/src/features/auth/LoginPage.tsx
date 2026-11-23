@@ -8,7 +8,7 @@ import { demoAccounts } from '@/shared/config/demo'
 import { Button } from '@/shared/ui/button'
 import { Field, FieldGroup, FormError } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
-import { useSession } from '@/entities/session'
+import { safeFrom, useSession } from '@/entities/session'
 import { AuthLayout } from './AuthLayout'
 import { loginSchema, type LoginValues } from './schemas'
 
@@ -23,7 +23,7 @@ export function LoginPage() {
   const { login } = useSession()
   const navigate = useNavigate()
   const location = useLocation()
-  const from = (location.state as { from?: string } | null)?.from ?? '/'
+  const from = safeFrom(location.state)
   const [serverError, setServerError] = useState<string | null>(null)
   const demo = demoAccounts()
 

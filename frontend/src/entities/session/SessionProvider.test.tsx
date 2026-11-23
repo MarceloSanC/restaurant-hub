@@ -1,5 +1,5 @@
-import type { QueryClient } from '@tanstack/react-query'
-import { act, renderHook } from '@testing-library/react'
+import { useQuery, type QueryClient } from '@tanstack/react-query'
+import { act, render, renderHook, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiFetch } from '@/shared/api/client'
@@ -287,6 +287,29 @@ describe('SessionProvider — porta de auth do cliente HTTP', () => {
     await apiFailure(apiFetch('/job-functions'))
     expect(spy.to('/job-functions')[0]?.headers.Authorization).toBeUndefined()
     expect(spy.to('/auth/refresh')).toHaveLength(0)
+  })
+})
+
+describe('SessionProvider — a porta de auth fica pronta ANTES das consultas dos filhos', () => {
+  it('ao abrir o app com sessão guardada, a primeira consulta já sai com o Bearer — sem 401 nem renovação', async () => {
+    await loginAs('manager')
+    const before = readStoredSession()
+    function FirstScreen() {
+      const query = useQuery({ queryKey: ['job-functions'], queryFn: () => apiFetch<JobFunctionResponse[]>('/job-functions') })
+      return <p>{query.isSuccess ? `${query.data.length} funções` : 'carregando'}</p>
+    }
+    render(
+      <Providers client={client}>
+        <FirstScreen />
+      </Providers>,
+    )
+    expect(await screen.findByText('6 funções')).toBeInTheDocument()
+    const calls = spy.to('/job-functions')
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.headers.Authorization).toBe(`Bearer ${before?.accessToken}`)
+    // Sem a porta pronta, a consulta saía anônima, tomava 401 e ROTACIONAVA o refresh a cada F5.
+    expect(spy.to('/auth/refresh')).toHaveLength(0)
+    expect(readStoredSession()).toEqual(before)
   })
 })
 

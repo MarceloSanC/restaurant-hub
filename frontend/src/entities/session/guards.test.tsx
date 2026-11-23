@@ -1,9 +1,11 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { installMock, loginAs, Providers, type TestAccount } from '@/test/render'
 import { Can, RedirectIfAuthenticated, RequireAuth } from './guards'
+import { useSession } from './SessionProvider'
 
 function LocationProbe({ label }: { label: string }) {
   const location = useLocation()
@@ -56,6 +58,123 @@ describe('RedirectIfAuthenticated', () => {
   it('com sessão, /login leva ao início', async () => {
     await renderAt('/login', ROUTES, 'owner')
     expect(screen.getByText('início | / | null')).toBeInTheDocument()
+  })
+})
+
+describe('RedirectIfAuthenticated — destino guardado', () => {
+  async function renderLoginWith(state: unknown) {
+    installMock()
+    await loginAs('manager')
+    render(
+      <Providers>
+        <MemoryRouter initialEntries={[{ pathname: '/login', state }]}>
+          <Routes>
+            <Route path="/login" element={<RedirectIfAuthenticated><LocationProbe label="login" /></RedirectIfAuthenticated>} />
+            <Route path="*" element={<LocationProbe label="destino" />} />
+          </Routes>
+        </MemoryRouter>
+      </Providers>,
+    )
+  }
+
+  it('com sessão e um destino guardado (state.from), vai para o DESTINO — não para o início', async () => {
+    await renderLoginWith({ from: '/u/abc/equipe?inativos=1' })
+    expect(screen.getByText(/^destino \| \/u\/abc\/equipe\?inativos=1 \|/)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['URL absoluta', { from: 'https://exemplo.com/roubo' }],
+    ['protocol-relative', { from: '//exemplo.com/roubo' }],
+    ['não é texto', { from: { pathname: '/x' } }],
+    ['vazio', { from: '' }],
+    ['state sem from', { outro: 1 }],
+  ])('destino que não é um path interno (%s) é ignorado: vai para o início', async (_, state) => {
+    await renderLoginWith(state)
+    expect(screen.getByText(/^destino \| \/ \|/)).toBeInTheDocument()
+  })
+})
+
+describe('RequireAuth — saída explícita', () => {
+  function LogoutButton() {
+    const { logout } = useSession()
+    return (
+      <button type="button" onClick={() => void logout()}>
+        Sair
+      </button>
+    )
+  }
+
+  it('depois de "Sair", o login NÃO guarda a página de quem saiu (a próxima pessoa começa do início)', async () => {
+    installMock()
+    await loginAs('manager')
+    render(
+      <Providers>
+        <MemoryRouter initialEntries={['/u/abc/equipe/funcionario-7']}>
+          <Routes>
+            <Route path="/login" element={<LocationProbe label="login" />} />
+            <Route path="*" element={<RequireAuth><LogoutButton /></RequireAuth>} />
+          </Routes>
+        </MemoryRouter>
+      </Providers>,
+    )
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Sair' }))
+    expect(await screen.findByText('login | /login | null')).toBeInTheDocument()
+  })
+
+  it('sessão que CAI sozinha (refresh recusado) continua guardando o destino para depois do novo login', async () => {
+    installMock()
+    await loginAs('manager')
+    render(
+      <Providers>
+        <MemoryRouter initialEntries={['/u/abc/equipe']}>
+          <Routes>
+            <Route path="/login" element={<LocationProbe label="login" />} />
+            <Route path="*" element={<RequireAuth><LocationProbe label="equipe" /></RequireAuth>} />
+          </Routes>
+        </MemoryRouter>
+      </Providers>,
+    )
+    // Outra aba encerrou a sessão (ou o storage foi limpo): não foi um "Sair" desta aba.
+    act(() => {
+      window.localStorage.removeItem('rh:session')
+      window.dispatchEvent(new StorageEvent('storage', { key: 'rh:session' }))
+    })
+    expect(await screen.findByText('login | /login | {"from":"/u/abc/equipe"}')).toBeInTheDocument()
+  })
+
+  it('entrar de novo zera a marca de saída: uma queda posterior volta a guardar o destino', async () => {
+    installMock()
+    function Controls() {
+      const { login, logout, status } = useSession()
+      return (
+        <>
+          <button type="button" onClick={() => void logout()}>
+            Sair
+          </button>
+          <button type="button" onClick={() => void login('gerente@bellavista.dev', 'demo1234')}>
+            Entrar
+          </button>
+          <span>{status}</span>
+        </>
+      )
+    }
+    await loginAs('manager')
+    render(
+      <Providers>
+        <Controls />
+        <MemoryRouter initialEntries={['/funcoes']}>
+          <Routes>
+            <Route path="/login" element={<LocationProbe label="login" />} />
+            <Route path="*" element={<RequireAuth><LocationProbe label="funções" /></RequireAuth>} />
+          </Routes>
+        </MemoryRouter>
+      </Providers>,
+    )
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Sair' }))
+    expect(await screen.findByText('login | /login | null')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
+    expect(await screen.findByText('authenticated')).toBeInTheDocument()
   })
 })
 
