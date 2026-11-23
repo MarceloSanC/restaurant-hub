@@ -35,7 +35,8 @@ export function PageHeader({ title, description, actions, eyebrow, setsDocumentT
   return (
     <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex min-w-0 flex-col gap-1.5">
-        {eyebrow}
+        {/* Em linha: como item da coluna flex, um selo esticaria na largura toda. */}
+        {eyebrow && <div className="flex flex-wrap items-center gap-2">{eyebrow}</div>}
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
         {description && <div className="max-w-3xl text-sm text-muted-foreground">{description}</div>}
       </div>

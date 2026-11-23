@@ -1,10 +1,15 @@
 import type { ComponentProps } from 'react'
 import { cn } from '@/shared/lib/utils'
 
-/** Tabela responsiva: rola na horizontal dentro do card em vez de estourar a página. */
+/**
+ * Tabela responsiva: rola na horizontal dentro do card em vez de estourar a página.
+ * O rolador é `relative` de propósito: sem isso, elementos `absolute` das células (os
+ * rótulos `sr-only`) têm como bloco de contenção um ancestral FORA do rolador, escapam do
+ * recorte e alargam o documento — rolagem horizontal da página inteira no celular.
+ */
 export function Table({ className, ...props }: ComponentProps<'table'>) {
   return (
-    <div className="w-full overflow-x-auto">
+    <div className="relative w-full overflow-x-auto">
       <table className={cn('w-full caption-bottom border-collapse text-sm', className)} {...props} />
     </div>
   )
