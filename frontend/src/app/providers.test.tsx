@@ -133,7 +133,7 @@ describe('SETTINGS_SECTIONS', () => {
       unidades: 'manage_tenant',
       usuarios: 'manage_users',
       escala: 'view_schedule',
-      ponto: 'manage_scheduling_settings',
+      ponto: 'view_timeclock',
       modulos: 'manage_tenant',
     })
   })
