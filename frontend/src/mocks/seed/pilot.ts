@@ -68,7 +68,7 @@ const STAFF: StaffSeed[] = [
   { n: 10, unit: 'centro', name: 'João Pereira', functions: [5], hours: null, pref: null },
   { n: 11, unit: 'centro', name: 'Karina Duarte', functions: [1], hours: 44, pref: null, active: false },
   { n: 21, unit: 'shopping', name: 'Larissa Moura', functions: [1, 4], hours: 44, pref: ['afternoon'] },
-  { n: 22, unit: 'shopping', name: 'Marcos Vieira', functions: [5, 6], hours: 44, pref: ['night'] },
+  { n: 22, unit: 'shopping', name: 'Marcos Vieira', functions: [5], hours: 44, pref: ['night'] },
   { n: 23, unit: 'shopping', name: 'Natália Ribeiro', functions: [2], hours: 36, pref: null },
   { n: 24, unit: 'shopping', name: 'Otávio Freitas', functions: [3, 1], hours: null, pref: ['night', 'overnight'] },
   { n: 25, unit: 'shopping', name: 'Paula Azevedo', functions: [1], hours: 30, pref: ['morning'] },
