@@ -18,7 +18,7 @@ export function Avatar({ name, className }: { name: string; className?: string }
     <AvatarPrimitive.Root
       className={cn('inline-flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-accent/15', className)}
     >
-      <AvatarPrimitive.Fallback className="text-xs font-semibold text-accent" delayMs={0}>
+      <AvatarPrimitive.Fallback className="text-xs font-semibold text-accent">
         {initials(name)}
       </AvatarPrimitive.Fallback>
     </AvatarPrimitive.Root>

@@ -1,5 +1,5 @@
 export { SessionProvider, useSession, type SessionContextValue } from './SessionProvider'
-export { RequireAuth, RedirectIfAuthenticated, Can } from './guards'
+export { RequireAuth, RedirectIfAuthenticated, Can, safeFrom } from './guards'
 export {
   hasPermission,
   permissionsOf,
