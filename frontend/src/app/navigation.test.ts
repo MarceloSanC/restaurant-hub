@@ -151,7 +151,9 @@ describe('buildNavigation — integridade', () => {
   it('itens de recurso previsto levam o selo "Prévia"; os reais, não', () => {
     const items = nav('owner').flatMap((s) => s.items)
     const badge = (label: string) => items.find((i) => i.label === label)?.badge
-    for (const label of ['Escalas', 'Calendário', 'Ponto', 'Minha escala', 'Hub de análise']) expect(badge(label), label).toBe('Prévia')
+    for (const label of ['Ponto', 'Hub de análise']) expect(badge(label), label).toBe('Prévia')
+    // Escala real desde a Stage 4.5 do backend: sem selo.
+    for (const label of ['Escalas', 'Calendário', 'Minha escala']) expect(badge(label), label).toBeUndefined()
     for (const label of ['Início', 'Equipe', 'Funções', 'Configurações']) expect(badge(label), label).toBeUndefined()
   })
 

@@ -21,7 +21,7 @@ describe('ModulesOverviewPage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Módulos' })).toBeInTheDocument()
 
     const preview = group('Prévia')
-    expect(within(preview).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Escala', 'Ponto', 'Hub de análise'])
+    expect(within(preview).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Ponto', 'Hub de análise'])
     const planned = group('Planejado')
     expect(within(planned).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
       'Estoque',
@@ -30,13 +30,13 @@ describe('ModulesOverviewPage', () => {
       'Delivery',
       'Assinatura',
     ])
-    // Nenhum módulo tem backend completo hoje — o grupo diz isso em vez de sumir.
-    expect(within(group('Disponível')).getByText(/Nenhum módulo neste estágio ainda/)).toBeInTheDocument()
+    // A escala é real desde a Stage 4.5 do backend.
+    expect(within(group('Disponível')).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Escala'])
 
     expect(screen.getAllByRole('listitem')).toHaveLength(MODULES.length)
     expect(within(planned).getByText('Step 9')).toBeInTheDocument()
     expect(within(preview).getByText('Step 7')).toBeInTheDocument()
-    expect(within(preview).getAllByText('Prévia', { selector: 'span' })).toHaveLength(3)
+    expect(within(preview).getAllByText('Prévia', { selector: 'span' })).toHaveLength(2)
     expect(screen.getByRole('link', { name: 'Ver detalhes de Estoque' })).toHaveAttribute('href', '/modulos/inventory')
     expect(screen.getByRole('link', { name: 'Ver detalhes de Hub de análise' })).toHaveAttribute('href', '/modulos/hub')
     expect(screen.getAllByText('Ativo neste restaurante')).toHaveLength(MODULES.length)
