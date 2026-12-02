@@ -4,8 +4,8 @@ description: Steps de produto espelhados do roadmap do backend, com o estado de 
 when-use: Antes de iniciar uma Stage do frontend; ao fechar uma Stage do backend que promove uma rota de prevista a real
 status: in_progress
 created_at: 2026-11-09
-updated_at: 2026-11-16
-last_reviewed_at: 2026-11-16
+updated_at: 2026-12-02
+last_reviewed_at: 2026-12-02
 ---
 
 # Roadmap — restaurant-hub-frontend
@@ -40,7 +40,11 @@ explica o escopo; não há contrato para construir tela.
 
 | Stage | Título | Status | Depende de |
 |---|---|---|---|
-| `1.1-spa-v1` | SPA v1: fundação + todas as telas (reais e em prévia) — [concept](stages/1.1-spa-v1/concept.md), [technical](stages/1.1-spa-v1/technical.md) | review | backend `df6147c` |
+| `1.1-spa-v1` | SPA v1: fundação + todas as telas (reais e em prévia) — [concept](stages/1.1-spa-v1/concept.md), [technical](stages/1.1-spa-v1/technical.md) | done | backend `df6147c` |
+
+> **Deriva do contrato (auditoria de 2026-12-02):** o `develop` do backend (`0fec6519`) já entregou a 3.10,
+> a 3.11 e o fuso da unidade — 5 operações a mais que o snapshot e mudança de autorização em
+> `POST /job-functions`. As colunas Backend dos Steps 2–3 acima refletem `df6147c`. Promoção: issue #2.
 
 **Legenda de status (Stage):** `draft`, `in_progress`, `review`, `done`, `archived`.
 

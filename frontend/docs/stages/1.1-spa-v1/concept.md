@@ -2,10 +2,10 @@
 title: Concept — Stage 1.1 — SPA v1
 description: Escopo, contratos, invariantes e decisões da primeira Stage do frontend — fundação e todas as telas, reais e em prévia
 when-use: Para entender o que a Stage entrega e por quê; ponto de partida de qualquer Stage seguinte do frontend
-status: review
+status: done
 stage_id: 1.1-spa-v1
 created_at: 2026-11-09
-updated_at: 2026-11-16
+updated_at: 2026-12-02
 ---
 
 # Concept — Stage 1.1 — SPA v1

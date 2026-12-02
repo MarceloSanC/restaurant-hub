@@ -2,11 +2,11 @@
 title: Technical — Stage 1.1 — SPA v1
 description: Tasks e commits, como a Stage foi executada em paralelo, gates medidos, decisões das sessões, simplificações do mock e o que não foi verificado
 when-use: Para auditar a Stage 1.1 ou retomar a partir dela
-status: review
+status: done
 stage_id: 1.1-spa-v1
 issue_id: 1
 created_at: 2026-11-16
-updated_at: 2026-11-22
+updated_at: 2026-12-02
 ---
 
 # Technical — Stage 1.1 — SPA v1
@@ -169,6 +169,27 @@ Base: efeitos passivos rodam de filho para pai; com useEffect a primeira consult
 - **Commits em `develop` local do frontend** para as Tasks 01–10: o hook `git_guard` do harness do backend
   recusa `checkout -b` e `worktree add` em qualquer checkout principal, e o script que ele indica é do backend.
   Criado `scripts/worktree-new.mjs` (Task 10); dali em diante tudo em worktree.
-- **Sem remoto, issue e PR**: o repositório existe só localmente; `#1` é reservado. Criar o repositório no
-  GitHub é ação externa do sponsor.
+- **Sem remoto, issue e PR** durante a execução: o repositório existia só localmente. O sponsor publicou o
+  repositório depois; a Stage chegou ao `develop` pelo PR #1.
 - Commits `-fix` dentro da própria Stage, em vez de amend, para preservar a trilha de correção.
+
+## 8. Auditoria (2026-12-02)
+
+Auditoria de contexto limpo, método `stage-audit` do backend adaptado. Veredito: **aprovada**, sem bloqueante.
+
+```
+[measurement] gate local — `npm ci && npm run check` em f85918e: exit 0; 91 arquivos, 1.722 testes, 0 pulados;
+  cobertura statements 98,19% · ramos 93,85% · funções 97,44% · linhas 98,72%; `gen:api:snapshot` sem diff.
+  CI `ci` verde no run 46800476937.
+[measurement] cobertura do inventário — 42/42 fluxos do survey-backend §E com rota/tela (`app/router.tsx`,
+  `app/settings-sections.tsx`); 27/27 operações do snapshot chamadas por `apiFetch` sem `planned`
+  (entities/session, entities/staff, entities/workspace, features/platform, features/users).
+[finding] deriva do contrato — o backend `develop@0fec6519` tem 32 operações (snapshot: 27): 3.10
+  (`…/login-link`), 3.11 (`/units/{u}/job-functions`, `/job-functions/{id}/units`), `timezone` em unidade, e
+  `POST /job-functions` sem `unit_ids` passou a exigir `manage_tenant` (gerente/RH devem levar 403 no modo
+  live). Fora do escopo: a Stage declarou `df6147c` como dependência. → issue #2.
+[finding] gate míope — o lint de fronteiras não vê import relativo; o cliente é tipado pelo schema, não pela
+  rota (caminho/método/corpo livres). 0 violações hoje. → issue #3.
+[finding] build live emite o chunk do mock (não carregado; conteúdo fictício); o comentário em `main.tsx`
+  dizia o contrário e foi corrigido em dc9f6d6. → issue #4.
+```
