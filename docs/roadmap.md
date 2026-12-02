@@ -5,8 +5,8 @@ when-use: Consultar antes de iniciar nova Stage; atualizar ao fechar qualquer St
 keywords: [roadmap, steps, stages, planejamento, escala, saas, restaurantes]
 status: in_progress
 created_at: 2026-07-10
-updated_at: 2026-11-23
-last_reviewed_at: 2026-11-23
+updated_at: 2026-12-01
+last_reviewed_at: 2026-12-01
 ---
 
 # Roadmap — restaurant-hub
@@ -143,7 +143,7 @@ graph LR
 | `4.2-validation-policies` | Políticas de validação configuráveis | domain | done | `4.1-scheduling-domain` |
 | `4.3-scheduling-application` | Use cases da escala | application | done | `4.2-validation-policies` |
 | `4.4-scheduling-persistence` | Persistência da escala + auditoria | adapters/out/postgres | done | `4.3-scheduling-application` |
-| `4.5-scheduling-http` | API do editor e consulta de escala | adapters/inbound/http | draft | `4.4-scheduling-persistence`, `3.10-login-link-management` |
+| `4.5-scheduling-http` | API do editor e consulta de escala | adapters/inbound/http | done | `4.4-scheduling-persistence`, `3.10-login-link-management` |
 | `4.6-schedule-notifications` | Notificação de publicação por e-mail | vertical (scheduling) | draft | `4.5-scheduling-http` |
 | `4.7-schedule-image` | Imagem/tabela da escala sob demanda | vertical (scheduling) | draft | `4.5-scheduling-http` |
 | `4.8-scheduling-settings` | Edição da configuração de escala do restaurante (calendário e validação) | vertical (scheduling) | draft | `4.5-scheduling-http` |
@@ -1953,6 +1953,24 @@ complexidade_estimada: M
 gate_mode: strict
 skills_hint: [fastapi-thin-adapter]
 ```
+
+> Nota (2026-11-23): fechamento da Stage 4.5 (issue #254; concept e technical em
+> `docs/stages/4.5-scheduling-http/`; ADRs 4.5.0001–4.5.0003).
+> **Entregue:** sete rotas sob `/units/{unit_id}` (criar, ler, avaliar, publicar, calendário,
+> anteriores, minha escala), mapa de erros sobre as duas raízes do BC (404/409/422, `code` e os
+> campos de estado das recusas; 409 com `changed_neighbour_id`), o `LocalAccessGuard` de
+> scheduling em `adapters/out/identity/` (terceiro par do `bc-independence`), o wiring dos sete
+> use cases e a remoção dos três campos provisórios da 4.4.
+> **Divergências do bloco:** entrega em identity (as quatro permissões de escala no enum e no
+> mapa de papéis — `hr` deixa de criar `manager`; ADR 4.5.0001); o port `AccessGuard` de
+> scheduling ganhou `authenticate` e o tenant opcional, e o `DemandResult`, o campo
+> `function_enabled_in_unit` (application); a app factory não mudou.
+> **Fora da Stage, com dono:** "minha escala" composta entre unidades e as unidades do próprio
+> login (#258, pré-requisito do piloto com funcionários); a desativação de conta no gatilho do
+> ADR 3.5.0003 §5 (#259); a guarda de remoção definitiva (#194) continua pré-requisito de a
+> edição ir a produção. **A 4.8 herda** `manage_schedule_settings` (só do dono, tenant-wide) e
+> estende o port do guard com alvo "restaurante inteiro"; **a 4.6 herda** o teto de anos de dia
+> e instante, hoje só na borda HTTP (finding da §7 do technical).
 
 #### Stage 4.6 — `4.6-schedule-notifications`
 
