@@ -1,12 +1,12 @@
+import type { ValidationConfig } from '@/shared/api/planned'
 import {
-  POLICIES_KEYED_BY_ASSIGNMENT,
-  POLICY_KINDS,
   type Acknowledgement,
   type EnforcementMode,
+  POLICIES_KEYED_BY_ASSIGNMENT,
+  POLICY_KINDS,
   type PolicyKind,
-  type ValidationConfig,
   type Violation,
-} from '@/shared/api/planned'
+} from '@/shared/api/schema'
 import type { IsoDate, NaiveDateTime } from '@/shared/lib/datetime'
 import type { MockSchedule } from '../db'
 import { allAssignments, effectiveBreak, epochMinutes, isActive, periodContains, periodDays, workedMinutes, type StaffView } from './model'
@@ -74,16 +74,25 @@ function violation(
   config: ValidationConfig,
   fields: Pick<Violation, 'employee_id' | 'demand_id' | 'operational_days' | 'assignment_ids'> & { observed: number; limit: number },
 ): Violation {
+  const assignmentIds = [...fields.assignment_ids].sort()
   return {
     policy,
     mode: modeOf(config, policy),
     employee_id: fields.employee_id,
     demand_id: fields.demand_id,
     operational_days: fields.operational_days,
-    assignment_ids: [...fields.assignment_ids].sort(),
+    assignment_ids: assignmentIds,
     // Decimal em string, como o backend serializa.
     observed: String(fields.observed),
     limit: String(fields.limit),
+    // Identidade de aceite (ADR 4.2.0002): as políticas agregadas não carregam alocações.
+    key: {
+      policy,
+      employee_id: fields.employee_id,
+      demand_id: fields.demand_id,
+      operational_days: fields.operational_days,
+      assignment_ids: POLICIES_KEYED_BY_ASSIGNMENT.has(policy) ? assignmentIds : [],
+    },
   }
 }
 

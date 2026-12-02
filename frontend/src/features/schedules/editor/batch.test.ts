@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { ScheduleOperation, ScheduleResult, Violation } from '@/shared/api/planned'
+import { serverViolation } from '@/test/helpers'
+import type { ScheduleOperation, ScheduleResult, Violation } from '@/shared/api/schema'
 import {
   addOperation,
   addOperations,
@@ -22,18 +23,19 @@ import {
 
 /** Versão carregada: um turno gravado (11:00–15:00, intervalo 30) com a Ana numa vaga de 2. */
 const base: ScheduleResult = {
-  summary: { schedule_id: 's', tenant_id: 't', unit_id: 'u', first_day: '2026-03-02', last_day: '2026-03-08', version: 3 },
+  summary: { schedule_id: 's', unit_id: 'u', first_day: '2026-03-02', last_day: '2026-03-08', version: 3 },
   bands: [
     {
       band_id: 'b1',
       schedule_id: 's',
       operational_day: '2026-03-02',
-      time_range: { start: '2026-03-02T11:00:00', end: '2026-03-02T15:00:00', break_minutes: 30 },
+      start: '2026-03-02T11:00:00', end: '2026-03-02T15:00:00', break_minutes: 30,
       demands: [
         {
           demand_id: 'd1',
           job_function_id: 'f1',
           job_function_name: 'Atendente',
+          function_enabled_in_unit: true,
           quantity: 2,
           assignments: [
             { assignment_id: 'a1', employee_id: 'ana', display_name: 'Ana', counts_toward_workload: true, function_exception: false, break_minutes: null, worked_minutes: 210 },
@@ -50,7 +52,7 @@ const add = (batch: ScheduleOperation[], ...ops: ScheduleOperation[]) => addOper
 const enable = (id: string): ScheduleOperation => ({
   op: 'enable_band',
   band_id: id,
-  time_range: { start: '2026-03-03T18:00:00', end: '2026-03-03T23:00:00', break_minutes: 0 },
+  start: '2026-03-03T18:00:00', end: '2026-03-03T23:00:00', break_minutes: 0,
 })
 const declare = (id: string, band: string, quantity = 1): ScheduleOperation => ({ op: 'declare_demand', demand_id: id, band_id: band, job_function_id: 'f1', quantity })
 const assign = (id: string, demand: string, employee = 'bia'): ScheduleOperation => ({ op: 'assign_employee', assignment_id: id, demand_id: demand, employee_id: employee })
@@ -93,7 +95,7 @@ describe('criações e o que nasce no lote', () => {
       { op: 'reschedule_band', band_id: 'n1', start: '2026-03-03T17:00:00', end: '2026-03-03T23:30:00' },
     )
     expect(batch).toEqual([
-      { op: 'enable_band', band_id: 'n1', time_range: { start: '2026-03-03T17:00:00', end: '2026-03-03T23:30:00', break_minutes: 45 } },
+      { op: 'enable_band', band_id: 'n1', start: '2026-03-03T17:00:00', end: '2026-03-03T23:30:00', break_minutes: 45 },
       { ...declare('nd', 'n1', 4) },
       { ...assign('na', 'nd'), counts_toward_workload: false },
     ])
@@ -204,9 +206,9 @@ describe('conserto e resumo', () => {
 })
 
 describe('aceite e publicação', () => {
-  const warning: Violation = {
-    policy: 'daily_cap',
-    mode: 'warn',
+  const fields = {
+    policy: 'daily_cap' as const,
+    mode: 'warn' as const,
     employee_id: 'ana',
     demand_id: null,
     operational_days: ['2026-03-02'],
@@ -214,7 +216,8 @@ describe('aceite e publicação', () => {
     observed: '630',
     limit: '600',
   }
-  const overlap: Violation = { ...warning, policy: 'overlap', mode: 'block', observed: '60', limit: '0' }
+  const warning: Violation = serverViolation(fields)
+  const overlap: Violation = serverViolation({ ...fields, policy: 'overlap', mode: 'block', observed: '60', limit: '0' })
 
   it('o aceite vale para a medida vista: se o aviso piora, precisa aceitar de novo', () => {
     const accepted = setAcknowledged({}, warning, true)
@@ -224,7 +227,7 @@ describe('aceite e publicação', () => {
   })
 
   it('monta os acknowledgements com a chave de aceite e a medida, só dos aceitos', () => {
-    const other: Violation = { ...warning, operational_days: ['2026-03-03'] }
+    const other: Violation = serverViolation({ ...fields, operational_days: ['2026-03-03'] })
     const accepted = setAcknowledged({}, warning, true)
     expect(buildAcknowledgements([warning, other], accepted)).toEqual([
       {
@@ -234,12 +237,12 @@ describe('aceite e publicação', () => {
         limit: '600',
       },
     ])
-    const keyed = buildAcknowledgements([{ ...overlap, mode: 'warn' }], setAcknowledged({}, overlap, true))
+    const keyed = buildAcknowledgements([serverViolation({ ...fields, policy: 'overlap', mode: 'warn', observed: '60', limit: '0' })], setAcknowledged({}, overlap, true))
     expect(keyed[0]?.key.assignment_ids).toEqual(['a1', 'a2'])
   })
 
   it('separa o que já existia do que o lote introduziu (a mesma chave com outra medida é introduzida)', () => {
-    const old: Violation = { ...warning, operational_days: ['2026-03-05'] }
+    const old: Violation = serverViolation({ ...fields, operational_days: ['2026-03-05'] })
     expect(preexisting([warning, old], [warning])).toEqual([old])
     expect(preexisting([{ ...warning, observed: '700' }], [{ ...warning, observed: '700' }])).toEqual([])
   })

@@ -126,7 +126,7 @@ export const MODULE_DETAILS: Record<ModuleId, ModuleDetails> = {
         description: 'Conexão com o relógio, tolerâncias de atraso e de saída antecipada.',
         to: () => '/configuracoes/ponto',
         needsUnit: false,
-        permission: 'manage_scheduling_settings',
+        permission: 'manage_schedule_settings',
       },
     ],
   },

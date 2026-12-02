@@ -431,13 +431,13 @@ describe('EmployeeDetailPage — aba Acesso', () => {
     expect(screen.queryByRole('form', { name: 'Criar login' })).not.toBeInTheDocument()
   })
 
-  it('prévia 3.10: vincula uma conta que já existe no restaurante', async () => {
+  it('vincula uma conta que já existe no restaurante (Stage 3.10)', async () => {
     await render(BRUNO, { tab: 'acesso' })
     const user = userEvent.setup()
     const form = await section('Vincular conta existente')
     await user.type(form.getByLabelText(/e-mail da conta/i), 'ninguem@bellavista.dev')
     await user.click(form.getByRole('button', { name: 'Vincular conta' }))
-    expect(await form.findByText(/nenhuma conta deste restaurante usa este e-mail/i)).toBeInTheDocument()
+    expect(await form.findByText(/precisa ser deste restaurante e ter acesso a esta unidade/i)).toBeInTheDocument()
 
     await user.clear(form.getByLabelText(/e-mail da conta/i))
     await user.type(form.getByLabelText(/e-mail da conta/i), 'gerente@bellavista.dev')
@@ -446,7 +446,17 @@ describe('EmployeeDetailPage — aba Acesso', () => {
     expect((await stored(BRUNO))?.user_id).toBe(IDS.users.manager)
   })
 
-  it('prévia 3.10: desvincula o login de quem tem', async () => {
+  it('troca a conta vinculada por outra existente (Stage 3.10)', async () => {
+    await render(ANA, { tab: 'acesso' })
+    const user = userEvent.setup()
+    const form = await section('Trocar a conta vinculada')
+    await user.type(form.getByLabelText(/e-mail da nova conta/i), 'rh@bellavista.dev')
+    await user.click(form.getByRole('button', { name: 'Trocar conta' }))
+    expect(await screen.findByText('Login trocado para rh@bellavista.dev')).toBeInTheDocument()
+    expect((await stored(ANA))?.user_id).toBe(IDS.users.hr)
+  })
+
+  it('desvincula o login de quem tem (Stage 3.10)', async () => {
     await render(ANA, { tab: 'acesso' })
     const user = userEvent.setup()
     expect(await screen.findByText('Vinculado')).toBeInTheDocument()
@@ -458,21 +468,12 @@ describe('EmployeeDetailPage — aba Acesso', () => {
     expect((await stored(ANA))?.user_id).toBeNull()
   })
 
-  it('modo live: criar login funciona e o vínculo de conta existente aparece como "em desenvolvimento"', async () => {
+  it('modo live: criar, vincular, trocar e desvincular aparecem sem selo de "em desenvolvimento"', async () => {
     envMock.apiMode = 'live'
     await render(BRUNO, { tab: 'acesso' })
     expect(await screen.findByRole('form', { name: 'Criar login' })).toBeInTheDocument()
-    expect(screen.getByText('Recurso em desenvolvimento')).toBeInTheDocument()
-    expect(screen.getByText(/Stage 3\.10/)).toBeInTheDocument()
-    expect(screen.queryByRole('form', { name: 'Vincular conta existente' })).not.toBeInTheDocument()
-  })
-
-  it('modo live: quem tem login vê o vínculo, e desvincular aparece como "em desenvolvimento"', async () => {
-    envMock.apiMode = 'live'
-    await render(ANA, { tab: 'acesso' })
-    expect(await screen.findByText('Vinculado')).toBeInTheDocument()
-    expect(screen.getByText('Recurso em desenvolvimento')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Desvincular login' })).not.toBeInTheDocument()
+    expect(screen.getByRole('form', { name: 'Vincular conta existente' })).toBeInTheDocument()
+    expect(screen.queryByText('Recurso em desenvolvimento')).not.toBeInTheDocument()
   })
 })
 

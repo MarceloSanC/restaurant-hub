@@ -1,4 +1,4 @@
-import type { MyShift } from '@/shared/api/planned'
+import type { MyShift } from '@/shared/api/schema'
 import { addDays, dateOf, parseIsoDate, startOfWeek, toIsoDate, type IsoDate, type NaiveDateTime, type Weekday } from '@/shared/lib/datetime'
 import { formatTime } from '@/shared/lib/format'
 
@@ -47,8 +47,8 @@ export function shiftMoments(shifts: readonly MyShift[], now: NaiveDateTime): Ma
 }
 
 /** Turnos por dia operacional, só os dias que têm turno, em ordem. */
-export function shiftsByDay(shifts: readonly MyShift[]): Array<{ day: IsoDate; shifts: MyShift[] }> {
-  const byDay = new Map<IsoDate, MyShift[]>()
+export function shiftsByDay<S extends MyShift>(shifts: readonly S[]): Array<{ day: IsoDate; shifts: S[] }> {
+  const byDay = new Map<IsoDate, S[]>()
   for (const shift of shifts) byDay.set(shift.operational_day, [...(byDay.get(shift.operational_day) ?? []), shift])
   return [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, list]) => ({ day, shifts: list }))
 }

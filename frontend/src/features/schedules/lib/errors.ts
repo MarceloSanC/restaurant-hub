@@ -1,5 +1,5 @@
 import { isApiError } from '@/shared/api/errors'
-import type { SchedulingErrorPayload } from '@/shared/api/planned'
+import type { SchedulingErrorPayload } from '@/shared/api/schema'
 
 /** Corpo de uma recusa de scheduling (409/422 com `code`), ou `null` para qualquer outro erro. */
 export function schedulingError(error: unknown): SchedulingErrorPayload | null {

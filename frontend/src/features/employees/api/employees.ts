@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { isApiError } from '@/shared/api/errors'
 import type { CreateLoginRequest, Employee, JobFunctionResponse } from '@/shared/api/schema'
 import { compareBytes } from '@/shared/lib/utils'
 import { staffApi, staffKeys, useJobFunctions } from '@/entities/staff'
@@ -77,45 +76,27 @@ export interface AssignableJobFunctions {
   assignable: JobFunctionResponse[]
   /** Catálogo inteiro do restaurante (para nomear funções já atribuídas). */
   catalog: JobFunctionResponse[]
-  /** `true` quando a lista veio da habilitação por unidade (Stage 3.11). */
-  scopedToUnit: boolean
   refetch: () => void
 }
 
 /**
- * Funções que o formulário de funcionário oferece. Com a Stage 3.11 (PREVISTA), só as
- * habilitadas na unidade (`GET /units/{u}/job-functions`); enquanto o backend não a
- * expõe (modo `live` → `not_available`), o catálogo inteiro do restaurante.
+ * Funções que o formulário de funcionário oferece: só as habilitadas na unidade
+ * (`GET /units/{u}/job-functions`) — o backend recusa as demais com 409 (ADR 3.11.0002).
  */
 export function useAssignableJobFunctions(unitId: string): AssignableJobFunctions {
   const catalog = useJobFunctions()
   const enabledHere = useQuery({
     queryKey: staffKeys.unitJobFunctions(unitId),
     queryFn: () => staffApi.listUnitJobFunctions(unitId),
-    enabled: Boolean(unitId) && catalog.isSuccess,
+    enabled: Boolean(unitId),
   })
-  const notAvailable = isApiError(enabledHere.error) && enabledHere.error.isNotAvailable
-  const scopedToUnit = enabledHere.isSuccess
   const refetch = () => {
     void catalog.refetch()
     void enabledHere.refetch()
   }
 
-  if (catalog.isError) {
-    return { isPending: false, error: catalog.error, assignable: [], catalog: [], scopedToUnit, refetch }
-  }
-  if (enabledHere.isError && !notAvailable) {
-    return { isPending: false, error: enabledHere.error, assignable: [], catalog: catalog.data ?? [], scopedToUnit, refetch }
-  }
-  if (catalog.isPending || enabledHere.isPending) {
-    return { isPending: true, error: null, assignable: [], catalog: [], scopedToUnit, refetch }
-  }
-  return {
-    isPending: false,
-    error: null,
-    assignable: scopedToUnit ? enabledHere.data : catalog.data,
-    catalog: catalog.data,
-    scopedToUnit,
-    refetch,
-  }
+  if (catalog.isError) return { isPending: false, error: catalog.error, assignable: [], catalog: [], refetch }
+  if (enabledHere.isError) return { isPending: false, error: enabledHere.error, assignable: [], catalog: catalog.data ?? [], refetch }
+  if (catalog.isPending || enabledHere.isPending) return { isPending: true, error: null, assignable: [], catalog: [], refetch }
+  return { isPending: false, error: null, assignable: enabledHere.data, catalog: catalog.data, refetch }
 }

@@ -1,9 +1,9 @@
 import { ArrowLeft, CalendarRange, PencilLine, Printer } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
-import { PLANNED, type BandResult, type Violation } from '@/shared/api/planned'
+import type { BandResult, Violation } from '@/shared/api/schema'
 import { formatDateRange, formatInstant, plural } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/button'
-import { Callout, PreviewBadge, PreviewNotice } from '@/shared/ui/callout'
+import { Callout } from '@/shared/ui/callout'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Grid, Page, PageHeader, Stat } from '@/shared/ui/page'
 import { PageSkeleton, Skeleton } from '@/shared/ui/skeleton'
@@ -36,7 +36,6 @@ export function ScheduleDetailPage() {
 
   return (
     <Page>
-      <PreviewNotice planned={PLANNED.schedules} />
       <PageHeader
         title={title}
         eyebrow={
@@ -47,7 +46,6 @@ export function ScheduleDetailPage() {
                 Escalas
               </Link>
             </Button>
-            <PreviewBadge planned={PLANNED.schedules} />
           </div>
         }
         description={

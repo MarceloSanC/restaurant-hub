@@ -7,7 +7,7 @@ import type {
   ScheduleResult,
   ScheduleSummary,
   Violation,
-} from '@/shared/api/planned'
+} from '@/shared/api/schema'
 import type { IsoDate } from '@/shared/lib/datetime'
 import { compareBytes } from '@/shared/lib/utils'
 import type { MockBand, MockSchedule } from '../db'
@@ -21,7 +21,8 @@ import { isActive, workedMinutes, type StaffView } from './model'
  * alocações por (nome, id); turnos por (início, id da alocação); escalas por first_day.
  */
 export function toSummary(schedule: MockSchedule): ScheduleSummary {
-  return { ...schedule.summary }
+  const { schedule_id, unit_id, first_day, last_day, version } = schedule.summary
+  return { schedule_id, unit_id, first_day, last_day, version }
 }
 
 function toBand(schedule: MockSchedule, band: MockBand, staff: StaffView): BandResult {
@@ -29,13 +30,16 @@ function toBand(schedule: MockSchedule, band: MockBand, staff: StaffView): BandR
     band_id: band.band_id,
     schedule_id: schedule.summary.schedule_id,
     operational_day: band.operational_day,
-    time_range: { ...band.time_range },
+    start: band.time_range.start,
+    end: band.time_range.end,
+    break_minutes: band.time_range.break_minutes,
     demands: [...band.demands]
       .sort((a, b) => compareBytes(a.job_function_id, b.job_function_id) || compareBytes(a.demand_id, b.demand_id))
       .map((demand) => ({
         demand_id: demand.demand_id,
         job_function_id: demand.job_function_id,
         job_function_name: staff.functionNames.get(demand.job_function_id) ?? null,
+        function_enabled_in_unit: staff.enabledFunctions.has(demand.job_function_id),
         quantity: demand.quantity,
         assignments: demand.assignments
           .filter((a) => isActive(staff, a.employee_id))
@@ -60,7 +64,7 @@ function bandsOf(schedules: MockSchedule[], staff: StaffView, firstDay?: IsoDate
         .filter((band) => !firstDay || !lastDay || (firstDay <= band.operational_day && band.operational_day <= lastDay))
         .map((band) => toBand(schedule, band, staff)),
     )
-    .sort((a, b) => compareBytes(a.time_range.start, b.time_range.start) || compareBytes(a.band_id, b.band_id))
+    .sort((a, b) => compareBytes(a.start, b.start) || compareBytes(a.band_id, b.band_id))
 }
 
 export function toScheduleResult(schedule: MockSchedule, staff: StaffView, violations: Violation[]): ScheduleResult {
@@ -97,7 +101,6 @@ export function toMyShifts(
               band_id: band.band_id,
               assignment_id: a.assignment_id,
               employee_id: a.employee_id,
-              unit_id: schedule.summary.unit_id,
               operational_day: band.operational_day,
               start: band.time_range.start,
               end: band.time_range.end,

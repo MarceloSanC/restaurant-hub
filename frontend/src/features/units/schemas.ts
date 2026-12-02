@@ -16,7 +16,10 @@ const unitNameField = z
   .max(UNIT_NAME_MAX, `O nome pode ter no máximo ${UNIT_NAME_MAX} caracteres.`)
   .refine((value) => !CONTROL_RE.test(value), 'O nome não pode ter quebras de linha nem caracteres de controle.')
 
-export const createUnitSchema = z.object({ name: unitNameField })
+export const createUnitSchema = z.object({
+  name: unitNameField,
+  timezone: z.string().min(1, 'Escolha o fuso horário.'),
+})
 export type CreateUnitValues = z.infer<typeof createUnitSchema>
 
 export const editUnitSchema = z.object({

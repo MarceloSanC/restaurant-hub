@@ -1,4 +1,4 @@
-import type { UnitDetails } from '@/shared/api/planned'
+import type { UnitResponse } from '@/shared/api/schema'
 import { readJson, STORAGE_PREFIX, writeJson } from '@/shared/lib/storage'
 
 /**
@@ -12,26 +12,26 @@ import { readJson, STORAGE_PREFIX, writeJson } from '@/shared/lib/storage'
  */
 const key = (tenantId: string) => `${STORAGE_PREFIX}unit-directory:${tenantId}`
 
-const isUnit = (value: unknown): value is UnitDetails =>
+const isUnit = (value: unknown): value is UnitResponse =>
   typeof value === 'object' &&
   value !== null &&
-  typeof (value as UnitDetails).id === 'string' &&
-  typeof (value as UnitDetails).name === 'string'
+  typeof (value as UnitResponse).id === 'string' &&
+  typeof (value as UnitResponse).name === 'string'
 
-export function readUnitDirectory(tenantId: string): UnitDetails[] {
+export function readUnitDirectory(tenantId: string): UnitResponse[] {
   const list = readJson<unknown>(key(tenantId), [])
   // Storage é entrada não confiável: uma entrada malformada derrubaria toda tela que lê `unit.id`.
   return Array.isArray(list) ? list.filter(isUnit) : []
 }
 
-export function saveToUnitDirectory(tenantId: string, unit: UnitDetails): UnitDetails[] {
+export function saveToUnitDirectory(tenantId: string, unit: UnitResponse): UnitResponse[] {
   const list = readUnitDirectory(tenantId).filter((u) => u.id !== unit.id)
   const next = [...list, unit].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
   writeJson(key(tenantId), next)
   return next
 }
 
-export function removeFromUnitDirectory(tenantId: string, unitId: string): UnitDetails[] {
+export function removeFromUnitDirectory(tenantId: string, unitId: string): UnitResponse[] {
   const next = readUnitDirectory(tenantId).filter((u) => u.id !== unitId)
   writeJson(key(tenantId), next)
   return next

@@ -28,7 +28,7 @@ const RULES: readonly ActionRule[] = [
     id: 'validations',
     label: 'Configurar validações',
     icon: ShieldCheck,
-    permission: 'manage_scheduling_settings',
+    permission: 'manage_schedule_settings',
     to: () => '/configuracoes/escala',
   },
 ]

@@ -1,8 +1,8 @@
+import type { UnitResponse } from '@/shared/api/schema'
 import { renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { UnitDetails } from '@/shared/api/planned'
 import { fetchTransport, setTransport } from '@/shared/api/transport'
 
 const envState = vi.hoisted(() => ({ apiBaseUrl: 'http://api.test', apiMode: 'mock' as 'mock' | 'live', mockScenario: undefined }))
@@ -14,7 +14,7 @@ import { DEFAULT_TIMEZONE, workspaceApi, workspaceKeys } from './api'
 import { readUnitDirectory, removeFromUnitDirectory, saveToUnitDirectory } from './unit-directory'
 import { lastUnit, rememberUnit, useCurrentUnit, useWorkspace } from './useWorkspace'
 
-const unit = (id: string, name: string): UnitDetails => ({ id, restaurant_id: IDS.restaurant, name, timezone: DEFAULT_TIMEZONE })
+const unit = (id: string, name: string): UnitResponse => ({ id, restaurant_id: IDS.restaurant, name, timezone: DEFAULT_TIMEZONE })
 
 function wrapperAt(route: string) {
   return ({ children }: { children: ReactNode }) => (
@@ -248,8 +248,12 @@ describe('workspaceApi / workspaceKeys', () => {
     const capture = captureTransport()
     await workspaceApi.me()
     expect(capture.last()).toMatchObject({ method: 'GET', url: '/api/v1/me' })
-    await workspaceApi.createUnit('r 1/x', { name: 'Centro' })
-    expect(capture.last()).toMatchObject({ method: 'POST', url: '/api/v1/restaurants/r%201%2Fx/units', body: { name: 'Centro' } })
+    await workspaceApi.createUnit('r 1/x', { name: 'Centro', timezone: 'America/Sao_Paulo' })
+    expect(capture.last()).toMatchObject({
+      method: 'POST',
+      url: '/api/v1/restaurants/r%201%2Fx/units',
+      body: { name: 'Centro', timezone: 'America/Sao_Paulo' },
+    })
     await workspaceApi.updateUnit('u/1', { name: 'Matriz', timezone: 'America/Manaus' })
     expect(capture.last()).toMatchObject({ method: 'PATCH', url: '/api/v1/units/u%2F1', body: { name: 'Matriz', timezone: 'America/Manaus' } })
     capture.restore()
@@ -257,11 +261,11 @@ describe('workspaceApi / workspaceKeys', () => {
 
   it('modo live: me e updateUnit são PREVISTAS (not_available, sem rede); createUnit é real', async () => {
     envState.apiMode = 'live'
-    const capture = captureTransport(() => ({ status: 201, body: { id: 'u', restaurant_id: 'r', name: 'Centro' } }))
+    const capture = captureTransport(() => ({ status: 201, body: { id: 'u', restaurant_id: 'r', name: 'Centro', timezone: 'America/Sao_Paulo' } }))
     expect((await apiFailure(workspaceApi.me())).isNotAvailable).toBe(true)
-    expect((await apiFailure(workspaceApi.updateUnit('u', { name: 'x' }))).planned?.stage).toBe('4.4')
+    expect((await apiFailure(workspaceApi.updateUnit('u', { name: 'x' }))).planned?.stage).toBeNull()
     expect(capture.requests).toHaveLength(0)
-    await expect(workspaceApi.createUnit('r', { name: 'Centro' })).resolves.toMatchObject({ id: 'u' })
+    await expect(workspaceApi.createUnit('r', { name: 'Centro', timezone: 'America/Sao_Paulo' })).resolves.toMatchObject({ id: 'u' })
     expect(capture.requests).toHaveLength(1)
     capture.restore()
   })

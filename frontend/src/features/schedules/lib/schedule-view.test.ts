@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { serverViolation } from '@/test/helpers'
 import { isApiError, ApiError } from '@/shared/api/errors'
-import type { AssignmentResult, BandResult, Violation } from '@/shared/api/planned'
-import type { Employee } from '@/shared/api/schema'
+import type { AssignmentResult, BandResult, Employee, Violation } from '@/shared/api/schema'
 import { schedulingError, schedulingErrorCode } from './errors'
 import {
   bandsOfDay,
@@ -44,18 +44,18 @@ const lunch: BandResult = {
   band_id: 'lunch',
   schedule_id: 's1',
   operational_day: '2026-03-02',
-  time_range: { start: '2026-03-02T11:00:00', end: '2026-03-02T15:00:00', break_minutes: 0 },
+  start: '2026-03-02T11:00:00', end: '2026-03-02T15:00:00', break_minutes: 0,
   demands: [
-    { demand_id: 'd-wait', job_function_id: 'f1', job_function_name: 'Atendente', quantity: 2, assignments: [person('ana', 'Ana')] },
-    { demand_id: 'd-cook', job_function_id: 'f2', job_function_name: null, quantity: 1, assignments: [person('bia', 'Bia'), person('caio', 'Caio', { counts_toward_workload: false })] },
+    { demand_id: 'd-wait', job_function_id: 'f1', job_function_name: 'Atendente', function_enabled_in_unit: true, quantity: 2, assignments: [person('ana', 'Ana')] },
+    { demand_id: 'd-cook', job_function_id: 'f2', job_function_name: null, function_enabled_in_unit: true, quantity: 1, assignments: [person('bia', 'Bia'), person('caio', 'Caio', { counts_toward_workload: false })] },
   ],
 }
 const dinner: BandResult = {
   band_id: 'dinner',
   schedule_id: 's1',
   operational_day: '2026-03-02',
-  time_range: { start: '2026-03-02T18:00:00', end: '2026-03-03T01:00:00', break_minutes: 30 },
-  demands: [{ demand_id: 'd-night', job_function_id: 'f1', job_function_name: 'Atendente', quantity: 1, assignments: [person('ana', 'Ana', { assignment_id: 'a-ana-2', worked_minutes: 390 })] }],
+  start: '2026-03-02T18:00:00', end: '2026-03-03T01:00:00', break_minutes: 30,
+  demands: [{ demand_id: 'd-night', job_function_id: 'f1', job_function_name: 'Atendente', function_enabled_in_unit: true, quantity: 1, assignments: [person('ana', 'Ana', { assignment_id: 'a-ana-2', worked_minutes: 390 })] }],
 }
 const bands = [lunch, dinner]
 
@@ -75,8 +75,8 @@ const employee = (id: string, name: string, overrides: Partial<Employee> = {}): 
 
 describe('leituras da escala', () => {
   it('formata o horário do turno e marca o fim no dia seguinte', () => {
-    expect(formatBandTime(lunch.time_range)).toBe('11:00 – 15:00')
-    expect(formatBandTime(dinner.time_range)).toBe('18:00 – 01:00 (+1)')
+    expect(formatBandTime(lunch)).toBe('11:00 – 15:00')
+    expect(formatBandTime(dinner)).toBe('18:00 – 01:00 (+1)')
     expect(functionLabel(lunch.demands[1]!)).toBe('Função removida do catálogo')
     expect(bandsOfDay(bands, '2026-03-02')).toHaveLength(2)
     expect(bandsOfDay(bands, '2026-03-03')).toEqual([])
@@ -122,17 +122,18 @@ describe('leituras da escala', () => {
   })
 
   it('violações: nomes para as frases, agrupamento por política e destaque das alocações', () => {
-    const v = (overrides: Partial<Violation>): Violation => ({
-      policy: 'daily_cap',
-      mode: 'warn',
-      employee_id: 'ana',
-      demand_id: null,
-      operational_days: ['2026-03-02'],
-      assignment_ids: ['a-ana', 'a-ana-2'],
-      observed: '630',
-      limit: '600',
-      ...overrides,
-    })
+    const v = (overrides: Partial<Omit<Violation, 'key'>>): Violation =>
+      serverViolation({
+        policy: 'daily_cap',
+        mode: 'warn',
+        employee_id: 'ana',
+        demand_id: null,
+        operational_days: ['2026-03-02'],
+        assignment_ids: ['a-ana', 'a-ana-2'],
+        observed: '630',
+        limit: '600',
+        ...overrides,
+      })
     const lookups = violationLookups(bands, [employee('ana', 'Ana Souza'), employee('zed', 'Zed (desligado)', { active: false })])
     expect(lookups.employeeName('ana')).toBe('Ana Souza') // o cadastro vence o nome da escala
     expect(lookups.employeeName('bia')).toBe('Bia')

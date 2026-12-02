@@ -5,6 +5,7 @@ import { addDays, combine, type IsoDate } from '@/shared/lib/datetime'
 import { formatDayLong } from '@/shared/lib/format'
 import { scheduleApi } from '@/entities/schedule'
 import { staffApi } from '@/entities/staff'
+import { spyOnTransport } from '@/test/helpers'
 import { renderPage } from '@/test/render'
 import { ScheduleEditorPage } from './ScheduleEditorPage'
 import { attachSession, base, CURRENT, employeeId, functionId, mount, mountInDataRouter, prepare, seedWeek, UNIT } from './test-utils'
@@ -79,9 +80,13 @@ describe('ScheduleEditorPage — montar e publicar', () => {
     // 5. Aceite consciente → publicar.
     await user.click(within(panel()).getByRole('checkbox', { name: /Aceito conscientemente/ }))
     await waitFor(() => expect(publishButton()).toBeEnabled())
+    const spy = spyOnTransport()
     await user.click(publishButton())
     expect(await screen.findByText(/^Versão 4\./, undefined, SLOW)).toBeInTheDocument()
     expect(await pending('Nenhuma alteração pendente')).toBeInTheDocument()
+    // Publicado, o lote atrasado do debounce não volta ao servidor com a versão velha (409).
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(spy.requests.filter((r) => r.url.endsWith('/evaluations'))).toEqual([])
     // Publicado, o aviso passa a ser pré-existente: aparece só como informação.
     expect(within(panel()).getByRole('region', { name: 'Já existiam na escala' })).toHaveTextContent('Ana Souza soma 10h30 no dia')
 
@@ -133,7 +138,7 @@ describe('ScheduleEditorPage — conflito de versão', () => {
   const external = () =>
     scheduleApi.publish(UNIT, CURRENT, {
       expected_version: 7,
-      operations: [{ op: 'enable_band', band_id: 'por-fora', time_range: { start: combine(MONDAY, '06:00'), end: combine(MONDAY, '09:00'), break_minutes: 0 } }],
+      operations: [{ op: 'enable_band', band_id: 'por-fora', start: combine(MONDAY, '06:00'), end: combine(MONDAY, '09:00'), break_minutes: 0 }],
       acknowledgements: [],
     })
 

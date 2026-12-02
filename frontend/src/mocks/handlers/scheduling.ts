@@ -1,5 +1,5 @@
-import { POLICY_KINDS, type Acknowledgement, type PolicyKind } from '@/shared/api/planned'
-import { actorOf, authorize, tenantOf, visibleUnitIds } from '../auth'
+import { type Acknowledgement, POLICY_KINDS, type PolicyKind } from '@/shared/api/schema'
+import { actorOf, authorize, tenantOf } from '../auth'
 import { getDb } from '../db'
 import { asObject, created, invalidRequest, num, ok, strList, type MockRequest, type MockRouter } from '../http'
 import { proposeAutofill } from '../scheduling/autofill'
@@ -22,15 +22,14 @@ import {
 import { settingsOf } from './settings'
 
 /**
- * scheduling — TUDO PREVISTO (Stage 4.5; auto-preenchimento: Step 5). Os paths seguem o
- * contrato INFERRED do catálogo C.7 (os mesmos de `entities/schedule/api.ts`). A
- * semântica mora em `mocks/scheduling/` (operações, avaliador, projeções); aqui ficam só
- * a autorização do alvo — ANTES de qualquer outra coisa, como nos use cases do backend —
- * e a leitura do pedido.
+ * scheduling — as 7 rotas REAIS da Stage 4.5 (S1–S7), mais o auto-preenchimento (Step 5,
+ * previsto) e a trilha de alterações (lacuna, só no mock). A semântica mora em
+ * `mocks/scheduling/` (operações, avaliador, projeções); aqui ficam só a autorização do
+ * alvo — ANTES de qualquer outra coisa, como nos use cases do backend — e a leitura do pedido.
  *
- * Permissões (ADR 4.1.0004): `manage_schedule` (dono, gerente) cria, avalia, publica e
- * gera proposta; `view_schedule` (+ RH) lê; `view_own_schedule` lê a própria escala.
- * Unidade não visível é 403, nunca 404.
+ * Permissões (ADR 4.5.0001): `manage_schedule` (dono, gerente) cria, avalia, publica e
+ * gera proposta; `view_schedule` (+ RH) lê; `view_own_schedule` (todo papel do
+ * restaurante) lê a própria escala. Unidade não visível é 403, nunca 404.
  */
 type SchedulePermission = 'manage_schedule' | 'view_schedule'
 
@@ -170,17 +169,11 @@ export function registerSchedulingHandlers(router: MockRouter): void {
     return ok(getCalendar(getDb(), address, req.query.get('first_day'), req.query.get('last_day')))
   })
 
-  // GetMySchedule — composta sobre as unidades do ator; o "eu" é o sujeito do token.
-  router.get('/me/schedule', (req) => {
+  // GetMySchedule (S7) — por unidade (D-OWN); o "eu" é o sujeito do token.
+  router.get('/units/:unitId/my-schedule', (req) => {
     const actor = actorOf(req)
-    authorize(actor, 'view_own_schedule')
-    return ok(
-      getMySchedule(
-        getDb(),
-        { userId: actor.id, tenantId: tenantOf(actor), unitIds: visibleUnitIds(actor) },
-        req.query.get('first_day'),
-        req.query.get('last_day'),
-      ),
-    )
+    const unitId = req.params.unitId ?? ''
+    authorize(actor, 'view_own_schedule', unitId)
+    return ok(getMySchedule(getDb(), { tenantId: tenantOf(actor), unitId }, actor.id, req.query.get('first_day'), req.query.get('last_day')))
   })
 }

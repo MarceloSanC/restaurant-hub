@@ -1,6 +1,6 @@
 import { Search } from 'lucide-react'
 import { useId, useState } from 'react'
-import type { BandResult, DemandResult } from '@/shared/api/planned'
+import type { BandResult, DemandResult } from '@/shared/api/schema'
 import { formatDayShort, formatMinutes } from '@/shared/lib/format'
 import { newId } from '@/shared/lib/utils'
 import { Badge } from '@/shared/ui/badge'
@@ -46,7 +46,7 @@ export function AssignForm({ band, demand, onClose }: { band: BandResult; demand
     <div className="flex min-h-0 flex-col gap-4">
       <DialogHeader
         title={`Alocar em ${name}`}
-        description={`Turno ${formatBandTime(band.time_range)} de ${formatDayShort(band.operational_day)} · ${demand.assignments.length} de ${demand.quantity} vagas ocupadas.`}
+        description={`Turno ${formatBandTime(band)} de ${formatDayShort(band.operational_day)} · ${demand.assignments.length} de ${demand.quantity} vagas ocupadas.`}
       />
       <div className="flex flex-col gap-3">
         <div className="relative">

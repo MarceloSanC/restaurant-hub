@@ -1,5 +1,12 @@
-import { POLICY_KINDS, type BandResult, type DemandResult, type PolicyKind, type TimeRange, type Violation } from '@/shared/api/planned'
-import type { Employee } from '@/shared/api/schema'
+import {
+  type BandResult,
+  type DemandResult,
+  type Employee,
+  POLICY_KINDS,
+  type PolicyKind,
+  type TimeRange,
+  type Violation,
+} from '@/shared/api/schema'
 import { dateOf, dateRange, type IsoDate } from '@/shared/lib/datetime'
 import { DASH, formatDayShort, formatTime } from '@/shared/lib/format'
 import { violationId, type ViolationLookups } from '@/entities/schedule'
@@ -99,7 +106,7 @@ export function violationLookups(bands: readonly BandResult[], employees: readon
   const demands = new Map<string, string>()
   for (const band of bands) {
     for (const demand of band.demands) {
-      demands.set(demand.demand_id, `${functionLabel(demand)} (${formatDayShort(band.operational_day)}, ${formatBandTime(band.time_range)})`)
+      demands.set(demand.demand_id, `${functionLabel(demand)} (${formatDayShort(band.operational_day)}, ${formatBandTime(band)})`)
       for (const a of demand.assignments) if (!names.has(a.employee_id)) names.set(a.employee_id, a.display_name)
     }
   }
@@ -189,7 +196,7 @@ export function employeeWeeks(bands: readonly BandResult[]): EmployeeWeek[] {
         shifts.push({
           assignment_id: a.assignment_id,
           day: band.operational_day,
-          time: formatBandTime(band.time_range),
+          time: formatBandTime(band),
           functionName: functionLabel(demand),
           minutes: a.worked_minutes,
         })

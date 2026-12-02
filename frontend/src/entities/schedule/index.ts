@@ -1,5 +1,13 @@
 export { scheduleApi, scheduleKeys } from './api'
-export { useSchedulingSettings, useSchedule, useCalendar, usePastSchedules } from './hooks'
+export {
+  useSchedulingSettings,
+  useSchedule,
+  useCalendar,
+  usePastSchedules,
+  useMySchedule,
+  type MyScheduleView,
+  type UnitShift,
+} from './hooks'
 export {
   DEFAULT_VALIDATION,
   DEFAULT_SETTINGS,

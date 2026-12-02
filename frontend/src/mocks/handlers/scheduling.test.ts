@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { apiFetch, configureAuth } from '@/shared/api/client'
 import { isApiError } from '@/shared/api/errors'
+import type { AutofillPreview, SchedulingSettings } from '@/shared/api/planned'
 import type {
-  AutofillPreview,
   CalendarResult,
   EvaluationResult,
   MySchedule,
@@ -10,11 +10,11 @@ import type {
   ScheduleResult,
   ScheduleSummary,
   SchedulingErrorPayload,
-  SchedulingSettings,
-} from '@/shared/api/planned'
-import type { TokenResponse } from '@/shared/api/schema'
+  TokenResponse,
+} from '@/shared/api/schema'
 import { setTransport } from '@/shared/api/transport'
 import { addDays, combine, startOfWeek, today } from '@/shared/lib/datetime'
+import { getDb } from '../db'
 import { createMockTransport } from '../index'
 import { DEMO_PASSWORD, IDS } from '../seed/pilot'
 
@@ -88,9 +88,9 @@ describe('leituras (view_schedule)', () => {
   it('pedido inválido responde 422 de scheduling; escala inexistente, 404', async () => {
     await loginAs('gerente@bellavista.dev')
     const range = await failure(apiFetch(`${CENTRO}/calendar`, { query: { first_day: WEEK, last_day: addDays(WEEK, 60) } }))
-    expect(range).toMatchObject({ status: 422, payload: { type: 'scheduling_error', code: 'invalid_operation' } })
+    expect(range).toMatchObject({ status: 422, payload: { type: 'scheduling_error', code: 'invalid_schedule_request' } })
     expect((await failure(apiFetch(`${CENTRO}/schedules`, { query: { before: WEEK, limit: 99 } }))).status).toBe(422)
-    expect((await failure(apiFetch(`${CENTRO}/schedules/nao-existe`))).status).toBe(404)
+    expect(await failure(apiFetch(`${CENTRO}/schedules/nao-existe`))).toMatchObject({ status: 404, payload: { code: 'schedule_not_found' } })
   })
 })
 
@@ -117,23 +117,29 @@ describe('autorização', () => {
   it('sem token é 401; admin da plataforma não tem escala', async () => {
     expect((await failure(apiFetch(`${CENTRO}/calendar`, { query: { first_day: WEEK, last_day: WEEK } }))).status).toBe(401)
     await loginAs('admin@restauranthub.dev')
-    expect((await failure(apiFetch('/me/schedule', { query: { first_day: WEEK, last_day: WEEK } }))).status).toBe(403)
+    expect((await failure(apiFetch(`${CENTRO}/my-schedule`, { query: { first_day: WEEK, last_day: WEEK } }))).status).toBe(403)
   })
 })
 
 describe('minha escala', () => {
-  it('Ana vê os próprios turnos da semana, com a unidade', async () => {
+  it('Ana vê os próprios turnos da semana na unidade (rota por unidade, D-OWN)', async () => {
     await loginAs('ana@bellavista.dev')
-    const mine = await apiFetch<MySchedule>('/me/schedule', { query: { first_day: WEEK, last_day: addDays(WEEK, 6) } })
+    const mine = await apiFetch<MySchedule>(`${CENTRO}/my-schedule`, { query: { first_day: WEEK, last_day: addDays(WEEK, 6) } })
     expect(mine.shifts).toHaveLength(6) // jantar de terça a domingo
-    expect(mine.shifts.every((s) => s.unit_id === IDS.centro && s.job_function_name === 'Atendente')).toBe(true)
+    expect(mine.shifts.every((s) => s.job_function_name === 'Atendente' && !('unit_id' in s))).toBe(true)
     expect(mine.shifts[0]).toMatchObject({ operational_day: addDays(WEEK, 1), start: combine(addDays(WEEK, 1), '18:00'), worked_minutes: 300 })
   })
 
   it('login sem registro vinculado recebe a lista vazia', async () => {
     await loginAs('gerente@bellavista.dev')
-    const mine = await apiFetch<MySchedule>('/me/schedule', { query: { first_day: WEEK, last_day: addDays(WEEK, 6) } })
+    const mine = await apiFetch<MySchedule>(`${CENTRO}/my-schedule`, { query: { first_day: WEEK, last_day: addDays(WEEK, 6) } })
     expect(mine).toEqual({ first_day: WEEK, last_day: addDays(WEEK, 6), shifts: [] })
+  })
+
+  it('unidade que o ator não alcança é 403 (o cliente que compõe a ignora)', async () => {
+    await loginAs('ana@bellavista.dev')
+    const other = await failure(apiFetch(`/units/${IDS.shopping}/my-schedule`, { query: { first_day: WEEK, last_day: WEEK } }))
+    expect(other.status).toBe(403)
   })
 })
 
@@ -146,7 +152,7 @@ describe('criar, avaliar e publicar', () => {
     expect(created).toMatchObject({ first_day: NEXT, last_day: addDays(NEXT, 6), version: 1 })
 
     const operations: ScheduleOperation[] = [
-      { op: 'enable_band', band_id: 'band-new', time_range: { start: combine(NEXT, '08:00'), end: combine(NEXT, '19:00'), break_minutes: 30 } },
+      { op: 'enable_band', band_id: 'band-new', start: combine(NEXT, '08:00'), end: combine(NEXT, '19:00'), break_minutes: 30 },
       { op: 'declare_demand', demand_id: 'dem-new', band_id: 'band-new', job_function_id: fn(1), quantity: 1 },
       { op: 'assign_employee', assignment_id: 'asg-new', demand_id: 'dem-new', employee_id: emp(1) },
     ]
@@ -161,30 +167,30 @@ describe('criar, avaliar e publicar', () => {
         body: { expected_version: 1, operations, acknowledgements },
       })
     const refusal = await failure(publish([]))
-    expect(refusal).toMatchObject({ status: 409, payload: { type: 'scheduling_error', code: 'unacknowledged_violations' } })
+    expect(refusal).toMatchObject({ status: 422, payload: { type: 'scheduling_error', code: 'unacknowledged_violations' } })
     expect(refusal.payload.violations).toHaveLength(2)
 
-    const acknowledgements = evaluation.warnings.map((v) => ({
-      key: { policy: v.policy, employee_id: v.employee_id, demand_id: v.demand_id, operational_days: v.operational_days, assignment_ids: [] },
-      observed: v.observed,
-      limit: v.limit,
-    }))
+    // O cliente ecoa a `key` que o servidor mandou.
+    const acknowledgements = evaluation.warnings.map((v) => ({ key: v.key, observed: v.observed, limit: v.limit }))
     const published = await publish(acknowledgements)
     expect(published.summary.version).toBe(4)
 
     // A versão que o editor viu ficou para trás.
     const stale = await failure(evaluate(created.schedule_id, 1, []))
-    expect(stale).toMatchObject({ status: 409, payload: { code: 'version_conflict', expected_version: 1, current_version: 4 } })
+    expect(stale).toMatchObject({
+      status: 409,
+      payload: { code: 'schedule_version_conflict', expected_version: 1, current_version: 4, changed_neighbour_id: null },
+    })
 
     await loginAs('ana@bellavista.dev')
-    const mine = await apiFetch<MySchedule>('/me/schedule', { query: { first_day: NEXT, last_day: addDays(NEXT, 6) } })
+    const mine = await apiFetch<MySchedule>(`${CENTRO}/my-schedule`, { query: { first_day: NEXT, last_day: addDays(NEXT, 6) } })
     expect(mine.shifts).toEqual([expect.objectContaining({ assignment_id: 'asg-new', worked_minutes: 630, job_function_name: 'Atendente' })])
   })
 
-  it('criar: semana ocupada é 409 period_taken; dia desalinhado é 422; corpo torto é o 422 de schema', async () => {
+  it('criar: semana ocupada é 409 schedule_period_taken; dia desalinhado é 422; corpo torto é o 422 de schema', async () => {
     await loginAs('dono@bellavista.dev')
     const taken = await failure(apiFetch(`${CENTRO}/schedules`, { method: 'POST', body: { first_day: WEEK } }))
-    expect(taken).toMatchObject({ status: 409, payload: { code: 'period_taken', detail: 'a unidade já tem escala para um dos dias do período' } })
+    expect(taken).toMatchObject({ status: 409, payload: { code: 'schedule_period_taken', detail: 'a unidade já tem escala para um dos dias do período' } })
     expect((await failure(apiFetch(`${CENTRO}/schedules`, { method: 'POST', body: { first_day: addDays(NEXT, 2) } }))).status).toBe(422)
     const schema = await failure(apiFetch(`${CENTRO}/schedules`, { method: 'POST', body: { first_day: 20261116 } }))
     expect(schema).toMatchObject({ status: 422, payload: { type: 'validation_error' } })
@@ -207,7 +213,7 @@ describe('criar, avaliar e publicar', () => {
     await loginAs('gerente@bellavista.dev')
     const { schedule_id: id, version } = await currentSchedule()
     const operations: ScheduleOperation[] = [
-      { op: 'enable_band', band_id: 'band-extra', time_range: { start: combine(WEEK, '06:00'), end: combine(WEEK, '09:00'), break_minutes: 0 } },
+      { op: 'enable_band', band_id: 'band-extra', start: combine(WEEK, '06:00'), end: combine(WEEK, '09:00'), break_minutes: 0 },
     ]
     const evaluation = await evaluate(id, version, operations)
     expect(evaluation.schedule.violations).toHaveLength(7)
@@ -217,6 +223,38 @@ describe('criar, avaliar e publicar', () => {
       body: { expected_version: version, operations, acknowledgements: [] },
     })
     expect(published.summary.version).toBe(version + 1)
+  })
+
+  it('demanda órfã (D-ORPHAN): a função que deixou de valer na unidade é sinalizada; aumentar N é 409, reduzir passa', async () => {
+    await loginAs('gerente@bellavista.dev')
+    const { schedule_id: id, version } = await currentSchedule()
+    const before = await apiFetch<ScheduleResult>(`${CENTRO}/schedules/${id}`)
+    const demand = before.bands.flatMap((b) => b.demands).find((d) => d.quantity > 0)
+    expect(demand?.function_enabled_in_unit).toBe(true)
+    // A função passa a valer só no Shopping (o que a tela de funções faz pela rota 3.11).
+    const fnRow = getDb().jobFunctions.find((f) => f.id === demand?.job_function_id)
+    if (!fnRow || !demand) throw new Error('semente sem demanda')
+    fnRow.all_units = false
+    fnRow.unit_ids = [IDS.shopping]
+    const after = await apiFetch<ScheduleResult>(`${CENTRO}/schedules/${id}`)
+    expect(after.bands.flatMap((b) => b.demands).find((d) => d.demand_id === demand.demand_id)?.function_enabled_in_unit).toBe(false)
+    const up = await failure(evaluate(id, version, [{ op: 'change_demand_quantity', demand_id: demand.demand_id, quantity: demand.quantity + 1 }]))
+    expect(up).toMatchObject({ status: 409, payload: { code: 'job_function_not_enabled_in_unit', job_function_id: demand.job_function_id } })
+    await expect(evaluate(id, version, [{ op: 'change_demand_quantity', demand_id: demand.demand_id, quantity: demand.quantity - 1 }])).resolves.toBeTruthy()
+  })
+
+  it('enable_band no formato real: início, fim e intervalo na própria operação (intervalo com default 0)', async () => {
+    await loginAs('gerente@bellavista.dev')
+    const { schedule_id: id, version } = await currentSchedule()
+    const result = await apiFetch<EvaluationResult>(`${CENTRO}/schedules/${id}/evaluations`, {
+      method: 'POST',
+      body: { expected_version: version, operations: [{ op: 'enable_band', band_id: 'c0ffee00-0000-4000-8000-000000000001', start: combine(WEEK, '06:00'), end: combine(WEEK, '09:00') }] },
+    })
+    expect(result.schedule.bands.find((b) => b.band_id === 'c0ffee00-0000-4000-8000-000000000001')).toMatchObject({
+      start: combine(WEEK, '06:00'),
+      end: combine(WEEK, '09:00'),
+      break_minutes: 0,
+    })
   })
 
   it('recusas por operação chegam no envelope de scheduling: inativo, id em uso, alocações de inativos', async () => {
@@ -230,11 +268,11 @@ describe('criar, avaliar e publicar', () => {
     )
     expect(inactive).toMatchObject({ status: 409, payload: { code: 'inactive_staff_member' } })
     const inUse = await failure(
-      evaluate(id, version, [{ op: 'enable_band', band_id: band?.band_id ?? '', time_range: { start: combine(WEEK, '06:00'), end: combine(WEEK, '09:00'), break_minutes: 0 } }]),
+      evaluate(id, version, [{ op: 'enable_band', band_id: band?.band_id ?? '', start: combine(WEEK, '06:00'), end: combine(WEEK, '09:00'), break_minutes: 0 }]),
     )
     expect(inUse).toMatchObject({ status: 409, payload: { code: 'identifier_in_use' } })
     const bad = await failure(evaluate(id, version, [{ op: 'disable_band', band_id: 'nope' }]))
-    expect(bad).toMatchObject({ status: 422, payload: { code: 'invalid_operation', detail: 'faixa não encontrada na escala' } })
+    expect(bad).toMatchObject({ status: 422, payload: { code: 'shift_band_not_found', detail: 'faixa não encontrada na escala' } })
     const schema = await failure(apiFetch(`${CENTRO}/schedules/${id}/evaluations`, { method: 'POST', body: { expected_version: '7', operations: [] } }))
     expect(schema).toMatchObject({ status: 422, payload: { type: 'validation_error' } })
     const acks = await failure(
@@ -258,6 +296,6 @@ describe('criar, avaliar e publicar', () => {
     const evaluation = await evaluate(id, version, preview.operations)
     expect([evaluation.blocking, evaluation.warnings]).toEqual([[], []])
     const stale = await failure(apiFetch(`${CENTRO}/schedules/${id}/autofill-preview`, { method: 'POST', body: { expected_version: version - 1 } }))
-    expect(stale.payload.code).toBe('version_conflict')
+    expect(stale.payload.code).toBe('schedule_version_conflict')
   })
 })

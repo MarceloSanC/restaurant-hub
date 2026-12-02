@@ -1,32 +1,30 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { SetJobFunctionUnitsRequest } from '@/shared/api/planned'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import type { SetJobFunctionUnitsRequest } from '@/shared/api/schema'
 import { staffApi, staffKeys } from '@/entities/staff'
 
 /**
- * Leitura e escritas do catálogo de funções. Toda escrita invalida `staffKeys.jobFunctions()`,
- * que é prefixo das chaves de habilitação por unidade — uma invalidação atualiza as duas listas.
+ * Escritas do catálogo de funções. Toda escrita invalida `staffKeys.jobFunctions()`, que é
+ * prefixo das chaves por unidade — uma invalidação atualiza o catálogo e as listas das unidades.
  */
-
-/** Habilitação por unidade (PREVISTA — Stage 3.11). No modo `live` falha com `not_available`. */
-export function useJobFunctionEnablement(enabled: boolean) {
-  return useQuery({
-    queryKey: staffKeys.jobFunctionsWithUnits(),
-    queryFn: staffApi.listJobFunctionsWithUnits,
-    enabled,
-  })
-}
 
 function useInvalidateCatalog() {
   const queryClient = useQueryClient()
   return () => queryClient.invalidateQueries({ queryKey: staffKeys.jobFunctions() })
 }
 
-/** Cria (sem `id`) ou renomeia (com `id`) uma função. */
-export function useSaveJobFunction() {
+/** Cria uma função habilitada em `unitIds` (`null` = todas as unidades — só o dono). */
+export function useCreateJobFunction() {
   const invalidate = useInvalidateCatalog()
   return useMutation({
-    mutationFn: ({ id, name }: { id: string | null; name: string }) =>
-      id === null ? staffApi.createJobFunction(name) : staffApi.renameJobFunction(id, name),
+    mutationFn: ({ name, unitIds }: { name: string; unitIds: string[] | null }) => staffApi.createJobFunction(name, unitIds),
+    onSuccess: invalidate,
+  })
+}
+
+export function useRenameJobFunction() {
+  const invalidate = useInvalidateCatalog()
+  return useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }) => staffApi.renameJobFunction(id, name),
     onSuccess: invalidate,
   })
 }

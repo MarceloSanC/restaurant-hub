@@ -11,7 +11,16 @@
  */
 import type { IsoDate, NaiveDateTime, Weekday } from '@/shared/lib/datetime'
 import type { PlannedRef } from './errors'
-import type { EmployeeResponse, JobFunctionResponse, Role, UnitResponse, UserResponse } from './schema'
+import type {
+  EmployeeResponse,
+  EnforcementMode,
+  JobFunctionResponse,
+  PolicyKind,
+  Role,
+  ScheduleOperation,
+  UnitResponse,
+  UserResponse,
+} from './schema'
 
 // ── Registro de disponibilidade ─────────────────────────────────────────────
 /**
@@ -23,12 +32,9 @@ export const PLANNED = {
   restaurantList: { stage: null, title: 'A listagem de restaurantes da plataforma' },
   ownerEmailFix: { stage: null, title: 'A correção do e-mail de um dono com convite pendente (issue #172)' },
   unitList: { stage: null, title: 'A listagem das unidades do restaurante' },
-  unitEdit: { stage: '4.4', title: 'A edição da unidade (nome e fuso horário)' },
+  unitEdit: { stage: null, title: 'A edição da unidade (nome e fuso horário)' },
   userList: { stage: null, title: 'A listagem e a edição de usuários e acessos' },
-  loginLink: { stage: '3.10', title: 'Vincular, desvincular ou trocar o login de um funcionário' },
-  jobFunctionUnits: { stage: '3.11', title: 'A habilitação de funções por unidade' },
-  schedules: { stage: '4.5', title: 'A montagem e a consulta da escala' },
-  mySchedule: { stage: '4.5', title: 'A consulta da própria escala' },
+  scheduleChanges: { stage: null, title: 'A trilha de alterações da escala (quem mudou, quando)' },
   scheduleImage: { stage: '4.7', title: 'A imagem da escala para divulgação' },
   schedulingSettings: { stage: '4.8', title: 'A configuração da escala do restaurante' },
   publishNotifications: { stage: '4.6', title: 'A notificação de publicação por e-mail' },
@@ -48,18 +54,12 @@ export interface RestaurantRef {
   name: string
 }
 
-/** Unidade com o fuso decidido no ADR 4.1.0005 do backend (coluna ainda não existe). */
-export interface UnitDetails extends UnitResponse {
-  /** Chave IANA. Default `America/Sao_Paulo`. */
-  timezone: string
-}
-
 /** `GET /me` — LACUNA. O JWT não traz unidades; sem isto a SPA não sabe o que mostrar. */
 export interface MeResponse {
   user: UserResponse
   restaurant: RestaurantRef | null
   /** Unidades que o ator enxerga (dono: todas; gerente/RH/funcionário: as de membro). */
-  units: UnitDetails[]
+  units: UnitResponse[]
 }
 
 export interface UpdateUnitRequest {
@@ -87,222 +87,6 @@ export interface RestaurantSummary extends RestaurantRef {
 
 export interface CorrectOwnerEmailRequest {
   email: string
-}
-
-// ── staff: Stage 3.10 e 3.11 ───────────────────────────────────────────────
-export interface LinkLoginRequest {
-  email: string
-}
-
-/** `JobFunctionResponse` com a habilitação por unidade (concept 3.11). */
-export interface JobFunctionWithUnits extends JobFunctionResponse {
-  all_units: boolean
-  unit_ids: string[]
-}
-
-/** `null` = todas as unidades (incluindo futuras) — só o dono. */
-export interface SetJobFunctionUnitsRequest {
-  unit_ids: string[] | null
-}
-
-// ── scheduling: Stage 4.5 (DTOs da application 4.3) ────────────────────────
-export type EnforcementMode = 'block' | 'warn'
-
-export type PolicyKind =
-  | 'overlap'
-  | 'unavailability'
-  | 'rest_between_shifts'
-  | 'daily_cap'
-  | 'weekly_cap'
-  | 'workload'
-  | 'function_mismatch'
-  | 'over_coverage'
-  | 'break_divergence'
-
-export const POLICY_KINDS: readonly PolicyKind[] = [
-  'overlap',
-  'unavailability',
-  'rest_between_shifts',
-  'daily_cap',
-  'weekly_cap',
-  'workload',
-  'function_mismatch',
-  'over_coverage',
-  'break_divergence',
-]
-
-/** Políticas cujos `assignment_ids` entram na chave de aceite. */
-export const POLICIES_KEYED_BY_ASSIGNMENT: ReadonlySet<PolicyKind> = new Set([
-  'overlap',
-  'unavailability',
-  'function_mismatch',
-  'over_coverage',
-  'break_divergence',
-])
-
-export interface Violation {
-  policy: PolicyKind
-  mode: EnforcementMode
-  employee_id: string | null
-  demand_id: string | null
-  operational_days: IsoDate[]
-  assignment_ids: string[]
-  /** Decimal em string (minutos, contagem…). */
-  observed: string
-  limit: string
-}
-
-export interface ViolationKey {
-  policy: PolicyKind
-  employee_id: string | null
-  demand_id: string | null
-  operational_days: IsoDate[]
-  assignment_ids: string[]
-}
-
-/** Aceite consciente de um aviso, como a gerente o viu. */
-export interface Acknowledgement {
-  key: ViolationKey
-  observed: string
-  limit: string
-}
-
-export interface TimeRange {
-  start: NaiveDateTime
-  end: NaiveDateTime
-  break_minutes: number
-}
-
-export interface ScheduleSummary {
-  schedule_id: string
-  tenant_id: string
-  unit_id: string
-  first_day: IsoDate
-  last_day: IsoDate
-  version: number
-}
-
-export interface AssignmentResult {
-  assignment_id: string
-  employee_id: string
-  display_name: string
-  counts_toward_workload: boolean
-  function_exception: boolean
-  break_minutes: number | null
-  worked_minutes: number
-}
-
-export interface DemandResult {
-  demand_id: string
-  job_function_id: string
-  /** `null` = a função saiu do catálogo. */
-  job_function_name: string | null
-  quantity: number
-  assignments: AssignmentResult[]
-}
-
-export interface BandResult {
-  band_id: string
-  schedule_id: string
-  operational_day: IsoDate
-  time_range: TimeRange
-  demands: DemandResult[]
-}
-
-export interface ScheduleResult {
-  summary: ScheduleSummary
-  bands: BandResult[]
-  violations: Violation[]
-}
-
-export interface EvaluationResult {
-  schedule: ScheduleResult
-  blocking: Violation[]
-  warnings: Violation[]
-}
-
-export interface CalendarResult {
-  first_day: IsoDate
-  last_day: IsoDate
-  schedules: ScheduleSummary[]
-  bands: BandResult[]
-}
-
-export interface MyShift {
-  schedule_id: string
-  band_id: string
-  assignment_id: string
-  employee_id: string
-  unit_id: string
-  operational_day: IsoDate
-  start: NaiveDateTime
-  end: NaiveDateTime
-  job_function_id: string
-  job_function_name: string | null
-  worked_minutes: number
-}
-
-export interface MySchedule {
-  first_day: IsoDate
-  last_day: IsoDate
-  shifts: MyShift[]
-}
-
-/** As 11 mutações do lote (discriminador `op` — nome do campo a decidir na 4.5). */
-export type ScheduleOperation =
-  | { op: 'enable_band'; band_id: string; time_range: TimeRange }
-  | { op: 'reschedule_band'; band_id: string; start: NaiveDateTime; end: NaiveDateTime }
-  | { op: 'redeclare_band_break'; band_id: string; break_minutes: number }
-  | { op: 'disable_band'; band_id: string }
-  | { op: 'declare_demand'; demand_id: string; band_id: string; job_function_id: string; quantity: number }
-  | { op: 'change_demand_quantity'; demand_id: string; quantity: number }
-  | { op: 'withdraw_demand'; demand_id: string }
-  | {
-      op: 'assign_employee'
-      assignment_id: string
-      demand_id: string
-      employee_id: string
-      counts_toward_workload?: boolean
-    }
-  | { op: 'unassign_employee'; assignment_id: string }
-  | { op: 'declare_workload_counting'; assignment_id: string; counts: boolean }
-  | { op: 'declare_allocation_break'; assignment_id: string; break_minutes: number | null }
-
-export type ScheduleOperationKind = ScheduleOperation['op']
-
-export interface CreateScheduleRequest {
-  first_day: IsoDate
-}
-
-export interface EvaluateScheduleRequest {
-  expected_version: number
-  operations: ScheduleOperation[]
-}
-
-export interface PublishScheduleRequest extends EvaluateScheduleRequest {
-  acknowledgements: Acknowledgement[]
-}
-
-/**
- * Corpo dos erros de escala que carregam dados (409/422). `code` identifica a exceção
- * da application; os demais campos aparecem conforme o caso.
- */
-export interface SchedulingErrorPayload {
-  detail: string
-  type: 'scheduling_error'
-  code:
-    | 'version_conflict'
-    | 'period_taken'
-    | 'identifier_in_use'
-    | 'blocking_violations'
-    | 'unacknowledged_violations'
-    | 'inactive_staff_member'
-    | 'inactive_allocations_in_use'
-    | 'invalid_operation'
-  expected_version?: number
-  current_version?: number
-  violations?: Violation[]
-  assignment_ids?: string[]
 }
 
 // ── scheduling: configuração (Stages 4.6 e 4.8) ────────────────────────────

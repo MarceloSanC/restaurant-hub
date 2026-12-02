@@ -112,10 +112,10 @@ describe('AppShell — navegação por papel', () => {
     expect(navLabels()).toEqual([
       'Início',
       'Equipe',
-      'EscalasPrévia',
-      'CalendárioPrévia',
+      'Escalas',
+      'Calendário',
       'PontoPrévia',
-      'Minha escalaPrévia',
+      'Minha escala',
       'Funções',
       'Hub de análisePrévia',
       'EstoqueStep 9',
@@ -130,13 +130,13 @@ describe('AppShell — navegação por papel', () => {
   it('RH: sem hub e sem "em breve"', async () => {
     await renderShell('/', 'hr')
     await within(sidebar()).findByRole('link', { name: 'Equipe' })
-    expect(navLabels()).toEqual(['Início', 'Equipe', 'EscalasPrévia', 'CalendárioPrévia', 'PontoPrévia', 'Minha escalaPrévia', 'Funções', 'Configurações'])
+    expect(navLabels()).toEqual(['Início', 'Equipe', 'Escalas', 'Calendário', 'PontoPrévia', 'Minha escala', 'Funções', 'Configurações'])
   })
 
   it('funcionário: só a própria escala e configurações; sem seletor de unidade', async () => {
     await renderShell('/', 'employee')
     await screen.findByText('Cantina Bella Vista')
-    expect(navLabels()).toEqual(['Início', 'Minha escalaPrévia', 'Configurações'])
+    expect(navLabels()).toEqual(['Início', 'Minha escala', 'Configurações'])
     expect(screen.queryByRole('button', { name: 'Trocar de unidade' })).toBeNull()
   })
 

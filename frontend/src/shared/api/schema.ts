@@ -6,6 +6,7 @@
  * muda. Contratos de rotas ainda PREVISTAS vivem em `planned.ts`; quando a Stage do
  * backend entregar, o tipo previsto é trocado por um alias daqui.
  */
+import type { NaiveDateTime } from '@/shared/lib/datetime'
 import type { components } from './generated/types'
 
 type Schemas = components['schemas']
@@ -33,6 +34,8 @@ export const ROLES: readonly Role[] = ['platform_admin', 'owner', 'manager', 'hr
 // ── staff ───────────────────────────────────────────────────────────────────
 export type JobFunctionResponse = Schemas['JobFunctionResponse']
 export type CreateJobFunctionRequest = Schemas['CreateJobFunctionRequest']
+/** `unit_ids: null` = todas as unidades, inclusive as futuras — exige `manage_tenant` (ADR 3.11.0001 §4–5). */
+export type SetJobFunctionUnitsRequest = Schemas['SetJobFunctionUnitsRequest']
 export type RenameJobFunctionRequest = Schemas['RenameJobFunctionRequest']
 export type EmployeeResponse = Schemas['EmployeeResponse']
 export type CreateEmployeeRequest = Schemas['CreateEmployeeRequest']
@@ -44,6 +47,8 @@ export type RegisterUnavailabilityRequest = Schemas['RegisterUnavailabilityReque
 export type CopyEmployeeRequest = Schemas['CopyEmployeeRequest']
 export type CreateLoginRequest = Schemas['CreateLoginRequest']
 export type EmployeeLoginResponse = Schemas['EmployeeLoginResponse']
+/** Conta existente nomeada por e-mail — vincular (R18) e trocar (R19) o login, Stage 3.10. */
+export type ExistingLoginRequest = Schemas['ExistingLoginRequest']
 export type UnavailabilityPayload = Schemas['UnavailabilityPayload']
 export type FixedSchedulePayload = Schemas['FixedSchedulePayload']
 export type OnDemandPayload = Schemas['OnDemandPayload']
@@ -66,6 +71,130 @@ export type LoginDelivery = 'email' | 'link'
 export type Employee = Omit<EmployeeResponse, 'workload_profile' | 'shift_preference'> & {
   workload_profile: WorkloadProfile
   shift_preference: DayPeriod[] | null
+}
+
+// ── scheduling (Stage 4.5 do backend) ──────────────────────────────────────
+// O OpenAPI gera `policy` e `mode` como `string` (Literal sem enum no Pydantic); estreitamos
+// aqui, como no perfil de jornada, para o app poder fazer `switch (v.policy)`.
+export type EnforcementMode = 'block' | 'warn'
+
+export type PolicyKind =
+  | 'overlap'
+  | 'unavailability'
+  | 'rest_between_shifts'
+  | 'daily_cap'
+  | 'weekly_cap'
+  | 'workload'
+  | 'function_mismatch'
+  | 'over_coverage'
+  | 'break_divergence'
+
+export const POLICY_KINDS: readonly PolicyKind[] = [
+  'overlap',
+  'unavailability',
+  'rest_between_shifts',
+  'daily_cap',
+  'weekly_cap',
+  'workload',
+  'function_mismatch',
+  'over_coverage',
+  'break_divergence',
+]
+
+/** Políticas cujos `assignment_ids` entram na chave de aceite (as agregadas não carregam alocações). */
+export const POLICIES_KEYED_BY_ASSIGNMENT: ReadonlySet<PolicyKind> = new Set([
+  'overlap',
+  'unavailability',
+  'function_mismatch',
+  'over_coverage',
+  'break_divergence',
+])
+
+/** Identidade de aceite de uma violação (ADR 4.2.0002 do backend). O cliente a ECOA como recebeu. */
+export type ViolationKey = Omit<Schemas['ViolationKeyResponse'], 'policy'> & { policy: PolicyKind }
+
+/** Violação de política: códigos e medidas; a frase é da UI (D-TEXT). `observed`/`limit` em texto decimal. */
+export type Violation = Omit<Schemas['ViolationResponse'], 'policy' | 'mode' | 'key'> & {
+  policy: PolicyKind
+  mode: EnforcementMode
+  key: ViolationKey
+}
+
+/** Aceite consciente de um aviso, com a medida que a gerente viu. */
+export type Acknowledgement = Omit<Schemas['AcknowledgementPayload'], 'key'> & { key: ViolationKey }
+
+/** Intervalo de parede (sem offset). Uma faixa (`BandResult`) já tem esta forma. */
+export interface TimeRange {
+  start: NaiveDateTime
+  end: NaiveDateTime
+  break_minutes: number
+}
+
+export type ScheduleSummary = Schemas['ScheduleSummaryResponse']
+export type AssignmentResult = Schemas['AssignmentResponse']
+/** `function_enabled_in_unit: false` = demanda órfã (a função deixou de valer na unidade, D-ORPHAN). */
+export type DemandResult = Schemas['DemandResponse']
+export type BandResult = Schemas['BandResponse']
+
+export type ScheduleResult = Omit<Schemas['ScheduleResponse'], 'violations'> & { violations: Violation[] }
+export type EvaluationResult = Omit<Schemas['EvaluationResponse'], 'schedule' | 'blocking' | 'warnings'> & {
+  schedule: ScheduleResult
+  blocking: Violation[]
+  warnings: Violation[]
+}
+export type CalendarResult = Schemas['CalendarResponse']
+/** Turno de "minha escala" — a rota é por unidade (`GET /units/{u}/my-schedule`), o turno não repete a unidade. */
+export type MyShift = Schemas['MyShiftResponse']
+export type MySchedule = Schemas['MyScheduleResponse']
+
+type GeneratedOperation = Schemas['EvaluateScheduleRequest']['operations'][number]
+/** O gerado torna obrigatório o campo com default do Pydantic; no fio ele é opcional. */
+type WithOptionalCount<O> = O extends { op: 'assign_employee' }
+  ? Omit<O, 'counts_toward_workload'> & { counts_toward_workload?: boolean }
+  : O
+/** As 11 operações do lote — união discriminada por `op` (cada variante com `extra="forbid"`). */
+export type ScheduleOperation = WithOptionalCount<GeneratedOperation>
+export type ScheduleOperationKind = ScheduleOperation['op']
+
+export type CreateScheduleRequest = Schemas['CreateScheduleRequest']
+export interface EvaluateScheduleRequest {
+  expected_version: number
+  operations: ScheduleOperation[]
+}
+export interface PublishScheduleRequest extends EvaluateScheduleRequest {
+  acknowledgements: Acknowledgement[]
+}
+
+/**
+ * Corpo das recusas de scheduling (ADR 4.5.0002 do backend): `code` = nome da exceção em
+ * snake_case sem `Error`; os campos de estado aparecem conforme o caso. Os códigos listados
+ * são os que a UI trata; os demais (`invalid_time_range`, `duplicate_*`…) chegam como texto.
+ */
+export interface SchedulingErrorPayload {
+  detail: string
+  type: 'scheduling_error'
+  code:
+    | 'schedule_version_conflict'
+    | 'schedule_period_taken'
+    | 'identifier_in_use'
+    | 'blocking_violations'
+    | 'unacknowledged_violations'
+    | 'inactive_staff_member'
+    | 'inactive_allocations_in_use'
+    | 'missing_staff_records'
+    | 'job_function_not_enabled_in_unit'
+    | 'invalid_schedule_request'
+    | (string & {})
+  /** Conflito de versão: `null` = a própria escala mudou (reler); id = uma vizinha mudou (reenviar o lote). */
+  expected_version?: number
+  current_version?: number
+  changed_neighbour_id?: string | null
+  violations?: Violation[]
+  assignment_ids?: string[]
+  count?: number
+  job_function_id?: string
+  id_type?: string
+  value?: string
 }
 
 /** Envelope de erro do backend (A.1). */

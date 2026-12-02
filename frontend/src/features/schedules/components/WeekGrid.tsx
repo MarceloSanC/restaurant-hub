@@ -1,19 +1,19 @@
-import type { BandResult, Violation } from '@/shared/api/planned'
+import type { BandResult, Violation } from '@/shared/api/schema'
 import type { IsoDate } from '@/shared/lib/datetime'
 import { formatDayLong, formatDayShort, formatMinutes } from '@/shared/lib/format'
 import { cn } from '@/shared/lib/utils'
 import { Badge } from '@/shared/ui/badge'
 import { bandsOfDay, coverageOf, flaggedAssignments, formatBandTime, functionLabel } from '../lib/schedule-view'
-import { AssignmentSummary, CoverageBadge, DemandFill } from './schedule-parts'
+import { AssignmentSummary, CoverageBadge, DemandFill, OrphanBadge } from './schedule-parts'
 
 /** Uma faixa em leitura: horário, intervalo e as demandas com quem está alocado. */
 export function BandView({ band, flagged }: { band: BandResult; flagged?: Map<string, 'block' | 'warn'> }) {
   return (
-    <article className="flex flex-col gap-2 rounded-md border border-border bg-background/60 p-3" aria-label={`Turno ${formatBandTime(band.time_range)}`}>
+    <article className="flex flex-col gap-2 rounded-md border border-border bg-background/60 p-3" aria-label={`Turno ${formatBandTime(band)}`}>
       <header className="flex flex-wrap items-baseline justify-between gap-x-2">
-        <h4 className="tabular text-sm font-semibold text-foreground">{formatBandTime(band.time_range)}</h4>
+        <h4 className="tabular text-sm font-semibold text-foreground">{formatBandTime(band)}</h4>
         <span className="text-xs text-muted-foreground">
-          {band.time_range.break_minutes > 0 ? `intervalo ${formatMinutes(band.time_range.break_minutes)}` : 'sem intervalo'}
+          {band.break_minutes > 0 ? `intervalo ${formatMinutes(band.break_minutes)}` : 'sem intervalo'}
         </span>
       </header>
       {band.demands.length === 0 ? (
@@ -26,7 +26,10 @@ export function BandView({ band, flagged }: { band: BandResult; flagged?: Map<st
               <li key={demand.demand_id} className="flex flex-col gap-1">
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-xs font-medium text-muted-foreground">{functionLabel(demand)}</span>
-                  <DemandFill demand={demand} />
+                  <span className="flex items-center gap-1">
+                    <OrphanBadge demand={demand} />
+                    <DemandFill demand={demand} />
+                  </span>
                 </div>
                 <ul className="flex flex-col gap-1">
                   {demand.assignments.map((a) => (

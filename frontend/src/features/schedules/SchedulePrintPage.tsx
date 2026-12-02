@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { PLANNED } from '@/shared/api/planned'
 import { formatDateRange, formatDayShort, formatMinutes } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/button'
-import { Callout, PreviewNotice } from '@/shared/ui/callout'
+import { Callout } from '@/shared/ui/callout'
 import { Page, PageHeader } from '@/shared/ui/page'
 import { PageSkeleton } from '@/shared/ui/skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
@@ -27,7 +27,6 @@ export function SchedulePrintPage() {
   return (
     <Page>
       <div data-print-hide className="flex flex-col gap-6">
-        <PreviewNotice planned={PLANNED.schedules} />
         <PageHeader
           title="Imprimir escala"
           description="A folha abaixo é o que sai na impressão: a unidade inteira, sem funcionários desligados."

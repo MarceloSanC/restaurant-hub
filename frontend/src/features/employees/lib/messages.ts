@@ -19,7 +19,20 @@ const KNOWN: ReadonlyArray<readonly [fragment: string, message: string]> = [
   ],
   ['e-mail de login inválido', 'E-mail inválido. Confira o endereço — o formato é nome@restaurante.com.'],
   ['e-mail inválido', 'E-mail inválido. Confira o endereço — o formato é nome@restaurante.com.'],
-  ['conta não encontrada no restaurante', 'Nenhuma conta deste restaurante usa este e-mail. Confira o endereço ou crie um login novo.'],
+  [
+    'nenhuma conta deste restaurante com o e-mail nesta unidade',
+    'Nenhuma conta com este e-mail pode ser vinculada aqui: ela precisa ser deste restaurante e ter acesso a esta unidade. Confira o endereço ou crie um login novo.',
+  ],
+  [
+    'já está vinculada a outro registro da unidade',
+    'Esta conta já está vinculada a outro cadastro desta unidade. Desvincule de lá antes ou use outra conta.',
+  ],
+  ['não tem login vinculado', 'Este cadastro não tem mais login vinculado. Atualize a página para ver o estado atual.'],
+  ['vínculo de login do funcionário mudou', 'O login deste cadastro foi alterado por outra pessoa agora há pouco. Atualize a página e tente de novo.'],
+  [
+    'não está habilitada na unidade',
+    'Uma das funções escolhidas não vale nesta unidade. Habilite a função na unidade (tela Funções) ou escolha outra.',
+  ],
   [
     'não podem se sobrepor',
     'Este período se sobrepõe a uma indisponibilidade já registrada. Ajuste as datas ou remova a outra antes.',

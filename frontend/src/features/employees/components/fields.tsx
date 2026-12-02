@@ -1,7 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react'
-import { PLANNED } from '@/shared/api/planned'
 import { DAY_PERIODS, type DayPeriod } from '@/shared/api/schema'
-import { PreviewBadge } from '@/shared/ui/callout'
 import { Checkbox, RadioGroup, RadioItem } from '@/shared/ui/controls'
 import { Field, FieldSet, Label } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
@@ -98,11 +96,9 @@ interface JobFunctionChecklistProps {
   value: string[]
   onChange: (ids: string[]) => void
   error?: string
-  /** `true` quando as opções são só as habilitadas na unidade (prévia da Stage 3.11). */
-  scopedToUnit?: boolean
 }
 
-export function JobFunctionChecklist({ idPrefix, options, value, onChange, error, scopedToUnit }: JobFunctionChecklistProps) {
+export function JobFunctionChecklist({ idPrefix, options, value, onChange, error }: JobFunctionChecklistProps) {
   return (
     <FieldSet
       legend="Funções"
@@ -123,12 +119,7 @@ export function JobFunctionChecklist({ idPrefix, options, value, onChange, error
           />
         ))}
       </div>
-      {scopedToUnit && (
-        <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <PreviewBadge planned={PLANNED.jobFunctionUnits} />
-          Aparecem só as funções habilitadas nesta unidade.
-        </p>
-      )}
+      <p className="text-xs text-muted-foreground">Aparecem só as funções habilitadas nesta unidade.</p>
     </FieldSet>
   )
 }

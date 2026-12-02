@@ -42,7 +42,7 @@ describe('createQueryClient — política de retry', () => {
     ['404', new ApiError({ status: 404, type: 'staff_error', detail: 'x' })],
     ['409', new ApiError({ status: 409, type: 'staff_error', detail: 'x' })],
     ['422', new ApiError({ status: 422, type: 'validation_error' })],
-    ['rota prevista (501 not_available)', new ApiError({ status: 501, type: 'not_available', planned: PLANNED.schedules })],
+    ['rota prevista (501 not_available)', new ApiError({ status: 501, type: 'not_available', planned: PLANNED.schedulingSettings })],
   ])('erro de autorização, de contrato ou de rota prevista (%s): NÃO repete', (_, error) => {
     expect(retry(0, error)).toBe(false)
   })

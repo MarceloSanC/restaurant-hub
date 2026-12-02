@@ -15,7 +15,7 @@ import { schedulingErrorCode } from '../lib/errors'
 import type { WeekOption } from '../lib/weeks'
 
 function createErrorMessage(error: unknown): string {
-  if (schedulingErrorCode(error) === 'period_taken') {
+  if (schedulingErrorCode(error) === 'schedule_period_taken') {
     return 'Esta semana já tem escala nesta unidade. Abra a escala existente ou escolha outra semana.'
   }
   return errorMessage(error)

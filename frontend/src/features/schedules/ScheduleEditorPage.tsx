@@ -1,12 +1,11 @@
 import { ArrowLeft, History, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { PLANNED, type ScheduleResult } from '@/shared/api/planned'
-import type { Employee, JobFunctionResponse } from '@/shared/api/schema'
+import type { Employee, JobFunctionResponse, ScheduleResult } from '@/shared/api/schema'
 import type { IsoDate } from '@/shared/lib/datetime'
 import { formatDateRange, formatDayShort } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/button'
-import { Callout, PreviewBadge, PreviewNotice } from '@/shared/ui/callout'
+import { Callout } from '@/shared/ui/callout'
 import { Dialog, DialogContent, SheetContent } from '@/shared/ui/dialog'
 import { toast } from '@/shared/ui/misc'
 import { Page, PageHeader } from '@/shared/ui/page'
@@ -51,7 +50,6 @@ export function ScheduleEditorPage() {
 
   const frame = (children: React.ReactNode) => (
     <Page>
-      <PreviewNotice planned={PLANNED.schedules} />
       <PageHeader
         title={title}
         eyebrow={
@@ -62,7 +60,6 @@ export function ScheduleEditorPage() {
                 Ver a escala
               </Link>
             </Button>
-            <PreviewBadge planned={PLANNED.schedules} />
           </div>
         }
       />
@@ -142,7 +139,6 @@ function Editor({ unitId, base, employees, functions, title, back }: EditorProps
   return (
     <EditorContext value={context}>
       <Page>
-        <PreviewNotice planned={PLANNED.schedules} />
         <PageHeader
           title={title}
           eyebrow={
@@ -153,7 +149,6 @@ function Editor({ unitId, base, employees, functions, title, back }: EditorProps
                   Ver a escala
                 </Link>
               </Button>
-              <PreviewBadge planned={PLANNED.schedules} />
             </div>
           }
           description={`Versão ${base.summary.version}. As alterações ficam pendentes nesta tela até você publicar — aí a escala nova passa a valer.`}

@@ -91,6 +91,11 @@ const PERMS: Record<Role, Perm[]> = {
   employee: ['view_own_schedule'],
 }
 
+/** Permissões do papel — base de "não se concede o que não se detém". */
+export function permissionsOfRole(role: Role): readonly Perm[] {
+  return PERMS[role]
+}
+
 export function can(user: MockUser, perm: Perm): boolean {
   return PERMS[user.role].includes(perm)
 }

@@ -1,21 +1,18 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
-import { KeyRound, Link2, Link2Off, Send } from 'lucide-react'
+import { ArrowLeftRight, KeyRound, Link2, Link2Off, Send } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
-import { PLANNED } from '@/shared/api/planned'
 import type { Employee } from '@/shared/api/schema'
-import { env } from '@/shared/config/env'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
-import { Callout, PreviewBadge } from '@/shared/ui/callout'
+import { Callout } from '@/shared/ui/callout'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/shared/ui/card'
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog'
 import { RadioGroup, RadioItem } from '@/shared/ui/controls'
 import { Field, FieldSet, FormError, Label } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
 import { toast } from '@/shared/ui/misc'
-import { NotAvailableState } from '@/shared/ui/states'
 import { useSession } from '@/entities/session'
 import { staffApi, staffKeys } from '@/entities/staff'
 import { useCreateLogin, useEmployeeWrite } from '../api/employees'
@@ -36,17 +33,17 @@ type Outcome =
   | { kind: 'link'; email: string }
   | { kind: 'delivery-failed'; email: string }
   | { kind: 'linked'; email: string }
+  | { kind: 'swapped'; email: string }
   | { kind: 'unlinked' }
 
 /**
  * Aba "Acesso": o funcionário é um cadastro; o login é uma conta opcional vinculada a ele.
- * Rotas reais: criar o login (convite por e-mail ou link em mãos). Prévia da Stage 3.10:
- * vincular uma conta que já existe e desvincular.
+ * Criar o login (convite por e-mail ou link em mãos), vincular uma conta que já existe,
+ * trocar e desvincular (Stage 3.10 do backend).
  */
 export function LoginTab({ unitId, employee, onSetupLink }: LoginTabProps) {
   const { can } = useSession()
   const [outcome, setOutcome] = useState<Outcome | null>(null)
-  const linkingAvailable = env.apiMode === 'mock'
 
   if (!can('manage_users')) {
     return (
@@ -62,13 +59,20 @@ export function LoginTab({ unitId, employee, onSetupLink }: LoginTabProps) {
       {employee.user_id ? (
         <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
           <LinkedCard employee={employee} />
-          <LinkPreviewCard
-            title="Desvincular login"
-            description="Separa a conta deste cadastro. A conta continua existindo; o cadastro fica sem login e pode receber outro."
-            available={linkingAvailable}
+          <LinkCard
+            title="Trocar ou desvincular"
+            description="Troque a conta deste cadastro por outra que já existe no restaurante, ou separe a conta do cadastro. Nenhuma conta é apagada."
           >
+            {employee.active && (
+              <ExistingAccountForm
+                unitId={unitId}
+                employee={employee}
+                mode="swap"
+                onDone={(email) => setOutcome({ kind: 'swapped', email })}
+              />
+            )}
             <UnlinkAction unitId={unitId} employee={employee} onDone={() => setOutcome({ kind: 'unlinked' })} />
-          </LinkPreviewCard>
+          </LinkCard>
         </div>
       ) : !employee.active ? (
         <Callout tone="warning" title="Funcionário desligado não recebe login">
@@ -77,13 +81,17 @@ export function LoginTab({ unitId, employee, onSetupLink }: LoginTabProps) {
       ) : (
         <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
           <CreateLoginCard unitId={unitId} employee={employee} onOutcome={setOutcome} onSetupLink={onSetupLink} />
-          <LinkPreviewCard
+          <LinkCard
             title="Vincular conta existente"
-            description="Para quem já tem conta no restaurante — o gerente que também entra na escala, por exemplo. Nenhuma conta nova é criada."
-            available={linkingAvailable}
+            description="Para quem já tem conta no restaurante com acesso a esta unidade — o gerente que também entra na escala, por exemplo. Nenhuma conta nova é criada."
           >
-            <LinkExistingForm unitId={unitId} employee={employee} onDone={(email) => setOutcome({ kind: 'linked', email })} />
-          </LinkPreviewCard>
+            <ExistingAccountForm
+              unitId={unitId}
+              employee={employee}
+              mode="link"
+              onDone={(email) => setOutcome({ kind: 'linked', email })}
+            />
+          </LinkCard>
         </div>
       )}
     </div>
@@ -118,6 +126,12 @@ function OutcomeNotice({ outcome }: { outcome: Outcome | null }) {
       return (
         <Callout tone="positive" title={`Conta ${outcome.email} vinculada`}>
           A pessoa passa a ver a própria escala por este cadastro com a conta que já usa.
+        </Callout>
+      )
+    case 'swapped':
+      return (
+        <Callout tone="positive" title={`Login trocado para ${outcome.email}`}>
+          A partir de agora a escala deste cadastro aparece para a conta {outcome.email}. A conta anterior continua existindo.
         </Callout>
       )
     case 'unlinked':
@@ -269,51 +283,41 @@ function CreateLoginCard({
   )
 }
 
-// ── vínculo de conta existente (PRÉVIA — Stage 3.10) ────────────────────────
-function LinkPreviewCard({
-  title,
-  description,
-  available,
-  children,
-}: {
-  title: string
-  description: string
-  /** `false` no modo `live`: o backend ainda não expõe a rota — nada de formulário que não funciona. */
-  available: boolean
-  children: ReactNode
-}) {
+// ── vínculo de conta existente (Stage 3.10) ─────────────────────────────────
+function LinkCard({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-2">
-          {title}
-          {available && <PreviewBadge planned={PLANNED.loginLink} />}
-        </CardTitle>
+        <CardTitle>{title}</CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {available ? children : <NotAvailableState planned={PLANNED.loginLink} />}
-      </CardContent>
+      <CardContent className="flex flex-col gap-4">{children}</CardContent>
     </Card>
   )
 }
 
-function LinkExistingForm({
+/** Vincular (registro sem login, R18) ou trocar (registro com login, R19) por uma conta existente. */
+function ExistingAccountForm({
   unitId,
   employee,
+  mode,
   onDone,
 }: {
   unitId: string
   employee: Employee
+  mode: 'link' | 'swap'
   onDone: (email: string) => void
 }) {
-  const link = useEmployeeWrite((email: string) => staffApi.linkLogin(unitId, employee.id, { email }))
+  const write = useEmployeeWrite((email: string) =>
+    mode === 'link' ? staffApi.linkLogin(unitId, employee.id, { email }) : staffApi.swapLogin(unitId, employee.id, { email }),
+  )
   const form = useForm<LinkLoginValues>({ resolver: zodResolver(linkLoginSchema), defaultValues: { email: '' } })
 
   const submit = form.handleSubmit(async ({ email }) => {
     try {
-      await link.mutateAsync(email)
-      toast.success(`Conta ${email} vinculada.`)
+      await write.mutateAsync(email)
+      toast.success(mode === 'link' ? `Conta ${email} vinculada.` : `Login trocado para ${email}.`)
+      form.reset()
       onDone(email)
     } catch {
       /* erro exibido no formulário */
@@ -321,15 +325,25 @@ function LinkExistingForm({
   })
 
   return (
-    <form onSubmit={submit} noValidate aria-label="Vincular conta existente" className="flex flex-col gap-4">
-      <Field id="link-email" label="E-mail da conta" error={form.formState.errors.email?.message} required>
+    <form
+      onSubmit={submit}
+      noValidate
+      aria-label={mode === 'link' ? 'Vincular conta existente' : 'Trocar a conta vinculada'}
+      className="flex flex-col gap-4"
+    >
+      <Field
+        id={`${mode}-email`}
+        label={mode === 'link' ? 'E-mail da conta' : 'E-mail da nova conta'}
+        error={form.formState.errors.email?.message}
+        required
+      >
         {(aria) => <Input type="email" autoComplete="off" spellCheck={false} {...aria} {...form.register('email')} />}
       </Field>
-      <FormError message={link.isError ? employeeErrorMessage(link.error) : null} />
+      <FormError message={write.isError ? employeeErrorMessage(write.error) : null} />
       <div className="flex justify-end">
-        <Button type="submit" variant="outline" pending={link.isPending}>
-          <Link2 aria-hidden />
-          Vincular conta
+        <Button type="submit" variant="outline" pending={write.isPending}>
+          {mode === 'link' ? <Link2 aria-hidden /> : <ArrowLeftRight aria-hidden />}
+          {mode === 'link' ? 'Vincular conta' : 'Trocar conta'}
         </Button>
       </div>
     </form>

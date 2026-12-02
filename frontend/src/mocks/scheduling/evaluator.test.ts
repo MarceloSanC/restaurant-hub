@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Acknowledgement, PolicyKind, ValidationConfig, Violation } from '@/shared/api/planned'
+import type { ValidationConfig } from '@/shared/api/planned'
+import type { Acknowledgement, PolicyKind, Violation } from '@/shared/api/schema'
 import { combine } from '@/shared/lib/datetime'
 import type { MockSchedule } from '../db'
 import { covers, evaluate, introduced, keyOf, splitAcknowledged } from './evaluator'
@@ -67,6 +68,8 @@ describe('políticas', () => {
         assignment_ids: ['x1', 'x2'],
         observed: '60',
         limit: '0',
+        // Política por alocação: as alocações entram na chave de aceite.
+        key: { policy: 'overlap', employee_id: EMP.ana, demand_id: null, operational_days: [day(0)], assignment_ids: ['x1', 'x2'] },
       },
     ])
   })
@@ -116,6 +119,8 @@ describe('políticas', () => {
         assignment_ids: ['x1', 'x2'],
         observed: '600',
         limit: '660',
+        // Política agregada: a chave não carrega alocações (ADR 4.2.0002).
+        key: { policy: 'rest_between_shifts', employee_id: EMP.ana, demand_id: null, operational_days: [day(0), day(1)], assignment_ids: [] },
       },
     ])
     expect(of(run(schedule, { min_rest_minutes: 600 }), 'rest_between_shifts')).toEqual([])
@@ -247,6 +252,7 @@ describe('políticas', () => {
         assignment_ids: ['x1', 'x2'],
         observed: '2',
         limit: '1',
+        key: { policy: 'over_coverage', employee_id: null, demand_id: 'dem-a', operational_days: [day(0)], assignment_ids: ['x1', 'x2'] },
       },
       expect.objectContaining({ demand_id: 'dem-b', observed: '1', limit: '0' }),
     ])
@@ -275,17 +281,21 @@ describe('políticas', () => {
 })
 
 describe('introduzidas × pré-existentes', () => {
-  const v = (overrides: Partial<Violation>): Violation => ({
-    policy: 'daily_cap',
-    mode: 'warn',
-    employee_id: EMP.ana,
-    demand_id: null,
-    operational_days: [day(0)],
-    assignment_ids: ['x1'],
-    observed: '630',
-    limit: '600',
-    ...overrides,
-  })
+  const v = (overrides: Partial<Omit<Violation, 'key'>>): Violation => {
+    const fields = {
+      policy: 'daily_cap' as const,
+      mode: 'warn' as const,
+      employee_id: EMP.ana,
+      demand_id: null,
+      operational_days: [day(0)],
+      assignment_ids: ['x1'],
+      observed: '630',
+      limit: '600',
+      ...overrides,
+    }
+    const { policy, employee_id, demand_id, operational_days } = fields
+    return { ...fields, key: { policy, employee_id, demand_id, operational_days, assignment_ids: [] } }
+  }
 
   it('chave nova é introduzida; a mesma chave com a mesma medida não', () => {
     expect(introduced([], [v({})])).toHaveLength(1)
@@ -342,6 +352,7 @@ describe('aceite', () => {
     assignment_ids: ['x1', 'x2'],
     observed: '630',
     limit: '600',
+    key: { policy: 'daily_cap', employee_id: EMP.ana, demand_id: null, operational_days: [day(0)], assignment_ids: [] },
   }
   const ack = (overrides: Partial<Acknowledgement> = {}, key: Partial<Acknowledgement['key']> = {}): Acknowledgement => ({
     key: { policy: 'daily_cap', employee_id: EMP.ana, demand_id: null, operational_days: [day(0)], assignment_ids: [], ...key },

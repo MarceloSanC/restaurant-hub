@@ -1,7 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Store } from 'lucide-react'
 import { ApiError } from '@/shared/api/errors'
-import { PLANNED, type UnitDetails } from '@/shared/api/planned'
+import { PLANNED } from '@/shared/api/planned'
+import type { UnitResponse } from '@/shared/api/schema'
 import { env } from '@/shared/config/env'
 import { Button } from '@/shared/ui/button'
 import { Callout, PreviewNotice } from '@/shared/ui/callout'
@@ -101,9 +102,9 @@ export function UnitsSettingsPage() {
             <UnitsTable units={units} tenantId={tenantId} source={source} editAvailable={editAvailable} />
           )}
           {!editAvailable && (
-            <Callout tone="info" title="Renomear unidade e ajustar o fuso: em desenvolvimento">
-              {PLANNED.unitEdit.title} chega com a Stage {PLANNED.unitEdit.stage} do backend. Até lá o servidor não guarda
-              fuso: os horários são gravados e exibidos exatamente como digitados.
+            <Callout tone="info" title="Renomear unidade e ajustar o fuso: ainda não disponível">
+              {PLANNED.unitEdit.title} ainda não existe na API (lacuna registrada para o backend). O fuso é escolhido ao criar
+              a unidade; os horários da escala são horários de parede dela, gravados e exibidos como digitados.
             </Callout>
           )}
         </CardContent>
@@ -118,14 +119,14 @@ function UnitsTable({
   source,
   editAvailable,
 }: {
-  units: UnitDetails[]
+  units: UnitResponse[]
   tenantId: string
   source: 'api' | 'local'
   editAvailable: boolean
 }) {
   const queryClient = useQueryClient()
 
-  async function removeFromList(unit: UnitDetails) {
+  async function removeFromList(unit: UnitResponse) {
     removeFromUnitDirectory(tenantId, unit.id)
     await queryClient.invalidateQueries({ queryKey: workspaceKeys.all })
     toast.success(`${unit.name} removida da lista deste navegador.`)

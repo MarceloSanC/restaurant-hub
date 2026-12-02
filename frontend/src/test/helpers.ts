@@ -4,6 +4,7 @@ import type { TokenResponse } from '@/shared/api/schema'
 import { getTransport, setTransport, type Transport, type TransportRequest, type TransportResponse } from '@/shared/api/transport'
 import { DEMO_PASSWORD } from '@/mocks/seed/pilot'
 import { TEST_ACCOUNTS, type TestAccount } from './render'
+import { POLICIES_KEYED_BY_ASSIGNMENT, type Violation } from '@/shared/api/schema'
 
 /**
  * Utilitários de teste da fundação (complementam `render.tsx`): observar o transporte,
@@ -160,5 +161,17 @@ export function installFakeLocks(options: { beforeGrant?: () => void | Promise<v
     restore: () => {
       Reflect.deleteProperty(navigator, 'locks')
     },
+  }
+}
+
+/**
+ * Violação como o servidor a manda (Stage 4.5): os campos e a `key` de aceite derivada deles
+ * — as políticas agregadas não carregam alocações na chave (ADR 4.2.0002 do backend).
+ */
+export function serverViolation(fields: Omit<Violation, 'key'>): Violation {
+  const { policy, employee_id, demand_id, operational_days, assignment_ids } = fields
+  return {
+    ...fields,
+    key: { policy, employee_id, demand_id, operational_days, assignment_ids: POLICIES_KEYED_BY_ASSIGNMENT.has(policy) ? assignment_ids : [] },
   }
 }

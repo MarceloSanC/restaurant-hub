@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { MyShift } from '@/shared/api/planned'
+import type { MyShift } from '@/shared/api/schema'
 import { shiftMoments, shiftsByDay, shiftTime, totalMinutes, weekDays, weekOf } from './model'
 
 const shift = (id: string, day: string, start: string, end: string, minutes = 300): MyShift => ({
@@ -7,7 +7,6 @@ const shift = (id: string, day: string, start: string, end: string, minutes = 30
   band_id: `b-${id}`,
   assignment_id: id,
   employee_id: 'ana',
-  unit_id: 'u',
   operational_day: day,
   start,
   end,

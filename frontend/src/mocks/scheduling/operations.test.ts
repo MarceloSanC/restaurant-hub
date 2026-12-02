@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ScheduleOperation } from '@/shared/api/planned'
+import type { ScheduleOperation } from '@/shared/api/schema'
 import { combine } from '@/shared/lib/datetime'
 import type { MockSchedule } from '../db'
 import { locateAssignment, locateDemand, staffViewOf } from './model'
@@ -42,7 +42,7 @@ describe('enable_band', () => {
     const before = { start: combine(day(0), '04:59'), end: combine(day(0), '09:00'), break_minutes: 0 }
     expect(refused(() => apply(emptySchedule(), op.band('b', before)))).toMatchObject({
       status: 422,
-      code: 'invalid_operation',
+      code: 'time_range_outside_period',
       detail: 'a faixa começa fora dos dias operacionais do período',
     })
   })
@@ -62,7 +62,7 @@ describe('enable_band', () => {
     ['intervalo igual ao nominal', range(0, '11:00', '12:00', 60), 'intervalo deve ser menor que a duração nominal'],
   ])('recusa %s', (_label, timeRange, message) => {
     const refusal = refused(() => apply(emptySchedule(), op.band('b', timeRange)))
-    expect(refusal).toMatchObject({ status: 422, code: 'invalid_operation' })
+    expect(refusal).toMatchObject({ status: 422, code: 'invalid_time_range' })
     expect(refusal.detail).toContain(message)
   })
 
@@ -141,15 +141,17 @@ describe('reschedule_band e redeclare_band_break', () => {
 })
 
 describe('disable_band e withdraw_demand', () => {
-  it('recusam enquanto houver alocação de registro ativo (422)', () => {
+  it('recusam enquanto houver alocação de registro ativo (409: referência que impede a remoção)', () => {
     expect(refused(() => apply(lunchWeek(), { op: 'disable_band', band_id: 'band-1' }))).toMatchObject({
-      status: 422,
-      code: 'invalid_operation',
+      status: 409,
+      code: 'shift_band_in_use',
       detail: 'faixa com alocação pendente não pode ser desabilitada',
     })
-    expect(refused(() => apply(lunchWeek(), { op: 'withdraw_demand', demand_id: 'dem-1' })).detail).toBe(
-      'demanda com alocação pendente não pode ser retirada',
-    )
+    expect(refused(() => apply(lunchWeek(), { op: 'withdraw_demand', demand_id: 'dem-1' }))).toMatchObject({
+      status: 409,
+      code: 'shift_demand_in_use',
+      detail: 'demanda com alocação pendente não pode ser retirada',
+    })
   })
 
   it('presas SÓ por registros inativos, recusam com os ids das alocações (409)', () => {
@@ -360,7 +362,8 @@ describe('parseOperation', () => {
     ['instante com offset', { op: 'reschedule_band', band_id: 'b', start: '2026-03-02T11:00:00-03:00', end: '2026-03-02T15:00:00' }],
     ['instante impossível', { op: 'reschedule_band', band_id: 'b', start: '2026-03-02T25:00:00', end: '2026-03-02T15:00:00' }],
     ['quantidade fracionária', { op: 'change_demand_quantity', demand_id: 'd', quantity: 1.5 }],
-    ['faixa sem time_range', { op: 'enable_band', band_id: 'b' }],
+    ['faixa sem início e fim', { op: 'enable_band', band_id: 'b' }],
+    ['faixa no formato antigo (time_range)', { op: 'enable_band', band_id: 'b', time_range: { start: '2026-03-02T11:00:00', end: '2026-03-02T15:00:00', break_minutes: 0 } }],
     ['contagem que não é booleano', { op: 'declare_workload_counting', assignment_id: 'a', counts: 'sim' }],
     ['marca de carga que não é booleano', { op: 'assign_employee', assignment_id: 'a', demand_id: 'd', employee_id: 'e', counts_toward_workload: 1 }],
     ['intervalo que não é inteiro nem null', { op: 'declare_allocation_break', assignment_id: 'a', break_minutes: '10' }],

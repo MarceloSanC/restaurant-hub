@@ -4,8 +4,7 @@ import { UserPlus } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { errorMessage, isApiError } from '@/shared/api/errors'
-import { PLANNED, type UnitDetails } from '@/shared/api/planned'
-import type { Role, UserResponse } from '@/shared/api/schema'
+import type { Role, UnitResponse, UserResponse } from '@/shared/api/schema'
 import { Button } from '@/shared/ui/button'
 import { Callout } from '@/shared/ui/callout'
 import { RadioGroup, RadioItem } from '@/shared/ui/controls'
@@ -52,7 +51,7 @@ export function NewUserDialog({
   onCreated,
 }: {
   actorRole: Role
-  units: UnitDetails[]
+  units: UnitResponse[]
   unitsSource: 'api' | 'local'
   onCreated: (user: UserResponse, mode: NewUserMode) => void
 }) {
@@ -209,9 +208,9 @@ export function NewUserDialog({
 
               {role === 'employee' && (
                 <Callout tone="info" title="É alguém da equipe?">
-                  Uma conta criada aqui não fica vinculada ao cadastro de funcionário (o vínculo posterior chega com a Stage{' '}
-                  {PLANNED.loginLink.stage}). Para quem já está na equipe, use “Criar login” no cadastro da pessoa — a conta
-                  nasce ligada à escala dela.
+                  Uma conta criada aqui não fica vinculada ao cadastro de funcionário. Para quem já está na equipe, use “Criar
+                  login” no cadastro da pessoa — a conta nasce ligada à escala dela. Uma conta já criada pode ser vinculada depois,
+                  na aba “Acesso” do cadastro.
                 </Callout>
               )}
 

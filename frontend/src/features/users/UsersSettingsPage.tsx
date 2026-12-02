@@ -2,8 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { Users } from 'lucide-react'
 import { useState } from 'react'
 import { ApiError, isApiError } from '@/shared/api/errors'
-import { PLANNED, type UnitDetails } from '@/shared/api/planned'
-import type { Role, UserResponse } from '@/shared/api/schema'
+import { PLANNED } from '@/shared/api/planned'
+import type { Role, UnitResponse, UserResponse } from '@/shared/api/schema'
 import { env } from '@/shared/config/env'
 import { plural } from '@/shared/lib/format'
 import { Badge } from '@/shared/ui/badge'
@@ -77,7 +77,7 @@ export function UsersSettingsPage() {
   )
 }
 
-function UsersList({ actor, units, created }: { actor: { id: string; role: Role }; units: UnitDetails[]; created: CreatedUser[] }) {
+function UsersList({ actor, units, created }: { actor: { id: string; role: Role }; units: UnitResponse[]; created: CreatedUser[] }) {
   const list = useQuery({ queryKey: usersKeys.list(), queryFn: usersApi.list })
 
   if (list.isPending) {

@@ -1,5 +1,5 @@
-import type { AutofillPreview, UnfilledDemand, ValidationConfig, Violation } from '@/shared/api/planned'
-import type { DayPeriod } from '@/shared/api/schema'
+import type { AutofillPreview, UnfilledDemand, ValidationConfig } from '@/shared/api/planned'
+import type { DayPeriod, Violation } from '@/shared/api/schema'
 import { weekdayOf, type IsoDate, type NaiveDateTime } from '@/shared/lib/datetime'
 import { compareBytes } from '@/shared/lib/utils'
 import type { MockAssignment, MockSchedule } from '../db'

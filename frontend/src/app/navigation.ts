@@ -60,8 +60,8 @@ export function buildNavigation({ role, unitId, unitName, modules }: NavInput): 
     const items: NavItem[] = []
     if (can(role, 'manage_staff')) items.push({ to: `${u}/equipe`, label: 'Equipe', icon: Users })
     if (can(role, 'view_schedule') && moduleOn(modules, 'scheduling')) {
-      items.push({ to: `${u}/escalas`, label: 'Escalas', icon: CalendarRange, badge: 'Prévia' })
-      items.push({ to: `${u}/calendario`, label: 'Calendário', icon: CalendarDays, badge: 'Prévia' })
+      items.push({ to: `${u}/escalas`, label: 'Escalas', icon: CalendarRange })
+      items.push({ to: `${u}/calendario`, label: 'Calendário', icon: CalendarDays })
     }
     if (can(role, 'view_timeclock') && moduleOn(modules, 'timeclock')) {
       items.push({ to: `${u}/ponto`, label: 'Ponto', icon: Fingerprint, badge: 'Prévia' })
@@ -72,7 +72,7 @@ export function buildNavigation({ role, unitId, unitName, modules }: NavInput): 
   if (role && role !== 'platform_admin') {
     const items: NavItem[] = []
     if (can(role, 'view_own_schedule') && moduleOn(modules, 'scheduling')) {
-      items.push({ to: '/minha-escala', label: 'Minha escala', icon: ClipboardList, badge: 'Prévia' })
+      items.push({ to: '/minha-escala', label: 'Minha escala', icon: ClipboardList })
     }
     if (can(role, 'manage_job_functions')) items.push({ to: '/funcoes', label: 'Funções', icon: LayoutGrid })
     if (can(role, 'view_hub') && moduleOn(modules, 'hub')) {

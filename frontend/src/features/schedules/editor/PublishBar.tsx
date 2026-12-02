@@ -12,7 +12,7 @@ import { useEditor } from './context'
 function publishErrorMessage(error: unknown): string | null {
   if (!error) return null
   const refusal = schedulingError(error)
-  if (refusal?.code === 'version_conflict') return null
+  if (refusal?.code === 'schedule_version_conflict') return null
   const count = refusal?.violations?.length ?? 0
   if (refusal?.code === 'blocking_violations') {
     return `O servidor recusou a publicação: ${plural(count, 'bloqueio introduzido', 'bloqueios introduzidos')} por estas alterações. O painel foi atualizado.`
