@@ -7,12 +7,22 @@ unidade de outro restaurante, e o `platform_admin` não tem restaurante. O que o
 pedido não pode mudar — query com outro `user_id` ou tenant — é ignorado.
 """
 
+from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 
 import pytest
 from httpx import AsyncClient
 
+from restaurant_hub.features.identity.adapters.out.security.jwt_issuer import JwtTokenIssuer
+from restaurant_hub.features.identity.application.dtos.identifiers import SessionId
+from restaurant_hub.features.identity.application.dtos.tokens import AccessTokenClaims
 from restaurant_hub.features.identity.domain.entities.user import User
+from restaurant_hub.features.identity.domain.value_objects.identifiers import (
+    RestaurantId,
+    UserId,
+)
+from restaurant_hub.features.identity.domain.value_objects.role import Role
+from restaurant_hub.shared.infrastructure.config.settings import Settings
 from tests.e2e.features.identity.conftest import (
     API,
     SENHA_PADRAO,
@@ -148,3 +158,55 @@ async def test_sem_credencial_e_401(client: AsyncClient) -> None:
     resposta = await client.get(f"{API}/me")
 
     assert resposta.status_code == HTTPStatus.UNAUTHORIZED
+
+
+def _token_assinado(settings: Settings, subject: str, role: Role, tenant: str | None) -> str:
+    """Um access token **válido** (assinado com o segredo da app) com as claims escolhidas.
+
+    É o que um token antigo produziria depois de a conta mudar ou sumir: a assinatura
+    confere, e é o banco que tem de negar.
+    """
+    issuer = JwtTokenIssuer(secret_key=settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
+    return issuer.issue_access_token(
+        AccessTokenClaims(
+            subject=UserId(subject),
+            role=role,
+            tenant_id=RestaurantId(tenant) if tenant is not None else None,
+            session_id=SessionId("sessao-forjada"),
+            expires_at=datetime.now(UTC) + timedelta(minutes=5),
+        )
+    )
+
+
+async def test_token_valido_de_sujeito_que_nao_existe_e_401(
+    client: AsyncClient, settings_e2e: Settings
+) -> None:
+    token = _token_assinado(settings_e2e, "sumiu", Role.EMPLOYEE, "rest-qualquer")
+
+    resposta = await client.get(f"{API}/me", headers={"Authorization": f"Bearer {token}"})
+
+    assert resposta.status_code == HTTPStatus.UNAUTHORIZED
+    assert resposta.json() == {"detail": "não autenticado", "type": "unauthorized"}
+
+
+async def test_token_com_tenant_diferente_do_gravado_e_403(
+    client: AsyncClient,
+    admin_semeado: User,
+    caixa_de_entrada: RecordingEmailSender,
+    settings_e2e: Settings,
+) -> None:
+    """O sujeito existe em A; o token alega B. Nega como o passo 3 nega nas demais rotas."""
+    admin = await fazer_login(client, admin_semeado.email.value)
+    _, dono_a, _ = await _restaurante(
+        client, admin, caixa_de_entrada, "Cantina", "dono-a@x.com", ("Centro",)
+    )
+    rest_b, _, _ = await _restaurante(
+        client, admin, caixa_de_entrada, "Outra", "dono-b@x.com", ("Alheia",)
+    )
+    sujeito = (await client.get(f"{API}/me", headers=auth(dono_a))).json()["user_id"]
+    token = _token_assinado(settings_e2e, sujeito, Role.OWNER, rest_b)
+
+    resposta = await client.get(f"{API}/me", headers={"Authorization": f"Bearer {token}"})
+
+    assert resposta.status_code == HTTPStatus.FORBIDDEN
+    assert resposta.json() == {"detail": "acesso negado", "type": "forbidden"}

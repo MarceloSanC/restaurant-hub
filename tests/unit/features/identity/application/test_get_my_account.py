@@ -57,12 +57,13 @@ class _Mundo:
         self.units = InMemoryUnitRepository()
         self.restaurants.add(Restaurant(id=_A, name="Cantina"))
         self.restaurants.add(Restaurant(id=_B, name="Outra"))
-        # Inseridas fora da ordem esperada; "u-2" e "u-1" empatam no nome e o id
-        # desempata. O fake devolve em ordem inversa à de inserção.
+        # Inseridas fora da ordem esperada; "u-1" e "u-2" empatam no nome e o id
+        # desempata. O fake devolve em ordem inversa à de inserção — "u-2" antes de
+        # "u-1" —, então ordenar só pelo nome (sort estável) reprovaria.
         for unit_id, name, tenant in (
             ("u-3", "Praia", _A),
-            ("u-2", "Centro", _A),
             ("u-1", "Centro", _A),
+            ("u-2", "Centro", _A),
             ("u-b", "Alheia", _B),
         ):
             self.units.add(
