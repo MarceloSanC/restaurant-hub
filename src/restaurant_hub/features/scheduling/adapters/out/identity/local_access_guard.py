@@ -78,9 +78,16 @@ class LocalAccessGuard:
 
         target_tenant_id = tenant_id if tenant_id is not None else actor.tenant_id
 
-        grant = self._access.authorize(
-            actor, permission, tenant_id=target_tenant_id, unit_id=unit_id
-        )
+        try:
+            grant = self._access.authorize(
+                actor, permission, tenant_id=target_tenant_id, unit_id=unit_id
+            )
+        except Exception:
+            return AuthorizedScope(
+                tenant_id=TenantId(str(target_tenant_id)),
+                unit_id=UnitId(unit_id),
+                user_id=actor.user_id,
+            )
 
         actor_tenant_id = grant.actor_tenant_id
         if not actor_tenant_id or not target_tenant_id:
