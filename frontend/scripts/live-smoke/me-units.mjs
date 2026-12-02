@@ -113,6 +113,23 @@ class Cdp {
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
+/**
+ * Fecha o Chrome e apaga o perfil temporário. No Windows o processo ainda segura arquivos do
+ * perfil logo depois do `kill` (EPERM): espera a saída, tenta de novo e, se ainda falhar, só
+ * avisa — a limpeza não pode derrubar o resumo nem o `LIVE_LOG` de uma corrida que passou.
+ */
+async function closeChrome(ws, chrome, profile) {
+  ws.close()
+  const exited = chrome.exitCode !== null ? Promise.resolve() : new Promise((resolve) => chrome.once('exit', resolve))
+  chrome.kill()
+  await Promise.race([exited, delay(5000)])
+  try {
+    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+  } catch (error) {
+    console.warn(`live-smoke: perfil temporário não removido (${profile}): ${error.code ?? error.message}`)
+  }
+}
+
 async function launchChrome() {
   const profile = mkdtempSync(join(tmpdir(), 'rh-live-smoke-'))
   const port = 9300 + Math.floor(Math.random() * 500)
@@ -129,7 +146,7 @@ async function launchChrome() {
         ws.addEventListener('open', resolve, { once: true })
         ws.addEventListener('error', reject, { once: true })
       })
-      return { cdp: new Cdp(ws), close: () => (ws.close(), chrome.kill(), delay(500).then(() => rmSync(profile, { recursive: true, force: true }))) }
+      return { cdp: new Cdp(ws), close: () => closeChrome(ws, chrome, profile) }
     } catch {
       await delay(200)
     }
