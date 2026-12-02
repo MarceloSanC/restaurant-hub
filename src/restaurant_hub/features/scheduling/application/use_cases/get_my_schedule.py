@@ -43,7 +43,7 @@ class GetMyScheduleUseCase:
         """
         # (0) Autorização do alvo do command antes de tudo (ADR 4.3.0002 §3); o escopo
         # é lido só pelo sujeito — o "eu" de "minha escala".
-        scope = self._guard.authorize(
+        self._guard.authorize(
             query.actor,
             PERMISSION_VIEW_OWN_SCHEDULE,
             tenant_id=query.tenant_id,
@@ -52,7 +52,7 @@ class GetMyScheduleUseCase:
         first, last = require_range(query.first_day, query.last_day)
         mine = {
             m.employee_id: m
-            for m in self._staff.list_members_of_user(query.tenant_id, query.unit_id, scope.user_id)
+            for m in self._staff.list_active_members(query.tenant_id, query.unit_id)
             if m.active
         }
         if not mine:
