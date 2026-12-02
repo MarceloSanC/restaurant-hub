@@ -75,7 +75,7 @@ class GetMyAccountUseCase:
             (
                 unit
                 for unit in self._units.list_by_restaurant(user.tenant_id)
-                if user.can_view_unit(unit, memberships)
+                if unit.tenant_id == user.tenant_id or user.can_view_unit(unit, memberships)
             ),
             key=lambda unit: (unit.name, unit.id),
         )
