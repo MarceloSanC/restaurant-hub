@@ -568,6 +568,18 @@ describe('POST /users (A.3.9) — "não se concede o que não se detém"', () =>
     expect(await create('manager', [IDS.centro], 'rh.cria.gerente@bellavista.dev')).toMatchObject({ role: 'manager' })
   })
 
+  it('a isenção não alarga o escopo: RH só cria/convida gerente nas unidades de que é membro (403)', async () => {
+    // O RH do seed está nas duas unidades; restringi-lo ao Centro deixa o Shopping fora do alcance.
+    getDb().users.find((u) => u.email === TEST_ACCOUNTS.hr)!.unit_ids = [IDS.centro]
+    await loginAs('hr')
+    expect(await apiFailure(create('manager', [IDS.shopping]))).toMatchObject(FORBIDDEN)
+    expect(await apiFailure(create('manager', [IDS.centro, IDS.shopping]))).toMatchObject(FORBIDDEN)
+    expect(await apiFailure(create('manager'))).toMatchObject(FORBIDDEN)
+    const invite = { email: 'g@bellavista.dev', role: 'manager', unit_ids: [IDS.shopping] }
+    expect(await apiFailure(post('/users/invitations', invite))).toMatchObject(FORBIDDEN)
+    expect(await create('manager', [IDS.centro], 'rh.centro.gerente@bellavista.dev')).toMatchObject({ unit_ids: [IDS.centro] })
+  })
+
   it.each(['manager', 'hr'] as const)('%s NÃO cria dono (403)', async (account) => {
     await loginAs(account)
     expect(await apiFailure(create('owner', [IDS.centro]))).toMatchObject(FORBIDDEN)
