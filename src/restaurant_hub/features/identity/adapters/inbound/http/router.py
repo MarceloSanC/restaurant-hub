@@ -81,6 +81,7 @@ from restaurant_hub.features.identity.domain.value_objects.email import Email
 from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     RestaurantId,
     UnitId,
+    UserId,
 )
 from restaurant_hub.features.identity.domain.value_objects.permission import Permission
 from restaurant_hub.features.identity.domain.value_objects.role import Role
@@ -439,6 +440,7 @@ def create_unit(
 def read_me(
     actor: Annotated[AuthenticatedActor, Depends(_authenticated_actor)],
     use_case: Annotated[GetMyAccountUseCase, Depends(_get_get_my_account)],
+    user_id: str | None = None,
 ) -> MeResponse:
     """A conta autenticada, o restaurante e as unidades que ela enxerga (issue #258).
 
@@ -450,7 +452,10 @@ def read_me(
     próprio ator (`tests/e2e/test_deny_by_default.py`), fora só da perna do 403.
     """
     result = use_case.execute(
-        GetMyAccountCommand(actor_id=actor.claims.subject, token_tenant_id=actor.claims.tenant_id)
+        GetMyAccountCommand(
+            actor_id=UserId(user_id) if user_id else actor.claims.subject,
+            token_tenant_id=actor.claims.tenant_id,
+        )
     )
     return _me_response(result)
 
