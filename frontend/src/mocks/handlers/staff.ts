@@ -1,8 +1,7 @@
-import type { JobFunctionWithUnits } from '@/shared/api/planned'
 import type { DayPeriod, Employee, JobFunctionResponse, WorkloadProfile } from '@/shared/api/schema'
 import { normalizeNaive } from '@/shared/lib/datetime'
 import { compareBytes } from '@/shared/lib/utils'
-import { actorOf, authorize, can, tenantOf, visibleUnitIds } from '../auth'
+import { actorOf, authorize, can, tenantOf } from '../auth'
 import { getDb, type MockJobFunction, type MockUser } from '../db'
 import {
   asObject,
@@ -132,8 +131,35 @@ function toJobFunction(f: MockJobFunction): JobFunctionResponse {
   return { id: f.id, tenant_id: f.tenant_id, name: f.name, all_units: f.all_units, unit_ids: [...f.unit_ids].sort() }
 }
 
-function withUnits(f: MockJobFunction): JobFunctionWithUnits {
-  return toJobFunction(f)
+/**
+ * Alcance sobre uma habilitação (ADR 3.11.0001 §4, ADR 0.0.0023): `manage_job_functions` em
+ * cada unidade nomeada, em ordem; "todas as unidades" exige `manage_tenant`.
+ */
+function authorizeEnablement(actor: MockUser, allUnits: boolean, unitIds: string[]): void {
+  if (allUnits) {
+    if (!can(actor, 'manage_tenant')) throw forbidden()
+    return
+  }
+  ;[...unitIds].sort(compareBytes).forEach((id) => authorize(actor, 'manage_job_functions', id))
+}
+
+/** Lista de unidades da habilitação: não vazia (`InvalidUnitEnablementError`, 422). */
+function enablementList(body: Record<string, unknown>): string[] {
+  const ids = strList(body, 'unit_ids')
+  ids.forEach((id) => checkId(id, 'unidade'))
+  if (ids.length === 0) throw unprocessable('staff_error', 'habilitação por unidade exige ao menos uma unidade')
+  return [...new Set(ids)]
+}
+
+/** Um registro só detém funções habilitadas na sua unidade (ADR 3.11.0002) — 409. */
+function requireEnabledIn(tenant: string, unitId: string, ids: string[]): void {
+  const [notEnabled] = getDb()
+    .jobFunctions.filter((f) => f.tenant_id === tenant && ids.includes(f.id) && !f.all_units && !f.unit_ids.includes(unitId))
+    .map((f) => f.id)
+    .sort(compareBytes)
+  if (notEnabled !== undefined) {
+    throw conflict('staff_error', `função de trabalho não habilitada na unidade: '${notEnabled}' em '${unitId}'`)
+  }
 }
 
 function findFunction(tenant: string, id: string): MockJobFunction {
@@ -191,17 +217,18 @@ export function registerStaffHandlers(router: MockRouter): void {
     const list = getDb()
       .jobFunctions.filter((f) => f.tenant_id === actor.tenant_id)
       .sort(byName)
-    return ok(req.query.get('include') === 'units' ? list.map(withUnits) : list.map(toJobFunction))
+    return ok(list.map(toJobFunction))
   })
 
   router.post('/job-functions', (req) => {
     const actor = actorOf(req)
     const body = asObject(req.body)
     const name = str(body, 'name')
-    const unitIds = body.unit_ids === undefined || body.unit_ids === null ? null : strList(body, 'unit_ids')
+    // Sem `unit_ids` (ou `null`) = todas as unidades — só com `manage_tenant` (ADR 3.11.0001 §4).
+    const unitIds = body.unit_ids === undefined || body.unit_ids === null ? null : enablementList(body)
     authorize(actor, 'manage_job_functions')
     const tenant = tenantOf(actor)
-    unitIds?.forEach((id) => authorize(actor, 'manage_job_functions', id))
+    authorizeEnablement(actor, unitIds === null, unitIds ?? [])
     checkName(name, 'função de trabalho')
     const db = getDb()
     if (db.jobFunctions.some((f) => f.tenant_id === tenant && f.name === name)) {
@@ -219,6 +246,7 @@ export function registerStaffHandlers(router: MockRouter): void {
     authorize(actor, 'manage_job_functions')
     const tenant = tenantOf(actor)
     const f = findFunction(tenant, id)
+    authorizeEnablement(actor, f.all_units, f.unit_ids)
     checkName(name, 'função de trabalho')
     if (getDb().jobFunctions.some((x) => x.tenant_id === tenant && x.name === name && x.id !== id)) {
       throw conflict('staff_error', `nome de função de trabalho já usado no restaurante: '${name}'`)
@@ -232,7 +260,8 @@ export function registerStaffHandlers(router: MockRouter): void {
     const id = checkId(req.params.id, 'função de trabalho')
     authorize(actor, 'manage_job_functions')
     const tenant = tenantOf(actor)
-    findFunction(tenant, id)
+    const f = findFunction(tenant, id)
+    authorizeEnablement(actor, f.all_units, f.unit_ids)
     const db = getDb()
     if (db.employees.some((e) => e.tenant_id === tenant && e.job_function_ids.includes(id))) {
       throw conflict('staff_error', `função de trabalho em uso por algum funcionário: '${id}'`)
@@ -241,7 +270,7 @@ export function registerStaffHandlers(router: MockRouter): void {
     return noContent()
   })
 
-  // Stage 3.11 (prevista)
+  // ── habilitação por unidade (Stage 3.11) ─────────────────────────────────
   router.get('/units/:unitId/job-functions', (req) => {
     const actor = actorOf(req)
     const unitId = checkId(req.params.unitId, 'unidade')
@@ -249,7 +278,7 @@ export function registerStaffHandlers(router: MockRouter): void {
     const list = getDb()
       .jobFunctions.filter((f) => f.tenant_id === actor.tenant_id && (f.all_units || f.unit_ids.includes(unitId)))
       .sort(byName)
-    return ok(list.map(withUnits))
+    return ok(list.map(toJobFunction))
   })
 
   router.put('/job-functions/:id/units', (req) => {
@@ -257,22 +286,30 @@ export function registerStaffHandlers(router: MockRouter): void {
     authorize(actor, 'manage_job_functions')
     const f = findFunction(tenantOf(actor), checkId(req.params.id, 'função de trabalho'))
     const body = asObject(req.body)
+    // Campo obrigatório: ausente seria um default que alarga a função em silêncio (§5).
     if (!('unit_ids' in body)) throw invalidRequest()
-    const unitIds = body.unit_ids === null ? null : strList(body, 'unit_ids')
-    if (unitIds !== null && unitIds.length === 0) throw unprocessable('staff_error', 'habilitação exige ao menos uma unidade')
-    if (unitIds === null || f.all_units) {
+    const unitIds = body.unit_ids === null ? null : enablementList(body)
+    // Alcance sobre o que MUDA: "todas" de um lado e não do outro exige `manage_tenant`;
+    // as unidades acrescentadas e removidas, `manage_job_functions` em cada uma.
+    if ((unitIds === null) !== f.all_units) {
       if (!can(actor, 'manage_tenant')) throw forbidden()
     }
-    ;[...(unitIds ?? []), ...f.unit_ids].forEach((id) => authorize(actor, 'manage_job_functions', id))
+    if (unitIds !== null && !f.all_units) {
+      const changed = [...unitIds.filter((u) => !f.unit_ids.includes(u)), ...f.unit_ids.filter((u) => !unitIds.includes(u))]
+      changed.sort(compareBytes).forEach((id) => authorize(actor, 'manage_job_functions', id))
+    } else if (unitIds !== null) {
+      unitIds.forEach((id) => authorize(actor, 'manage_job_functions', id))
+    }
     if (unitIds !== null) {
-      const removed = f.all_units ? visibleUnitIds(actor).filter((u) => !unitIds.includes(u)) : f.unit_ids.filter((u) => !unitIds.includes(u))
+      const removed = f.all_units
+        ? getDb().units.filter((u) => u.restaurant_id === f.tenant_id && !unitIds.includes(u.id)).map((u) => u.id) : f.unit_ids.filter((u) => !unitIds.includes(u))
       if (getDb().employees.some((e) => removed.includes(e.unit_id) && e.job_function_ids.includes(f.id))) {
         throw conflict('staff_error', `função de trabalho em uso por algum funcionário: '${f.id}'`)
       }
     }
     f.all_units = unitIds === null
     f.unit_ids = unitIds ?? []
-    return ok(withUnits(f))
+    return ok(toJobFunction(f))
   })
 
   // ── funcionários ─────────────────────────────────────────────────────────
@@ -301,6 +338,7 @@ export function registerStaffHandlers(router: MockRouter): void {
     const workload = toWorkload(workloadPayload)
     const preference = toPreference(preferencePayload)
     requireFunctions(tenant, functionIds)
+    requireEnabledIn(tenant, unitId, functionIds)
     checkName(name, 'funcionário')
     const employee: Employee = {
       id: crypto.randomUUID(),
@@ -347,6 +385,7 @@ export function registerStaffHandlers(router: MockRouter): void {
     authorize(actor, 'manage_staff', unitId)
     const employee = loadEmployee(actor, unitId, employeeId)
     requireFunctions(employee.tenant_id, functionIds)
+    requireEnabledIn(employee.tenant_id, employee.unit_id, functionIds)
     employee.job_function_ids = functionSet(functionIds)
     return ok(employee)
   })
@@ -443,6 +482,7 @@ export function registerStaffHandlers(router: MockRouter): void {
     if (target === employee.unit_id) {
       throw unprocessable('staff_error', `cópia exige unidade destino diferente da origem: '${target}'`)
     }
+    requireEnabledIn(employee.tenant_id, target, employee.job_function_ids)
     const copy: Employee = { ...structuredClone(employee), id: crypto.randomUUID(), unit_id: target, user_id: null }
     getDb().employees.push(copy)
     return created(copy)

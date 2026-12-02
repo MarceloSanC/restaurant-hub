@@ -35,14 +35,14 @@ function rowOf(name: string): HTMLElement {
 }
 
 describe('JobFunctionsPage — catálogo', () => {
-  it('lista o catálogo do restaurante com a habilitação por unidade (prévia)', async () => {
+  it('lista o catálogo do restaurante com a habilitação por unidade (rota real, sem selo de prévia)', async () => {
     await render()
     expect(await screen.findByRole('cell', { name: 'Atendente' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Funções' })).toBeInTheDocument()
     expect(screen.getAllByRole('row')).toHaveLength(7) // cabeçalho + 6 funções
     expect(await within(rowOf('Atendente')).findByText('Todas as unidades')).toBeInTheDocument()
     expect(within(rowOf('Pizzaiolo')).getByText('Centro')).toBeInTheDocument()
-    expect(screen.getByText(/prévia com dados de demonstração/i)).toBeInTheDocument()
+    expect(screen.queryByText(/prévia com dados de demonstração/i)).not.toBeInTheDocument()
   })
 
   it('mostra o convite a criar a primeira função quando o catálogo está vazio e cria por ali', async () => {
@@ -56,15 +56,32 @@ describe('JobFunctionsPage — catálogo', () => {
     expect(screen.queryByText('Nenhuma função ainda')).not.toBeInTheDocument()
   })
 
-  it('cria uma função aparando os espaços e avisa o que aconteceu', async () => {
+  it('cria uma função aparando os espaços e avisa o que aconteceu (dono: todas as unidades por padrão)', async () => {
     await render()
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Nova função' }))
+    expect(within(screen.getByRole('dialog')).getByRole('radio', { name: 'Todas as unidades' })).toBeChecked()
     await user.type(await screen.findByLabelText(/nome da função/i), '  Sommelier ')
     await user.click(screen.getByRole('button', { name: 'Criar função' }))
     expect(await screen.findByRole('cell', { name: 'Sommelier' })).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(toastSuccess).toHaveBeenCalledWith('Função Sommelier criada.')
+    expect(within(rowOf('Sommelier')).getByText('Todas as unidades')).toBeInTheDocument()
+  })
+
+  it('o dono pode criar a função já restrita a unidades específicas', async () => {
+    await render()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Nova função' }))
+    const dialog = screen.getByRole('dialog')
+    await user.type(within(dialog).getByLabelText(/nome da função/i), 'Sushiman')
+    await user.click(within(dialog).getByRole('radio', { name: 'Só em unidades específicas' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Criar função' }))
+    expect(await within(dialog).findByText('Escolha ao menos uma unidade.')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Shopping Norte' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Criar função' }))
+    expect(await screen.findByRole('cell', { name: 'Sushiman' })).toBeInTheDocument()
+    expect(within(rowOf('Sushiman')).getByText('Shopping Norte')).toBeInTheDocument()
   })
 
   it('valida o nome no cliente antes de chamar o servidor', async () => {
@@ -203,23 +220,44 @@ describe('JobFunctionsPage — habilitação por unidade (prévia 3.11)', () => 
   })
 })
 
-describe('JobFunctionsPage — backend real sem a Stage 3.11 (modo live)', () => {
-  it('o catálogo funciona inteiro e a habilitação aparece como "em desenvolvimento"', async () => {
-    envMock.apiMode = 'live'
-    await render()
-    expect(await screen.findByRole('cell', { name: 'Atendente' })).toBeInTheDocument()
-    expect(await screen.findByText('Recurso em desenvolvimento')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Habilitação por unidade' })).toBeInTheDocument()
-    expect(screen.getByText(/Stage 3\.11/)).toBeInTheDocument()
-    expect(screen.queryByRole('columnheader', { name: /unidades/i })).not.toBeInTheDocument()
-    expect(screen.queryByText(/prévia com dados de demonstração/i)).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /editar unidades/i })).not.toBeInTheDocument()
-
+describe('JobFunctionsPage — gerente e RH (regras da Stage 3.11 do backend)', () => {
+  it('gerente cria função só nas próprias unidades, sem 403', async () => {
+    await render({ as: 'manager' })
     const user = userEvent.setup()
-    await user.click(screen.getByRole('button', { name: 'Nova função' }))
-    await user.type(await screen.findByLabelText(/nome da função/i), 'Sommelier')
-    await user.click(screen.getByRole('button', { name: 'Criar função' }))
-    expect(await screen.findByRole('cell', { name: 'Sommelier' })).toBeInTheDocument()
-    expect(screen.getByText('Recurso em desenvolvimento')).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Nova função' }))
+    const dialog = screen.getByRole('dialog')
+    // Sem "todas as unidades" (manage_tenant) e sem unidade fora do alcance dele.
+    expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('checkbox', { name: 'Shopping Norte' })).not.toBeInTheDocument()
+    // A unidade em foco já vem marcada.
+    expect(within(dialog).getByRole('checkbox', { name: 'Centro' })).toBeChecked()
+    await user.type(within(dialog).getByLabelText(/nome da função/i), 'Sushiman')
+    await user.click(within(dialog).getByRole('button', { name: 'Criar função' }))
+    expect(await screen.findByRole('cell', { name: 'Sushiman' })).toBeInTheDocument()
+    expect(within(rowOf('Sushiman')).getByText('Centro')).toBeInTheDocument()
+    expect(toastSuccess).toHaveBeenCalledWith('Função Sushiman criada.')
+  })
+
+  it('gerente sem unidade marcada é avisado antes de chamar o servidor', async () => {
+    await render({ as: 'manager' })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Nova função' }))
+    const dialog = screen.getByRole('dialog')
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Centro' }))
+    expect(within(dialog).getByRole('checkbox', { name: 'Centro' })).not.toBeChecked()
+    await user.type(within(dialog).getByLabelText(/nome da função/i), 'Sushiman')
+    await user.click(within(dialog).getByRole('button', { name: 'Criar função' }))
+    expect(await within(dialog).findByText('Escolha ao menos uma unidade.')).toBeInTheDocument()
+    expect(toastSuccess).not.toHaveBeenCalled()
+  })
+
+  it('RH não renomeia nem apaga função de todas as unidades; gerencia as das suas unidades', async () => {
+    await render({ as: 'hr' })
+    await screen.findByRole('cell', { name: 'Atendente' })
+    expect(screen.queryByRole('button', { name: 'Renomear Atendente' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Apagar Atendente' })).not.toBeInTheDocument()
+    expect(within(rowOf('Atendente')).getByText('Só o dono altera')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Renomear Pizzaiolo' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Apagar Pizzaiolo' })).toBeInTheDocument()
   })
 })

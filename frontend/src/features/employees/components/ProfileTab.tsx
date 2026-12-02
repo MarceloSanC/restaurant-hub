@@ -228,7 +228,6 @@ function JobFunctionsSection({ unitId, employee }: SectionProps) {
               value={field.value}
               onChange={field.onChange}
               error={fieldState.error?.message}
-              scopedToUnit={jobFunctions.scopedToUnit}
             />
           )}
         />

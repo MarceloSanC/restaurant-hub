@@ -228,12 +228,11 @@ describe('staffKeys', () => {
   it('hierarquia: invalidar a equipe da unidade pega as duas listagens', () => {
     expect(staffKeys.all).toEqual(['staff'])
     expect(staffKeys.jobFunctions()).toEqual(['staff', 'job-functions'])
-    expect(staffKeys.jobFunctionsWithUnits()).toEqual(['staff', 'job-functions', 'with-units'])
     expect(staffKeys.unitJobFunctions('u1')).toEqual(['staff', 'job-functions', 'unit', 'u1'])
     expect(staffKeys.employees('u1')).toEqual(['staff', 'employees', 'u1'])
     expect(staffKeys.employeeList('u1', true)).toEqual(['staff', 'employees', 'u1', { includeInactive: true }])
     expect(staffKeys.employeeList('u1', false).slice(0, 3)).toEqual(staffKeys.employees('u1'))
-    expect(staffKeys.jobFunctionsWithUnits().slice(0, 2)).toEqual(staffKeys.jobFunctions())
+    expect(staffKeys.unitJobFunctions('u1').slice(0, 2)).toEqual(staffKeys.jobFunctions())
   })
 })
 
@@ -245,7 +244,14 @@ describe('staffApi — forma das requisições (catálogo A.4)', () => {
 
   it.each([
     ['listJobFunctions', () => staffApi.listJobFunctions(), 'GET', '/api/v1/job-functions', undefined],
-    ['createJobFunction', () => staffApi.createJobFunction('Caixa'), 'POST', '/api/v1/job-functions', { name: 'Caixa' }],
+    ['createJobFunction (todas)', () => staffApi.createJobFunction('Caixa', null), 'POST', '/api/v1/job-functions', { name: 'Caixa', unit_ids: null }],
+    [
+      'createJobFunction (unidades)',
+      () => staffApi.createJobFunction('Caixa', ['u1']),
+      'POST',
+      '/api/v1/job-functions',
+      { name: 'Caixa', unit_ids: ['u1'] },
+    ],
     ['renameJobFunction', () => staffApi.renameJobFunction('f/1', 'Caixa'), 'PATCH', '/api/v1/job-functions/f%2F1', { name: 'Caixa' }],
     ['deleteJobFunction', () => staffApi.deleteJobFunction('f/1'), 'DELETE', '/api/v1/job-functions/f%2F1', undefined],
     ['listEmployees', () => staffApi.listEmployees(U), 'GET', `${base}?include_inactive=false`, undefined],
@@ -287,7 +293,6 @@ describe('staffApi — forma das requisições (catálogo A.4)', () => {
     ['rehire', () => staffApi.rehire(U, E), 'POST', `${one}/rehire`, undefined],
     ['copyToUnit', () => staffApi.copyToUnit(U, E, 'u2'), 'POST', `${one}/copies`, { target_unit_id: 'u2' }],
     ['createLogin', () => staffApi.createLogin(U, E, { email: 'a@b.c', delivery: 'link' }), 'POST', `${one}/login`, { email: 'a@b.c', delivery: 'link' }],
-    ['listJobFunctionsWithUnits', () => staffApi.listJobFunctionsWithUnits(), 'GET', '/api/v1/job-functions?include=units', undefined],
     ['listUnitJobFunctions', () => staffApi.listUnitJobFunctions(U), 'GET', '/api/v1/units/u%201/job-functions', undefined],
     ['setJobFunctionUnits', () => staffApi.setJobFunctionUnits('f1', { unit_ids: null }), 'PUT', '/api/v1/job-functions/f1/units', { unit_ids: null }],
     ['linkLogin', () => staffApi.linkLogin(U, E, { email: 'a@b.c' }), 'PUT', `${one}/login`, { email: 'a@b.c' }],
@@ -301,13 +306,10 @@ describe('staffApi — forma das requisições (catálogo A.4)', () => {
     capture.restore()
   })
 
-  it('modo live: as rotas das Stages 3.10 e 3.11 são PREVISTAS; as demais vão à rede', async () => {
+  it('modo live: as rotas da Stage 3.10 são PREVISTAS; as demais (inclusive a 3.11) vão à rede', async () => {
     envState.apiMode = 'live'
     const capture = captureTransport(() => ({ status: 200, body: [] }))
     const planned = [
-      () => staffApi.listJobFunctionsWithUnits(),
-      () => staffApi.listUnitJobFunctions('u'),
-      () => staffApi.setJobFunctionUnits('f', { unit_ids: ['u'] }),
       () => staffApi.linkLogin('u', 'e', { email: 'a@b.c' }),
       () => staffApi.unlinkLogin('u', 'e'),
     ]
@@ -317,7 +319,9 @@ describe('staffApi — forma das requisições (catálogo A.4)', () => {
     await staffApi.listJobFunctions()
     await staffApi.listEmployees('u')
     await staffApi.terminate('u', 'e')
-    expect(capture.requests).toHaveLength(3)
+    await staffApi.listUnitJobFunctions('u')
+    await staffApi.setJobFunctionUnits('f', { unit_ids: ['u'] })
+    expect(capture.requests).toHaveLength(5)
     capture.restore()
   })
 })

@@ -150,7 +150,6 @@ export function NewEmployeePage() {
                     value={field.value}
                     onChange={field.onChange}
                     error={fieldState.error?.message}
-                    scopedToUnit={jobFunctions.scopedToUnit}
                   />
                 )}
               />

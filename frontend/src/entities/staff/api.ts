@@ -1,10 +1,5 @@
 import { apiFetch } from '@/shared/api/client'
-import {
-  PLANNED,
-  type JobFunctionWithUnits,
-  type LinkLoginRequest,
-  type SetJobFunctionUnitsRequest,
-} from '@/shared/api/planned'
+import { PLANNED, type LinkLoginRequest } from '@/shared/api/planned'
 import type {
   CreateEmployeeRequest,
   CreateLoginRequest,
@@ -12,6 +7,7 @@ import type {
   Employee,
   EmployeeLoginResponse,
   JobFunctionResponse,
+  SetJobFunctionUnitsRequest,
   UnavailabilityPayload,
   WorkloadProfile,
 } from '@/shared/api/schema'
@@ -22,27 +18,24 @@ const emp = (unitId: string, employeeId: string) => `/units/${enc(unitId)}/emplo
 /** Rotas de staff (A.4). Todas exigem bearer; o tenant vem do token. */
 export const staffApi = {
   // ── catálogo de funções (tenant-wide, `manage_job_functions`) ──────────────
+  /** O catálogo inteiro, cada função com a habilitação por unidade (`all_units`/`unit_ids`, Stage 3.11). */
   listJobFunctions: () => apiFetch<JobFunctionResponse[]>('/job-functions'),
-  createJobFunction: (name: string) =>
-    apiFetch<JobFunctionResponse>('/job-functions', { method: 'POST', body: { name } }),
+  /**
+   * `unitIds: null` = todas as unidades (exige `manage_tenant` — só o dono); lista = as
+   * unidades nomeadas, cada uma no alcance do ator (ADR 3.11.0001 §4).
+   */
+  createJobFunction: (name: string, unitIds: string[] | null) =>
+    apiFetch<JobFunctionResponse>('/job-functions', { method: 'POST', body: { name, unit_ids: unitIds } }),
   renameJobFunction: (id: string, name: string) =>
     apiFetch<JobFunctionResponse>(`/job-functions/${enc(id)}`, { method: 'PATCH', body: { name } }),
   deleteJobFunction: (id: string) => apiFetch<void>(`/job-functions/${enc(id)}`, { method: 'DELETE' }),
 
-  // ── habilitação por unidade (PREVISTO — Stage 3.11) ────────────────────────
-  listJobFunctionsWithUnits: () =>
-    apiFetch<JobFunctionWithUnits[]>('/job-functions', {
-      query: { include: 'units' },
-      planned: PLANNED.jobFunctionUnits,
-    }),
-  listUnitJobFunctions: (unitId: string) =>
-    apiFetch<JobFunctionWithUnits[]>(`/units/${enc(unitId)}/job-functions`, { planned: PLANNED.jobFunctionUnits }),
+  // ── habilitação por unidade (Stage 3.11) ───────────────────────────────────
+  /** Funções que valem na unidade — as únicas que um funcionário dela pode ter (ADR 3.11.0002). */
+  listUnitJobFunctions: (unitId: string) => apiFetch<JobFunctionResponse[]>(`/units/${enc(unitId)}/job-functions`),
+  /** Substitui a habilitação inteira; o ator precisa de alcance sobre o que MUDA (ADR 3.11.0001 §5). */
   setJobFunctionUnits: (id: string, body: SetJobFunctionUnitsRequest) =>
-    apiFetch<JobFunctionWithUnits>(`/job-functions/${enc(id)}/units`, {
-      method: 'PUT',
-      body,
-      planned: PLANNED.jobFunctionUnits,
-    }),
+    apiFetch<JobFunctionResponse>(`/job-functions/${enc(id)}/units`, { method: 'PUT', body }),
 
   // ── funcionários (por unidade, `manage_staff`) ─────────────────────────────
   listEmployees: (unitId: string, includeInactive = false) =>
@@ -96,7 +89,6 @@ export const staffApi = {
 export const staffKeys = {
   all: ['staff'] as const,
   jobFunctions: () => ['staff', 'job-functions'] as const,
-  jobFunctionsWithUnits: () => ['staff', 'job-functions', 'with-units'] as const,
   unitJobFunctions: (unitId: string) => ['staff', 'job-functions', 'unit', unitId] as const,
   employees: (unitId: string) => ['staff', 'employees', unitId] as const,
   employeeList: (unitId: string, includeInactive: boolean) =>

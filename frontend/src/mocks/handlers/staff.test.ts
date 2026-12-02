@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiFetch, configureAuth } from '@/shared/api/client'
-import type { JobFunctionWithUnits, MeResponse } from '@/shared/api/planned'
+import type { MeResponse } from '@/shared/api/planned'
 import type { Employee, EmployeeLoginResponse, JobFunctionResponse, TokenResponse } from '@/shared/api/schema'
 import { fetchTransport, setTransport } from '@/shared/api/transport'
 import { compareBytes } from '@/shared/lib/utils'
@@ -81,16 +81,34 @@ describe('GET /job-functions', () => {
 describe('POST /job-functions', () => {
   it('201 com id novo; o nome é guardado VERBATIM (sem trim)', async () => {
     await loginAs('manager')
-    const created = await post<JobFunctionResponse>('/job-functions', { name: ' Sommelier ' })
-    expect(created).toEqual({ id: expect.any(String) as string, tenant_id: IDS.restaurant, name: ' Sommelier ', all_units: true, unit_ids: [] })
+    const created = await post<JobFunctionResponse>('/job-functions', { name: ' Sommelier ', unit_ids: [IDS.centro] })
+    expect(created).toEqual({ id: expect.any(String) as string, tenant_id: IDS.restaurant, name: ' Sommelier ', all_units: false, unit_ids: [IDS.centro] })
     expect((await get<JobFunctionResponse[]>('/job-functions')).some((f) => f.id === created.id)).toBe(true)
+  })
+
+  it('sem unit_ids (ou null) = todas as unidades: só o dono (manage_tenant); gerente e RH levam 403', async () => {
+    for (const account of ['manager', 'hr'] as const) {
+      await loginAs(account)
+      expect(await apiFailure(post('/job-functions', { name: 'Sommelier' }))).toMatchObject(FORBIDDEN)
+      expect(await apiFailure(post('/job-functions', { name: 'Sommelier', unit_ids: null }))).toMatchObject(FORBIDDEN)
+    }
+    await loginAs('owner')
+    await expect(post('/job-functions', { name: 'Sommelier' })).resolves.toMatchObject({ all_units: true, unit_ids: [] })
+  })
+
+  it('unit_ids vazio é 422; unidade fora do alcance é 403', async () => {
+    await loginAs('owner')
+    expect(await apiFailure(post('/job-functions', { name: 'Sommelier', unit_ids: [] }))).toMatchObject(invalid(/ao menos uma unidade/))
+    await loginAs('manager')
+    expect(await apiFailure(post('/job-functions', { name: 'Sommelier', unit_ids: [IDS.centro, IDS.shopping] }))).toMatchObject(FORBIDDEN)
   })
 
   it('409 nome já usado — comparação EXATA (caixa e espaço diferentes não conflitam)', async () => {
     await loginAs('hr')
-    expect(await apiFailure(post('/job-functions', { name: 'Caixa' }))).toMatchObject(taken("nome de função de trabalho já usado no restaurante: 'Caixa'"))
-    await expect(post('/job-functions', { name: 'caixa' })).resolves.toMatchObject({ name: 'caixa' })
-    await expect(post('/job-functions', { name: 'Caixa ' })).resolves.toMatchObject({ name: 'Caixa ' })
+    const here = { unit_ids: [IDS.centro] }
+    expect(await apiFailure(post('/job-functions', { name: 'Caixa', ...here }))).toMatchObject(taken("nome de função de trabalho já usado no restaurante: 'Caixa'"))
+    await expect(post('/job-functions', { name: 'caixa', ...here })).resolves.toMatchObject({ name: 'caixa' })
+    await expect(post('/job-functions', { name: 'Caixa ', ...here })).resolves.toMatchObject({ name: 'Caixa ' })
   })
 
   it('422 nome vazio, só espaços ou com NUL; 422 de schema', async () => {
@@ -112,14 +130,27 @@ describe('POST /job-functions', () => {
 describe('PATCH /job-functions/{id}', () => {
   it('200 renomeia; renomear para o PRÓPRIO nome não é conflito', async () => {
     await loginAs('manager')
-    expect(await patch<JobFunctionResponse>(`/job-functions/${FN(4)}`, { name: 'Operador de caixa' })).toEqual({
-      id: FN(4),
+    expect(await patch<JobFunctionResponse>(`/job-functions/${FN(6)}`, { name: 'Pizzaiolo-chefe' })).toEqual({
+      id: FN(6),
       tenant_id: IDS.restaurant,
-      name: 'Operador de caixa',
-      all_units: true,
-      unit_ids: [],
+      name: 'Pizzaiolo-chefe',
+      all_units: false,
+      unit_ids: [IDS.centro],
     })
-    await expect(patch(`/job-functions/${FN(4)}`, { name: 'Operador de caixa' })).resolves.toMatchObject({ name: 'Operador de caixa' })
+    await expect(patch(`/job-functions/${FN(6)}`, { name: 'Pizzaiolo-chefe' })).resolves.toMatchObject({ name: 'Pizzaiolo-chefe' })
+  })
+
+  it('renomear e apagar exigem alcance sobre a habilitação gravada (backend ADR 0.0.0023)', async () => {
+    await loginAs('manager')
+    // Caixa vale em todas as unidades: só o dono.
+    expect(await apiFailure(patch(`/job-functions/${FN(4)}`, { name: 'X' }))).toMatchObject(FORBIDDEN)
+    expect(await apiFailure(del(`/job-functions/${FN(4)}`))).toMatchObject(FORBIDDEN)
+    await loginAs('owner')
+    const elsewhere = await post<JobFunctionResponse>('/job-functions', { name: 'Sushiman', unit_ids: [IDS.shopping] })
+    await loginAs('manager')
+    // Vale só no Shopping, que o gerente do Centro não vê.
+    expect(await apiFailure(patch(`/job-functions/${elsewhere.id}`, { name: 'X' }))).toMatchObject(FORBIDDEN)
+    expect(await apiFailure(del(`/job-functions/${elsewhere.id}`))).toMatchObject(FORBIDDEN)
   })
 
   it('404 função inexistente; 409 nome de OUTRA função; 422 nome vazio/NUL; 422 de schema', async () => {
@@ -891,7 +922,7 @@ describe('paridade com o backend — ordem de avaliação', () => {
   })
 })
 
-describe('rotas PREVISTAS servidas só no mock (Stages 3.10 e 3.11)', () => {
+describe('vínculo de login (Stage 3.10, ainda prevista)', () => {
   it('PUT …/login vincula uma conta EXISTENTE do restaurante e dá a ela a unidade do registro', async () => {
     await loginAs('owner')
     const linked = await put<Employee>(`${SHOPPING}/${LARISSA}/login`, { email: TEST_ACCOUNTS.manager })
@@ -916,17 +947,20 @@ describe('rotas PREVISTAS servidas só no mock (Stages 3.10 e 3.11)', () => {
     await expect(del(`${CENTRO}/${ANA}`)).resolves.toBeUndefined()
   })
 
-  it('GET /job-functions?include=units traz a habilitação por unidade', async () => {
+})
+
+describe('habilitação de função por unidade (Stage 3.11)', () => {
+  it('GET /job-functions traz a habilitação por unidade', async () => {
     await loginAs('owner')
-    const list = await get<JobFunctionWithUnits[]>('/job-functions', { include: 'units' })
+    const list = await get<JobFunctionResponse[]>('/job-functions')
     expect(list.find((f) => f.name === 'Pizzaiolo')).toMatchObject({ all_units: false, unit_ids: [IDS.centro] })
     expect(list.find((f) => f.name === 'Caixa')).toMatchObject({ all_units: true, unit_ids: [] })
   })
 
   it('GET /units/{id}/job-functions: só as funções habilitadas na unidade', async () => {
     await loginAs('hr')
-    expect((await get<JobFunctionWithUnits[]>(`/units/${IDS.centro}/job-functions`)).map((f) => f.name)).toContain('Pizzaiolo')
-    expect((await get<JobFunctionWithUnits[]>(`/units/${IDS.shopping}/job-functions`)).map((f) => f.name)).not.toContain('Pizzaiolo')
+    expect((await get<JobFunctionResponse[]>(`/units/${IDS.centro}/job-functions`)).map((f) => f.name)).toContain('Pizzaiolo')
+    expect((await get<JobFunctionResponse[]>(`/units/${IDS.shopping}/job-functions`)).map((f) => f.name)).not.toContain('Pizzaiolo')
     await loginAs('manager')
     expect(await apiFailure(get(`/units/${IDS.shopping}/job-functions`))).toMatchObject(FORBIDDEN)
   })
@@ -935,7 +969,7 @@ describe('rotas PREVISTAS servidas só no mock (Stages 3.10 e 3.11)', () => {
     await loginAs('manager')
     const created = await post<JobFunctionResponse>('/job-functions', { name: 'Sushiman', unit_ids: [IDS.centro] })
     await loginAs('owner')
-    const list = await get<JobFunctionWithUnits[]>('/job-functions', { include: 'units' })
+    const list = await get<JobFunctionResponse[]>('/job-functions')
     expect(list.find((f) => f.id === created.id)).toMatchObject({ all_units: false, unit_ids: [IDS.centro] })
     await loginAs('manager')
     expect(await apiFailure(post('/job-functions', { name: 'Outro', unit_ids: [IDS.shopping] }))).toMatchObject(FORBIDDEN)
@@ -947,9 +981,10 @@ describe('rotas PREVISTAS servidas só no mock (Stages 3.10 e 3.11)', () => {
     // Bartender está em uso no Centro (Diego) e no Shopping (Otávio).
     expect(await apiFailure(put(path, { unit_ids: [IDS.centro] }))).toMatchObject({ status: 409, type: 'staff_error' })
     const created = await post<JobFunctionResponse>('/job-functions', { name: 'Sushiman' })
+    expect(created).toMatchObject({ all_units: true })
     const unitsPath = `/job-functions/${created.id}/units`
-    expect(await put<JobFunctionWithUnits>(unitsPath, { unit_ids: [IDS.shopping] })).toMatchObject({ all_units: false, unit_ids: [IDS.shopping] })
-    expect(await put<JobFunctionWithUnits>(unitsPath, { unit_ids: null })).toMatchObject({ all_units: true, unit_ids: [] })
+    expect(await put<JobFunctionResponse>(unitsPath, { unit_ids: [IDS.shopping] })).toMatchObject({ all_units: false, unit_ids: [IDS.shopping] })
+    expect(await put<JobFunctionResponse>(unitsPath, { unit_ids: null })).toMatchObject({ all_units: true, unit_ids: [] })
     expect(await apiFailure(put(unitsPath, { unit_ids: [] }))).toMatchObject({ status: 422, type: 'staff_error' })
     expect(await apiFailure(put(unitsPath, {}))).toMatchObject(SCHEMA)
     expect(await apiFailure(put('/job-functions/nao-existe/units', { unit_ids: null }))).toMatchObject({ status: 404 })
@@ -960,7 +995,7 @@ describe('rotas PREVISTAS servidas só no mock (Stages 3.10 e 3.11)', () => {
     expect(await apiFailure(put(`/job-functions/${FN(6)}/units`, { unit_ids: null }))).toMatchObject(FORBIDDEN)
     expect(await apiFailure(put(`/job-functions/${FN(4)}/units`, { unit_ids: [IDS.centro] }))).toMatchObject(FORBIDDEN)
     expect(await apiFailure(put(`/job-functions/${FN(6)}/units`, { unit_ids: [IDS.centro, IDS.shopping] }))).toMatchObject(FORBIDDEN)
-    await expect(put<JobFunctionWithUnits>(`/job-functions/${FN(6)}/units`, { unit_ids: [IDS.centro] })).resolves.toMatchObject({ unit_ids: [IDS.centro] })
+    await expect(put<JobFunctionResponse>(`/job-functions/${FN(6)}/units`, { unit_ids: [IDS.centro] })).resolves.toMatchObject({ unit_ids: [IDS.centro] })
   })
 })
 

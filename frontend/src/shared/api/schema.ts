@@ -33,6 +33,8 @@ export const ROLES: readonly Role[] = ['platform_admin', 'owner', 'manager', 'hr
 // ── staff ───────────────────────────────────────────────────────────────────
 export type JobFunctionResponse = Schemas['JobFunctionResponse']
 export type CreateJobFunctionRequest = Schemas['CreateJobFunctionRequest']
+/** `unit_ids: null` = todas as unidades, inclusive as futuras — exige `manage_tenant` (ADR 3.11.0001 §4–5). */
+export type SetJobFunctionUnitsRequest = Schemas['SetJobFunctionUnitsRequest']
 export type RenameJobFunctionRequest = Schemas['RenameJobFunctionRequest']
 export type EmployeeResponse = Schemas['EmployeeResponse']
 export type CreateEmployeeRequest = Schemas['CreateEmployeeRequest']

@@ -1,22 +1,20 @@
 import { BriefcaseBusiness, Pencil, Plus, Store, Trash2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
-import { PLANNED, type JobFunctionWithUnits, type UnitDetails } from '@/shared/api/planned'
-import type { JobFunctionResponse } from '@/shared/api/schema'
+import { useState } from 'react'
+import type { JobFunctionResponse, UnitResponse } from '@/shared/api/schema'
 import { plural } from '@/shared/lib/format'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
-import { PreviewBadge, PreviewNotice } from '@/shared/ui/callout'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card'
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog'
 import { toast } from '@/shared/ui/misc'
 import { Page, PageHeader } from '@/shared/ui/page'
-import { PageSkeleton, Skeleton } from '@/shared/ui/skeleton'
+import { PageSkeleton } from '@/shared/ui/skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { useSession } from '@/entities/session'
 import { useJobFunctions } from '@/entities/staff'
-import { useWorkspace } from '@/entities/workspace'
-import { useDeleteJobFunction, useJobFunctionEnablement } from './api/catalog'
+import { useCurrentUnit } from '@/entities/workspace'
+import { useDeleteJobFunction } from './api/catalog'
 import { JobFunctionNameDialog } from './components/JobFunctionNameDialog'
 import { UnitEnablementDialog } from './components/UnitEnablementDialog'
 import { deleteErrorMessage } from './messages'
@@ -25,29 +23,23 @@ const TITLE = 'Funções'
 /** No celular os botões de linha são só ícone: garante o alvo de toque de 36 px (DESIGN §6). */
 const TOUCH = 'max-sm:size-9 max-sm:px-0'
 const DESCRIPTION =
-  'Catálogo de funções de trabalho do restaurante (cozinheiro, atendente, caixa…). Todo funcionário tem ao menos uma, e a escala pede gente por função.'
+  'Catálogo de funções de trabalho do restaurante (cozinheiro, atendente, caixa…) e as unidades em que cada uma vale. Todo funcionário tem ao menos uma, e a escala pede gente por função.'
 
 /**
- * `/funcoes` — catálogo de funções (rotas reais) + habilitação por unidade (PRÉVIA da
- * Stage 3.11). O catálogo funciona sozinho: se a rota prevista não existir (modo `live`),
- * a coluna de unidades some e a área aparece como "em desenvolvimento".
+ * `/funcoes` — catálogo de funções com a habilitação por unidade (Stage 3.11 do backend).
+ * Cada função diz onde vale (`all_units`/`unit_ids`); quem não alcança as unidades dela
+ * não a renomeia, apaga nem muda (ADR 3.11.0001 §4–5, ADR 0.0.0023 do backend).
  */
 export function JobFunctionsPage() {
   const { can, role } = useSession()
   const canManage = can('manage_job_functions')
+  const isOwner = role === 'owner'
   const catalog = useJobFunctions()
-  const enablement = useJobFunctionEnablement(catalog.isSuccess)
-  const workspace = useWorkspace()
+  const { units, unitId } = useCurrentUnit()
   const remove = useDeleteJobFunction()
 
   const [nameDialog, setNameDialog] = useState<{ jobFunction: JobFunctionResponse | null } | null>(null)
-  const [unitsDialog, setUnitsDialog] = useState<JobFunctionWithUnits | null>(null)
-
-  const units = useMemo(() => workspace.data?.units ?? [], [workspace.data])
-  const enablementById = useMemo(
-    () => new Map((enablement.data ?? []).map((entry) => [entry.id, entry])),
-    [enablement.data],
-  )
+  const [unitsDialog, setUnitsDialog] = useState<JobFunctionResponse | null>(null)
 
   if (catalog.isPending) {
     return (
@@ -67,7 +59,6 @@ export function JobFunctionsPage() {
   }
 
   const jobFunctions = catalog.data
-  const showUnits = !enablement.isError
   const newButton = canManage && (
     <Button onClick={() => setNameDialog({ jobFunction: null })}>
       <Plus aria-hidden />
@@ -87,7 +78,6 @@ export function JobFunctionsPage() {
   return (
     <Page>
       <PageHeader title={TITLE} description={DESCRIPTION} actions={newButton} />
-      {enablement.isSuccess && <PreviewNotice planned={PLANNED.jobFunctionUnits} />}
 
       {jobFunctions.length === 0 ? (
         <EmptyState icon={BriefcaseBusiness} title="Nenhuma função ainda" action={newButton}>
@@ -107,16 +97,7 @@ export function JobFunctionsPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Função</TableHead>
-                  {showUnits && (
-                    <TableHead>
-                      <span className="flex items-center gap-2">
-                        Unidades
-                        <span className="normal-case">
-                          <PreviewBadge planned={PLANNED.jobFunctionUnits} />
-                        </span>
-                      </span>
-                    </TableHead>
-                  )}
+                  <TableHead>Unidades</TableHead>
                   {canManage && (
                     <TableHead className="text-right">
                       <span className="sr-only">Ações</span>
@@ -126,51 +107,51 @@ export function JobFunctionsPage() {
               </TableHeader>
               <TableBody>
                 {jobFunctions.map((jobFunction) => {
-                  const entry = enablementById.get(jobFunction.id)
+                  const reach = canManage && reachesJobFunction(jobFunction, units, isOwner)
                   return (
                     <TableRow key={jobFunction.id}>
                       <TableCell className="font-medium">{jobFunction.name}</TableCell>
-                      {showUnits && (
-                        <TableCell>
-                          {entry ? (
-                            <EnablementCell
-                              entry={entry}
-                              units={units}
-                              canEdit={canManage && canEditEnablement(entry, units, role === 'owner')}
-                              onEdit={() => setUnitsDialog(entry)}
-                            />
-                          ) : (
-                            <Skeleton className="h-5 w-32" />
-                          )}
-                        </TableCell>
-                      )}
+                      <TableCell>
+                        <EnablementCell
+                          entry={jobFunction}
+                          units={units}
+                          canEdit={reach}
+                          onEdit={() => setUnitsDialog(jobFunction)}
+                        />
+                      </TableCell>
                       {canManage && (
                         <TableCell>
-                          <div className="flex justify-end gap-1">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className={TOUCH}
-                              aria-label={`Renomear ${jobFunction.name}`}
-                              onClick={() => setNameDialog({ jobFunction })}
-                            >
-                              <Pencil aria-hidden />
-                              <span className="hidden sm:inline">Renomear</span>
-                            </Button>
-                            <ConfirmDialog
-                              trigger={
-                                <Button variant="ghost" size="sm" className={TOUCH} aria-label={`Apagar ${jobFunction.name}`}>
-                                  <Trash2 aria-hidden />
-                                  <span className="hidden sm:inline">Apagar</span>
-                                </Button>
-                              }
-                              title={`Apagar a função ${jobFunction.name}?`}
-                              description="A função sai do catálogo do restaurante e não pode ser recuperada. Só dá para apagar uma função que nenhum funcionário tem — os desligados também contam."
-                              confirmLabel={`Apagar ${jobFunction.name}`}
-                              tone="destructive"
-                              onConfirm={() => deleteJobFunction(jobFunction)}
-                            />
-                          </div>
+                          {reach ? (
+                            <div className="flex justify-end gap-1">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className={TOUCH}
+                                aria-label={`Renomear ${jobFunction.name}`}
+                                onClick={() => setNameDialog({ jobFunction })}
+                              >
+                                <Pencil aria-hidden />
+                                <span className="hidden sm:inline">Renomear</span>
+                              </Button>
+                              <ConfirmDialog
+                                trigger={
+                                  <Button variant="ghost" size="sm" className={TOUCH} aria-label={`Apagar ${jobFunction.name}`}>
+                                    <Trash2 aria-hidden />
+                                    <span className="hidden sm:inline">Apagar</span>
+                                  </Button>
+                                }
+                                title={`Apagar a função ${jobFunction.name}?`}
+                                description="A função sai do catálogo do restaurante e não pode ser recuperada. Só dá para apagar uma função que nenhum funcionário tem — os desligados também contam."
+                                confirmLabel={`Apagar ${jobFunction.name}`}
+                                tone="destructive"
+                                onConfirm={() => deleteJobFunction(jobFunction)}
+                              />
+                            </div>
+                          ) : (
+                            <p className="text-right text-xs text-muted-foreground">
+                              {jobFunction.all_units ? 'Só o dono altera' : 'Vale em unidade fora do seu acesso'}
+                            </p>
+                          )}
                         </TableCell>
                       )}
                     </TableRow>
@@ -182,36 +163,27 @@ export function JobFunctionsPage() {
         </Card>
       )}
 
-      {enablement.isError && (
-        <section aria-labelledby="enablement-title" className="flex flex-col gap-3">
-          <h2 id="enablement-title" className="text-base font-semibold text-foreground">
-            Habilitação por unidade
-          </h2>
-          <ErrorState error={enablement.error} onRetry={() => void enablement.refetch()} />
-        </section>
-      )}
-
       <JobFunctionNameDialog
         open={nameDialog !== null}
         onOpenChange={(open) => !open && setNameDialog(null)}
         jobFunction={nameDialog?.jobFunction ?? null}
-      />
-      <UnitEnablementDialog
-        jobFunction={unitsDialog}
         units={units}
-        isOwner={role === 'owner'}
-        onClose={() => setUnitsDialog(null)}
+        isOwner={isOwner}
+        focusUnitId={unitId}
       />
+      <UnitEnablementDialog jobFunction={unitsDialog} units={units} isOwner={isOwner} onClose={() => setUnitsDialog(null)} />
     </Page>
   )
 }
 
 /**
- * Quem pode alterar a habilitação (concept 3.11): alcance sobre a habilitação ATUAL e a
- * nova. "Todas as unidades" é do dono; gerente/RH só mexem quando todas as unidades
- * hoje habilitadas estão entre as suas.
+ * Alcance sobre a habilitação GRAVADA — a regra do backend para renomear e apagar (ADR
+ * 0.0.0023): "todas as unidades" é do dono; gerente/RH só quando todas as unidades da
+ * função estão entre as suas. Vale também para o editor de unidades: o backend exige
+ * alcance só sobre o que MUDA (ADR 3.11.0001 §5), mas a tela é mais estrita para que
+ * nenhuma unidade invisível fique fora da lista do diálogo.
  */
-function canEditEnablement(entry: JobFunctionWithUnits, units: UnitDetails[], isOwner: boolean): boolean {
+function reachesJobFunction(entry: JobFunctionResponse, units: UnitResponse[], isOwner: boolean): boolean {
   if (isOwner) return true
   if (entry.all_units) return false
   return entry.unit_ids.every((id) => units.some((unit) => unit.id === id))
@@ -223,8 +195,8 @@ function EnablementCell({
   canEdit,
   onEdit,
 }: {
-  entry: JobFunctionWithUnits
-  units: UnitDetails[]
+  entry: JobFunctionResponse
+  units: UnitResponse[]
   canEdit: boolean
   onEdit: () => void
 }) {

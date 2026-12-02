@@ -145,16 +145,9 @@ describe('NewEmployeePage', () => {
     expect(screen.queryByRole('button', { name: 'Cadastrar funcionário' })).not.toBeInTheDocument()
   })
 
-  it('prévia 3.11: oferece só as funções habilitadas na unidade', async () => {
+  it('oferece só as funções habilitadas na unidade (Stage 3.11)', async () => {
     await render({ as: 'owner', route: `/u/${IDS.shopping}/equipe/novo` })
     expect(await screen.findByRole('checkbox', { name: 'Cozinheiro' })).toBeInTheDocument()
     expect(screen.queryByRole('checkbox', { name: 'Pizzaiolo' })).not.toBeInTheDocument() // só no Centro
-  })
-
-  it('modo live (sem a Stage 3.11): oferece o catálogo inteiro do restaurante', async () => {
-    envMock.apiMode = 'live'
-    await render({ as: 'owner', route: `/u/${IDS.shopping}/equipe/novo` })
-    expect(await screen.findByRole('checkbox', { name: 'Cozinheiro' })).toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: 'Pizzaiolo' })).toBeInTheDocument()
   })
 })

@@ -26,7 +26,6 @@ export const PLANNED = {
   unitEdit: { stage: '4.4', title: 'A edição da unidade (nome e fuso horário)' },
   userList: { stage: null, title: 'A listagem e a edição de usuários e acessos' },
   loginLink: { stage: '3.10', title: 'Vincular, desvincular ou trocar o login de um funcionário' },
-  jobFunctionUnits: { stage: '3.11', title: 'A habilitação de funções por unidade' },
   schedules: { stage: '4.5', title: 'A montagem e a consulta da escala' },
   mySchedule: { stage: '4.5', title: 'A consulta da própria escala' },
   scheduleImage: { stage: '4.7', title: 'A imagem da escala para divulgação' },
@@ -92,17 +91,6 @@ export interface CorrectOwnerEmailRequest {
 // ── staff: Stage 3.10 e 3.11 ───────────────────────────────────────────────
 export interface LinkLoginRequest {
   email: string
-}
-
-/** `JobFunctionResponse` com a habilitação por unidade (concept 3.11). */
-export interface JobFunctionWithUnits extends JobFunctionResponse {
-  all_units: boolean
-  unit_ids: string[]
-}
-
-/** `null` = todas as unidades (incluindo futuras) — só o dono. */
-export interface SetJobFunctionUnitsRequest {
-  unit_ids: string[] | null
 }
 
 // ── scheduling: Stage 4.5 (DTOs da application 4.3) ────────────────────────
