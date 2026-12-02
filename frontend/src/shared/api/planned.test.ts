@@ -15,7 +15,7 @@ describe('PLANNED', () => {
       .filter(([, ref]) => ref.stage === null)
       .map(([key]) => key)
       .sort()
-    expect(gaps).toEqual(['me', 'modules', 'ownerEmailFix', 'restaurantList', 'scheduleChanges', 'unitEdit', 'unitList', 'userList'])
+    expect(gaps).toEqual(['modules', 'ownerEmailFix', 'restaurantList', 'scheduleChanges', 'unitEdit', 'userList'])
   })
 })
 

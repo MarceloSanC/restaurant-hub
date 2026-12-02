@@ -3,8 +3,6 @@ import type { Role } from '@/shared/api/schema'
 
 /** Mesmo regex do backend (catálogo A.7): o servidor faz trim + minúsculas. */
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
-// eslint-disable-next-line no-control-regex
-const CONTROL_RE = /[\u0000-\u001f\u007f]/
 
 const emailField = z
   .string()
@@ -37,8 +35,6 @@ export interface NewUserValues {
   /** `''` = ainda não escolhido (o papel nunca vem pré-selecionado). */
   role: string
   unitIds: string[]
-  /** Ids digitados à mão (um por linha) — só no modo live, sem listagem de unidades. */
-  extraUnitIds: string
   password: string
   confirm: string
 }
@@ -48,23 +44,16 @@ export interface AccessValues {
   unitIds: string[]
 }
 
-export function parseExtraUnitIds(raw: string): string[] {
-  return raw
-    .split(/[\s,;]+/)
-    .map((id) => id.trim())
-    .filter(Boolean)
-}
-
-/** Unidades que vão no corpo: dono não leva unidade; o resto, a união sem duplicatas. */
-export function resolveUnitIds(values: { role: string; unitIds: string[]; extraUnitIds?: string }): string[] {
+/** Unidades que vão no corpo: dono não leva unidade; o resto, sem duplicatas. */
+export function resolveUnitIds(values: { role: string; unitIds: string[] }): string[] {
   if (values.role === 'owner') return []
-  return [...new Set([...values.unitIds, ...parseExtraUnitIds(values.extraUnitIds ?? '')])]
+  return [...new Set(values.unitIds)]
 }
 
 const NEEDS_UNIT_MESSAGE = 'Escolha ao menos uma unidade: você só concede acesso às unidades em que atua.'
 
 function checkAccess(
-  values: { role: string; unitIds: string[]; extraUnitIds?: string },
+  values: { role: string; unitIds: string[] },
   actorRole: Role,
   grantable: readonly Role[],
   ctx: z.RefinementCtx,
@@ -84,9 +73,6 @@ function checkAccess(
   if (unitIds.length > MAX_UNITS) {
     ctx.addIssue({ code: 'custom', path: ['unitIds'], message: `Escolha no máximo ${MAX_UNITS} unidades.` })
   }
-  if (parseExtraUnitIds(values.extraUnitIds ?? '').some((id) => id.length > 100 || CONTROL_RE.test(id))) {
-    ctx.addIssue({ code: 'custom', path: ['extraUnitIds'], message: 'Há um identificador de unidade inválido.' })
-  }
 }
 
 /** Esquema do formulário de novo usuário — depende do fluxo (convite × senha) e de quem concede. */
@@ -96,7 +82,6 @@ export function buildNewUserSchema(mode: NewUserMode, actorRole: Role, grantable
       email: emailField,
       role: z.string(),
       unitIds: z.array(z.string()),
-      extraUnitIds: z.string(),
       password: mode === 'password' ? passwordField : z.string(),
       confirm: z.string(),
     })

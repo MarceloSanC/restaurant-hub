@@ -194,6 +194,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Me
+         * @description A conta autenticada, o restaurante e as unidades que ela enxerga (issue #258).
+         *
+         *     **Autentica e não autoriza**, de propósito (ADR 0.0.0026 §4): não há alvo além
+         *     do próprio ator, e uma permissão que todo papel detivesse não decidiria nada. A
+         *     rota não lê path, query nem corpo — o sujeito e o tenant são os do token (ADR
+         *     0.0.0005), e o use case confere o tenant contra a conta gravada (403 se
+         *     divergir; 401 se o sujeito sumiu). No Gate 2 ela está na allowlist das rotas do
+         *     próprio ator (`tests/e2e/test_deny_by_default.py`), fora só da perna do 403.
+         */
+        get: operations["read_me_api_v1_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -1370,6 +1397,34 @@ export interface components {
             refresh_token: string;
         };
         /**
+         * MeResponse
+         * @description A conta autenticada, o restaurante e as unidades que ela enxerga (ADR 0.0.0026).
+         *
+         *     `restaurant` é `null` para `platform_admin`, que não tem tenant; `units` vem em
+         *     ordem de nome e id. Enxergar a unidade não é ter registro de funcionário nela.
+         */
+        MeResponse: {
+            /** User Id */
+            user_id: string;
+            /** Email */
+            email: string;
+            /** Role */
+            role: string;
+            restaurant: components["schemas"]["MyRestaurantResponse"] | null;
+            /** Units */
+            units: components["schemas"]["MyUnitResponse"][];
+        };
+        /**
+         * MyRestaurantResponse
+         * @description O restaurante da conta autenticada (issue #258).
+         */
+        MyRestaurantResponse: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
          * MyScheduleResponse
          * @description Os turnos do próprio ator no recorte.
          */
@@ -1421,6 +1476,20 @@ export interface components {
             job_function_name: string | null;
             /** Worked Minutes */
             worked_minutes: number;
+        };
+        /**
+         * MyUnitResponse
+         * @description Uma unidade que a conta autenticada enxerga (issue #258).
+         *
+         *     Sem `restaurant_id`: é sempre o de `restaurant`, na mesma resposta.
+         */
+        MyUnitResponse: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Timezone */
+            timezone: string;
         };
         /**
          * OnDemandPayload
@@ -2022,6 +2091,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_me_api_v1_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
                 };
             };
         };

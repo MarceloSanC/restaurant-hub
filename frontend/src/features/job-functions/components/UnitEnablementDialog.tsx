@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import type { JobFunctionResponse, UnitResponse } from '@/shared/api/schema'
+import type { JobFunctionResponse, MyUnitResponse } from '@/shared/api/schema'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader } from '@/shared/ui/dialog'
 import { FormError } from '@/shared/ui/field'
@@ -12,7 +12,7 @@ interface UnitEnablementDialogProps {
   /** Função em edição; `null` = diálogo fechado. */
   jobFunction: JobFunctionResponse | null
   /** Unidades que o ator enxerga (só nelas ele pode habilitar). */
-  units: UnitResponse[]
+  units: MyUnitResponse[]
   /** "Todas as unidades" exige `manage_tenant` — só o dono. */
   isOwner: boolean
   onClose: () => void
@@ -36,7 +36,7 @@ function EnablementForm({
   onDone,
 }: {
   jobFunction: JobFunctionResponse
-  units: UnitResponse[]
+  units: MyUnitResponse[]
   isOwner: boolean
   onDone: () => void
 }) {

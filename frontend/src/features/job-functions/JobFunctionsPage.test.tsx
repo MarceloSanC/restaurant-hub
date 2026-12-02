@@ -2,7 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { toast } from '@/shared/ui/misc'
-import { renderPage } from '@/test/render'
+import { IDS, renderPage } from '@/test/render'
+import { staffApi } from '@/entities/staff'
 import { JobFunctionsPage } from './JobFunctionsPage'
 
 // Modo de dados trocável por teste: `live` faz o cliente recusar as rotas PREVISTAS
@@ -259,5 +260,29 @@ describe('JobFunctionsPage — gerente e RH (regras da Stage 3.11 do backend)', 
     expect(within(rowOf('Atendente')).getByText('Só o dono altera')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Renomear Pizzaiolo' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Apagar Pizzaiolo' })).toBeInTheDocument()
+  })
+})
+
+describe('JobFunctionsPage — alcance medido sobre as unidades do GET /me (modo live)', () => {
+  // Antes da Stage 2.1, o modo live media o alcance sobre o diretório local do navegador (por
+  // restaurante): um gerente do Centro com o Shopping no diretório via "Renomear/Apagar" numa
+  // função só do Shopping e levava 403 (technical §3 da Stage 3.1). Agora a lista é a do servidor.
+  const onlyShopping = { id: 'jf-shopping', tenant_id: IDS.restaurant, name: 'Sommelier', all_units: false, unit_ids: [IDS.shopping] }
+  const onlyCentro = { id: 'jf-centro', tenant_id: IDS.restaurant, name: 'Confeiteiro', all_units: false, unit_ids: [IDS.centro] }
+
+  afterEach(() => vi.restoreAllMocks())
+
+  it.each(['manager', 'hr'] as const)('%s: ações só nas funções inteiramente dentro das unidades em que atua', async (account) => {
+    envMock.apiMode = 'live'
+    vi.spyOn(staffApi, 'listJobFunctions').mockResolvedValue([onlyCentro, onlyShopping])
+    await render({ as: account })
+    await screen.findByRole('cell', { name: 'Confeiteiro' })
+    expect(screen.getByRole('button', { name: 'Renomear Confeiteiro' })).toBeInTheDocument()
+    const shopping = rowOf('Sommelier')
+    // O gerente (só Centro) não alcança a função do Shopping; o RH do piloto atua nas duas.
+    const reaches = account === 'hr'
+    expect(within(shopping).queryByRole('button', { name: 'Renomear Sommelier' }) !== null).toBe(reaches)
+    expect(within(shopping).queryByRole('button', { name: 'Apagar Sommelier' }) !== null).toBe(reaches)
+    expect(within(shopping).queryByRole('button', { name: 'Editar unidades de Sommelier' }) !== null).toBe(reaches)
   })
 })

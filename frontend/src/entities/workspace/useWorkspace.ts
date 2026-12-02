@@ -1,49 +1,36 @@
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
-import { isApiError } from '@/shared/api/errors'
-import type { MeResponse, RestaurantRef } from '@/shared/api/planned'
-import type { UnitResponse } from '@/shared/api/schema'
+import type { MeResponse, MyRestaurantResponse, MyUnitResponse } from '@/shared/api/schema'
 import { readJson, STORAGE_PREFIX, writeJson } from '@/shared/lib/storage'
 import { useSession } from '@/entities/session'
 import { workspaceApi, workspaceKeys } from './api'
-import { readUnitDirectory } from './unit-directory'
 
 export interface Workspace {
-  me: MeResponse | null
-  restaurant: RestaurantRef | null
-  units: UnitResponse[]
-  /** `api` = veio de `GET /me`; `local` = diretório local (modo live sem a rota). */
-  source: 'api' | 'local'
-  email: string | null
+  me: MeResponse
+  /** `null` para o admin da plataforma, que não pertence a restaurante. */
+  restaurant: MyRestaurantResponse | null
+  /**
+   * Unidades que o ator enxerga, decididas pelo backend (`GET /me`): dono → todas do
+   * restaurante; gerente, RH e funcionário → as dos vínculos; admin → nenhuma.
+   */
+  units: MyUnitResponse[]
+  email: string
 }
 
-async function fetchWorkspace(fallback: { userId: string; tenantId: string | null }): Promise<Workspace> {
-  try {
-    const me = await workspaceApi.me()
-    return { me, restaurant: me.restaurant, units: me.units, source: 'api', email: me.user.email }
-  } catch (error) {
-    if (!(isApiError(error) && error.isNotAvailable)) throw error
-    const units = fallback.tenantId ? readUnitDirectory(fallback.tenantId) : []
-    return {
-      me: null,
-      restaurant: fallback.tenantId ? { id: fallback.tenantId, name: 'Meu restaurante' } : null,
-      units,
-      source: 'local',
-      email: null,
-    }
-  }
+async function fetchWorkspace(): Promise<Workspace> {
+  const me = await workspaceApi.me()
+  return { me, restaurant: me.restaurant, units: me.units, email: me.email }
 }
 
-/** Perfil do ator + unidades que ele enxerga. Dispara após o login. */
+/** Perfil do ator + unidades que ele enxerga (`GET /me`). Dispara após o login. */
 export function useWorkspace() {
-  const { userId, tenantId, status } = useSession()
-  const query = useQuery({
+  const { userId, status } = useSession()
+  return useQuery({
     queryKey: workspaceKeys.me(userId),
-    queryFn: () => fetchWorkspace({ userId: userId ?? '', tenantId }),
+    queryFn: fetchWorkspace,
     enabled: status === 'authenticated',
     staleTime: 5 * 60_000,
   })
-  return query
 }
 
 const lastUnitKey = (userId: string) => `${STORAGE_PREFIX}last-unit:${userId}`
@@ -61,7 +48,7 @@ export function lastUnit(userId: string): string | null {
  * link compartilhado abre a mesma unidade. Fora de rota de unidade, cai na última
  * usada ou na primeira visível.
  */
-export function useCurrentUnit(): { unit: UnitResponse | null; unitId: string | null; units: UnitResponse[] } {
+export function useCurrentUnit(): { unit: MyUnitResponse | null; unitId: string | null; units: MyUnitResponse[] } {
   const params = useParams()
   const { userId } = useSession()
   const { data } = useWorkspace()

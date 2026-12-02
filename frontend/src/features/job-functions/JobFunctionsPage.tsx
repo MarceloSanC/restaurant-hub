@@ -1,6 +1,6 @@
 import { BriefcaseBusiness, Pencil, Plus, Store, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import type { JobFunctionResponse, UnitResponse } from '@/shared/api/schema'
+import type { JobFunctionResponse, MyUnitResponse } from '@/shared/api/schema'
 import { plural } from '@/shared/lib/format'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -183,7 +183,7 @@ export function JobFunctionsPage() {
  * alcance só sobre o que MUDA (ADR 3.11.0001 §5), mas a tela é mais estrita para que
  * nenhuma unidade invisível fique fora da lista do diálogo.
  */
-function reachesJobFunction(entry: JobFunctionResponse, units: UnitResponse[], isOwner: boolean): boolean {
+function reachesJobFunction(entry: JobFunctionResponse, units: MyUnitResponse[], isOwner: boolean): boolean {
   if (isOwner) return true
   if (entry.all_units) return false
   return entry.unit_ids.every((id) => units.some((unit) => unit.id === id))
@@ -196,7 +196,7 @@ function EnablementCell({
   onEdit,
 }: {
   entry: JobFunctionResponse
-  units: UnitResponse[]
+  units: MyUnitResponse[]
   canEdit: boolean
   onEdit: () => void
 }) {

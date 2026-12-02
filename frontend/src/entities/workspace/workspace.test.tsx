@@ -1,4 +1,4 @@
-import type { UnitResponse } from '@/shared/api/schema'
+import type { MyUnitResponse } from '@/shared/api/schema'
 import { renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -11,10 +11,9 @@ vi.mock('@/shared/config/env', () => ({ env: envState }))
 import { apiFailure, captureTransport, spyOnTransport } from '@/test/helpers'
 import { IDS, installMock, loginAs, Providers, type TestAccount } from '@/test/render'
 import { DEFAULT_TIMEZONE, workspaceApi, workspaceKeys } from './api'
-import { readUnitDirectory, removeFromUnitDirectory, saveToUnitDirectory } from './unit-directory'
 import { lastUnit, rememberUnit, useCurrentUnit, useWorkspace } from './useWorkspace'
 
-const unit = (id: string, name: string): UnitResponse => ({ id, restaurant_id: IDS.restaurant, name, timezone: DEFAULT_TIMEZONE })
+const unit = (id: string, name: string): MyUnitResponse => ({ id, name, timezone: DEFAULT_TIMEZONE })
 
 function wrapperAt(route: string) {
   return ({ children }: { children: ReactNode }) => (
@@ -42,33 +41,43 @@ afterEach(() => {
   setTransport(fetchTransport)
 })
 
-describe('useWorkspace — modo mock (GET /me)', () => {
-  it('dono: restaurante, e-mail e TODAS as unidades do tenant', async () => {
+describe('useWorkspace — GET /me', () => {
+  it('dono: restaurante, e-mail e TODAS as unidades do tenant, em ordem de nome', async () => {
     await setup('owner')
     const { result } = renderHook(() => useWorkspace(), { wrapper: wrapperAt('/') })
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(result.current.data).toMatchObject({
-      source: 'api',
+    expect(result.current.data).toEqual({
+      me: {
+        user_id: IDS.users.owner,
+        email: 'dono@bellavista.dev',
+        role: 'owner',
+        restaurant: { id: IDS.restaurant, name: 'Cantina Bella Vista' },
+        units: [unit(IDS.centro, 'Centro'), unit(IDS.shopping, 'Shopping Norte')],
+      },
       email: 'dono@bellavista.dev',
       restaurant: { id: IDS.restaurant, name: 'Cantina Bella Vista' },
+      units: [unit(IDS.centro, 'Centro'), unit(IDS.shopping, 'Shopping Norte')],
     })
-    expect(result.current.data?.units.map((u) => u.id)).toEqual([IDS.centro, IDS.shopping])
-    expect(result.current.data?.units[0]).toEqual(unit(IDS.centro, 'Centro'))
-    expect(result.current.data?.me?.user).toMatchObject({ id: IDS.users.owner, role: 'owner', unit_ids: [] })
   })
 
-  it('gerente: só as unidades em que é membro', async () => {
-    await setup('manager')
+  it.each<[TestAccount, string[]]>([
+    ['manager', ['Centro']],
+    ['hr', ['Centro', 'Shopping Norte']],
+    ['employee', ['Centro']],
+  ])('%s: só as unidades dos vínculos', async (account, names) => {
+    await setup(account)
     const { result } = renderHook(() => useWorkspace(), { wrapper: wrapperAt('/') })
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(result.current.data?.units.map((u) => u.name)).toEqual(['Centro'])
+    expect(result.current.data?.units.map((u) => u.name)).toEqual(names)
+    expect(result.current.data?.restaurant).toEqual({ id: IDS.restaurant, name: 'Cantina Bella Vista' })
+    expect(result.current.data?.me.role).toBe(account)
   })
 
   it('admin da plataforma: sem restaurante e sem unidades', async () => {
     await setup('admin')
     const { result } = renderHook(() => useWorkspace(), { wrapper: wrapperAt('/') })
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(result.current.data).toMatchObject({ restaurant: null, units: [], source: 'api', email: 'admin@restauranthub.dev' })
+    expect(result.current.data).toMatchObject({ restaurant: null, units: [], email: 'admin@restauranthub.dev' })
   })
 
   it('anônimo: a consulta fica desligada (nenhuma chamada)', async () => {
@@ -80,7 +89,7 @@ describe('useWorkspace — modo mock (GET /me)', () => {
     expect(spy.to('/me')).toHaveLength(0)
   })
 
-  it('erro que não é "rota prevista" é propagado (não vira diretório local)', async () => {
+  it('erro da rota é propagado (não há lista de reserva)', async () => {
     await setup('owner')
     const spy = spyOnTransport()
     spy.intercept((request) => (request.url.endsWith('/me') ? { status: 500, body: 'Internal Server Error' } : undefined))
@@ -88,43 +97,16 @@ describe('useWorkspace — modo mock (GET /me)', () => {
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect(result.current.error).toMatchObject({ status: 500 })
   })
-})
 
-describe('useWorkspace — modo live (sem GET /me: diretório local)', () => {
-  beforeEach(() => {
+  it('modo live: a rota é REAL — vai à rede, sem diretório local', async () => {
     envState.apiMode = 'live'
-  })
-
-  it('não chama a rede e monta o workspace com as unidades do diretório local do tenant', async () => {
-    await setup('owner')
-    saveToUnitDirectory(IDS.restaurant, unit('u-2', 'Shopping'))
-    saveToUnitDirectory(IDS.restaurant, unit('u-1', 'Centro'))
-    saveToUnitDirectory('outro-tenant', unit('u-9', 'Alheia'))
+    await setup('manager')
     const spy = spyOnTransport()
     const { result } = renderHook(() => useWorkspace(), { wrapper: wrapperAt('/') })
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(spy.to('/me')).toHaveLength(0)
-    expect(result.current.data).toEqual({
-      me: null,
-      restaurant: { id: IDS.restaurant, name: 'Meu restaurante' },
-      units: [unit('u-1', 'Centro'), unit('u-2', 'Shopping')],
-      source: 'local',
-      email: null,
-    })
-  })
-
-  it('diretório vazio: workspace sem unidades (a tela convida a cadastrar)', async () => {
-    await setup('manager')
-    const { result } = renderHook(() => useWorkspace(), { wrapper: wrapperAt('/') })
-    await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(result.current.data).toMatchObject({ source: 'local', units: [] })
-  })
-
-  it('admin da plataforma (sem tenant): sem restaurante', async () => {
-    await setup('admin')
-    const { result } = renderHook(() => useWorkspace(), { wrapper: wrapperAt('/') })
-    await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(result.current.data).toEqual({ me: null, restaurant: null, units: [], source: 'local', email: null })
+    expect(spy.to('/me')).toHaveLength(1)
+    expect(result.current.data?.units).toEqual([unit(IDS.centro, 'Centro')])
+    expect(Object.keys(window.localStorage).filter((key) => key.includes('unit-directory'))).toEqual([])
   })
 })
 
@@ -196,53 +178,6 @@ describe('rememberUnit / lastUnit', () => {
   })
 })
 
-describe('diretório local de unidades', () => {
-  it('começa vazio e é separado por tenant', () => {
-    expect(readUnitDirectory('t1')).toEqual([])
-    saveToUnitDirectory('t1', unit('a', 'Centro'))
-    expect(readUnitDirectory('t1')).toEqual([unit('a', 'Centro')])
-    expect(readUnitDirectory('t2')).toEqual([])
-  })
-
-  it('salvar ordena por nome (pt-BR, sem distinguir acento/caixa) e devolve a lista', () => {
-    saveToUnitDirectory('t1', unit('1', 'Shopping'))
-    saveToUnitDirectory('t1', unit('2', 'água Verde'))
-    const list = saveToUnitDirectory('t1', unit('3', 'Centro'))
-    expect(list.map((u) => u.name)).toEqual(['água Verde', 'Centro', 'Shopping'])
-    expect(readUnitDirectory('t1')).toEqual(list)
-  })
-
-  it('salvar a mesma unidade de novo substitui (renomear), sem duplicar', () => {
-    saveToUnitDirectory('t1', unit('1', 'Centro'))
-    const list = saveToUnitDirectory('t1', unit('1', 'Matriz'))
-    expect(list).toEqual([unit('1', 'Matriz')])
-  })
-
-  it('remover tira só a unidade pedida; remover inexistente não muda nada', () => {
-    saveToUnitDirectory('t1', unit('1', 'Centro'))
-    saveToUnitDirectory('t1', unit('2', 'Shopping'))
-    expect(removeFromUnitDirectory('t1', '1')).toEqual([unit('2', 'Shopping')])
-    expect(removeFromUnitDirectory('t1', 'nao-existe')).toEqual([unit('2', 'Shopping')])
-    expect(readUnitDirectory('t1')).toEqual([unit('2', 'Shopping')])
-  })
-
-  it('entradas que não são unidade (storage adulterado) são descartadas em vez de derrubar a tela', () => {
-    window.localStorage.setItem(
-      'rh:unit-directory:t1',
-      JSON.stringify([null, 7, 'texto', { id: 1, name: 'Sem id' }, { id: 'x' }, unit('ok', 'Centro'), { id: 'so-nome', name: 'Shopping' }]),
-    )
-    expect(readUnitDirectory('t1').map((u) => u.id)).toEqual(['ok', 'so-nome'])
-    expect(saveToUnitDirectory('t1', unit('novo', 'Matriz')).map((u) => u.id)).toEqual(['ok', 'novo', 'so-nome'])
-    expect(removeFromUnitDirectory('t1', 'ok').map((u) => u.id)).toEqual(['novo', 'so-nome'])
-  })
-
-  it.each(['{', '"texto"', '{"a":1}', 'null', '42'])('storage corrompido (%s) é lido como lista vazia', (raw) => {
-    window.localStorage.setItem('rh:unit-directory:t1', raw)
-    expect(readUnitDirectory('t1')).toEqual([])
-    expect(saveToUnitDirectory('t1', unit('1', 'Centro'))).toEqual([unit('1', 'Centro')])
-  })
-})
-
 describe('workspaceApi / workspaceKeys', () => {
   it('monta as requisições com o método, o path codificado e o corpo certos', async () => {
     const capture = captureTransport()
@@ -259,14 +194,14 @@ describe('workspaceApi / workspaceKeys', () => {
     capture.restore()
   })
 
-  it('modo live: me e updateUnit são PREVISTAS (not_available, sem rede); createUnit é real', async () => {
+  it('modo live: updateUnit é PREVISTA (not_available, sem rede); me e createUnit são reais', async () => {
     envState.apiMode = 'live'
     const capture = captureTransport(() => ({ status: 201, body: { id: 'u', restaurant_id: 'r', name: 'Centro', timezone: 'America/Sao_Paulo' } }))
-    expect((await apiFailure(workspaceApi.me())).isNotAvailable).toBe(true)
     expect((await apiFailure(workspaceApi.updateUnit('u', { name: 'x' }))).planned?.stage).toBeNull()
     expect(capture.requests).toHaveLength(0)
     await expect(workspaceApi.createUnit('r', { name: 'Centro', timezone: 'America/Sao_Paulo' })).resolves.toMatchObject({ id: 'u' })
-    expect(capture.requests).toHaveLength(1)
+    await workspaceApi.me()
+    expect(capture.requests.map((r) => r.url)).toEqual(['/api/v1/restaurants/r/units', '/api/v1/me'])
     capture.restore()
   })
 

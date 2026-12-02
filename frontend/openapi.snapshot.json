@@ -272,6 +272,28 @@
     }
    }
   },
+  "/api/v1/me": {
+   "get": {
+    "tags": [
+     "identity"
+    ],
+    "summary": "Read Me",
+    "description": "A conta autenticada, o restaurante e as unidades que ela enxerga (issue #258).\n\n**Autentica e n\u00e3o autoriza**, de prop\u00f3sito (ADR 0.0.0026 \u00a74): n\u00e3o h\u00e1 alvo al\u00e9m\ndo pr\u00f3prio ator, e uma permiss\u00e3o que todo papel detivesse n\u00e3o decidiria nada. A\nrota n\u00e3o l\u00ea path, query nem corpo \u2014 o sujeito e o tenant s\u00e3o os do token (ADR\n0.0.0005), e o use case confere o tenant contra a conta gravada (403 se\ndivergir; 401 se o sujeito sumiu). No Gate 2 ela est\u00e1 na allowlist das rotas do\npr\u00f3prio ator (`tests/e2e/test_deny_by_default.py`), fora s\u00f3 da perna do 403.",
+    "operationId": "read_me_api_v1_me_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MeResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/users": {
    "post": {
     "tags": [
@@ -3112,6 +3134,68 @@
     "title": "LogoutRequest",
     "description": "Pedido de encerramento da sess\u00e3o do refresh token apresentado."
    },
+   "MeResponse": {
+    "properties": {
+     "user_id": {
+      "type": "string",
+      "title": "User Id"
+     },
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "role": {
+      "type": "string",
+      "title": "Role"
+     },
+     "restaurant": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MyRestaurantResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "units": {
+      "items": {
+       "$ref": "#/components/schemas/MyUnitResponse"
+      },
+      "type": "array",
+      "title": "Units"
+     }
+    },
+    "type": "object",
+    "required": [
+     "user_id",
+     "email",
+     "role",
+     "restaurant",
+     "units"
+    ],
+    "title": "MeResponse",
+    "description": "A conta autenticada, o restaurante e as unidades que ela enxerga (ADR 0.0.0026).\n\n`restaurant` \u00e9 `null` para `platform_admin`, que n\u00e3o tem tenant; `units` vem em\nordem de nome e id. Enxergar a unidade n\u00e3o \u00e9 ter registro de funcion\u00e1rio nela."
+   },
+   "MyRestaurantResponse": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name"
+    ],
+    "title": "MyRestaurantResponse",
+    "description": "O restaurante da conta autenticada (issue #258)."
+   },
    "MyScheduleResponse": {
     "properties": {
      "first_day": {
@@ -3209,6 +3293,30 @@
     ],
     "title": "MyShiftResponse",
     "description": "Um turno do pr\u00f3prio ator."
+   },
+   "MyUnitResponse": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "timezone": {
+      "type": "string",
+      "title": "Timezone"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "timezone"
+    ],
+    "title": "MyUnitResponse",
+    "description": "Uma unidade que a conta autenticada enxerga (issue #258).\n\nSem `restaurant_id`: \u00e9 sempre o de `restaurant`, na mesma resposta."
    },
    "OnDemandPayload": {
     "properties": {

@@ -1,8 +1,10 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/shared/api/errors'
 import { getTransport, setTransport } from '@/shared/api/transport'
-import { IDS, renderPage, type TestAccount } from '@/test/render'
+import { workspaceApi } from '@/entities/workspace'
+import { renderPage, type TestAccount } from '@/test/render'
 import { AccountPage } from './AccountPage'
 import { systemApi } from './api'
 
@@ -14,6 +16,10 @@ vi.mock('@/shared/config/env', () => envState)
 
 beforeEach(() => {
   envState.env.apiMode = 'mock'
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
 })
 
 const render = (as: TestAccount = 'owner') =>
@@ -81,34 +87,29 @@ describe('AccountPage (modo demonstração)', () => {
   })
 })
 
-describe('AccountPage (modo live — sem GET /me)', () => {
+describe('AccountPage (modo live — GET /me real)', () => {
   beforeEach(() => {
     envState.env.apiMode = 'live'
   })
 
-  it('diz o que a API ainda não informa e pede o e-mail para redefinir a senha', async () => {
+  it('gerente: e-mail, restaurante e só as unidades em que atua', async () => {
+    await render('manager')
+    expect(await screen.findByText('gerente@bellavista.dev', { selector: 'span' })).toBeInTheDocument()
+    expect(screen.getByText('Gerente')).toBeInTheDocument()
+    expect(screen.getByText('Cantina Bella Vista')).toBeInTheDocument()
+    expect(screen.getByText('Centro')).toBeInTheDocument()
+    expect(screen.queryByText(/Shopping Norte/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/neste navegador/i)).not.toBeInTheDocument()
+  })
+
+  it('se a conta não carrega, mostra o erro e pede o e-mail para redefinir a senha', async () => {
+    vi.spyOn(workspaceApi, 'me').mockRejectedValue(new ApiError({ status: 500, type: 'unknown' }))
     await render('manager')
     const user = userEvent.setup()
-    expect(await screen.findByText(/a api ainda não devolve o perfil do usuário/i)).toBeInTheDocument()
-    expect(screen.getByText('Gerente')).toBeInTheDocument()
-    expect(screen.getByText(IDS.restaurant)).toBeInTheDocument()
-    expect(screen.getByText('Nenhuma registrada neste navegador.')).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'Redefinir minha senha' }))
-    expect(await screen.findByText('Informe o e-mail da sua conta.')).toBeInTheDocument()
+    expect(await screen.findByText(/não foi possível carregar os dados da sua conta/i)).toBeInTheDocument()
     await user.type(screen.getByLabelText(/e-mail da sua conta/i), 'gerente@bellavista.dev')
     await user.click(screen.getByRole('button', { name: 'Redefinir minha senha' }))
     expect(await screen.findByText('Verifique seu e-mail')).toBeInTheDocument()
     await waitFor(async () => expect((await systemApi.demoOutbox())[0]?.to).toBe('gerente@bellavista.dev'))
-  })
-
-  it('mostra as unidades do diretório local quando há', async () => {
-    window.localStorage.setItem(
-      `rh:unit-directory:${IDS.restaurant}`,
-      JSON.stringify([{ id: IDS.centro, restaurant_id: IDS.restaurant, name: 'Centro', timezone: 'America/Sao_Paulo' }]),
-    )
-    await render('owner')
-    expect(await screen.findByText('Centro')).toBeInTheDocument()
-    expect(screen.getByText(/esta é a lista guardada neste navegador/i)).toBeInTheDocument()
   })
 })

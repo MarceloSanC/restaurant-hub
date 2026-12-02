@@ -47,6 +47,11 @@ Configuração candidata: configuração de módulos no servidor quando existir 
 Reversível: sim — isolado em `entities/modules/preferences.ts`
 ```
 
+> **Nota de 2026-12-02 (Stage 2.1, issue #9):** a ponte de unidades (§Decisão 1–2 e o fork
+> `units-without-api`) saiu. O backend passou a servir `GET /me` (issue #258 dele, ADR 0.0.0026): `useWorkspace`
+> lê as unidades da rota real, e `unit-directory.ts`, "Adicionar unidade existente" e "Remover da lista" foram
+> removidos. A ponte de módulos (§Decisão 3) e a aparência (§Decisão 4) continuam valendo.
+
 ## Consequências
 
 - O modo live é utilizável hoje para identity e equipe, com um passo manual declarado.

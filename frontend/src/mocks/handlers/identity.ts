@@ -1,6 +1,6 @@
-import type { MeResponse, RestaurantSummary, UserSummary } from '@/shared/api/planned'
-import type { Role, UnitResponse } from '@/shared/api/schema'
-import { actorOf, authorize, can, issueTokens, tenantOf, toUserResponse, visibleUnitIds, requiredToGrant } from '../auth'
+import type { RestaurantSummary, UserSummary } from '@/shared/api/planned'
+import type { MeResponse, Role, UnitResponse } from '@/shared/api/schema'
+import { actorOf, authorize, can, issueTokens, tenantOf, tokenTenantOf, toUserResponse, visibleUnitIds, requiredToGrant } from '../auth'
 import { getDb, resetDb, type MockUser } from '../db'
 import {
   accepted,
@@ -20,8 +20,8 @@ import {
 import { DEFAULT_SCHEDULING_SETTINGS } from '../seed/defaults'
 
 /**
- * identity — rotas REAIS (A.3) com a mesma semântica do backend, mais as lacunas
- * (`GET /me`, listagens, edição de acesso) que a SPA consome no modo mock.
+ * identity — rotas REAIS (A.3 e `GET /me`) com a mesma semântica do backend, mais as
+ * lacunas (listagens, edição de acesso) que a SPA consome no modo mock.
  *
  * As rotas reais seguem a ORDEM de avaliação do backend (`router.py` de identity):
  * autenticar (401) → schema do corpo (422 constante) → papel (422) → autorizar (403) →
@@ -69,6 +69,9 @@ export function sendSetupLink(user: MockUser, purpose: 'invitation' | 'password_
   })
   return link
 }
+
+/** Ordem de `str` do Python (ponto de código), a do `sorted` do use case — não a do `localeCompare`. */
+const byCodePoint = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
 function unitDetails(unitId: string): UnitResponse {
   const unit = getDb().units.find((u) => u.id === unitId)
@@ -196,15 +199,26 @@ export function registerIdentityHandlers(router: MockRouter): void {
     return noContent()
   })
 
-  // ── perfil (LACUNA: GET /me) ──────────────────────────────────────────────
+  // ── a própria conta (REAL: GET /me — backend #258, ADR 0.0.0026) ─────────
+  // Autentica e não autoriza: qualquer papel lê a si mesmo. Sujeito inexistente → 401
+  // (`actorOf`); tenant do token diferente do gravado → 403. Unidades pela regra de
+  // visibilidade de identity (dono: todas do tenant; gerente/RH/funcionário: os vínculos;
+  // admin da plataforma: nenhuma, sem tenant), em ordem de nome e depois id (ordem do Python).
   router.get('/me', (req) => {
     const actor = actorOf(req)
+    if (tokenTenantOf(req) !== actor.tenant_id) throw forbidden()
     const db = getDb()
-    const restaurant = db.restaurants.find((r) => r.id === actor.tenant_id) ?? null
+    const restaurant = actor.tenant_id ? db.restaurants.find((r) => r.id === actor.tenant_id) : undefined
+    const units = visibleUnitIds(actor)
+      .map(unitDetails)
+      .map(({ id, name, timezone }) => ({ id, name, timezone }))
+      .sort((a, b) => byCodePoint(a.name, b.name) || byCodePoint(a.id, b.id))
     const me: MeResponse = {
-      user: toUserResponse(actor),
+      user_id: actor.id,
+      email: actor.email,
+      role: actor.role,
       restaurant: restaurant ? { id: restaurant.id, name: restaurant.name } : null,
-      units: visibleUnitIds(actor).map(unitDetails),
+      units,
     }
     return ok(me)
   })

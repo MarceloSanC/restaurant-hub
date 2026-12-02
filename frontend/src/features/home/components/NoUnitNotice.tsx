@@ -4,10 +4,10 @@ import { Button } from '@/shared/ui/button'
 import { EmptyState } from '@/shared/ui/states'
 
 /**
- * Nenhuma unidade visível: restaurante sem unidade, usuário escopado sem vínculo, ou modo
- * live com o diretório local vazio (o backend ainda não lista unidades — falta o `GET /me`).
+ * Nenhuma unidade visível (`GET /me` sem unidades): restaurante sem unidade ou usuário
+ * escopado sem vínculo.
  */
-export function NoUnitNotice({ canManageUnits, source }: { canManageUnits: boolean; source: 'api' | 'local' }) {
+export function NoUnitNotice({ canManageUnits }: { canManageUnits: boolean }) {
   if (canManageUnits) {
     return (
       <EmptyState
@@ -19,9 +19,7 @@ export function NoUnitNotice({ canManageUnits, source }: { canManageUnits: boole
           </Button>
         }
       >
-        {source === 'local'
-          ? 'A API ainda não informa as unidades do restaurante. Crie uma unidade ou registre uma que já existe — elas ficam guardadas neste navegador e liberam equipe e escala.'
-          : 'Equipe e escala são por unidade. Crie a primeira unidade do restaurante para cadastrar funcionários e montar a escala.'}
+        Equipe e escala são por unidade. Crie a primeira unidade do restaurante para cadastrar funcionários e montar a escala.
       </EmptyState>
     )
   }

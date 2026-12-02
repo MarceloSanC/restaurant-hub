@@ -28,8 +28,6 @@ const emailSchema = z.object({
 })
 type EmailValues = z.infer<typeof emailSchema>
 
-const UNKNOWN = 'Indisponível — a API ainda não devolve o perfil do usuário.'
-
 function Row({ term, children }: { term: string; children: ReactNode }) {
   return (
     <>
@@ -45,7 +43,7 @@ function Row({ term, children }: { term: string; children: ReactNode }) {
  */
 export function AccountPage() {
   useDocumentTitle('Minha conta')
-  const { role, tenantId, sessionExpiresAt, logout } = useSession()
+  const { role, sessionExpiresAt, logout } = useSession()
   const workspace = useWorkspace()
   const navigate = useNavigate()
   const [leaving, setLeaving] = useState(false)
@@ -75,11 +73,7 @@ export function AccountPage() {
           ) : (
             <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[11rem_1fr]">
               <Row term="E-mail">
-                {workspace.data.email ? (
-                  <span className="font-medium break-all">{workspace.data.email}</span>
-                ) : (
-                  <span className="text-muted-foreground">{UNKNOWN}</span>
-                )}
+                <span className="font-medium break-all">{workspace.data.email}</span>
               </Row>
               <Row term="Papel">
                 {role ? (
@@ -91,8 +85,8 @@ export function AccountPage() {
                   '—'
                 )}
               </Row>
-              <Row term="Restaurante">{restaurantLabel(workspace.data, tenantId)}</Row>
-              {tenantId && <Row term="Unidades visíveis">{unitsLabel(workspace.data, role === 'owner')}</Row>}
+              <Row term="Restaurante">{restaurantLabel(workspace.data)}</Row>
+              {workspace.data.restaurant && <Row term="Unidades visíveis">{unitsLabel(workspace.data, role === 'owner')}</Row>}
               <Row term="Sessão">
                 <span className="flex flex-col gap-0.5">
                   <span className="tabular">Válida até {formatInstant(sessionExpiresAt)}</span>
@@ -129,36 +123,20 @@ export function AccountPage() {
   )
 }
 
-function restaurantLabel(workspace: Workspace, tenantId: string | null): ReactNode {
-  if (!tenantId) return 'Nenhum — a administração da plataforma não pertence a um restaurante.'
-  if (workspace.source === 'api' && workspace.restaurant) return <span className="font-medium">{workspace.restaurant.name}</span>
-  return (
-    <span className="flex flex-col gap-0.5">
-      <span className="text-muted-foreground">Nome indisponível — a API ainda não devolve os dados do restaurante.</span>
-      <code className="font-mono text-xs break-all text-muted-foreground">{tenantId}</code>
-    </span>
-  )
+function restaurantLabel(workspace: Workspace): ReactNode {
+  if (!workspace.restaurant) return 'Nenhum — a administração da plataforma não pertence a um restaurante.'
+  return <span className="font-medium">{workspace.restaurant.name}</span>
 }
 
 function unitsLabel(workspace: Workspace, isOwner: boolean): ReactNode {
   const names = workspace.units.map((unit) => unit.name).join(', ')
-  if (workspace.source === 'local') {
-    return (
-      <span className="flex flex-col gap-0.5">
-        <span>{names || 'Nenhuma registrada neste navegador.'}</span>
-        <span className="text-muted-foreground">
-          A API ainda não lista as unidades: esta é a lista guardada neste navegador, não a do servidor.
-        </span>
-      </span>
-    )
-  }
   if (!names) return 'Nenhuma — peça a quem administra o restaurante para incluir você em uma unidade.'
   return isOwner ? `Todas as do restaurante: ${names}` : names
 }
 
 /**
  * Redefinição da PRÓPRIA senha: a mesma rota pública do "esqueci minha senha", com o
- * e-mail da conta. Sem `GET /me` (modo live) o e-mail não é conhecido — a tela pergunta.
+ * e-mail da conta (o de `GET /me`). Se a conta não carregou, a tela pergunta o e-mail.
  */
 function PasswordResetCard({ knownEmail }: { knownEmail: string | null }) {
   const [sentTo, setSentTo] = useState<string | null>(null)
@@ -211,7 +189,7 @@ function PasswordResetCard({ knownEmail }: { knownEmail: string | null }) {
             <Field
               id="account-reset-email"
               label="E-mail da sua conta"
-              description="A API ainda não informa o seu e-mail a esta tela. Digite-o para receber o link."
+              description="Não foi possível carregar os dados da sua conta. Digite o e-mail para receber o link."
               error={form.formState.errors.email?.message}
               required
             >

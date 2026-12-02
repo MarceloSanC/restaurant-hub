@@ -4,19 +4,18 @@ import { UserPlus } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { errorMessage, isApiError } from '@/shared/api/errors'
-import type { Role, UnitResponse, UserResponse } from '@/shared/api/schema'
+import type { Role, MyUnitResponse, UserResponse } from '@/shared/api/schema'
 import { Button } from '@/shared/ui/button'
 import { Callout } from '@/shared/ui/callout'
 import { RadioGroup, RadioItem } from '@/shared/ui/controls'
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTrigger } from '@/shared/ui/dialog'
 import { Field, FieldGroup, FieldSet, FormError } from '@/shared/ui/field'
-import { Input, Textarea } from '@/shared/ui/input'
+import { Input } from '@/shared/ui/input'
 import { toast } from '@/shared/ui/misc'
 import { grantableRoles } from '@/entities/session'
 import { usersApi, usersKeys } from '../api'
 import {
   buildNewUserSchema,
-  parseExtraUnitIds,
   PASSWORD_MAX,
   PASSWORD_MIN,
   resolveUnitIds,
@@ -25,7 +24,7 @@ import {
 } from '../schemas'
 import { AccessFields } from './AccessFields'
 
-const EMPTY: NewUserValues = { email: '', role: '', unitIds: [], extraUnitIds: '', password: '', confirm: '' }
+const EMPTY: NewUserValues = { email: '', role: '', unitIds: [], password: '', confirm: '' }
 
 const MODES: Array<{ value: NewUserMode; label: string; hint: string }> = [
   {
@@ -47,12 +46,10 @@ const MODES: Array<{ value: NewUserMode; label: string; hint: string }> = [
 export function NewUserDialog({
   actorRole,
   units,
-  unitsSource,
   onCreated,
 }: {
   actorRole: Role
-  units: UnitResponse[]
-  unitsSource: 'api' | 'local'
+  units: MyUnitResponse[]
   onCreated: (user: UserResponse, mode: NewUserMode) => void
 }) {
   const uid = useId()
@@ -65,7 +62,6 @@ export function NewUserDialog({
   const form = useForm<NewUserValues>({ resolver: zodResolver(schema), defaultValues: EMPTY })
   const { errors } = form.formState
   const role = useWatch({ control: form.control, name: 'role' })
-  const extraUnitIds = useWatch({ control: form.control, name: 'extraUnitIds' })
   const mutation = useMutation({
     mutationFn: (values: NewUserValues) => {
       const access = { email: values.email, role: values.role, unit_ids: resolveUnitIds(values) }
@@ -187,22 +183,7 @@ export function NewUserDialog({
                       if (form.formState.isSubmitted) void form.trigger('unitIds')
                     }}
                     unitsError={errors.unitIds?.message}
-                    hasExtraUnits={parseExtraUnitIds(extraUnitIds).length > 0}
-                  >
-                    {unitsSource === 'local' && (
-                      <Field
-                        id={`${uid}-extra-units`}
-                        label="Outras unidades, pelo identificador"
-                        description="A API ainda não lista as unidades. Informe aqui, um por linha, os ids das unidades que não aparecem acima."
-                        error={errors.extraUnitIds?.message}
-                        className="mt-2"
-                      >
-                        {(aria) => (
-                          <Textarea rows={2} spellCheck={false} className="font-mono text-xs" {...aria} {...form.register('extraUnitIds')} />
-                        )}
-                      </Field>
-                    )}
-                  </AccessFields>
+                  />
                 )}
               />
 

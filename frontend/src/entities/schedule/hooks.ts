@@ -43,10 +43,11 @@ export interface MyScheduleView {
 }
 
 /**
- * "Minha escala" composta sobre as unidades que o cliente conhece: uma chamada por unidade
- * (`GET /units/{u}/my-schedule`, D-OWN do backend; a rota composta é a issue #258 dele).
- * Unidade que o ator não alcança responde 403 e é ignorada — não tem turno dele. Qualquer
- * outro erro é o da tela.
+ * "Minha escala" composta sobre as unidades de `GET /me`: uma chamada por unidade
+ * (`GET /units/{u}/my-schedule`, D-OWN do backend; sem rota composta — issue #272 dele).
+ * As unidades vêm do servidor, então o 403 não é esperado; se acontecer (vínculo retirado
+ * depois da leitura de `/me`), a unidade é ignorada — não tem turno do ator. Qualquer outro
+ * erro é o da tela.
  */
 export function useMySchedule(unitIds: readonly string[], firstDay: IsoDate, lastDay: IsoDate, enabled = true): MyScheduleView {
   const results = useQueries({

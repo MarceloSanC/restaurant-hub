@@ -2,7 +2,7 @@ import { Copy } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
 import { toast } from '@/shared/ui/misc'
 
-/** Identificador opaco em fonte mono, com botão de copiar (é o que o diretório local pede). */
+/** Identificador opaco em fonte mono, com botão de copiar. */
 export function CopyId({ id, label }: { id: string; label: string }) {
   async function copy() {
     try {

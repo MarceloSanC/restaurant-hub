@@ -3,9 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UserSummary } from '@/shared/api/planned'
 import { getTransport, setTransport, type TransportRequest, type TransportResponse } from '@/shared/api/transport'
-import { IDS, renderPage, type TestAccount } from '@/test/render'
+import { renderPage, type TestAccount } from '@/test/render'
 import { describeUnits, lockReason } from './access'
-import { buildNewUserSchema, parseExtraUnitIds, resolveUnitIds } from './schemas'
+import { buildNewUserSchema, resolveUnitIds } from './schemas'
 import { UsersSettingsPage } from './UsersSettingsPage'
 
 // `env` mutável: cada teste escolhe o modo (o mock real continua servindo as rotas REAIS).
@@ -270,12 +270,12 @@ describe('UsersSettingsPage (modo live — sem listagem de usuários)', () => {
     expect(screen.queryByText(/^prévia/i)).not.toBeInTheDocument()
 
     const dialog = await openNewUser(user)
-    // Sem `GET /me` não há unidades conhecidas: o id entra à mão.
-    expect(within(dialog).getByText(/nenhuma unidade conhecida neste navegador/i)).toBeInTheDocument()
+    // As unidades vêm do `GET /me`: o dono escolhe entre as do restaurante, sem digitar id.
+    expect(within(dialog).queryByLabelText(/outras unidades, pelo identificador/i)).not.toBeInTheDocument()
     await user.type(within(dialog).getByLabelText(/^e-mail/i), 'chefe@bellavista.dev')
     await user.selectOptions(within(dialog).getByLabelText(/papel/i), 'manager')
     expect(within(dialog).getByText(/sem unidade, esta pessoa não enxerga nada/i)).toBeInTheDocument()
-    await user.type(within(dialog).getByLabelText(/outras unidades, pelo identificador/i), IDS.centro)
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Centro' }))
     expect(within(dialog).queryByText(/sem unidade, esta pessoa não enxerga nada/i)).not.toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Enviar convite' }))
 
@@ -284,23 +284,18 @@ describe('UsersSettingsPage (modo live — sem listagem de usuários)', () => {
     expect(within(created).getByText('Convite enviado')).toBeInTheDocument()
   })
 
-  it('gerente sem unidades conhecidas concede pelo identificador e recebe o 403 de unidade alheia', async () => {
+  it('gerente só vê para conceder as unidades em que atua (GET /me)', async () => {
     await render('manager')
     const user = userEvent.setup()
     const dialog = await openNewUser(user)
-    await user.type(within(dialog).getByLabelText(/^e-mail/i), 'novo@bellavista.dev')
     await user.selectOptions(within(dialog).getByLabelText(/papel/i), 'employee')
-    await user.click(within(dialog).getByRole('button', { name: 'Enviar convite' }))
-    expect(await within(dialog).findByText(/escolha ao menos uma unidade/i)).toBeInTheDocument()
-
-    await user.type(within(dialog).getByLabelText(/outras unidades, pelo identificador/i), IDS.shopping)
-    await user.click(within(dialog).getByRole('button', { name: 'Enviar convite' }))
-    expect(await within(dialog).findByText(/o servidor recusou o acesso pedido/i)).toBeInTheDocument()
+    expect(within(dialog).getAllByRole('checkbox')).toHaveLength(1)
+    expect(within(dialog).getByRole('checkbox', { name: 'Centro' })).toBeInTheDocument()
   })
 })
 
 describe('regras de acesso (puras)', () => {
-  const units = [{ id: 'u1', restaurant_id: 'r', name: 'Centro', timezone: 'America/Sao_Paulo' }]
+  const units = [{ id: 'u1', name: 'Centro', timezone: 'America/Sao_Paulo' }]
   const target = (over: Partial<UserSummary>): UserSummary => ({
     id: 't',
     email: 't@x.com',
@@ -312,20 +307,18 @@ describe('regras de acesso (puras)', () => {
     ...over,
   })
 
-  it('resolve as unidades do corpo: dono sem unidade, união sem duplicatas', () => {
-    expect(parseExtraUnitIds(' a, b\n\nc ; a ')).toEqual(['a', 'b', 'c', 'a'])
-    expect(resolveUnitIds({ role: 'owner', unitIds: ['u1'], extraUnitIds: 'u2' })).toEqual([])
-    expect(resolveUnitIds({ role: 'hr', unitIds: ['u1'], extraUnitIds: 'u2\nu1' })).toEqual(['u1', 'u2'])
+  it('resolve as unidades do corpo: dono sem unidade, sem duplicatas', () => {
+    expect(resolveUnitIds({ role: 'owner', unitIds: ['u1'] })).toEqual([])
+    expect(resolveUnitIds({ role: 'hr', unitIds: ['u1', 'u2', 'u1'] })).toEqual(['u1', 'u2'])
   })
 
   it('recusa papel fora do que o ator concede e lista grande demais', () => {
     const schema = buildNewUserSchema('invite', 'manager', ['manager', 'hr', 'employee'])
-    const base = { email: 'a@b.co', unitIds: ['u1'], extraUnitIds: '', password: '', confirm: '' }
+    const base = { email: 'a@b.co', unitIds: ['u1'], password: '', confirm: '' }
     expect(schema.safeParse({ ...base, role: 'owner' }).success).toBe(false)
     expect(schema.safeParse({ ...base, role: 'hr' }).success).toBe(true)
     const many = Array.from({ length: 51 }, (_, i) => `u${i}`)
     expect(schema.safeParse({ ...base, role: 'hr', unitIds: many }).success).toBe(false)
-    expect(schema.safeParse({ ...base, role: 'hr', extraUnitIds: 'x'.repeat(101) }).success).toBe(false)
   })
 
   it('descreve unidades e os motivos de bloqueio', () => {

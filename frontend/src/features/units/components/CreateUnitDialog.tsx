@@ -10,17 +10,16 @@ import { Field, FormError } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
 import { Select } from '@/shared/ui/select'
 import { toast } from '@/shared/ui/misc'
-import { DEFAULT_TIMEZONE, saveToUnitDirectory, workspaceApi, workspaceKeys } from '@/entities/workspace'
+import { DEFAULT_TIMEZONE, workspaceApi, workspaceKeys } from '@/entities/workspace'
 import { createUnitSchema, UNIT_NAME_MAX, type CreateUnitValues } from '../schemas'
 import { timezoneOptions } from '../timezones'
 
 /**
  * Cria uma unidade (REAL — `POST /restaurants/{id}/units`, só o dono) com o fuso dela
- * (chave IANA; o backend recusa chave desconhecida com 422). Sem `GET /me` (workspace
- * `local`), a unidade criada entra no diretório deste navegador — a resposta da criação é
- * a única vez em que a API devolve o id.
+ * (chave IANA; o backend recusa chave desconhecida com 422). A lista volta do `GET /me`,
+ * que a invalidação refaz.
  */
-export function CreateUnitDialog({ restaurantId, source }: { restaurantId: string; source: 'api' | 'local' }) {
+export function CreateUnitDialog({ restaurantId }: { restaurantId: string }) {
   const uid = useId()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -43,7 +42,6 @@ export function CreateUnitDialog({ restaurantId, source }: { restaurantId: strin
     setServerError(null)
     try {
       const unit = await mutation.mutateAsync(values)
-      if (source === 'local') saveToUnitDirectory(restaurantId, unit)
       await queryClient.invalidateQueries({ queryKey: workspaceKeys.all })
       toast.success(`Unidade ${unit.name} criada.`)
       onOpenChange(false)

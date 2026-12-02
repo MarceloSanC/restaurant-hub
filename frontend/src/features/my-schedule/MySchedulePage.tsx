@@ -13,7 +13,7 @@ import { PageSkeleton } from '@/shared/ui/skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
 import { DEFAULT_SETTINGS, scheduleApi, scheduleKeys, useMySchedule, type UnitShift } from '@/entities/schedule'
 import { useSession } from '@/entities/session'
-import { useCurrentUnit } from '@/entities/workspace'
+import { useWorkspace } from '@/entities/workspace'
 import { shiftMoments, shiftsByDay, shiftTime, totalMinutes, WEEK_DAYS, weekOf, type ShiftMoment } from './model'
 
 /** Papel sem `view_own_schedule` (admin da plataforma): nenhuma unidade a consultar. */
@@ -30,10 +30,11 @@ const MOMENT_BADGE: Partial<Record<ShiftMoment, { label: string; variant: 'accen
  */
 export function MySchedulePage() {
   const { can, role } = useSession()
-  // As unidades que o cliente conhece (sem `GET /me`, o diretório local) e a em foco: a rota
-  // é por unidade (D-OWN do backend) e a composição é daqui.
-  const { units, unitId } = useCurrentUnit()
-  const unitIds = [...new Set([...units.map((u) => u.id), ...(unitId ? [unitId] : [])])]
+  // Só as unidades de `GET /me` (as que o servidor diz que o ator enxerga): a rota é por
+  // unidade (D-OWN do backend) e a composição é daqui. Nenhuma outra é consultada.
+  const workspace = useWorkspace()
+  const units = workspace.data?.units ?? []
+  const unitIds = units.map((u) => u.id)
   const [searchParams, setSearchParams] = useSearchParams()
   const [now] = useState(() => toNaive(new Date()))
 
@@ -52,7 +53,7 @@ export function MySchedulePage() {
   const lastDay = addDays(firstDay, WEEK_DAYS - 1)
   const waitingSettings = can('view_schedule') && settings.isPending
 
-  const mine = useMySchedule(unitIds, firstDay, lastDay, !waitingSettings)
+  const mine = useMySchedule(unitIds, firstDay, lastDay, !waitingSettings && workspace.isSuccess)
 
   const go = (week: string) => setSearchParams(week === currentWeek ? {} : { semana: week }, { replace: true })
   const unitNames = new Map(units.map((u) => [u.id, u.name]))
@@ -90,8 +91,10 @@ export function MySchedulePage() {
 
       {!can('view_own_schedule') ? (
         <ErrorState error={FORBIDDEN} />
-      ) : mine.isPending ? (
+      ) : workspace.isPending || mine.isPending ? (
         <PageSkeleton rows={4} />
+      ) : workspace.isError ? (
+        <ErrorState error={workspace.error} onRetry={() => void workspace.refetch()} />
       ) : mine.error ? (
         <ErrorState error={mine.error} onRetry={mine.refetch} />
       ) : shifts.length === 0 ? (

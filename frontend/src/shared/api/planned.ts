@@ -28,10 +28,8 @@ import type {
  * backend (pedido registrado em docs/backend-requests.md).
  */
 export const PLANNED = {
-  me: { stage: null, title: 'O perfil do usuário com as unidades que ele enxerga' },
   restaurantList: { stage: null, title: 'A listagem de restaurantes da plataforma' },
   ownerEmailFix: { stage: null, title: 'A correção do e-mail de um dono com convite pendente (issue #172)' },
-  unitList: { stage: null, title: 'A listagem das unidades do restaurante' },
   unitEdit: { stage: null, title: 'A edição da unidade (nome e fuso horário)' },
   userList: { stage: null, title: 'A listagem e a edição de usuários e acessos' },
   scheduleChanges: { stage: null, title: 'A trilha de alterações da escala (quem mudou, quando)' },
@@ -52,14 +50,6 @@ export type PlannedKey = keyof typeof PLANNED
 export interface RestaurantRef {
   id: string
   name: string
-}
-
-/** `GET /me` — LACUNA. O JWT não traz unidades; sem isto a SPA não sabe o que mostrar. */
-export interface MeResponse {
-  user: UserResponse
-  restaurant: RestaurantRef | null
-  /** Unidades que o ator enxerga (dono: todas; gerente/RH/funcionário: as de membro). */
-  units: UnitResponse[]
 }
 
 export interface UpdateUnitRequest {

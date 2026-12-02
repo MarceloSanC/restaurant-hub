@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { env } from '@/shared/config/env'
 import { setModuleEnabled } from '@/entities/modules'
+import { workspaceApi } from '@/entities/workspace'
 import { IDS, renderPage, type TestAccount } from '@/test/render'
 import { ModulePage } from './ModulePage'
 
@@ -24,7 +25,19 @@ const linkTargets = (card: HTMLElement) =>
     .getAllByRole('link')
     .map((link) => link.getAttribute('href'))
 
+/** `GET /me` sem unidade: restaurante sem unidade ou login sem vínculo. */
+function meWithoutUnits(role: 'owner' | 'hr') {
+  vi.spyOn(workspaceApi, 'me').mockResolvedValue({
+    user_id: role === 'owner' ? IDS.users.owner : IDS.users.hr,
+    email: `${role}@bellavista.dev`,
+    role,
+    restaurant: { id: IDS.restaurant, name: 'Cantina Bella Vista' },
+    units: [],
+  })
+}
+
 afterEach(() => {
+  vi.restoreAllMocks()
   mutableEnv.apiMode = 'mock'
   setModuleEnabled(IDS.restaurant, 'timeclock', true)
 })
@@ -142,8 +155,8 @@ describe('ModulePage', () => {
     expect(screen.queryByText('Neste restaurante')).not.toBeInTheDocument()
   })
 
-  it('sem unidade em foco (modo live, diretório vazio): avisa e mantém os atalhos que não dependem de unidade', async () => {
-    mutableEnv.apiMode = 'live'
+  it('sem unidade em foco (GET /me sem unidades): avisa e mantém os atalhos que não dependem de unidade', async () => {
+    meWithoutUnits('owner')
     await renderModule('scheduling', 'owner')
     const card = await screens()
     expect(await within(card).findByText('Nenhuma unidade em foco')).toBeInTheDocument()
@@ -152,7 +165,7 @@ describe('ModulePage', () => {
   })
 
   it('sem unidade em foco para quem não é dono: pedir o vínculo', async () => {
-    mutableEnv.apiMode = 'live'
+    meWithoutUnits('hr')
     await renderModule('timeclock', 'hr')
     const card = await screens()
     expect(await within(card).findByText(/Peça ao dono do restaurante para vincular você/)).toBeInTheDocument()

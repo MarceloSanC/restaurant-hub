@@ -9,7 +9,6 @@ vi.mock('@/shared/config/env', () => ({ env: envState }))
 
 import { setModuleEnabled } from '@/entities/modules'
 import { RequireAuth } from '@/entities/session'
-import { saveToUnitDirectory } from '@/entities/workspace'
 import { readStoredSession, spyOnTransport } from '@/test/helpers'
 import { IDS, installMock, loginAs, Providers, type TestAccount } from '@/test/render'
 import { AppShell } from './AppShell'
@@ -261,16 +260,16 @@ describe('AppShell — modo de dados', () => {
     expect(within(screen.getByRole('banner')).getByText('Demonstração')).toBeInTheDocument()
   })
 
-  it('modo live: sem selo; restaurante e unidades vêm do diretório local', async () => {
+  it('modo live: sem selo; restaurante, e-mail e unidades vêm do GET /me', async () => {
     envState.apiMode = 'live'
-    saveToUnitDirectory(IDS.restaurant, { id: IDS.centro, restaurant_id: IDS.restaurant, name: 'Centro', timezone: 'America/Sao_Paulo' })
-    await renderShell('/', 'owner')
-    expect(await screen.findByText('Unidades do diretório local')).toBeInTheDocument()
-    expect(screen.getByText('Meu restaurante')).toBeInTheDocument()
+    const { user } = await renderShell('/', 'manager')
+    expect(await screen.findByText('Cantina Bella Vista')).toBeInTheDocument()
     expect(screen.queryByText('Demonstração')).toBeNull()
     expect(await within(sidebar()).findByRole('link', { name: 'Equipe' })).toHaveAttribute('href', `/u/${IDS.centro}/equipe`)
-    // Sem GET /me não há e-mail: o menu mostra o papel.
-    expect(screen.getByRole('button', { name: 'Menu da conta' })).toHaveTextContent('Dono')
+    expect(screen.getByRole('button', { name: 'Menu da conta' })).toHaveTextContent('gerente@bellavista.dev')
+    // O gerente atua só no Centro: o Shopping Norte não entra no seletor.
+    await user.click(await screen.findByRole('button', { name: 'Trocar de unidade' }))
+    expect((await screen.findAllByRole('menuitem')).map((i) => i.textContent)).toEqual(['Centroatual'])
   })
 })
 

@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import type { AccountStatus, UserSummary } from '@/shared/api/planned'
-import type { Role, UnitResponse } from '@/shared/api/schema'
+import type { Role, MyUnitResponse } from '@/shared/api/schema'
 import { Badge, type BadgeVariant } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog'
@@ -24,7 +24,7 @@ export function UsersTable({
 }: {
   users: UserSummary[]
   actor: { id: string; role: Role }
-  units: UnitResponse[]
+  units: MyUnitResponse[]
 }) {
   const queryClient = useQueryClient()
 

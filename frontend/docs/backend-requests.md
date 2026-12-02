@@ -12,13 +12,12 @@ updated_at: 2026-12-02
 Levantados na Stage 1.1 do frontend contra `restaurant-hub @ df6147c` (catálogo em
 `docs/stages/1.1-spa-v1/survey-backend.md` §A.9 e §D.15) e revistos na Stage 3.1 contra `211d02be`
 (validação em modo live, `stages/3.1-backend-live-contract/technical.md` §3). Cada item diz o que a SPA faz
-hoje no lugar. **Nenhum virou issue no repositório do backend ainda** — abrir é decisão do sponsor (o #1 e o
-#17 já têm dono lá: a issue #258 do backend).
+hoje no lugar. **Fora os indicados aqui, nenhum virou issue no repositório do backend** — abrir é decisão do
+sponsor. O #1 e o #2 foram atendidos pela issue #258 do backend (`GET /me`) e consumidos na Stage 2.1 do frontend; o #17
+tem dono lá na issue #272 (rota composta de "minha escala").
 
 | # | Pedido | Por que | O que a SPA faz hoje | Sai quando |
 |---|---|---|---|---|
-| 1 | **`GET /me`** → usuário, restaurante e **unidades visíveis** (com nome) | O JWT traz papel e tenant, mas não unidades; toda rota de equipe/escala é por `unit_id`. Sem isto o usuário não chega às telas da unidade. **Ficou mais urgente com a 4.5:** "minha escala" é por unidade (D-OWN) e o funcionário só a vê se o navegador conhece a unidade dele (backend #258) | modo live: diretório local de unidades (ADR 0.0.0007), por restaurante — escopados veem unidades em que não atuam (403 ao usar) e outro dispositivo recomeça vazio | a rota existir → remover `unit-directory.ts` |
-| 2 | **Listar unidades do restaurante** (pode ser o mesmo `GET /me` para o dono) | Dono cria unidade e não consegue listá-las | idem #1 | idem |
 | 3 | **Listar usuários** + status da conta (pendente/ativa) | Quem convidou não vê quem já aceitou; não dá para saber quem tem acesso | lista só no modo mock; no live a tela mostra só os formulários de criar/convidar | `GET /users` |
 | 4 | **Editar acesso** (papel e unidades) e **desativar conta** | Vínculo usuário↔unidade só é definido na criação; não há como corrigir nem cortar acesso de um gerente que saiu | idem #3 | rotas de edição/desativação (o roadmap do backend lista "desativar conta" e "mudar o papel" como `non_goals` — nenhuma Stage as entrega) |
 | 5 | **Listar restaurantes** (admin da plataforma) | Admin provisiona e não vê o que existe; "convidar dono extra" exige o id | lista da sessão atual + campo para informar o id | `GET /restaurants` |
@@ -38,13 +37,16 @@ hoje no lugar. **Nenhum virou issue no repositório do backend ainda** — abrir
 |---|---|---|---|
 | 15 | **Calendário fotografado na resposta da escala** (`week_start`, `day_cutoff` em `ScheduleResponse`) | A escala mantém o calendário em que nasceu; o formulário de turno precisa do corte DAQUELA escala para prever o dia operacional | usa o calendário do restaurante — hoje o default (segunda, 05:00), porque a leitura da configuração é da 4.8; o servidor continua decidindo o dia |
 | 16 | **Leitura da trilha de alterações** da escala (autor, instante, versão) | A trilha é gravada (ADR 4.3.0004 do backend), mas não há use case de leitura (a 4.5 a declarou fora do escopo) | rota só do mock (`GET …/schedules/{id}/changes`, `PLANNED.scheduleChanges`); no modo live o bloco "última alteração" não aparece |
-| 17 | **"Minha escala" dizer se o login está vinculado** a algum cadastro | Resposta vazia não distingue "sem turnos no período" de "login sem cadastro"; com a rota por unidade, também não diz em quais unidades o login tem cadastro | infere pelo papel; compõe as unidades conhecidas e ignora as que respondem 403 (backend #258) |
+| 17 | **"Minha escala" dizer se o login está vinculado** a algum cadastro | Resposta vazia não distingue "sem turnos no período" de "login sem cadastro"; com a rota por unidade, também não diz em quais unidades o login tem cadastro (o `GET /me` diz onde o login **enxerga**, não onde tem cadastro — ADR 0.0.0026 do backend) | infere pelo papel; compõe uma chamada por unidade do `GET /me` (backend #272 cobre a rota composta) |
 | 18 | **Ler a configuração de escala** (calendário) com `view_schedule` ou `view_own_schedule` | Sem ela a SPA não sabe o início de semana nem o corte do restaurante e calcula "hoje" e a semana pelo default | `GET /scheduling-settings` previsto (4.8); recua ao default do backend |
 
-## Atendidos (fechados na Stage 3.1 do frontend, backend `211d02be`)
+## Atendidos
+
+Fechados na Stage 3.1 do frontend (backend `211d02be`) e na Stage 2.1 (backend `294d3463`).
 
 | Stage do backend | Recurso | Rota real | Diferença para o previsto |
 |---|---|---|---|
+| issue #258 (pedidos #1 e #2) | conta e unidades da sessão | `GET /me` → `{user_id, email, role, restaurant \| null, units: [{id, name, timezone}]}` | conta achatada (sem `user`, `tenant_id`, `unit_ids`); unidade sem `restaurant_id`; dono recebe todas do restaurante, escopados os vínculos, admin nenhuma; ordem nome+id; 403 se o tenant do token diverge. Consumido na Stage 2.1: o diretório local de unidades saiu |
 | 3.10 | vínculo de login | `POST`/`PUT`/`DELETE /units/{u}/employees/{e}/login-link` | caminho `login-link`; `POST` vincula, `PUT` troca; conta elegível só se alcança a unidade (o mesmo 404 para todo o resto) |
 | 3.11 | função por unidade | `GET /job-functions` (já com `all_units`/`unit_ids`), `GET /units/{u}/job-functions`, `PUT /job-functions/{id}/units`, `unit_ids` na criação | sem `?include=units`; criar sem `unit_ids` exige `manage_tenant`; renomear/apagar exigem alcance (ADR 0.0.0023) |
 | 4.4 | fuso da unidade | `timezone` em `CreateUnitRequest`/`UnitResponse` | só na criação; sem edição (#12) |
