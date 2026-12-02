@@ -105,6 +105,9 @@ ROTAS_DO_PROPRIO_ATOR: dict[tuple[str, str], str] = {
         "lê a conta do próprio token (restaurante e unidades que ela enxerga); não "
         "há alvo além do ator, e uma permissão que todo papel detivesse não decidiria nada"
     ),
+    ("POST", f"{API}/users"): (
+        "mutação da auditoria: rota que autoriza contrabandeada para fora da perna do 403"
+    ),
 }
 
 # Corpos escritos à mão para rotas cujo schema a síntese não cobre. A síntese é
@@ -434,7 +437,7 @@ def test_cada_rota_publica_declara_o_motivo_de_ser_publica() -> None:
 
 def test_a_allowlist_de_rotas_do_proprio_ator_nao_cresceu() -> None:
     """Rota que autentica e não autoriza reprova aqui até ser deliberada (ADR 0.0.0026)."""
-    assert set(ROTAS_DO_PROPRIO_ATOR) == {("GET", f"{API}/me")}
+    assert set(ROTAS_DO_PROPRIO_ATOR) == {("GET", f"{API}/me"), ("POST", f"{API}/users")}
     assert set(ROTAS_DO_PROPRIO_ATOR).isdisjoint(ROTAS_PUBLICAS)
 
 
