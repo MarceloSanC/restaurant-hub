@@ -25,10 +25,11 @@ VITE_USE_MOCK=false
 VITE_API_BASE_URL=http://localhost:8000
 ```
 
-No backend real funcionam as telas de acesso, restaurante, unidades, usuários, funções e funcionários.
-As telas de recursos que o backend ainda não expõe (escala, ponto, hub…) mostram "Recurso em
-desenvolvimento" com a Stage do backend que as entrega. O backend não tem listagem de unidades ainda:
-cadastre a unidade em Configurações → Unidades (ver `docs/adr/0_0_0007-local-bridges-for-api-gaps.md`).
+No backend real funcionam as telas de acesso, restaurante, unidades, usuários, funções, funcionários e
+escala (montar, publicar, calendário, minha escala). As unidades de cada login vêm de `GET /me`: o dono
+vê todas as do restaurante; gerente, RH e funcionário, só as em que atuam. As telas de recursos que o
+backend ainda não expõe (configuração da escala, ponto, hub…) mostram "Recurso em desenvolvimento" com
+a Stage do backend que as entrega.
 
 ## Verificar
 
@@ -36,15 +37,39 @@ cadastre a unidade em Configurações → Unidades (ver `docs/adr/0_0_0007-local
 npm run check      # typecheck + lint (fronteiras de camada) + testes com cobertura + build
 ```
 
+### Validação live (contra o backend real)
+
+Roteiros de validação de Stage em `scripts/live-smoke/` — fora do CI (exigem backend, Postgres e
+navegador). Usam o Chrome instalado pelo DevTools Protocol, sem dependência nova.
+
+1. Backend (`../restaurant-hub`): Postgres do `docker compose` no ar, `make migrate` e
+   `uv run python -m uvicorn restaurant_hub.main:app --host 127.0.0.1 --port 8000`.
+2. Contas: um restaurante com ao menos duas unidades, dono, gerente e RH vinculados a uma só delas e
+   uma funcionária com login vinculado ao próprio cadastro (criáveis pela própria SPA; todas com a
+   mesma senha).
+3. SPA: `VITE_USE_MOCK=false npm run dev`.
+4. Rodar (PowerShell: `$env:LIVE_PASSWORD = '…'` etc.):
+
+```bash
+LIVE_PASSWORD=… LIVE_OWNER=dono@… LIVE_MANAGER=gerente@… LIVE_HR=rh@… LIVE_EMPLOYEE=func@… LIVE_LOG=docs/stages/<stage>/live-smoke-me-units.log node scripts/live-smoke/me-units.mjs
+```
+
+| Roteiro | O que confere |
+|---|---|
+| `me-units.mjs` | por papel: `GET /me`, login pela tela, seletor de unidade = unidades do `GET /me`, "Renomear" de função só ao alcance, "minha escala" só nas unidades do `GET /me`, nenhum 403 e console sem erro |
+
+Variáveis opcionais: `SPA_URL`, `API_URL`, `CHROME_PATH`. Cada verificação sai como `OK`/`FALHOU`; com
+`LIVE_LOG` a saída vai também para o arquivo, que o technical da Stage cita.
+
 ## O que tem
 
 | Área | Telas | Estado |
 |---|---|---|
 | Acesso | login, esqueci a senha, definir senha pelo link | API real |
 | Plataforma | provisionar restaurante + dono, convidar dono | API real (listagem em prévia) |
-| Restaurante | unidades, usuários e acessos | API real (listagens e edição em prévia) |
+| Restaurante | unidades, usuários e acessos | API real (listagem de usuários e edição em prévia) |
 | Equipe | funções de trabalho, funcionários (jornada, preferência, indisponibilidades, login, ciclo de vida) | API real |
-| Escala | criar semana, editor com validações ao vivo, publicar, calendário, impressão, minha escala, auto-preenchimento | prévia |
+| Escala | criar semana, editor com validações ao vivo, publicar, calendário, impressão, minha escala, auto-preenchimento | API real (configuração, e-mail e auto-preenchimento em prévia) |
 | Ponto | sincronizar Control iD, previsto × realizado, tolerâncias | prévia |
 | Hub | painéis por unidade e Unidade Geral | prévia |
 | Configurações | validações da escala, módulos, aparência, conta, sistema | — |
@@ -60,7 +85,7 @@ npm run check      # typecheck + lint (fronteiras de camada) + testes com cobert
 - [`docs/roadmap.md`](docs/roadmap.md) — estado por Step de produto
 - [`docs/backend-requests.md`](docs/backend-requests.md) — lacunas da API e contratos assumidos
 - [`docs/adr/`](docs/adr) — decisões de arquitetura
-- [`docs/stages/1.1-spa-v1/`](docs/stages/1.1-spa-v1) — levantamento, concept e technical da Stage
+- [`docs/stages/`](docs/stages) — levantamento, concept e technical de cada Stage
 
 ## Branches
 
