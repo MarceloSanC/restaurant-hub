@@ -39,6 +39,13 @@ describe('minha escala no modo live (rota real, por unidade)', () => {
     expect(outcomes.filter((o) => o.status === 'rejected')).toEqual([])
   })
 
+  it('a unidade do path não entra na composição se não estiver em GET /me (sem 403)', async () => {
+    const spy = vi.spyOn(scheduleApi, 'mySchedule')
+    await renderPage(<MySchedulePage />, { route: `/u/${IDS.shopping}/minha-escala`, path: '/u/:unitId/minha-escala', as: 'employee' })
+    await waitFor(() => expect(spy).toHaveBeenCalled())
+    expect(spy.mock.calls.map(([unitId]) => unitId)).not.toContain(IDS.shopping)
+  })
+
   it('unidade que passa a responder 403 (vínculo retirado depois do GET /me) é ignorada, não vira erro da tela', async () => {
     vi.spyOn(scheduleApi, 'mySchedule').mockRejectedValue(new ApiError({ status: 403, type: 'forbidden' }))
     await renderPage(<MySchedulePage />, { route: '/minha-escala', path: '/minha-escala', as: 'employee' })
