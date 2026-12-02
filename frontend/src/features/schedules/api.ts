@@ -38,12 +38,16 @@ export function useScheduleChanges(unitId: string | undefined, scheduleId: strin
   })
 }
 
-/** Tudo o que depende da escala de uma unidade (detalhe, passadas, calendário) + "minha escala". */
+/**
+ * Tudo o que depende da escala de uma unidade (detalhe, passadas, calendário) + "minha escala".
+ * Fica de fora a avaliação do editor: ela é função do próprio lote e da versão na chave, e
+ * refazê-la depois de publicar mandaria o lote velho com a versão velha (409 no backend real).
+ */
 export function useInvalidateSchedules() {
   const queryClient = useQueryClient()
   return async (unitId: string) => {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: scheduleKeys.unit(unitId) }),
+      queryClient.invalidateQueries({ queryKey: scheduleKeys.unit(unitId), predicate: (query) => !query.queryKey.includes('evaluation') }),
       queryClient.invalidateQueries({ queryKey: ['schedule', 'mine'] }),
     ])
   }

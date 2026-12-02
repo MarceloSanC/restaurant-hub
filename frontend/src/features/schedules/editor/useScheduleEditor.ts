@@ -95,7 +95,10 @@ export function useScheduleEditor(
   const evaluation = useQuery({
     queryKey: evaluationKey(unitId, scheduleId, version, debounced),
     queryFn: () => scheduleApi.evaluate(unitId, scheduleId, { expected_version: version, operations: debounced }),
-    enabled: debounced.length > 0,
+    // Lote vazio (publicado, descartado ou desfeito) não avalia — nem o lote atrasado do
+    // debounce: depois de publicar, ele iria ao servidor com a versão velha e voltaria 409
+    // (achado do passeio contra o backend real).
+    enabled: debounced.length > 0 && state.batch.length > 0,
     retry: false,
   })
 
