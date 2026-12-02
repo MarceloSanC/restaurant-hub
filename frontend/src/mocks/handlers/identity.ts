@@ -1,6 +1,6 @@
 import type { MeResponse, RestaurantSummary, UserSummary } from '@/shared/api/planned'
 import type { Role, UnitResponse } from '@/shared/api/schema'
-import { actorOf, authorize, can, issueTokens, tenantOf, toUserResponse, visibleUnitIds, permissionsOfRole } from '../auth'
+import { actorOf, authorize, can, issueTokens, tenantOf, toUserResponse, visibleUnitIds, requiredToGrant } from '../auth'
 import { getDb, resetDb, type MockUser } from '../db'
 import {
   accepted,
@@ -80,9 +80,9 @@ function unitDetails(unitId: string): UnitResponse {
 function authorizeGrant(actor: MockUser, role: Role, unitIds: string[]): void {
   if (!can(actor, 'manage_users')) throw forbidden()
   if (role === 'platform_admin') throw forbidden()
-  // O ator precisa deter todas as permissões do papel criado (com `manage_schedule` só no
-  // gerente, o RH não cria gerente — D-CREATE da Stage 4.5 do backend).
-  if (!permissionsOfRole(role).every((perm) => can(actor, perm))) throw forbidden()
+  // O ator precisa deter as permissões do papel criado, menos as concedidas sem deter
+  // (`manage_schedule`): o RH cria gerente sem editar escala (issue #269 do backend).
+  if (!requiredToGrant(role).every((perm) => can(actor, perm))) throw forbidden()
   if (actor.role !== 'owner' && unitIds.length === 0) throw forbidden()
   unitIds.forEach((id) => authorize(actor, 'manage_users', id))
 }

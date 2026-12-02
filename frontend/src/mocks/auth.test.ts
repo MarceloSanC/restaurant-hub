@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ROLES, type Role } from '@/shared/api/schema'
 import { makeJwt } from '@/test/helpers'
-import { ACCESS_TTL_MS, actorOf, authorize, can, issueTokens, REFRESH_TTL_MS, tenantOf, toUserResponse, visibleUnitIds } from './auth'
+import { ACCESS_TTL_MS, actorOf, authorize, can, issueTokens, REFRESH_TTL_MS, requiredToGrant, tenantOf, toUserResponse, visibleUnitIds } from './auth'
 import { configureDb, getDb, type MockUser } from './db'
 import { HttpError, type MockRequest } from './http'
 import { IDS, seedPilot } from './seed/pilot'
@@ -175,6 +175,19 @@ describe('can — mapa papel → permissão (catálogo B.1 + ADR 4.1.0004)', () 
   it.each(ROLES)('%s', (role) => {
     const actor: MockUser = { ...user('owner'), role }
     for (const perm of PERMS) expect(can(actor, perm), `${role} × ${perm}`).toBe(MATRIX[role].includes(perm))
+  })
+})
+
+describe('requiredToGrant — "não se concede o que não se detém" com a isenção do backend (issue #269)', () => {
+  it('criar um papel exige as permissões dele menos manage_schedule, e só ela', () => {
+    expect(requiredToGrant('manager')).toEqual(['manage_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule'])
+    expect(requiredToGrant('owner')).toContain('manage_tenant')
+    expect(requiredToGrant('employee')).toEqual(['view_own_schedule'])
+    for (const role of ROLES) expect(requiredToGrant(role)).not.toContain('manage_schedule')
+  })
+
+  it('a isenção não dá a permissão: o RH segue sem manage_schedule', () => {
+    expect(can(user('hr'), 'manage_schedule')).toBe(false)
   })
 })
 
