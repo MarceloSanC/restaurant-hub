@@ -11,7 +11,10 @@ from restaurant_hub.features.identity.application.ports.out.unit_repository impo
     UnitRepository,
 )
 from restaurant_hub.features.identity.domain.entities.unit import Unit
-from restaurant_hub.features.identity.domain.value_objects.identifiers import UnitId
+from restaurant_hub.features.identity.domain.value_objects.identifiers import (
+    RestaurantId,
+    UnitId,
+)
 
 
 class InMemoryUnitRepository:
@@ -30,6 +33,11 @@ class InMemoryUnitRepository:
     def find_by_id(self, unit_id: UnitId) -> Unit | None:
         self.find_calls += 1
         return self.units.get(unit_id)
+
+    def list_by_restaurant(self, restaurant_id: RestaurantId) -> tuple[Unit, ...]:
+        # Ordem inversa à de inserção, de propósito: o port não promete ordem, e o
+        # fake não pode deixar um consumidor depender de uma por acidente.
+        return tuple(u for u in reversed(self.units.values()) if u.restaurant_id == restaurant_id)
 
 
 _conforms: UnitRepository = InMemoryUnitRepository()

@@ -12,7 +12,10 @@ existência dele vaza. A borda HTTP continua autorizando o mesmo requisito antes
 """
 
 from restaurant_hub.features.identity.application.dtos.commands import CreateUnitCommand
-from restaurant_hub.features.identity.application.dtos.results import UnitResult
+from restaurant_hub.features.identity.application.dtos.results import (
+    UnitResult,
+    to_unit_result,
+)
 from restaurant_hub.features.identity.application.errors import RestaurantNotFoundError
 from restaurant_hub.features.identity.application.ports.out.action_authorizer import (
     ActionAuthorizer,
@@ -76,9 +79,4 @@ class CreateUnitUseCase:
             timezone=command.timezone,
         )
         self._units.add(unit)
-        return UnitResult(
-            id=unit.id,
-            restaurant_id=unit.restaurant_id,
-            name=unit.name,
-            timezone=unit.timezone,
-        )
+        return to_unit_result(unit)

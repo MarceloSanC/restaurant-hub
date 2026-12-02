@@ -7,7 +7,10 @@ A unidade referencia o restaurante por id (`restaurant_id`, que é o seu
 from typing import Protocol
 
 from restaurant_hub.features.identity.domain.entities.unit import Unit
-from restaurant_hub.features.identity.domain.value_objects.identifiers import UnitId
+from restaurant_hub.features.identity.domain.value_objects.identifiers import (
+    RestaurantId,
+    UnitId,
+)
 
 
 class UnitRepository(Protocol):
@@ -23,4 +26,15 @@ class UnitRepository(Protocol):
 
     def find_by_id(self, unit_id: UnitId) -> Unit | None:
         """Devolve a unidade, ou `None` se não existir."""
+        ...
+
+    def list_by_restaurant(self, restaurant_id: RestaurantId) -> tuple[Unit, ...]:
+        """Todas as unidades do restaurante, e nenhuma de outro (issue #258, ADR 0.0.0026).
+
+        **Sem ordem prometida:** quem precisa de ordem a impõe (a leitura da própria
+        conta ordena por nome e id). Restaurante desconhecido devolve `()`, não erro — para
+        quem pergunta, "nenhuma unidade" é a resposta. A leitura **não filtra por
+        visibilidade**: decidir o que um usuário enxerga é do `User` (ADR 0.0.0020
+        §Decision 3), e o use case aplica `User.can_view_unit` sobre o que vem daqui.
+        """
         ...

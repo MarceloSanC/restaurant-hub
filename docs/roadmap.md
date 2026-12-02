@@ -280,12 +280,13 @@ Stages, e seu número fica no `issue_id` do `technical.md`.
 | [#244](https://github.com/MarceloSanC/restaurant-hub/issues/244) | A imagem instala dependências sem o `uv.lock` | shared | docker + .github | done | — |
 | [#246](https://github.com/MarceloSanC/restaurant-hub/issues/246) | Repetir no import-linter o alcance dos use cases facade-only de identity | identity | tooling | done | #233 |
 | [#248](https://github.com/MarceloSanC/restaurant-hub/issues/248) | Decidir se gerente de restaurante de uma unidade volta a renomear e apagar funções de todas as unidades | staff | application | open | #207 |
-| [#258](https://github.com/MarceloSanC/restaurant-hub/issues/258) | "Minha escala" composta entre unidades e as unidades do próprio login | scheduling | adapters/inbound/http + identity ou staff | open | `4.5-scheduling-http` |
+| [#258](https://github.com/MarceloSanC/restaurant-hub/issues/258) | "Minha escala" composta entre unidades e as unidades do próprio login | scheduling | adapters/inbound/http + identity ou staff | done | `4.5-scheduling-http` |
 | [#259](https://github.com/MarceloSanC/restaurant-hub/issues/259) | Decidir a desativação de conta no gatilho do ADR 3.5.0003 §5 | identity | domain + application + adapters | open | `4.5-scheduling-http` |
 | [#260](https://github.com/MarceloSanC/restaurant-hub/issues/260) | Classificar na regra 10 todo port de saída que não é repositório | shared | tooling | done | #243 |
 | [#262](https://github.com/MarceloSanC/restaurant-hub/issues/262) | Pôr a fachada de identity no escopo da mutação de acesso | identity | tooling + tests | open | #217 |
 | [#265](https://github.com/MarceloSanC/restaurant-hub/issues/265) | O `lock-check` do CI passa com o lock defasado porque o `uv sync` o reescreve antes | shared | .github + tests | open | #244 |
 | [#269](https://github.com/MarceloSanC/restaurant-hub/issues/269) | Devolver ao RH a criação de gerente | identity | application + docs | done | `4.5-scheduling-http` |
+| [#272](https://github.com/MarceloSanC/restaurant-hub/issues/272) | Decidir a rota composta de "minha escala" entre unidades | scheduling | adapters/inbound/http + identity ou staff | open | #258 |
 
 **Legenda de status (issue):** `open`, `blocked`, `placeholder`, `done`. Vocabulário ditado pelo
 consumidor desta tabela, [`PROMPT-issue-single-session.md`](./PROMPT-issue-single-session.md):
@@ -2142,7 +2143,9 @@ skills_hint: [task-ordering-hex, fastapi-thin-adapter]
 > escala no dia a dia: a issue #258 ("minha escala" entre unidades e as unidades do próprio login
 > — sem ela o funcionário não descobre pela API a unidade que S7 pede; concept 4.5 §7 D-OWN) para
 > o piloto **com funcionários**, e a issue #194 (guarda de remoção definitiva e reparo do registro
-> ausente; concept 4.5 §10) para a **edição** ir a produção.
+> ausente; concept 4.5 §10) para a **edição** ir a produção. *A #258 fechou em 2026-12-02: `GET /me`
+> devolve ao login as unidades que ele enxerga, e "minha escala" é lida por unidade (ADR 0.0.0026);
+> a rota composta no servidor ficou com a #272, que não é pré-requisito do piloto.*
 
 #### Stage 6.1 — `6.1-hosting-study`
 

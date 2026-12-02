@@ -5,7 +5,7 @@ when-use: Reference before adding a scheduling route, before promoting an access
 keywords: [adr, scheduling, http, access-guard, edge, my-schedule, unit, orphan-demand, wall-clock, batch]
 status: accepted
 created_at: 2026-11-23
-updated_at: 2026-11-23
+updated_at: 2026-12-02
 adr_id: 4.5.0003
 decision: 'Scheduling routes live under /units/{unit_id}; the scheduling AccessGuard port gains authenticate and an optional tenant_id (the actor tenant when omitted, unit still required), implemented by a LocalAccessGuard in scheduling/adapters/out/identity over IdentityAccessFacade, and the guard is not promoted to shared/; "my schedule" answers per unit; DemandResult gains function_enabled_in_unit; band limits travel as ISO wall-clock without offset; batches are capped at 500 operations; the edge returns violation codes and measures, never text.'
 context_stage: 4.5-scheduling-http
@@ -107,3 +107,14 @@ before staff narrowed the function.
   [ADR 4.3.0004](./4_3_0004-client-ids-and-one-write-carrying-the-change-record.md),
   [ADR 4.3.0005](./4_3_0005-demand-accepts-only-functions-enabled-in-the-unit.md)
 - Concept: [`../stages/4.5-scheduling-http/concept.md`](../stages/4.5-scheduling-http/concept.md) §7
+
+## Nota — o limite de §Decision 3 fechado pela issue #258
+
+**2026-12-02 — issue #258 ([ADR 0.0.0026](./0_0_0026-a-login-reads-its-own-account-and-units-at-get-me.md)).**
+O limite declarado em §Decision 3 (*"no route returns a login its own units yet, so #258 is a
+prerequisite of a pilot with employees"*) deixou de valer: `GET /me` (identity) devolve ao login o
+restaurante e as unidades que ele enxerga, e o funcionário lê "minha escala" de cada uma com esta
+rota por unidade, que continua a primitiva. A Alternativa C (compor no servidor) continua recusada
+por ora — decisão P delegada da #258 — e passou à issue #272, com o pedido do cliente de saber em
+quais unidades o login tem registro. Nada desta rota mudou. Nota *append-only*; o corpo acima não
+foi editado.

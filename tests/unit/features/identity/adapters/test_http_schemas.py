@@ -35,7 +35,8 @@ _NOMES_PROIBIDOS_EM_RESPOSTA = (
 
 # Piso contra o teste virar vácuo se os schemas forem reorganizados ou o módulo
 # renomeado: sem ele, uma varredura que não encontrasse schema nenhum passaria.
-_TOTAL_DE_SCHEMAS_DE_RESPOSTA = 4
+# 7 desde a issue #258: `MeResponse` e as duas partes dela (ADR 0.0.0026).
+_TOTAL_DE_SCHEMAS_DE_RESPOSTA = 7
 
 
 def _schemas_do_modulo() -> list[type[BaseModel]]:

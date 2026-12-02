@@ -5,7 +5,7 @@ when-use: Reference before adding or changing an identity use case that creates,
 keywords: [adr, identity, authorization, application, fail-closed, defense-in-depth, second-driver, platform-admin, escalation, transversal, issue-115]
 status: accepted
 created_at: 2026-11-09
-updated_at: 2026-11-23
+updated_at: 2026-12-02
 adr_id: "0.0.0020"
 decision: 'Identity adopts the ADR 3.7.0001 shape for the four use cases that act on behalf of an authenticated actor (ProvisionRestaurant, CreateUnit, CreateUser, InviteUser): the actor travels in the command, and the use case declares its own access requirement and runs it through AuthorizeActionUseCase before any other statement, while the HTTP boundary keeps authorizing as defense in depth. The ten other identity use cases are out by kind (credential-as-authority, the decision itself, facade-only) and the inventory says why. Implementation is Stage 2.7-identity-application-authorization. With a third bounded context following it, the rule "every use case that acts for an actor authorizes its own target" is transversal (ADR 4.3.0002 §5 trigger): each bounded context keeps its own port shape.'
 context_stage: 0.0-global
@@ -316,3 +316,19 @@ anteriores: a fachada não autoriza, quem a chama responde pela autorização do
 cria conta nem atravessa tenants. O inventário passa a dezesseis use cases, cinco afetados e
 onze exclusões; a exclusão nomeada e o alcance (só a fachada e o composition root podem importá-lo)
 estão em `test_use_cases_authorize.py`. Nota *append-only*; o corpo acima não foi editado.
+
+## Nota — `GetMyAccountUseCase` entra no inventário como exclusão de outra espécie
+
+**2026-12-02 — issue #258 ([ADR 0.0.0026](./0_0_0026-a-login-reads-its-own-account-and-units-at-get-me.md)).**
+Um use case novo de identity, classificado contra §Inventory: `GetMyAccountUseCase`, a leitura da
+própria conta (restaurante e unidades que ela enxerga), dirigido pela rota `GET /me`. Ele **age por
+um ator autenticado** e mesmo assim fica **fora**, por exclusão nomeada de uma espécie que a tabela
+não tinha: o token verificado é a autoridade e o único alvo é o próprio ator, então o command
+(sujeito e tenant do token) não declara alvo a autorizar, e uma permissão que todo papel detivesse
+não decidiria nada. Não é facade-only — a fachada não o expõe —, mas o **alcance é vigiado** do mesmo
+jeito, porque o use case confia em quem monta o command: só o router de identity e o composition
+root podem nomeá-lo (`test_use_cases_authorize.py`, com controle plantado). Um segundo driver entra
+por decisão, com autorização própria. O use case continua fail-closed nos fatos do token: sujeito
+sumido é 401 e tenant do token diferente do gravado é 403. O inventário passa a dezoito use cases
+na pasta, cinco afetados e treze exclusões nomeadas. Nota *append-only*; o corpo acima não foi
+editado.

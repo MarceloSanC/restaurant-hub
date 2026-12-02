@@ -42,6 +42,7 @@ from restaurant_hub.features.identity.application.dtos.results import (
     AccountSummaryResult,
     AuthenticationResult,
     AuthorizedActor,
+    MyAccountResult,
     ProvisionedAccountResult,
     ProvisionedRestaurantResult,
     UnitResult,
@@ -70,6 +71,7 @@ _RESULT_CLASSES = (
     AccountSummaryResult,
     ProvisionedRestaurantResult,
     UnitTimezoneResult,
+    MyAccountResult,
 )
 
 # Prefixo dos módulos de entidade — o que um result nunca pode carregar.
@@ -98,7 +100,8 @@ _ENTITIES_MODULE = "restaurant_hub.features.identity.domain.entities"
 # 30 desde a issue #198, que acrescenta `GetUnitTimezoneCommand` e `UnitTimezoneResult`.
 # 32 desde a Stage 3.10, que acrescenta `FindAccountByEmailCommand` e
 # `AccountSummaryResult`.
-_TOTAL_DE_DTOS = 32
+# 34 desde a issue #258, que acrescenta `GetMyAccountCommand` e `MyAccountResult`.
+_TOTAL_DE_DTOS = 34
 
 
 def test_create_user_command_tem_unit_ids_vazio_por_padrao() -> None:
@@ -382,6 +385,8 @@ def test_identificadores_da_camada_distinguem_hash_de_senha_em_claro() -> None:
 # Stage 2.7 (concept CA02) — os commands dos use cases que agem em nome de um ator.
 # `AuthorizeActionCommand` também começa por `actor_id`, mas é o pedido de
 # autorização em si (a decisão), não um command que a declara: fica de fora por nome.
+# `GetMyAccountCommand` (issue #258) carrega o ator porque ele **é** o alvo, e o use
+# case não autoriza — exclusão nomeada do ADR 0.0.0020 (ADR 0.0.0026 §4): fora também.
 _COMMANDS_QUE_AGEM_POR_ATOR = frozenset(
     {
         "ProvisionRestaurantCommand",
@@ -407,7 +412,9 @@ def test_os_commands_com_ator_sao_exatamente_os_que_agem_por_ele() -> None:
         and "actor_id" in {campo.name for campo in dataclasses.fields(obj)}
     }
 
-    assert com_ator - {"AuthorizeActionCommand"} == _COMMANDS_QUE_AGEM_POR_ATOR
+    assert com_ator - {"AuthorizeActionCommand", "GetMyAccountCommand"} == (
+        _COMMANDS_QUE_AGEM_POR_ATOR
+    )
 
 
 @pytest.mark.parametrize("nome", sorted(_COMMANDS_QUE_AGEM_POR_ATOR))

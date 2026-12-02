@@ -159,6 +159,11 @@ def test_os_adapters_concretos_continuam_sendo_os_do_postgres() -> None:
     assert isinstance(use_case._sessions, PostgresSessionRepository)
     assert isinstance(deps.identity_create_unit._units, PostgresUnitRepository)
     assert isinstance(deps.identity_create_unit._restaurants, PostgresRestaurantRepository)
+    # Issue #258 — a leitura da própria conta, sobre os mesmos repositórios.
+    me = deps.identity_get_my_account
+    assert isinstance(me._users, PostgresUserRepository)
+    assert isinstance(me._restaurants, PostgresRestaurantRepository)
+    assert isinstance(me._units, PostgresUnitRepository)
 
 
 # Stage 2.6 — os use cases com unidade de trabalho e, para cada um, o conjunto

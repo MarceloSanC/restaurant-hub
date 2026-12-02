@@ -295,6 +295,14 @@ _LEITURAS: dict[str, _Leitura] = {
     "unidades.find_by_id": _Leitura(
         _ESCRITAS["unidades.add"], lambda r: r.unidades.find_by_id(UnitId("unit-a2")) is not None
     ),
+    # Issue #258 — a listagem do restaurante também enxerga a unidade gravada na unidade
+    # de trabalho (o adapter lê pela conexão ambiente, `for_read`).
+    "unidades.list_by_restaurant": _Leitura(
+        _ESCRITAS["unidades.add"],
+        lambda r: (
+            "unit-a2" in {u.id for u in r.unidades.list_by_restaurant(RestaurantId("rest-a"))}
+        ),
+    ),
     "usuarios.find_by_id": _Leitura(
         _vincular_user_2, lambda r: r.usuarios.find_by_id(UserId("user-2")) is not None
     ),
