@@ -648,4 +648,14 @@ Respostas ao questionário: (1) CA1–CA15 com teste nomeado, CA13 é fechamento
 Os seis itens do questionário: sim, com duas pendências baixas — S3 e L-SG3 provada só no fake.
 **Razão:** as duas pendências viram a Task 12 extra (`"0E+20"` aceito; L-SG3 contra o adapter: autorizar u1 não autoriza u2 nem outra permissão, um pedido por alvo). Com elas, todos os itens ficam "sim".
 
+### 2026-12-01 — [measurement] Ponto 3 do plano de gates (saída) — Claude (Opus 5.5)
+**Contexto:** gate de saída da §3, cumprido pelo `lint-and-test` do PR #261 (orquestração autônoma; sem `make check` local — Postgres compartilhado).
+**Medição:** o primeiro run com os e2e das Tasks 08–10 (45142414414, sobre o head de então) falhou em um teste: `test_ca7_ca8_entradas_adversariais_…` passava a quantidade acima do `INTEGER` como terceiro argumento posicional de `_demanda`, que é a faixa — `band_id` int ⇒ 422 do framework, sem `code`; corrigido em `[4.5/task-10-fix]`. Depois disso, rebase sobre `develop` (#234 e #260 mergeadas; a #260 passou a fixar os métodos dos ports de saída e pediu `authenticate` do guard classificado, `[4.5/task-02-fix]`). Run `ci` 45146705074, job `lint-and-test` **success** sobre `5f6bef6f` (9.7 mil testes, e2e de scheduling inclusos: fluxo do DoD, matriz 8 atores x 7 rotas, faixas) — https://github.com/MarceloSanC/restaurant-hub/actions/runs/45146705074/job/137597659820. Em 2026-12-01 a branch foi rebaseada de novo sobre `develop` (`eef6670`, sem mudança em scheduling); unit (7830), `check_layout`, `lint-imports` e o `docs-check` script a script verdes localmente, e o run do head novo fecha o ponto no PR.
+**Razão:** o gate de saída exige o `make check` completo verde no head; o run do PR é a evidência sob a orquestração (PIPELINE §9.6).
+
+### 2026-12-01 — [measurement] Corrida de mutação com o guard de scheduling no `only_mutate` — Claude (Opus 5.5)
+**Contexto:** a Task 03 pôs `scheduling/adapters/out/identity/local_access_guard.py` no `only_mutate` (decide o tenant: L-SG2/L-SG5), como o guard de staff; a corrida tem de terminar sem sobrevivente fora de `scripts/mutation_equivalents.txt` (#217).
+**Medição:** `gh workflow run audit-gate.yml --ref feat/254-4-5-scheduling-http` ⇒ run 45138652395, job `mutation` **success** sobre `f5a0157a` — https://github.com/MarceloSanC/restaurant-hub/actions/runs/45138652395. Os únicos sobreviventes listados são os 10 equivalentes conhecidos de `schedule_repository.py` (#217); nenhum do guard de scheduling. Depois do run o guard não mudou (só ganhou testes: `[4.5/task-03-fix]` veio antes, e a Task 12 extra acrescentou a L-SG3 contra o adapter).
+**Razão:** o módulo novo que decide acesso entra na mutação noturna com zero sobrevivente.
+
 <!-- END: post-execution -->
