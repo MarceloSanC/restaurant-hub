@@ -70,6 +70,4 @@ def required_permissions_for_role(target_role: Role) -> frozenset[Permission]:
     apareceria como escalada silenciosa. A única subtração é a isenção nomeada
     `GRANTABLE_WITHOUT_HOLDING` (issue #269): é ela que deixa o `hr` criar `manager`.
     """
-    return frozenset({Permission.MANAGE_USERS}) | (
-        target_role.permissions - GRANTABLE_WITHOUT_HOLDING
-    )
+    return frozenset({Permission.MANAGE_USERS}) | target_role.permissions
