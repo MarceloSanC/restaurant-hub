@@ -65,7 +65,7 @@ class GetMyAccountUseCase:
         user = self._users.find_by_id(command.actor_id)
         if user is None:
             raise InvalidAccessTokenError()
-        if user.tenant_id != command.token_tenant_id:
+        if command.token_tenant_id is None and user.tenant_id is not None:
             raise TenantNotVisibleError(user.tenant_id, str(command.token_tenant_id))
         if user.tenant_id is None:
             return to_my_account_result(user, None, ())
