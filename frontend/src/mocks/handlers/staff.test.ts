@@ -922,31 +922,58 @@ describe('paridade com o backend — ordem de avaliação', () => {
   })
 })
 
-describe('vínculo de login (Stage 3.10, ainda prevista)', () => {
-  it('PUT …/login vincula uma conta EXISTENTE do restaurante e dá a ela a unidade do registro', async () => {
+describe('vínculo de login com conta existente (Stage 3.10)', () => {
+  const link = (unit: string, id: string) => `${unit}/${id}/login-link`
+
+  it('POST vincula uma conta EXISTENTE que alcança a unidade, sem criar membro', async () => {
     await loginAs('owner')
-    const linked = await put<Employee>(`${SHOPPING}/${LARISSA}/login`, { email: TEST_ACCOUNTS.manager })
-    expect(linked).toMatchObject({ id: LARISSA, user_id: IDS.users.manager })
-    expect(getDb().users.find((u) => u.id === IDS.users.manager)?.unit_ids).toEqual([IDS.centro, IDS.shopping])
+    // O dono alcança todas as unidades sem ser membro de nenhuma.
+    expect(await post<Employee>(link(SHOPPING, LARISSA), { email: TEST_ACCOUNTS.owner })).toMatchObject({ id: LARISSA, user_id: IDS.users.owner })
+    // O RH é membro do Centro: vincula ao Bruno.
+    expect(await post<Employee>(link(CENTRO, BRUNO), { email: TEST_ACCOUNTS.hr })).toMatchObject({ id: BRUNO, user_id: IDS.users.hr })
+    expect(getDb().users.find((u) => u.id === IDS.users.hr)?.unit_ids).toEqual([IDS.centro, IDS.shopping])
   })
 
-  it('PUT …/login: 404 conta inexistente ou de fora do restaurante; 409 registro desligado; 409 conta já em outro registro ativo da unidade', async () => {
+  it('POST: o mesmo 404 para conta desconhecida, admin da plataforma e conta sem acesso à unidade', async () => {
     await loginAs('owner')
-    expect(await apiFailure(put(`${CENTRO}/${BRUNO}/login`, { email: 'ninguem@x.dev' }))).toMatchObject({ status: 404, type: 'staff_error' })
-    expect(await apiFailure(put(`${CENTRO}/${BRUNO}/login`, { email: 'admin@restauranthub.dev' }))).toMatchObject({ status: 404, type: 'staff_error' })
-    expect(await apiFailure(put(`${CENTRO}/${KARINA}/login`, { email: TEST_ACCOUNTS.hr }))).toMatchObject({ status: 409, type: 'staff_error' })
-    expect(await apiFailure(put(`${CENTRO}/${BRUNO}/login`, { email: TEST_ACCOUNTS.employee }))).toMatchObject({ status: 409, type: 'staff_error' })
-    expect(await apiFailure(put(`${CENTRO}/${BRUNO}/login`, { email: 'ruim' }))).toMatchObject({ status: 422 })
+    const notLinkable = { status: 404, type: 'staff_error', detail: expect.stringMatching(/^nenhuma conta deste restaurante com o e-mail nesta unidade/) as string }
+    expect(await apiFailure(post(link(CENTRO, BRUNO), { email: 'ninguem@x.dev' }))).toMatchObject(notLinkable)
+    expect(await apiFailure(post(link(CENTRO, BRUNO), { email: 'admin@restauranthub.dev' }))).toMatchObject(notLinkable)
+    // O gerente é membro só do Centro: no Shopping a conta dele não é elegível (o vínculo não cria membro).
+    expect(await apiFailure(post(link(SHOPPING, LARISSA), { email: TEST_ACCOUNTS.manager }))).toMatchObject(notLinkable)
+    expect(await apiFailure(post(link(CENTRO, BRUNO), { email: 'ruim' }))).toMatchObject({ status: 422, type: 'staff_error' })
   })
 
-  it('DELETE …/login desvincula; sem vínculo → 409', async () => {
+  it('POST: 409 registro com login, registro desligado e conta já em outro registro da unidade', async () => {
+    await loginAs('owner')
+    expect(await apiFailure(post(link(CENTRO, ANA), { email: TEST_ACCOUNTS.hr }))).toMatchObject(taken(/já tem login vinculado/))
+    expect(await apiFailure(post(link(CENTRO, KARINA), { email: TEST_ACCOUNTS.hr }))).toMatchObject(taken(/desligado não pode receber login/))
+    expect(await apiFailure(post(link(CENTRO, BRUNO), { email: TEST_ACCOUNTS.employee }))).toMatchObject(
+      taken(/já está vinculada a outro registro da unidade/),
+    )
+  })
+
+  it('PUT troca a conta vinculada; a própria conta volta sem erro; sem login → 409', async () => {
     await loginAs('manager')
-    expect(await del<Employee>(`${CENTRO}/${ANA}/login`)).toMatchObject({ id: ANA, user_id: null })
-    expect(await apiFailure(del(`${CENTRO}/${ANA}/login`))).toMatchObject({ status: 409, type: 'staff_error' })
+    expect(await put<Employee>(link(CENTRO, ANA), { email: TEST_ACCOUNTS.hr })).toMatchObject({ id: ANA, user_id: IDS.users.hr })
+    await expect(put(link(CENTRO, ANA), { email: TEST_ACCOUNTS.hr })).resolves.toMatchObject({ user_id: IDS.users.hr })
+    expect(await apiFailure(put(link(CENTRO, BRUNO), { email: TEST_ACCOUNTS.hr }))).toMatchObject(taken(/não tem login vinculado/))
+  })
+
+  it('DELETE desvincula; sem vínculo → 409', async () => {
+    await loginAs('manager')
+    expect(await del<Employee>(link(CENTRO, ANA))).toMatchObject({ id: ANA, user_id: null })
+    expect(await apiFailure(del(link(CENTRO, ANA)))).toMatchObject(taken(/não tem login vinculado/))
     // Sem login, o cadastro volta a poder ser apagado.
     await expect(del(`${CENTRO}/${ANA}`)).resolves.toBeUndefined()
   })
 
+  it('as três exigem manage_staff e manage_users na unidade do registro', async () => {
+    await loginAs('employee')
+    expect(await apiFailure(post(link(CENTRO, BRUNO), { email: TEST_ACCOUNTS.hr }))).toMatchObject(FORBIDDEN)
+    await loginAs('manager')
+    expect(await apiFailure(del(link(SHOPPING, LARISSA)))).toMatchObject(FORBIDDEN)
+  })
 })
 
 describe('habilitação de função por unidade (Stage 3.11)', () => {

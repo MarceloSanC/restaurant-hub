@@ -101,8 +101,7 @@ export function MySchedulePage() {
         ) : (
           <EmptyState icon={UserRoundX} title="Nenhum turno para o seu login nesta semana">
             Aqui aparece quem tem o login vinculado a um cadastro de funcionário da equipe. Se você também trabalha em turnos, peça para
-            vincularem seu login ao seu cadastro — {PLANNED.loginLink.title.toLowerCase()} chega com a Stage {PLANNED.loginLink.stage} do
-            backend.
+            vincularem seu login ao seu cadastro (aba “Acesso” do cadastro, “Vincular conta existente”).
           </EmptyState>
         )
       ) : (

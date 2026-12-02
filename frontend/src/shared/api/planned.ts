@@ -25,7 +25,6 @@ export const PLANNED = {
   unitList: { stage: null, title: 'A listagem das unidades do restaurante' },
   unitEdit: { stage: '4.4', title: 'A edição da unidade (nome e fuso horário)' },
   userList: { stage: null, title: 'A listagem e a edição de usuários e acessos' },
-  loginLink: { stage: '3.10', title: 'Vincular, desvincular ou trocar o login de um funcionário' },
   schedules: { stage: '4.5', title: 'A montagem e a consulta da escala' },
   mySchedule: { stage: '4.5', title: 'A consulta da própria escala' },
   scheduleImage: { stage: '4.7', title: 'A imagem da escala para divulgação' },
@@ -85,11 +84,6 @@ export interface RestaurantSummary extends RestaurantRef {
 }
 
 export interface CorrectOwnerEmailRequest {
-  email: string
-}
-
-// ── staff: Stage 3.10 e 3.11 ───────────────────────────────────────────────
-export interface LinkLoginRequest {
   email: string
 }
 

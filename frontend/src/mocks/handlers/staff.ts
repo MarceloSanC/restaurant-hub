@@ -21,7 +21,7 @@ import {
 import { normalizeEmail, sendSetupLink } from './identity'
 
 /**
- * staff — rotas REAIS (A.4) + Stage 3.10 (vínculo de login) + Stage 3.11 (função por unidade).
+ * staff — rotas REAIS (A.4), com o vínculo de login (Stage 3.10) e a função por unidade (Stage 3.11).
  *
  * As rotas reais seguem a ORDEM de avaliação do backend (`router.py` + use cases de staff):
  * autenticar (401) → schema do corpo/query (422 constante) → identificadores (422 staff_error)
@@ -147,7 +147,7 @@ function authorizeEnablement(actor: MockUser, allUnits: boolean, unitIds: string
 function enablementList(body: Record<string, unknown>): string[] {
   const ids = strList(body, 'unit_ids')
   ids.forEach((id) => checkId(id, 'unidade'))
-  if (ids.length === 0) throw unprocessable('staff_error', 'habilitação por unidade exige ao menos uma unidade')
+  if (ids.length === 0) throw unprocessable('staff_error', 'habilitação por unidade inválida: exige ao menos uma unidade')
   return [...new Set(ids)]
 }
 
@@ -158,7 +158,7 @@ function requireEnabledIn(tenant: string, unitId: string, ids: string[]): void {
     .map((f) => f.id)
     .sort(compareBytes)
   if (notEnabled !== undefined) {
-    throw conflict('staff_error', `função de trabalho não habilitada na unidade: '${notEnabled}' em '${unitId}'`)
+    throw conflict('staff_error', `função de trabalho '${notEnabled}' não está habilitada na unidade '${unitId}'`)
   }
 }
 
@@ -525,31 +525,67 @@ export function registerStaffHandlers(router: MockRouter): void {
     return created({ employee, setup_link: delivery === 'link' ? link : null })
   })
 
-  // Stage 3.10 (prevista): vincular conta existente / desvincular.
-  router.put('/units/:unitId/employees/:employeeId/login', (req) => {
-    const employee = findEmployee(req)
-    const actor = actorOf(req)
-    authorize(actor, 'manage_users', employee.unit_id)
-    const email = normalizeEmail(str(asObject(req.body), 'email'))
-    const db = getDb()
-    const user = db.users.find((u) => u.email === email)
-    if (!user || user.tenant_id !== employee.tenant_id || user.role === 'platform_admin') {
-      throw notFound('staff_error', `conta não encontrada no restaurante: '${email}'`)
-    }
+  // ── vínculo de login com conta existente (Stage 3.10) ─────────────────────
+  // R18 vincula, R19 troca, R20 desvincula. As três autorizam `manage_staff` e depois
+  // `manage_users` na unidade do registro, antes de ler qualquer coisa (ADR 3.10.0002 §5).
+  router.post('/units/:unitId/employees/:employeeId/login-link', (req) => {
+    const { employee, rawEmail } = linkTarget(req, true)
+    if (employee.user_id) throw conflict('staff_error', `funcionário já tem login vinculado: '${employee.id}'`)
     if (!employee.active) throw conflict('staff_error', `funcionário desligado não pode receber login: '${employee.id}'`)
-    if (db.employees.some((e) => e.user_id === user.id && e.unit_id === employee.unit_id && e.id !== employee.id && e.active)) {
-      throw conflict('staff_error', 'esta conta já está vinculada a outro registro ativo desta unidade')
-    }
+    const user = linkableAccount(employee, rawEmail ?? '')
     employee.user_id = user.id
-    if (!user.unit_ids.includes(employee.unit_id) && user.role !== 'owner') user.unit_ids.push(employee.unit_id)
     return ok(employee)
   })
 
-  router.delete('/units/:unitId/employees/:employeeId/login', (req) => {
-    const employee = findEmployee(req)
-    authorize(actorOf(req), 'manage_users', employee.unit_id)
-    if (!employee.user_id) throw conflict('staff_error', 'funcionário não tem login vinculado')
+  router.put('/units/:unitId/employees/:employeeId/login-link', (req) => {
+    const { employee, rawEmail } = linkTarget(req, true)
+    if (!employee.user_id) throw conflict('staff_error', `funcionário não tem login vinculado: '${employee.id}'`)
+    if (!employee.active) throw conflict('staff_error', `funcionário desligado não pode receber login: '${employee.id}'`)
+    const user = linkableAccount(employee, rawEmail ?? '')
+    employee.user_id = user.id
+    return ok(employee)
+  })
+
+  router.delete('/units/:unitId/employees/:employeeId/login-link', (req) => {
+    const { employee } = linkTarget(req, false)
+    if (!employee.user_id) throw conflict('staff_error', `funcionário não tem login vinculado: '${employee.id}'`)
     employee.user_id = null
     return ok(employee)
   })
+}
+
+/** Corpo (schema) → identificadores → `manage_staff` e `manage_users` na unidade → registro. */
+function linkTarget(req: MockRequest, withBody: boolean): { employee: Employee; rawEmail: string | null } {
+  const actor = actorOf(req)
+  const rawEmail = withBody ? str(asObject(req.body), 'email') : null
+  const { unitId, employeeId } = employeePath(req)
+  authorize(actor, 'manage_staff', unitId)
+  authorize(actor, 'manage_users', unitId)
+  return { employee: loadEmployee(actor, unitId, employeeId), rawEmail }
+}
+
+/**
+ * Conta elegível (ADR 3.10.0002 §3): existe, é do restaurante do registro e alcança a
+ * unidade dele — membro, ou o dono (vê todas). Qualquer outro caso (desconhecida, de outro
+ * restaurante, admin da plataforma, sem acesso à unidade) é o MESMO 404. O vínculo não cria
+ * membro nem olha o papel. A conta que já é o login do registro volta sem checagem (R19).
+ */
+function linkableAccount(employee: Employee, rawEmail: string): MockUser {
+  let email: string
+  try {
+    email = normalizeEmail(rawEmail)
+  } catch {
+    throw unprocessable('staff_error', `e-mail de login inválido: '${rawEmail}'`)
+  }
+  const db = getDb()
+  const user = db.users.find((u) => u.email === email)
+  if (user && user.id === employee.user_id) return user
+  const reaches = user?.tenant_id === employee.tenant_id && (user.role === 'owner' || user.unit_ids.includes(employee.unit_id))
+  if (!user || !reaches) {
+    throw notFound('staff_error', `nenhuma conta deste restaurante com o e-mail nesta unidade: '${email}'`)
+  }
+  // Um login por unidade (backend #241): a conta não pode estar em outro registro da unidade.
+  const other = db.employees.find((e) => e.user_id === user.id && e.unit_id === employee.unit_id && e.id !== employee.id)
+  if (other) throw conflict('staff_error', `a conta já está vinculada a outro registro da unidade: '${other.id}'`)
+  return user
 }

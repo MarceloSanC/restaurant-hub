@@ -46,6 +46,8 @@ export type RegisterUnavailabilityRequest = Schemas['RegisterUnavailabilityReque
 export type CopyEmployeeRequest = Schemas['CopyEmployeeRequest']
 export type CreateLoginRequest = Schemas['CreateLoginRequest']
 export type EmployeeLoginResponse = Schemas['EmployeeLoginResponse']
+/** Conta existente nomeada por e-mail — vincular (R18) e trocar (R19) o login, Stage 3.10. */
+export type ExistingLoginRequest = Schemas['ExistingLoginRequest']
 export type UnavailabilityPayload = Schemas['UnavailabilityPayload']
 export type FixedSchedulePayload = Schemas['FixedSchedulePayload']
 export type OnDemandPayload = Schemas['OnDemandPayload']

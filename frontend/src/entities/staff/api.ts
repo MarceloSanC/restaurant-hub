@@ -1,11 +1,11 @@
 import { apiFetch } from '@/shared/api/client'
-import { PLANNED, type LinkLoginRequest } from '@/shared/api/planned'
 import type {
   CreateEmployeeRequest,
   CreateLoginRequest,
   DayPeriod,
   Employee,
   EmployeeLoginResponse,
+  ExistingLoginRequest,
   JobFunctionResponse,
   SetJobFunctionUnitsRequest,
   UnavailabilityPayload,
@@ -79,11 +79,18 @@ export const staffApi = {
   createLogin: (unitId: string, employeeId: string, body: CreateLoginRequest) =>
     apiFetch<EmployeeLoginResponse>(`${emp(unitId, employeeId)}/login`, { method: 'POST', body }),
 
-  // ── vínculo de login (PREVISTO — Stage 3.10) ───────────────────────────────
-  linkLogin: (unitId: string, employeeId: string, body: LinkLoginRequest) =>
-    apiFetch<Employee>(`${emp(unitId, employeeId)}/login`, { method: 'PUT', body, planned: PLANNED.loginLink }),
+  // ── vínculo de login com conta existente (Stage 3.10) ──────────────────────
+  // A conta é nomeada pelo e-mail e só é elegível se é do restaurante e alcança a unidade
+  // (membro dela, ou o dono); toda recusa é o mesmo 404 (ADR 3.10.0002 do backend).
+  /** R18 — vincula a um registro SEM login. */
+  linkLogin: (unitId: string, employeeId: string, body: ExistingLoginRequest) =>
+    apiFetch<Employee>(`${emp(unitId, employeeId)}/login-link`, { method: 'POST', body }),
+  /** R19 — troca o login vinculado por outra conta existente. */
+  swapLogin: (unitId: string, employeeId: string, body: ExistingLoginRequest) =>
+    apiFetch<Employee>(`${emp(unitId, employeeId)}/login-link`, { method: 'PUT', body }),
+  /** R20 — desvincula; a conta continua existindo. */
   unlinkLogin: (unitId: string, employeeId: string) =>
-    apiFetch<Employee>(`${emp(unitId, employeeId)}/login`, { method: 'DELETE', planned: PLANNED.loginLink }),
+    apiFetch<Employee>(`${emp(unitId, employeeId)}/login-link`, { method: 'DELETE' }),
 }
 
 export const staffKeys = {

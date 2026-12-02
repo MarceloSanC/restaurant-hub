@@ -8,7 +8,7 @@ import { fetchTransport, setTransport } from '@/shared/api/transport'
 const envState = vi.hoisted(() => ({ apiBaseUrl: 'http://api.test', apiMode: 'mock' as 'mock' | 'live', mockScenario: undefined }))
 vi.mock('@/shared/config/env', () => ({ env: envState }))
 
-import { apiFailure, captureTransport, spyOnTransport } from '@/test/helpers'
+import { captureTransport, spyOnTransport } from '@/test/helpers'
 import { IDS, installMock, loginAs, Providers } from '@/test/render'
 import { staffApi, staffKeys } from './api'
 import { useEmployee, useEmployees, useJobFunctionNames, useJobFunctions } from './hooks'
@@ -295,8 +295,9 @@ describe('staffApi — forma das requisições (catálogo A.4)', () => {
     ['createLogin', () => staffApi.createLogin(U, E, { email: 'a@b.c', delivery: 'link' }), 'POST', `${one}/login`, { email: 'a@b.c', delivery: 'link' }],
     ['listUnitJobFunctions', () => staffApi.listUnitJobFunctions(U), 'GET', '/api/v1/units/u%201/job-functions', undefined],
     ['setJobFunctionUnits', () => staffApi.setJobFunctionUnits('f1', { unit_ids: null }), 'PUT', '/api/v1/job-functions/f1/units', { unit_ids: null }],
-    ['linkLogin', () => staffApi.linkLogin(U, E, { email: 'a@b.c' }), 'PUT', `${one}/login`, { email: 'a@b.c' }],
-    ['unlinkLogin', () => staffApi.unlinkLogin(U, E), 'DELETE', `${one}/login`, undefined],
+    ['linkLogin', () => staffApi.linkLogin(U, E, { email: 'a@b.c' }), 'POST', `${one}/login-link`, { email: 'a@b.c' }],
+    ['swapLogin', () => staffApi.swapLogin(U, E, { email: 'a@b.c' }), 'PUT', `${one}/login-link`, { email: 'a@b.c' }],
+    ['unlinkLogin', () => staffApi.unlinkLogin(U, E), 'DELETE', `${one}/login-link`, undefined],
   ] as const)('%s', async (_, call, method, url, body) => {
     const capture = captureTransport()
     await call()
@@ -306,15 +307,14 @@ describe('staffApi — forma das requisições (catálogo A.4)', () => {
     capture.restore()
   })
 
-  it('modo live: as rotas da Stage 3.10 são PREVISTAS; as demais (inclusive a 3.11) vão à rede', async () => {
+  it('modo live: nenhuma rota de staff é prevista — todas, inclusive 3.10 e 3.11, vão à rede', async () => {
     envState.apiMode = 'live'
     const capture = captureTransport(() => ({ status: 200, body: [] }))
-    const planned = [
-      () => staffApi.linkLogin('u', 'e', { email: 'a@b.c' }),
-      () => staffApi.unlinkLogin('u', 'e'),
-    ]
-    for (const call of planned) expect((await apiFailure(call())).isNotAvailable).toBe(true)
-    expect(capture.requests).toHaveLength(0)
+    await staffApi.linkLogin('u', 'e', { email: 'a@b.c' })
+    await staffApi.swapLogin('u', 'e', { email: 'a@b.c' })
+    await staffApi.unlinkLogin('u', 'e')
+    expect(capture.requests).toHaveLength(3)
+    capture.requests.length = 0
 
     await staffApi.listJobFunctions()
     await staffApi.listEmployees('u')
