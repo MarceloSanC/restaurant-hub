@@ -24,7 +24,10 @@ from restaurant_hub.features.identity.adapters.out.postgres.unit_connection impo
     for_write,
 )
 from restaurant_hub.features.identity.domain.entities.unit import Unit
-from restaurant_hub.features.identity.domain.value_objects.identifiers import UnitId
+from restaurant_hub.features.identity.domain.value_objects.identifiers import (
+    RestaurantId,
+    UnitId,
+)
 
 
 class PostgresUnitRepository:
@@ -44,6 +47,15 @@ class PostgresUnitRepository:
     def find_by_id(self, unit_id: UnitId) -> Unit | None:
         with for_read(self._engine) as connection:
             return self._find_by_id(connection, unit_id)
+
+    def list_by_restaurant(self, restaurant_id: RestaurantId) -> tuple[Unit, ...]:
+        # Sem `ORDER BY`: o port não promete ordem (o consumidor ordena). Sem índice
+        # em `restaurant_id` — varre `units` (ADR 0.0.0026 §Decision 5).
+        with for_read(self._engine) as connection:
+            rows = connection.execute(
+                select(units).where(units.c.restaurant_id == restaurant_id)
+            ).all()
+            return tuple(mappers.row_to_unit(row) for row in rows)
 
     # ---- núcleo sobre `Connection` (a mesma dentro ou fora da unidade de trabalho) ----
 

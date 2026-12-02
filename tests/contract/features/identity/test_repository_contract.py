@@ -212,6 +212,44 @@ def test_unidade_duplicada_levanta(repos: Repositorios) -> None:
     assert gravada.name == "Centro"
 
 
+def test_listagem_por_restaurante_traz_todas_as_dele_e_nenhuma_de_outro(
+    repos: Repositorios,
+) -> None:
+    """Issue #258 (ADR 0.0.0026 §Decision 5) — o conjunto exato, sem ordem prometida.
+
+    Duas unidades no tenant A e uma no B: um adapter que esquecesse o filtro
+    devolveria três, e um que lesse só a primeira linha devolveria uma.
+    """
+    _semear_tenant(repos, tenant="rest-a", unidade="unit-a1")
+    repos.unidades.add(
+        Unit(
+            id=UnitId("unit-a2"),
+            restaurant_id=RestaurantId("rest-a"),
+            name="Praia",
+            timezone="America/Manaus",
+        )
+    )
+    _semear_tenant(repos, tenant="rest-b", unidade="unit-b1")
+
+    listadas = repos.unidades.list_by_restaurant(RestaurantId("rest-a"))
+
+    assert isinstance(listadas, tuple)
+    esperadas = {
+        ("unit-a1", "rest-a", "Centro", "America/Sao_Paulo"),
+        ("unit-a2", "rest-a", "Praia", "America/Manaus"),
+    }
+    assert {(u.id, u.restaurant_id, u.name, u.timezone) for u in listadas} == esperadas
+    assert len(listadas) == len(esperadas)
+
+
+def test_listagem_de_restaurante_sem_unidade_ou_inexistente_e_vazia(repos: Repositorios) -> None:
+    repos.restaurantes.add(Restaurant(id=RestaurantId("rest-vazio"), name="Vazio"))
+    _semear_tenant(repos)
+
+    assert repos.unidades.list_by_restaurant(RestaurantId("rest-vazio")) == ()
+    assert repos.unidades.list_by_restaurant(RestaurantId("fantasma")) == ()
+
+
 # ---------------------------------------------------------------------------
 # UserRepository
 # ---------------------------------------------------------------------------
