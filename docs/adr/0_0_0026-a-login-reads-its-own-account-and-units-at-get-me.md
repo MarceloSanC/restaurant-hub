@@ -178,7 +178,7 @@ Configuração candidata: nenhuma · Reversível: sim
 [decision:C] 258-D3 — Forma da leitura das unidades do tenant
 Escolha: `UnitRepository.list_by_restaurant`, sem ordem, filtrada no use case por `User.can_view_unit` e ordenada por (nome, id) · Alternativas: `find_by_id` por vínculo (não serve ao dono); ordem no SQL · Degrau (C): 1
 Base: ADR 0.0.0020 §Decision 3 "no access rule is evaluated outside `AuthorizeActionUseCase` and the `User` entity"
-Verificado: sustenta — evidence-verifier, 2026-12-02 (ADR 0.0.0020 §Decision 3 e §Decision 5, `authorize_at_boundary`); a guarda de alcance e o 403 de tenant entraram pelo decision-reviewer
+Verificado: sustenta — evidence-verifier, 2026-12-02 (ADR 0.0.0020 §Decision 3); trecho reconferido na auditoria da #258 (ADR 0.0.0020 §Decision 3, item 3); o custo real do scan (único índice `uq_units_id_restaurant`, liderado por `id`) entrou pelo decision-reviewer
 Configuração candidata: índice em `units.restaurant_id` quando medido · Reversível: sim
 ```
 
