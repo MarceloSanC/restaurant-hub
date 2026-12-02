@@ -5,7 +5,7 @@ when-use: Consultar antes de escrever o concept.md de qualquer Stage que toque o
 keywords: [domain, identity, tenancy, tenant, restaurante, unidade, usuario, conta, rbac, papel, permissao, membership, vinculo, visibilidade, bypass, tenant-wide, autorizacao, fail-closed, provisionamento, platform-admin, sessao, refresh, rotacao, reuso, logout, fachada-de-acesso, convite, conta-pendente, token-de-setup, definicao-de-senha, redefinicao, enumeracao, unidade-de-trabalho, fachada, lingua-ubiqua]
 status: accepted
 created_at: 2026-11-02
-updated_at: 2026-11-23
+updated_at: 2026-12-02
 bounded_context: identity
 subdomain: tenancy-and-access
 references:
@@ -50,6 +50,7 @@ references:
   - ../../adr/3_9_0001-error-roots-by-meaning-status-by-map.md
   - ../../adr/4_1_0004-hr-reads-schedules-in-member-units.md
   - ../../adr/4_1_0005-unit-timezone-owned-by-identity.md
+  - ../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md
 ---
 
 # Domínio identity/tenancy-and-access — restaurante, acesso e credenciais
@@ -306,8 +307,11 @@ adapter de entrada de identity, que publica o `AccessPrincipal` da fachada (idem
 papel `P` exige do ator `manage_users` **mais todas as permissões de `P`**, derivado do mapa de
 papéis, uma autorização por permissão e **uma por unidade pedida**
 ([ADR 2.4.0003](../../adr/2_4_0003-authorization-composition-at-boundary.md) §2, §3; concept 2.5
-§5 regra 12). Daí: o dono cria qualquer papel de restaurante; gerente e RH criam gerente, RH e
-funcionário, mas não dono; ninguém cria `platform_admin` por essa rota. **Não é propriedade
+§5 regra 12). **Uma exceção nomeada:** `manage_schedule` se concede sem deter
+(`GRANTABLE_WITHOUT_HOLDING`; decisão do sponsor de 2026-12-02, issue #269, nota do
+[ADR 4.5.0001](../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md)) — o RH não
+mexe na escala, mas cria quem mexe. Daí: o dono cria qualquer papel de restaurante; gerente e RH
+criam gerente, RH e funcionário, mas não dono; ninguém cria `platform_admin` por essa rota. **Não é propriedade
 universal do sistema**: vale para essas rotas (ADR 2.4.0003 §2).
 
 **De onde vem o tenant** ([ADR 0.0.0005](../../adr/0_0_0005-tenant-comes-from-the-token-unless-it-is-the-resource.md)
