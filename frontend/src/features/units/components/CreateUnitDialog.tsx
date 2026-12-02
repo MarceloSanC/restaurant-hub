@@ -8,22 +8,28 @@ import { Button } from '@/shared/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTrigger } from '@/shared/ui/dialog'
 import { Field, FormError } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
+import { Select } from '@/shared/ui/select'
 import { toast } from '@/shared/ui/misc'
 import { DEFAULT_TIMEZONE, saveToUnitDirectory, workspaceApi, workspaceKeys } from '@/entities/workspace'
 import { createUnitSchema, UNIT_NAME_MAX, type CreateUnitValues } from '../schemas'
+import { timezoneOptions } from '../timezones'
 
 /**
- * Cria uma unidade (REAL — `POST /restaurants/{id}/units`, só o dono). Sem `GET /me`
- * (workspace `local`), a unidade criada entra no diretório deste navegador — a resposta
- * da criação é a única vez em que a API devolve o id.
+ * Cria uma unidade (REAL — `POST /restaurants/{id}/units`, só o dono) com o fuso dela
+ * (chave IANA; o backend recusa chave desconhecida com 422). Sem `GET /me` (workspace
+ * `local`), a unidade criada entra no diretório deste navegador — a resposta da criação é
+ * a única vez em que a API devolve o id.
  */
 export function CreateUnitDialog({ restaurantId, source }: { restaurantId: string; source: 'api' | 'local' }) {
   const uid = useId()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
-  const form = useForm<CreateUnitValues>({ resolver: zodResolver(createUnitSchema), defaultValues: { name: '' } })
-  const mutation = useMutation({ mutationFn: (name: string) => workspaceApi.createUnit(restaurantId, { name, timezone: DEFAULT_TIMEZONE }) })
+  const form = useForm<CreateUnitValues>({
+    resolver: zodResolver(createUnitSchema),
+    defaultValues: { name: '', timezone: DEFAULT_TIMEZONE },
+  })
+  const mutation = useMutation({ mutationFn: (values: CreateUnitValues) => workspaceApi.createUnit(restaurantId, values) })
 
   function onOpenChange(next: boolean) {
     setOpen(next)
@@ -36,7 +42,7 @@ export function CreateUnitDialog({ restaurantId, source }: { restaurantId: strin
   async function submit(values: CreateUnitValues) {
     setServerError(null)
     try {
-      const unit = await mutation.mutateAsync(values.name)
+      const unit = await mutation.mutateAsync(values)
       if (source === 'local') saveToUnitDirectory(restaurantId, unit)
       await queryClient.invalidateQueries({ queryKey: workspaceKeys.all })
       toast.success(`Unidade ${unit.name} criada.`)
@@ -68,6 +74,23 @@ export function CreateUnitDialog({ restaurantId, source }: { restaurantId: strin
             required
           >
             {(aria) => <Input autoFocus autoComplete="off" maxLength={UNIT_NAME_MAX + 1} {...aria} {...form.register('name')} />}
+          </Field>
+          <Field
+            id={`${uid}-timezone`}
+            label="Fuso horário"
+            description="Os horários da escala são horários de parede desta unidade; o fuso diz a que instante eles correspondem."
+            error={form.formState.errors.timezone?.message}
+            required
+          >
+            {(aria) => (
+              <Select {...aria} {...form.register('timezone')}>
+                {timezoneOptions(DEFAULT_TIMEZONE).map((tz) => (
+                  <option key={tz.id} value={tz.id}>
+                    {tz.label}
+                  </option>
+                ))}
+              </Select>
+            )}
           </Field>
           <FormError message={serverError} />
           <DialogFooter>

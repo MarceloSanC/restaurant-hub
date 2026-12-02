@@ -4,8 +4,7 @@ import { UserPlus } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { errorMessage, isApiError } from '@/shared/api/errors'
-import type { UnitDetails } from '@/shared/api/planned'
-import type { Role, UserResponse } from '@/shared/api/schema'
+import type { Role, UnitResponse, UserResponse } from '@/shared/api/schema'
 import { Button } from '@/shared/ui/button'
 import { Callout } from '@/shared/ui/callout'
 import { RadioGroup, RadioItem } from '@/shared/ui/controls'
@@ -52,7 +51,7 @@ export function NewUserDialog({
   onCreated,
 }: {
   actorRole: Role
-  units: UnitDetails[]
+  units: UnitResponse[]
   unitsSource: 'api' | 'local'
   onCreated: (user: UserResponse, mode: NewUserMode) => void
 }) {

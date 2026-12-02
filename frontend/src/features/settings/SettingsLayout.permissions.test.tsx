@@ -10,7 +10,7 @@ const SECTIONS: SettingsSection[] = [
   { path: 'unidades', label: 'Restaurante e unidades', icon: Blocks, element: <p>Tela de unidades</p>, permission: 'manage_tenant', group: 'Restaurante' },
   { path: 'usuarios', label: 'Usuários e acessos', icon: Users, element: <p>Tela de usuários</p>, permission: 'manage_users', group: 'Restaurante' },
   { path: 'escala', label: 'Escala e validações', icon: Blocks, element: <p>Tela de escala</p>, permission: 'view_schedule', group: 'Restaurante', badge: 'Prévia' },
-  { path: 'ponto', label: 'Ponto', icon: Blocks, element: <p>Tela de ponto</p>, permission: 'manage_scheduling_settings', group: 'Restaurante' },
+  { path: 'ponto', label: 'Ponto', icon: Blocks, element: <p>Tela de ponto</p>, permission: 'manage_schedule_settings', group: 'Restaurante' },
   { path: 'aparencia', label: 'Aparência', icon: Palette, element: <p>Tela de aparência</p>, group: 'Pessoal' },
   { path: 'conta', label: 'Minha conta', icon: UserRound, element: <p>Tela de conta</p>, group: 'Pessoal' },
 ]

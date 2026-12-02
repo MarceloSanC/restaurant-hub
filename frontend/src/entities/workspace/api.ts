@@ -1,5 +1,5 @@
 import { apiFetch } from '@/shared/api/client'
-import { PLANNED, type MeResponse, type UnitDetails, type UpdateUnitRequest } from '@/shared/api/planned'
+import { PLANNED, type MeResponse, type UpdateUnitRequest } from '@/shared/api/planned'
 import type { CreateUnitRequest, UnitResponse } from '@/shared/api/schema'
 
 export const DEFAULT_TIMEZONE = 'America/Sao_Paulo'
@@ -12,9 +12,9 @@ export const workspaceApi = {
   createUnit: (restaurantId: string, body: CreateUnitRequest) =>
     apiFetch<UnitResponse>(`/restaurants/${encodeURIComponent(restaurantId)}/units`, { method: 'POST', body }),
 
-  /** PREVISTO — nome sem rota; fuso com a coluna da Stage 4.4. */
+  /** LACUNA — o fuso existe desde a 4.4 (escolhido na criação), mas não há rota de edição. */
   updateUnit: (unitId: string, body: UpdateUnitRequest) =>
-    apiFetch<UnitDetails>(`/units/${encodeURIComponent(unitId)}`, { method: 'PATCH', body, planned: PLANNED.unitEdit }),
+    apiFetch<UnitResponse>(`/units/${encodeURIComponent(unitId)}`, { method: 'PATCH', body, planned: PLANNED.unitEdit }),
 }
 
 export const workspaceKeys = {

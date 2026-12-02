@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
-import type { UnitDetails } from '@/shared/api/planned'
-import type { Role } from '@/shared/api/schema'
+import type { Role, UnitResponse } from '@/shared/api/schema'
 import { Callout } from '@/shared/ui/callout'
 import { Checkbox } from '@/shared/ui/controls'
 import { Field, FieldSet } from '@/shared/ui/field'
@@ -11,7 +10,7 @@ interface AccessFieldsProps {
   idPrefix: string
   actorRole: Role
   /** Unidades que o ATOR enxerga — só elas podem ser concedidas. */
-  units: UnitDetails[]
+  units: UnitResponse[]
   role: string
   onRoleChange: (role: string) => void
   roleError?: string

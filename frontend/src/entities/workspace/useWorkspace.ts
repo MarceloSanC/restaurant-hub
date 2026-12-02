@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { isApiError } from '@/shared/api/errors'
-import type { MeResponse, RestaurantRef, UnitDetails } from '@/shared/api/planned'
+import type { MeResponse, RestaurantRef } from '@/shared/api/planned'
+import type { UnitResponse } from '@/shared/api/schema'
 import { readJson, STORAGE_PREFIX, writeJson } from '@/shared/lib/storage'
 import { useSession } from '@/entities/session'
 import { workspaceApi, workspaceKeys } from './api'
@@ -10,7 +11,7 @@ import { readUnitDirectory } from './unit-directory'
 export interface Workspace {
   me: MeResponse | null
   restaurant: RestaurantRef | null
-  units: UnitDetails[]
+  units: UnitResponse[]
   /** `api` = veio de `GET /me`; `local` = diretório local (modo live sem a rota). */
   source: 'api' | 'local'
   email: string | null
@@ -60,7 +61,7 @@ export function lastUnit(userId: string): string | null {
  * link compartilhado abre a mesma unidade. Fora de rota de unidade, cai na última
  * usada ou na primeira visível.
  */
-export function useCurrentUnit(): { unit: UnitDetails | null; unitId: string | null; units: UnitDetails[] } {
+export function useCurrentUnit(): { unit: UnitResponse | null; unitId: string | null; units: UnitResponse[] } {
   const params = useParams()
   const { userId } = useSession()
   const { data } = useWorkspace()

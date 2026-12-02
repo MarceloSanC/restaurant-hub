@@ -4,7 +4,8 @@ import { Pencil } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { errorMessage } from '@/shared/api/errors'
-import { PLANNED, type UnitDetails } from '@/shared/api/planned'
+import { PLANNED } from '@/shared/api/planned'
+import type { UnitResponse } from '@/shared/api/schema'
 import { Button } from '@/shared/ui/button'
 import { PreviewBadge } from '@/shared/ui/callout'
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTrigger } from '@/shared/ui/dialog'
@@ -17,7 +18,7 @@ import { editUnitSchema, UNIT_NAME_MAX, type EditUnitValues } from '../schemas'
 import { timezoneOptions } from '../timezones'
 
 /** Renomeia a unidade e ajusta o fuso — PREVISTO (`PATCH /units/{id}`, Stage 4.4). */
-export function EditUnitDialog({ unit }: { unit: UnitDetails }) {
+export function EditUnitDialog({ unit }: { unit: UnitResponse }) {
   const uid = useId()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)

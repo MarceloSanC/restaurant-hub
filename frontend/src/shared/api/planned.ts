@@ -23,7 +23,7 @@ export const PLANNED = {
   restaurantList: { stage: null, title: 'A listagem de restaurantes da plataforma' },
   ownerEmailFix: { stage: null, title: 'A correção do e-mail de um dono com convite pendente (issue #172)' },
   unitList: { stage: null, title: 'A listagem das unidades do restaurante' },
-  unitEdit: { stage: '4.4', title: 'A edição da unidade (nome e fuso horário)' },
+  unitEdit: { stage: null, title: 'A edição da unidade (nome e fuso horário)' },
   userList: { stage: null, title: 'A listagem e a edição de usuários e acessos' },
   schedules: { stage: '4.5', title: 'A montagem e a consulta da escala' },
   mySchedule: { stage: '4.5', title: 'A consulta da própria escala' },
@@ -46,18 +46,12 @@ export interface RestaurantRef {
   name: string
 }
 
-/** Unidade com o fuso decidido no ADR 4.1.0005 do backend (coluna ainda não existe). */
-export interface UnitDetails extends UnitResponse {
-  /** Chave IANA. Default `America/Sao_Paulo`. */
-  timezone: string
-}
-
 /** `GET /me` — LACUNA. O JWT não traz unidades; sem isto a SPA não sabe o que mostrar. */
 export interface MeResponse {
   user: UserResponse
   restaurant: RestaurantRef | null
   /** Unidades que o ator enxerga (dono: todas; gerente/RH/funcionário: as de membro). */
-  units: UnitDetails[]
+  units: UnitResponse[]
 }
 
 export interface UpdateUnitRequest {

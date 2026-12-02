@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiFetch, configureAuth } from '@/shared/api/client'
-import type { MeResponse, RestaurantSummary, UnitDetails, UserSummary } from '@/shared/api/planned'
+import type { MeResponse, RestaurantSummary, UserSummary } from '@/shared/api/planned'
 import type { ProvisionedRestaurantResponse, Role, TokenResponse, UnitResponse, UserResponse } from '@/shared/api/schema'
 import { fetchTransport, setTransport } from '@/shared/api/transport'
 import { apiFailure, connectStoredSessionAuth, loginTokens, toStoredSession, writeStoredSession } from '@/test/helpers'
@@ -479,6 +479,18 @@ describe('POST /restaurants/{id}/units (A.3.8)', () => {
     await expect(apiFetch(`/units/${unit.id}/employees`)).resolves.toEqual([])
   })
 
+  it('cria com o fuso pedido; chave fora da base IANA é 422', async () => {
+    await loginAs('owner')
+    await expect(post<UnitResponse>(`/restaurants/${IDS.restaurant}/units`, { name: 'Norte', timezone: 'America/Manaus' })).resolves.toMatchObject({
+      timezone: 'America/Manaus',
+    })
+    expect(await apiFailure(post(`/restaurants/${IDS.restaurant}/units`, { name: 'Lua', timezone: 'Lua/Base' }))).toMatchObject({
+      status: 422,
+      type: 'identity_error',
+      detail: "fuso horário inválido: 'Lua/Base' não é chave IANA conhecida",
+    })
+  })
+
   it('o nome da unidade não é único, é guardado verbatim', async () => {
     await loginAs('owner')
     const a = await post<UnitResponse>(`/restaurants/${IDS.restaurant}/units`, { name: ' Centro ' })
@@ -540,12 +552,20 @@ describe('POST /users (A.3.9) — "não se concede o que não se detém"', () =>
     }
   })
 
-  it.each(['manager', 'hr'] as const)('%s cria gerente, RH e funcionário nas SUAS unidades', async (account) => {
+  it.each([
+    ['manager', ['manager', 'hr', 'employee']],
+    ['hr', ['hr', 'employee']],
+  ] as const)('%s cria %j nas SUAS unidades', async (account, roles) => {
     await loginAs(account)
-    for (const role of ['manager', 'hr', 'employee'] as const) {
+    for (const role of roles) {
       const user = await create(role, [IDS.centro], `${account}.cria.${role}@bellavista.dev`)
       expect(user).toMatchObject({ role, unit_ids: [IDS.centro], tenant_id: IDS.restaurant })
     }
+  })
+
+  it('RH NÃO cria gerente: não detém manage_schedule (D-CREATE da Stage 4.5 do backend)', async () => {
+    await loginAs('hr')
+    expect(await apiFailure(create('manager', [IDS.centro]))).toMatchObject(FORBIDDEN)
   })
 
   it.each(['manager', 'hr'] as const)('%s NÃO cria dono (403)', async (account) => {
@@ -655,7 +675,8 @@ describe('POST /users/invitations (A.3.10)', () => {
       ['manager', 'owner', [IDS.centro], 403],
       ['manager', 'employee', [], 403],
       ['manager', 'employee', [IDS.shopping], 403],
-      ['hr', 'manager', [IDS.shopping], 201],
+      ['hr', 'manager', [IDS.shopping], 403],
+      ['hr', 'hr', [IDS.shopping], 201],
       ['employee', 'employee', [IDS.centro], 403],
       ['admin', 'employee', [IDS.centro], 403],
     ]
@@ -823,16 +844,16 @@ describe('lacunas servidas só no mock (previstas): /me, listagens e edição de
     expect(await apiFailure(patch(path, { email: 'a@x.dev' }))).toMatchObject(FORBIDDEN)
   })
 
-  it('PATCH /units/{id} (Stage 4.4): dono edita nome e fuso; valida os dois', async () => {
+  it('PATCH /units/{id} (lacuna, só no mock): dono edita nome e fuso; valida os dois', async () => {
     await loginAs('owner')
     const path = `/units/${IDS.centro}`
-    expect(await patch<UnitDetails>(path, { name: 'Matriz', timezone: 'America/Manaus' })).toEqual({
+    expect(await patch<UnitResponse>(path, { name: 'Matriz', timezone: 'America/Manaus' })).toEqual({
       id: IDS.centro,
       restaurant_id: IDS.restaurant,
       name: 'Matriz',
       timezone: 'America/Manaus',
     })
-    expect(await patch<UnitDetails>(path, {})).toMatchObject({ name: 'Matriz', timezone: 'America/Manaus' })
+    expect(await patch<UnitResponse>(path, {})).toMatchObject({ name: 'Matriz', timezone: 'America/Manaus' })
     expect(await apiFailure(patch(path, { name: '  ' }))).toMatchObject({ status: 422, type: 'identity_error', detail: 'nome de unidade não pode ser vazio' })
     expect(await apiFailure(patch(path, { timezone: 'Marte/Olympus' }))).toMatchObject({ status: 422, type: 'identity_error' })
     expect(await apiFailure(patch('/units/nao-existe', { name: 'X' }))).toMatchObject(FORBIDDEN)

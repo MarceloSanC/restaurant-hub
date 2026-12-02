@@ -1,8 +1,8 @@
+import type { UnitResponse } from '@/shared/api/schema'
 import { renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { UnitDetails } from '@/shared/api/planned'
 import { fetchTransport, setTransport } from '@/shared/api/transport'
 
 const envState = vi.hoisted(() => ({ apiBaseUrl: 'http://api.test', apiMode: 'mock' as 'mock' | 'live', mockScenario: undefined }))
@@ -14,7 +14,7 @@ import { DEFAULT_TIMEZONE, workspaceApi, workspaceKeys } from './api'
 import { readUnitDirectory, removeFromUnitDirectory, saveToUnitDirectory } from './unit-directory'
 import { lastUnit, rememberUnit, useCurrentUnit, useWorkspace } from './useWorkspace'
 
-const unit = (id: string, name: string): UnitDetails => ({ id, restaurant_id: IDS.restaurant, name, timezone: DEFAULT_TIMEZONE })
+const unit = (id: string, name: string): UnitResponse => ({ id, restaurant_id: IDS.restaurant, name, timezone: DEFAULT_TIMEZONE })
 
 function wrapperAt(route: string) {
   return ({ children }: { children: ReactNode }) => (
@@ -263,7 +263,7 @@ describe('workspaceApi / workspaceKeys', () => {
     envState.apiMode = 'live'
     const capture = captureTransport(() => ({ status: 201, body: { id: 'u', restaurant_id: 'r', name: 'Centro', timezone: 'America/Sao_Paulo' } }))
     expect((await apiFailure(workspaceApi.me())).isNotAvailable).toBe(true)
-    expect((await apiFailure(workspaceApi.updateUnit('u', { name: 'x' }))).planned?.stage).toBe('4.4')
+    expect((await apiFailure(workspaceApi.updateUnit('u', { name: 'x' }))).planned?.stage).toBeNull()
     expect(capture.requests).toHaveLength(0)
     await expect(workspaceApi.createUnit('r', { name: 'Centro', timezone: 'America/Sao_Paulo' })).resolves.toMatchObject({ id: 'u' })
     expect(capture.requests).toHaveLength(1)

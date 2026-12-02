@@ -1,6 +1,6 @@
-import type { MeResponse, RestaurantSummary, UnitDetails, UserSummary } from '@/shared/api/planned'
-import type { Role } from '@/shared/api/schema'
-import { actorOf, authorize, can, issueTokens, tenantOf, toUserResponse, visibleUnitIds } from '../auth'
+import type { MeResponse, RestaurantSummary, UserSummary } from '@/shared/api/planned'
+import type { Role, UnitResponse } from '@/shared/api/schema'
+import { actorOf, authorize, can, issueTokens, tenantOf, toUserResponse, visibleUnitIds, permissionsOfRole } from '../auth'
 import { getDb, resetDb, type MockUser } from '../db'
 import {
   accepted,
@@ -70,7 +70,7 @@ export function sendSetupLink(user: MockUser, purpose: 'invitation' | 'password_
   return link
 }
 
-function unitDetails(unitId: string): UnitDetails {
+function unitDetails(unitId: string): UnitResponse {
   const unit = getDb().units.find((u) => u.id === unitId)
   if (!unit) throw notFound('identity_error', `unidade não encontrada: '${unitId}'`)
   return { ...unit }
@@ -80,11 +80,21 @@ function unitDetails(unitId: string): UnitDetails {
 function authorizeGrant(actor: MockUser, role: Role, unitIds: string[]): void {
   if (!can(actor, 'manage_users')) throw forbidden()
   if (role === 'platform_admin') throw forbidden()
-  if (actor.role !== 'owner') {
-    if (role === 'owner') throw forbidden()
-    if (unitIds.length === 0) throw forbidden()
-  }
+  // O ator precisa deter todas as permissões do papel criado (com `manage_schedule` só no
+  // gerente, o RH não cria gerente — D-CREATE da Stage 4.5 do backend).
+  if (!permissionsOfRole(role).every((perm) => can(actor, perm))) throw forbidden()
+  if (actor.role !== 'owner' && unitIds.length === 0) throw forbidden()
   unitIds.forEach((id) => authorize(actor, 'manage_users', id))
+}
+
+/** Chave IANA conhecida pelo runtime (o backend confere contra o `zoneinfo` do processo). */
+function isIanaZone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat('pt-BR', { timeZone: value })
+    return value.includes('/') || value === 'UTC'
+  } catch {
+    return false
+  }
 }
 
 function parseRole(raw: string): Role {
@@ -265,10 +275,13 @@ export function registerIdentityHandlers(router: MockRouter): void {
   // ── unidades ──────────────────────────────────────────────────────────────
   router.post('/restaurants/:restaurantId/units', (req) => {
     const actor = actorOf(req)
-    const name = str(asObject(req.body), 'name')
+    const body = asObject(req.body)
+    const name = str(body, 'name')
+    const timezone = body.timezone === undefined ? 'America/Sao_Paulo' : str(body, 'timezone')
     if (!can(actor, 'manage_tenant') || actor.tenant_id !== req.params.restaurantId) throw forbidden()
     if (name.trim() === '') throw unprocessable('identity_error', 'nome de unidade não pode ser vazio')
-    const unit = { id: crypto.randomUUID(), restaurant_id: actor.tenant_id, name, timezone: 'America/Sao_Paulo' }
+    if (!isIanaZone(timezone)) throw unprocessable('identity_error', `fuso horário inválido: '${timezone}' não é chave IANA conhecida`)
+    const unit = { id: crypto.randomUUID(), restaurant_id: actor.tenant_id, name, timezone }
     getDb().units.push(unit)
     return created({ id: unit.id, restaurant_id: unit.restaurant_id, name: unit.name, timezone: unit.timezone })
   })
@@ -285,10 +298,8 @@ export function registerIdentityHandlers(router: MockRouter): void {
       unit.name = body.name
     }
     if (typeof body.timezone === 'string') {
-      try {
-        new Intl.DateTimeFormat('pt-BR', { timeZone: body.timezone })
-      } catch {
-        throw unprocessable('identity_error', `fuso horário inválido: '${body.timezone}'`)
+      if (!isIanaZone(body.timezone)) {
+        throw unprocessable('identity_error', `fuso horário inválido: '${body.timezone}' não é chave IANA conhecida`)
       }
       unit.timezone = body.timezone
     }

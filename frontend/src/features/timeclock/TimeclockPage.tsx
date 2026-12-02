@@ -311,7 +311,7 @@ export function TimeclockPage() {
 
           <Callout title="Nesta versão o ponto é apenas relatório">
             Sem alertas em tempo real e sem valores monetários — horas extras, banco de horas e folha ficam fora da v1.
-            {can('manage_scheduling_settings') && (
+            {can('manage_schedule_settings') && (
               <>
                 {' '}
                 As tolerâncias de atraso e de saída antecipada ficam em{' '}

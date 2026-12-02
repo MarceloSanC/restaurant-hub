@@ -21,7 +21,7 @@ export function SchedulingSettingsPage() {
   useDocumentTitle('Escala e validações')
   const { can } = useSession()
   if (!can('view_schedule')) return <ErrorState error={FORBIDDEN} />
-  return <SchedulingSettingsContent canEdit={can('manage_scheduling_settings')} />
+  return <SchedulingSettingsContent canEdit={can('manage_schedule_settings')} />
 }
 
 function SchedulingSettingsContent({ canEdit }: { canEdit: boolean }) {

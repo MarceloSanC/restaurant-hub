@@ -3,8 +3,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useId, useMemo, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { errorMessage, isApiError } from '@/shared/api/errors'
-import { PLANNED, type UnitDetails, type UserSummary } from '@/shared/api/planned'
-import type { Role } from '@/shared/api/schema'
+import { PLANNED, type UserSummary } from '@/shared/api/planned'
+import type { Role, UnitResponse } from '@/shared/api/schema'
 import { Button } from '@/shared/ui/button'
 import { PreviewBadge } from '@/shared/ui/callout'
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTrigger } from '@/shared/ui/dialog'
@@ -16,7 +16,7 @@ import { buildAccessSchema, resolveUnitIds, type AccessValues } from '../schemas
 import { AccessFields } from './AccessFields'
 
 /** Troca papel e unidades de um usuário — PREVISTO (`PATCH /users/{id}`, lacuna `userList`). */
-export function EditAccessDialog({ user, actorRole, units }: { user: UserSummary; actorRole: Role; units: UnitDetails[] }) {
+export function EditAccessDialog({ user, actorRole, units }: { user: UserSummary; actorRole: Role; units: UnitResponse[] }) {
   const uid = useId()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)

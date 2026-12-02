@@ -50,6 +50,19 @@ describe('UnitsSettingsPage (modo demonstração)', () => {
     expect(window.localStorage.getItem(DIRECTORY_KEY)).toBeNull()
   })
 
+  it('cria a unidade com o fuso escolhido (padrão: horário de Brasília)', async () => {
+    await render()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Nova unidade' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByLabelText(/fuso horário/i)).toHaveValue('America/Sao_Paulo')
+    await user.type(within(dialog).getByLabelText(/nome da unidade/i), 'Manaus Centro')
+    await user.selectOptions(within(dialog).getByLabelText(/fuso horário/i), 'America/Manaus')
+    await user.click(within(dialog).getByRole('button', { name: 'Criar unidade' }))
+    const row = (await screen.findByText('Manaus Centro')).closest('tr') as HTMLElement
+    expect(within(row).getByText(/UTC−4/)).toBeInTheDocument()
+  })
+
   it('valida o nome no cliente antes de enviar', async () => {
     await render()
     const user = userEvent.setup()
@@ -76,7 +89,7 @@ describe('UnitsSettingsPage (modo demonstração)', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Editar Centro' }))
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText(/prévia · stage 4\.4/i)).toBeInTheDocument()
+    expect(within(dialog).getByText('Prévia')).toBeInTheDocument()
     const name = within(dialog).getByLabelText(/nome da unidade/i)
     await user.clear(name)
     await user.type(name, 'Centro Histórico')
@@ -103,7 +116,7 @@ describe('UnitsSettingsPage (modo live — sem listagem de unidades)', () => {
     const user = userEvent.setup()
     expect(await screen.findByText(/a api ainda não lista as unidades/i)).toBeInTheDocument()
     expect(screen.getByText('Nenhuma unidade ainda')).toBeInTheDocument()
-    expect(screen.getByText(/renomear unidade e ajustar o fuso: em desenvolvimento/i)).toBeInTheDocument()
+    expect(screen.getByText(/renomear unidade e ajustar o fuso: ainda não disponível/i)).toBeInTheDocument()
     expect(screen.getByText(/a api ainda não devolve os dados do restaurante/i)).toBeInTheDocument()
 
     await createUnit(user, 'Praia')

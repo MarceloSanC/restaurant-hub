@@ -11,7 +11,7 @@ const ALL: Permission[] = [
   'view_schedule',
   'manage_schedule',
   'view_own_schedule',
-  'manage_scheduling_settings',
+  'manage_schedule_settings',
   'view_timeclock',
   'view_hub',
 ]
@@ -56,7 +56,7 @@ describe('mapa de permissões', () => {
   })
 
   it('configuração de escala é só do dono (opção mais restritiva enquanto a 4.8 não decide)', () => {
-    expect(ROLES.filter((r) => hasPermission(r, 'manage_scheduling_settings'))).toEqual(['owner'])
+    expect(ROLES.filter((r) => hasPermission(r, 'manage_schedule_settings'))).toEqual(['owner'])
   })
 
   it('sem papel (anônimo) nada é permitido', () => {
@@ -84,9 +84,10 @@ describe('grantableRoles ("não se concede o que não se detém", A.3.9)', () =>
     expect(grantableRoles('owner')).toEqual(['owner', 'manager', 'hr', 'employee'])
   })
 
-  it('gerente e RH criam gerente, RH e funcionário — não dono', () => {
+  it('gerente cria gerente, RH e funcionário; RH cria RH e funcionário — nenhum cria dono', () => {
     expect(grantableRoles('manager')).toEqual(['manager', 'hr', 'employee'])
-    expect(grantableRoles('hr')).toEqual(['manager', 'hr', 'employee'])
+    // D-CREATE (Stage 4.5 do backend): o RH não detém manage_schedule, que o gerente tem.
+    expect(grantableRoles('hr')).toEqual(['hr', 'employee'])
   })
 
   it('funcionário e admin da plataforma não criam usuário de tenant', () => {
