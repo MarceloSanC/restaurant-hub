@@ -42,7 +42,7 @@ explica o escopo; não há contrato para construir tela.
 |---|---|---|---|
 | `1.1-spa-v1` | SPA v1: fundação + todas as telas (reais e em prévia) — [concept](stages/1.1-spa-v1/concept.md), [technical](stages/1.1-spa-v1/technical.md) | done | backend `df6147c` |
 | `3.1-backend-live-contract` | SPA ligada ao backend real: 3.10, 3.11, fuso e as 7 rotas da 4.5 promovidas; validada em modo live — [concept](stages/3.1-backend-live-contract/concept.md), [technical](stages/3.1-backend-live-contract/technical.md) | done | backend `211d02be` |
-| `2.1-workspace-from-api` | Unidades da sessão pelo `GET /me`: diretório local removido, "minha escala" só nas unidades do servidor; validada em modo live por roteiro versionado — [concept](stages/2.1-workspace-from-api/concept.md), [technical](stages/2.1-workspace-from-api/technical.md) | review | backend `294d3463` |
+| `2.1-workspace-from-api` | Unidades da sessão pelo `GET /me`: diretório local removido, "minha escala" só nas unidades do servidor; validada em modo live por roteiro versionado — [concept](stages/2.1-workspace-from-api/concept.md), [technical](stages/2.1-workspace-from-api/technical.md) | done | backend `294d3463` |
 
 > **Deriva do contrato:** resolvida pela Stage 2.1 (issue #9) — snapshot regravado do backend `294d3463`
 > (40 operações; a única diferença para `211d02be` é `GET /me`).

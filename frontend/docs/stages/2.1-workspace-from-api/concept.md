@@ -2,7 +2,7 @@
 title: Concept — Stage 2.1 — Unidades da sessão pelo GET /me
 description: Escopo, contrato, regras e decisões da Stage que troca o diretório local de unidades pelo GET /me do backend (pedidos #1 e #2)
 when-use: Para entender de onde vêm as unidades da sessão; ao mexer no seletor de unidade, em "minha escala" ou no mock de identity
-status: review
+status: done
 stage_id: 2.1-workspace-from-api
 issue_id: 9
 created_at: 2026-12-02

@@ -2,7 +2,7 @@
 title: Technical — Stage 2.1 — Unidades da sessão pelo GET /me
 description: Tasks e commits, deriva do contrato, gates medidos, o que mudou por tela, validação live (log versionado), decisões e o que não foi verificado
 when-use: Para auditar a Stage 2.1 ou retomar a partir dela
-status: review
+status: done
 stage_id: 2.1-workspace-from-api
 issue_id: 9
 created_at: 2026-12-02
@@ -102,3 +102,41 @@ Base: ADR 0.0.0026 §Consequences — a lista vem da mesma regra de visibilidade
 - Larguras de celular e tema escuro no modo live; o admin da plataforma no live (sem tela de unidade; coberto no mock).
 - Chave `rh:unit-directory:<tenant>` antiga fica no storage de quem usou a versão anterior: não é lida nem
   apagada (inofensiva; some ao limpar os dados do navegador).
+
+## 7. Auditoria (2026-12-02)
+
+Auditoria de contexto limpo, método `stage-audit` do backend adaptado. Veredito: **aprovada**, sem bloqueante.
+
+```
+[measurement] contrato — OpenAPI de `app.openapi()` do backend `294d3463` (checkout principal, sem tocar arquivos)
+  × `openapi.snapshot.json`: igualdade estrita do JSON inteiro (`info` inclusive); 40 operações, 64 schemas.
+  `gen:api:snapshot` reproduz `generated/types.ts` sem diff.
+[measurement] gate local — `npm ci && npm run check` em c845e7f: exit 0; 92 arquivos, 1.757 testes; cobertura
+  linhas 98,69% · ramos 93,65% · funções 97,43%. Amostra por commit (árvore limpa, `npm run build` + `vitest run`):
+  9624991 (1.749), 5321952 (1.754), 2f90ef8 (1.755) e a70b548 (1.757) exit 0. CI `quality` verde no run 46904358621.
+[measurement] mock × backend — `GET /me` do mock (`handlers/identity.ts`) conferido contra `get_my_account.py` e
+  `User.can_view_unit`: bypass só de owner/platform_admin; admin sem tenant → `restaurant: null`, `units: []`
+  (mesmo com vínculo); escopados só os vínculos do próprio tenant; ordem nome+id; 401 sem token ou sujeito
+  inexistente antes do 403 de tenant divergente; nenhum parâmetro lido. Nenhum papel em que o mock dê mais
+  unidades que o backend. Sonda no backend real: admin → `{restaurant: null, units: []}`, anônimo → 401,
+  gerente em rota do Norte → 403.
+[measurement] consumidores — nenhuma tela lê lista de unidades fora de `useWorkspace` (`GET /me`); a única rota
+  `/restaurants/{id}/units` usada é o POST de criação. Seletor, minha escala (`MySchedulePage` só `workspace.units`),
+  novo usuário (caixas = unidades do `/me`) e alcance de função (`reachesJobFunction` sobre `/me`). Unidade do
+  path fora do `/me`: `unit` nulo, seletor "Escolha a unidade" (AppShell.test), minha escala não a consulta e as
+  telas da unidade recebem o 403 do servidor — nada dela é exibido.
+[measurement] sessão — chave da consulta `['workspace','me', userId]`; `queryClient.clear()` no logout, na sessão
+  perdida e quando outra aba troca de conta (`SessionProvider.tsx`). O cache de 5 min não serve dado de outra
+  conta no mesmo navegador.
+[measurement] validação live refeita pelo auditor — `me-units.mjs` contra `294d3463` + Postgres de validação:
+  30/30 OK, exit 0 (depois do conserto abaixo). Roteiro sem credencial embutida e sem dependência nova
+  (`package.json` intocado; só módulos `node:`).
+[finding] o roteiro live abortava no Windows na limpeza do perfil do Chrome (`rmSync` EPERM 500 ms depois do
+  `kill`): sem resumo, sem `LIVE_LOG`, exit 1 numa corrida 30/30. Corrigido em 110a5fa (espera a saída, repete,
+  só avisa). Dentro da Stage.
+[finding] chave antiga `rh:unit-directory:<tenant>` fica no localStorage depois do logout: nunca lida pelo código,
+  não aparece para outra conta; risco baixo (nomes e ids de unidade em repouso num navegador compartilhado).
+  Já declarada em §6. Não-issue.
+[finding] a ordem do mock usa `<` de string do JS (unidade UTF-16), não ponto de código: só diverge do Python entre
+  caracteres fora do BMP e os de U+E000–U+FFFF em nomes de unidade. Sem efeito prático. Não-issue.
+```
