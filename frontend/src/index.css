@@ -48,13 +48,18 @@
   --sidebar-foreground: oklch(0.3 0.015 60);
   --sidebar-active: oklch(0.93 0.02 45);
 
-  /* paleta categórica de gráficos (validada para daltonismo deutan/protan) */
-  --chart-1: oklch(0.56 0.15 42);
-  --chart-2: oklch(0.55 0.11 230);
-  --chart-3: oklch(0.65 0.13 150);
-  --chart-4: oklch(0.72 0.14 85);
-  --chart-5: oklch(0.5 0.13 300);
-  --chart-6: oklch(0.6 0.02 60);
+  /* Paleta categórica de gráficos — os 6 primeiros slots da paleta de referência da skill
+     `dataviz`, em ordem FIXA (nunca ciclar; a cor segue a entidade, não a posição).
+     Medido com `validate_palette.js --mode light --surface #ffffff` em 2026-11-16: passa
+     faixa de luminosidade, piso de croma, separação para daltonismo (pior par adjacente
+     ΔE 9,1 protan) e piso de visão normal (ΔE 19,6). AVISO de contraste < 3:1 nos slots
+     3, 4 e 5 sobre o card claro: por isso todo gráfico tem rótulo ou tabela (DESIGN §3). */
+  --chart-1: #2a78d6;
+  --chart-2: #eb6834;
+  --chart-3: #1baf7a;
+  --chart-4: #eda100;
+  --chart-5: #e87ba4;
+  --chart-6: #008300;
 }
 
 .dark {
@@ -87,12 +92,15 @@
   --sidebar-foreground: oklch(0.85 0.006 75);
   --sidebar-active: oklch(0.28 0.03 45);
 
-  --chart-1: oklch(0.72 0.14 45);
-  --chart-2: oklch(0.7 0.1 230);
-  --chart-3: oklch(0.74 0.12 150);
-  --chart-4: oklch(0.8 0.13 85);
-  --chart-5: oklch(0.68 0.12 300);
-  --chart-6: oklch(0.7 0.02 60);
+  /* Mesmos 6 matizes, degraus do tema escuro (não é inversão automática). Medido com
+     `--mode dark --surface #1b1815`: todas as verificações passam, contraste ≥ 3:1 nos 6
+     (pior par adjacente para daltonismo ΔE 8,4; visão normal ΔE 19,3). */
+  --chart-1: #3987e5;
+  --chart-2: #d95926;
+  --chart-3: #199e70;
+  --chart-4: #c98500;
+  --chart-5: #d55181;
+  --chart-6: #0ca30c;
 }
 
 @theme inline {

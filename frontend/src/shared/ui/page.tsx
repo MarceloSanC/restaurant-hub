@@ -4,8 +4,9 @@ import { branding } from '@/shared/config/branding'
 import { cn } from '@/shared/lib/utils'
 
 /** Define o `<title>` da aba enquanto a página está montada. */
-export function useDocumentTitle(title: string): void {
+export function useDocumentTitle(title: string | null): void {
   useEffect(() => {
+    if (title === null) return
     const previous = document.title
     document.title = `${title} · ${branding.appName}`
     return () => {
@@ -21,15 +22,21 @@ interface PageHeaderProps {
   actions?: ReactNode
   /** Linha acima do título: breadcrumb, selo de prévia… */
   eyebrow?: ReactNode
+  /**
+   * `false` quando uma tela FILHA define o `<title>` (layout com seções): o efeito do pai
+   * roda depois do dos filhos e sobrescreveria o título da seção.
+   */
+  setsDocumentTitle?: boolean
 }
 
 /** Cabeçalho de página: um único `h1` por tela + descrição + ações. */
-export function PageHeader({ title, description, actions, eyebrow }: PageHeaderProps) {
-  useDocumentTitle(title)
+export function PageHeader({ title, description, actions, eyebrow, setsDocumentTitle = true }: PageHeaderProps) {
+  useDocumentTitle(setsDocumentTitle ? title : null)
   return (
     <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex min-w-0 flex-col gap-1.5">
-        {eyebrow}
+        {/* Em linha: como item da coluna flex, um selo esticaria na largura toda. */}
+        {eyebrow && <div className="flex flex-wrap items-center gap-2">{eyebrow}</div>}
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
         {description && <div className="max-w-3xl text-sm text-muted-foreground">{description}</div>}
       </div>

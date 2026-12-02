@@ -1,4 +1,5 @@
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { branding } from '@/shared/config/branding'
 import { readJson, STORAGE_PREFIX, writeJson } from '@/shared/lib/storage'
 
 /**
@@ -48,8 +49,19 @@ function systemPrefersDark(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches
 }
 
+/** Preferência salva → só os campos com valor conhecido (storage editado à mão ou de versão antiga). */
+function readStored(): Appearance {
+  const raw: unknown = readJson<unknown>(KEY, null)
+  const saved = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {}
+  return {
+    theme: saved.theme === 'light' || saved.theme === 'dark' || saved.theme === 'system' ? saved.theme : DEFAULTS.theme,
+    accent: ACCENT_PRESETS.some((preset) => preset.id === saved.accent) ? (saved.accent as string) : DEFAULTS.accent,
+    density: saved.density === 'comfortable' || saved.density === 'compact' ? saved.density : DEFAULTS.density,
+  }
+}
+
 export function AppearanceProvider({ children }: { children: ReactNode }) {
-  const [appearance, setAppearance] = useState<Appearance>(() => ({ ...DEFAULTS, ...readJson<Partial<Appearance>>(KEY, {}) }))
+  const [appearance, setAppearance] = useState<Appearance>(readStored)
   const [systemDark, setSystemDark] = useState(systemPrefersDark)
 
   useEffect(() => {
@@ -70,6 +82,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     const preset = ACCENT_PRESETS.find((p) => p.id === appearance.accent)
     const value = preset ? (resolvedTheme === 'dark' ? preset.dark : preset.light) : null
     if (value) root.style.setProperty('--accent', value)
+    else if (branding.accentColor) root.style.setProperty('--accent', branding.accentColor)
     else root.style.removeProperty('--accent')
   }, [resolvedTheme, appearance.density, appearance.accent])
 

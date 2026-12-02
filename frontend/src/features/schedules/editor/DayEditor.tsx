@@ -1,0 +1,173 @@
+import { Clock, EllipsisVertical, Minus, Plus, Trash2, UserPlus } from 'lucide-react'
+import type { BandResult, DemandResult } from '@/shared/api/planned'
+import type { IsoDate } from '@/shared/lib/datetime'
+import { formatDayLong, formatMinutes } from '@/shared/lib/format'
+import { cn } from '@/shared/lib/utils'
+import { Button } from '@/shared/ui/button'
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/shared/ui/menu'
+import { AssignmentSummary, CoverageBadge, DemandFill } from '../components/schedule-parts'
+import { bandsOfDay, coverageOf, formatBandTime, functionLabel } from '../lib/schedule-view'
+import { MAX_DEMAND_QUANTITY, pendingQuantity } from './batch'
+import { useEditor } from './context'
+
+function DemandEditor({ band, demand }: { band: BandResult; demand: DemandResult }) {
+  const { editor, flagged, open } = useEditor()
+  const name = functionLabel(demand)
+  // O N do passo parte do que já foi PEDIDO (lote), não do que o servidor devolveu por último.
+  const quantity = pendingQuantity(editor.batch, demand.demand_id, editor.index) ?? demand.quantity
+  const setQuantity = (next: number) => editor.apply({ op: 'change_demand_quantity', demand_id: demand.demand_id, quantity: next })
+  const hasPeople = demand.assignments.length > 0
+  return (
+    <li className="flex flex-col gap-2 rounded-md bg-muted/40 p-2.5" aria-label={`Demanda de ${name}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-sm font-medium text-foreground">{name}</span>
+          <DemandFill demand={demand} />
+        </div>
+        <div className="flex items-center gap-1">
+          <Button
+            variant="outline"
+            size="icon-sm"
+            aria-label={`Diminuir vagas de ${name}`}
+            disabled={quantity <= 0}
+            onClick={() => setQuantity(quantity - 1)}
+          >
+            <Minus aria-hidden />
+          </Button>
+          <span className="tabular w-8 text-center text-sm" aria-label={`${quantity} vagas de ${name}`}>
+            {quantity}
+          </span>
+          <Button
+            variant="outline"
+            size="icon-sm"
+            aria-label={`Aumentar vagas de ${name}`}
+            disabled={quantity >= MAX_DEMAND_QUANTITY}
+            onClick={() => setQuantity(quantity + 1)}
+          >
+            <Plus aria-hidden />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Retirar demanda de ${name}`}
+            title={hasPeople ? 'Desaloque as pessoas antes de retirar a demanda' : undefined}
+            disabled={hasPeople}
+            onClick={() => editor.apply({ op: 'withdraw_demand', demand_id: demand.demand_id })}
+          >
+            <Trash2 aria-hidden />
+          </Button>
+        </div>
+      </div>
+      <ul className="flex flex-wrap gap-1.5">
+        {demand.assignments.map((a) => (
+          <li key={a.assignment_id} className="max-w-full">
+            <button
+              type="button"
+              onClick={() => open({ kind: 'assignment', assignmentId: a.assignment_id })}
+              aria-label={`${a.display_name}, ${formatMinutes(a.worked_minutes)} — ajustar alocação`}
+              className={cn(
+                'flex min-h-9 max-w-full items-center rounded-md border border-border bg-card px-2.5 py-1 text-xs shadow-xs transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden',
+                flagged.get(a.assignment_id) === 'block' && 'border-negative/60',
+                flagged.get(a.assignment_id) === 'warn' && 'border-warning',
+              )}
+            >
+              <AssignmentSummary assignment={a} flag={flagged.get(a.assignment_id)} />
+            </button>
+          </li>
+        ))}
+        <li>
+          <Button
+            variant={demand.assignments.length < demand.quantity ? 'outline' : 'ghost'}
+            size="sm"
+            className="min-h-9"
+            aria-label={`Alocar em ${name}, turno ${formatBandTime(band.time_range)}`}
+            onClick={() => open({ kind: 'assign', demandId: demand.demand_id })}
+          >
+            <UserPlus aria-hidden />
+            Alocar
+          </Button>
+        </li>
+      </ul>
+    </li>
+  )
+}
+
+function BandEditor({ band }: { band: BandResult }) {
+  const { editor, open } = useEditor()
+  const time = formatBandTime(band.time_range)
+  const people = band.demands.reduce((n, d) => n + d.assignments.length, 0)
+  return (
+    <article className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3 shadow-xs" aria-label={`Turno ${time}`}>
+      <header className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <h4 className="tabular flex items-center gap-1.5 text-sm font-semibold text-foreground">
+            <Clock className="size-3.5 text-muted-foreground" aria-hidden />
+            {time}
+          </h4>
+          <span className="text-xs text-muted-foreground">
+            {band.time_range.break_minutes > 0 ? `intervalo ${formatMinutes(band.time_range.break_minutes)}` : 'sem intervalo'}
+          </span>
+        </div>
+        <Menu>
+          <MenuTrigger asChild>
+            <Button variant="ghost" size="icon-sm" aria-label={`Ações do turno ${time}`}>
+              <EllipsisVertical aria-hidden />
+            </Button>
+          </MenuTrigger>
+          <MenuContent>
+            <MenuItem onSelect={() => open({ kind: 'band', day: band.operational_day, bandId: band.band_id })}>
+              Editar horário e intervalo
+            </MenuItem>
+            <MenuItem
+              tone="destructive"
+              disabled={people > 0}
+              onSelect={() => editor.apply({ op: 'disable_band', band_id: band.band_id })}
+            >
+              {people > 0 ? 'Desabilitar turno (desaloque as pessoas antes)' : 'Desabilitar turno'}
+            </MenuItem>
+          </MenuContent>
+        </Menu>
+      </header>
+      {band.demands.length === 0 ? (
+        <p className="text-xs text-muted-foreground">Sem demanda ainda: diga quantas pessoas de cada função este turno precisa.</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {band.demands.map((demand) => (
+            <DemandEditor key={demand.demand_id} band={band} demand={demand} />
+          ))}
+        </ul>
+      )}
+      <Button variant="ghost" size="sm" className="self-start" onClick={() => open({ kind: 'demand', bandId: band.band_id })}>
+        <Plus aria-hidden />
+        Adicionar demanda
+      </Button>
+    </article>
+  )
+}
+
+/** Um dia operacional no editor: turnos → demandas → alocações, tudo acionável. */
+export function DayEditor({ day }: { day: IsoDate }) {
+  const { editor, open } = useEditor()
+  const bands = bandsOfDay(editor.current.bands, day)
+  return (
+    <section aria-label={formatDayLong(day)} className="flex flex-col gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <h3 className="text-base font-semibold text-foreground first-letter:uppercase">{formatDayLong(day)}</h3>
+          {bands.length > 0 && <CoverageBadge coverage={coverageOf(bands)} short />}
+        </div>
+        <Button variant="outline" size="sm" onClick={() => open({ kind: 'band', day })}>
+          <Plus aria-hidden />
+          Adicionar turno
+        </Button>
+      </header>
+      {bands.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+          Nenhum turno neste dia. Adicione o primeiro para declarar a demanda.
+        </p>
+      ) : (
+        bands.map((band) => <BandEditor key={band.band_id} band={band} />)
+      )}
+    </section>
+  )
+}

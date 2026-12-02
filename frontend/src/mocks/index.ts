@@ -53,7 +53,9 @@ export function createMockTransport(options: MockOptions = {}): Transport {
     const body = request.body === undefined ? undefined : (JSON.parse(JSON.stringify(request.body)) as unknown)
     const response = await router.handle({ ...request, body }, API_PREFIX)
     if (request.method !== 'GET') saveDb()
-    return { status: response.status, body: response.body === null ? null : (JSON.parse(JSON.stringify(response.body)) as unknown) }
+    // `undefined` não existe em JSON: handler sem corpo responde `null`, como um 204.
+    const empty = response.body === null || response.body === undefined
+    return { status: response.status, body: empty ? null : (JSON.parse(JSON.stringify(response.body)) as unknown) }
   }
 }
 

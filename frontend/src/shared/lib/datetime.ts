@@ -33,24 +33,57 @@ export function toNaive(date: Date): NaiveDateTime {
   return `${toIsoDate(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
 }
 
+/**
+ * Campos de parede como instante UTC. Toda ARITMÉTICA (somar minutos, medir duração)
+ * passa por aqui: o horário é o da unidade, então o horário de verão do fuso do
+ * navegador não pode esticar nem encolher um turno (o backend calcula `end - start`
+ * com datetimes ingênuos). Também é o que recusa data fora do calendário (31/02).
+ */
+function wallClockMs(parts: readonly number[]): number | null {
+  const [y = 0, mo = 0, d = 0, h = 0, mi = 0, s = 0] = parts
+  if (y < 1000 || h > 23 || mi > 59 || s > 59) return null
+  const ms = Date.UTC(y, mo - 1, d, h, mi, s)
+  const back = new Date(ms)
+  return back.getUTCFullYear() === y && back.getUTCMonth() === mo - 1 && back.getUTCDate() === d ? ms : null
+}
+
+function dateParts(iso: IsoDate): number[] {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
+  const parts = match ? match.slice(1).map(Number) : []
+  if (!match || wallClockMs(parts) === null) throw new Error(`data inválida: '${iso}'`)
+  return parts
+}
+
+/** Campos numéricos + instante de parede de um ingênuo; lança se tiver offset ou não existir. */
+function readNaive(value: NaiveDateTime): { parts: number[]; ms: number } {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value)
+  const parts = match ? match.slice(1).map((part) => Number(part ?? 0)) : []
+  const ms = match ? wallClockMs(parts) : null
+  if (ms === null) throw new Error(`horário ingênuo inválido: '${value}'`)
+  return { parts, ms }
+}
+
+/** Instante UTC "de parede" → `YYYY-MM-DDTHH:mm:ss`. */
+function wallClockToNaive(ms: number): NaiveDateTime {
+  const d = new Date(ms)
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`
+}
+
 /** `YYYY-MM-DD` → `Date` à meia-noite local (sem o deslocamento de `new Date(iso)`). */
 export function parseIsoDate(iso: IsoDate): Date {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
-  if (!match) throw new Error(`data inválida: '${iso}'`)
-  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+  const [y = 0, mo = 0, d = 0] = dateParts(iso)
+  return new Date(y, mo - 1, d)
 }
 
 /** ISO ingênuo (com ou sem segundos) → `Date` local. Lança se tiver offset. */
 export function parseNaive(value: NaiveDateTime): Date {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value)
-  if (!match) throw new Error(`horário ingênuo inválido: '${value}'`)
-  const [, y, mo, d, h, mi, s] = match
-  return new Date(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), Number(s ?? 0))
+  const [y = 0, mo = 0, d = 0, h = 0, mi = 0, s = 0] = readNaive(value).parts
+  return new Date(y, mo - 1, d, h, mi, s)
 }
 
 /** Normaliza para `YYYY-MM-DDTHH:mm:ss` (aceita sem segundos, como o `datetime-local`). */
 export function normalizeNaive(value: string): NaiveDateTime {
-  return toNaive(parseNaive(value))
+  return wallClockToNaive(readNaive(value).ms)
 }
 
 /** Junta data e `HH:mm` num ingênuo; `dayOffset` desloca a data (turno que cruza a meia-noite). */
@@ -68,9 +101,7 @@ export function addDays(iso: IsoDate, days: number): IsoDate {
 }
 
 export function addMinutes(value: NaiveDateTime, minutes: number): NaiveDateTime {
-  const d = parseNaive(value)
-  d.setMinutes(d.getMinutes() + minutes)
-  return toNaive(d)
+  return wallClockToNaive(readNaive(value).ms + minutes * 60_000)
 }
 
 /** Dias corridos de `from` a `to` (inteiro; negativo se `to` vem antes). */
@@ -112,7 +143,7 @@ export function endOfMonth(iso: IsoDate): IsoDate {
 
 /** Minutos entre dois ingênuos (b − a). */
 export function minutesBetween(a: NaiveDateTime, b: NaiveDateTime): number {
-  return Math.round((parseNaive(b).getTime() - parseNaive(a).getTime()) / 60_000)
+  return Math.round((readNaive(b).ms - readNaive(a).ms) / 60_000)
 }
 
 /** `HH:mm` de um ingênuo. */

@@ -20,11 +20,13 @@ export default mergeConfig(
         // conta 0% e reprova. Diferente do erp-intel, o shell, a sessão e as primitivas
         // NÃO ficam de fora — são exatamente as peças mais reutilizadas.
         include: ['src/**/*.{ts,tsx}'],
+        // Mesmo piso do backend (`fail_under = 90`). Medido ao fechar a Stage 1.1: 98,7% linhas,
+        // 93,8% ramos, 97,4% funções — o piso deixa folga, não é a meta.
         thresholds: {
-          statements: 80,
-          branches: 75,
-          functions: 75,
-          lines: 80,
+          statements: 90,
+          branches: 90,
+          functions: 90,
+          lines: 90,
         },
         exclude: [
           ...coverageConfigDefaults.exclude,

@@ -72,7 +72,7 @@ export function SetPasswordPage() {
             id="password"
             label="Nova senha"
             error={errors.password?.message}
-            description={`Mínimo de ${PASSWORD_MIN} caracteres, com letra e número.`}
+            description={`Mínimo de ${PASSWORD_MIN} caracteres. Uma frase fácil de lembrar funciona bem.`}
             required
           >
             {(aria) => <Input type="password" autoComplete="new-password" autoFocus {...aria} {...form.register('password')} />}

@@ -56,7 +56,9 @@ computador do escritório **e** no celular entre um serviço e outro. Prioridade
 | Feedback de mutação | `toast.success(...)` / `toast.error(...)` |
 | Configuração liga/desliga | `SettingRow` + `Switch` |
 
-Gráficos (Recharts): cores de `var(--chart-N)`; eixo e grade com `var(--border)`/`var(--muted-foreground)`;
+Gráficos (Recharts): cores de `var(--chart-N)` em **ordem fixa** (paleta validada pelo `validate_palette.js`
+da skill `dataviz` nos dois temas — o resultado medido está no comentário dos tokens em `src/index.css`;
+trocar um tom exige rodar o validador de novo); cor de status (`positive`/`negative`/`warning`) nunca vira série; eixo e grade com `var(--border)`/`var(--muted-foreground)`;
 legenda sempre presente com mais de uma série; tooltip com valor formatado por `shared/lib/format`;
 **todo gráfico tem resumo textual** (tabela ou frase) para leitor de tela.
 

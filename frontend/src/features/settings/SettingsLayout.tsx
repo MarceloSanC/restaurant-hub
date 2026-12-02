@@ -25,7 +25,7 @@ export function SettingsLayout({ sections }: { sections: SettingsSection[] }) {
 
   return (
     <Page>
-      <PageHeader title="Configurações" description="Restaurante, acessos, regras da escala, módulos e preferências pessoais." />
+      <PageHeader setsDocumentTitle={false} title="Configurações" description="Restaurante, acessos, regras da escala, módulos e preferências pessoais." />
       <div className="flex flex-col gap-6 lg:flex-row lg:gap-10">
         <nav aria-label="Seções de configuração" className="flex shrink-0 flex-col gap-4 lg:w-60">
           {groups.map((group) => (

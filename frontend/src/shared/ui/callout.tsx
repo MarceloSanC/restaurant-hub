@@ -1,7 +1,7 @@
 import { AlertTriangle, CheckCircle2, FlaskConical, Info, XCircle, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { env } from '@/shared/config/env'
-import type { PlannedRef } from '@/shared/api/errors'
+import { plannedObject, type PlannedRef } from '@/shared/api/errors'
 import { cn } from '@/shared/lib/utils'
 import { Badge } from './badge'
 
@@ -63,7 +63,7 @@ export function PreviewNotice({ planned, className }: { planned: PlannedRef; cla
   if (env.apiMode !== 'mock') return null
   return (
     <Callout tone="info" title="Prévia com dados de demonstração" className={className}>
-      {planned.title} ainda não existe no backend
+      O backend ainda não oferece {plannedObject(planned)}
       {planned.stage ? ` (chega com a Stage ${planned.stage})` : ' (lacuna registrada para o backend)'}. A tela já
       segue o contrato previsto; nada aqui é gravado no servidor real.
     </Callout>

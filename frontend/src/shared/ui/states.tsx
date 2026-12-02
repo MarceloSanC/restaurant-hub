@@ -1,6 +1,6 @@
 import { AlertCircle, Construction, Inbox, Lock, RefreshCw, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { isApiError, type PlannedRef } from '@/shared/api/errors'
+import { isApiError, plannedObject, type PlannedRef } from '@/shared/api/errors'
 import { Button } from './button'
 import { cn } from '@/shared/lib/utils'
 
@@ -76,7 +76,7 @@ export function NotAvailableState({ planned, className }: { planned?: PlannedRef
   return (
     <StateFrame icon={Construction} tone="info" title="Recurso em desenvolvimento" className={className} role="status">
       <p>
-        {planned?.title ?? 'Esta tela'} depende de uma rota que o backend ainda não expõe
+        O backend ainda não oferece {plannedObject(planned)}
         {planned?.stage ? (
           <>
             {' '}
