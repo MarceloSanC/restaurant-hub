@@ -37,8 +37,8 @@ function linesOf<T extends { demand_id: string }>(items: readonly T[], index: Ba
     const line: ProposalLine = {
       key: key(item),
       day: found.band.operational_day,
-      start: found.band.time_range.start,
-      text: `${formatBandTime(found.band.time_range)} · ${functionLabel(found.demand)} — ${describe(item)}`,
+      start: found.band.start,
+      text: `${formatBandTime(found.band)} · ${functionLabel(found.demand)} — ${describe(item)}`,
     }
     byDay.set(line.day, [...(byDay.get(line.day) ?? []), line])
   }

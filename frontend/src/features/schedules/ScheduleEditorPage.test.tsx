@@ -133,7 +133,7 @@ describe('ScheduleEditorPage — conflito de versão', () => {
   const external = () =>
     scheduleApi.publish(UNIT, CURRENT, {
       expected_version: 7,
-      operations: [{ op: 'enable_band', band_id: 'por-fora', time_range: { start: combine(MONDAY, '06:00'), end: combine(MONDAY, '09:00'), break_minutes: 0 } }],
+      operations: [{ op: 'enable_band', band_id: 'por-fora', start: combine(MONDAY, '06:00'), end: combine(MONDAY, '09:00'), break_minutes: 0 }],
       acknowledgements: [],
     })
 

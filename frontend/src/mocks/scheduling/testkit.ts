@@ -1,5 +1,5 @@
-import type { ScheduleOperation, SchedulingSettings, TimeRange } from '@/shared/api/planned'
-import type { Employee } from '@/shared/api/schema'
+import type { SchedulingSettings } from '@/shared/api/planned'
+import type { Employee, ScheduleOperation, TimeRange } from '@/shared/api/schema'
 import { addDays, combine, type IsoDate } from '@/shared/lib/datetime'
 import type { MockBand, MockDb, MockSchedule } from '../db'
 import { DEFAULT_SCHEDULING_SETTINGS } from '../seed/defaults'
@@ -85,7 +85,7 @@ export function range(offset: number, start: string, end: string, breakMinutes =
 
 // ── fábricas de operações ────────────────────────────────────────────────────
 export const op = {
-  band: (bandId: string, timeRange: TimeRange): ScheduleOperation => ({ op: 'enable_band', band_id: bandId, time_range: timeRange }),
+  band: (bandId: string, timeRange: TimeRange): ScheduleOperation => ({ op: 'enable_band', band_id: bandId, ...timeRange }),
   demand: (demandId: string, bandId: string, fn: string, quantity = 1): ScheduleOperation => ({
     op: 'declare_demand',
     demand_id: demandId,

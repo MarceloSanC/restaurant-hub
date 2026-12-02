@@ -62,11 +62,11 @@ describe('ErrorState', () => {
   })
 
   it('not_available: estado "em desenvolvimento" com a Stage, como status (não alerta)', () => {
-    render(<ErrorState error={new ApiError({ status: 501, type: 'not_available', planned: PLANNED.schedules })} onRetry={vi.fn()} />)
+    render(<ErrorState error={new ApiError({ status: 501, type: 'not_available', planned: PLANNED.schedulingSettings })} onRetry={vi.fn()} />)
     const status = screen.getByRole('status')
     expect(status).toHaveTextContent('Recurso em desenvolvimento')
-    expect(status).toHaveTextContent(plannedObject(PLANNED.schedules))
-    expect(status).toHaveTextContent('Stage 4.5')
+    expect(status).toHaveTextContent(plannedObject(PLANNED.schedulingSettings))
+    expect(status).toHaveTextContent('Stage 4.8')
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.queryByRole('button')).toBeNull()
   })
@@ -129,10 +129,10 @@ describe('Callout', () => {
 
 describe('PreviewNotice / PreviewBadge', () => {
   it('modo mock: avisa que é prévia e cita a Stage', () => {
-    render(<PreviewNotice planned={PLANNED.schedules} />)
+    render(<PreviewNotice planned={PLANNED.schedulingSettings} />)
     const note = screen.getByRole('note')
     expect(note).toHaveTextContent('Prévia com dados de demonstração')
-    expect(note).toHaveTextContent('O backend ainda não oferece a montagem e a consulta da escala (chega com a Stage 4.5)')
+    expect(note).toHaveTextContent('O backend ainda não oferece a configuração da escala do restaurante (chega com a Stage 4.8)')
     expect(note).toHaveTextContent(/nada aqui é gravado no servidor real/)
   })
 
@@ -143,13 +143,13 @@ describe('PreviewNotice / PreviewBadge', () => {
 
   it('modo live: não renderiza nada (a tela cai em NotAvailableState)', () => {
     envState.apiMode = 'live'
-    const { container } = render(<PreviewNotice planned={PLANNED.schedules} />)
+    const { container } = render(<PreviewNotice planned={PLANNED.schedulingSettings} />)
     expect(container).toBeEmptyDOMElement()
   })
 
   it('PreviewBadge mostra a Stage quando há e "Lacuna da API" no title quando não', () => {
-    const { rerender } = render(<PreviewBadge planned={PLANNED.schedules} />)
-    expect(screen.getByText('Prévia · Stage 4.5')).toHaveAttribute('title', 'Depende da Stage 4.5 do backend')
+    const { rerender } = render(<PreviewBadge planned={PLANNED.schedulingSettings} />)
+    expect(screen.getByText('Prévia · Stage 4.8')).toHaveAttribute('title', 'Depende da Stage 4.8 do backend')
     rerender(<PreviewBadge planned={PLANNED.me} />)
     expect(screen.getByText('Prévia')).toHaveAttribute('title', 'Lacuna da API')
   })

@@ -15,8 +15,26 @@ export function EditorAlerts() {
   const { editor } = useEditor()
   const evaluation = schedulingError(editor.evaluationError)
   const publication = schedulingError(editor.publishError)
-  const conflict = [evaluation, publication].find((e) => e?.code === 'version_conflict')
+  const conflict = [evaluation, publication].find((e) => e?.code === 'schedule_version_conflict')
   const pending = editor.batch.length
+
+  if (conflict?.changed_neighbour_id) {
+    // A escala editada não mudou; uma vizinha sim. Reenviar o mesmo lote reavalia a fronteira
+    // contra a vizinha atual (ADR 4.4.0005 §Decision 3 do backend).
+    return (
+      <Callout tone="warning" title="A escala da semana vizinha foi alterada por outra pessoa">
+        <p>
+          Esta escala continua na versão {conflict.current_version}, mas a semana ao lado mudou e pode afetar descanso e
+          sobreposição na virada da semana. Reavalie suas {plural(pending, 'alteração', 'alterações')} contra ela.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => void editor.reload(true)}>
+            Reavaliar minhas alterações
+          </Button>
+        </div>
+      </Callout>
+    )
+  }
 
   if (conflict) {
     return (

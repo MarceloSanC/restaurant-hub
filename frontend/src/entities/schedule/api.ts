@@ -1,56 +1,54 @@
 import { apiFetch } from '@/shared/api/client'
 import {
-  PLANNED,
   type AutofillPreview,
-  type CalendarResult,
-  type CreateScheduleRequest,
-  type EvaluateScheduleRequest,
-  type EvaluationResult,
-  type MySchedule,
-  type PublishScheduleRequest,
-  type ScheduleResult,
-  type ScheduleSummary,
+  PLANNED,
   type SchedulingSettings,
   type UpdateSchedulingSettingsRequest,
 } from '@/shared/api/planned'
+import type {
+  CalendarResult,
+  CreateScheduleRequest,
+  EvaluateScheduleRequest,
+  EvaluationResult,
+  MySchedule,
+  PublishScheduleRequest,
+  ScheduleResult,
+  ScheduleSummary,
+} from '@/shared/api/schema'
 import type { IsoDate } from '@/shared/lib/datetime'
 
 const enc = encodeURIComponent
 const base = (unitId: string) => `/units/${enc(unitId)}`
 
 /**
- * Escala — TUDO PREVISTO (Stage 4.5 + 4.6/4.7/4.8 + Step 5). Os paths seguem o contrato
- * INFERRED do catálogo (C.7): unidade no path como em staff, tenant do token.
+ * Escala — as 7 rotas da Stage 4.5 do backend são REAIS (unidade no path, tenant do token);
+ * auto-preenchimento (Step 5) e configuração (4.6/4.8) continuam PREVISTOS.
  */
 export const scheduleApi = {
   create: (unitId: string, body: CreateScheduleRequest) =>
-    apiFetch<ScheduleSummary>(`${base(unitId)}/schedules`, { method: 'POST', body, planned: PLANNED.schedules }),
+    apiFetch<ScheduleSummary>(`${base(unitId)}/schedules`, { method: 'POST', body }),
   get: (unitId: string, scheduleId: string) =>
-    apiFetch<ScheduleResult>(`${base(unitId)}/schedules/${enc(scheduleId)}`, { planned: PLANNED.schedules }),
+    apiFetch<ScheduleResult>(`${base(unitId)}/schedules/${enc(scheduleId)}`),
+  /**
+   * Escalas que TERMINAM antes de `before` (S6, mais recentes primeiro; `limit` de 1 a 52). A rota
+   * não lista a corrente nem as futuras: essas vêm do calendário.
+   */
   listPast: (unitId: string, before: IsoDate, limit = 10) =>
-    apiFetch<ScheduleSummary[]>(`${base(unitId)}/schedules`, { query: { before, limit }, planned: PLANNED.schedules }),
+    apiFetch<ScheduleSummary[]>(`${base(unitId)}/schedules`, { query: { before, limit } }),
   /** Avaliação AO VIVO: aplica o lote em memória e devolve violações — não grava. */
   evaluate: (unitId: string, scheduleId: string, body: EvaluateScheduleRequest) =>
-    apiFetch<EvaluationResult>(`${base(unitId)}/schedules/${enc(scheduleId)}/evaluations`, {
-      method: 'POST',
-      body,
-      planned: PLANNED.schedules,
-    }),
+    apiFetch<EvaluationResult>(`${base(unitId)}/schedules/${enc(scheduleId)}/evaluations`, { method: 'POST', body }),
   /** Salvar = publicar (não há rascunho no servidor). */
   publish: (unitId: string, scheduleId: string, body: PublishScheduleRequest) =>
-    apiFetch<ScheduleResult>(`${base(unitId)}/schedules/${enc(scheduleId)}/publications`, {
-      method: 'POST',
-      body,
-      planned: PLANNED.schedules,
-    }),
+    apiFetch<ScheduleResult>(`${base(unitId)}/schedules/${enc(scheduleId)}/publications`, { method: 'POST', body }),
   calendar: (unitId: string, firstDay: IsoDate, lastDay: IsoDate) =>
-    apiFetch<CalendarResult>(`${base(unitId)}/calendar`, {
-      query: { first_day: firstDay, last_day: lastDay },
-      planned: PLANNED.schedules,
-    }),
-  /** Minha escala — composta sobre as unidades do ator (forma provável da 4.5). */
-  mySchedule: (firstDay: IsoDate, lastDay: IsoDate) =>
-    apiFetch<MySchedule>('/me/schedule', { query: { first_day: firstDay, last_day: lastDay }, planned: PLANNED.mySchedule }),
+    apiFetch<CalendarResult>(`${base(unitId)}/calendar`, { query: { first_day: firstDay, last_day: lastDay } }),
+  /**
+   * Minha escala NUMA unidade (S7): o "eu" é o sujeito do token. A rota é por unidade (D-OWN
+   * do backend); compor as unidades do ator é do cliente (`useMySchedule`).
+   */
+  mySchedule: (unitId: string, firstDay: IsoDate, lastDay: IsoDate) =>
+    apiFetch<MySchedule>(`${base(unitId)}/my-schedule`, { query: { first_day: firstDay, last_day: lastDay } }),
   autofillPreview: (unitId: string, scheduleId: string, expectedVersion: number) =>
     apiFetch<AutofillPreview>(`${base(unitId)}/schedules/${enc(scheduleId)}/autofill-preview`, {
       method: 'POST',
@@ -72,5 +70,6 @@ export const scheduleKeys = {
   calendar: (unitId: string, firstDay: IsoDate, lastDay: IsoDate) =>
     ['schedule', unitId, 'calendar', firstDay, lastDay] as const,
   mine: (firstDay: IsoDate, lastDay: IsoDate) => ['schedule', 'mine', firstDay, lastDay] as const,
+  mineInUnit: (unitId: string, firstDay: IsoDate, lastDay: IsoDate) => ['schedule', 'mine', firstDay, lastDay, unitId] as const,
   settings: () => ['schedule', 'settings'] as const,
 }

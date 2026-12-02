@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { AssignmentResult, BandResult } from '@/shared/api/planned'
-import type { Employee } from '@/shared/api/schema'
+import type { AssignmentResult, BandResult, Employee } from '@/shared/api/schema'
 import { employeeTotals } from '../lib/schedule-view'
 import { buildCandidates, filterCandidates } from './assign-candidates'
 
@@ -18,10 +17,10 @@ const lunch: BandResult = {
   band_id: 'lunch',
   schedule_id: 's1',
   operational_day: '2026-03-02',
-  time_range: { start: '2026-03-02T11:00:00', end: '2026-03-02T15:00:00', break_minutes: 0 },
+  start: '2026-03-02T11:00:00', end: '2026-03-02T15:00:00', break_minutes: 0,
   demands: [
-    { demand_id: 'd-wait', job_function_id: 'f1', job_function_name: 'Atendente', quantity: 2, assignments: [person('ana', 'Ana', 630)] },
-    { demand_id: 'd-cook', job_function_id: 'f2', job_function_name: 'Cozinheiro', quantity: 1, assignments: [person('bia', 'Bia')] },
+    { demand_id: 'd-wait', job_function_id: 'f1', job_function_name: 'Atendente', function_enabled_in_unit: true, quantity: 2, assignments: [person('ana', 'Ana', 630)] },
+    { demand_id: 'd-cook', job_function_id: 'f2', job_function_name: 'Cozinheiro', function_enabled_in_unit: true, quantity: 1, assignments: [person('bia', 'Bia')] },
   ],
 }
 const bands = [lunch]

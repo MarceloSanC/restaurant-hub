@@ -7,7 +7,7 @@ import type {
   ScheduleResult,
   TimeRange,
   Violation,
-} from '@/shared/api/planned'
+} from '@/shared/api/schema'
 import { addDays, combine, minutesBetween, type IsoDate } from '@/shared/lib/datetime'
 import { plural } from '@/shared/lib/format'
 import { violationId, violationKey } from '@/entities/schedule'
@@ -97,10 +97,9 @@ function dropDemands(batch: Batch, ids: ReadonlySet<string>): ScheduleOperation[
 // ── horário da faixa ─────────────────────────────────────────────────────────
 /** Horário pendente de uma faixa: o do lote (criação ou ajustes) por cima do gravado. */
 export function pendingTimeRange(batch: Batch, bandId: string, base: BaseIndex): TimeRange | null {
-  const created = createdBand(batch, bandId)
-  const start = created?.time_range ?? base.bands.get(bandId)?.time_range
-  if (!start) return null
-  let range = { ...start }
+  const source = createdBand(batch, bandId) ?? base.bands.get(bandId)
+  if (!source) return null
+  let range: TimeRange = { start: source.start, end: source.end, break_minutes: source.break_minutes }
   for (const op of batch) {
     if (op.op === 'reschedule_band' && op.band_id === bandId) range = { ...range, start: op.start, end: op.end }
     if (op.op === 'redeclare_band_break' && op.band_id === bandId) range = { ...range, break_minutes: op.break_minutes }
@@ -118,9 +117,9 @@ export function editBand(batch: Batch, bandId: string, target: TimeRange, base: 
   if (createdBand(batch, bandId)) {
     return batch
       .filter((op) => !((op.op === 'reschedule_band' || op.op === 'redeclare_band_break') && op.band_id === bandId))
-      .map((op) => (op.op === 'enable_band' && op.band_id === bandId ? { ...op, time_range: { ...target } } : op))
+      .map((op) => (op.op === 'enable_band' && op.band_id === bandId ? { ...op, start: target.start, end: target.end, break_minutes: target.break_minutes } : op))
   }
-  const stored = base.bands.get(bandId)?.time_range
+  const stored = base.bands.get(bandId)
   const { rest, at } = without(batch, (op) => (op.op === 'reschedule_band' || op.op === 'redeclare_band_break') && op.band_id === bandId)
   if (!stored) return rest
   const moved = stored.start !== target.start || stored.end !== target.end

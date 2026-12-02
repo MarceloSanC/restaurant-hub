@@ -1,12 +1,11 @@
 import { CalendarPlus, CalendarRange, PencilLine } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { PLANNED, type BandResult, type ScheduleSummary } from '@/shared/api/planned'
+import type { BandResult, ScheduleSummary } from '@/shared/api/schema'
 import { addDays, type IsoDate } from '@/shared/lib/datetime'
 import { formatDateRange } from '@/shared/lib/format'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
-import { PreviewBadge, PreviewNotice } from '@/shared/ui/callout'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Page, PageHeader } from '@/shared/ui/page'
 import { PageSkeleton, Skeleton } from '@/shared/ui/skeleton'
@@ -49,10 +48,8 @@ export function SchedulesPage() {
 
   return (
     <Page>
-      <PreviewNotice planned={PLANNED.schedules} />
       <PageHeader
         title="Escalas"
-        eyebrow={<PreviewBadge planned={PLANNED.schedules} />}
         description="A escala é montada por semana e vale assim que é publicada — não há rascunho."
         actions={upcoming.isSuccess ? createAction : undefined}
       />

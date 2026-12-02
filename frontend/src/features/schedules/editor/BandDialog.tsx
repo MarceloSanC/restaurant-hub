@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm, useWatch } from 'react-hook-form'
-import type { BandResult } from '@/shared/api/planned'
+import type { BandResult } from '@/shared/api/schema'
 import { dateOf, timeOf, type IsoDate } from '@/shared/lib/datetime'
 import { formatDayLong, formatDayShort, formatMinutes } from '@/shared/lib/format'
 import { newId } from '@/shared/lib/utils'
@@ -22,7 +22,7 @@ export function BandForm({ day, band, onClose }: { day: IsoDate; band?: BandResu
   const form = useForm<BandValues>({
     resolver: zodResolver(bandSchema),
     defaultValues: band
-      ? { start: timeOf(band.time_range.start), end: timeOf(band.time_range.end), breakMinutes: band.time_range.break_minutes }
+      ? { start: timeOf(band.start), end: timeOf(band.end), breakMinutes: band.break_minutes }
       : { start: '', end: '', breakMinutes: 0 },
   })
   const { errors } = form.formState
@@ -43,7 +43,7 @@ export function BandForm({ day, band, onClose }: { day: IsoDate; band?: BandResu
         { op: 'redeclare_band_break', band_id: band.band_id, break_minutes: range.break_minutes },
       ])
     } else {
-      editor.apply({ op: 'enable_band', band_id: newId(), time_range: range })
+      editor.apply({ op: 'enable_band', band_id: newId(), ...range })
     }
     onClose()
   }

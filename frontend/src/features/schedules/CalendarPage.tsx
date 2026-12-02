@@ -1,9 +1,7 @@
 import { CalendarPlus, CalendarX, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { PLANNED } from '@/shared/api/planned'
 import { startOfWeek, type IsoDate } from '@/shared/lib/datetime'
 import { Button } from '@/shared/ui/button'
-import { PreviewBadge, PreviewNotice } from '@/shared/ui/callout'
 import { Page, PageHeader } from '@/shared/ui/page'
 import { PageSkeleton } from '@/shared/ui/skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
@@ -37,10 +35,8 @@ export function CalendarPage() {
 
   return (
     <Page>
-      <PreviewNotice planned={PLANNED.schedules} />
       <PageHeader
         title="Calendário"
-        eyebrow={<PreviewBadge planned={PLANNED.schedules} />}
         description="Quem está em cada turno, com a cobertura de cada dia. Clique num turno para abrir a escala da semana."
       />
 

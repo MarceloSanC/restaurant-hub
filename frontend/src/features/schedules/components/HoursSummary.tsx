@@ -1,5 +1,4 @@
-import type { BandResult } from '@/shared/api/planned'
-import type { Employee } from '@/shared/api/schema'
+import type { BandResult, Employee } from '@/shared/api/schema'
 import { DASH, formatMinutes } from '@/shared/lib/format'
 import { cn } from '@/shared/lib/utils'
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'

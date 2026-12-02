@@ -1,5 +1,4 @@
-import type { BandResult, DemandResult } from '@/shared/api/planned'
-import type { Employee } from '@/shared/api/schema'
+import type { BandResult, DemandResult, Employee } from '@/shared/api/schema'
 import { parseNaive } from '@/shared/lib/datetime'
 import { contractedMinutes } from '@/entities/staff'
 import type { EmployeeTotal } from '../lib/schedule-view'
@@ -32,7 +31,7 @@ export function buildCandidates(
   totals: ReadonlyMap<string, EmployeeTotal>,
 ): Candidate[] {
   const inBand = new Set(band.demands.flatMap((d) => d.assignments.map((a) => a.employee_id)))
-  const { start, end } = band.time_range
+  const { start, end } = band
   return employees
     .filter((e) => e.active)
     .map<Candidate>((employee) => ({

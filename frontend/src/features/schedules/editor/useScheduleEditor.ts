@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
-import type { EvaluationResult, ScheduleOperation, ScheduleResult, Violation } from '@/shared/api/planned'
+import type { EvaluationResult, ScheduleOperation, ScheduleResult, Violation } from '@/shared/api/schema'
 import { scheduleApi, scheduleKeys } from '@/entities/schedule'
 import { useInvalidateSchedules } from '../api'
 import { schedulingError } from '../lib/errors'

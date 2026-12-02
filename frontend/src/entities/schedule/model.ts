@@ -1,12 +1,5 @@
-import type {
-  ConfigurablePolicy,
-  PolicyKind,
-  SchedulingSettings,
-  ValidationConfig,
-  Violation,
-  ViolationKey,
-} from '@/shared/api/planned'
-import { POLICIES_KEYED_BY_ASSIGNMENT } from '@/shared/api/planned'
+import type { ConfigurablePolicy, SchedulingSettings, ValidationConfig } from '@/shared/api/planned'
+import type { PolicyKind, Violation, ViolationKey } from '@/shared/api/schema'
 import type { Weekday } from '@/shared/lib/datetime'
 import { formatDayShort, formatMinutes } from '@/shared/lib/format'
 
@@ -126,15 +119,12 @@ export function describeViolation(v: Violation, lookups: ViolationLookups): stri
   }
 }
 
-/** Chave de aceite (C.3): `assignment_ids` só entra nas políticas por alocação. */
+/**
+ * Chave de aceite: a `key` que o servidor manda em cada violação (ADR 4.2.0002 do backend).
+ * O cliente a ECOA como recebeu — `operational_days` é comparado como tupla ordenada.
+ */
 export function violationKey(v: Violation): ViolationKey {
-  return {
-    policy: v.policy,
-    employee_id: v.employee_id,
-    demand_id: v.demand_id,
-    operational_days: v.operational_days,
-    assignment_ids: POLICIES_KEYED_BY_ASSIGNMENT.has(v.policy) ? v.assignment_ids : [],
-  }
+  return v.key
 }
 
 /** Identidade estável de uma violação para listas e para o conjunto de aceites. */

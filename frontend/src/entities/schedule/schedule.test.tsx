@@ -1,7 +1,7 @@
 import { renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { POLICY_KINDS, type PolicyKind, type Violation } from '@/shared/api/planned'
+import { POLICIES_KEYED_BY_ASSIGNMENT, POLICY_KINDS, type PolicyKind, type Violation } from '@/shared/api/schema'
 import { fetchTransport, setTransport } from '@/shared/api/transport'
 import { WEEKDAYS } from '@/shared/lib/datetime'
 
@@ -31,10 +31,11 @@ const lookups: ViolationLookups = {
   demandLabel: (id) => ({ d1: 'Atendente · jantar de sexta' })[id] ?? `?${id}`,
 }
 
-function violation(policy: PolicyKind, overrides: Partial<Violation> = {}): Violation {
-  return {
+/** Violação como o servidor a manda: a `key` é derivada dos campos (as agregadas sem alocações). */
+function violation(policy: PolicyKind, overrides: Partial<Omit<Violation, 'key'>> = {}): Violation {
+  const fields = {
     policy,
-    mode: 'warn',
+    mode: 'warn' as const,
     employee_id: 'e1',
     demand_id: null,
     operational_days: ['2026-11-13'],
@@ -42,6 +43,16 @@ function violation(policy: PolicyKind, overrides: Partial<Violation> = {}): Viol
     observed: '0',
     limit: '0',
     ...overrides,
+  }
+  return {
+    ...fields,
+    key: {
+      policy: fields.policy,
+      employee_id: fields.employee_id,
+      demand_id: fields.demand_id,
+      operational_days: fields.operational_days,
+      assignment_ids: POLICIES_KEYED_BY_ASSIGNMENT.has(fields.policy) ? fields.assignment_ids : [],
+    },
   }
 }
 
@@ -179,18 +190,15 @@ describe('describeViolation — uma frase PT por política', () => {
   })
 })
 
-describe('violationKey / violationId (chave de aceite, catálogo C.3)', () => {
-  const KEYED: PolicyKind[] = ['overlap', 'unavailability', 'function_mismatch', 'over_coverage', 'break_divergence']
+describe('violationKey / violationId (chave de aceite do servidor, ADR 4.2.0002)', () => {
+  it.each(POLICY_KINDS)('%s: a chave é a que o servidor mandou, ecoada como veio', (policy) => {
+    const v = violation(policy, { demand_id: 'd1' })
+    expect(violationKey(v)).toBe(v.key)
+  })
 
-  it.each(POLICY_KINDS)('%s: assignment_ids entra na chave só nas políticas por alocação', (policy) => {
-    const key = violationKey(violation(policy, { demand_id: 'd1' }))
-    expect(key).toEqual({
-      policy,
-      employee_id: 'e1',
-      demand_id: 'd1',
-      operational_days: ['2026-11-13'],
-      assignment_ids: KEYED.includes(policy) ? ['a1', 'a2'] : [],
-    })
+  it('a chave do servidor vale mesmo quando difere dos campos (o cliente não a recalcula)', () => {
+    const v = { ...violation('overlap'), key: { ...violation('overlap').key, operational_days: ['2026-11-14', '2026-11-13'] } }
+    expect(violationKey(v).operational_days).toEqual(['2026-11-14', '2026-11-13'])
   })
 
   it('a chave não leva modo nem medida', () => {
@@ -211,11 +219,11 @@ describe('violationKey / violationId (chave de aceite, catálogo C.3)', () => {
     const base = violation('overlap')
     const ids = new Set([
       violationId(base),
-      violationId({ ...base, policy: 'unavailability' }),
-      violationId({ ...base, employee_id: 'e2' }),
-      violationId({ ...base, demand_id: 'd1' }),
-      violationId({ ...base, operational_days: ['2026-11-14'] }),
-      violationId({ ...base, assignment_ids: ['a1', 'a3'] }),
+      violationId(violation('unavailability')),
+      violationId(violation('overlap', { employee_id: 'e2' })),
+      violationId(violation('overlap', { demand_id: 'd1' })),
+      violationId(violation('overlap', { operational_days: ['2026-11-14'] })),
+      violationId(violation('overlap', { assignment_ids: ['a1', 'a3'] })),
     ])
     expect(ids.size).toBe(6)
     expect(violationId(base)).toBe('overlap|e1||2026-11-13|a1,a2')
@@ -243,7 +251,7 @@ describe('hooks de leitura', () => {
     capture.restore()
   })
 
-  it('com os ids, consultam as rotas previstas certas', async () => {
+  it('com os ids, consultam as rotas certas', async () => {
     const capture = captureTransport(() => ({ status: 200, body: [] }))
     const schedule = renderHook(() => useSchedule('u1', 's1'), { wrapper })
     const calendar = renderHook(() => useCalendar('u1', '2026-11-09', '2026-11-15'), { wrapper })
@@ -262,7 +270,7 @@ describe('hooks de leitura', () => {
   })
 })
 
-describe('scheduleApi — forma das requisições (contrato previsto, C.5/C.7)', () => {
+describe('scheduleApi — forma das requisições (Stage 4.5 real; autofill e configuração previstos)', () => {
   const op = { op: 'unassign_employee', assignment_id: 'a1' } as const
 
   it.each([
@@ -290,7 +298,13 @@ describe('scheduleApi — forma das requisições (contrato previsto, C.5/C.7)',
       '/api/v1/units/u1/calendar?first_day=2026-11-01&last_day=2026-11-30',
       undefined,
     ],
-    ['mySchedule', () => scheduleApi.mySchedule('2026-11-09', '2026-11-15'), 'GET', '/api/v1/me/schedule?first_day=2026-11-09&last_day=2026-11-15', undefined],
+    [
+      'mySchedule (por unidade)',
+      () => scheduleApi.mySchedule('u 1', '2026-11-09', '2026-11-15'),
+      'GET',
+      '/api/v1/units/u%201/my-schedule?first_day=2026-11-09&last_day=2026-11-15',
+      undefined,
+    ],
     ['autofillPreview', () => scheduleApi.autofillPreview('u1', 's1', 7), 'POST', '/api/v1/units/u1/schedules/s1/autofill-preview', { expected_version: 7 }],
     ['getSettings', () => scheduleApi.getSettings(), 'GET', '/api/v1/scheduling-settings', undefined],
     [
@@ -309,17 +323,19 @@ describe('scheduleApi — forma das requisições (contrato previsto, C.5/C.7)',
     capture.restore()
   })
 
-  it('modo live: TODA rota de escala é prevista — nenhuma chamada de rede, com a Stage que a entrega', async () => {
+  it('modo live: as 7 rotas da 4.5 vão à rede; autofill e configuração seguem previstos, com a Stage', async () => {
     envState.apiMode = 'live'
-    const capture = captureTransport()
+    const capture = captureTransport(() => ({ status: 200, body: {} }))
+    await scheduleApi.create('u', { first_day: '2026-11-16' })
+    await scheduleApi.get('u', 's')
+    await scheduleApi.listPast('u', '2026-11-16')
+    await scheduleApi.evaluate('u', 's', { expected_version: 1, operations: [] })
+    await scheduleApi.publish('u', 's', { expected_version: 1, operations: [], acknowledgements: [] })
+    await scheduleApi.calendar('u', '2026-11-01', '2026-11-30')
+    await scheduleApi.mySchedule('u', '2026-11-01', '2026-11-30')
+    expect(capture.requests).toHaveLength(7)
+    capture.requests.length = 0
     const calls: Array<[() => Promise<unknown>, string]> = [
-      [() => scheduleApi.create('u', { first_day: '2026-11-16' }), '4.5'],
-      [() => scheduleApi.get('u', 's'), '4.5'],
-      [() => scheduleApi.listPast('u', '2026-11-16'), '4.5'],
-      [() => scheduleApi.evaluate('u', 's', { expected_version: 1, operations: [] }), '4.5'],
-      [() => scheduleApi.publish('u', 's', { expected_version: 1, operations: [], acknowledgements: [] }), '4.5'],
-      [() => scheduleApi.calendar('u', '2026-11-01', '2026-11-30'), '4.5'],
-      [() => scheduleApi.mySchedule('2026-11-01', '2026-11-30'), '4.5'],
       [() => scheduleApi.autofillPreview('u', 's', 1), '5.2'],
       [() => scheduleApi.getSettings(), '4.8'],
       [() => scheduleApi.updateSettings({ ...DEFAULT_SETTINGS, expected_version: 1 }), '4.8'],
@@ -340,6 +356,7 @@ describe('scheduleApi — forma das requisições (contrato previsto, C.5/C.7)',
     expect(scheduleKeys.past('u1', '2026-11-16')).toEqual(['schedule', 'u1', 'past', '2026-11-16'])
     expect(scheduleKeys.calendar('u1', '2026-11-01', '2026-11-30')).toEqual(['schedule', 'u1', 'calendar', '2026-11-01', '2026-11-30'])
     expect(scheduleKeys.mine('2026-11-01', '2026-11-30')).toEqual(['schedule', 'mine', '2026-11-01', '2026-11-30'])
+    expect(scheduleKeys.mineInUnit('u1', '2026-11-01', '2026-11-30').slice(0, 4)).toEqual(scheduleKeys.mine('2026-11-01', '2026-11-30'))
     expect(scheduleKeys.settings()).toEqual(['schedule', 'settings'])
     for (const key of [scheduleKeys.detail('u1', 's1'), scheduleKeys.past('u1', 'd'), scheduleKeys.calendar('u1', 'a', 'b')]) {
       expect(key.slice(0, 2)).toEqual(scheduleKeys.unit('u1'))

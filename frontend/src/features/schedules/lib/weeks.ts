@@ -1,4 +1,4 @@
-import type { ScheduleSummary } from '@/shared/api/planned'
+import type { ScheduleSummary } from '@/shared/api/schema'
 import {
   addDays,
   dateRange,

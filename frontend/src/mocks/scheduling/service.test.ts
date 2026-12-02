@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Acknowledgement, Violation } from '@/shared/api/planned'
+import type { Acknowledgement, Violation } from '@/shared/api/schema'
 import { combine } from '@/shared/lib/datetime'
 import {
   createSchedule,
@@ -31,7 +31,8 @@ describe('createSchedule', () => {
     const db = buildDb([])
     const custom = { ...settings(), calendar: { week_start: 'monday' as const, day_cutoff: '04:00' } }
     const summary = createSchedule(db, address, { firstDay: MONDAY, settings: custom, actorId: USER.manager, now: NOW, id: 'new' })
-    expect(summary).toEqual({ schedule_id: 'new', tenant_id: T, unit_id: U, first_day: MONDAY, last_day: day(6), version: 1 })
+    // O resumo do fio não traz o tenant (Stage 4.5); o mock o guarda só por dentro.
+    expect(summary).toEqual({ schedule_id: 'new', unit_id: U, first_day: MONDAY, last_day: day(6), version: 1 })
     expect(db.schedules[0]).toMatchObject({ calendar: { day_cutoff: '04:00' }, bands: [] })
     expect(db.schedules[0]?.changes).toEqual([{ version: 1, author_id: USER.manager, at: NOW, operations: 0, accepted_warnings: 0 }])
   })
@@ -43,15 +44,15 @@ describe('createSchedule', () => {
     expect(createSchedule(buildDb([]), address, { ...input, settings: sunday, firstDay: day(6) }).last_day).toBe(day(12))
   })
 
-  it('recusa período que cruza dia já coberto (409 period_taken) e pedido que não é data', () => {
+  it('recusa período que cruza dia já coberto (409 schedule_period_taken) e pedido que não é data', () => {
     const input = { settings: settings(), actorId: USER.manager, now: NOW }
     expect(refused(() => createSchedule(buildDb(), address, { ...input, firstDay: MONDAY }))).toMatchObject({
       status: 409,
-      code: 'period_taken',
+      code: 'schedule_period_taken',
     })
     // Escala gravada num calendário antigo (começa na quarta) cruza a nova semana de segunda.
     const offset = buildDb([emptySchedule('old', day(-5))])
-    expect(refused(() => createSchedule(offset, address, { ...input, firstDay: MONDAY })).code).toBe('period_taken')
+    expect(refused(() => createSchedule(offset, address, { ...input, firstDay: MONDAY })).code).toBe('schedule_period_taken')
     expect(refused(() => createSchedule(buildDb([]), address, { ...input, firstDay: '2026-02-30' })).detail).toContain('pedido de escala inválido')
     // A mesma semana em OUTRA unidade não conflita.
     const elsewhere = createSchedule(buildDb(), { tenantId: T, unitId: 'unit-2' }, { ...input, firstDay: MONDAY })
@@ -132,17 +133,15 @@ describe('leituras', () => {
     expect(refused(() => getCalendar(db, address, 'ontem', day(1))).status).toBe(422)
   })
 
-  it('GetMySchedule: turnos dos registros ATIVOS vinculados ao login, com a unidade', () => {
+  it('GetMySchedule (por unidade): turnos dos registros ATIVOS vinculados ao login', () => {
     const db = buildDb([stored()])
-    const actor = { userId: USER.ana, tenantId: T, unitIds: [U] }
-    const mine = getMySchedule(db, actor, day(0), day(6))
+    const mine = getMySchedule(db, address, USER.ana, day(0), day(6))
     expect(mine.shifts).toEqual([
       {
         schedule_id: 'sch-1',
         band_id: 'late',
         assignment_id: 'a-a',
         employee_id: EMP.ana,
-        unit_id: U,
         operational_day: day(1),
         start: combine(day(1), '18:00'),
         end: combine(day(1), '23:00'),
@@ -151,13 +150,13 @@ describe('leituras', () => {
         worked_minutes: 270,
       },
     ])
-    expect(getMySchedule(db, actor, day(2), day(6)).shifts).toEqual([])
-    // Login sem registro vinculado, unidade não visível e registro desligado: vazio.
-    expect(getMySchedule(db, { ...actor, userId: USER.manager }, day(0), day(6)).shifts).toEqual([])
-    expect(getMySchedule(db, { ...actor, unitIds: [] }, day(0), day(6)).shifts).toEqual([])
+    expect(getMySchedule(db, address, USER.ana, day(2), day(6)).shifts).toEqual([])
+    // Login sem registro vinculado, outra unidade e registro desligado: vazio.
+    expect(getMySchedule(db, address, USER.manager, day(0), day(6)).shifts).toEqual([])
+    expect(getMySchedule(db, { ...address, unitId: 'outra' }, USER.ana, day(0), day(6)).shifts).toEqual([])
     db.employees.find((e) => e.id === EMP.ana)!.active = false
-    expect(getMySchedule(db, actor, day(0), day(6)).shifts).toEqual([])
-    expect(refused(() => getMySchedule(db, actor, day(0), day(60))).status).toBe(422)
+    expect(getMySchedule(db, address, USER.ana, day(0), day(6)).shifts).toEqual([])
+    expect(refused(() => getMySchedule(db, address, USER.ana, day(0), day(60))).status).toBe(422)
   })
 })
 
@@ -200,7 +199,7 @@ describe('evaluateBatch', () => {
   it('recusa versão defasada (409 com as duas versões) e id de criação em uso', () => {
     const db = buildDb([emptySchedule('sch-1', MONDAY, 5)])
     const stale = refused(() => evaluateBatch(db, address, { scheduleId: 'sch-1', expectedVersion: 4, operations: [], settings: settings() }))
-    expect(stale).toMatchObject({ status: 409, code: 'version_conflict', body: { expected_version: 4, current_version: 5 } })
+    expect(stale).toMatchObject({ status: 409, code: 'schedule_version_conflict', body: { expected_version: 4, current_version: 5 } })
     const taken = buildDb([scheduleWith([{ id: 'b1', range: range(0, '11:00', '15:00') }])])
     const reuse = () => evaluateBatch(taken, address, { scheduleId: 'sch-1', expectedVersion: 1, operations: [op.band('b1', range(1, '11:00', '15:00'))], settings: settings() })
     expect(refused(reuse)).toMatchObject({ status: 409, code: 'identifier_in_use' })
@@ -220,10 +219,10 @@ describe('publishBatch', () => {
       ...extra,
     })
 
-  it('recusa warn introduzida sem aceite, devolvendo as violações (409) — e nada é gravado', () => {
+  it('recusa warn introduzida sem aceite, devolvendo as violações (422) — e nada é gravado', () => {
     const db = buildDb()
     const refusal = refused(() => publish(db))
-    expect(refusal).toMatchObject({ status: 409, code: 'unacknowledged_violations' })
+    expect(refusal).toMatchObject({ status: 422, code: 'unacknowledged_violations' })
     expect(refusal.body.violations?.map((v) => v.policy)).toEqual(['daily_cap'])
     expect(db.schedules[0]?.summary.version).toBe(1)
     expect(db.schedules[0]?.bands).toEqual([])
@@ -253,7 +252,7 @@ describe('publishBatch', () => {
     expect(refused(() => publish(db, { acknowledgements: [weaker] })).code).toBe('unacknowledged_violations')
   })
 
-  it('recusa block introduzida mesmo com aceite (409 blocking_violations)', () => {
+  it('recusa block introduzida mesmo com aceite (422 blocking_violations)', () => {
     const overlap = [
       ...longShift,
       op.band('b2', range(0, '18:00', '22:00')),
@@ -264,7 +263,7 @@ describe('publishBatch', () => {
     const evaluation = evaluateBatch(db, address, { scheduleId: 'sch-1', expectedVersion: 1, operations: overlap, settings: settings() })
     expect(evaluation.blocking.map((v) => v.policy)).toEqual(['overlap'])
     const refusal = refused(() => publish(db, { operations: overlap, acknowledgements: [...evaluation.blocking, ...evaluation.warnings].map(ackOf) }))
-    expect(refusal).toMatchObject({ status: 409, code: 'blocking_violations' })
+    expect(refusal).toMatchObject({ status: 422, code: 'blocking_violations' })
     expect(refusal.body.violations?.map((v) => v.policy)).toEqual(['overlap'])
     // Com a política em modo warn, o aceite resolve.
     const lenient = settings({ overlap: { enabled: true, mode: 'warn' } })
@@ -282,7 +281,7 @@ describe('publishBatch', () => {
 
   it('recusa versão defasada sem aplicar nada', () => {
     const db = buildDb()
-    expect(refused(() => publish(db, { expectedVersion: 3 }))).toMatchObject({ status: 409, code: 'version_conflict' })
+    expect(refused(() => publish(db, { expectedVersion: 3 }))).toMatchObject({ status: 409, code: 'schedule_version_conflict' })
     expect(db.schedules[0]?.bands).toEqual([])
   })
 

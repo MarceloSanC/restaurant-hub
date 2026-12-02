@@ -2,7 +2,8 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/shared/api/errors'
-import { PLANNED, type MySchedule, type MyShift } from '@/shared/api/planned'
+import { PLANNED } from '@/shared/api/planned'
+import type { MySchedule, MyShift } from '@/shared/api/schema'
 import { env } from '@/shared/config/env'
 import { hubApi } from '@/entities/hub'
 import { MODULES, setModuleEnabled } from '@/entities/modules'
@@ -40,7 +41,6 @@ function shift(day: string, start: string, end: string, overrides: Partial<MyShi
     band_id: `b-${start}`,
     assignment_id: `a-${start}`,
     employee_id: 'e0000000-0000-4000-8000-000000000001',
-    unit_id: IDS.centro,
     operational_day: day,
     start,
     end,
@@ -211,7 +211,8 @@ describe('HomePage — funcionário', () => {
     expect(screen.getByText('Funcionário')).toBeInTheDocument()
     expect(screen.getByText('18:00–23:30 · 5h')).toBeInTheDocument()
     expect(screen.getByText('Atendente · Centro')).toBeInTheDocument()
-    expect(scheduleApi.mySchedule).toHaveBeenCalledWith('2026-11-18', '2026-12-03')
+    // Uma chamada por unidade conhecida (rota por unidade, D-OWN do backend).
+    expect(scheduleApi.mySchedule).toHaveBeenCalledWith(IDS.centro, '2026-11-18', '2026-12-03')
     expect(screen.getByRole('link', { name: 'Ver minha escala' })).toHaveAttribute('href', '/minha-escala')
     expect(screen.getByRole('link', { name: 'Minha conta' })).toHaveAttribute('href', '/configuracoes/conta')
     expect(screen.queryByText('Ações rápidas')).not.toBeInTheDocument()
@@ -227,10 +228,10 @@ describe('HomePage — funcionário', () => {
 
   it('turno de função removida do catálogo não quebra o cartão', async () => {
     vi.spyOn(scheduleApi, 'mySchedule').mockResolvedValue(
-      mySchedule([shift('2026-11-19', '2026-11-19T18:00:00', '2026-11-19T23:30:00', { job_function_name: null, unit_id: 'outra' })]),
+      mySchedule([shift('2026-11-19', '2026-11-19T18:00:00', '2026-11-19T23:30:00', { job_function_name: null })]),
     )
     await renderHome('employee')
-    expect(await screen.findByText('Função a confirmar com o gerente')).toBeInTheDocument()
+    expect(await screen.findByText('Função a confirmar com o gerente · Centro')).toBeInTheDocument()
   })
 
   it('erro ao carregar a escala: aviso com nova tentativa dentro do cartão', async () => {
@@ -285,10 +286,12 @@ describe('HomePage — modo live (dados previstos indisponíveis)', () => {
     expect(actionLinks().map(([label]) => label)).toEqual(['Convidar usuário'])
   })
 
-  it('funcionário: o próximo turno vira explicação com a Stage, os atalhos continuam', async () => {
+  it('funcionário sem unidade no diretório local: nenhuma consulta, e os atalhos continuam', async () => {
+    const spy = vi.spyOn(scheduleApi, 'mySchedule')
     await renderHome('employee')
-    expect(await screen.findByText(/quando a consulta da própria escala estiver disponível na API \(Stage 4\.5\)/)).toBeInTheDocument()
-    expect(screen.getByText('Nenhuma unidade visível para você')).toBeInTheDocument()
+    expect(await screen.findByText('Nenhuma unidade visível para você')).toBeInTheDocument()
+    expect(screen.getByText(/Nenhum turno publicado para você nos próximos 14 dias/)).toBeInTheDocument()
+    expect(spy).not.toHaveBeenCalled()
     expect(screen.getByRole('link', { name: 'Ver minha escala' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Minha conta' })).toBeInTheDocument()
   })
@@ -341,8 +344,8 @@ describe('nextShift', () => {
 
 // O contrato previsto que o início consome continua registrado com a Stage certa.
 describe('rotas previstas usadas pelo início', () => {
-  it('hub e minha escala apontam para as Stages do backend', () => {
+  it('o hub aponta para a Stage do backend (minha escala já é real)', () => {
     expect(PLANNED.hub.stage).toBe('8.2')
-    expect(PLANNED.mySchedule.stage).toBe('4.5')
+    expect(PLANNED).not.toHaveProperty('mySchedule')
   })
 })

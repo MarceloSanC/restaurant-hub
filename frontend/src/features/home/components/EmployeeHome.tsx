@@ -1,7 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
 import { CalendarClock, ClipboardList, UserRound } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { isApiError } from '@/shared/api/errors'
 import { addDays, toNaive, today } from '@/shared/lib/datetime'
 import { formatDayLong, formatMinutes, formatTime } from '@/shared/lib/format'
 import { Badge } from '@/shared/ui/badge'
@@ -9,7 +7,7 @@ import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Page, PageHeader } from '@/shared/ui/page'
 import { Skeleton } from '@/shared/ui/skeleton'
-import { scheduleApi, scheduleKeys } from '@/entities/schedule'
+import { useMySchedule } from '@/entities/schedule'
 import { ROLE_LABELS } from '@/entities/session'
 import type { Workspace } from '@/entities/workspace'
 import { nextShift } from '../next-shift'
@@ -23,14 +21,13 @@ export function EmployeeHome({ workspace }: { workspace: Workspace }) {
   // Ontem entra na busca: o turno que cruzou a meia-noite ainda pode estar em andamento.
   const firstDay = addDays(today(), -1)
   const lastDay = addDays(today(), LOOKAHEAD_DAYS)
-  const schedule = useQuery({
-    queryKey: scheduleKeys.mine(firstDay, lastDay),
-    queryFn: () => scheduleApi.mySchedule(firstDay, lastDay),
-  })
-  const shift = schedule.data ? nextShift(schedule.data.shifts, toNaive(new Date())) : null
+  const schedule = useMySchedule(
+    workspace.units.map((unit) => unit.id),
+    firstDay,
+    lastDay,
+  )
+  const shift = schedule.isPending || schedule.error ? null : nextShift(schedule.shifts, toNaive(new Date()))
   const unitName = shift ? workspace.units.find((u) => u.id === shift.unit_id)?.name : undefined
-  const notAvailable = schedule.isError && isApiError(schedule.error) && schedule.error.isNotAvailable
-  const stage = isApiError(schedule.error) ? schedule.error.planned?.stage : null
 
   return (
     <Page>
@@ -59,17 +56,12 @@ export function EmployeeHome({ workspace }: { workspace: Workspace }) {
         <CardContent aria-busy={schedule.isPending || undefined}>
           {schedule.isPending ? (
             <Skeleton className="h-16 w-full" />
-          ) : notAvailable ? (
-            <p className="text-sm text-muted-foreground">
-              O próximo turno aparece aqui quando a consulta da própria escala estiver disponível na API
-              {stage ? ` (Stage ${stage})` : ''}. Enquanto isso, confira a escala divulgada pelo seu gerente.
-            </p>
-          ) : schedule.isError ? (
+          ) : schedule.error ? (
             <div className="flex flex-col items-start gap-2">
               <p className="text-sm text-muted-foreground" role="alert">
                 Não foi possível carregar a sua escala agora.
               </p>
-              <Button variant="outline" size="sm" onClick={() => void schedule.refetch()}>
+              <Button variant="outline" size="sm" onClick={schedule.refetch}>
                 Tentar novamente
               </Button>
             </div>
@@ -89,7 +81,7 @@ export function EmployeeHome({ workspace }: { workspace: Workspace }) {
                   {formatTime(shift.start)}–{formatTime(shift.end)} · {formatMinutes(shift.worked_minutes)}
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  {[shift.job_function_name, unitName].filter(Boolean).join(' · ') || 'Função a confirmar com o gerente'}
+                  {[shift.job_function_name ?? 'Função a confirmar com o gerente', unitName].filter(Boolean).join(' · ')}
                 </p>
               </div>
             </div>

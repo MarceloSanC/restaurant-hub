@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { PLANNED, POLICIES_KEYED_BY_ASSIGNMENT, POLICY_KINDS } from './planned'
-import { DAY_PERIODS, ROLES } from './schema'
+import { PLANNED } from './planned'
+import { DAY_PERIODS, POLICIES_KEYED_BY_ASSIGNMENT, POLICY_KINDS, ROLES } from './schema'
 
 describe('PLANNED', () => {
   it('toda rota prevista tem título em PT e Stage no formato N.M ou null (lacuna)', () => {
@@ -15,7 +15,7 @@ describe('PLANNED', () => {
       .filter(([, ref]) => ref.stage === null)
       .map(([key]) => key)
       .sort()
-    expect(gaps).toEqual(['me', 'modules', 'ownerEmailFix', 'restaurantList', 'unitEdit', 'unitList', 'userList'])
+    expect(gaps).toEqual(['me', 'modules', 'ownerEmailFix', 'restaurantList', 'scheduleChanges', 'unitEdit', 'unitList', 'userList'])
   })
 })
 

@@ -1,5 +1,5 @@
 import { CircleAlert, TriangleAlert } from 'lucide-react'
-import type { Violation } from '@/shared/api/planned'
+import type { Violation } from '@/shared/api/schema'
 import { cn } from '@/shared/lib/utils'
 import { Badge } from '@/shared/ui/badge'
 import { describeViolation, POLICY_INFO, type ViolationLookups } from '@/entities/schedule'

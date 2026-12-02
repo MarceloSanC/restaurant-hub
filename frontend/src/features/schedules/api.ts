@@ -8,9 +8,9 @@ import { DEFAULT_SETTINGS, scheduleApi, scheduleKeys, useSchedulingSettings } fr
 const enc = encodeURIComponent
 
 /**
- * Entrada da trilha de mudanças da escala. LACUNA do backend: a trilha é gravada na
- * Stage 4.4 (`ScheduleChange`), mas nenhum use case a lê — a rota abaixo só existe no
- * mock, para a tela mostrar "última alteração". Se a 4.5 não a expuser, o bloco some.
+ * Entrada da trilha de mudanças da escala. LACUNA do backend: a trilha é gravada desde a
+ * Stage 4.4 (`ScheduleChange`), mas nenhum use case a lê e a 4.5 não a expôs (pedido #16).
+ * A rota abaixo só existe no mock; no modo live o bloco "última alteração" não aparece.
  */
 export interface ScheduleChangeEntry {
   version: number
@@ -24,7 +24,9 @@ export interface ScheduleChangeEntry {
 
 export const scheduleChangesApi = {
   list: (unitId: string, scheduleId: string) =>
-    apiFetch<ScheduleChangeEntry[]>(`/units/${enc(unitId)}/schedules/${enc(scheduleId)}/changes`, { planned: PLANNED.schedules }),
+    apiFetch<ScheduleChangeEntry[]>(`/units/${enc(unitId)}/schedules/${enc(scheduleId)}/changes`, {
+      planned: PLANNED.scheduleChanges,
+    }),
 }
 
 /** Trilha da escala, da mudança mais recente. Fica sob a chave do detalhe: invalida junto. */

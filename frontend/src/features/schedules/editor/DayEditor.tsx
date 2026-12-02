@@ -1,11 +1,11 @@
 import { Clock, EllipsisVertical, Minus, Plus, Trash2, UserPlus } from 'lucide-react'
-import type { BandResult, DemandResult } from '@/shared/api/planned'
+import type { BandResult, DemandResult } from '@/shared/api/schema'
 import type { IsoDate } from '@/shared/lib/datetime'
 import { formatDayLong, formatMinutes } from '@/shared/lib/format'
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/shared/ui/menu'
-import { AssignmentSummary, CoverageBadge, DemandFill } from '../components/schedule-parts'
+import { AssignmentSummary, CoverageBadge, DemandFill, OrphanBadge } from '../components/schedule-parts'
 import { bandsOfDay, coverageOf, formatBandTime, functionLabel } from '../lib/schedule-view'
 import { MAX_DEMAND_QUANTITY, pendingQuantity } from './batch'
 import { useEditor } from './context'
@@ -23,6 +23,7 @@ function DemandEditor({ band, demand }: { band: BandResult; demand: DemandResult
         <div className="flex min-w-0 items-center gap-2">
           <span className="truncate text-sm font-medium text-foreground">{name}</span>
           <DemandFill demand={demand} />
+          <OrphanBadge demand={demand} />
         </div>
         <div className="flex items-center gap-1">
           <Button
@@ -41,7 +42,7 @@ function DemandEditor({ band, demand }: { band: BandResult; demand: DemandResult
             variant="outline"
             size="icon-sm"
             aria-label={`Aumentar vagas de ${name}`}
-            disabled={quantity >= MAX_DEMAND_QUANTITY}
+            disabled={quantity >= MAX_DEMAND_QUANTITY || !demand.function_enabled_in_unit}
             onClick={() => setQuantity(quantity + 1)}
           >
             <Plus aria-hidden />
@@ -80,7 +81,7 @@ function DemandEditor({ band, demand }: { band: BandResult; demand: DemandResult
             variant={demand.assignments.length < demand.quantity ? 'outline' : 'ghost'}
             size="sm"
             className="min-h-9"
-            aria-label={`Alocar em ${name}, turno ${formatBandTime(band.time_range)}`}
+            aria-label={`Alocar em ${name}, turno ${formatBandTime(band)}`}
             onClick={() => open({ kind: 'assign', demandId: demand.demand_id })}
           >
             <UserPlus aria-hidden />
@@ -94,7 +95,7 @@ function DemandEditor({ band, demand }: { band: BandResult; demand: DemandResult
 
 function BandEditor({ band }: { band: BandResult }) {
   const { editor, open } = useEditor()
-  const time = formatBandTime(band.time_range)
+  const time = formatBandTime(band)
   const people = band.demands.reduce((n, d) => n + d.assignments.length, 0)
   return (
     <article className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3 shadow-xs" aria-label={`Turno ${time}`}>
@@ -105,7 +106,7 @@ function BandEditor({ band }: { band: BandResult }) {
             {time}
           </h4>
           <span className="text-xs text-muted-foreground">
-            {band.time_range.break_minutes > 0 ? `intervalo ${formatMinutes(band.time_range.break_minutes)}` : 'sem intervalo'}
+            {band.break_minutes > 0 ? `intervalo ${formatMinutes(band.break_minutes)}` : 'sem intervalo'}
           </span>
         </div>
         <Menu>

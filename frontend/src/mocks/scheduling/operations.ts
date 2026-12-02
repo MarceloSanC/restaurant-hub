@@ -1,7 +1,7 @@
-import type { ScheduleOperation } from '@/shared/api/planned'
+import type { ScheduleOperation } from '@/shared/api/schema'
 import type { NaiveDateTime } from '@/shared/lib/datetime'
 import type { MockAssignment, MockBand, MockSchedule } from '../db'
-import { asObject, invalidRequest } from '../http'
+import { asObject, HttpError, invalidRequest } from '../http'
 import {
   canonical,
   findBand,
@@ -20,7 +20,8 @@ import {
   inactiveAllocationsInUse,
   inactiveStaffMember,
   invalidOperation,
-  schedulingNotFound,
+  jobFunctionNotFound,
+  staffMemberNotFound,
 } from './refusals'
 
 /**
@@ -54,14 +55,15 @@ function instant(obj: Record<string, unknown>, key: string): NaiveDateTime {
 export function parseOperation(raw: unknown): ScheduleOperation {
   const obj = asObject(raw)
   switch (obj.op) {
-    case 'enable_band': {
-      const range = asObject(obj.time_range)
+    case 'enable_band':
       return {
         op: 'enable_band',
         band_id: text(obj, 'band_id'),
-        time_range: { start: instant(range, 'start'), end: instant(range, 'end'), break_minutes: integer(range, 'break_minutes') },
+        start: instant(obj, 'start'),
+        end: instant(obj, 'end'),
+        // `break_minutes` tem default 0 no schema do backend.
+        break_minutes: obj.break_minutes === undefined ? 0 : integer(obj, 'break_minutes'),
       }
-    }
     case 'reschedule_band':
       return { op: 'reschedule_band', band_id: text(obj, 'band_id'), start: instant(obj, 'start'), end: instant(obj, 'end') }
     case 'redeclare_band_break':
@@ -199,13 +201,24 @@ export function checkCreationIds(schedules: MockSchedule[], operations: Schedule
   }
 }
 
+/** Demanda nova ou maior só de função habilitada na unidade (ADR 4.3.0005 do backend) — 409. */
+function requireEnabledInUnit(schedule: MockSchedule, view: StaffView, jobFunctionId: string): void {
+  if (view.enabledFunctions.has(jobFunctionId)) return
+  throw new HttpError(409, {
+    detail: `função de trabalho '${jobFunctionId}' não habilitada na unidade '${schedule.summary.unit_id}'`,
+    type: 'scheduling_error',
+    code: 'job_function_not_enabled_in_unit',
+    job_function_id: jobFunctionId,
+  })
+}
+
 // ── aplicação ────────────────────────────────────────────────────────────────
 /** Aplica UMA operação sobre `schedule` (mutável). Devolve `false` quando é no-op. */
 function applyOne(schedule: MockSchedule, operation: ScheduleOperation, view: StaffView): boolean {
   switch (operation.op) {
     case 'enable_band': {
       checkId(operation.band_id, 'faixa')
-      const { start, end, break_minutes } = operation.time_range
+      const { start, end, break_minutes } = operation
       checkTimeRange(start, end, break_minutes)
       if (idsByType(schedule).ShiftBandId.has(operation.band_id)) {
         throw invalidOperation('dois objetos do agregado com o mesmo ShiftBandId')
@@ -261,8 +274,9 @@ function applyOne(schedule: MockSchedule, operation: ScheduleOperation, view: St
     }
     case 'declare_demand': {
       if (!view.functionNames.has(operation.job_function_id)) {
-        throw schedulingNotFound(`função de trabalho não encontrada: '${operation.job_function_id}'`)
+        throw jobFunctionNotFound(operation.job_function_id)
       }
+      requireEnabledInUnit(schedule, view, operation.job_function_id)
       checkQuantity(operation.quantity)
       const band = requireBand(schedule, operation.band_id)
       checkId(operation.demand_id, 'demanda')
@@ -284,6 +298,8 @@ function applyOne(schedule: MockSchedule, operation: ScheduleOperation, view: St
       checkQuantity(operation.quantity)
       const { demand } = requireDemand(schedule, operation.demand_id)
       if (demand.quantity === operation.quantity) return false
+      // Aumentar N de função que deixou de valer na unidade é recusado; reduzir passa (D1).
+      if (operation.quantity > demand.quantity) requireEnabledInUnit(schedule, view, demand.job_function_id)
       // Ficar abaixo dos alocados é permitido: N é alvo, não teto.
       demand.quantity = operation.quantity
       return true
@@ -297,7 +313,7 @@ function applyOne(schedule: MockSchedule, operation: ScheduleOperation, view: St
     }
     case 'assign_employee': {
       const member = view.members.get(operation.employee_id)
-      if (!member) throw schedulingNotFound(`funcionário não encontrado na unidade: '${operation.employee_id}'`)
+      if (!member) throw staffMemberNotFound(operation.employee_id)
       if (!member.active) throw inactiveStaffMember(operation.employee_id)
       const { band, demand } = requireDemand(schedule, operation.demand_id)
       checkId(operation.assignment_id, 'alocação')

@@ -1,5 +1,4 @@
-import type { TimeRange } from '@/shared/api/planned'
-import type { DayPeriod, Employee } from '@/shared/api/schema'
+import type { DayPeriod, Employee, TimeRange } from '@/shared/api/schema'
 import { addDays, operationalDayOf, type IsoDate, type NaiveDateTime } from '@/shared/lib/datetime'
 import type { MockAssignment, MockBand, MockDemand, MockSchedule } from '../db'
 
@@ -99,6 +98,8 @@ export interface StaffView {
   members: Map<string, StaffMember>
   /** Catálogo do tenant, id → nome. */
   functionNames: Map<string, string>
+  /** Funções que valem HOJE na unidade (Stage 3.11) — a demanda de outra é órfã (D-ORPHAN). */
+  enabledFunctions: Set<string>
 }
 
 export function toStaffMember(employee: Employee): StaffMember {
@@ -115,10 +116,17 @@ export function toStaffMember(employee: Employee): StaffMember {
   }
 }
 
-export function staffViewOf(employees: Employee[], functions: Array<{ id: string; name: string }>): StaffView {
+export function staffViewOf(
+  employees: Employee[],
+  functions: Array<{ id: string; name: string; all_units?: boolean; unit_ids?: string[] }>,
+  unitId?: string,
+): StaffView {
+  const enabledHere = (f: { all_units?: boolean; unit_ids?: string[] }) =>
+    unitId === undefined || f.all_units !== false || (f.unit_ids ?? []).includes(unitId)
   return {
     members: new Map(employees.map((e) => [e.id, toStaffMember(e)])),
     functionNames: new Map(functions.map((f) => [f.id, f.name])),
+    enabledFunctions: new Set(functions.filter(enabledHere).map((f) => f.id)),
   }
 }
 

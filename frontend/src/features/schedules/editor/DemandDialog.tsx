@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
-import type { BandResult } from '@/shared/api/planned'
+import type { BandResult } from '@/shared/api/schema'
 import { formatDayShort } from '@/shared/lib/format'
 import { newId } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
@@ -40,7 +40,7 @@ export function DemandForm({ band, onClose }: { band: BandResult; onClose: () =>
     <form onSubmit={form.handleSubmit(submit)} noValidate className="flex flex-col gap-4">
       <DialogHeader
         title="Adicionar demanda"
-        description={`Turno ${formatBandTime(band.time_range)} de ${formatDayShort(band.operational_day)}. Quantas pessoas de qual função este turno precisa.`}
+        description={`Turno ${formatBandTime(band)} de ${formatDayShort(band.operational_day)}. Quantas pessoas de qual função este turno precisa.`}
       />
       {available.length === 0 ? (
         <Callout tone="info" title={functions.length === 0 ? 'Nenhuma função cadastrada' : 'Todas as funções já têm demanda neste turno'}>

@@ -1,6 +1,6 @@
 import { CalendarPlus } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import type { BandResult, CalendarResult } from '@/shared/api/planned'
+import type { BandResult, CalendarResult } from '@/shared/api/schema'
 import { startOfWeek, type IsoDate, type Weekday } from '@/shared/lib/datetime'
 import { formatDayLong, formatDayShort, formatWeekdayShort } from '@/shared/lib/format'
 import { cn } from '@/shared/lib/utils'
@@ -48,11 +48,11 @@ function BandMini({ ctx, band }: { ctx: CalendarContext; band: BandResult }) {
   return (
     <Link
       to={detailHref(ctx.unitId, band.schedule_id)}
-      aria-label={`Turno ${formatBandTime(band.time_range)} de ${formatDayShort(band.operational_day)} — ${coverageLabel(coverage)}. Abrir escala`}
+      aria-label={`Turno ${formatBandTime(band)} de ${formatDayShort(band.operational_day)} — ${coverageLabel(coverage)}. Abrir escala`}
       className="flex flex-col gap-1.5 rounded-md border border-border bg-background/60 p-2 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
     >
       <span className="flex items-center justify-between gap-2">
-        <span className="tabular text-xs font-semibold text-foreground">{formatBandTime(band.time_range)}</span>
+        <span className="tabular text-xs font-semibold text-foreground">{formatBandTime(band)}</span>
         <CoverageBadge coverage={coverage} short />
       </span>
       {people.length > 0 ? (
@@ -191,7 +191,7 @@ export function MonthView({ ctx, days, month }: { ctx: CalendarContext; days: Is
                       </span>
                     </span>
                     <span className="hidden text-[0.65rem] text-muted-foreground md:block">
-                      {bands.map((b) => formatBandTime(b.time_range)).join(' · ')}
+                      {bands.map((b) => formatBandTime(b)).join(' · ')}
                     </span>
                   </span>
                 )}

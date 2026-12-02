@@ -2,20 +2,22 @@ import { useQuery } from '@tanstack/react-query'
 import { CalendarClock, CalendarOff, ChevronLeft, ChevronRight, MapPin, UserRoundX } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { PLANNED, type MyShift } from '@/shared/api/planned'
+import { ApiError } from '@/shared/api/errors'
 import { addDays, operationalDayOf, toNaive } from '@/shared/lib/datetime'
 import { formatDateRange, formatDayLong, formatDayShort, formatMinutes, formatTime, plural } from '@/shared/lib/format'
 import { cn } from '@/shared/lib/utils'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
-import { PreviewBadge, PreviewNotice } from '@/shared/ui/callout'
 import { Page, PageHeader, Stat } from '@/shared/ui/page'
 import { PageSkeleton } from '@/shared/ui/skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
-import { DEFAULT_SETTINGS, scheduleApi, scheduleKeys } from '@/entities/schedule'
+import { DEFAULT_SETTINGS, scheduleApi, scheduleKeys, useMySchedule, type UnitShift } from '@/entities/schedule'
 import { useSession } from '@/entities/session'
-import { useWorkspace } from '@/entities/workspace'
+import { useCurrentUnit } from '@/entities/workspace'
 import { shiftMoments, shiftsByDay, shiftTime, totalMinutes, WEEK_DAYS, weekOf, type ShiftMoment } from './model'
+
+/** Papel sem `view_own_schedule` (admin da plataforma): nenhuma unidade a consultar. */
+const FORBIDDEN = new ApiError({ status: 403, type: 'forbidden' })
 
 const MOMENT_BADGE: Partial<Record<ShiftMoment, { label: string; variant: 'accent' | 'positive' }>> = {
   now: { label: 'Em andamento', variant: 'positive' },
@@ -28,7 +30,10 @@ const MOMENT_BADGE: Partial<Record<ShiftMoment, { label: string; variant: 'accen
  */
 export function MySchedulePage() {
   const { can, role } = useSession()
-  const workspace = useWorkspace()
+  // As unidades que o cliente conhece (sem `GET /me`, o diretório local) e a em foco: a rota
+  // é por unidade (D-OWN do backend) e a composição é daqui.
+  const { units, unitId } = useCurrentUnit()
+  const unitIds = [...new Set([...units.map((u) => u.id), ...(unitId ? [unitId] : [])])]
   const [searchParams, setSearchParams] = useSearchParams()
   const [now] = useState(() => toNaive(new Date()))
 
@@ -47,24 +52,18 @@ export function MySchedulePage() {
   const lastDay = addDays(firstDay, WEEK_DAYS - 1)
   const waitingSettings = can('view_schedule') && settings.isPending
 
-  const mine = useQuery({
-    queryKey: scheduleKeys.mine(firstDay, lastDay),
-    queryFn: () => scheduleApi.mySchedule(firstDay, lastDay),
-    enabled: !waitingSettings,
-  })
+  const mine = useMySchedule(unitIds, firstDay, lastDay, !waitingSettings)
 
   const go = (week: string) => setSearchParams(week === currentWeek ? {} : { semana: week }, { replace: true })
-  const unitNames = new Map((workspace.data?.units ?? []).map((u) => [u.id, u.name]))
-  const shifts = mine.data?.shifts ?? []
+  const unitNames = new Map(units.map((u) => [u.id, u.name]))
+  const shifts = mine.shifts
   const moments = shiftMoments(shifts, now)
   const next = shifts.find((s) => moments.get(s.assignment_id) === 'next' || moments.get(s.assignment_id) === 'now')
 
   return (
     <Page className="max-w-3xl">
-      <PreviewNotice planned={PLANNED.mySchedule} />
       <PageHeader
         title="Minha escala"
-        eyebrow={<PreviewBadge planned={PLANNED.mySchedule} />}
         description="Seus turnos publicados. Se a gerência mudar a escala, esta tela mostra a versão que está valendo."
       />
 
@@ -89,10 +88,12 @@ export function MySchedulePage() {
         </Button>
       </nav>
 
-      {mine.isPending ? (
+      {!can('view_own_schedule') ? (
+        <ErrorState error={FORBIDDEN} />
+      ) : mine.isPending ? (
         <PageSkeleton rows={4} />
-      ) : mine.isError ? (
-        <ErrorState error={mine.error} onRetry={() => void mine.refetch()} />
+      ) : mine.error ? (
+        <ErrorState error={mine.error} onRetry={mine.refetch} />
       ) : shifts.length === 0 ? (
         role === 'employee' ? (
           <EmptyState icon={CalendarOff} title="Você não está escalado neste período">
@@ -144,7 +145,7 @@ export function MySchedulePage() {
   )
 }
 
-function ShiftCard({ shift, moment, unitName }: { shift: MyShift; moment: ShiftMoment; unitName: string }) {
+function ShiftCard({ shift, moment, unitName }: { shift: UnitShift; moment: ShiftMoment; unitName: string }) {
   const badge = MOMENT_BADGE[moment]
   return (
     <li

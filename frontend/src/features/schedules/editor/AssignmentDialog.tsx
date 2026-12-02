@@ -1,6 +1,6 @@
 import { UserMinus } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
-import type { AssignmentResult, BandResult, DemandResult, ScheduleOperation } from '@/shared/api/planned'
+import type { AssignmentResult, BandResult, DemandResult, ScheduleOperation } from '@/shared/api/schema'
 import { formatDayShort, formatMinutes } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/button'
 import { RadioGroup, RadioItem, Switch } from '@/shared/ui/controls'
@@ -26,10 +26,10 @@ export function AssignmentForm({ band, demand, assignment, onClose }: Props) {
   const { editor } = useEditor()
   const [counts, setCounts] = useState(assignment.counts_toward_workload)
   const [mode, setMode] = useState<'inherit' | 'own'>(assignment.break_minutes === null ? 'inherit' : 'own')
-  const [ownBreak, setOwnBreak] = useState(String(assignment.break_minutes ?? band.time_range.break_minutes))
+  const [ownBreak, setOwnBreak] = useState(String(assignment.break_minutes ?? band.break_minutes))
   const [error, setError] = useState<string | undefined>()
   const countsId = useId()
-  const nominal = nominalMinutes(band.time_range)
+  const nominal = nominalMinutes(band)
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -63,7 +63,7 @@ export function AssignmentForm({ band, demand, assignment, onClose }: Props) {
     <form onSubmit={submit} noValidate className="flex flex-col gap-5">
       <DialogHeader
         title={assignment.display_name}
-        description={`${functionLabel(demand)} · ${formatBandTime(band.time_range)} de ${formatDayShort(band.operational_day)} · ${formatMinutes(assignment.worked_minutes)} trabalhadas.`}
+        description={`${functionLabel(demand)} · ${formatBandTime(band)} de ${formatDayShort(band.operational_day)} · ${formatMinutes(assignment.worked_minutes)} trabalhadas.`}
       />
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
@@ -77,7 +77,7 @@ export function AssignmentForm({ band, demand, assignment, onClose }: Props) {
           <div className="flex items-center gap-2">
             <RadioItem id="break-inherit" value="inherit" />
             <Label htmlFor="break-inherit" className="font-normal">
-              Herdar o do turno ({band.time_range.break_minutes > 0 ? formatMinutes(band.time_range.break_minutes) : 'sem intervalo'})
+              Herdar o do turno ({band.break_minutes > 0 ? formatMinutes(band.break_minutes) : 'sem intervalo'})
             </Label>
           </div>
           <div className="flex items-center gap-2">

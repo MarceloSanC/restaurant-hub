@@ -1,5 +1,5 @@
 import { CircleAlert, TriangleAlert } from 'lucide-react'
-import type { AssignmentResult, DemandResult } from '@/shared/api/planned'
+import type { AssignmentResult, DemandResult } from '@/shared/api/schema'
 import { formatMinutes } from '@/shared/lib/format'
 import { cn } from '@/shared/lib/utils'
 import { Badge } from '@/shared/ui/badge'
@@ -11,6 +11,20 @@ export function CoverageBadge({ coverage, short = false }: { coverage: Coverage;
   return (
     <Badge variant={coverageTone(coverage)} title={label}>
       {short && coverage.demanded > 0 ? `${coverage.filled}/${coverage.demanded}` : label}
+    </Badge>
+  )
+}
+
+/**
+ * Demanda órfã: a função deixou de valer na unidade depois de gravada (D-ORPHAN do backend).
+ * Fica na escala e não trava a edição; o servidor recusa aumentar as vagas dela.
+ */
+export function OrphanBadge({ demand }: { demand: Pick<DemandResult, 'function_enabled_in_unit'> }) {
+  if (demand.function_enabled_in_unit) return null
+  return (
+    <Badge variant="warning" title="A função não vale mais nesta unidade: dá para reduzir ou retirar a demanda, não aumentar">
+      <TriangleAlert aria-hidden />
+      Função fora da unidade
     </Badge>
   )
 }

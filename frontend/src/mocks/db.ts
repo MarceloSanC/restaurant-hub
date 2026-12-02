@@ -1,12 +1,5 @@
-import type {
-  AccountStatus,
-  OperationalCalendar,
-  ScheduleSummary,
-  SchedulingSettings,
-  TimeclockSettings,
-  TimeRange,
-} from '@/shared/api/planned'
-import type { Employee, Role } from '@/shared/api/schema'
+import type { AccountStatus, OperationalCalendar, SchedulingSettings, TimeclockSettings } from '@/shared/api/planned'
+import type { Employee, Role, ScheduleSummary, TimeRange } from '@/shared/api/schema'
 import type { IsoDate, NaiveDateTime } from '@/shared/lib/datetime'
 import { readJson, removeKey, STORAGE_PREFIX, writeJson } from '@/shared/lib/storage'
 
@@ -93,8 +86,11 @@ export interface MockScheduleChange {
   accepted_warnings: number
 }
 
+/** O resumo do fio não traz o tenant; o mock o guarda para isolar as escalas. */
+export type MockScheduleSummary = ScheduleSummary & { tenant_id: string }
+
 export interface MockSchedule {
-  summary: ScheduleSummary
+  summary: MockScheduleSummary
   /** Calendário fotografado na criação (a escala mantém o calendário em que nasceu). */
   calendar: OperationalCalendar
   bands: MockBand[]

@@ -1,3 +1,4 @@
+import type { SchedulingSettings } from '@/shared/api/planned'
 import type {
   Acknowledgement,
   CalendarResult,
@@ -6,9 +7,8 @@ import type {
   ScheduleOperation,
   ScheduleResult,
   ScheduleSummary,
-  SchedulingSettings,
   Violation,
-} from '@/shared/api/planned'
+} from '@/shared/api/schema'
 import { addDays, daysBetween, weekdayOf, type IsoDate } from '@/shared/lib/datetime'
 import { compareBytes } from '@/shared/lib/utils'
 import type { MockDb, MockSchedule, MockScheduleChange } from '../db'
@@ -45,6 +45,7 @@ export function staffOf(db: MockDb, { tenantId, unitId }: Address): StaffView {
   return staffViewOf(
     db.employees.filter((e) => e.tenant_id === tenantId && e.unit_id === unitId),
     db.jobFunctions.filter((f) => f.tenant_id === tenantId),
+    unitId,
   )
 }
 
@@ -238,20 +239,12 @@ export function getCalendar(db: MockDb, address: Address, firstDay: unknown, las
  * do backend responde por unidade): os registros ATIVOS vinculados ao login, só nas
  * unidades que ele enxerga.
  */
-export function getMySchedule(
-  db: MockDb,
-  actor: { userId: string; tenantId: string; unitIds: string[] },
-  firstDay: unknown,
-  lastDay: unknown,
-): MySchedule {
+/** "Minha escala" NUMA unidade (S7): os turnos dos registros ATIVOS vinculados ao login do ator. */
+export function getMySchedule(db: MockDb, address: Address, userId: string, firstDay: unknown, lastDay: unknown): MySchedule {
   const [first, last] = requireRange(firstDay, lastDay)
-  const shifts = actor.unitIds.flatMap((unitId) => {
-    const address = { tenantId: actor.tenantId, unitId }
-    const staff = staffOf(db, address)
-    const mine = new Set([...staff.members.values()].filter((m) => m.user_id === actor.userId && m.active).map((m) => m.employee_id))
-    if (mine.size === 0) return []
-    return toMyShifts(first, last, schedulesInRange(db, address, first, last), mine, staff)
-  })
+  const staff = staffOf(db, address)
+  const mine = new Set([...staff.members.values()].filter((m) => m.user_id === userId && m.active).map((m) => m.employee_id))
+  const shifts = mine.size === 0 ? [] : toMyShifts(first, last, schedulesInRange(db, address, first, last), mine, staff)
   return toMySchedule(first, last, shifts)
 }
 

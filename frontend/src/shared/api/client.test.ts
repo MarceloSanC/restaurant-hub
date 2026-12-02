@@ -353,8 +353,8 @@ describe('apiFetch — rotas previstas (ADR 0.0.0004)', () => {
   it('modo live: a mensagem cita a Stage quando há uma', async () => {
     envState.apiMode = 'live'
     install()
-    const error = await failure(apiFetch('/x', { planned: PLANNED.schedules }))
-    expect(error.message).toContain('Stage 4.5 do backend')
+    const error = await failure(apiFetch('/x', { planned: PLANNED.schedulingSettings }))
+    expect(error.message).toContain('Stage 4.8 do backend')
   })
 
   it('modo live: rota REAL (sem planned) vai à rede normalmente', async () => {
