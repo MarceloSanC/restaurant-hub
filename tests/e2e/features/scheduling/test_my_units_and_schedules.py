@@ -94,6 +94,15 @@ async def test_funcionario_de_duas_unidades_lista_as_unidades_e_le_so_os_proprio
     gerente = auth(base.manager)
     a, b = base.unidade_a, base.unidade_b
 
+    # Uma terceira unidade do mesmo restaurante, sem vínculo de Dani: um `GET /me` que
+    # listasse o tenant inteiro, e não as unidades do login, reprova abaixo.
+    terceira = await client.post(
+        f"{API}/restaurants/{base.restaurante_id}/units",
+        json={"name": "Filial Serra"},
+        headers=auth(base.owner),
+    )
+    assert terceira.status_code == HTTPStatus.CREATED, terceira.text
+
     # A conta de Dani, membro de A e B, criada pelo dono; um registro em cada unidade.
     conta = await client.post(
         f"{API}/users",
@@ -129,6 +138,7 @@ async def test_funcionario_de_duas_unidades_lista_as_unidades_e_le_so_os_proprio
     assert me.status_code == HTTPStatus.OK, me.text
     unidades = [u["id"] for u in me.json()["units"]]
     assert sorted(unidades) == sorted([a, b])
+    assert terceira.json()["id"] not in unidades
 
     # E em cada uma, só o turno do próprio registro daquela unidade.
     proprio = {a: dani_a, b: dani_b}
