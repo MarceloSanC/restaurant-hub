@@ -155,6 +155,20 @@ class AuthorizeActionCommand:
 
 
 @dataclass(frozen=True)
+class GetMyAccountCommand:
+    """Leitura da própria conta pelo login autenticado (issue #258, ADR 0.0.0026).
+
+    Os dois campos vêm do **token verificado**, nunca do pedido (ADR 0.0.0005): o
+    sujeito e o tenant que o token alega. Não há alvo além do próprio ator — é por
+    isso que o use case não autoriza (exclusão nomeada do ADR 0.0.0020) e que só a
+    rota de identity o constrói (guarda de alcance em `test_use_cases_authorize.py`).
+    """
+
+    actor_id: UserId
+    token_tenant_id: RestaurantId | None
+
+
+@dataclass(frozen=True)
 class GetAccountRoleCommand:
     """Consulta do papel de uma conta (Stage 3.8, ADR 3.8.0001 §3).
 

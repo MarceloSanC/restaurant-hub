@@ -31,8 +31,8 @@ class UnitRepository(Protocol):
     def list_by_restaurant(self, restaurant_id: RestaurantId) -> tuple[Unit, ...]:
         """Todas as unidades do restaurante, e nenhuma de outro (issue #258, ADR 0.0.0026).
 
-        **Sem ordem prometida:** quem precisa de ordem a impõe (o `GetMyAccountUseCase`
-        ordena por nome e id). Restaurante desconhecido devolve `()`, não erro — para
+        **Sem ordem prometida:** quem precisa de ordem a impõe (a leitura da própria
+        conta ordena por nome e id). Restaurante desconhecido devolve `()`, não erro — para
         quem pergunta, "nenhuma unidade" é a resposta. A leitura **não filtra por
         visibilidade**: decidir o que um usuário enxerga é do `User` (ADR 0.0.0020
         §Decision 3), e o use case aplica `User.can_view_unit` sobre o que vem daqui.

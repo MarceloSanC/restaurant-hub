@@ -32,6 +32,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from restaurant_hub.features.identity.application.dtos.tokens import IssuedRefreshToken
+from restaurant_hub.features.identity.domain.entities.restaurant import Restaurant
+from restaurant_hub.features.identity.domain.entities.unit import Unit
 from restaurant_hub.features.identity.domain.entities.user import User
 from restaurant_hub.features.identity.domain.value_objects.email import Email
 from restaurant_hub.features.identity.domain.value_objects.identifiers import (
@@ -146,6 +148,26 @@ class AccountSummaryResult:
 
 
 @dataclass(frozen=True)
+class MyAccountResult:
+    """A própria conta, para o login autenticado (issue #258, ADR 0.0.0026).
+
+    Attributes:
+        user_id, email, role: a conta gravada.
+        restaurant_id, restaurant_name: o restaurante da conta; `None` para
+            `platform_admin`.
+        units: as unidades do tenant que a conta **enxerga** (`User.can_view_unit`),
+            em ordem de nome e id. Enxergar não é ter registro de funcionário.
+    """
+
+    user_id: UserId
+    email: Email
+    role: Role
+    restaurant_id: RestaurantId | None
+    restaurant_name: str | None
+    units: tuple[UnitResult, ...]
+
+
+@dataclass(frozen=True)
 class AuthenticationResult:
     """Par de tokens emitido por um login bem-sucedido.
 
@@ -190,6 +212,30 @@ def to_user_result(user: User, memberships: tuple[UnitMembership, ...]) -> UserR
         role=user.role,
         tenant_id=user.tenant_id,
         unit_ids=tuple(membership.unit_id for membership in memberships),
+    )
+
+
+def to_unit_result(unit: Unit) -> UnitResult:
+    """A unidade em DTO — os quatro campos que a entidade carrega."""
+    return UnitResult(
+        id=unit.id, restaurant_id=unit.restaurant_id, name=unit.name, timezone=unit.timezone
+    )
+
+
+def to_my_account_result(
+    user: User, restaurant: Restaurant | None, units: tuple[Unit, ...]
+) -> MyAccountResult:
+    """O único sítio de construção de `MyAccountResult` (regra 8).
+
+    `units` chega já filtrada e ordenada pelo use case; aqui só se converte.
+    """
+    return MyAccountResult(
+        user_id=user.id,
+        email=user.email,
+        role=user.role,
+        restaurant_id=restaurant.id if restaurant is not None else None,
+        restaurant_name=restaurant.name if restaurant is not None else None,
+        units=tuple(to_unit_result(unit) for unit in units),
     )
 
 

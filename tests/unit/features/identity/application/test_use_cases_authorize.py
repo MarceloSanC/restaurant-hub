@@ -371,6 +371,9 @@ _EXCLUSOES: dict[str, str] = {
     "get_account_role": "só a fachada o chama; o consumidor autoriza (ADR 3.5.0001 §1)",
     "get_unit_timezone": "só a fachada o chama; o consumidor autoriza (issue #198, ADR 4.1.0005)",
     "find_account_by_email": "só a fachada o chama; o consumidor autoriza (ADR 3.10.0002 §2)",
+    "get_my_account": (
+        "o token verificado é a autoridade; o único alvo é o próprio ator (ADR 0.0.0026 §4)"
+    ),
 }
 
 # Os módulos facade-only (CA14): o resíduo de `provision_account` (concept 2.7 §13)
@@ -409,6 +412,57 @@ _FORMA_R3: dict[str, tuple[str, str, str | None]] = {
         "<p>.unit_ids",
     ),
 }
+
+
+# Issue #258 (ADR 0.0.0026 §4) — o use case que não autoriza porque o alvo é o próprio
+# ator confia em quem monta o command a partir de um token verificado. Não é
+# facade-only (o driver é a rota), mas o alcance é vigiado do mesmo jeito: só a rota
+# de identity e o composition root o nomeiam. Um segundo driver entra por decisão.
+_SO_O_ATOR = "get_my_account"
+_NOMEIAM_O_USE_CASE_DO_ATOR = frozenset(
+    {
+        _PASTA / f"{_SO_O_ATOR}.py",
+        _SRC / "features" / "identity" / "adapters" / "inbound" / "http" / "router.py",
+        _SRC / "composition_root.py",
+    }
+)
+
+
+def _nomeiam_o_use_case_do_ator(raiz: pathlib.Path) -> list[pathlib.Path]:
+    """Os arquivos sob `raiz` cujo texto nomeia o módulo ou a classe do use case.
+
+    Por **texto**, e não por AST de import: pega também `import_module("…")`, um
+    literal para `pydoc.locate` e o símbolo reexportado — o falso positivo custa um
+    comentário reescrito; o falso negativo, uma leitura de conta alheia.
+    """
+    return sorted(
+        arquivo
+        for arquivo in raiz.rglob("*.py")
+        if _SO_O_ATOR in (texto := arquivo.read_text("utf-8")) or "GetMyAccountUseCase" in texto
+    )
+
+
+def test_so_a_rota_e_o_composition_root_nomeiam_o_use_case_do_proprio_ator() -> None:
+    achados = _nomeiam_o_use_case_do_ator(_SRC)
+
+    assert set(achados) <= _NOMEIAM_O_USE_CASE_DO_ATOR, sorted(
+        str(a.relative_to(_SRC)) for a in set(achados) - _NOMEIAM_O_USE_CASE_DO_ATOR
+    )
+    assert _SO_O_ATOR in _EXCLUSOES
+
+
+def test_a_guarda_de_alcance_do_use_case_do_ator_ve_um_importador_plantado(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Controle: a varredura não passa vazia — um módulo plantado que o importa é visto."""
+    plantado = tmp_path / "intruso.py"
+    plantado.write_text(
+        "from restaurant_hub.features.identity.application.use_cases import get_my_account\n",
+        "utf-8",
+    )
+    (tmp_path / "inocente.py").write_text("x = 1\n", "utf-8")
+
+    assert _nomeiam_o_use_case_do_ator(tmp_path) == [plantado]
 
 
 def _modulos_da_pasta() -> set[str]:
