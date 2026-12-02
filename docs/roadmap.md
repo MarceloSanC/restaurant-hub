@@ -5,8 +5,8 @@ when-use: Consultar antes de iniciar nova Stage; atualizar ao fechar qualquer St
 keywords: [roadmap, steps, stages, planejamento, escala, saas, restaurantes]
 status: in_progress
 created_at: 2026-07-10
-updated_at: 2026-12-01
-last_reviewed_at: 2026-12-01
+updated_at: 2026-12-02
+last_reviewed_at: 2026-12-02
 ---
 
 # Roadmap — restaurant-hub
@@ -2135,6 +2135,13 @@ skills_hint: [task-ordering-hex, fastapi-thin-adapter]
 - **Resultado de negócio:** o restaurante piloto usa o sistema no dia a dia, no ambiente de menor custo viável, com backup e o mínimo de operação documentada.
 - **Depende de:** Step 4 (escala manual utilizável); Step 5 chega via CD depois.
 - **Tamanho estimado:** M
+
+> **Herdado da Stage 4.5 (2026-12-02, auditoria do PR #261):** dois pré-requisitos do piloto que
+> nenhuma Stage do Step 6 implementa, e que têm de estar fechados antes de o restaurante usar a
+> escala no dia a dia: a issue #258 ("minha escala" entre unidades e as unidades do próprio login
+> — sem ela o funcionário não descobre pela API a unidade que S7 pede; concept 4.5 §7 D-OWN) para
+> o piloto **com funcionários**, e a issue #194 (guarda de remoção definitiva e reparo do registro
+> ausente; concept 4.5 §10) para a **edição** ir a produção.
 
 #### Stage 6.1 — `6.1-hosting-study`
 
