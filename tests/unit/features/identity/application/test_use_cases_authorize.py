@@ -443,10 +443,12 @@ def _nomeiam_o_use_case_do_ator(raiz: pathlib.Path) -> list[pathlib.Path]:
 
 
 def test_so_a_rota_e_o_composition_root_nomeiam_o_use_case_do_proprio_ator() -> None:
+    """Igualdade, e não subconjunto: uma varredura que não achasse nada (raiz errada,
+    módulo renomeado) passaria vazia com `<=`."""
     achados = _nomeiam_o_use_case_do_ator(_SRC)
 
-    assert set(achados) <= _NOMEIAM_O_USE_CASE_DO_ATOR, sorted(
-        str(a.relative_to(_SRC)) for a in set(achados) - _NOMEIAM_O_USE_CASE_DO_ATOR
+    assert set(achados) == _NOMEIAM_O_USE_CASE_DO_ATOR, sorted(
+        str(a.relative_to(_SRC)) for a in set(achados) ^ _NOMEIAM_O_USE_CASE_DO_ATOR
     )
     assert _SO_O_ATOR in _EXCLUSOES
 
