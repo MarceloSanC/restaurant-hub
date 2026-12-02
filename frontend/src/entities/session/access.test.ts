@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ROLES, type Role } from '@/shared/api/schema'
-import { grantableRoles, hasPermission, isUnitScoped, permissionsOf, ROLE_DESCRIPTIONS, ROLE_LABELS, type Permission } from './access'
+import { GRANTABLE_WITHOUT_HOLDING, grantableRoles, hasPermission, isUnitScoped, permissionsOf, ROLE_DESCRIPTIONS, ROLE_LABELS, type Permission } from './access'
 
 const ALL: Permission[] = [
   'manage_platform',
@@ -84,10 +84,33 @@ describe('grantableRoles ("não se concede o que não se detém", A.3.9)', () =>
     expect(grantableRoles('owner')).toEqual(['owner', 'manager', 'hr', 'employee'])
   })
 
-  it('gerente cria gerente, RH e funcionário; RH cria RH e funcionário — nenhum cria dono', () => {
+  it('gerente e RH criam gerente, RH e funcionário — nenhum cria dono', () => {
     expect(grantableRoles('manager')).toEqual(['manager', 'hr', 'employee'])
-    // D-CREATE (Stage 4.5 do backend): o RH não detém manage_schedule, que o gerente tem.
-    expect(grantableRoles('hr')).toEqual(['hr', 'employee'])
+    // Reversão do D-CREATE (issue #269 do backend): o RH cria gerente sem deter manage_schedule.
+    expect(grantableRoles('hr')).toEqual(['manager', 'hr', 'employee'])
+  })
+
+  it('matriz quem-cria-quem igual à do backend (_BASELINE_QUEM_CRIA_QUEM)', () => {
+    const expected: Record<Role, Role[]> = {
+      platform_admin: [],
+      owner: ['owner', 'manager', 'hr', 'employee'],
+      manager: ['manager', 'hr', 'employee'],
+      hr: ['manager', 'hr', 'employee'],
+      employee: [],
+    }
+    for (const role of ROLES) expect(grantableRoles(role), role).toEqual(expected[role])
+  })
+
+  it('GRANTABLE_WITHOUT_HOLDING é lista explícita de um membro só (fail-closed)', () => {
+    expect([...GRANTABLE_WITHOUT_HOLDING]).toEqual(['manage_schedule'])
+    // a configuração de escala (tenant-wide, só do dono) NÃO é isenta: alargá-la ao gerente
+    // tem de reprovar esta matriz, não abrir ao RH a criação de quem a detém em silêncio.
+    expect(GRANTABLE_WITHOUT_HOLDING.has('manage_schedule_settings')).toBe(false)
+  })
+
+  it('a isenção não dá a permissão: o RH cria gerente e segue sem editar escala', () => {
+    expect(grantableRoles('hr')).toContain('manager')
+    expect(hasPermission('hr', 'manage_schedule')).toBe(false)
   })
 
   it('funcionário e admin da plataforma não criam usuário de tenant', () => {
