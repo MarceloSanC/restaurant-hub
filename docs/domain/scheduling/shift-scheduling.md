@@ -5,7 +5,7 @@ when-use: Consultar antes de escrever o concept.md de qualquer Stage do Step 4 (
 keywords: [domain, scheduling, shift-scheduling, escala, semana, dia-operacional, horario-de-corte, faixa, turno, intervalo, demanda, vaga, alocacao, excecao-de-funcao, sobre-cobertura, reconciliacao-na-leitura, desligamento, escala-vigente, publicacao, auditoria, versao, concorrencia, validacao, block, warn, aceite-consciente, sobreposicao, interjornada, teto-de-horas, carga-contratada, conta-para-a-carga, indisponibilidade, calendario, minha-escala, notificacao, imagem, fuso-horario, clt, lingua-ubiqua]
 status: accepted
 created_at: 2026-09-13
-updated_at: 2026-11-23
+updated_at: 2026-12-02
 bounded_context: scheduling
 subdomain: shift-scheduling
 references:
@@ -1131,7 +1131,7 @@ F10 (sobre-cobertura) decidida em 2026-09-26, durante o tratamento dos findings 
 | **4.2/4.3** | identidade da violação para fins de aceite (§3.5) — *fechada pelas Stages 4.2 e 4.3 (ADRs 4.2.0002 e 4.3.0001; nota 2026-11-02 abaixo)* |
 | **4.3** | protocolo do aceite de `warn` na mutação (§3.5) — *fechada pela Stage 4.3 (ADR 4.3.0001; concept 4.3 §7 D-ACK)* |
 | **4.3** | mudança do dia de início / corte com escalas existentes (§3.1) — *fechada pela Stage 4.3: vale só para escalas criadas depois (concept 4.3 §7 D-CONFIG); o requisito da edição da configuração fica com a Stage 4.8 (`4.8-scheduling-settings`, aberta pela issue #106)* |
-| **4.3** | calendário sobre recortes com várias escalas; resolução ator → `employee_id` (§3.7) — *fechada pela Stage 4.3 (concept 4.3 §7 D-CAL e D-OWN); a 4.5 compõe as unidades do ator (divergência 10 do concept 4.3); a 4.5 respondeu por unidade e reendereçou a composição à issue #258 (concept 4.5 §7 D-OWN)* |
+| **4.3** | calendário sobre recortes com várias escalas; resolução ator → `employee_id` (§3.7) — *fechada pela Stage 4.3 (concept 4.3 §7 D-CAL e D-OWN); a 4.5 compõe as unidades do ator (divergência 10 do concept 4.3); a 4.5 respondeu por unidade e reendereçou a composição à issue #258 (concept 4.5 §7 D-OWN); fechada pela issue #258: o login descobre as unidades que enxerga em `GET /me` e o cliente lê "minha escala" de cada uma — todos os registros do ator, uma chamada por unidade; a rota composta no servidor ficou com a issue #272 (ADR 0.0.0026)* |
 | **4.3** | DTO próprio do `StaffReadPort` (§3.10.1) — *fechada pela Stage 4.3: `StaffMember` (ADR 4.3.0003; concept 4.3 §7 D-STAFFPORT)* |
 | **4.3** | limpar ou não as alocações futuras no desligamento — a recontratação as reexibe (limite (4) de F7, §3.4) — *fechada pela Stage 4.3: não limpar (concept 4.3 §7 D-TERM; ADR 4.1.0006)* |
 | **4.3 / 4.4** | consulta em lote ao `StaffReadPort` para a reconciliação na leitura (custo por leitura — limite (5) de F7, §3.4) — *fechada pela Stage 4.3: o port só tem leituras em lote (ADR 4.3.0003; concept 4.3 §7 D-STAFFPORT); fechada pela Stage 4.4: o `LocalStaffReadAdapter` as serve sobre a `StaffReadFacade` (ADR 4.4.0004)* |
@@ -1255,7 +1255,7 @@ F10 (sobre-cobertura) decidida em 2026-09-26, durante o tratamento dos findings 
 >   o recorte (até 42 dias), cada uma pelo seu calendário fotografado (D-CAL); scheduling descobre
 >   os registros do ator por `StaffReadPort.list_members_of_user(tenant, unidade, user_id)`, com o
 >   `user_id` vindo do escopo autorizado, e a 4.5 compõe as unidades (D-OWN; divergência 10 do
->   concept 4.3) — *a 4.5 respondeu por unidade e reendereçou a composição à #258 (D-OWN)*.
+>   concept 4.3) — *a 4.5 respondeu por unidade e reendereçou a composição à #258 (D-OWN); a #258 entregou `GET /me`, a composição é do cliente, e a rota composta no servidor ficou com a #272 (ADR 0.0.0026)*.
 
 > **Nota (2026-11-09): a tabela de lacunas é índice vivo** (issue #117). A tabela "Lacunas para o
 > concept de cada Stage (consolidado)" acima reflete o estado **atual**, como o resto do doc
