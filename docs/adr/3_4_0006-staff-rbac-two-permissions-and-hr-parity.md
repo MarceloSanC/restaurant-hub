@@ -5,7 +5,7 @@ when-use: Reference before granting hr any scheduling permission in Step 4, befo
 keywords: [adr, rbac, permission, role, hr, manager, staff, scheduling, forward-constraint, identity]
 status: accepted
 created_at: 2026-08-12
-updated_at: 2026-11-23
+updated_at: 2026-12-02
 adr_id: 3.4.0006
 decision: Identity gains MANAGE_STAFF and MANAGE_JOB_FUNCTIONS, both granted to owner, manager and hr; within staff hr and manager are equivalent, because the sponsor placed the hr/manager divergence on the scheduling axis (Step 4) rather than on reach — hr edits employee records including workload, shift preference and unavailability, and only manager/owner touch the schedule itself
 context_stage: 3.4-staff-access-scope
@@ -182,3 +182,14 @@ que é membro), se estreita mais um passo: o `hr` detém também `view_own_sched
 só as próprias alocações), como todo papel do restaurante. "Mexer" continua vedado: o `hr` não
 detém `manage_schedule`. Consequência no eixo de criação: o `hr` deixa de criar e convidar `manager`,
 porque o `manager` detém `manage_schedule` (regra "não se concede o que não se detém").
+
+## Nota — `hr` volta a criar `manager`, ainda sem mexer na escala
+
+**2026-12-02 — issue [#269](https://github.com/MarceloSanC/restaurant-hub/issues/269), decisão do
+sponsor.** A consequência no eixo de criação da nota acima foi revertida: o `hr` volta a criar e
+convidar `manager`. A restrição do §3 segue de pé — o `hr` **não** detém `manage_schedule`. O que
+mudou foi a regra de criação: `manage_schedule` é a única permissão que se concede sem deter
+(`GRANTABLE_WITHOUT_HOLDING`; nota de 2026-12-02 do
+[ADR 4.5.0001](./4_5_0001-scheduling-permissions-in-the-identity-role-map.md), que declara também
+a consequência: o `hr` escolhe a senha ou o e-mail da conta `manager` que cria). Nota
+*append-only*; o corpo acima não foi editado.
