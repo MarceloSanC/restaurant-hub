@@ -658,4 +658,23 @@ Os seis itens do questionário: sim, com duas pendências baixas — S3 e L-SG3 
 **Medição:** `gh workflow run audit-gate.yml --ref feat/254-4-5-scheduling-http` ⇒ run 45138652395, job `mutation` **success** sobre `f5a0157a` — https://github.com/MarceloSanC/restaurant-hub/actions/runs/45138652395. Os únicos sobreviventes listados são os 10 equivalentes conhecidos de `schedule_repository.py` (#217); nenhum do guard de scheduling. Depois do run o guard não mudou (só ganhou testes: `[4.5/task-03-fix]` veio antes, e a Task 12 extra acrescentou a L-SG3 contra o adapter).
 **Razão:** o módulo novo que decide acesso entra na mutação noturna com zero sobrevivente.
 
+### 2026-12-02 — [deviation] Errata dos hashes da §7 depois dos rebases — Claude (Opus 5.5, auditor)
+**Contexto:** a auditoria conferiu com `git merge-base --is-ancestor` os hashes citados acima: todos os da branch são de antes dos rebases e nenhum é ancestral do head (`6f03b6d8`). Os runs citados continuam valendo como evidência do commit em que rodaram; o mapa para os commits de hoje, pelo assunto:
+- `744ddb69` → `4fbed154` (technical approved); Task 01 `7887bf79`/`8e9feb70` → `946f00d5`; Task 02 `b7577217`/`00262ea6` → `eebc430b`; Task 03 `2ba7116e`/`99eaaf6d` → `c2f98ea9`; Task 04 `aee915fb` → `98d751b9`; Task 05 `e81b176b` → `527c9aef`; Task 06 `5a332c32`/`928ad174` → `7d3ea749`; Task 07 `f5a0157a` → `a5d02e85`;
+- fixes: `72f34ea2` → `1dbda0b4` (task-03-fix), `61a65f98` → `95a7b89a` (task-05-fix), `9ad8bd23` → `e3356957` (task-06-fix), `5f6bef6f` → `edafae34` (task-02-fix); Task 11 extra `133298da` → `46d7d84d`.
+**Razão:** sem o mapa, quem audita depois do merge não acha os commits das evidências (rastro perdido); os hashes antigos ficam no texto porque são os que os runs do Actions registram.
+
+### 2026-12-02 — [measurement] Auditoria — mutação do caminho de autorização pelo CI — Claude (Opus 5.5, auditor)
+**Contexto:** a auditoria de contexto limpo pediu a prova de que os e2e de autorização matam o defeito, não só que passam. Duas mutações em PRs draft descartáveis contra a branch (`audit/254-mut-1`, `audit/254-mut-2`, PRs #267 e #268), fechadas e apagadas depois do run.
+**Medição:**
+- M1 — `get_my_schedule` lendo `list_active_members(tenant, unidade)` em vez de `list_members_of_user(…, scope.user_id)` (minha escala sem filtrar o próprio funcionário): run `ci` 46800407593, `lint-and-test` **failure**, 7 falhas — entre elas os e2e `test_ca1_dod_…` e `test_ca3_cada_um_ve_so_o_proprio_e_o_desligado_ve_vazio`, a integração do fluxo e os unitários de `get_my_schedule`.
+- M2 — `LocalAccessGuard.authorize` engolindo a recusa de identity e devolvendo o escopo (guard aceitando unidade fora do alcance): run `ci` 46800416424, `lint-and-test` **failure**, 72 falhas — 37 casos de `test_ca2_matriz_papel_por_rota` (toda célula negada da matriz), os 7 de `test_deny_by_default.py` das rotas de scheduling, `test_ca3_funcionario_de_outra_unidade_nao_le_minha_escala_aqui` e as leis da cadeia real em `test_local_access_guard.py`.
+- Lacuna fechada na auditoria: nenhum teste nomeava outro funcionário na query de S7 (invariante 5). `test_s7_ignora_parametro_que_nomeie_outro_registro_ou_login` (`[4.5/--]`) passa no head e falha com M1 aplicada localmente.
+**Razão:** a matriz e2e e "minha escala" são as provas de ponta a ponta do acesso da Stage; as duas derrubam o `lint-and-test` com o defeito plantado.
+
+### 2026-12-02 — [measurement] Auditoria — corrida de mutação no head rebaseado — Claude (Opus 5.5, auditor)
+**Contexto:** a corrida de 2026-11-23 (45138652395) mediu `f5a0157a`; do head mutado ao `6f03b6d8`, um arquivo do `only_mutate` mudou — `staff/application/use_cases/_login_link.py`, trazido de `develop` pelo rebase (#241). O escopo só cresceu (o guard de scheduling entrou; nada saiu).
+**Medição:** `gh workflow run audit-gate.yml --ref feat/254-4-5-scheduling-http` ⇒ run 46799970852 sobre `6f03b6d8`, job `mutation` **success**: `OK: 1257 mutantes testados (10 sobreviventes)`, os 10 equivalentes listados de `schedule_repository.py` em `scripts/mutation_equivalents.txt`; nenhum do guard de scheduling nem do `_login_link.py`. (Antes: 1266 mutantes; a diferença é o `_login_link.py` menor depois da #241.) Os commits da auditoria não tocam arquivo do escopo.
+**Razão:** a regra do `only_mutate` vale para o código que vai ao merge, não para o de antes do rebase.
+
 <!-- END: post-execution -->
