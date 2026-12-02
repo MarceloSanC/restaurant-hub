@@ -570,46 +570,46 @@ que o estende.
 
 ## 11. Critérios de aceitação
 
-- [ ] **CA1 (DoD).** e2e contra Postgres: o gerente cria a escala, avalia um lote com demanda e
+- [x] **CA1 (DoD).** e2e contra Postgres: o gerente cria a escala, avalia um lote com demanda e
       alocações e vê as violações introduzidas, publica sem aceite e recebe 422
       `unacknowledged_violations`, publica com os aceites e recebe 200 com a `version` igual a 1 + o
       número de operações efetivas do lote (cada mutação soma 1, ADR 4.1.0001 §2), e o funcionário com
       login lê em S7 só os próprios turnos.
-- [ ] **CA2.** Matriz e2e papel × rota (S1–S7) para `owner`, `manager` membro, `manager` não membro,
+- [x] **CA2.** Matriz e2e papel × rota (S1–S7) para `owner`, `manager` membro, `manager` não membro,
       `hr` membro, `employee` membro, `employee` não membro, dono de outro tenant e `platform_admin`:
       permitido onde a §4.4 concede, 403 de identity com corpo constante no resto.
-- [ ] **CA3.** "Minha escala" de um funcionário não traz turno de outro registro alocado na mesma
+- [x] **CA3.** "Minha escala" de um funcionário não traz turno de outro registro alocado na mesma
       faixa; um registro **alocado no recorte** e depois desligado, com novo login (o desligamento
       revoga as sessões), recebe 200 com `shifts: []`.
-- [ ] **CA4.** Toda subclasse das duas raízes de scheduling tem entrada no mapa com o status da §6, e
+- [x] **CA4.** Toda subclasse das duas raízes de scheduling tem entrada no mapa com o status da §6, e
       o handler está registrado nas duas raízes (`test_status_map.py` com scheduling em
       `_COM_BORDA_HTTP`).
-- [ ] **CA5.** Recusa otimista: 409 com `expected_version` e `current_version` diferentes e
+- [x] **CA5.** Recusa otimista: 409 com `expected_version` e `current_version` diferentes e
       `changed_neighbour_id: null` quando a própria escala mudou (e2e, duas publicações sobre a mesma
       versão); 409 com `changed_neighbour_id` e as duas versões iguais quando a vizinha mudou (teste de
       borda com dublê de use case que levanta o erro; o entrelace real é provado pelo teste de conduta
       da 4.4).
-- [ ] **CA6.** `JobFunctionNotEnabledInUnitError` responde 409 com `job_function_id`; em S2 e em S5, a
+- [x] **CA6.** `JobFunctionNotEnabledInUnitError` responde 409 com `job_function_id`; em S2 e em S5, a
       demanda de função habilitada vem com `function_enabled_in_unit: true` e a gravada antes de staff
       estreitar a função vem com `false` (e2e).
-- [ ] **CA7.** Só-espaço ou NUL no `unit_id`/`schedule_id` do path, vazio/só-espaço/NUL nos ids do
+- [x] **CA7.** Só-espaço ou NUL no `unit_id`/`schedule_id` do path, vazio/só-espaço/NUL nos ids do
       corpo e id de criação fora do UUID canônico respondem 422 `invalid_identifier` sem chamada a
       `authorize`; quantidade acima do `INTEGER` em `declare_demand` e em `change_demand_quantity`,
       decimal malformado no aceite, dia extremo e limite de faixa extremo respondem 422 de
       scheduling, nunca 500.
-- [ ] **CA8.** Limite de faixa com offset (`Z`) responde 422 de scheduling; a resposta não tem offset.
-- [ ] **CA9.** Nenhum schema de request tem `tenant_id`, `restaurant_id` ou `user_id`; nenhuma rota lê
+- [x] **CA8.** Limite de faixa com offset (`Z`) responde 422 de scheduling; a resposta não tem offset.
+- [x] **CA9.** Nenhum schema de request tem `tenant_id`, `restaurant_id` ou `user_id`; nenhuma rota lê
       `AuthorizedScope.unit_id`.
-- [ ] **CA10.** O composition root não tem os três campos provisórios; os sete use cases e o guard
+- [x] **CA10.** O composition root não tem os três campos provisórios; os sete use cases e o guard
       estão montados sobre os adapters Postgres e a fachada de acesso, e todo `_get_*` do router tem
       override.
-- [ ] **CA11.** Mapa de papéis com o conteúdo exato da §4.4; `TENANT_WIDE_PERMISSIONS` =
+- [x] **CA11.** Mapa de papéis com o conteúdo exato da §4.4; `TENANT_WIDE_PERMISSIONS` =
       {`manage_job_functions`, `manage_schedule_settings`}; quem-cria-quem muda só em `hr` →
       `manager`.
-- [ ] **CA12.** O adapter do guard e o fake cumprem L-SG1 a L-SG5 (unit, o adapter sobre a fachada
+- [x] **CA12.** O adapter do guard e o fake cumprem L-SG1 a L-SG5 (unit, o adapter sobre a fachada
       real com dublê do authorizer), e o par scheduling → identity é o único import novo entre BCs
       (`bc-independence`).
-- [ ] **CA13.** No fechamento da Stage, com a marca canônica: as linhas da tabela de lacunas do doc de
+- [x] **CA13.** No fechamento da Stage, com a marca canônica: as linhas da tabela de lacunas do doc de
       domínio §6 endereçadas à 4.5 — "4.3/4.5" (UX do lote), "4.3" (unidades do ator → #258), "4.4 /
       4.5" (status e corpo da recusa; forma na borda), "4.5" (nomes, salvar × editar, config
       tenant-wide, promoção do guard, comentário de `role.py`), "4.5" (#209) — e as marcas do corpo:
@@ -618,9 +618,9 @@ que o estende.
       §3.10.2 ("a 4.5 é o segundo consumidor … e decide"), a nota de §6 sobre a divergência de
       intervalo ("perguntar ao editor … é da borda") e a nota de 2026-11-02 de §6 ("a 4.5 compõe as
       unidades" → #258).
-- [ ] **CA14.** Teste de borda por rota (S1–S7) com dublê espião do guard: a rota pede a permissão da
+- [x] **CA14.** Teste de borda por rota (S1–S7) com dublê espião do guard: a rota pede a permissão da
       §4.1 na unidade do path, sem `tenant_id`; com o guard negando, o use case não é chamado.
-- [ ] **CA15.** Teste de propriedade em identity: todo papel que detém `manage_staff` e `manage_users`
+- [x] **CA15.** Teste de propriedade em identity: todo papel que detém `manage_staff` e `manage_users`
       detém `required_permissions_for_role(EMPLOYEE)` (substitui o pino de R17 de igualdade).
 
 ## 12. Checklist de validação interna

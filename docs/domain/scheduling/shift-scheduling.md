@@ -1255,7 +1255,7 @@ F10 (sobre-cobertura) decidida em 2026-09-26, durante o tratamento dos findings 
 >   o recorte (até 42 dias), cada uma pelo seu calendário fotografado (D-CAL); scheduling descobre
 >   os registros do ator por `StaffReadPort.list_members_of_user(tenant, unidade, user_id)`, com o
 >   `user_id` vindo do escopo autorizado, e a 4.5 compõe as unidades (D-OWN; divergência 10 do
->   concept 4.3).
+>   concept 4.3) — *a 4.5 respondeu por unidade e reendereçou a composição à #258 (D-OWN)*.
 
 > **Nota (2026-11-09): a tabela de lacunas é índice vivo** (issue #117). A tabela "Lacunas para o
 > concept de cada Stage (consolidado)" acima reflete o estado **atual**, como o resto do doc
