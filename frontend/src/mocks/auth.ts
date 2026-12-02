@@ -91,9 +91,18 @@ const PERMS: Record<Role, Perm[]> = {
   employee: ['view_own_schedule'],
 }
 
-/** Permissões do papel — base de "não se concede o que não se detém". */
-export function permissionsOfRole(role: Role): readonly Perm[] {
-  return PERMS[role]
+/**
+ * Concedidas sem deter — espelho de `GRANTABLE_WITHOUT_HOLDING` do backend (issue #269):
+ * lista explícita (fail-closed), hoje só `manage_schedule`, que deixa o RH criar gerente.
+ */
+const GRANTABLE_WITHOUT_HOLDING: ReadonlySet<Perm> = new Set<Perm>(['manage_schedule'])
+
+/**
+ * Permissões que o ator precisa deter para criar o papel — "não se concede o que não se
+ * detém" (A.3.9), espelho de `required_permissions_for_role` do backend.
+ */
+export function requiredToGrant(role: Role): readonly Perm[] {
+  return PERMS[role].filter((perm) => !GRANTABLE_WITHOUT_HOLDING.has(perm))
 }
 
 export function can(user: MockUser, perm: Perm): boolean {

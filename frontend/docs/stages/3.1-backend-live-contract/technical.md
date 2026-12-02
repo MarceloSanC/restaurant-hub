@@ -99,6 +99,13 @@ Escolha: derivar de "o ator detém todas as permissões do papel" sobre o espelh
   backend conhece), em vez de lista fixa · Degrau (C): 1
 Base: backend `required_permissions_for_role` + D-CREATE (concept 4.5 §7); a lista fixa já divergiu uma vez
 ```
+
+> **Nota de 2026-12-02 (issue #7):** o backend reverteu o D-CREATE (issue #269, PR #270 do backend; ADR
+> 4.5.0001, nota de 2026-12-02): o RH volta a criar e convidar gerente sem deter `manage_schedule`.
+> A derivação continua; ganhou a isenção `GRANTABLE_WITHOUT_HOLDING = {manage_schedule}` (lista explícita,
+> fail-closed), espelhada em `grantableRoles` (`src/entities/session/access.ts`) e no mock
+> (`requiredToGrant`, `src/mocks/auth.ts`). O passo 5 do roteiro (§3) e a sonda live (§7) registram o
+> comportamento de então (RH → gerente = 403); hoje o RH vê "Gerente" e o `POST` responde 201.
 ```
 [decision:P] module-scheduling-live — o módulo Escala passa a "Disponível"
 Escolha: sim; configuração (4.8), e-mail (4.6) e auto-preenchimento (Step 5) mantêm o selo na própria tela

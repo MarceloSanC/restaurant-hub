@@ -171,12 +171,12 @@ describe('UsersSettingsPage (modo demonstração)', () => {
     await screen.findByText('novo@bellavista.dev')
   })
 
-  it('RH não oferece "Gerente" — não detém a permissão de editar escala (D-CREATE do backend)', async () => {
+  it('RH oferece "Gerente" — cria gerente sem deter a edição de escala (issue #269 do backend)', async () => {
     await render('hr')
     const user = userEvent.setup()
     const dialog = await openNewUser(user)
     const roles = within(within(dialog).getByLabelText(/papel/i)).getAllByRole('option').map((o) => o.textContent)
-    expect(roles).toEqual(['Selecione o papel', 'RH', 'Funcionário'])
+    expect(roles).toEqual(['Selecione o papel', 'Gerente', 'RH', 'Funcionário'])
   })
 
   it('gerente não altera quem tem unidade fora do seu acesso', async () => {

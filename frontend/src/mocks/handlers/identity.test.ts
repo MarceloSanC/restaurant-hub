@@ -554,7 +554,7 @@ describe('POST /users (A.3.9) — "não se concede o que não se detém"', () =>
 
   it.each([
     ['manager', ['manager', 'hr', 'employee']],
-    ['hr', ['hr', 'employee']],
+    ['hr', ['manager', 'hr', 'employee']],
   ] as const)('%s cria %j nas SUAS unidades', async (account, roles) => {
     await loginAs(account)
     for (const role of roles) {
@@ -563,9 +563,21 @@ describe('POST /users (A.3.9) — "não se concede o que não se detém"', () =>
     }
   })
 
-  it('RH NÃO cria gerente: não detém manage_schedule (D-CREATE da Stage 4.5 do backend)', async () => {
+  it('RH cria gerente sem deter manage_schedule (isenção GRANTABLE_WITHOUT_HOLDING, issue #269 do backend)', async () => {
     await loginAs('hr')
-    expect(await apiFailure(create('manager', [IDS.centro]))).toMatchObject(FORBIDDEN)
+    expect(await create('manager', [IDS.centro], 'rh.cria.gerente@bellavista.dev')).toMatchObject({ role: 'manager' })
+  })
+
+  it('a isenção não alarga o escopo: RH só cria/convida gerente nas unidades de que é membro (403)', async () => {
+    // O RH do seed está nas duas unidades; restringi-lo ao Centro deixa o Shopping fora do alcance.
+    getDb().users.find((u) => u.email === TEST_ACCOUNTS.hr)!.unit_ids = [IDS.centro]
+    await loginAs('hr')
+    expect(await apiFailure(create('manager', [IDS.shopping]))).toMatchObject(FORBIDDEN)
+    expect(await apiFailure(create('manager', [IDS.centro, IDS.shopping]))).toMatchObject(FORBIDDEN)
+    expect(await apiFailure(create('manager'))).toMatchObject(FORBIDDEN)
+    const invite = { email: 'g@bellavista.dev', role: 'manager', unit_ids: [IDS.shopping] }
+    expect(await apiFailure(post('/users/invitations', invite))).toMatchObject(FORBIDDEN)
+    expect(await create('manager', [IDS.centro], 'rh.centro.gerente@bellavista.dev')).toMatchObject({ unit_ids: [IDS.centro] })
   })
 
   it.each(['manager', 'hr'] as const)('%s NÃO cria dono (403)', async (account) => {
@@ -675,7 +687,7 @@ describe('POST /users/invitations (A.3.10)', () => {
       ['manager', 'owner', [IDS.centro], 403],
       ['manager', 'employee', [], 403],
       ['manager', 'employee', [IDS.shopping], 403],
-      ['hr', 'manager', [IDS.shopping], 403],
+      ['hr', 'manager', [IDS.shopping], 201],
       ['hr', 'hr', [IDS.shopping], 201],
       ['employee', 'employee', [IDS.centro], 403],
       ['admin', 'employee', [IDS.centro], 403],

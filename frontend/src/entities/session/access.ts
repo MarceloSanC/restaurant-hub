@@ -76,7 +76,7 @@ export const ROLE_DESCRIPTIONS: Record<Role, string> = {
   platform_admin: 'Gerencia restaurantes e donos. Não pertence a nenhum restaurante.',
   owner: 'Acesso total ao restaurante: todas as unidades, usuários, equipe, escala e configurações.',
   manager: 'Gerencia equipe, usuários e escala das unidades a que pertence.',
-  hr: 'Gerencia equipe e usuários das suas unidades e consulta a escala (não edita nem cria gerentes).',
+  hr: 'Gerencia equipe e usuários das suas unidades e consulta a escala, sem editá-la.',
   employee: 'Consulta a própria escala.',
 }
 
@@ -96,18 +96,32 @@ const SERVER_PERMISSIONS: ReadonlySet<Permission> = new Set([
 const TENANT_ROLES: readonly Role[] = ['owner', 'manager', 'hr', 'employee']
 
 /**
- * Papéis que o ator pode CRIAR — "não se concede o que não se detém" (A.3.9): o ator
- * precisa de `manage_users` e de TODAS as permissões do papel criado. Derivado do mapa,
- * como no backend: com `manage_schedule` no gerente e não no RH, o RH deixou de criar
- * gerente (D-CREATE, Stage 4.5 do backend). Dono cria qualquer papel do tenant; gerente
- * cria gerente, RH e funcionário; RH cria RH e funcionário.
+ * Permissões que o ator concede sem deter — espelho de `GRANTABLE_WITHOUT_HOLDING` do backend
+ * (`identity/application/ports/out/action_authorizer.py`, issue #269 do backend, ADR 4.5.0001
+ * nota de 2026-12-02). Hoje só `manage_schedule`: é ela que deixa o RH criar gerente sem passar
+ * a editar escala.
+ *
+ * **Lista explícita, não família derivada** (fail-closed, como no backend): isentar "as de
+ * escala" em bloco isentaria também `manage_schedule_settings`, e o RH passaria a criar quem a
+ * detém se ela um dia fosse alargada ao gerente, sem que ninguém o decidisse. Cada membro é
+ * decisão deliberada, travada por teste com a lista esperada.
+ */
+export const GRANTABLE_WITHOUT_HOLDING: ReadonlySet<Permission> = new Set<Permission>(['manage_schedule'])
+
+/**
+ * Papéis que o ator pode CRIAR — "não se concede o que não se detém" (A.3.9): o ator precisa
+ * de `manage_users` e de todas as permissões do papel criado, MENOS as de
+ * `GRANTABLE_WITHOUT_HOLDING` (espelho de `required_permissions_for_role` do backend).
+ * Derivado do mapa, como no backend. Dono cria qualquer papel do tenant; gerente e RH criam
+ * gerente, RH e funcionário — o RH cria gerente sem deter `manage_schedule` (reversão do
+ * D-CREATE da Stage 4.5, issue #269 do backend).
  */
 export function grantableRoles(actor: Role): Role[] {
   if (!hasPermission(actor, 'manage_users')) return []
   const held = new Set(permissionsOf(actor))
   return TENANT_ROLES.filter((role) =>
     permissionsOf(role)
-      .filter((p) => SERVER_PERMISSIONS.has(p))
+      .filter((p) => SERVER_PERMISSIONS.has(p) && !GRANTABLE_WITHOUT_HOLDING.has(p))
       .every((p) => held.has(p)),
   )
 }
