@@ -5,7 +5,7 @@ when-use: Reference before adding an HTTP route in any bounded context, when dec
 keywords: [adr, transversal, multi-tenancy, tenant, rbac, boundary, confused-deputy, bola, asvs, http, routing]
 status: accepted
 created_at: 2026-08-18
-updated_at: 2026-11-09
+updated_at: 2026-12-02
 adr_id: 0.0.0005
 decision: Three clauses — the tenant that decides access always derives from the token and any tenant in the request is only a declaration confirmed against it; it appears in the path only when the bounded context owns the tenant as an addressable resource or the actor may act outside its own tenant; and it is resolved in a single trusted layer whose location follows the opacity of the actor (the context's own adapter in identity, the composition root in staff)
 context_stage: 3.6-staff-http
@@ -367,3 +367,14 @@ identity, produzido e lido pelo `LocalAccessGuard` de `staff/adapters/out/identi
 tenant omitido é resolvido agora, com leitura tipada — e, como antes, **nunca** no router de
 staff. As cláusulas 1 e 2 seguem intactas. Nota *append-only*; o corpo acima não foi editado
 (CONVENTIONS §5).
+
+## Nota — `GET /me` na tabela de rotas
+
+**2026-12-02 — issue #258 ([ADR 0.0.0026](./0_0_0026-a-login-reads-its-own-account-and-units-at-get-me.md)).**
+Uma linha a mais na tabela de §Decision, medida pela mesma régua: `GET /me` (identity) — cláusula
+**nenhuma**, como `POST /users`: o tenant não aparece no pedido (a rota não lê path, query nem
+corpo) e vem das claims, lidas no adapter de identity. Não há alvo além do próprio ator, então não
+há decisão de acesso a tomar com ele; mesmo assim o use case confere o tenant do token contra o da
+conta gravada e nega a divergência (403), como o passo 3 do `AuthorizeActionUseCase` faz nas demais
+rotas — a frase *"A token whose tenant no longer matches the stored user is denied"* continua
+verdadeira para todas. Nota *append-only*; o corpo acima não foi editado (CONVENTIONS §5).
