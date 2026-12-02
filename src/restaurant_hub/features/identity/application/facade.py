@@ -96,6 +96,9 @@ from restaurant_hub.features.identity.application.use_cases.find_account_by_emai
 from restaurant_hub.features.identity.application.use_cases.get_account_role import (
     GetAccountRoleUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.get_my_account import (
+    GetMyAccountUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.get_unit_timezone import (
     GetUnitTimezoneUseCase,
 )
@@ -378,3 +381,7 @@ class IdentityUnitFacade:
             GetUnitTimezoneCommand(tenant_id=RestaurantId(tenant_id), unit_id=UnitId(unit_id))
         )
         return None if result is None else result.timezone
+
+
+# mutação da auditoria #258: segundo driver do use case da própria conta
+_SEGUNDO_DRIVER = GetMyAccountUseCase
