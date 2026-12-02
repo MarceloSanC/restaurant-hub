@@ -26,6 +26,14 @@ export type UnitResponse = Schemas['UnitResponse']
 export type CreateUserRequest = Schemas['CreateUserRequest']
 export type InviteUserRequest = Schemas['InviteUserRequest']
 export type UserResponse = Schemas['UserResponse']
+export type MyRestaurantResponse = Schemas['MyRestaurantResponse']
+/** Unidade que a conta enxerga em `GET /me` — sem `restaurant_id` (é o de `restaurant`). */
+export type MyUnitResponse = Schemas['MyUnitResponse']
+/**
+ * `GET /me` (backend #258, ADR 0.0.0026): a conta do token, o restaurante e as unidades que
+ * ela enxerga, em ordem de nome e id. `role` é `str` no OpenAPI; no fio são os literais de `Role`.
+ */
+export type MeResponse = Omit<Schemas['MeResponse'], 'role'> & { role: Role }
 
 /** Papel de acesso — literal exato do fio (`role.py` do backend). */
 export type Role = 'platform_admin' | 'owner' | 'manager' | 'hr' | 'employee'
