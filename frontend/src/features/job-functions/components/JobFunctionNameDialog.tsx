@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm, type UseFormReturn } from 'react-hook-form'
-import type { JobFunctionResponse, UnitResponse } from '@/shared/api/schema'
+import type { JobFunctionResponse, MyUnitResponse } from '@/shared/api/schema'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader } from '@/shared/ui/dialog'
 import { Field, FormError } from '@/shared/ui/field'
@@ -19,7 +19,7 @@ interface JobFunctionNameDialogProps {
   /** `null` = criar uma função nova; preenchido = renomear esta. */
   jobFunction: JobFunctionResponse | null
   /** Unidades que o ator enxerga — só nelas ele pode habilitar a função criada. */
-  units: UnitResponse[]
+  units: MyUnitResponse[]
   /** "Todas as unidades" exige `manage_tenant` — só o dono. */
   isOwner: boolean
   /** Unidade em foco: já vem marcada para gerente/RH. */
@@ -69,7 +69,7 @@ function CreateForm({
   focusUnitId,
   onDone,
 }: {
-  units: UnitResponse[]
+  units: MyUnitResponse[]
   isOwner: boolean
   focusUnitId: string | null
   onDone: () => void

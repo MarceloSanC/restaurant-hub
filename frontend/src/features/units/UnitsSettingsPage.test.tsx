@@ -16,8 +16,6 @@ beforeEach(() => {
   envState.env.apiMode = 'mock'
 })
 
-const DIRECTORY_KEY = `rh:unit-directory:${IDS.restaurant}`
-
 const render = (as: TestAccount = 'owner') =>
   renderPage(<UnitsSettingsPage />, { route: '/configuracoes/unidades', path: '/configuracoes/unidades', as })
 
@@ -46,8 +44,10 @@ describe('UnitsSettingsPage (modo demonstração)', () => {
     await createUnit(user, 'Praia')
     expect(await screen.findByText('Praia')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    // Com `GET /me` disponível, nada vai para o diretório local.
-    expect(window.localStorage.getItem(DIRECTORY_KEY)).toBeNull()
+    // A lista é a do `GET /me`, refeita depois da criação — em ordem de nome.
+    const names = screen.getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[0]?.querySelector('span')?.textContent)
+    expect(names).toEqual(['Centro', 'Praia', 'Shopping Norte'])
+    expect(Object.keys(window.localStorage).filter((key) => key.includes('unit-directory'))).toEqual([])
   })
 
   it('cria a unidade com o fuso escolhido (padrão: horário de Brasília)', async () => {
@@ -106,46 +106,25 @@ describe('UnitsSettingsPage (modo demonstração)', () => {
   })
 })
 
-describe('UnitsSettingsPage (modo live — sem listagem de unidades)', () => {
+describe('UnitsSettingsPage (modo live — unidades do GET /me)', () => {
   beforeEach(() => {
     envState.env.apiMode = 'live'
   })
 
-  it('explica o diretório local e mantém a criação real, que alimenta o diretório', async () => {
+  it('lista as unidades do restaurante pela API e cria pela rota real; edição segue prevista', async () => {
     await render()
     const user = userEvent.setup()
-    expect(await screen.findByText(/a api ainda não lista as unidades/i)).toBeInTheDocument()
-    expect(screen.getByText('Nenhuma unidade ainda')).toBeInTheDocument()
+    expect(await screen.findByText('Cantina Bella Vista')).toBeInTheDocument()
+    expect(screen.getByText('Centro')).toBeInTheDocument()
+    expect(screen.getByText('Shopping Norte')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Adicionar unidade existente' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/neste navegador/i)).not.toBeInTheDocument()
     expect(screen.getByText(/renomear unidade e ajustar o fuso: ainda não disponível/i)).toBeInTheDocument()
-    expect(screen.getByText(/a api ainda não devolve os dados do restaurante/i)).toBeInTheDocument()
 
     await createUnit(user, 'Praia')
     expect(await screen.findByText('Praia')).toBeInTheDocument()
-    const stored = JSON.parse(window.localStorage.getItem(DIRECTORY_KEY) ?? '[]') as Array<{ name: string; timezone: string }>
-    expect(stored).toEqual([expect.objectContaining({ name: 'Praia', timezone: 'America/Sao_Paulo', restaurant_id: IDS.restaurant })])
     // Edição é rota prevista: não é oferecida no modo live.
     expect(screen.queryByRole('button', { name: 'Editar Praia' })).not.toBeInTheDocument()
-  })
-
-  it('adiciona uma unidade existente pelo identificador e a remove da lista', async () => {
-    await render()
-    const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Adicionar unidade existente' }))
-    const dialog = await screen.findByRole('dialog')
-    await user.click(within(dialog).getByRole('button', { name: 'Adicionar à lista' }))
-    expect(await within(dialog).findByText('Informe o identificador da unidade.')).toBeInTheDocument()
-    await user.type(within(dialog).getByLabelText(/identificador da unidade/i), IDS.centro)
-    await user.type(within(dialog).getByLabelText(/nome da unidade/i), 'Centro')
-    await user.click(within(dialog).getByRole('button', { name: 'Adicionar à lista' }))
-    expect(await screen.findByText('Centro')).toBeInTheDocument()
-    expect(screen.getByText(IDS.centro)).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'Remover Centro da lista' }))
-    const confirm = await screen.findByRole('alertdialog')
-    expect(within(confirm).getByText(/continua existindo no servidor/i)).toBeInTheDocument()
-    await user.click(within(confirm).getByRole('button', { name: 'Remover da lista' }))
-    await waitFor(() => expect(screen.queryByText('Centro')).not.toBeInTheDocument())
-    expect(window.localStorage.getItem(DIRECTORY_KEY)).toBe('[]')
   })
 })
 

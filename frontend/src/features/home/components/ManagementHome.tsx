@@ -2,7 +2,7 @@ import { CalendarCheck, Gauge, KeyRound, LayoutGrid, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { isApiError } from '@/shared/api/errors'
-import type { Role, UnitResponse } from '@/shared/api/schema'
+import type { Role, MyUnitResponse } from '@/shared/api/schema'
 import { addDays, startOfWeek, today } from '@/shared/lib/datetime'
 import { formatMinutes, formatNumber, formatPercent, plural } from '@/shared/lib/format'
 import { Badge } from '@/shared/ui/badge'
@@ -34,7 +34,7 @@ const LOAD_ERROR = 'Não foi possível carregar agora'
  * semana da escala quando o hub responde, e os atalhos que o papel pode usar. Cada bloco
  * tem a sua consulta — se uma falha ou ainda não existe na API, só aquele bloco muda.
  */
-export function ManagementHome({ workspace, unit, role }: { workspace: Workspace; unit: UnitResponse | null; role: Role }) {
+export function ManagementHome({ workspace, unit, role }: { workspace: Workspace; unit: MyUnitResponse | null; role: Role }) {
   const { can } = useSession()
   const unitId = unit?.id ?? null
   const canSeeHub = can('view_hub')
@@ -111,7 +111,7 @@ export function ManagementHome({ workspace, unit, role }: { workspace: Workspace
       />
 
       {!unit ? (
-        <NoUnitNotice canManageUnits={can('manage_tenant')} source={workspace.source} />
+        <NoUnitNotice canManageUnits={can('manage_tenant')} />
       ) : (
         <>
           <Grid className={canSeeHub && !hubUnavailable ? 'lg:grid-cols-3 xl:grid-cols-5' : 'xl:grid-cols-3'}>

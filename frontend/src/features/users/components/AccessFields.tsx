@@ -1,5 +1,4 @@
-import type { ReactNode } from 'react'
-import type { Role, UnitResponse } from '@/shared/api/schema'
+import type { Role, MyUnitResponse } from '@/shared/api/schema'
 import { Callout } from '@/shared/ui/callout'
 import { Checkbox } from '@/shared/ui/controls'
 import { Field, FieldSet } from '@/shared/ui/field'
@@ -10,17 +9,13 @@ interface AccessFieldsProps {
   idPrefix: string
   actorRole: Role
   /** Unidades que o ATOR enxerga — só elas podem ser concedidas. */
-  units: UnitResponse[]
+  units: MyUnitResponse[]
   role: string
   onRoleChange: (role: string) => void
   roleError?: string
   unitIds: string[]
   onUnitIdsChange: (unitIds: string[]) => void
   unitsError?: string
-  /** Há unidades informadas por fora das caixas (ids digitados no modo live). */
-  hasExtraUnits?: boolean
-  /** Campo extra dentro do grupo de unidades. */
-  children?: ReactNode
 }
 
 /**
@@ -38,13 +33,11 @@ export function AccessFields({
   unitIds,
   onUnitIdsChange,
   unitsError,
-  hasExtraUnits = false,
-  children,
 }: AccessFieldsProps) {
   const roles = grantableRoles(actorRole)
   const known = roles.includes(role as Role) ? (role as Role) : null
   const scoped = known !== null && isUnitScoped(known)
-  const withoutUnits = scoped && unitIds.length === 0 && !hasExtraUnits
+  const withoutUnits = scoped && unitIds.length === 0
 
   function toggle(unitId: string, checked: boolean) {
     onUnitIdsChange(checked ? [...unitIds.filter((id) => id !== unitId), unitId] : unitIds.filter((id) => id !== unitId))
@@ -86,7 +79,7 @@ export function AccessFields({
           error={unitsError}
         >
           {units.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nenhuma unidade conhecida neste navegador.</p>
+            <p className="text-sm text-muted-foreground">Você não enxerga nenhuma unidade do restaurante.</p>
           ) : (
             <ul className="flex flex-col gap-2">
               {units.map((unit) => {
@@ -102,7 +95,6 @@ export function AccessFields({
               })}
             </ul>
           )}
-          {children}
         </FieldSet>
       )}
 

@@ -47,13 +47,10 @@ export function HubPage() {
   const selectedUnit = units.find((u) => u.id === requested) ?? focusUnit ?? units[0] ?? null
   const general = requested === GENERAL_PARAM && canSeeGeneral
   const scope = general ? GENERAL_SCOPE : (selectedUnit?.id ?? null)
-  // Modo live sem `GET /me`: não há unidade conhecida, mas a consulta ainda precisa rodar
-  // para a tela cair em "Recurso em desenvolvimento" em vez de "nenhuma unidade".
-  const queryScope = scope ?? (workspace.data?.source === 'local' ? GENERAL_SCOPE : null)
 
   const period = resolvePeriod({ periodo: params.get('periodo'), de: params.get('de'), ate: params.get('ate') }, today(), weekStart)
   const overview = useHubOverview(
-    period.ok ? queryScope : null,
+    period.ok ? scope : null,
     period.ok ? period.firstDay : '',
     period.ok ? period.lastDay : '',
     allowed && !calendar.isPending,
@@ -104,7 +101,7 @@ export function HubPage() {
         <PageSkeleton rows={4} />
       ) : workspace.isError ? (
         <ErrorState error={workspace.error} onRetry={() => void workspace.refetch()} />
-      ) : queryScope === null ? (
+      ) : scope === null ? (
         <EmptyState
           icon={Store}
           title="Nenhuma unidade para analisar"

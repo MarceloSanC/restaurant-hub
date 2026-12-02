@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import type { Employee, UnitResponse } from '@/shared/api/schema'
+import type { Employee, MyUnitResponse } from '@/shared/api/schema'
 import { Button } from '@/shared/ui/button'
 import { Callout } from '@/shared/ui/callout'
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader } from '@/shared/ui/dialog'
@@ -19,7 +19,7 @@ interface LifecycleDialogsProps {
   unitId: string
   employee: Employee
   /** Unidades que o ator enxerga (destinos possíveis da cópia). */
-  units: UnitResponse[]
+  units: MyUnitResponse[]
   action: LifecycleAction | null
   onClose: () => void
   /** Chamado depois de apagar — a ficha deixa de existir. */
@@ -124,7 +124,7 @@ function CopyDialog({
   onOpenChange: (open: boolean) => void
   unitId: string
   employee: Employee
-  targets: UnitResponse[]
+  targets: MyUnitResponse[]
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -135,7 +135,7 @@ function CopyDialog({
   )
 }
 
-function CopyForm({ unitId, employee, targets }: { unitId: string; employee: Employee; targets: UnitResponse[] }) {
+function CopyForm({ unitId, employee, targets }: { unitId: string; employee: Employee; targets: MyUnitResponse[] }) {
   const copy = useEmployeeWrite((targetUnitId: string) => staffApi.copyToUnit(unitId, employee.id, targetUnitId))
   const [targetId, setTargetId] = useState(targets[0]?.id ?? '')
   const created = copy.data

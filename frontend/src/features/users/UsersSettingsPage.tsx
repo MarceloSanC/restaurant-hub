@@ -3,7 +3,7 @@ import { Users } from 'lucide-react'
 import { useState } from 'react'
 import { ApiError, isApiError } from '@/shared/api/errors'
 import { PLANNED } from '@/shared/api/planned'
-import type { Role, UnitResponse, UserResponse } from '@/shared/api/schema'
+import type { Role, MyUnitResponse, UserResponse } from '@/shared/api/schema'
 import { env } from '@/shared/config/env'
 import { plural } from '@/shared/lib/format'
 import { Badge } from '@/shared/ui/badge'
@@ -43,7 +43,7 @@ export function UsersSettingsPage() {
   if (workspace.isPending) return <PageSkeleton rows={4} />
   if (workspace.isError) return <ErrorState error={workspace.error} onRetry={() => void workspace.refetch()} />
 
-  const { units, source } = workspace.data
+  const { units } = workspace.data
 
   return (
     <div className="flex flex-col gap-6">
@@ -64,7 +64,6 @@ export function UsersSettingsPage() {
             <NewUserDialog
               actorRole={role}
               units={units}
-              unitsSource={source}
               onCreated={(user, mode) => setCreated((list) => [{ user, mode }, ...list])}
             />
           </div>
@@ -77,7 +76,7 @@ export function UsersSettingsPage() {
   )
 }
 
-function UsersList({ actor, units, created }: { actor: { id: string; role: Role }; units: UnitResponse[]; created: CreatedUser[] }) {
+function UsersList({ actor, units, created }: { actor: { id: string; role: Role }; units: MyUnitResponse[]; created: CreatedUser[] }) {
   const list = useQuery({ queryKey: usersKeys.list(), queryFn: usersApi.list })
 
   if (list.isPending) {

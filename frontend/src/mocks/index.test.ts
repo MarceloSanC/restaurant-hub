@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { apiFetch } from '@/shared/api/client'
-import type { MeResponse } from '@/shared/api/planned'
+import type { MeResponse } from '@/shared/api/schema'
 import type { JobFunctionResponse, TokenResponse } from '@/shared/api/schema'
 import { fetchTransport, setTransport, type Transport } from '@/shared/api/transport'
 import { configureDb, getDb, resetDb, saveDb } from './db'

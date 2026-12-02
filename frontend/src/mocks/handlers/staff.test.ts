@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiFetch, configureAuth } from '@/shared/api/client'
-import type { MeResponse } from '@/shared/api/planned'
+import type { MeResponse } from '@/shared/api/schema'
 import type { Employee, EmployeeLoginResponse, JobFunctionResponse, TokenResponse } from '@/shared/api/schema'
 import { fetchTransport, setTransport } from '@/shared/api/transport'
 import { compareBytes } from '@/shared/lib/utils'
@@ -738,7 +738,7 @@ describe('POST …/login (criar login do funcionário)', () => {
     const tokens = await apiFetch<TokenResponse>('/auth/login', { method: 'POST', body: { email: 'bruno@bellavista.dev', password: 'senha-do-bruno-1' }, auth: false })
     writeStoredSession(toStoredSession(tokens))
     const me = await apiFetch<MeResponse>('/me')
-    expect(me.user).toMatchObject({ role: 'employee', unit_ids: [IDS.centro] })
+    expect(me).toMatchObject({ role: 'employee', email: 'bruno@bellavista.dev' })
     expect(me.units.map((u) => u.id)).toEqual([IDS.centro])
     expect(await apiFailure(get(CENTRO))).toMatchObject(FORBIDDEN)
   })

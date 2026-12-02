@@ -177,7 +177,6 @@ export function AppShell() {
         {data?.restaurant && (
           <div className="border-t border-border px-5 py-3 text-xs text-muted-foreground">
             <span className="block truncate font-medium text-foreground">{data.restaurant.name}</span>
-            {data.source === 'local' && <span>Unidades do diretório local</span>}
           </div>
         )}
       </aside>

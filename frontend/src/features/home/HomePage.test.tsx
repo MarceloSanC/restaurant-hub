@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/shared/api/errors'
@@ -9,7 +9,7 @@ import { hubApi } from '@/entities/hub'
 import { MODULES, setModuleEnabled } from '@/entities/modules'
 import { scheduleApi } from '@/entities/schedule'
 import { staffApi } from '@/entities/staff'
-import { saveToUnitDirectory, workspaceApi } from '@/entities/workspace'
+import { workspaceApi } from '@/entities/workspace'
 import { IDS, renderPage, type TestAccount } from '@/test/render'
 import { HomePage } from './HomePage'
 import { nextShift } from './next-shift'
@@ -253,10 +253,23 @@ describe('HomePage — modo live (dados previstos indisponíveis)', () => {
     mutableEnv.apiMode = 'live'
   })
 
-  it('dono sem unidade no diretório local: explica e aponta Configurações → Unidades', async () => {
+  /** `GET /me` sem unidade (restaurante novo ou login sem vínculo). */
+  function meWithoutUnits(account: 'owner' | 'manager' | 'employee') {
+    const ids = { owner: IDS.users.owner, manager: IDS.users.manager, employee: IDS.users.employee }
+    vi.spyOn(workspaceApi, 'me').mockResolvedValue({
+      user_id: ids[account],
+      email: `${account}@bellavista.dev`,
+      role: account,
+      restaurant: { id: IDS.restaurant, name: 'Cantina Bella Vista' },
+      units: [],
+    })
+  }
+
+  it('dono sem unidade: explica e aponta Configurações → Unidades', async () => {
+    meWithoutUnits('owner')
     await renderHome('owner')
     expect(await screen.findByText('Nenhuma unidade para mostrar')).toBeInTheDocument()
-    expect(screen.getByText(/A API ainda não informa as unidades do restaurante/)).toBeInTheDocument()
+    expect(screen.getByText(/Crie a primeira unidade do restaurante/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ir para Configurações → Unidades' })).toHaveAttribute('href', '/configuracoes/unidades')
     // O que não depende de unidade continua disponível.
     expect(actionLinks().map(([label]) => label)).toEqual(['Convidar usuário', 'Configurar validações'])
@@ -264,13 +277,12 @@ describe('HomePage — modo live (dados previstos indisponíveis)', () => {
     expect(screen.queryByText('Funcionários ativos')).not.toBeInTheDocument()
   })
 
-  it('dono com unidade registrada: números reais ficam, os do hub viram explicação', async () => {
-    saveToUnitDirectory(IDS.restaurant, { id: IDS.centro, restaurant_id: IDS.restaurant, name: 'Centro', timezone: 'America/Sao_Paulo' })
+  it('dono: unidades do GET /me — números reais ficam, os do hub viram explicação', async () => {
     await renderHome('owner')
     await screen.findByText('Funcionários ativos')
     expect(await within(stat('Funcionários ativos')).findByText('10')).toBeInTheDocument()
     expect(await within(stat('Funções')).findByText('6')).toBeInTheDocument()
-    expect(screen.getByText('Meu restaurante')).toBeInTheDocument()
+    expect(screen.getByText('Cantina Bella Vista')).toBeInTheDocument()
     expect(screen.queryByText('Cobertura da semana')).not.toBeInTheDocument()
     expect(
       await screen.findByText(/Cobertura e horas da semana aparecem aqui quando o hub de análise estiver disponível na API \(Stage 8\.2\)\./),
@@ -279,6 +291,7 @@ describe('HomePage — modo live (dados previstos indisponíveis)', () => {
   })
 
   it('gerente sem unidade visível: orientado a pedir ao dono', async () => {
+    meWithoutUnits('manager')
     await renderHome('manager')
     expect(await screen.findByText('Nenhuma unidade visível para você')).toBeInTheDocument()
     expect(screen.getByText(/Peça ao dono para incluir você em uma unidade/)).toBeInTheDocument()
@@ -286,7 +299,8 @@ describe('HomePage — modo live (dados previstos indisponíveis)', () => {
     expect(actionLinks().map(([label]) => label)).toEqual(['Convidar usuário'])
   })
 
-  it('funcionário sem unidade no diretório local: nenhuma consulta, e os atalhos continuam', async () => {
+  it('funcionário sem unidade: nenhuma consulta, e os atalhos continuam', async () => {
+    meWithoutUnits('employee')
     const spy = vi.spyOn(scheduleApi, 'mySchedule')
     await renderHome('employee')
     expect(await screen.findByText('Nenhuma unidade visível para você')).toBeInTheDocument()
@@ -294,6 +308,13 @@ describe('HomePage — modo live (dados previstos indisponíveis)', () => {
     expect(spy).not.toHaveBeenCalled()
     expect(screen.getByRole('link', { name: 'Ver minha escala' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Minha conta' })).toBeInTheDocument()
+  })
+
+  it('funcionária: consulta "minha escala" só na unidade do GET /me', async () => {
+    const spy = vi.spyOn(scheduleApi, 'mySchedule')
+    await renderHome('employee')
+    await waitFor(() => expect(spy).toHaveBeenCalled())
+    expect(new Set(spy.mock.calls.map(([unitId]) => unitId))).toEqual(new Set([IDS.centro]))
   })
 
   it('admin da plataforma não depende de nenhuma rota prevista', async () => {

@@ -1,12 +1,12 @@
 import { apiFetch } from '@/shared/api/client'
-import { PLANNED, type MeResponse, type UpdateUnitRequest } from '@/shared/api/planned'
-import type { CreateUnitRequest, UnitResponse } from '@/shared/api/schema'
+import { PLANNED, type UpdateUnitRequest } from '@/shared/api/planned'
+import type { CreateUnitRequest, MeResponse, UnitResponse } from '@/shared/api/schema'
 
 export const DEFAULT_TIMEZONE = 'America/Sao_Paulo'
 
 export const workspaceApi = {
-  /** LACUNA — sem Stage. Ver docs/backend-requests.md §1. */
-  me: () => apiFetch<MeResponse>('/me', { planned: PLANNED.me }),
+  /** IMPLEMENTADO — a própria conta, o restaurante e as unidades visíveis (backend #258, ADR 0.0.0026). */
+  me: () => apiFetch<MeResponse>('/me'),
 
   /** IMPLEMENTADO — só o dono, no próprio restaurante (A.3.8). */
   createUnit: (restaurantId: string, body: CreateUnitRequest) =>

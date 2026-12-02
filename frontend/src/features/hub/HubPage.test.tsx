@@ -202,7 +202,9 @@ describe('HubPage', () => {
 
   it('gerente sem unidade vinculada é orientado a pedir acesso ao dono', async () => {
     vi.spyOn(workspaceApi, 'me').mockResolvedValue({
-      user: { id: IDS.users.manager, email: 'gerente@bellavista.dev', role: 'manager', tenant_id: IDS.restaurant, unit_ids: [] },
+      user_id: IDS.users.manager,
+      email: 'gerente@bellavista.dev',
+      role: 'manager',
       restaurant: { id: IDS.restaurant, name: 'Cantina Bella Vista' },
       units: [],
     })

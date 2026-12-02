@@ -1,4 +1,4 @@
-import type { UnitResponse } from '@/shared/api/schema'
+import type { MyUnitResponse } from '@/shared/api/schema'
 import { Checkbox, RadioGroup, RadioItem } from '@/shared/ui/controls'
 import { FieldSet, Label } from '@/shared/ui/field'
 
@@ -7,7 +7,7 @@ export type UnitScope = 'all' | 'specific'
 interface UnitScopeFieldsProps {
   idPrefix: string
   /** Unidades que o ator enxerga. */
-  units: UnitResponse[]
+  units: MyUnitResponse[]
   /** "Todas as unidades" é do dono (`manage_tenant`); para os demais só há a lista. */
   isOwner: boolean
   scope: UnitScope

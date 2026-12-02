@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiFetch, configureAuth } from '@/shared/api/client'
-import type { MeResponse, RestaurantSummary, UserSummary } from '@/shared/api/planned'
-import type { ProvisionedRestaurantResponse, Role, TokenResponse, UnitResponse, UserResponse } from '@/shared/api/schema'
+import type { RestaurantSummary, UserSummary } from '@/shared/api/planned'
+import type { MeResponse, ProvisionedRestaurantResponse, Role, TokenResponse, UnitResponse, UserResponse } from '@/shared/api/schema'
 import { fetchTransport, setTransport } from '@/shared/api/transport'
 import { apiFailure, connectStoredSessionAuth, loginTokens, toStoredSession, writeStoredSession } from '@/test/helpers'
 import { IDS, installMock, loginAs, TEST_ACCOUNTS, type TestAccount } from '@/test/render'
@@ -186,7 +186,7 @@ describe('POST /auth/logout (A.3.3)', () => {
     const deviceB = await login(TEST_ACCOUNTS.owner, PASSWORD)
     await pub('/auth/logout', { refresh_token: deviceA.refresh_token })
     writeStoredSession(toStoredSession(deviceA))
-    await expect(apiFetch<MeResponse>('/me')).resolves.toMatchObject({ user: { id: IDS.users.owner } })
+    await expect(apiFetch<MeResponse>('/me')).resolves.toMatchObject({ user_id: IDS.users.owner })
     await expect(refresh(deviceB.refresh_token)).resolves.toMatchObject({ token_type: 'bearer' })
   })
 
@@ -376,7 +376,13 @@ describe('POST /restaurants (A.3.6)', () => {
     await pub('/auth/password', { token: tokenOf(mail?.link), password: 'senha-da-dona-1' })
     writeStoredSession(toStoredSession(await login('dona@trattoria.dev', 'senha-da-dona-1')))
     const me = await apiFetch<MeResponse>('/me')
-    expect(me).toEqual({ user: created.owner, restaurant: { id: created.id, name: 'Trattoria Nova' }, units: [] })
+    expect(me).toEqual({
+      user_id: created.owner.id,
+      email: 'dona@trattoria.dev',
+      role: 'owner',
+      restaurant: { id: created.id, name: 'Trattoria Nova' },
+      units: [],
+    })
     // Tenant novo é isolado: não enxerga o catálogo nem as unidades do piloto.
     await expect(apiFetch('/job-functions')).resolves.toEqual([])
     expect(await apiFailure(apiFetch(`/units/${IDS.centro}/employees`))).toMatchObject(FORBIDDEN)
@@ -475,7 +481,7 @@ describe('POST /restaurants/{id}/units (A.3.8)', () => {
     const unit = await post<UnitResponse>(`/restaurants/${IDS.restaurant}/units`, { name: 'Beira-Mar' })
     expect(unit).toEqual({ id: expect.any(String) as string, restaurant_id: IDS.restaurant, name: 'Beira-Mar', timezone: 'America/Sao_Paulo' })
     const me = await apiFetch<MeResponse>('/me')
-    expect(me.units.map((u) => u.name)).toEqual(['Centro', 'Shopping Norte', 'Beira-Mar'])
+    expect(me.units.map((u) => u.name)).toEqual(['Beira-Mar', 'Centro', 'Shopping Norte'])
     await expect(apiFetch(`/units/${unit.id}/employees`)).resolves.toEqual([])
   })
 
@@ -805,24 +811,102 @@ describe('paridade com o backend — ordem de avaliação e rotação', () => {
     vi.setSystemTime(new Date('2026-11-10T12:00:00.000Z'))
     await loginAs('owner')
     vi.setSystemTime(new Date('2026-11-10T12:14:59.999Z'))
-    await expect(apiFetch<MeResponse>('/me')).resolves.toMatchObject({ user: { id: IDS.users.owner } })
+    await expect(apiFetch<MeResponse>('/me')).resolves.toMatchObject({ user_id: IDS.users.owner })
     vi.setSystemTime(new Date('2026-11-10T12:15:00.000Z'))
     expect(await apiFailure(apiFetch('/me'))).toMatchObject(UNAUTHORIZED)
   })
 })
 
-describe('lacunas servidas só no mock (previstas): /me, listagens e edição de acesso', () => {
-  it('GET /me por papel', async () => {
+describe('GET /me (REAL — backend #258, ADR 0.0.0026)', () => {
+  const unitOf = (id: string, name: string) => ({ id, name, timezone: 'America/Sao_Paulo' })
+
+  it('funcionária: a própria conta, o restaurante e só a unidade do vínculo (sem restaurant_id)', async () => {
     await loginAs('employee')
     expect(await apiFetch<MeResponse>('/me')).toEqual({
-      user: { id: IDS.users.employee, email: TEST_ACCOUNTS.employee, role: 'employee', tenant_id: IDS.restaurant, unit_ids: [IDS.centro] },
+      user_id: IDS.users.employee,
+      email: TEST_ACCOUNTS.employee,
+      role: 'employee',
       restaurant: { id: IDS.restaurant, name: 'Cantina Bella Vista' },
-      units: [{ id: IDS.centro, restaurant_id: IDS.restaurant, name: 'Centro', timezone: 'America/Sao_Paulo' }],
+      units: [unitOf(IDS.centro, 'Centro')],
     })
-    await loginAs('admin')
-    expect(await apiFetch<MeResponse>('/me')).toMatchObject({ restaurant: null, units: [] })
   })
 
+  it.each<[TestAccount, string[]]>([
+    ['owner', [IDS.centro, IDS.shopping]],
+    ['manager', [IDS.centro]],
+    ['hr', [IDS.centro, IDS.shopping]],
+    ['employee', [IDS.centro]],
+    ['admin', []],
+  ])('%s: unidades pela regra de visibilidade de identity', async (account, unitIds) => {
+    await loginAs(account)
+    const me = await apiFetch<MeResponse>('/me')
+    expect(me.units.map((u) => u.id)).toEqual(unitIds)
+    expect(me.role).toBe(getDb().users.find((u) => u.email === TEST_ACCOUNTS[account])?.role)
+  })
+
+  it('dono enxerga todas do tenant SEM vínculo; gerente, nunca uma unidade fora dos vínculos', async () => {
+    const db = getDb()
+    db.units.push({ id: 'unidade-nova', restaurant_id: IDS.restaurant, name: 'Aeroporto', timezone: 'America/Sao_Paulo' })
+    db.units.push({ id: 'unidade-alheia', restaurant_id: 'tenant-alheio', name: 'Alheia', timezone: 'America/Sao_Paulo' })
+    await loginAs('owner')
+    expect((await apiFetch<MeResponse>('/me')).units.map((u) => u.id)).toEqual(['unidade-nova', IDS.centro, IDS.shopping])
+    await loginAs('manager')
+    expect((await apiFetch<MeResponse>('/me')).units.map((u) => u.id)).toEqual([IDS.centro])
+  })
+
+  it('admin da plataforma: restaurant null e nenhuma unidade (mesmo com vínculo gravado)', async () => {
+    const admin = getDb().users.find((u) => u.id === IDS.users.admin)
+    admin?.unit_ids.push(IDS.centro)
+    await loginAs('admin')
+    expect(await apiFetch<MeResponse>('/me')).toEqual({
+      user_id: IDS.users.admin,
+      email: TEST_ACCOUNTS.admin,
+      role: 'platform_admin',
+      restaurant: null,
+      units: [],
+    })
+  })
+
+  it('ordem por nome e depois id, por ponto de código (a do Python), não pela do pt-BR', async () => {
+    const db = getDb()
+    db.units = [
+      { id: 'u-3', restaurant_id: IDS.restaurant, name: 'centro', timezone: 'America/Sao_Paulo' },
+      { id: 'u-2', restaurant_id: IDS.restaurant, name: 'Água Verde', timezone: 'America/Sao_Paulo' },
+      { id: 'u-b', restaurant_id: IDS.restaurant, name: 'Centro', timezone: 'America/Manaus' },
+      { id: 'u-a', restaurant_id: IDS.restaurant, name: 'Centro', timezone: 'America/Sao_Paulo' },
+      { id: 'u-1', restaurant_id: IDS.restaurant, name: 'Zona Sul', timezone: 'America/Sao_Paulo' },
+    ]
+    await loginAs('owner')
+    const me = await apiFetch<MeResponse>('/me')
+    // 'C' < 'Z' < 'c' < 'Á' (U+00C1); empate de nome desempata pelo id.
+    expect(me.units.map((u) => u.id)).toEqual(['u-a', 'u-b', 'u-1', 'u-3', 'u-2'])
+    expect(me.units[1]).toEqual({ id: 'u-b', name: 'Centro', timezone: 'America/Manaus' })
+  })
+
+  it('401 sem credencial e quando o sujeito do token não existe mais', async () => {
+    anonymous()
+    expect(await apiFailure(apiFetch('/me'))).toMatchObject(UNAUTHORIZED)
+    await loginAs('manager')
+    const db = getDb()
+    db.users = db.users.filter((u) => u.id !== IDS.users.manager)
+    expect(await apiFailure(apiFetch('/me'))).toMatchObject(UNAUTHORIZED)
+  })
+
+  it('403 quando o tenant do token diverge da conta gravada', async () => {
+    await loginAs('manager')
+    const manager = getDb().users.find((u) => u.id === IDS.users.manager)
+    if (manager) manager.tenant_id = 'outro-tenant'
+    expect(await apiFailure(apiFetch('/me'))).toMatchObject(FORBIDDEN)
+  })
+
+  it('não lê query nem corpo: o ator é sempre o do token', async () => {
+    await loginAs('manager')
+    const me = await apiFetch<MeResponse>(`/me?user_id=${IDS.users.owner}`)
+    expect(me.user_id).toBe(IDS.users.manager)
+  })
+})
+
+describe('lacunas servidas só no mock (previstas): listagens e edição de acesso', () => {
   it('GET /restaurants: só o admin; traz donos (com status) e contagem de unidades', async () => {
     await loginAs('admin')
     expect(await apiFetch<RestaurantSummary[]>('/restaurants')).toEqual([

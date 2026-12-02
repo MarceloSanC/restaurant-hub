@@ -46,7 +46,7 @@ export function EmployeeHome({ workspace }: { workspace: Workspace }) {
         }
       />
 
-      {workspace.units.length === 0 && <NoUnitNotice canManageUnits={false} source={workspace.source} />}
+      {workspace.units.length === 0 && <NoUnitNotice canManageUnits={false} />}
 
       <Card>
         <CardHeader>

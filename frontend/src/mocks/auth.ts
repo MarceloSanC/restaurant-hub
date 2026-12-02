@@ -45,23 +45,42 @@ export function issueTokens(user: MockUser, sid: string = crypto.randomUUID()): 
   }
 }
 
-/** Ator autenticado da requisição ou 401 (mesmo corpo constante do backend). */
-export function actorOf(req: MockRequest): MockUser {
+interface AccessClaims {
+  sub?: string
+  sid?: string
+  exp?: number
+  tenant_id?: string | null
+}
+
+/** Claims do access token da requisição, ou 401 se não houver token legível. */
+function claimsOf(req: MockRequest): AccessClaims {
   const header = req.headers.Authorization ?? req.headers.authorization
   if (!header?.startsWith('Bearer ')) throw unauthorized()
   const payload = header.slice(7).split('.')[1]
   if (!payload) throw unauthorized()
-  let claims: { sub?: string; sid?: string; exp?: number }
   try {
-    claims = (JSON.parse(decodeURIComponent(escape(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))))) ?? {}) as typeof claims
+    return (JSON.parse(decodeURIComponent(escape(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))))) ?? {}) as AccessClaims
   } catch {
     throw unauthorized()
   }
+}
+
+/** Ator autenticado da requisição ou 401 (mesmo corpo constante do backend). */
+export function actorOf(req: MockRequest): MockUser {
+  const claims = claimsOf(req)
   // `exp <= agora` já é expirado (mesma fronteira do PyJWT no backend).
   if (!claims.exp || claims.exp * 1000 <= Date.now()) throw unauthorized()
   const user = getDb().users.find((u) => u.id === claims.sub)
   if (!user) throw unauthorized()
   return user
+}
+
+/**
+ * Claim de tenant do token da requisição. O backend nega a rota quando ela diverge da
+ * conta gravada (ADR 0.0.0005); `GET /me` confere isso depois de `actorOf`.
+ */
+export function tokenTenantOf(req: MockRequest): string | null {
+  return claimsOf(req).tenant_id ?? null
 }
 
 // ── autorização (espelho de role.py + ADR 4.1.0004) ─────────────────────────
