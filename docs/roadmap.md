@@ -5,8 +5,8 @@ when-use: Consultar antes de iniciar nova Stage; atualizar ao fechar qualquer St
 keywords: [roadmap, steps, stages, planejamento, escala, saas, restaurantes]
 status: in_progress
 created_at: 2026-07-10
-updated_at: 2026-11-23
-last_reviewed_at: 2026-11-23
+updated_at: 2026-12-02
+last_reviewed_at: 2026-12-02
 ---
 
 # Roadmap — restaurant-hub
@@ -143,7 +143,7 @@ graph LR
 | `4.2-validation-policies` | Políticas de validação configuráveis | domain | done | `4.1-scheduling-domain` |
 | `4.3-scheduling-application` | Use cases da escala | application | done | `4.2-validation-policies` |
 | `4.4-scheduling-persistence` | Persistência da escala + auditoria | adapters/out/postgres | done | `4.3-scheduling-application` |
-| `4.5-scheduling-http` | API do editor e consulta de escala | adapters/inbound/http | draft | `4.4-scheduling-persistence`, `3.10-login-link-management` |
+| `4.5-scheduling-http` | API do editor e consulta de escala | adapters/inbound/http | done | `4.4-scheduling-persistence`, `3.10-login-link-management` |
 | `4.6-schedule-notifications` | Notificação de publicação por e-mail | vertical (scheduling) | draft | `4.5-scheduling-http` |
 | `4.7-schedule-image` | Imagem/tabela da escala sob demanda | vertical (scheduling) | draft | `4.5-scheduling-http` |
 | `4.8-scheduling-settings` | Edição da configuração de escala do restaurante (calendário e validação) | vertical (scheduling) | draft | `4.5-scheduling-http` |
@@ -280,6 +280,8 @@ Stages, e seu número fica no `issue_id` do `technical.md`.
 | [#244](https://github.com/MarceloSanC/restaurant-hub/issues/244) | A imagem instala dependências sem o `uv.lock` | shared | docker + .github | done | — |
 | [#246](https://github.com/MarceloSanC/restaurant-hub/issues/246) | Repetir no import-linter o alcance dos use cases facade-only de identity | identity | tooling | done | #233 |
 | [#248](https://github.com/MarceloSanC/restaurant-hub/issues/248) | Decidir se gerente de restaurante de uma unidade volta a renomear e apagar funções de todas as unidades | staff | application | open | #207 |
+| [#258](https://github.com/MarceloSanC/restaurant-hub/issues/258) | "Minha escala" composta entre unidades e as unidades do próprio login | scheduling | adapters/inbound/http + identity ou staff | open | `4.5-scheduling-http` |
+| [#259](https://github.com/MarceloSanC/restaurant-hub/issues/259) | Decidir a desativação de conta no gatilho do ADR 3.5.0003 §5 | identity | domain + application + adapters | open | `4.5-scheduling-http` |
 | [#260](https://github.com/MarceloSanC/restaurant-hub/issues/260) | Classificar na regra 10 todo port de saída que não é repositório | shared | tooling | done | #243 |
 | [#262](https://github.com/MarceloSanC/restaurant-hub/issues/262) | Pôr a fachada de identity no escopo da mutação de acesso | identity | tooling + tests | open | #217 |
 | [#265](https://github.com/MarceloSanC/restaurant-hub/issues/265) | O `lock-check` do CI passa com o lock defasado porque o `uv sync` o reescreve antes | shared | .github + tests | open | #244 |
@@ -1952,6 +1954,24 @@ gate_mode: strict
 skills_hint: [fastapi-thin-adapter]
 ```
 
+> Nota (2026-11-23): fechamento da Stage 4.5 (issue #254; concept e technical em
+> `docs/stages/4.5-scheduling-http/`; ADRs 4.5.0001–4.5.0003).
+> **Entregue:** sete rotas sob `/units/{unit_id}` (criar, ler, avaliar, publicar, calendário,
+> anteriores, minha escala), mapa de erros sobre as duas raízes do BC (404/409/422, `code` e os
+> campos de estado das recusas; 409 com `changed_neighbour_id`), o `LocalAccessGuard` de
+> scheduling em `adapters/out/identity/` (terceiro par do `bc-independence`), o wiring dos sete
+> use cases e a remoção dos três campos provisórios da 4.4.
+> **Divergências do bloco:** entrega em identity (as quatro permissões de escala no enum e no
+> mapa de papéis — `hr` deixa de criar `manager`; ADR 4.5.0001); o port `AccessGuard` de
+> scheduling ganhou `authenticate` e o tenant opcional, e o `DemandResult`, o campo
+> `function_enabled_in_unit` (application); a app factory não mudou.
+> **Fora da Stage, com dono:** "minha escala" composta entre unidades e as unidades do próprio
+> login (#258, pré-requisito do piloto com funcionários); a desativação de conta no gatilho do
+> ADR 3.5.0003 §5 (#259); a guarda de remoção definitiva (#194) continua pré-requisito de a
+> edição ir a produção. **A 4.8 herda** `manage_schedule_settings` (só do dono, tenant-wide) e
+> estende o port do guard com alvo "restaurante inteiro"; **a 4.6 herda** o teto de anos de dia
+> e instante, hoje só na borda HTTP (finding da §7 do technical).
+
 #### Stage 4.6 — `4.6-schedule-notifications`
 
 **Descrição humana:** fatia vertical: opção por restaurante "sempre notificar alterações na escala" → publicação dispara e-mail aos funcionários afetados com e-mail cadastrado (reuso do EmailSender de 2.5).
@@ -2115,6 +2135,13 @@ skills_hint: [task-ordering-hex, fastapi-thin-adapter]
 - **Resultado de negócio:** o restaurante piloto usa o sistema no dia a dia, no ambiente de menor custo viável, com backup e o mínimo de operação documentada.
 - **Depende de:** Step 4 (escala manual utilizável); Step 5 chega via CD depois.
 - **Tamanho estimado:** M
+
+> **Herdado da Stage 4.5 (2026-12-02, auditoria do PR #261):** dois pré-requisitos do piloto que
+> nenhuma Stage do Step 6 implementa, e que têm de estar fechados antes de o restaurante usar a
+> escala no dia a dia: a issue #258 ("minha escala" entre unidades e as unidades do próprio login
+> — sem ela o funcionário não descobre pela API a unidade que S7 pede; concept 4.5 §7 D-OWN) para
+> o piloto **com funcionários**, e a issue #194 (guarda de remoção definitiva e reparo do registro
+> ausente; concept 4.5 §10) para a **edição** ir a produção.
 
 #### Stage 6.1 — `6.1-hosting-study`
 

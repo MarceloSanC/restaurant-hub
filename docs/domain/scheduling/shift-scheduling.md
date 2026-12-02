@@ -259,7 +259,7 @@ da demanda** e pertence a scheduling (`workforce.md` §3.2).
   função pode ser demandada em qualquer unidade. Habilitação por unidade é a issue #41, não
   decidida (`roadmap.md` §Stage 3.4 › `non_goals`; ADR 3.4.0008 › "It is the foundation issue #41 will need").
   **Nota (2026-11-16):** a issue #41 foi decidida e entregue em staff pela Stage 3.11 (`workforce.md` §3.2 › "Nota (2026-11-16) — habilitação por unidade"): a função segue do tenant e passou a valer em todas as unidades ou num conjunto delas. Scheduling **ainda não consulta** a habilitação — a demanda continua aceitando qualquer função do tenant; decidir se a demanda de uma unidade se restringe às funções habilitadas nela fica para uma Stage do Step 4.
-  **Nota (2026-11-23, issue #209; [ADR 4.3.0005](../../adr/4_3_0005-demand-accepts-only-functions-enabled-in-the-unit.md)):** decidido sem esperar Stage — a demanda de uma unidade **só aceita função habilitada nela**. Declarar demanda de função que não vale na unidade, ou aumentar o `N` de uma já gravada, é recusado (`JobFunctionNotEnabledInUnitError`); scheduling lê a habilitação pelo `StaffReadPort` (lei L-ST6), sem FK entre BCs. A demanda gravada antes de staff estreitar a função **fica**: não é apagada, staff não recusa o estreitamento por causa dela e ela não bloqueia edição que não a introduz — reduzir, zerar, retirar e mover a faixa passam (D1, nota de 2026-11-01 em §6). Ela aparece como demanda descoberta e o auto-fill nunca a cobre. A alocação não muda: o registro da unidade só detém função habilitada nela (ADR 3.11.0002). Lacuna para o concept da Stage 4.5: status e corpo da recusa e como a borda sinaliza a demanda gravada antes do estreitamento.
+  **Nota (2026-11-23, issue #209; [ADR 4.3.0005](../../adr/4_3_0005-demand-accepts-only-functions-enabled-in-the-unit.md)):** decidido sem esperar Stage — a demanda de uma unidade **só aceita função habilitada nela**. Declarar demanda de função que não vale na unidade, ou aumentar o `N` de uma já gravada, é recusado (`JobFunctionNotEnabledInUnitError`); scheduling lê a habilitação pelo `StaffReadPort` (lei L-ST6), sem FK entre BCs. A demanda gravada antes de staff estreitar a função **fica**: não é apagada, staff não recusa o estreitamento por causa dela e ela não bloqueia edição que não a introduz — reduzir, zerar, retirar e mover a faixa passam (D1, nota de 2026-11-01 em §6). Ela aparece como demanda descoberta e o auto-fill nunca a cobre. A alocação não muda: o registro da unidade só detém função habilitada nela (ADR 3.11.0002). Lacuna fechada pela Stage 4.5 (ADR 4.5.0002; ADR 4.5.0003): a recusa é 409 `job_function_not_enabled_in_unit` com o `job_function_id`, e toda demanda nas respostas traz `function_enabled_in_unit` — a gravada antes do estreitamento sai `false`.
 - **Cobertura** = `alocados ÷ N`. Cobertura **< 100% é estado legítimo** da escala vigente
   ("vagas não preenchíveis", "vagas descobertas" — `roadmap.md` §Stage 5.1 › "Descrição humana"; §Stage 5.2 › `definition_of_done`; `overview.md` §3 › "métricas de cobertura da demanda").
   **`N` é alvo, não teto:** cobertura **> 100%** também é legítima — a alocação excedente é
@@ -401,7 +401,7 @@ foi atualizada, se foi, aparece mensagem se deseja atualizar e perder o trabalho
   pelo servidor.**
 - Fecha a lacuna do roadmap (§Stage 3.4 › nota 2026-08-12: controle otimista "sem Stage candidata") e supera, para a
   escala, o "last write wins" de staff (ADR 3.3.0006 › "therefore remains the semantics of two concurrent edits", "Optimistic concurrency control is escalated"). Stages: **4.4** (versão + checagem)
-  e **4.5** (status/corpo da recusa).
+  e **4.5** (status/corpo da recusa) — *lacuna fechada pela Stage 4.5: 409 com `expected_version`, `current_version` e `changed_neighbour_id`; vizinha que mudou = reenviar o mesmo lote (ADR 4.5.0002)*.
 
 **Invariantes:**
 - A escala vigente **nunca contém violação `block`** (mesma semântica que o Step 5 reutiliza —
@@ -812,9 +812,9 @@ de auditoria são instantes absolutos (UTC).
 
 > **Lacuna fechada pela Stage 4.4 (ADR 4.4.0001; concept 4.4 §7 D-TIME):** representação
 > persistida dos dois regimes — faixas em `TIMESTAMP` sem fuso (wall-clock da unidade), carimbo
-> da trilha em `TIMESTAMP WITH TIME ZONE`. A forma na borda HTTP continua lacuna para o concept
-> da Stage 4.5 (precedente ADR 3.6.0003 §Decision: wall-clock sem offset; valor com offset
-> recusado, não convertido).
+> da trilha em `TIMESTAMP WITH TIME ZONE`. A forma na borda HTTP é lacuna fechada pela Stage 4.5
+> (ADR 4.5.0003 › "Wire shapes"): limites de faixa em ISO 8601 sem offset, valor com offset
+> recusado e nunca convertido; dias em `YYYY-MM-DD`; nenhum instante absoluto exposto na 4.5.
 
 ### 3.10 Fronteiras
 
@@ -868,7 +868,7 @@ A forma exata (tipos, DTO do port) é do concept da 4.3.
   de funcionário (ADR 3.4.0007 › "The unit becomes part of the address, in the port signature", "It is a port law, not adapter SQL"; ADR 0.0.0005 › "Unit-level and record-level authorization stay mandatory on every route"); o router **nunca** infere escopo de
   `AuthorizedScope.unit_id` (ADR 3.6.0001; `access_guard.py` › `AuthorizedScope.unit_id`).
 - **Guarda de acesso**: port **próprio do BC** com tradutor no composition root (ADR 3.4.0001 › "Staff declares its own port"). Promover a `shared/` foi adiado porque "scheduling does not exist" (ADR 3.4.0001 › "Alternative C — promote an authorization port to shared/") — a 4.5 é
-  o **segundo consumidor** (LAYOUT §4) e decide.
+  o **segundo consumidor** (LAYOUT §4) e decide — *lacuna fechada pela Stage 4.5: não promove; os dois ports diferem, e o de scheduling ganhou `authenticate` e o tenant opcional (ADR 4.5.0003)*.
 - **Ordem normativa de autorização** (RBAC → tenant → unidade salvo bypass/tenant-wide →
   visibilidade; falha fechada): ADR 2.2.0002 › "evaluates the checks in sequence, with a distinct exception per check"; ADR 3.4.0008 › "Step 4 consults it, and only it", "the exemption is per permission — never per role".
 
@@ -937,16 +937,25 @@ e alocações, aceitar avisos, salvar) e **própria** ("minha escala").
   **tenant** — capacidade tenant-wide (precedente `MANAGE_JOB_FUNCTIONS`); única candidata.
 - **Uma permissão por família de operação** (ADR 3.4.0006 §1, §4 — famílias `cadastro` ×
   `escala`), declarada por rota no adapter HTTP, que mapeia endpoint → conjunto de permissões
-  exigidas (ADR 2.4.0003 §Decision 1). **Nomes** são lacuna para o concept da Stage 4.5.
+  exigidas (ADR 2.4.0003 §Decision 1). **Nomes**: lacuna fechada pela Stage 4.5 (ADR 4.5.0001).
 - **Reconciliações aplicadas neste PR**: `overview.md` §5 › "Montar/ajustar escala rápido" ("Gerente / RH … Montar/ajustar
   escala") ganha nota datada — RH **consulta**; montar/ajustar é gerente/dono (ADR 3.4.0006 +
   4.1.0004); `workforce.md` §4 ("é NO STAFF que hr diverge do manager") ganha nota datada — a
   divergência é na **escala** (hr lê, não gerencia), como o finding da 3.6
   (`docs/stages/3.6-staff-http/concept.md` 926–933) pedia.
 
-> **Lacuna para o concept da Stage 4.5:** nomes das permissões; se "salvar" e "editar" são a
+> **Lacuna fechada pela Stage 4.5 (ADR 4.5.0001; ADR 4.5.0003; concept 4.5 §7 D-EMAIL):** nomes das permissões; se "salvar" e "editar" são a
 > mesma permissão (sob F1 tendem a ser); se a configuração exige permissão própria (tenant-wide);
 > e-mail como efeito sem permissão própria; promoção do `AccessGuard` a `shared/` (§3.10.2).
+
+> **Nota (2026-11-23, Stage 4.5 — ADR 4.5.0001):** `view_schedule` (ler), `manage_schedule`
+> (gerenciar; salvar = editar) e `view_own_schedule` (própria), unit-scoped; a configuração
+> tenant-wide é `manage_schedule_settings`, só do dono (a 4.8 a consome). A família **própria**
+> vale para **todo papel do restaurante** — dono, gerente, RH e funcionário —, não só para o
+> funcionário: quem trabalha na escala pode ter vínculo de login seja qual for o papel (Stage
+> 3.10). Consequência medida: o RH deixa de criar e convidar gerente. O e-mail da 4.6 é efeito
+> da publicação, sob `manage_schedule`, sem permissão própria. O `AccessGuard` não vai a
+> `shared/`.
 
 ---
 
@@ -1118,21 +1127,21 @@ F10 (sobre-cobertura) decidida em 2026-09-26, durante o tratamento dos findings 
 | **4.2** | forma da `Violation`, ordem de avaliação, onde vive a indisponibilidade (§3.6.0) — *fechada pela Stage 4.2 (ADR 4.2.0002; nota 2026-10-19 abaixo)* |
 | **4.2** | exceção de função × mudança posterior do cadastro; forma da marca na `Violation`/aceite (§3.6.7) — *fechada pela Stage 4.2 (ADR 4.2.0001; nota 2026-10-19 abaixo)* |
 | **4.2** | sobre-cobertura: contagem por demanda × por `(dia, faixa, função)`; reduzir `N` reabre a violação aceita? (§3.6.8) — *fechada pela Stage 4.2 (concept 4.2 §7 D6 e D7; nota 2026-10-19 abaixo)* |
-| **4.3/4.5** | unidade de salvamento — uma operação por requisição × lote de edições (§3.5) — *fechada pela Stage 4.3: lote atômico (ADR 4.3.0001; concept 4.3 §7 D-SAVE); a 4.5 fica com a UX "publicar edições acumuladas × gravar a cada ação"* |
+| **4.3/4.5** | unidade de salvamento — uma operação por requisição × lote de edições (§3.5) — *fechada pela Stage 4.3: lote atômico (ADR 4.3.0001; concept 4.3 §7 D-SAVE); a 4.5 fica com a UX "publicar edições acumuladas × gravar a cada ação"; fechada pela Stage 4.5: a API é por lote e a escolha é do cliente (lote de um), concept 4.5 §7 D-TEXT* |
 | **4.2/4.3** | identidade da violação para fins de aceite (§3.5) — *fechada pelas Stages 4.2 e 4.3 (ADRs 4.2.0002 e 4.3.0001; nota 2026-11-02 abaixo)* |
 | **4.3** | protocolo do aceite de `warn` na mutação (§3.5) — *fechada pela Stage 4.3 (ADR 4.3.0001; concept 4.3 §7 D-ACK)* |
 | **4.3** | mudança do dia de início / corte com escalas existentes (§3.1) — *fechada pela Stage 4.3: vale só para escalas criadas depois (concept 4.3 §7 D-CONFIG); o requisito da edição da configuração fica com a Stage 4.8 (`4.8-scheduling-settings`, aberta pela issue #106)* |
-| **4.3** | calendário sobre recortes com várias escalas; resolução ator → `employee_id` (§3.7) — *fechada pela Stage 4.3 (concept 4.3 §7 D-CAL e D-OWN); a 4.5 compõe as unidades do ator (divergência 10 do concept 4.3)* |
+| **4.3** | calendário sobre recortes com várias escalas; resolução ator → `employee_id` (§3.7) — *fechada pela Stage 4.3 (concept 4.3 §7 D-CAL e D-OWN); a 4.5 compõe as unidades do ator (divergência 10 do concept 4.3); a 4.5 respondeu por unidade e reendereçou a composição à issue #258 (concept 4.5 §7 D-OWN)* |
 | **4.3** | DTO próprio do `StaffReadPort` (§3.10.1) — *fechada pela Stage 4.3: `StaffMember` (ADR 4.3.0003; concept 4.3 §7 D-STAFFPORT)* |
 | **4.3** | limpar ou não as alocações futuras no desligamento — a recontratação as reexibe (limite (4) de F7, §3.4) — *fechada pela Stage 4.3: não limpar (concept 4.3 §7 D-TERM; ADR 4.1.0006)* |
 | **4.3 / 4.4** | consulta em lote ao `StaffReadPort` para a reconciliação na leitura (custo por leitura — limite (5) de F7, §3.4) — *fechada pela Stage 4.3: o port só tem leituras em lote (ADR 4.3.0003; concept 4.3 §7 D-STAFFPORT); fechada pela Stage 4.4: o `LocalStaffReadAdapter` as serve sobre a `StaffReadFacade` (ADR 4.4.0004)* |
 | **4.3 / 4.4** | Stage em que staff passa a consultar o port de consulta reverso — funcionário e função demandada (§3.3, §3.4) — *fechada pela Stage 4.3: era a 4.4, dona da consulta e do wiring (concept 4.3 §7 D-REVERSE); fechada pela Stage 4.4: a ligação saiu dela e foi reendereçada à issue #194, com o reparo do registro ausente (ADR 4.4.0004; concept 4.4 §7 D-REVERSE); até lá registro removido é "ausente", fail-closed* |
 | **4.4** | granularidade e retenção da auditoria; o que o funcionário vê quando muda (§3.5) — *fechada pela Stage 4.4: uma linha por mudança, sem expurgo na v1, o funcionário vê a escala vigente (ADR 4.4.0002)* |
-| **4.4 / 4.5** | versão da escala + checagem otimista (4.4); status/corpo da recusa (4.5) (§3.5) — *fechada pela Stage 4.4: a versão é comparada dentro do lock transacional da unidade (ADR 4.4.0003); o status e o corpo da recusa ficam com a 4.5* |
-| **4.4 / 4.5** | representação persistida dos dois regimes de tempo; forma na borda HTTP (§3.9) — *fechada pela Stage 4.4: `TIMESTAMP` sem fuso nas faixas, `TIMESTAMP WITH TIME ZONE` na trilha (ADR 4.4.0001); a forma na borda fica com a 4.5* |
+| **4.4 / 4.5** | versão da escala + checagem otimista (4.4); status/corpo da recusa (4.5) (§3.5) — *fechada pela Stage 4.4: a versão é comparada dentro do lock transacional da unidade (ADR 4.4.0003); o status e o corpo da recusa ficam com a 4.5; fechada pela Stage 4.5: 409 com as versões e `changed_neighbour_id` (ADR 4.5.0002)* |
+| **4.4 / 4.5** | representação persistida dos dois regimes de tempo; forma na borda HTTP (§3.9) — *fechada pela Stage 4.4: `TIMESTAMP` sem fuso nas faixas, `TIMESTAMP WITH TIME ZONE` na trilha (ADR 4.4.0001); a forma na borda fica com a 4.5; fechada pela Stage 4.5: ISO 8601 sem offset, offset recusado (ADR 4.5.0003)* |
 | **4.4 (technical)** | localização do adapter cross-BC (§3.10.1) — *fechada pela Stage 4.4: `scheduling/adapters/out/staff/` sobre a fachada de staff, segundo par do `bc-independence` (ADR 4.4.0004)* |
-| **4.5** | nomes das permissões; salvar × editar; config tenant-wide; promoção do `AccessGuard` (§4); atualizar o comentário de `role.py` › `_ROLE_PERMISSIONS` ("nenhuma permissão sobre a escala", superado pela errata do ADR 3.4.0006) junto com o mapa de papéis — *nota 2026-11-09: o comentário foi atualizado na issue #127; a 4.5 só o confere ao estender o mapa* |
-| **4.5** | status e corpo da recusa `JobFunctionNotEnabledInUnitError`; como a borda sinaliza a demanda gravada antes de a função deixar de valer na unidade (§3.3; ADR 4.3.0005) |
+| **4.5** | nomes das permissões; salvar × editar; config tenant-wide; promoção do `AccessGuard` (§4); atualizar o comentário de `role.py` › `_ROLE_PERMISSIONS` ("nenhuma permissão sobre a escala", superado pela errata do ADR 3.4.0006) junto com o mapa de papéis — *nota 2026-11-09: o comentário foi atualizado na issue #127; a 4.5 só o confere ao estender o mapa — fechada pela Stage 4.5: nomes e mapa no ADR 4.5.0001 (o comentário de `role.py` reescrito), salvar = editar, `manage_schedule_settings` tenant-wide só do dono, sem promoção do guard (ADR 4.5.0003)* |
+| **4.5** | status e corpo da recusa `JobFunctionNotEnabledInUnitError`; como a borda sinaliza a demanda gravada antes de a função deixar de valer na unidade (§3.3; ADR 4.3.0005) — *fechada pela Stage 4.5: 409 com `job_function_id` e `function_enabled_in_unit` em toda demanda (ADR 4.5.0002; ADR 4.5.0003)* |
 | **4.6** | agrupamento/debounce; "afetados"; falha de envio; conteúdo; onde a flag persiste (§3.8) |
 | **4.7** | formato e biblioteca da imagem — delegado pelo roadmap §"Lacunas conhecidas" › "Formato da imagem da escala" (§3.8) |
 | **7.2 / 8.1** | contratos de leitura; "o que valia naquele dia" via auditoria (§3.10.3); grandezas "não conta" e "exceção de função" (§3.10.4) |
@@ -1169,7 +1178,9 @@ F10 (sobre-cobertura) decidida em 2026-09-26, durante o tratamento dos findings 
 >   continua **um só** (`TimeRange.worked_minutes`); `0 ≤ intervalo < duração nominal` vale nos dois
 >   níveis. Quando os dois diferem, a alocação carrega a **divergência de intervalo** — marca
 >   **derivada**, nunca armazenada: o domínio a representa e não escolhe; nomear a política e o modo
->   é da 4.2, e perguntar ao editor qual intervalo manter é da borda (4.5)
+>   é da 4.2, e perguntar ao editor qual intervalo manter é da borda (4.5; fechada pela Stage 4.5: a
+>   borda expõe o intervalo da faixa, o da alocação e a violação `break_divergence`, e "manter o da
+>   faixa" é `declare_allocation_break` com `null` — concept 4.5 §7 D-TEXT)
 >   ([ADR 4.1.0011](../../adr/4_1_0011-declared-break-on-band-and-allocation.md) + errata datada no
 >   [ADR 4.1.0002](../../adr/4_1_0002-weekly-period-operational-day-and-allocation-hours.md): a
 >   regra de §3 fica, a premissa "o intervalo é só da faixa" foi ampliada).
@@ -1244,7 +1255,7 @@ F10 (sobre-cobertura) decidida em 2026-09-26, durante o tratamento dos findings 
 >   o recorte (até 42 dias), cada uma pelo seu calendário fotografado (D-CAL); scheduling descobre
 >   os registros do ator por `StaffReadPort.list_members_of_user(tenant, unidade, user_id)`, com o
 >   `user_id` vindo do escopo autorizado, e a 4.5 compõe as unidades (D-OWN; divergência 10 do
->   concept 4.3).
+>   concept 4.3) — *a 4.5 respondeu por unidade e reendereçou a composição à #258 (D-OWN)*.
 
 > **Nota (2026-11-09): a tabela de lacunas é índice vivo** (issue #117). A tabela "Lacunas para o
 > concept de cada Stage (consolidado)" acima reflete o estado **atual**, como o resto do doc
