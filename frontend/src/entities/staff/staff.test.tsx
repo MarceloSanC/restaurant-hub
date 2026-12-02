@@ -130,7 +130,13 @@ describe('hooks de leitura (contra o mock real)', () => {
     const { result } = renderHook(() => useJobFunctions(), { wrapper })
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(result.current.data?.map((f) => f.name)).toEqual(['Atendente', 'Auxiliar de cozinha', 'Bartender', 'Caixa', 'Cozinheiro', 'Pizzaiolo'])
-    expect(result.current.data?.[0]).toEqual({ id: expect.any(String) as string, tenant_id: IDS.restaurant, name: 'Atendente' })
+    expect(result.current.data?.[0]).toEqual({
+      id: expect.any(String) as string,
+      tenant_id: IDS.restaurant,
+      name: 'Atendente',
+      all_units: true,
+      unit_ids: [],
+    })
   })
 
   it('useJobFunctions(false) não consulta', async () => {

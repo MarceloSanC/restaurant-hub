@@ -130,10 +130,12 @@ export interface paths {
          * Create Restaurant Owner
          * @description Convida um `owner` para um restaurante existente — ação de **plataforma**.
          *
-         *     **O dono é convidado, não recebe senha** (ADR 0.0.0018): a rota roda o
-         *     `InviteUserUseCase`, a conta nasce pendente e o link de definição de senha
-         *     sai só no e-mail. Antes da issue #114 ela rodava `CreateUserUseCase` com a
-         *     senha escolhida pelo `platform_admin`.
+         *     **O dono é convidado, não recebe senha** (ADR 0.0.0018): a conta nasce
+         *     pendente e o link de definição de senha sai só no e-mail. Antes da issue #114
+         *     a rota criava a conta com a senha escolhida pelo `platform_admin`; até a Stage
+         *     2.7 ela convidava pelo use case do convite de tenant. Desde então roda o
+         *     `InviteOwnerUseCase`, que declara o próprio requisito — `manage_platform` — e
+         *     o autoriza antes de qualquer outra instrução (ADR 2.7.0001 §Decision 4).
          *
          *     Até a issue #67 esta rota **era** o bootstrap: o restaurante nascia sozinho em
          *     `POST /restaurants` e o dono vinha aqui, numa segunda chamada. Hoje o
@@ -147,8 +149,8 @@ export interface paths {
          *     emite um `owner` sem deter `manage_tenant` nem `manage_users`. O que contém a
          *     exceção não é a regra, é o conjunto de rotas: são duas (esta e
          *     `POST /restaurants`), as duas exigem `manage_platform`, e nas duas o papel é o
-         *     literal `Role.OWNER` — aqui, abaixo; lá, no use case —, nunca vindo do
-         *     request. É isso que garante que **nenhuma rota emite `platform_admin`**.
+         *     literal `Role.OWNER`, dentro do use case, nunca vindo do request. É isso que
+         *     garante que **nenhuma rota emite `platform_admin`**.
          *
          *     **O tenant vem do PATH, não do ator** (concept §5 regra 3, segunda origem):
          *     o ator é `platform_admin` e o seu `actor_tenant_id` é necessariamente `None`,
@@ -213,9 +215,11 @@ export interface paths {
          *        `manage_tenant`), e ninguém cria um `platform_admin`.
          *     2. **Autorização por unidade requisitada** — cada `unit_id` do corpo é
          *        checado. Além de impedir que um `manager` vincule alguém a uma unidade que
-         *        não enxerga, é o que mantém seguras as faixas 404/422: sem isso o use case
-         *        seria alcançado com unidade não-visível e responderia `UnitNotFoundError`
-         *        (404) ou `CrossTenantError` (422), reabrindo o oráculo de enumeração.
+         *        não enxerga, é o que mantém seguras as faixas 404/422: uma unidade
+         *        não-visível levaria a `UnitNotFoundError` (404) ou `CrossTenantError`
+         *        (422), reabrindo o oráculo de enumeração. Desde a Stage 2.7 o use case
+         *        repete a mesma autorização como primeira instrução, e esta, aqui, é a
+         *        defesa em profundidade (ADR 2.7.0001).
          *     3. **O tenant vem do ator**, nunca do corpo — o schema sequer tem o campo.
          */
         post: operations["create_user_api_v1_users_post"];
@@ -333,7 +337,10 @@ export interface paths {
         put?: never;
         /**
          * Create Job Function
-         * @description Cria uma função no catálogo do restaurante do ator.
+         * @description Cria uma função no catálogo do restaurante do ator, habilitada onde o corpo diz.
+         *
+         *     A borda autoriza o catálogo (o tenant); o alcance sobre as unidades pedidas — ou
+         *     `manage_tenant` para todas — é do use case (ADR 3.11.0001 §4).
          */
         post: operations["create_job_function_api_v1_job_functions_post"];
         delete?: never;
@@ -364,6 +371,50 @@ export interface paths {
          * @description Renomeia uma função do catálogo.
          */
         patch: operations["rename_job_function_api_v1_job_functions__job_function_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/job-functions/{job_function_id}/units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Job Function Units
+         * @description Substitui as unidades em que a função vale; `null` = todas (Stage 3.11).
+         *
+         *     A borda autoriza o catálogo (o tenant). O alcance sobre as unidades que
+         *     **mudam** depende da habilitação gravada e é do use case (ADR 3.11.0001 §5);
+         *     aqui os ids pedidos são só validados, antes de qualquer guard.
+         */
+        put: operations["set_job_function_units_api_v1_job_functions__job_function_id__units_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/job-functions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Unit Job Functions
+         * @description Lista as funções habilitadas na unidade do endereço, na ordem de `L-ORD`.
+         */
+        get: operations["list_unit_job_functions_api_v1_units__unit_id__job_functions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/units/{unit_id}/employees": {
@@ -611,10 +662,195 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/units/{unit_id}/employees/{employee_id}/login-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Relink Login
+         * @description Troca o login vinculado ao registro por outra conta existente (R19).
+         */
+        put: operations["relink_login_api_v1_units__unit_id__employees__employee_id__login_link_put"];
+        /**
+         * Link Existing Login
+         * @description Vincula ao registro sem login uma conta que já existe no restaurante (R18).
+         */
+        post: operations["link_existing_login_api_v1_units__unit_id__employees__employee_id__login_link_post"];
+        /**
+         * Unlink Login
+         * @description Desvincula o login do registro (R20).
+         */
+        delete: operations["unlink_login_api_v1_units__unit_id__employees__employee_id__login_link_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Past Schedules
+         * @description As escalas que terminam antes de `before`, da mais recente, até `limit` (1 a 52).
+         */
+        get: operations["list_past_schedules_api_v1_units__unit_id__schedules_get"];
+        put?: never;
+        /**
+         * Create Schedule
+         * @description Cria a escala vazia do período que começa em `first_day` (id do servidor).
+         */
+        post: operations["create_schedule_api_v1_units__unit_id__schedules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/schedules/{schedule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Schedule
+         * @description A escala vigente, com faixas, alocações de registros ativos e violações atuais.
+         */
+        get: operations["get_schedule_api_v1_units__unit_id__schedules__schedule_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/schedules/{schedule_id}/evaluations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Evaluate Schedule
+         * @description Avalia o lote sobre a versão vista — **200**: nada é criado nem gravado.
+         */
+        post: operations["evaluate_schedule_api_v1_units__unit_id__schedules__schedule_id__evaluations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/schedules/{schedule_id}/publications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish Schedule
+         * @description Publica o lote — **200, não 201**: grava uma nova versão da mesma escala, sem URL nova.
+         */
+        post: operations["publish_schedule_api_v1_units__unit_id__schedules__schedule_id__publications_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Calendar
+         * @description As escalas que cruzam o recorte e as faixas cujo dia operacional cai nele.
+         */
+        get: operations["get_calendar_api_v1_units__unit_id__calendar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/my-schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get My Schedule
+         * @description Os turnos dos registros ativos vinculados ao login do token, na unidade (D-OWN).
+         */
+        get: operations["get_my_schedule_api_v1_units__unit_id__my_schedule_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AcknowledgementPayload
+         * @description Aceite consciente de uma violação `warn`: a `key` e a medida que a gerente viu.
+         */
+        AcknowledgementPayload: {
+            key: components["schemas"]["ViolationKeyPayload"];
+            /** Observed */
+            observed: string;
+            /** Limit */
+            limit: string;
+        };
+        /**
+         * AssignEmployeeOperation
+         * @description Aloca o registro à demanda com a alocação `assignment_id` (UUID criado pelo cliente).
+         */
+        AssignEmployeeOperation: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "assign_employee";
+            /** Assignment Id */
+            assignment_id: string;
+            /** Demand Id */
+            demand_id: string;
+            /** Employee Id */
+            employee_id: string;
+            /**
+             * Counts Toward Workload
+             * @default true
+             */
+            counts_toward_workload: boolean;
+        };
         /**
          * AssignJobFunctionsRequest
          * @description Substituição do conjunto de funções do funcionário.
@@ -624,6 +860,90 @@ export interface components {
         AssignJobFunctionsRequest: {
             /** Job Function Ids */
             job_function_ids: string[];
+        };
+        /**
+         * AssignmentResponse
+         * @description Uma alocação de registro ativo.
+         */
+        AssignmentResponse: {
+            /** Assignment Id */
+            assignment_id: string;
+            /** Employee Id */
+            employee_id: string;
+            /** Display Name */
+            display_name: string;
+            /** Counts Toward Workload */
+            counts_toward_workload: boolean;
+            /** Function Exception */
+            function_exception: boolean;
+            /** Break Minutes */
+            break_minutes: number | null;
+            /** Worked Minutes */
+            worked_minutes: number;
+        };
+        /**
+         * BandResponse
+         * @description Uma faixa, em wall-clock da unidade, sem offset.
+         */
+        BandResponse: {
+            /** Band Id */
+            band_id: string;
+            /** Schedule Id */
+            schedule_id: string;
+            /**
+             * Operational Day
+             * Format: date
+             */
+            operational_day: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** Break Minutes */
+            break_minutes: number;
+            /** Demands */
+            demands: components["schemas"]["DemandResponse"][];
+        };
+        /**
+         * CalendarResponse
+         * @description As escalas que cruzam o recorte e as faixas cujo dia operacional cai nele.
+         */
+        CalendarResponse: {
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+            /** Schedules */
+            schedules: components["schemas"]["ScheduleSummaryResponse"][];
+            /** Bands */
+            bands: components["schemas"]["BandResponse"][];
+        };
+        /**
+         * ChangeDemandQuantityOperation
+         * @description Troca a quantidade-alvo da demanda.
+         */
+        ChangeDemandQuantityOperation: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "change_demand_quantity";
+            /** Demand Id */
+            demand_id: string;
+            /** Quantity */
+            quantity: number;
         };
         /**
          * ChangeWorkloadProfileRequest
@@ -665,10 +985,21 @@ export interface components {
         /**
          * CreateJobFunctionRequest
          * @description Criação de função de trabalho no catálogo do tenant.
+         *
+         *     `unit_ids` ausente ou `null` = **todas** as unidades, que exige alcance sobre o
+         *     restaurante (`manage_tenant`); uma lista nomeia as unidades (Stage 3.11, ADR
+         *     3.11.0001). Cada id é validado na borda antes de alcançar o guard.
+         *
+         *     `extra="forbid"` porque aqui a **ausência** de `unit_ids` é o pedido mais largo:
+         *     um `unit_id` digitado no singular seria ignorado em silêncio e o dono criaria,
+         *     sem saber, uma função válida em todas as unidades (Checkpoint C). Campo
+         *     desconhecido é 422 do framework.
          */
         CreateJobFunctionRequest: {
             /** Name */
             name: string;
+            /** Unit Ids */
+            unit_ids?: string[] | null;
         };
         /**
          * CreateLoginRequest
@@ -692,14 +1023,36 @@ export interface components {
             delivery: "email" | "link";
         };
         /**
+         * CreateScheduleRequest
+         * @description S1 — criação da escala do período que começa em `first_day` (id do servidor).
+         */
+        CreateScheduleRequest: {
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+        };
+        /**
          * CreateUnitRequest
          * @description Criação de unidade sob um restaurante.
          *
          *     Sem `restaurant_id`: o restaurante é o recurso pai, e vem do path.
+         *
+         *     `timezone` é opcional (issue #198, ADR 4.1.0005): omitido, a unidade nasce
+         *     no fuso default. Chave fora da base IANA é recusada pelo domínio
+         *     (`InvalidTimezoneError`, 422), não aqui: uma regra, um lugar.
          */
         CreateUnitRequest: {
             /** Name */
             name: string;
+            /**
+             * Timezone
+             * @description Chave IANA do fuso da unidade (ex.: America/Manaus).
+             * @default America/Sao_Paulo
+             * @example America/Sao_Paulo
+             */
+            timezone: string;
         };
         /**
          * CreateUserRequest
@@ -721,6 +1074,40 @@ export interface components {
             unit_ids?: string[];
         };
         /**
+         * DeclareAllocationBreakOperation
+         * @description Declara o intervalo próprio da alocação; `null` volta a herdar o da faixa.
+         */
+        DeclareAllocationBreakOperation: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "declare_allocation_break";
+            /** Assignment Id */
+            assignment_id: string;
+            /** Break Minutes */
+            break_minutes: number | null;
+        };
+        /**
+         * DeclareDemandOperation
+         * @description Declara a demanda `demand_id` (UUID criado pelo cliente) de uma função na faixa.
+         */
+        DeclareDemandOperation: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "declare_demand";
+            /** Demand Id */
+            demand_id: string;
+            /** Band Id */
+            band_id: string;
+            /** Job Function Id */
+            job_function_id: string;
+            /** Quantity */
+            quantity: number;
+        };
+        /**
          * DeclareShiftPreferenceRequest
          * @description Declaração (ou limpeza) da preferência de turno.
          *
@@ -732,6 +1119,52 @@ export interface components {
         DeclareShiftPreferenceRequest: {
             /** Shift Preference */
             shift_preference: string[] | null;
+        };
+        /**
+         * DeclareWorkloadCountingOperation
+         * @description Re-declara se as horas da alocação contam para a carga.
+         */
+        DeclareWorkloadCountingOperation: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "declare_workload_counting";
+            /** Assignment Id */
+            assignment_id: string;
+            /** Counts */
+            counts: boolean;
+        };
+        /**
+         * DemandResponse
+         * @description Uma demanda; `function_enabled_in_unit` falso é a demanda órfã (ADR 4.3.0005).
+         */
+        DemandResponse: {
+            /** Demand Id */
+            demand_id: string;
+            /** Job Function Id */
+            job_function_id: string;
+            /** Job Function Name */
+            job_function_name: string | null;
+            /** Function Enabled In Unit */
+            function_enabled_in_unit: boolean;
+            /** Quantity */
+            quantity: number;
+            /** Assignments */
+            assignments: components["schemas"]["AssignmentResponse"][];
+        };
+        /**
+         * DisableBandOperation
+         * @description Desabilita a faixa.
+         */
+        DisableBandOperation: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "disable_band";
+            /** Band Id */
+            band_id: string;
         };
         /**
          * EmployeeLoginResponse
@@ -775,6 +1208,68 @@ export interface components {
             user_id: string | null;
         };
         /**
+         * EnableBandOperation
+         * @description Habilita a faixa `band_id` (UUID criado pelo cliente).
+         */
+        EnableBandOperation: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "enable_band";
+            /** Band Id */
+            band_id: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /**
+             * Break Minutes
+             * @default 0
+             */
+            break_minutes: number;
+        };
+        /**
+         * EvaluateScheduleRequest
+         * @description S3 — o lote a avaliar sobre a versão que o editor viu.
+         */
+        EvaluateScheduleRequest: {
+            /** Expected Version */
+            expected_version: number;
+            /** Operations */
+            operations: (components["schemas"]["EnableBandOperation"] | components["schemas"]["RescheduleBandOperation"] | components["schemas"]["RedeclareBandBreakOperation"] | components["schemas"]["DisableBandOperation"] | components["schemas"]["DeclareDemandOperation"] | components["schemas"]["ChangeDemandQuantityOperation"] | components["schemas"]["WithdrawDemandOperation"] | components["schemas"]["AssignEmployeeOperation"] | components["schemas"]["UnassignEmployeeOperation"] | components["schemas"]["DeclareWorkloadCountingOperation"] | components["schemas"]["DeclareAllocationBreakOperation"])[];
+        };
+        /**
+         * EvaluationResponse
+         * @description A escala resultante do lote e as violações que ele **introduz**, por modo.
+         */
+        EvaluationResponse: {
+            schedule: components["schemas"]["ScheduleResponse"];
+            /** Blocking */
+            blocking: components["schemas"]["ViolationResponse"][];
+            /** Warnings */
+            warnings: components["schemas"]["ViolationResponse"][];
+        };
+        /**
+         * ExistingLoginRequest
+         * @description A conta que já existe, nomeada pelo e-mail (R18 e R19, Stage 3.10).
+         *
+         *     Um campo, sem default. `email` viaja como **texto**, como em R17: não é
+         *     identificador de staff e não vira VO aqui — identity o valida e o normaliza
+         *     atrás do gateway (L-IG6). O `user_id` da conta não vem do cliente: o request
+         *     de staff continua sem ele (decisão 1 deste módulo; ADR 3.10.0002 §1).
+         */
+        ExistingLoginRequest: {
+            /** Email */
+            email: string;
+        };
+        /**
          * FixedSchedulePayload
          * @description Jornada fixa no fio — `{"type": "fixed", "weekly_hours": "40.0"}`.
          *
@@ -807,8 +1302,8 @@ export interface components {
          *     enviada por cliente antigo é ignorada, como todo campo extra (nota 3 do
          *     módulo).
          *
-         *     Sem campo `role`: o papel é fixado em `Role.OWNER` no código (no router e no
-         *     use case de provisionamento). É o que garante que **nenhuma rota emite
+         *     Sem campo `role`: o papel é fixado em `Role.OWNER` no código (nos use cases
+         *     de convite de dono e de provisionamento). É o que garante que **nenhuma rota emite
          *     `platform_admin`** — se o papel viesse do request, estas seriam as rotas por
          *     onde ele entraria (ADR 2.4.0003 §2b).
          */
@@ -845,6 +1340,10 @@ export interface components {
             tenant_id: string;
             /** Name */
             name: string;
+            /** All Units */
+            all_units: boolean;
+            /** Unit Ids */
+            unit_ids: string[];
         };
         /**
          * LoginRequest
@@ -869,6 +1368,59 @@ export interface components {
              * Format: password
              */
             refresh_token: string;
+        };
+        /**
+         * MyScheduleResponse
+         * @description Os turnos do próprio ator no recorte.
+         */
+        MyScheduleResponse: {
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+            /** Shifts */
+            shifts: components["schemas"]["MyShiftResponse"][];
+        };
+        /**
+         * MyShiftResponse
+         * @description Um turno do próprio ator.
+         */
+        MyShiftResponse: {
+            /** Schedule Id */
+            schedule_id: string;
+            /** Band Id */
+            band_id: string;
+            /** Assignment Id */
+            assignment_id: string;
+            /** Employee Id */
+            employee_id: string;
+            /**
+             * Operational Day
+             * Format: date
+             */
+            operational_day: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** Job Function Id */
+            job_function_id: string;
+            /** Job Function Name */
+            job_function_name: string | null;
+            /** Worked Minutes */
+            worked_minutes: number;
         };
         /**
          * OnDemandPayload
@@ -909,6 +1461,33 @@ export interface components {
             /** Name */
             name: string;
             owner: components["schemas"]["UserResponse"];
+        };
+        /**
+         * PublishScheduleRequest
+         * @description S4 — o lote a publicar, com os aceites dos avisos que ele introduz.
+         */
+        PublishScheduleRequest: {
+            /** Expected Version */
+            expected_version: number;
+            /** Operations */
+            operations: (components["schemas"]["EnableBandOperation"] | components["schemas"]["RescheduleBandOperation"] | components["schemas"]["RedeclareBandBreakOperation"] | components["schemas"]["DisableBandOperation"] | components["schemas"]["DeclareDemandOperation"] | components["schemas"]["ChangeDemandQuantityOperation"] | components["schemas"]["WithdrawDemandOperation"] | components["schemas"]["AssignEmployeeOperation"] | components["schemas"]["UnassignEmployeeOperation"] | components["schemas"]["DeclareWorkloadCountingOperation"] | components["schemas"]["DeclareAllocationBreakOperation"])[];
+            /** Acknowledgements */
+            acknowledgements?: components["schemas"]["AcknowledgementPayload"][];
+        };
+        /**
+         * RedeclareBandBreakOperation
+         * @description Redeclara o intervalo da faixa.
+         */
+        RedeclareBandBreakOperation: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "redeclare_band_break";
+            /** Band Id */
+            band_id: string;
+            /** Break Minutes */
+            break_minutes: number;
         };
         /**
          * RefreshRequest
@@ -963,6 +1542,76 @@ export interface components {
         RequestPasswordResetRequest: {
             /** Email */
             email: string;
+        };
+        /**
+         * RescheduleBandOperation
+         * @description Move os limites da faixa.
+         */
+        RescheduleBandOperation: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "reschedule_band";
+            /** Band Id */
+            band_id: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+        };
+        /**
+         * ScheduleResponse
+         * @description A escala com faixas e as violações atuais.
+         */
+        ScheduleResponse: {
+            summary: components["schemas"]["ScheduleSummaryResponse"];
+            /** Bands */
+            bands: components["schemas"]["BandResponse"][];
+            /** Violations */
+            violations: components["schemas"]["ViolationResponse"][];
+        };
+        /**
+         * ScheduleSummaryResponse
+         * @description Resumo de uma escala.
+         */
+        ScheduleSummaryResponse: {
+            /** Schedule Id */
+            schedule_id: string;
+            /** Unit Id */
+            unit_id: string;
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * SetJobFunctionUnitsRequest
+         * @description Substituição das unidades em que uma função vale (Stage 3.11, ADR 3.11.0001 §5).
+         *
+         *     `unit_ids` é **obrigatório e anulável**: `null` = todas as unidades, uma lista
+         *     nomeia as unidades — e não há default. Com default, o corpo `{}` alargaria uma
+         *     função restrita para o restaurante inteiro sem que o cliente o tivesse dito; é a
+         *     mesma razão de `DeclareShiftPreferenceRequest`. `extra="forbid"` pela mesma
+         *     razão da criação: campo desconhecido é erro, não ruído.
+         */
+        SetJobFunctionUnitsRequest: {
+            /** Unit Ids */
+            unit_ids: string[] | null;
         };
         /**
          * SetPasswordRequest
@@ -1020,6 +1669,19 @@ export interface components {
             refresh_token_expires_at: string;
         };
         /**
+         * UnassignEmployeeOperation
+         * @description Desaloca.
+         */
+        UnassignEmployeeOperation: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "unassign_employee";
+            /** Assignment Id */
+            assignment_id: string;
+        };
+        /**
          * UnavailabilityPayload
          * @description Um período de indisponibilidade no fio.
          *
@@ -1051,6 +1713,8 @@ export interface components {
             restaurant_id: string;
             /** Name */
             name: string;
+            /** Timezone */
+            timezone: string;
         };
         /**
          * UserResponse
@@ -1084,6 +1748,74 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * ViolationKeyPayload
+         * @description A identidade de aceite de uma violação, ecoada como a resposta a trouxe.
+         */
+        ViolationKeyPayload: {
+            /** Policy */
+            policy: string;
+            /** Employee Id */
+            employee_id: string | null;
+            /** Demand Id */
+            demand_id: string | null;
+            /** Operational Days */
+            operational_days: string[];
+            /** Assignment Ids */
+            assignment_ids: string[];
+        };
+        /**
+         * ViolationKeyResponse
+         * @description A identidade de aceite (ADR 4.2.0002) — o que o aceite devolve.
+         */
+        ViolationKeyResponse: {
+            /** Policy */
+            policy: string;
+            /** Employee Id */
+            employee_id: string | null;
+            /** Demand Id */
+            demand_id: string | null;
+            /** Operational Days */
+            operational_days: string[];
+            /** Assignment Ids */
+            assignment_ids: string[];
+        };
+        /**
+         * ViolationResponse
+         * @description Uma violação: política, modo, sujeito, dias, alocações e a medida; sem texto (D-TEXT).
+         */
+        ViolationResponse: {
+            /** Policy */
+            policy: string;
+            /** Mode */
+            mode: string;
+            /** Employee Id */
+            employee_id: string | null;
+            /** Demand Id */
+            demand_id: string | null;
+            /** Operational Days */
+            operational_days: string[];
+            /** Assignment Ids */
+            assignment_ids: string[];
+            /** Observed */
+            observed: string;
+            /** Limit */
+            limit: string;
+            key: components["schemas"]["ViolationKeyResponse"];
+        };
+        /**
+         * WithdrawDemandOperation
+         * @description Retira a demanda.
+         */
+        WithdrawDemandOperation: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "withdraw_demand";
+            /** Demand Id */
+            demand_id: string;
         };
     };
     responses: never;
@@ -1541,6 +2273,72 @@ export interface operations {
             };
         };
     };
+    set_job_function_units_api_v1_job_functions__job_function_id__units_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_function_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetJobFunctionUnitsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobFunctionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_unit_job_functions_api_v1_units__unit_id__job_functions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobFunctionResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_employees_api_v1_units__unit_id__employees_get: {
         parameters: {
             query?: {
@@ -1977,6 +2775,351 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmployeeLoginResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    relink_login_api_v1_units__unit_id__employees__employee_id__login_link_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                employee_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExistingLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    link_existing_login_api_v1_units__unit_id__employees__employee_id__login_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                employee_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExistingLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlink_login_api_v1_units__unit_id__employees__employee_id__login_link_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                employee_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_past_schedules_api_v1_units__unit_id__schedules_get: {
+        parameters: {
+            query: {
+                before: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleSummaryResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_schedule_api_v1_units__unit_id__schedules_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateScheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleSummaryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_schedule_api_v1_units__unit_id__schedules__schedule_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                schedule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    evaluate_schedule_api_v1_units__unit_id__schedules__schedule_id__evaluations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                schedule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluateScheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_schedule_api_v1_units__unit_id__schedules__schedule_id__publications_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                schedule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishScheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_calendar_api_v1_units__unit_id__calendar_get: {
+        parameters: {
+            query: {
+                first_day: string;
+                last_day: string;
+            };
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_my_schedule_api_v1_units__unit_id__my_schedule_get: {
+        parameters: {
+            query: {
+                first_day: string;
+                last_day: string;
+            };
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyScheduleResponse"];
                 };
             };
             /** @description Validation Error */

@@ -270,7 +270,7 @@ export function registerIdentityHandlers(router: MockRouter): void {
     if (name.trim() === '') throw unprocessable('identity_error', 'nome de unidade não pode ser vazio')
     const unit = { id: crypto.randomUUID(), restaurant_id: actor.tenant_id, name, timezone: 'America/Sao_Paulo' }
     getDb().units.push(unit)
-    return created({ id: unit.id, restaurant_id: unit.restaurant_id, name: unit.name })
+    return created({ id: unit.id, restaurant_id: unit.restaurant_id, name: unit.name, timezone: unit.timezone })
   })
 
   router.patch('/units/:unitId', (req) => {

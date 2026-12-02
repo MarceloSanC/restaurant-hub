@@ -23,7 +23,7 @@ export function CreateUnitDialog({ restaurantId, source }: { restaurantId: strin
   const [open, setOpen] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
   const form = useForm<CreateUnitValues>({ resolver: zodResolver(createUnitSchema), defaultValues: { name: '' } })
-  const mutation = useMutation({ mutationFn: (name: string) => workspaceApi.createUnit(restaurantId, { name }) })
+  const mutation = useMutation({ mutationFn: (name: string) => workspaceApi.createUnit(restaurantId, { name, timezone: DEFAULT_TIMEZONE }) })
 
   function onOpenChange(next: boolean) {
     setOpen(next)
@@ -37,7 +37,7 @@ export function CreateUnitDialog({ restaurantId, source }: { restaurantId: strin
     setServerError(null)
     try {
       const unit = await mutation.mutateAsync(values.name)
-      if (source === 'local') saveToUnitDirectory(restaurantId, { ...unit, timezone: DEFAULT_TIMEZONE })
+      if (source === 'local') saveToUnitDirectory(restaurantId, unit)
       await queryClient.invalidateQueries({ queryKey: workspaceKeys.all })
       toast.success(`Unidade ${unit.name} criada.`)
       onOpenChange(false)

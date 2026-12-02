@@ -248,8 +248,12 @@ describe('workspaceApi / workspaceKeys', () => {
     const capture = captureTransport()
     await workspaceApi.me()
     expect(capture.last()).toMatchObject({ method: 'GET', url: '/api/v1/me' })
-    await workspaceApi.createUnit('r 1/x', { name: 'Centro' })
-    expect(capture.last()).toMatchObject({ method: 'POST', url: '/api/v1/restaurants/r%201%2Fx/units', body: { name: 'Centro' } })
+    await workspaceApi.createUnit('r 1/x', { name: 'Centro', timezone: 'America/Sao_Paulo' })
+    expect(capture.last()).toMatchObject({
+      method: 'POST',
+      url: '/api/v1/restaurants/r%201%2Fx/units',
+      body: { name: 'Centro', timezone: 'America/Sao_Paulo' },
+    })
     await workspaceApi.updateUnit('u/1', { name: 'Matriz', timezone: 'America/Manaus' })
     expect(capture.last()).toMatchObject({ method: 'PATCH', url: '/api/v1/units/u%2F1', body: { name: 'Matriz', timezone: 'America/Manaus' } })
     capture.restore()
@@ -257,11 +261,11 @@ describe('workspaceApi / workspaceKeys', () => {
 
   it('modo live: me e updateUnit são PREVISTAS (not_available, sem rede); createUnit é real', async () => {
     envState.apiMode = 'live'
-    const capture = captureTransport(() => ({ status: 201, body: { id: 'u', restaurant_id: 'r', name: 'Centro' } }))
+    const capture = captureTransport(() => ({ status: 201, body: { id: 'u', restaurant_id: 'r', name: 'Centro', timezone: 'America/Sao_Paulo' } }))
     expect((await apiFailure(workspaceApi.me())).isNotAvailable).toBe(true)
     expect((await apiFailure(workspaceApi.updateUnit('u', { name: 'x' }))).planned?.stage).toBe('4.4')
     expect(capture.requests).toHaveLength(0)
-    await expect(workspaceApi.createUnit('r', { name: 'Centro' })).resolves.toMatchObject({ id: 'u' })
+    await expect(workspaceApi.createUnit('r', { name: 'Centro', timezone: 'America/Sao_Paulo' })).resolves.toMatchObject({ id: 'u' })
     expect(capture.requests).toHaveLength(1)
     capture.restore()
   })

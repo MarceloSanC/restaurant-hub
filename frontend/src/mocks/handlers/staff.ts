@@ -129,11 +129,11 @@ function queryBool(req: MockRequest, key: string, fallback: boolean): boolean {
 }
 
 function toJobFunction(f: MockJobFunction): JobFunctionResponse {
-  return { id: f.id, tenant_id: f.tenant_id, name: f.name }
+  return { id: f.id, tenant_id: f.tenant_id, name: f.name, all_units: f.all_units, unit_ids: [...f.unit_ids].sort() }
 }
 
 function withUnits(f: MockJobFunction): JobFunctionWithUnits {
-  return { ...toJobFunction(f), all_units: f.all_units, unit_ids: [...f.unit_ids].sort() }
+  return toJobFunction(f)
 }
 
 function findFunction(tenant: string, id: string): MockJobFunction {

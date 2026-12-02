@@ -60,7 +60,7 @@ describe('GET /job-functions', () => {
     await loginAs(account)
     const list = await get<JobFunctionResponse[]>('/job-functions')
     expect(list.map((f) => f.name)).toEqual(['Atendente', 'Auxiliar de cozinha', 'Bartender', 'Caixa', 'Cozinheiro', 'Pizzaiolo'])
-    expect(list[0]).toEqual({ id: FN(1), tenant_id: IDS.restaurant, name: 'Atendente' })
+    expect(list[0]).toEqual({ id: FN(1), tenant_id: IDS.restaurant, name: 'Atendente', all_units: true, unit_ids: [] })
   })
 
   it('ordem de bytes: maiúsculas antes de minúsculas, acentuadas por último; empate de nome não existe (único)', async () => {
@@ -82,7 +82,7 @@ describe('POST /job-functions', () => {
   it('201 com id novo; o nome é guardado VERBATIM (sem trim)', async () => {
     await loginAs('manager')
     const created = await post<JobFunctionResponse>('/job-functions', { name: ' Sommelier ' })
-    expect(created).toEqual({ id: expect.any(String) as string, tenant_id: IDS.restaurant, name: ' Sommelier ' })
+    expect(created).toEqual({ id: expect.any(String) as string, tenant_id: IDS.restaurant, name: ' Sommelier ', all_units: true, unit_ids: [] })
     expect((await get<JobFunctionResponse[]>('/job-functions')).some((f) => f.id === created.id)).toBe(true)
   })
 
@@ -116,6 +116,8 @@ describe('PATCH /job-functions/{id}', () => {
       id: FN(4),
       tenant_id: IDS.restaurant,
       name: 'Operador de caixa',
+      all_units: true,
+      unit_ids: [],
     })
     await expect(patch(`/job-functions/${FN(4)}`, { name: 'Operador de caixa' })).resolves.toMatchObject({ name: 'Operador de caixa' })
   })

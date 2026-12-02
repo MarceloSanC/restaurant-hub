@@ -473,7 +473,7 @@ describe('POST /restaurants/{id}/units (A.3.8)', () => {
   it('dono cria unidade no próprio restaurante (201) e passa a enxergá-la', async () => {
     await loginAs('owner')
     const unit = await post<UnitResponse>(`/restaurants/${IDS.restaurant}/units`, { name: 'Beira-Mar' })
-    expect(unit).toEqual({ id: expect.any(String) as string, restaurant_id: IDS.restaurant, name: 'Beira-Mar' })
+    expect(unit).toEqual({ id: expect.any(String) as string, restaurant_id: IDS.restaurant, name: 'Beira-Mar', timezone: 'America/Sao_Paulo' })
     const me = await apiFetch<MeResponse>('/me')
     expect(me.units.map((u) => u.name)).toEqual(['Centro', 'Shopping Norte', 'Beira-Mar'])
     await expect(apiFetch(`/units/${unit.id}/employees`)).resolves.toEqual([])
