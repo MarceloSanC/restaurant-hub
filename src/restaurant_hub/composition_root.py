@@ -99,6 +99,9 @@ from restaurant_hub.features.identity.application.use_cases.find_account_by_emai
 from restaurant_hub.features.identity.application.use_cases.get_account_role import (
     GetAccountRoleUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.get_my_account import (
+    GetMyAccountUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.invite_owner import (
     InviteOwnerUseCase,
 )
@@ -291,6 +294,7 @@ class ApplicationDependencies:
     identity_revoke_session: RevokeSessionUseCase
     identity_provision_restaurant: ProvisionRestaurantUseCase
     identity_create_unit: CreateUnitUseCase
+    identity_get_my_account: GetMyAccountUseCase
     identity_create_user: CreateUserUseCase
     identity_invite_user: InviteUserUseCase
     identity_invite_owner: InviteOwnerUseCase
@@ -592,6 +596,9 @@ def wire_dependencies(
             id_generator=id_generator,
             authorizer=authorize_action,
         ),
+        identity_get_my_account=GetMyAccountUseCase(
+            users=users, restaurants=restaurants, units=units
+        ),
         identity_create_user=CreateUserUseCase(
             users=users,
             restaurants=restaurants,
@@ -787,6 +794,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         router_module._get_provision_restaurant: lambda: deps.identity_provision_restaurant,
         router_module._get_create_unit: lambda: deps.identity_create_unit,
         router_module._get_create_user: lambda: deps.identity_create_user,
+        router_module._get_get_my_account: lambda: deps.identity_get_my_account,
         router_module._get_invite_user: lambda: deps.identity_invite_user,
         router_module._get_invite_owner: lambda: deps.identity_invite_owner,
         router_module._get_request_password_reset: (lambda: deps.identity_request_password_reset),

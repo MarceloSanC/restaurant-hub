@@ -96,6 +96,17 @@ ROTAS_PUBLICAS: dict[tuple[str, str], str] = {
     ),
 }
 
+# As rotas que exigem credencial mas **não** autorizam: o único alvo é o próprio ator
+# (issue #258, ADR 0.0.0026 §4 e §6). Saem só da perna do 403 — continuam na do 401 —,
+# e a perna positiva abaixo cobra que um `employee` receba 200. Allowlist fixada por
+# conjunto exato, como a das públicas: entrar aqui é decisão de segurança.
+ROTAS_DO_PROPRIO_ATOR: dict[tuple[str, str], str] = {
+    ("GET", f"{API}/me"): (
+        "lê a conta do próprio token (restaurante e unidades que ela enxerga); não "
+        "há alvo além do ator, e uma permissão que todo papel detivesse não decidiria nada"
+    ),
+}
+
 # Corpos escritos à mão para rotas cujo schema a síntese não cobre. A síntese é
 # por **tipo**, e o schema OpenAPI de `role` é `string` — o conjunto fechado de
 # valores vive no domínio (`Role.from_string`), fora do alcance dela.
@@ -222,6 +233,7 @@ def _nao_publicas(rotas: list[tuple[str, str]]) -> list[tuple[str, str]]:
 
 _TODAS = _rotas(_spec())
 _NAO_PUBLICAS = _nao_publicas(_TODAS)
+_QUE_AUTORIZAM = [rota for rota in _NAO_PUBLICAS if rota not in ROTAS_DO_PROPRIO_ATOR]
 
 
 def _resolver(schema: dict[str, Any], spec: dict[str, Any]) -> dict[str, Any]:
@@ -420,6 +432,24 @@ def test_cada_rota_publica_declara_o_motivo_de_ser_publica() -> None:
     assert sem_motivo == []
 
 
+def test_a_allowlist_de_rotas_do_proprio_ator_nao_cresceu() -> None:
+    """Rota que autentica e não autoriza reprova aqui até ser deliberada (ADR 0.0.0026)."""
+    assert set(ROTAS_DO_PROPRIO_ATOR) == {("GET", f"{API}/me")}
+    assert set(ROTAS_DO_PROPRIO_ATOR).isdisjoint(ROTAS_PUBLICAS)
+
+
+def test_a_allowlist_de_rotas_do_proprio_ator_nao_tem_entrada_morta_nem_motivo_curto() -> None:
+    orfas = sorted(_identificador(rota) for rota in ROTAS_DO_PROPRIO_ATOR if rota not in _TODAS)
+    sem_motivo = sorted(
+        _identificador(rota)
+        for rota, motivo in ROTAS_DO_PROPRIO_ATOR.items()
+        if len(motivo) < _TAMANHO_MINIMO_DO_MOTIVO
+    )
+
+    assert orfas == []
+    assert sem_motivo == []
+
+
 def test_nenhum_corpo_sob_medida_esta_morto() -> None:
     """Corpo escrito à mão para rota que já não existe volta a esconder um 422.
 
@@ -563,7 +593,7 @@ async def token_sem_permissao(
     return auth(await fazer_login(client_gate, email_employee))
 
 
-@pytest.mark.parametrize("rota", _NAO_PUBLICAS, ids=_identificador)
+@pytest.mark.parametrize("rota", _QUE_AUTORIZAM, ids=_identificador)
 async def test_rota_nao_publica_recusa_papel_sem_permissao(
     client_gate: AsyncClient,
     token_sem_permissao: dict[str, str],
@@ -597,6 +627,27 @@ async def test_rota_nao_publica_recusa_papel_sem_permissao(
         f"{_identificador(rota)} respondeu {resposta.status_code} a um "
         f"`employee`, que não detém permissão nenhuma. A rota autentica e não "
         f"autoriza: qualquer usuário do sistema alcança o recurso."
+    )
+
+
+@pytest.mark.parametrize("rota", sorted(ROTAS_DO_PROPRIO_ATOR), ids=_identificador)
+async def test_rota_do_proprio_ator_responde_ao_papel_sem_permissao(
+    client_gate: AsyncClient,
+    token_sem_permissao: dict[str, str],
+    rota: tuple[str, str],
+) -> None:
+    """A outra direção: a allowlist descreve rotas que de fato não exigem permissão.
+
+    Sem isto, pôr uma rota que autoriza na allowlist a tiraria da perna do 403 **e**
+    ninguém notaria. Aqui ela reprova por negar quem não detém permissão nenhuma.
+    """
+    metodo, caminho = rota
+
+    resposta = await client_gate.request(metodo, _url(caminho), headers=token_sem_permissao)
+
+    assert resposta.status_code == HTTPStatus.OK, (
+        f"{_identificador(rota)} está na allowlist das rotas do próprio ator e "
+        f"respondeu {resposta.status_code} a um `employee` autenticado"
     )
 
 

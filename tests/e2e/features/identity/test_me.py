@@ -1,0 +1,150 @@
+"""`GET /me` pela app real contra o Postgres (issue #258, ADR 0.0.0026).
+
+A cadeia é a da API: admin provisiona dois restaurantes, cada dono cria unidades e o
+dono de A cria os membros. Cada papel lê a si mesmo: o dono vê todas as unidades do
+seu restaurante (sem vínculo nenhum), o membro só as dos seus vínculos, ninguém vê
+unidade de outro restaurante, e o `platform_admin` não tem restaurante. O que o
+pedido não pode mudar — query com outro `user_id` ou tenant — é ignorado.
+"""
+
+from http import HTTPStatus
+
+import pytest
+from httpx import AsyncClient
+
+from restaurant_hub.features.identity.domain.entities.user import User
+from tests.e2e.features.identity.conftest import (
+    API,
+    SENHA_PADRAO,
+    auth,
+    corpo_tenant,
+    fazer_login,
+    login_do_dono,
+)
+from tests.fakes.shared.recording_email_sender import RecordingEmailSender
+
+pytestmark = pytest.mark.e2e
+
+
+async def _restaurante(  # noqa: PLR0913 — cliente, admin e caixa, mais os três dados do restaurante
+    client: AsyncClient,
+    admin: dict,
+    caixa: RecordingEmailSender,
+    nome: str,
+    email_dono: str,
+    unidades: tuple[str, ...],
+) -> tuple[str, dict, dict[str, str]]:
+    """Provisiona o restaurante, ativa o dono e cria as unidades pelo dono."""
+    criado = await client.post(
+        f"{API}/restaurants", json=corpo_tenant(nome, email_dono), headers=auth(admin)
+    )
+    assert criado.status_code == HTTPStatus.CREATED, criado.text
+    restaurante = criado.json()["id"]
+    dono = await login_do_dono(client, caixa, email_dono)
+    ids = {}
+    for unidade in unidades:
+        resposta = await client.post(
+            f"{API}/restaurants/{restaurante}/units",
+            json={"name": unidade, "timezone": "America/Manaus"},
+            headers=auth(dono),
+        )
+        assert resposta.status_code == HTTPStatus.CREATED, resposta.text
+        ids[unidade] = resposta.json()["id"]
+    return restaurante, dono, ids
+
+
+async def _membro(
+    client: AsyncClient, dono: dict, email: str, role: str, unit_ids: list[str]
+) -> dict:
+    criado = await client.post(
+        f"{API}/users",
+        json={"email": email, "password": SENHA_PADRAO, "role": role, "unit_ids": unit_ids},
+        headers=auth(dono),
+    )
+    assert criado.status_code == HTTPStatus.CREATED, criado.text
+    return await fazer_login(client, email)
+
+
+async def test_cada_papel_le_a_propria_conta_e_as_unidades_que_enxerga(
+    client: AsyncClient, admin_semeado: User, caixa_de_entrada: RecordingEmailSender
+) -> None:
+    admin = await fazer_login(client, admin_semeado.email.value)
+    rest_a, dono_a, unidades_a = await _restaurante(
+        client, admin, caixa_de_entrada, "Cantina", "dono-a@x.com", ("Praia", "Centro", "Bairro")
+    )
+    _, _, unidades_b = await _restaurante(
+        client, admin, caixa_de_entrada, "Outra", "dono-b@x.com", ("Alheia",)
+    )
+
+    # O dono: todas as do restaurante, em ordem de nome, sem vínculo nenhum.
+    resposta = await client.get(f"{API}/me", headers=auth(dono_a))
+    assert resposta.status_code == HTTPStatus.OK, resposta.text
+    corpo = resposta.json()
+    assert corpo["email"] == "dono-a@x.com"
+    assert corpo["role"] == "owner"
+    assert corpo["restaurant"] == {"id": rest_a, "name": "Cantina"}
+    assert corpo["units"] == [
+        {"id": unidades_a[nome], "name": nome, "timezone": "America/Manaus"}
+        for nome in ("Bairro", "Centro", "Praia")
+    ]
+    assert set(corpo) == {"user_id", "email", "role", "restaurant", "units"}
+
+    # Membros: só as unidades dos vínculos — e nunca a do outro restaurante.
+    for papel in ("manager", "hr", "employee"):
+        membro = await _membro(
+            client,
+            dono_a,
+            f"{papel}@x.com",
+            papel,
+            [unidades_a["Praia"], unidades_a["Bairro"]],
+        )
+        lido = (await client.get(f"{API}/me", headers=auth(membro))).json()
+        assert lido["role"] == papel
+        assert lido["restaurant"] == {"id": rest_a, "name": "Cantina"}
+        assert [u["id"] for u in lido["units"]] == [unidades_a["Bairro"], unidades_a["Praia"]]
+        assert unidades_b["Alheia"] not in {u["id"] for u in lido["units"]}
+
+
+async def test_platform_admin_nao_tem_restaurante_nem_unidade(
+    client: AsyncClient, admin_semeado: User, caixa_de_entrada: RecordingEmailSender
+) -> None:
+    admin = await fazer_login(client, admin_semeado.email.value)
+    await _restaurante(client, admin, caixa_de_entrada, "Cantina", "dono@x.com", ("Centro",))
+
+    corpo = (await client.get(f"{API}/me", headers=auth(admin))).json()
+
+    assert corpo["user_id"] == admin_semeado.id
+    assert corpo["role"] == "platform_admin"
+    assert corpo["restaurant"] is None
+    assert corpo["units"] == []
+
+
+async def test_o_pedido_nao_escolhe_de_quem_e_a_conta(
+    client: AsyncClient, admin_semeado: User, caixa_de_entrada: RecordingEmailSender
+) -> None:
+    """Tenant e ator vêm do token: `user_id`/`tenant_id` na query não mudam nada."""
+    admin = await fazer_login(client, admin_semeado.email.value)
+    _, dono_a, unidades_a = await _restaurante(
+        client, admin, caixa_de_entrada, "Cantina", "dono-a@x.com", ("Centro", "Praia")
+    )
+    rest_b, _, _ = await _restaurante(
+        client, admin, caixa_de_entrada, "Outra", "dono-b@x.com", ("Alheia",)
+    )
+    funcionario = await _membro(client, dono_a, "f@x.com", "employee", [unidades_a["Centro"]])
+    proprio = (await client.get(f"{API}/me", headers=auth(funcionario))).json()
+
+    resposta = await client.get(
+        f"{API}/me",
+        params={"user_id": admin_semeado.id, "tenant_id": rest_b},
+        headers=auth(funcionario),
+    )
+
+    assert resposta.status_code == HTTPStatus.OK
+    assert resposta.json() == proprio
+    assert [u["id"] for u in proprio["units"]] == [unidades_a["Centro"]]
+
+
+async def test_sem_credencial_e_401(client: AsyncClient) -> None:
+    resposta = await client.get(f"{API}/me")
+
+    assert resposta.status_code == HTTPStatus.UNAUTHORIZED

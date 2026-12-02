@@ -368,7 +368,8 @@ def test_o_conteiner_de_staff_tem_exatamente_os_campos_declarados() -> None:
 # 22 desde a Stage 3.10: R18, R19 e R20 (login-link).
 _TOTAL_DE_OVERRIDES_DE_STAFF = 22
 _TOTAL_DE_ROTAS_DE_STAFF = 22
-_TOTAL_DE_ROTAS_DE_IDENTITY = 10
+# 11 desde a issue #258: `GET /me` (ADR 0.0.0026).
+_TOTAL_DE_ROTAS_DE_IDENTITY = 11
 _PACOTE_HTTP_IDENTITY = "restaurant_hub.features.identity.adapters.inbound.http"
 _PACOTE_HTTP_STAFF = "restaurant_hub.features.staff.adapters.inbound.http"
 # Stage 4.5 — o terceiro router da app; a partição identity/staff subtrai também os pares dele.
@@ -392,6 +393,7 @@ _ROTAS_DE_IDENTITY: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/v1/restaurants/{restaurant_id}/units"),
         ("POST", "/api/v1/users"),
         ("POST", "/api/v1/users/invitations"),
+        ("GET", "/api/v1/me"),
     }
 )
 

@@ -831,6 +831,7 @@ async def test_papel_desconhecido_e_422(ambiente: _Ambiente, client: AsyncClient
         "_get_invite_owner",
         "_get_request_password_reset",
         "_get_set_password_with_token",
+        "_get_get_my_account",
         "_get_guard",
     ],
 )

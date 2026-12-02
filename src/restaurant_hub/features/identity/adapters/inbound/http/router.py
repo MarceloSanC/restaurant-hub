@@ -25,6 +25,7 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     AuthenticateUserCommand,
     CreateUnitCommand,
     CreateUserCommand,
+    GetMyAccountCommand,
     InviteOwnerCommand,
     InviteUserCommand,
     ProvisionRestaurantCommand,
@@ -35,6 +36,7 @@ from restaurant_hub.features.identity.application.dtos.commands import (
 )
 from restaurant_hub.features.identity.application.dtos.results import (
     AuthenticationResult,
+    MyAccountResult,
     ProvisionedRestaurantResult,
     UnitResult,
     UserResult,
@@ -50,6 +52,9 @@ from restaurant_hub.features.identity.application.use_cases.create_unit import (
 )
 from restaurant_hub.features.identity.application.use_cases.create_user import (
     CreateUserUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.get_my_account import (
+    GetMyAccountUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.invite_owner import (
     InviteOwnerUseCase,
@@ -88,6 +93,9 @@ from .schemas import (
     InviteUserRequest,
     LoginRequest,
     LogoutRequest,
+    MeResponse,
+    MyRestaurantResponse,
+    MyUnitResponse,
     ProvisionedRestaurantResponse,
     ProvisionRestaurantRequest,
     RefreshRequest,
@@ -148,6 +156,10 @@ def _get_set_password_with_token() -> SetPasswordWithTokenUseCase:
     _not_wired("set_password_with_token")
 
 
+def _get_get_my_account() -> GetMyAccountUseCase:
+    _not_wired("get_my_account")
+
+
 def _get_guard() -> IdentityGuard:
     _not_wired("identity_guard")
 
@@ -189,6 +201,21 @@ def _user_response(result: UserResult) -> UserResponse:
         role=result.role.value,
         tenant_id=result.tenant_id,
         unit_ids=list(result.unit_ids),
+    )
+
+
+def _me_response(result: MyAccountResult) -> MeResponse:
+    restaurant = (
+        MyRestaurantResponse(id=result.restaurant_id, name=result.restaurant_name)
+        if result.restaurant_id is not None and result.restaurant_name is not None
+        else None
+    )
+    return MeResponse(
+        user_id=result.user_id,
+        email=result.email.value,
+        role=result.role.value,
+        restaurant=restaurant,
+        units=[MyUnitResponse(id=u.id, name=u.name, timezone=u.timezone) for u in result.units],
     )
 
 
@@ -406,6 +433,26 @@ def create_unit(
         )
     )
     return _unit_response(result)
+
+
+@router.get("/me", response_model=MeResponse)
+def read_me(
+    actor: Annotated[AuthenticatedActor, Depends(_authenticated_actor)],
+    use_case: Annotated[GetMyAccountUseCase, Depends(_get_get_my_account)],
+) -> MeResponse:
+    """A conta autenticada, o restaurante e as unidades que ela enxerga (issue #258).
+
+    **Autentica e não autoriza**, de propósito (ADR 0.0.0026 §4): não há alvo além
+    do próprio ator, e uma permissão que todo papel detivesse não decidiria nada. A
+    rota não lê path, query nem corpo — o sujeito e o tenant são os do token (ADR
+    0.0.0005), e o use case confere o tenant contra a conta gravada (403 se
+    divergir; 401 se o sujeito sumiu). No Gate 2 ela está na allowlist das rotas do
+    próprio ator (`tests/e2e/test_deny_by_default.py`), fora só da perna do 403.
+    """
+    result = use_case.execute(
+        GetMyAccountCommand(actor_id=actor.claims.subject, token_tenant_id=actor.claims.tenant_id)
+    )
+    return _me_response(result)
 
 
 @router.post(

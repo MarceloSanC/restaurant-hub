@@ -116,6 +116,38 @@ class UnitResponse(BaseModel):
     timezone: str
 
 
+class MyRestaurantResponse(BaseModel):
+    """O restaurante da conta autenticada (issue #258)."""
+
+    id: str
+    name: str
+
+
+class MyUnitResponse(BaseModel):
+    """Uma unidade que a conta autenticada enxerga (issue #258).
+
+    Sem `restaurant_id`: é sempre o de `restaurant`, na mesma resposta.
+    """
+
+    id: str
+    name: str
+    timezone: str
+
+
+class MeResponse(BaseModel):
+    """A conta autenticada, o restaurante e as unidades que ela enxerga (ADR 0.0.0026).
+
+    `restaurant` é `null` para `platform_admin`, que não tem tenant; `units` vem em
+    ordem de nome e id. Enxergar a unidade não é ter registro de funcionário nela.
+    """
+
+    user_id: str
+    email: str
+    role: str
+    restaurant: MyRestaurantResponse | None
+    units: list[MyUnitResponse]
+
+
 class InviteOwnerRequest(BaseModel):
     """O `owner` convidado de um restaurante (ação de plataforma).
 
