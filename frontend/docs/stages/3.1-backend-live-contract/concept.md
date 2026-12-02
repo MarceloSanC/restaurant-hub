@@ -2,7 +2,7 @@
 title: Concept — Stage 3.1 — SPA ligada ao backend real (contrato de 3.10, 3.11, fuso e 4.5)
 description: Escopo, contratos, regras e decisões da Stage que promove a "real" as rotas que o backend passou a servir depois de df6147c e corrige as telas afetadas
 when-use: Para entender o que a Stage entrega e por quê; ao promover a próxima rota prevista
-status: review
+status: done
 stage_id: 3.1-backend-live-contract
 issue_id: 2
 created_at: 2026-12-02

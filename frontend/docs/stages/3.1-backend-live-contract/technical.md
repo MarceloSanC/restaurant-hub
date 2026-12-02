@@ -1,8 +1,8 @@
 ---
 title: Technical — Stage 3.1 — SPA ligada ao backend real
-description: Tasks e commits, gates medidos, roteiro e resultado da validação contra o backend real, decisões, achados e o que não foi verificado
+description: Tasks e commits, gates medidos, roteiro e resultado da validação contra o backend real, decisões, achados, o que não foi verificado e a auditoria
 when-use: Para auditar a Stage 3.1 ou retomar a partir dela
-status: review
+status: done
 stage_id: 3.1-backend-live-contract
 issue_id: 2
 created_at: 2026-12-02
@@ -123,3 +123,37 @@ Base: OpenAPI de 211d02be — não há PATCH /units/{id}
 - `missing_staff_records` (409) e `inactive_allocations_in_use` contra o backend real.
 - Larguras de celular e tema escuro no modo live (o passeio foi só 1360 px, tema claro).
 - Impressão.
+
+## 7. Auditoria (2026-12-02)
+
+Auditoria de contexto limpo, método `stage-audit` do backend adaptado. Veredito: **aprovada**, sem bloqueante.
+
+```
+[measurement] contrato — OpenAPI gerado de `create_app()` do backend `211d02be` (sem tocar arquivos dele) ×
+  `openapi.snapshot.json`: idênticos fora de `info`; 39/39 operações, 61/61 schemas. `gen:api:snapshot` sem diff.
+  Nenhuma rota de `PLANNED` (`/me`, `GET /restaurants`, `PATCH /units/{id}`, `/users` GET/PATCH, `/scheduling-settings`,
+  `/health`, autofill, ponto, hub, trilha de alterações) existe no OpenAPI.
+[measurement] gate local — `npm ci && npm run check` em ea56470: exit 0; 92 arquivos, 1.743 testes;
+  cobertura linhas 98,72% · ramos 93,74%. Amostra por commit (`npm ci && npm run check` em árvore limpa):
+  453c28f, ef31938 e 40ab952 exit 0. CI `quality` verde no run 46819063921.
+[measurement] sonda live independente — 23/23 contra o backend `211d02be` + Postgres de validação: 401 sem token;
+  RH cria/convida gerente → 403 (D-CREATE); gerente cria dono → 403; gerente cria função sem `unit_ids` → 403,
+  no Norte → 403, com `[]` → 422 (mesmo texto do mock); gerente renomeia função de todas → 403, apaga função só do
+  Norte → 403, restringe função de todas → 403; gerente lê funções/calendário/minha escala do Norte → 403;
+  funcionária lê calendário → 403 e minha escala → 200 (`start`/`end` sem offset); RH lê escala → 200, avalia e
+  publica → 403; versão velha → 409 `schedule_version_conflict` (`changed_neighbour_id: null`); escala pela unidade
+  errada → 403 sem alcance, 404 `schedule_not_found` com alcance; trocar login para e-mail desconhecido → 404;
+  vincular em registro já vinculado → 409; fuso fora da IANA → 422.
+[measurement] mock × backend — regras conferidas no código: alcance de habilitação (`_unit_enablement.py`:
+  criar/renomear/apagar sobre a habilitação, troca só sobre o que muda), elegibilidade do vínculo
+  (`_login_link.py`: mesmo 404 para conta inexistente/de fora/sem alcance; um login por unidade), permissões por
+  rota de escala (use cases S1–S7) e mapa de status/`code`/campos extras (`error_handlers.py`, ADR 4.5.0002).
+  Nenhum ponto em que o mock permita o que o backend recusa.
+[finding] decisão orphan-demand descrevia a regra do servidor errado ("alocar … só para reduzir/retirar");
+  o código seguia o ADR 4.3.0005. Corrigido no concept (467182e). Dentro da Stage.
+[finding] a validação live não é reproduzível depois da sessão: scripts e capturas ficaram em pasta temporária,
+  sem log da corrida. → issue #6.
+[finding] sem `GET /me`, o gerente vê unidades em que não atua; na tela de funções isso pode mostrar
+  "Renomear/Apagar" de uma função só dessa unidade (o servidor responde 403, o diálogo trata). Já registrado
+  em §3 e no roadmap (pedido #1). Sem ação nesta Stage.
+```

@@ -41,7 +41,7 @@ explica o escopo; não há contrato para construir tela.
 | Stage | Título | Status | Depende de |
 |---|---|---|---|
 | `1.1-spa-v1` | SPA v1: fundação + todas as telas (reais e em prévia) — [concept](stages/1.1-spa-v1/concept.md), [technical](stages/1.1-spa-v1/technical.md) | done | backend `df6147c` |
-| `3.1-backend-live-contract` | SPA ligada ao backend real: 3.10, 3.11, fuso e as 7 rotas da 4.5 promovidas; validada em modo live — [concept](stages/3.1-backend-live-contract/concept.md), [technical](stages/3.1-backend-live-contract/technical.md) | review | backend `211d02be` |
+| `3.1-backend-live-contract` | SPA ligada ao backend real: 3.10, 3.11, fuso e as 7 rotas da 4.5 promovidas; validada em modo live — [concept](stages/3.1-backend-live-contract/concept.md), [technical](stages/3.1-backend-live-contract/technical.md) | done | backend `211d02be` |
 
 > **Deriva do contrato:** resolvida pela Stage 3.1 (issue #2) — snapshot regravado do backend `211d02be`
 > (39 operações).
