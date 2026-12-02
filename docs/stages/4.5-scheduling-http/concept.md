@@ -386,6 +386,12 @@ fail-closed em regra de acesso.
   permissões de identity e de staff, e divergem na escala. O overview (RH como variante de gerente)
   segue verdadeiro. O PR leva a decisão em destaque para o sponsor.
 - **ADR:** 4.5.0001.
+- **Revertida em 2026-12-02 (issue #269, decisão do sponsor):** o `hr` volta a criar e convidar
+  `manager`, sem ganhar `manage_schedule`. `required_permissions_for_role` isenta só
+  `manage_schedule` (`GRANTABLE_WITHOUT_HOLDING`), e a matriz congelada volta à baseline anterior à
+  4.5. Forma, alternativas e a consequência declarada (o `hr` escolhe a senha ou o e-mail da conta
+  `manager` que cria): nota de 2026-12-02 do ADR 4.5.0001. Nota *append-only*; o texto acima não
+  foi editado.
 
 ### D-ERR — mapa de erros e corpos
 

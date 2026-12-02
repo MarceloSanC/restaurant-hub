@@ -5,7 +5,7 @@ when-use: Reference before adding a route that creates or elevates a user, when 
 keywords: [adr, authorization, rbac, privilege-escalation, bootstrap, tenancy, provisioning, boundary, identity]
 status: accepted
 created_at: 2026-07-19
-updated_at: 2026-11-22
+updated_at: 2026-12-02
 adr_id: 2.4.0003
 decision: The HTTP adapter declares which permissions an action requires (including every permission of the role being granted, so no actor can grant what it does not hold) and delegates every decision to AuthorizeActionUseCase; tenant provisioning gets a dedicated manage_platform route that creates the restaurant's first owner, which is what makes the roadmap's end-to-end chain reachable at all
 context_stage: 2.4-identity-http
@@ -269,3 +269,15 @@ alcança"* deixou de valer. O use case recusa todo papel fora de `PROVISIONABLE_
 `owner`. Detalhes: a nota de 2026-11-22 do
 [ADR 2.7.0001](./2_7_0001-identity-authorizes-through-a-narrow-port.md). Nota *append-only*; o
 corpo acima não foi editado.
+
+**2026-12-02 — exceção declarada ao §2: `manage_schedule` se concede sem deter (issue [#269](https://github.com/MarceloSanC/restaurant-hub/issues/269)).**
+Por decisão do sponsor, o `hr` volta a criar e convidar `manager` sem deter `manage_schedule`. A
+composição do §2 passa a `{manage_users} ∪ (P.permissions − GRANTABLE_WITHOUT_HOLDING)`, com
+`GRANTABLE_WITHOUT_HOLDING = {manage_schedule}` no módulo do port
+(`application/ports/out/action_authorizer.py`), lista explícita travada por teste. Como o §5 pede,
+a garantia gasta fica nomeada: para `manage_schedule`, e só para ela, deixa de valer "quem cria
+detém o que concede" — o `hr` cria (com senha ou e-mail que ele escolhe) uma conta que mexe na
+escala das unidades de que ele é membro. A tabela de consequências do §2 volta a ser verdadeira
+como está (`manager` / `hr` criam `manager`, `hr`, `employee`). Forma e alternativas: nota de
+2026-12-02 do [ADR 4.5.0001](./4_5_0001-scheduling-permissions-in-the-identity-role-map.md). Nota
+*append-only*; o corpo acima não foi editado.

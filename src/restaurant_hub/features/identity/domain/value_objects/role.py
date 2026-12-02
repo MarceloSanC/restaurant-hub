@@ -50,8 +50,10 @@ class Role(StrEnum):
 # **Restrição vinculante (ADR 3.4.0006 §3, superado em parte pelos ADRs 4.1.0004 e
 # 4.5.0001):** `hr` **não recebe permissão de escrita sobre a escala** (`manage_schedule`);
 # `hr` **lê** a escala das unidades de que é membro e vê a própria. Nisso consiste a
-# divergência hr/manager — arquivo lido por quem estende o mapa. Consequência medida: pela
-# regra "não se concede o que não se detém", `hr` não cria nem convida `manager`.
+# divergência hr/manager — arquivo lido por quem estende o mapa. Na criação de usuário ela
+# não pesa: `hr` cria e convida `manager`, porque `manage_schedule` é a única permissão que
+# se concede sem deter (`GRANTABLE_WITHOUT_HOLDING`, no port `action_authorizer`; issue
+# #269, decisão do sponsor de 2026-12-02).
 #
 # `view_own_schedule` ("minha escala") é de **todo** papel do restaurante: quem trabalha na
 # escala pode ter vínculo de login seja qual for o papel (Stage 3.10), e quem cria `employee`

@@ -33,6 +33,7 @@ from restaurant_hub.features.identity.application.errors import (
 )
 from restaurant_hub.features.identity.application.facade import AccessPrincipal
 from restaurant_hub.features.identity.application.ports.out.action_authorizer import (
+    GRANTABLE_WITHOUT_HOLDING,
     required_permissions_for_role,
 )
 from restaurant_hub.features.identity.application.use_cases.authorize_action import (
@@ -46,7 +47,10 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UnitId,
     UserId,
 )
-from restaurant_hub.features.identity.domain.value_objects.permission import Permission
+from restaurant_hub.features.identity.domain.value_objects.permission import (
+    TENANT_WIDE_PERMISSIONS,
+    Permission,
+)
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 from tests.fakes.features.identity.fake_token_issuer import FakeTokenIssuer
 from tests.fakes.features.identity.in_memory_unit_repository import InMemoryUnitRepository
@@ -343,7 +347,6 @@ def test_unidade_de_outro_tenant_tambem_e_recusada() -> None:
                 Permission.MANAGE_STAFF,
                 Permission.MANAGE_JOB_FUNCTIONS,
                 Permission.VIEW_SCHEDULE,
-                Permission.MANAGE_SCHEDULE,
                 Permission.VIEW_OWN_SCHEDULE,
             },
         ),
@@ -365,7 +368,6 @@ def test_unidade_de_outro_tenant_tambem_e_recusada() -> None:
                 Permission.MANAGE_STAFF,
                 Permission.MANAGE_JOB_FUNCTIONS,
                 Permission.VIEW_SCHEDULE,
-                Permission.MANAGE_SCHEDULE,
                 Permission.VIEW_OWN_SCHEDULE,
                 Permission.MANAGE_SCHEDULE_SETTINGS,
             },
@@ -387,8 +389,37 @@ def test_conjunto_de_permissoes_exigidas_por_papel_alvo(
 
     A não-regressão de **decisão de acesso** é provada logo abaixo, em
     `test_matriz_de_quem_cria_quem_nao_regride`.
+
+    Desde a issue #269, `manage_schedule` fica fora do conjunto de `manager` e `owner`: é a
+    isenção nomeada `GRANTABLE_WITHOUT_HOLDING`.
     """
     assert required_permissions_for_role(papel_alvo) == esperado
+
+
+def test_a_isencao_da_regra_e_a_lista_explicita_decidida() -> None:
+    """Issue #269 — só `manage_schedule` se concede sem deter.
+
+    Lista esperada **explícita**, de propósito (precedente: `TENANT_WIDE_PERMISSIONS`, ADR
+    3.4.0008 §5): pôr um membro novo na isenção é decisão revisada, não diff de uma palavra.
+    Em especial, `manage_schedule_settings` (tenant-wide, só do `owner`) fica fora — alargá-la
+    exige decisão nova do sponsor (ADR 4.5.0001 §Decision 5).
+    """
+    assert frozenset({Permission.MANAGE_SCHEDULE}) == GRANTABLE_WITHOUT_HOLDING
+
+
+def test_a_isencao_nao_se_estende_ao_que_a_regra_protege() -> None:
+    """A isenção não toca o que fecha escalada de identity nem permissão tenant-wide.
+
+    Redundante com a lista explícita hoje; existe para que quem amplie a lista leia, no
+    teste que reprova, **por que** estes membros não podem entrar.
+    """
+    protegidas = {
+        Permission.MANAGE_PLATFORM,
+        Permission.MANAGE_TENANT,
+        Permission.MANAGE_USERS,
+        Permission.MANAGE_STAFF,
+    }
+    assert not GRANTABLE_WITHOUT_HOLDING & (protegidas | TENANT_WIDE_PERMISSIONS)
 
 
 # O requisito da rota R17 de staff (concept 3.5 §5.3): `manage_staff` e `manage_users`.
@@ -419,6 +450,11 @@ def test_r17_nao_provisiona_o_que_o_criador_nao_detem() -> None:
     que o `employee` detém `view_own_schedule` (ADR 4.5.0001), a garantia é esta:
     **todo** papel que passa no requisito de R17 detém o que o `employee` detém —
     senão R17 seria uma porta que concede o que o criador não tem.
+
+    **Regra nova (issue #269):** "o que o `employee` detém" é medido pelo mesmo requisito
+    das rotas de identity, `required_permissions_for_role(EMPLOYEE)` — com a isenção
+    `GRANTABLE_WITHOUT_HOLDING` inclusa. R17 não pode ser mais frouxa que `/users`, e
+    também não mais estrita: as duas entradas de "criar conta" decidem igual.
     """
     mapa = {papel: papel.permissions for papel in Role}
     assert (
@@ -442,17 +478,17 @@ def test_o_detector_do_pino_de_r17_reprova_um_mapa_plantado() -> None:
 # Crescer o vocabulário só pode tornar a exigência mais estrita, e mais estrita
 # sobre permissões que o próprio criador ganhou no mesmo ato é neutro.
 #
-# **Baseline nova datada — 2026-11-23, Stage 4.5 (ADR 4.5.0001 §Decision 6, D-CREATE).** A
-# primeira mudança desde a 3.4, e numa célula só: `hr` deixa de criar `manager`. O `manager`
-# passou a deter `manage_schedule`, que o `hr` não detém, e a regra fecha a escalada (o RH
-# criaria quem mexe na escala). É também a primeira vez que o vocabulário cresce sem que o
-# criador ganhe, no mesmo ato, tudo o que passou a ser exigido dele — decisão registrada, não
-# deriva. Fora dessa célula, igual à baseline da 3.4.
+# **Baseline restaurada — 2026-12-02, issue #269 (ADR 4.5.0001 §Decision 6, revisão).** A Stage
+# 4.5 (2026-11-23, D-CREATE) tirou do `hr` a criação de `manager`: o `manager` passou a deter
+# `manage_schedule`, que o `hr` não detém. O sponsor reverteu: o `hr` volta a criar e convidar
+# `manager`, sem ganhar `manage_schedule` — `manage_schedule` é a única permissão que se concede
+# sem deter (`GRANTABLE_WITHOUT_HOLDING`). Esta matriz é, de novo, a baseline da 3.4, célula a
+# célula: nenhum papel cria acima do que criava antes da 4.5.
 _BASELINE_QUEM_CRIA_QUEM: dict[Role, frozenset[Role]] = {
     Role.PLATFORM_ADMIN: frozenset(),
     Role.OWNER: frozenset({Role.EMPLOYEE, Role.MANAGER, Role.HR, Role.OWNER}),
     Role.MANAGER: frozenset({Role.EMPLOYEE, Role.MANAGER, Role.HR}),
-    Role.HR: frozenset({Role.EMPLOYEE, Role.HR}),
+    Role.HR: frozenset({Role.EMPLOYEE, Role.HR, Role.MANAGER}),
     Role.EMPLOYEE: frozenset(),
 }
 
@@ -518,6 +554,31 @@ def test_owner_cria_manager() -> None:
     assert autorizado.actor_tenant_id == _TENANT
 
 
+def test_hr_cria_manager_na_propria_unidade_sem_deter_manage_schedule() -> None:
+    """Issue #269 — o `hr` cria `manager` pelo caminho real do guard, sem a permissão de escala.
+
+    As duas metades importam: o requisito de criar `manager` passa para o `hr`, e o `hr`
+    continua sem `manage_schedule` — o guard o nega se a escrita de escala for pedida.
+    """
+    fixture = _Fixture()
+    unidade = fixture.com_unidade("unit-1")
+    hr = fixture.com_usuario(role=Role.HR, unidades_vinculadas=(unidade,))
+    ator = fixture.ator(hr)
+
+    autorizado = fixture.guard.authorize_all(
+        ator, required_permissions_for_role(Role.MANAGER), tenant_id=_TENANT, unit_ids=(unidade,)
+    )
+    assert autorizado.actor_tenant_id == _TENANT
+
+    with pytest.raises(PermissionDeniedError):
+        fixture.guard.authorize_all(
+            ator,
+            frozenset({Permission.MANAGE_SCHEDULE}),
+            tenant_id=_TENANT,
+            unit_ids=(unidade,),
+        )
+
+
 # ---------------------------------------------------------------------------
 # Escopo de unidade — exigência, não filtro
 # ---------------------------------------------------------------------------
@@ -565,7 +626,9 @@ def test_guard_nao_tem_tabela_de_papeis_propria() -> None:
     primeira, e a divergência apareceria como escalada silenciosa. Este teste
     prova que a derivação é do mapa da 2.1 — mexer lá muda o resultado aqui.
     """
-    esperado = frozenset({Permission.MANAGE_USERS}) | Role.OWNER.permissions
+    esperado = frozenset({Permission.MANAGE_USERS}) | (
+        Role.OWNER.permissions - GRANTABLE_WITHOUT_HOLDING
+    )
 
     assert required_permissions_for_role(Role.OWNER) == esperado
 

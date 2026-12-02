@@ -5,7 +5,7 @@ when-use: Reference before granting a scheduling permission to a role, before ad
 keywords: [adr, scheduling, identity, rbac, permission, role-map, tenant-wide, view_own_schedule, manage_schedule_settings]
 status: accepted
 created_at: 2026-11-23
-updated_at: 2026-11-23
+updated_at: 2026-12-02
 adr_id: 4.5.0001
 decision: 'Permission gains view_schedule, manage_schedule and view_own_schedule (unit-scoped) and manage_schedule_settings (tenant-wide); owner holds all four, manager the three unit-scoped, hr view_schedule and view_own_schedule, employee view_own_schedule, platform_admin none; manage_schedule covers edit, evaluate, acknowledge and publish; hr can no longer create or invite a manager, by the existing rule that a creator must hold every permission of the created role.'
 context_stage: 4.5-scheduling-http
@@ -13,6 +13,12 @@ bounded_context: scheduling
 ---
 
 # ADR 4.5.0001 — Scheduling permissions in the identity role map
+
+> ⚠️ **Note (2026-12-02):** §Decision 6 ("hr no longer creates or invites a manager"), its
+> Consequences/Negative bullet and the last clause of the frontmatter `decision` were **reversed** by
+> a sponsor decision (issue [#269](https://github.com/MarceloSanC/restaurant-hub/issues/269)): hr
+> creates and invites a manager again, still without `manage_schedule`. See the dated note at the
+> end; the body is not edited.
 
 > ADRs are written and consumed in **English**, even when the rest of the project docs are in Portuguese.
 
@@ -141,3 +147,43 @@ Not applicable: no scheduling route can be authorized without the enum members.
   [ADR 2.2.0002](./2_2_0002-authorization-two-axes-fail-closed.md),
   [ADR 4.1.0001](./4_1_0001-every-saved-change-is-the-live-schedule.md),
   [ADR 3.5.0003](./3_5_0003-termination-revokes-sessions-account-remains.md)
+
+## Nota — §Decision 6 revertida: o `hr` volta a criar e convidar `manager`
+
+**2026-12-02 — issue [#269](https://github.com/MarceloSanC/restaurant-hub/issues/269), decisão do
+sponsor.** O RH volta a criar e convidar gerente (`POST /users`, `POST /users/invitations`), e
+**não** ganha `manage_schedule`: mexer na escala continua só do gerente e do dono (ADR 3.4.0006 §1).
+A §Decision 6 e o item de Consequences/Negative ("hr loses the ability to create or invite
+managers") deixam de valer; o corpo acima não foi editado.
+
+**Forma.** `required_permissions_for_role` subtrai do papel alvo uma isenção nomeada,
+`GRANTABLE_WITHOUT_HOLDING = {manage_schedule}`
+(`features/identity/application/ports/out/action_authorizer.py`): criar `R` exige
+`{manage_users} | (R.permissions - GRANTABLE_WITHOUT_HOLDING)`. A matriz congelada de quem cria quem
+(`test_matriz_de_quem_cria_quem_nao_regride`) volta, célula a célula, à baseline anterior à 4.5
+(`hr -> {employee, hr, manager}`). O pino de R17 (CA15 da 4.5) segue medido por
+`required_permissions_for_role(EMPLOYEE)`, que a isenção não altera (`employee` não detém
+`manage_schedule`).
+
+```
+[decision:C] D-269-EXEMPT — Que forma dá ao hr a criação de manager sem lhe dar manage_schedule?
+Escolha: isenção nomeada GRANTABLE_WITHOUT_HOLDING = {manage_schedule}, lista explícita travada por teste · Alternativas: excluir as quatro permissões de escala (forma sugerida pela auditoria da 4.5; inclui manage_schedule_settings); excluir as três unit-scoped (família derivada menos TENANT_WIDE_PERMISSIONS); dar manage_schedule ao hr (vetado pelo sponsor) · Degrau (C): 2
+Base: ADR 4.5.0001 §Decision 5 "widening it to the manager would grant exactly that reach, so widening needs a new sponsor decision" · ADR 3.4.0006 §1 "Apenas o gerente ou dono pode mexer na escala." · ADR 3.4.0008 §5 (conjunto de permissões com lista esperada explícita, ato revisado)
+Verificado: parcial→corrigido — evidence-verifier 2026-12-02; a citação do ADR 2.2.0002 ("fail-closed by construction") fala do guard, não da regra de criação, e saiu da base
+Configuração candidata: nenhuma · Reversível: sim (constante de um membro; o teste de lista explícita reprova qualquer mudança)
+```
+
+Hoje as três formas dão a mesma matriz; a escolha discrimina no futuro, e é a fail-closed: com a
+família isenta, alargar `manage_schedule_settings` ao `manager` na Stage 4.8 (decisão que §Decision 5
+reserva ao sponsor) faria o `hr` criar quem a detém sem que ninguém o decidisse; com a lista, a matriz
+congelada reprova e a pergunta volta à mesa.
+
+**Consequência declarada.** Quem cria a conta escolhe a senha (`/users`) ou o e-mail (convite); o
+`hr` pode, portanto, montar uma conta `manager` nas unidades de que é membro. É o risco que a
+Alternativa B acima descrevia; a decisão do sponsor de 2026-12-02 o assume. Limitá-lo (por exemplo,
+só convite para papéis com `manage_schedule`, com o e-mail confirmado pelo dono) seria decisão de
+produto nova, registrada como finding na issue #269.
+
+**Também revisados:** nota datada no ADR 3.4.0006 e no ADR 2.4.0003 (a isenção é exceção declarada ao
+§2 de lá); doc de domínio `docs/domain/identity/tenancy-and-access.md`; concept 4.5 §7 D-CREATE;
+comentário de `role.py`.

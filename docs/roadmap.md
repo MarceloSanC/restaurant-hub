@@ -285,6 +285,7 @@ Stages, e seu número fica no `issue_id` do `technical.md`.
 | [#260](https://github.com/MarceloSanC/restaurant-hub/issues/260) | Classificar na regra 10 todo port de saída que não é repositório | shared | tooling | done | #243 |
 | [#262](https://github.com/MarceloSanC/restaurant-hub/issues/262) | Pôr a fachada de identity no escopo da mutação de acesso | identity | tooling + tests | open | #217 |
 | [#265](https://github.com/MarceloSanC/restaurant-hub/issues/265) | O `lock-check` do CI passa com o lock defasado porque o `uv sync` o reescreve antes | shared | .github + tests | open | #244 |
+| [#269](https://github.com/MarceloSanC/restaurant-hub/issues/269) | Devolver ao RH a criação de gerente | identity | application + docs | done | `4.5-scheduling-http` |
 
 **Legenda de status (issue):** `open`, `blocked`, `placeholder`, `done`. Vocabulário ditado pelo
 consumidor desta tabela, [`PROMPT-issue-single-session.md`](./PROMPT-issue-single-session.md):
@@ -1962,7 +1963,7 @@ skills_hint: [fastapi-thin-adapter]
 > scheduling em `adapters/out/identity/` (terceiro par do `bc-independence`), o wiring dos sete
 > use cases e a remoção dos três campos provisórios da 4.4.
 > **Divergências do bloco:** entrega em identity (as quatro permissões de escala no enum e no
-> mapa de papéis — `hr` deixa de criar `manager`; ADR 4.5.0001); o port `AccessGuard` de
+> mapa de papéis — `hr` deixa de criar `manager`, revertido pela issue #269; ADR 4.5.0001); o port `AccessGuard` de
 > scheduling ganhou `authenticate` e o tenant opcional, e o `DemandResult`, o campo
 > `function_enabled_in_unit` (application); a app factory não mudou.
 > **Fora da Stage, com dono:** "minha escala" composta entre unidades e as unidades do próprio

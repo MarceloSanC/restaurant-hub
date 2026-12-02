@@ -212,3 +212,62 @@ async def test_ca2_matriz_papel_por_rota(
     else:
         assert resposta.status_code == HTTPStatus.FORBIDDEN, resposta.text
         assert resposta.json() == _CORPO_403
+
+
+_ESCRITAS = sorted(_TODAS - _LER - _PROPRIA)
+
+
+async def test_rh_cria_e_convida_gerente_e_segue_sem_escrever_na_escala(
+    client: AsyncClient, escala: Escala
+) -> None:
+    """Issue #269 — o RH volta a criar e convidar `manager`, e continua fora da escrita de escala.
+
+    As duas metades no mesmo cenário, contra Postgres real: `POST /users` e
+    `POST /users/invitations` com papel `manager` respondem 201 ao RH; as rotas de escrita
+    (criar, avaliar, publicar) seguem 403 com o corpo constante — o RH **não** ganhou
+    `manage_schedule` (ADR 3.4.0006 §1). E o RH continua sem criar `owner`: a isenção é só
+    da permissão de escala.
+    """
+    rh = auth(escala.hr)
+    criado = await client.post(
+        f"{API}/users",
+        json={
+            "email": "gerente-do-rh@cantina.com",
+            "password": SENHA_PADRAO,
+            "role": "manager",
+            "unit_ids": [escala.unidade],
+        },
+        headers=rh,
+    )
+    assert criado.status_code == HTTPStatus.CREATED, criado.text
+    assert criado.json()["role"] == "manager"
+
+    convidado = await client.post(
+        f"{API}/users/invitations",
+        json={
+            "email": "gerente-convidado@cantina.com",
+            "role": "manager",
+            "unit_ids": [escala.unidade],
+        },
+        headers=rh,
+    )
+    assert convidado.status_code == HTTPStatus.CREATED, convidado.text
+
+    dono = await client.post(
+        f"{API}/users",
+        json={
+            "email": "dono-pelo-rh@cantina.com",
+            "password": SENHA_PADRAO,
+            "role": "owner",
+            "unit_ids": [escala.unidade],
+        },
+        headers=rh,
+    )
+    assert dono.status_code == HTTPStatus.FORBIDDEN, dono.text
+
+    sid = await criar_escala(client, auth(escala.base.manager), escala.unidade)
+    for rota in _ESCRITAS:
+        chamar, _ = ROTAS[rota]
+        resposta = await chamar(client, escala, sid, rh)
+        assert resposta.status_code == HTTPStatus.FORBIDDEN, (rota, resposta.text)
+        assert resposta.json() == _CORPO_403
