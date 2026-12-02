@@ -23,9 +23,9 @@ explica o escopo; não há contrato para construir tela.
 | Step | Resultado de negócio | Backend | Frontend | Falta para `done` |
 |---|---|---|---|---|
 | 1 | Fundação do repositório | done | done (Stage 1.1) | — |
-| 2 | Restaurante e acesso | in_progress (2.7 draft) | **live**: login, redefinição e definição de senha, provisionar restaurante + dono, convidar dono, criar unidade, criar/convidar usuário · **prévia**: listagens e edição de acesso | lacunas #1–#5 de `backend-requests.md` |
-| 3 | Equipe da unidade | in_progress (3.10 draft, #41) | **live**: funções (CRUD), funcionários (cadastro, jornada, preferência, indisponibilidades, desligar/recontratar, copiar, apagar, criar login) · **prévia**: vínculo de login (3.10), função por unidade (3.11) | Stages 3.10 e 3.11 do backend |
-| 4 | Escala manual publicável | in_progress (4.4–4.8 draft) | **prévia**: criar semana, editor com avaliação ao vivo e aceite de avisos, publicar, leitura, impressão, calendário, minha escala, configuração de validações | Stages 4.4–4.8 do backend; alinhar o contrato quando a 4.5 fechar |
+| 2 | Restaurante e acesso | in_progress | **live**: login, redefinição e definição de senha, provisionar restaurante + dono, convidar dono, criar unidade (com fuso), criar/convidar usuário (papéis concedíveis do mapa real) · **prévia**: listagens e edição de acesso, edição de unidade | lacunas #1–#5 e #12 de `backend-requests.md` |
+| 3 | Equipe da unidade | backend: 3.10 e 3.11 entregues | **live** (Stage 3.1): funções por unidade (criar, habilitar, renomear/apagar com alcance), funcionários (cadastro, jornada, preferência, indisponibilidades, desligar/recontratar, copiar, apagar, criar login), vínculo de login (vincular, trocar, desvincular) | lacunas #1 e #10–#11 |
+| 4 | Escala manual publicável | in_progress (4.5 entregue; 4.6–4.8 a fazer) | **live** (Stage 3.1): criar semana, editor com avaliação ao vivo e aceite de avisos, publicar, leitura, impressão, calendário, minha escala (por unidade) · **prévia**: configuração de validações (4.8), e-mail de publicação (4.6), imagem (4.7) | Stages 4.6–4.8 do backend; #194 e #258 do backend antes do piloto |
 | 5 | Auto-preenchimento | not_started | **prévia**: proposta + aplicar no lote do editor | Stages 5.1–5.2 |
 | 6 | Implantação piloto | not_started | build estático pronto; falta hospedagem, CSP e `APP_BASE_URL` | Stage do front de deploy (a abrir junto com a 6.2) |
 | 7 | Ponto (Control iD) | not_started | **prévia**: sincronizar, previsto × realizado, tolerâncias | Stages 7.1–7.4 |
@@ -41,10 +41,10 @@ explica o escopo; não há contrato para construir tela.
 | Stage | Título | Status | Depende de |
 |---|---|---|---|
 | `1.1-spa-v1` | SPA v1: fundação + todas as telas (reais e em prévia) — [concept](stages/1.1-spa-v1/concept.md), [technical](stages/1.1-spa-v1/technical.md) | done | backend `df6147c` |
+| `3.1-backend-live-contract` | SPA ligada ao backend real: 3.10, 3.11, fuso e as 7 rotas da 4.5 promovidas; validada em modo live — [concept](stages/3.1-backend-live-contract/concept.md), [technical](stages/3.1-backend-live-contract/technical.md) | review | backend `211d02be` |
 
-> **Deriva do contrato (auditoria de 2026-12-02):** o `develop` do backend (`0fec6519`) já entregou a 3.10,
-> a 3.11 e o fuso da unidade — 5 operações a mais que o snapshot e mudança de autorização em
-> `POST /job-functions`. As colunas Backend dos Steps 2–3 acima refletem `df6147c`. Promoção: issue #2.
+> **Deriva do contrato:** resolvida pela Stage 3.1 (issue #2) — snapshot regravado do backend `211d02be`
+> (39 operações).
 
 **Legenda de status (Stage):** `draft`, `in_progress`, `review`, `done`, `archived`.
 
@@ -55,8 +55,6 @@ Cada uma é disparada por um evento do backend ou do piloto — não têm data.
 | Gatilho | Stage do frontend | O que muda |
 |---|---|---|
 | Backend entrega `GET /me` / listagens | `2.x-workspace-from-api` | remover o diretório local de unidades; listas de usuários e restaurantes passam a `live` |
-| Backend fecha a 3.10 / 3.11 | `3.x-login-link-and-unit-functions` | `gen:api`, promover tipos, tirar o selo de prévia |
-| Backend fecha a 4.5 | `4.x-scheduling-live` | alinhar o contrato (nome do discriminador, status de erro), promover tipos; é a maior promoção |
 | Backend fecha a 4.6 / 4.7 / 4.8 | `4.y-…` | configuração e notificação `live`; imagem gerada no servidor |
 | Stage 6.2 do backend | `6.x-frontend-deploy` | hospedagem do build, CSP, `VITE_API_BASE_URL`/`APP_BASE_URL`, CORS restrito |
 | Feedback do piloto | Stages de UX | o critério de sucesso do produto é o feedback dos usuários (overview §4) |
@@ -68,5 +66,6 @@ Cada uma é disparada por um evento do backend ou do piloto — não têm data.
 |---|---|---|
 | Refresh token em storage legível por script | ADR 0.0.0006 | pedido #6 ao backend |
 | Diretório de unidades e módulos por navegador | ADR 0.0.0007 | pedidos #1–#2 |
-| O mock de escala é uma aproximação da application do backend | `technical.md` §Simplificações | Stage 4.5 do backend |
+| O mock de escala é uma aproximação da application do backend (códigos de erro derivados do texto) | `stages/3.1-backend-live-contract/technical.md` §5 | — (o contrato já é o real; o mock segue como oráculo de teste) |
+| Diretório local de unidades é por restaurante, não por usuário: escopados veem unidades em que não atuam (403 ao usar) | Stage 3.1 technical §3 | pedido #1 (`GET /me`) |
 | Sem suíte e2e em navegador; houve um passeio manual por script no Chrome (34 telas × papéis × larguras), não versionado | `technical.md` §3 e §6 | Stage `1.x-e2e-browser` |
