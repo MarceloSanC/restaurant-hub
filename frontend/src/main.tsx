@@ -10,7 +10,8 @@ import { setTransport } from './shared/api/transport'
 async function bootstrap() {
   applyBranding()
   if (env.apiMode === 'mock') {
-    // import() dinâmico: com VITE_USE_MOCK=false o servidor mock nem entra no bundle.
+    // import() dinâmico: com VITE_USE_MOCK=false o servidor mock não é CARREGADO, mas o
+    // chunk ainda é emitido no build (a condição só se resolve em tempo de execução) — issue #4.
     const mocks = await import('./mocks')
     setTransport(mocks.createMockTransport({ scenario: mocks.resolveScenario(env.mockScenario) }))
     registerDemoAccounts(mocks.DEMO_ACCOUNTS, mocks.DEMO_PASSWORD)
