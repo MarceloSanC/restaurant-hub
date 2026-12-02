@@ -278,6 +278,55 @@ async def test_s5_s6_s7_leem_o_que_foi_publicado(client: AsyncClient) -> None:
     assert (turno["employee_id"], turno["start"]) == ("ana", "2026-11-02T10:00:00")
 
 
+async def test_s7_ignora_parametro_que_nomeie_outro_registro_ou_login(client: AsyncClient) -> None:
+    """Invariante 5 do concept: o "eu" de "minha escala" é o sujeito do token.
+
+    Ana e Bia na mesma faixa; Ana pede S7 nomeando Bia por registro e por login na query — a
+    rota não tem esses parâmetros, e a resposta traz só o turno da Ana.
+    """
+    sid = await _criar(client)
+    com_bia = [
+        *_LOTE_DA_ANA,
+        {
+            "op": "assign_employee",
+            "assignment_id": _ALOCACAO_2,
+            "demand_id": _DEMANDA,
+            "employee_id": "bia",
+        },
+    ]
+    recusa = await client.post(
+        f"{API}/units/{_U}/schedules/{sid}/publications",
+        json={"expected_version": 1, "operations": com_bia},
+        headers=_GERENTE,
+    )
+    aceites = [
+        {"key": v["key"], "observed": v["observed"], "limit": v["limit"]}
+        for v in recusa.json()["violations"]
+    ]
+    publicada = await client.post(
+        f"{API}/units/{_U}/schedules/{sid}/publications",
+        json={"expected_version": 1, "operations": com_bia, "acknowledgements": aceites},
+        headers=_GERENTE,
+    )
+    assert publicada.status_code == HTTPStatus.OK, publicada.text
+    (faixa,) = publicada.json()["bands"]
+    assert sorted(a["employee_id"] for a in faixa["demands"][0]["assignments"]) == ["ana", "bia"]
+
+    minha = await client.get(
+        f"{API}/units/{_U}/my-schedule",
+        params={
+            "first_day": "2026-11-02",
+            "last_day": "2026-11-08",
+            "employee_id": "bia",
+            "user_id": "user-bia",
+        },
+        headers=_ANA,
+    )
+
+    assert minha.status_code == HTTPStatus.OK
+    assert [t["employee_id"] for t in minha.json()["shifts"]] == ["ana"]
+
+
 # --- CA14: a autorização da rota, com espião --------------------------------------------------
 
 
