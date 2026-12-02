@@ -142,8 +142,9 @@ Base: backend concept 4.5 D-OWN ("a rota por unidade é a primitiva que a compos
 
 ```
 [decision:P] orphan-demand — demanda cuja função deixou de valer na unidade
-Escolha: selo "função fora da unidade" na demanda (editor e leitura); alocar nela continua permitido
-  pelo servidor só para reduzir/retirar · Alternativas: esconder a demanda
+Escolha: selo "função fora da unidade" na demanda (editor e leitura); o editor só deixa reduzir ou
+  retirar a demanda — aumentar vagas é 409 `job_function_not_enabled_in_unit` no servidor (ADR 4.3.0005
+  §1), e a alocação segue a regra de sempre (§4) · Alternativas: esconder a demanda
 Motivo: backend D-ORPHAN — "fica, não bloqueia edição alheia e aparece como demanda descoberta"
 ```
 
