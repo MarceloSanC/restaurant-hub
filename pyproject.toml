@@ -69,7 +69,7 @@ dev = [
 # mutação gera um processo pytest por mutante — centenas deles —, e esse volume
 # é problema conhecido nesta máquina. Fora do `dev`, ninguém a instala sem
 # querer, `make check` não a alcança, e o pre-commit tampouco: quem a usa é o
-# job noturno do `audit-gate.yml`, que roda no runner.
+# job noturno do `mutation.yml`, que roda no runner.
 #
 # mutmut 3.x **não roda em Windows nativo** (ele mesmo recusa e aponta para o
 # WSL). No host, a corrida é feita em contêiner Linux; no CI, é nativa.
@@ -149,7 +149,7 @@ branch = true
 # de pytest --cov (test-cov, CI). Alinha com CLAUDE.md, README e GIT-WORKFLOW.
 fail_under = 90
 show_missing = true
-skip_covered = false
+skip_covered = true
 # O bloco `if __name__ == "__main__":` dos scripts (e do `main.py`) só chama o
 # `main()`, que os testes exercitam in-process; o bloco em si só roda por
 # subprocess, que o coverage não mede (issue #91).

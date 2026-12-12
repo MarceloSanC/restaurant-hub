@@ -1,27 +1,13 @@
-name: audit-gate
+name: mutation
 
-# Sinal mecânico da auditoria de Stage/issue: o corpo do PR carrega o label
-# canônico "> **Auditoria:** `<status>`" (CONVENTIONS §3.6), posto pelo
-# PULL_REQUEST_TEMPLATE com default `review`. Este check FALHA enquanto o
-# status não for `complete` — mas ATENÇÃO: falhar não é bloquear. Sem branch
-# protection (ver abaixo) ele NÃO é Required, e o PR com este check vermelho
-# fica `UNSTABLE`, não `BLOCKED`: `gh pr merge` passa assim mesmo. O check
-# torna a ausência de auditoria VISÍVEL; quem não mergeia sem ela é o humano
-# (ou o agente). Não confie neste workflow como freio.
-#
-# Dispara em `edited` além dos eventos default de PR: quando a auditoria edita
-# o corpo do PR (troca a nota), o check re-roda e fica verde. Fica num workflow
-# próprio (não em ci.yml) justamente para NÃO re-rodar a suíte de testes a cada
-# edição de descrição.
-#
-# Como GitHub Free não dá branch protection em repo privado, configure este
-# job como Required Status Check quando o plano suportar — ou aceite como gate
-# observacional (mesma nota do guard-main-source em ci.yml).
+# Corrida de mutação (M2 da issue #45) — mede se a suíte notaria uma mudança no
+# código que decide acesso e no adapter Postgres da escala. Até a issue #279 o
+# job morava no `audit-gate.yml`, ao lado do `audit-status` (o label da sessão
+# de auditoria). A #279 tirou a esteira de Stage do CI (ADR 0.0.0027) e, com
+# ela, o `audit-status`; a mutação ficou, porque protege a qualidade dos testes,
+# não a esteira, e veio para este workflow próprio.
 on:
-  pull_request:
-    types: [opened, edited, reopened, synchronize]
-  # Noturno, só para o job de mutação (M2 da issue #45). O `audit-status` acima
-  # não roda aqui: ele lê o corpo de um PR, e num evento agendado não há PR.
+  # Noturno: a corrida leva minutos por mutante sobrevivente (ver o job).
   schedule:
     - cron: "0 4 * * *"
   # Permite disparar a corrida de mutação sob demanda, sem esperar a noite —
@@ -32,30 +18,6 @@ permissions:
   contents: read
 
 jobs:
-  audit-status:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Bloquear enquanto a auditoria não estiver 'complete'
-        env:
-          # Passar o corpo por env evita injeção de shell via descrição do PR.
-          PR_BODY: ${{ github.event.pull_request.body }}
-        run: |
-          # Label canônico (CONVENTIONS §3.6): "> **Auditoria:** `<status>`".
-          # Lê SÓ essa linha — draft/review/complete na prosa não falseiam o gate.
-          status=$(printf '%s' "$PR_BODY" \
-            | sed -nE 's/^> \*\*Auditoria:\*\* `(draft|review|complete)`.*/\1/p' \
-            | head -1)
-          if [ "$status" != "complete" ]; then
-            echo "::error::Auditoria em status '${status:-ausente/inválido}' — NÃO mergeie até 'complete'." >&2
-            echo "Este check é OBSERVACIONAL: ele nao impede o merge (sem branch" >&2
-            echo "protection, nao e Required). Voce e o freio, nao ele." >&2
-            echo "A sessão de auditoria (stage-audit/issue-audit) grava" >&2
-            echo "'> **Auditoria:** \`complete\`' no corpo do PR ao validar." >&2
-            exit 1
-          fi
-          echo "OK: auditoria complete."
-
   # ---------------------------------------------------------------------------
   # M2 (issue #45) — teste de mutação nos módulos que decidem acesso (os quatro da
   # issue #45 e os que entraram depois) e no adapter Postgres da escala (issue
@@ -97,7 +59,6 @@ jobs:
   # passo do baseline continua só publicando o `mutmut results` no resumo.
   # ---------------------------------------------------------------------------
   mutation:
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
 
     # O mesmo Postgres do `ci.yml`, e pela mesma razão: os testes de integração

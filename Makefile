@@ -26,7 +26,7 @@ help:
 	@echo   make install          Reinstala dependencias apos mudar pyproject.toml
 	@echo   make run              Sobe o servidor de desenvolvimento com hot-reload na APP_PORT
 	@echo   make migrate          Aplica migrations pendentes - alembic upgrade head
-	@echo   make check            Gate completo - lint + formatacao + types + layout + lock + docs + testes com cobertura
+	@echo   make check            Gate completo - lint + formatacao + types + layout + imports + lock + testes com cobertura
 	@echo   make test-gate        Suite com gate de cobertura 90 - usado pelo check
 	@echo   make lint             Roda ruff check - apenas reporta
 	@echo   make fmt              Formata o codigo com ruff format + ruff check --fix
@@ -35,7 +35,7 @@ help:
 	@echo   make layout-check     Valida regras de dependencia - scripts/check_layout.py
 	@echo   make import-check     Valida contratos de import - import-linter
 	@echo   make lock-check       Confere que uv.lock esta sincronizado com pyproject.toml
-	@echo   make docs-check       Valida docs de stage, issues, ADRs e harness
+	@echo   make docs-check       Valida docs de stage, issues, ADRs e harness - sob demanda, fora do check
 	@echo   make test             Roda todos os testes
 	@echo   make test-fast        Roda testes pulando os marcados como slow
 	@echo   make test-cov         Testes com relatorio de cobertura HTML + gate 90
@@ -95,13 +95,17 @@ migrate:
 
 # ---------------------------------------------------------------------------
 # check — gate completo, bloqueante no CI (lint + formatação + types + layout
-# + lock + docs + testes com gate de cobertura >= 90, via fail_under do
+# + imports + lock + testes com gate de cobertura >= 90, via fail_under do
 # pyproject.toml)
 #
 # `fmt-check` vem logo depois do `lint` (issue #99): os dois são baratos e
 # reprovam antes do mypy e da suíte.
+#
+# Sem o `docs-check` desde a issue #279 (ADR 0.0.0027): ele fiscaliza a esteira
+# de Stage (concept/technical, issue de Stage, plano de gates, citações de
+# roadmap), que saiu. Os validadores ficam e rodam sob demanda.
 # ---------------------------------------------------------------------------
-check: lint fmt-check typecheck layout-check import-check lock-check docs-check test-gate
+check: lint fmt-check typecheck layout-check import-check lock-check test-gate
 
 # ---------------------------------------------------------------------------
 # lint — verifica estilo e regras sem modificar arquivos
@@ -177,7 +181,8 @@ lock-check:
 	uv lock --check
 
 # ---------------------------------------------------------------------------
-# docs-check — valida (1) que technical.md `done` só mudou dentro da §7
+# docs-check — SOB DEMANDA, fora do `check` e do CI desde a issue #279 (ADR
+# 0.0.0027). Valida (1) que technical.md `done` só mudou dentro da §7
 # post-execution desde o gate da Fase 3B (CONVENTIONS §3.4), (2) que toda
 # Stage tem issue correspondente no backlog do GitHub (best-effort — pula
 # se `gh` não está autenticado), (3) o bounded_context dos ADRs, (4) que a
@@ -205,7 +210,9 @@ lock-check:
 #
 # Todo `scripts/check_*.py` é validador de docs e tem linha aqui, salvo as
 # exceções declaradas em `tests/unit/test_ci_workflow.py` (`_IN_OTHER_TARGET`,
-# `_OUTSIDE_MAKE`): validador novo sem linha reprova a suíte (issue #97).
+# `_OUTSIDE_MAKE`): validador novo sem linha reprova a suíte (issue #97). Os
+# validadores leem a esteira de Stage arquivada em `docs/_arquivo/processo/`;
+# um vermelho aqui é sinal para conferir, não bloqueio.
 # ---------------------------------------------------------------------------
 docs-check:
 	uv run python scripts/check_technical_postexec.py

@@ -94,12 +94,11 @@ def test_o_repositorio_real_passa() -> None:
     assert gate.problemas(_REPO_ROOT) == []
 
 
-def test_o_docs_check_chama_o_script_e_o_check_depende_dele() -> None:
+def test_o_docs_check_chama_o_script() -> None:
+    # O `docs-check` roda sob demanda, fora do `make check`, desde a issue #279.
     makefile = (_REPO_ROOT / "Makefile").read_text(encoding="utf-8")
     alvo = makefile.split("\ndocs-check:\n", 1)[1].split("\n\n", 1)[0]
     assert "\tuv run python scripts/check_doc_frontmatter.py" in alvo.splitlines()
-    linha_check = next(ln for ln in makefile.splitlines() if ln.startswith("check:"))
-    assert "docs-check" in linha_check.split()
 
 
 # --- ADRs: YAML -----------------------------------------------------------------

@@ -99,7 +99,7 @@ _TESTES_QUE_FALAM_COM_O_BANCO = (
     "tests/integration/features/scheduling",
 )
 
-_AUDIT_GATE = _REPO_ROOT / ".github" / "workflows" / "audit-gate.yml"
+_MUTATION_WORKFLOW = _REPO_ROOT / ".github" / "workflows" / "mutation.yml"
 _JOB_DE_MUTACAO = "mutation"
 
 
@@ -204,7 +204,7 @@ def test_a_guarda_de_selecao_acusa_o_que_tira_os_testes_do_banco(
 
 def test_o_job_de_mutacao_da_aos_testes_um_postgres() -> None:
     """Sem o service, todo mutante do adapter morreria por erro de conexão — "N/N" medindo nada."""
-    workflow: dict[str, Any] = yaml.safe_load(_AUDIT_GATE.read_text(encoding="utf-8"))
+    workflow: dict[str, Any] = yaml.safe_load(_MUTATION_WORKFLOW.read_text(encoding="utf-8"))
     job: dict[str, Any] = workflow["jobs"][_JOB_DE_MUTACAO]
 
     assert job["services"]["postgres"]["image"].startswith("postgres:")

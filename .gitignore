@@ -48,7 +48,7 @@ coverage.xml
 # ---------------------------------------------------------------------------
 # `mutants/` é a cópia mutada da árvore que o mutmut monta a cada corrida, e
 # `.mutmut-cache` guarda o veredito de cada mutante. Os dois são artefato de
-# execução: o job noturno do audit-gate.yml os sobe como artifact, que é onde
+# execução: o job noturno do mutation.yml os sobe como artifact, que é onde
 # o baseline de uma noite fica comparável com o da seguinte.
 mutants/
 .mutmut-cache

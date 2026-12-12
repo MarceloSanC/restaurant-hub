@@ -1,18 +1,14 @@
 """Invariantes do workflow de CI que nenhum outro gate protege.
 
 Por que este teste existe (Stage 1.2, ADR 1.2.0001): o gate `make check` valida
-o *código*, mas nada no repositório valida o *workflow que roda o gate*. A
-Stage 1.2 descobriu que o clone raso default do `actions/checkout`
-(`fetch-depth: 1`) fazia a checagem 2 do `scripts/check_technical_postexec.py`
-(freeze da §7 — CONVENTIONS §3.4) se pular em silêncio no runner: verde por não
-ter olhado. A correção é uma única linha (`fetch-depth: 0`) — e, sem este teste,
-apagá-la deixaria `make check` inteiro verde, ressuscitando o bug sem nenhum
-sinal. Um gate protegido só por prosa é exatamente o defeito que a Stage 1.2
-cataloga.
+o *código*, mas nada no repositório valida o *workflow que roda o gate*. Um gate
+protegido só por prosa é exatamente o defeito que a Stage 1.2 cataloga. O caso
+original (`fetch-depth: 0`, de que o `check_technical_postexec.py` precisava no
+runner) saiu com a issue #279: o `docs-check` deixou o `make check` (ADR 0.0.0027).
 
 Escopo deliberadamente estreito, nestas classes:
 
-1. **Invariantes cuja quebra é silenciosa** — o caso original, `fetch-depth: 0`.
+1. **O step roda `make check` literalmente** (invariante I3).
 2. **Requisitos de ambiente dos quais o veredito do gate depende** (Stage 2.3):
    o `make check` passou a exigir Postgres real, e o job precisa servi-lo. A
    quebra aqui não é silenciosa — o CI fica vermelho —, mas o teste antecipa o
@@ -29,7 +25,8 @@ Escopo deliberadamente estreito, nestas classes:
    versionado fora das exceções declaradas, e a configuração não o tira de volta.
 5. **O que o `make docs-check` roda** (issue #97): todo `scripts/check_*.py` é
    validador de docs ligado no `docs-check`, salvo as exceções declaradas, cada
-   uma conferida onde diz rodar. Um validador novo que ninguém liga reprova aqui.
+   uma conferida onde diz rodar. O `docs-check` roda sob demanda, fora do
+   `make check` desde a issue #279; a coerência do target continua cobrada.
 
 Não testar aqui estilo, nomes de step ou coisas que qualquer leitura do diff
 pega.
@@ -84,30 +81,6 @@ def _checkout_steps(job: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 @pytest.mark.unit
-def test_gate_job_checks_out_full_history(gate_job: dict[str, Any]) -> None:
-    """O checkout do job de gate traz o histórico completo.
-
-    Sem `fetch-depth: 0` o runner não enxerga o commit-baseline
-    `stage N.M: technical approved` nem a ref `origin/develop`, e a checagem 2 do
-    `check_technical_postexec.py` devolve verde sem ter validado nada — na única
-    janela em que ela protege (Stage `done` e ainda não mergeada = todo PR de
-    Stage). Provado por par A/B de runs reais na Stage 1.2; ver
-    `docs/stages/1.2-ci/technical.md` §7.
-    """
-    checkouts = _checkout_steps(gate_job)
-    assert checkouts, "job de gate não faz checkout — o `make check` rodaria sobre o quê?"
-
-    for step in checkouts:
-        with_block = step.get("with") or {}
-        assert with_block.get("fetch-depth") == 0, (
-            "o checkout do job de gate precisa de `fetch-depth: 0`. Com o clone raso "
-            "default (fetch-depth: 1), a checagem 2 do check_technical_postexec.py "
-            "(freeze da §7) se pula EM SILÊNCIO no runner e o CI fica verde sem ter "
-            "olhado. Ver ADR 1.2.0001."
-        )
-
-
-@pytest.mark.unit
 def test_gate_step_runs_make_check_literally(gate_job: dict[str, Any]) -> None:
     """O step do gate roda `make check` sem argumentos extras (invariante I3).
 
@@ -128,7 +101,7 @@ def test_gate_step_runs_make_check_literally(gate_job: dict[str, Any]) -> None:
 #
 # Os testes de integração não têm caminho de skip: sem banco eles falham alto.
 # Isso torna o service do Postgres um REQUISITO do veredito do gate, e não uma
-# conveniência — daí ele ser asserido aqui, junto do `fetch-depth: 0`.
+# conveniência — daí ele ser asserido aqui.
 # ---------------------------------------------------------------------------
 
 
@@ -581,13 +554,13 @@ _IN_OTHER_TARGET = {
 # - `check_commit_msg.py` lê a mensagem do commit: é o hook `commit-msg`, e o
 #   `make check` não tem mensagem a validar.
 # - `check_mutation_run.py` lê o resumo de uma corrida do mutmut, que só existe
-#   no job noturno do `audit-gate.yml`.
+#   no job noturno do `mutation.yml`.
 # - `check_mutation_db_isolation.py` lê o log do service Postgres durante essa
 #   corrida, que também só existe no job noturno (issue #132).
 _OUTSIDE_MAKE = {
     "check_commit_msg.py": ".pre-commit-config.yaml",
-    "check_mutation_run.py": ".github/workflows/audit-gate.yml",
-    "check_mutation_db_isolation.py": ".github/workflows/audit-gate.yml",
+    "check_mutation_run.py": ".github/workflows/mutation.yml",
+    "check_mutation_db_isolation.py": ".github/workflows/mutation.yml",
 }
 
 # `uv run python scripts/<validador>.py`, sem argumento: argumento ou operador de
@@ -619,11 +592,15 @@ def _scripts_run_by(target: str) -> list[str]:
 
 
 @pytest.mark.unit
-def test_check_depends_on_docs_check() -> None:
-    """O `check` roda o `docs-check`: fora da cadeia, nenhum validador de docs roda no CI."""
-    assert "docs-check" in _check_prerequisites(), (
-        "o `make check` não roda o `docs-check`: o CI roda `make check` literalmente, e "
-        "os validadores de docs deixam de ser conferidos no runner (issue #97)"
+def test_check_does_not_run_docs_check() -> None:
+    """O `check` não roda o `docs-check` (issue #279, ADR 0.0.0027).
+
+    Os validadores de docs fiscalizam a esteira de Stage arquivada; no gate, eles
+    reprovariam PR de código por doc de processo que ninguém mais escreve.
+    """
+    assert "docs-check" not in _check_prerequisites(), (
+        "o `make check` voltou a rodar o `docs-check`: a fiscalização da esteira de "
+        "Stage saiu do gate (ADR 0.0.0027); reverter é decisão nova, com ADR"
     )
 
 
@@ -674,7 +651,7 @@ def test_non_docs_validator_runs_where_declared_outside_make(script: str) -> Non
     """A exceção fora do Makefile é chamada no arquivo que declara.
 
     Conta só a linha que invoca o script (`python scripts/<x>.py`) fora de
-    comentário YAML: o `audit-gate.yml` cita `scripts/check_mutation_run.py` num
+    comentário YAML: o `mutation.yml` cita `scripts/check_mutation_run.py` num
     comentário, e a simples menção deixava o teste verde com a chamada apagada.
     """
     assert script in _check_scripts(), f"exceção obsoleta: scripts/{script} não existe"

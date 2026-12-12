@@ -3,7 +3,7 @@
 O `mutmut run` sai com 1 quando a coleta de estatísticas quebra, mas há
 corridas que saem com 0 e não mediram nada: o `only_mutate` que não casa com
 arquivo nenhum (zero mutantes) e a corrida que para no meio (mutantes ainda
-`not checked`). O job noturno do `audit-gate.yml` lê o resumo que o
+`not checked`). O job noturno do `mutation.yml` lê o resumo que o
 `mutmut export-cicd-stats` grava e cobra as duas coisas.
 
 **Sobrevivente só passa se for equivalente conhecido** (issue #217). Até a

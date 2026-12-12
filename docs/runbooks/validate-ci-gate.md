@@ -22,7 +22,7 @@ estimated_duration: ~20min
 
 ## Purpose
 
-Prove, **class by class**, that each error class enforced by the local `make check` gate produces a non-zero exit code, so the CI step `Run gate completo (lint + fmt-check + typecheck + layout-check + import-check + lock-check + docs-check + test-gate)` in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) (which runs literally `make check`) rejects the broken state before merge.
+Prove, **class by class**, that each error class enforced by the local `make check` gate produces a non-zero exit code, so the CI step `Run gate completo (lint + fmt-check + typecheck + layout-check + import-check + lock-check + test-gate)` in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) (which runs literally `make check`) rejects the broken state before merge.
 
 The argument is transitive: if every class fails `make check` locally, every class fails `make check` on the runner. This runbook documents the local demonstration that closes that transitivity argument.
 
@@ -31,8 +31,10 @@ The argument is transitive: if every class fails `make check` locally, every cla
 In this project, `make check` expands to the following target chain (see [`Makefile`](../../Makefile)):
 
 ```
-check: lint fmt-check typecheck layout-check import-check lock-check docs-check test-gate
+check: lint fmt-check typecheck layout-check import-check lock-check test-gate
 ```
+
+> **Since issue #279 ([ADR 0.0.0027](../adr/0_0_0027-adopt-the-economic-harness-arm.md)) `docs-check` is no longer part of `make check` nor of CI**, and `ci.yml` checks out with the default shallow clone. The `docs-check` classes below (Class 5, 5b, 5c) still describe what `make docs-check` does when run on demand; they no longer close any CI transitivity argument.
 
 where `fmt-check` runs `ruff format --check` (formatting is checked, never applied — issue #99), `import-check` runs `lint-imports` (import-linter contracts in
 [`.importlinter`](../../.importlinter)), `lock-check` runs `uv lock --check`
@@ -481,7 +483,7 @@ git status              # must be clean
 make check              # must exit 0
 ```
 
-If `make check` is green and each class individually produced a non-zero exit code, the transitivity argument is closed **for every class whose inputs are identical on the runner**: the CI step `Run gate completo (lint + fmt-check + typecheck + layout-check + import-check + lock-check + docs-check + test-gate)` runs exactly `make check`, so every such class fails on the runner as well.
+If `make check` is green and each class individually produced a non-zero exit code, the transitivity argument is closed **for every class whose inputs are identical on the runner**: the CI step `Run gate completo (lint + fmt-check + typecheck + layout-check + import-check + lock-check + test-gate)` runs exactly `make check`, so every such class fails on the runner as well.
 
 **Class 5b is the exception that proves the rule** — its input is git history, which the runner does *not* reproduce by default. Its local demonstration does **not** transfer on its own; it transfers only because `ci.yml` pins `fetch-depth: 0`. If that line is ever removed, Class 5b goes green on the runner without anyone noticing, and this §Verification silently overstates what it proved.
 

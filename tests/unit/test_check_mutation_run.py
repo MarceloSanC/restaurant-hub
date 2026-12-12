@@ -159,12 +159,12 @@ def test_sem_argumento_le_o_caminho_do_mutmut(
 # sem alarme — o defeito da #87.
 # ---------------------------------------------------------------------------
 
-_AUDIT_GATE = _REPO_ROOT / ".github" / "workflows" / "audit-gate.yml"
+_MUTATION_WORKFLOW = _REPO_ROOT / ".github" / "workflows" / "mutation.yml"
 
 
 @pytest.fixture(scope="module")
 def job_de_mutacao() -> dict[str, Any]:
-    workflow: dict[str, Any] = yaml.safe_load(_AUDIT_GATE.read_text(encoding="utf-8"))
+    workflow: dict[str, Any] = yaml.safe_load(_MUTATION_WORKFLOW.read_text(encoding="utf-8"))
     job: dict[str, Any] = workflow["jobs"]["mutation"]
     return job
 
