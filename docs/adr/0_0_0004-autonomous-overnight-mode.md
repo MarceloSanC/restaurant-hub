@@ -3,10 +3,11 @@ title: ADR 0.0.0004 — Autonomous overnight stage execution mode
 description: Architecture Decision Record
 when-use: Reference before authorizing an autonomous overnight run, when auditing a stage executed in autonomous mode, or before changing the autonomous-run rules
 keywords: [adr, process, autonomous, overnight, git, auto-merge, stage-audit, audit-gate]
-status: accepted
+status: superseded
 created_at: 2026-07-12
-updated_at: 2026-11-16
+updated_at: 2026-12-12
 adr_id: "0.0.0004"
+superseded_by: "0.0.0027"
 decision: Define an autonomous overnight stage-execution mode where the agent self-merges stage PRs, with a clean-context audit (stage-audit + audit-gate label) substituting the human approval gate; each run must be explicitly authorized by flipping this ADR to accepted with the stage range recorded.
 context_stage: 0.0-global
 bounded_context: transversal
@@ -18,7 +19,9 @@ bounded_context: transversal
 
 ## Status
 
-`accepted`
+`superseded`
+
+> **Superseded (2026-12-12) by [ADR 0.0.0027](./0_0_0027-adopt-the-economic-harness-arm.md)** (issue #279): the Stage pipeline, the audit session and the merge by audit were replaced by `docs/COMO-TRABALHAMOS.md`. The text below is the record of how it worked until then.
 
 **This ADR defines the mechanics; each run is authorized separately.** A run only exists when a human flips this ADR to `accepted` **and** records the authorized stage range and date in the "Authorized runs" section below. The autonomous prompt variant refuses to start while this ADR is not `accepted` **or** while the target stage falls outside every authorized range.
 

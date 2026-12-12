@@ -3,10 +3,11 @@ title: ADR 0.0.0021 — A planned budget of 1 to 3 full gates per Stage replaces
 description: Architecture Decision Record
 when-use: Reference when writing the gate plan of a technical.md (Fase 3B), deciding what to run before a Task commit, adding a fourth full-gate point to a Stage, placing a gate point in a Stage that feeds a totality sweep, or before re-introducing a full gate on every commit or Task
 keywords: [adr, process, gates, make-check, gate-plan, budget, totality-sweep, github-actions, docs-check, issue-163]
-status: accepted
+status: superseded
 created_at: 2026-11-16
-updated_at: 2026-11-22
+updated_at: 2026-12-12
 adr_id: "0.0.0021"
+superseded_by: "0.0.0027"
 decision: 'Each Task runs only its own tests (the test files it wrote or changed plus the totality sweeps its files feed) and the pre-commit hooks; the full `make check` must be green only at the 1 to 3 points per Stage that the gate plan in §1 of the technical.md names, the exit gate included, and a 4th point needs a written justification or becomes a `[deviation]`. A point is met by a local run or, under the orchestrator, by the Actions run of that commit. check_docs_pointers.py rejects the retired rule in the normative docs.'
 context_stage: 0.0-global
 bounded_context: transversal
@@ -20,7 +21,11 @@ bounded_context: transversal
 
 ## Status
 
-`accepted` — issue #163, item 7 of issue #65, approved by the sponsor on 2026-10-19.
+`superseded`
+
+> **Superseded (2026-12-12) by [ADR 0.0.0027](./0_0_0027-adopt-the-economic-harness-arm.md)** (issue #279): the Stage pipeline, the audit session and the merge by audit were replaced by `docs/COMO-TRABALHAMOS.md`. The text below is the record of how it worked until then.
+
+Originally `accepted` — issue #163, item 7 of issue #65, approved by the sponsor on 2026-10-19.
 
 Ported from the financial-forecasting repo (FF), which retired the same rule in its issues #110 and #185: FF decision record `0.0.0059` ("A planned budget of 1–3 full gates per Stage instead of a gate on every Task"), FF commits `93377c5d`, `1dd3c863`, `ef4349ed` and `6558cd0b`.
 

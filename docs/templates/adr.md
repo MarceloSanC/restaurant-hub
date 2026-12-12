@@ -14,54 +14,35 @@ bounded_context: <bc>            # BC from the roadmap; global ADRs (0_0_*/1_1_*
 
 # ADR N.M.NNNN — <Decision summary>
 
-> ADRs are written and consumed in **English**, even when the rest of the project docs are in Portuguese. This keeps them grep-friendly and reusable across projects.
+> ADRs are written and consumed in **English**, even when the rest of the project docs are in
+> Portuguese. Short ADR (Nygard form, at most two pages): one written for an N2 change of
+> `docs/COMO-TRABALHAMOS.md` §1.
 
 ## Status
 
-`proposed` | `accepted` | `superseded` | `deprecated`
+`proposed` | `accepted` | `superseded` | `deprecated` — and who accepted it, on what basis
+(evidence or convention: the source; preference or business: the human).
 
-If `superseded`, link to the superseding ADR:
-> Superseded by [ADR N.M.XXXX](./N_M_XXXX-<slug>.md)
+If `superseded`: `> Superseded by [ADR N.M.XXXX](./N_M_XXXX-<slug>.md)`.
 
 ## Context
 
-<What is the issue or question that motivates this decision? What forces are at play (technical, business, team)? What constraints exist? Keep to facts and forces, not the decision itself.>
+<The question and the forces at play (technical, business, constraints). Facts, not the decision.>
 
 ## Decision
 
-<The decision, stated clearly. One or two paragraphs.>
+<The decision, stated clearly, and its basis (`[decision:E|C]` record of the `evidence-resolution`
+skill when a fork was closed by evidence or convention).>
 
 ## Alternatives considered
 
-### Alternative A — <name>
-- **Description:** <what it is>
-- **Pros:** <list>
-- **Cons:** <list>
-- **Why rejected:** <reason>
-
-### Alternative B — <name>
-- ...
-
-### Alternative C — Do nothing / status quo
-<Always consider this. Why is doing nothing not acceptable?>
+- <Alternative> — rejected: <one line>.
+- Do nothing — rejected: <one line>.
 
 ## Consequences
 
-### Positive
-- <consequence>
-
-### Negative
-- <consequence — be honest about costs>
-
-### Neutral / trade-offs accepted
-- <thing we accept losing or deferring>
-
-## Implementation notes
-
-<Optional. Pointers for the implementation: which files, which patterns, which gotchas. Keep brief — the technical.md is where the actual plan lives.>
+- <Positive, negative and accepted trade-offs; be honest about costs.>
 
 ## References
 
-- Related ADRs: <links>
-- External: <papers, blog posts, docs that informed the decision>
-- Conversation/issue: <link if relevant>
+- <Related ADRs, issue, PR, primary sources.>

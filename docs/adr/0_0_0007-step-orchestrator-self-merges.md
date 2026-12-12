@@ -3,10 +3,11 @@ title: ADR 0.0.0007 — The Step orchestrator self-merges each stage after a val
 description: Architecture Decision Record
 when-use: Reference before running docs/_arquivo/processo/PROMPT-step-single-session.md, when auditing a stage merged by the Step orchestrator, or before changing who merges stage PRs inside a Step
 keywords: [adr, process, step, orchestrator, auto-merge, stage-audit, audit-gate, git]
-status: accepted
+status: superseded
 created_at: 2026-10-19
-updated_at: 2026-10-19
+updated_at: 2026-12-12
 adr_id: "0.0.0007"
+superseded_by: "0.0.0027"
 decision: In the Step master session (docs/_arquivo/processo/PROMPT-step-single-session.md) the orchestrator merges each stage PR and cleans its worktree without waiting for human approval, once the clean-context re-audit validated the stage and the merge conditions of §3.4 hold; the human report becomes informational.
 context_stage: 0.0-global
 bounded_context: transversal
@@ -18,7 +19,11 @@ bounded_context: transversal
 
 ## Status
 
-`accepted` — decided by Marcelo on 2026-10-19.
+`superseded`
+
+> **Superseded (2026-12-12) by [ADR 0.0.0027](./0_0_0027-adopt-the-economic-harness-arm.md)** (issue #279): the Stage pipeline, the audit session and the merge by audit were replaced by `docs/COMO-TRABALHAMOS.md`. The text below is the record of how it worked until then.
+
+Originally `accepted` — decided by Marcelo on 2026-10-19.
 
 ## Context
 

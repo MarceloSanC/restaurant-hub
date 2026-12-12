@@ -447,8 +447,14 @@ def test_every_record_in_the_cut_exists_and_still_fails() -> None:
 def test_the_cut_holds_only_done_concepts_and_accepted_adrs() -> None:
     for rel, _ in gate.LEGACY_RECORDS:
         text = (_REPO_ROOT / rel).read_text(encoding="utf-8")
-        expected = "status: done" if rel.endswith("concept.md") else "status: accepted"
-        assert f"\n{expected}\n" in text, rel
+        # ADR superado também tem corpo congelado (o 0.0.0022 foi superado pelo
+        # 0.0.0027 na issue #279).
+        expected = (
+            ("status: done",)
+            if rel.endswith("concept.md")
+            else ("status: accepted", "status: superseded")
+        )
+        assert any(f"\n{status}\n" in text for status in expected), rel
 
 
 def test_the_real_docs_are_clean() -> None:

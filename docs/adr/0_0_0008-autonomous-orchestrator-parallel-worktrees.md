@@ -3,10 +3,11 @@ title: ADR 0.0.0008 — An autonomous orchestrator runs stages and issues in up 
 description: Architecture Decision Record
 when-use: Reference before running docs/_arquivo/processo/PROMPT-orchestrator-autonomous.md, when auditing a PR merged by an orchestrated auditor, or before changing the parallel-worktree cap or who merges orchestrated PRs
 keywords: [adr, process, orchestrator, autonomous, worktree, parallel, auditor, auto-merge, github-actions, git]
-status: accepted
+status: superseded
 created_at: 2026-11-01
-updated_at: 2026-11-16
+updated_at: 2026-12-12
 adr_id: "0.0.0008"
+superseded_by: "0.0.0027"
 decision: An orchestrator session dispatches one fresh implementer session per stage or issue (PROMPT-stage-single-session / PROMPT-issue-single-session), each in its own worktree, at most three worktrees at once; the full CI gate runs on GitHub Actions; when the implementation ends, a fresh clean-context auditor audits the PR and, if it validates, rebases, merges and cleans up the branch and worktree.
 context_stage: 0.0-global
 bounded_context: transversal
@@ -20,7 +21,11 @@ bounded_context: transversal
 
 ## Status
 
-`accepted` — decided by Marcelo on 2026-11-01.
+`superseded`
+
+> **Superseded (2026-12-12) by [ADR 0.0.0027](./0_0_0027-adopt-the-economic-harness-arm.md)** (issue #279): the Stage pipeline, the audit session and the merge by audit were replaced by `docs/COMO-TRABALHAMOS.md`. The text below is the record of how it worked until then.
+
+Originally `accepted` — decided by Marcelo on 2026-11-01.
 
 ## Context
 
