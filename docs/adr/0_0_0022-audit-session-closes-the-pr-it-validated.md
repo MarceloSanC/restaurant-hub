@@ -3,10 +3,11 @@ title: ADR 0.0.0022 — The clean-context audit session closes the PR it validat
 description: Architecture Decision Record
 when-use: Reference before merging an audited PR without human approval, before changing Phase F of stage-audit/issue-audit or who merges an audited PR, or when asking whether the end of a Step still waits for the human
 keywords: [adr, process, audit, auto-merge, stage-audit, issue-audit, audit-gate, step, pause, git]
-status: accepted
+status: superseded
 created_at: 2026-11-16
-updated_at: 2026-11-16
+updated_at: 2026-12-12
 adr_id: "0.0.0022"
+superseded_by: "0.0.0027"
 decision: For a PR against develop of a stage or a standalone issue, the clean-context audit (stage-audit/issue-audit run by a session that did not implement the PR) substitutes the human approval in every flow, and that audit session closes the PR itself in Phase F of the skill (sync, complete label, merge commit, worktree and branch cleanup) once the entry conditions hold; a Step boundary is no longer a gate, and the human review of the whole bounded context becomes asynchronous.
 context_stage: 0.0-global
 bounded_context: transversal
@@ -18,7 +19,11 @@ bounded_context: transversal
 
 ## Status
 
-`accepted` — recorded by issue #164. The adoption itself was decided before this ADR: issue #65
+`superseded`
+
+> **Superseded (2026-12-12) by [ADR 0.0.0027](./0_0_0027-adopt-the-economic-harness-arm.md)** (issue #279): the Stage pipeline, the audit session and the merge by audit were replaced by `docs/COMO-TRABALHAMOS.md`. The text below is the record of how it worked until then.
+
+Originally `accepted` — recorded by issue #164. The adoption itself was decided before this ADR: issue #65
 lists it as items 8 and 10 of its block B and records that every item of that block was approved
 by the sponsor (Marcelo) on 2026-10-19. This ADR registers the decision, the two points the port
 had to settle (§"Decisions taken while porting") and the extension of the approval exception.
@@ -43,7 +48,7 @@ exceptions, each tied to one flow:
 - [ADR 0.0.0008](./0_0_0008-autonomous-orchestrator-parallel-worktrees.md): in the autonomous
   orchestration, the dispatched clean-context auditor merges.
 
-Outside those flows — the standard two-session flow of `docs/PIPELINE.md` §11.1, where a human
+Outside those flows — the standard two-session flow of `docs/_arquivo/processo/PIPELINE.md` §11.1, where a human
 opens a fresh session and asks for the audit — the audit session stopped at the `complete` label
 and the human merged. The skills said so (`stage-audit` and `issue-audit`: "Nunca faz merge — é do
 usuário, salvo pedido explícito"), and the two orchestration prompts each carried a callout
@@ -213,8 +218,8 @@ one is recorded and listed in the report so that he can revert it; this is that 
 - `docs/GIT-WORKFLOW.md` §Gates de PR, §"Merge e limpeza da worktree", §"Fechamento autônomo pela
   auditoria", §Comportamento bloqueante
 - `.claude/skills/stage-audit/SKILL.md`, `.claude/skills/issue-audit/SKILL.md` (Phase F)
-- `docs/PROMPT-step-single-session.md`, `docs/PROMPT-stage-single-session-autonomous.md`,
-  `docs/PROMPT-orchestrator-autonomous.md`, `docs/PIPELINE.md` §11.1
+- `docs/_arquivo/processo/PROMPT-step-single-session.md`, `docs/_arquivo/processo/PROMPT-stage-single-session-autonomous.md`,
+  `docs/_arquivo/processo/PROMPT-orchestrator-autonomous.md`, `docs/_arquivo/processo/PIPELINE.md` §11.1
 - `docs/CONVENTIONS.md` §0, §3.6, §5; `.github/workflows/audit-gate.yml`
 - [ADR 0.0.0004](./0_0_0004-autonomous-overnight-mode.md),
   [ADR 0.0.0007](./0_0_0007-step-orchestrator-self-merges.md),

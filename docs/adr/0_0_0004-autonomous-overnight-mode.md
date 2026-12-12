@@ -3,10 +3,11 @@ title: ADR 0.0.0004 — Autonomous overnight stage execution mode
 description: Architecture Decision Record
 when-use: Reference before authorizing an autonomous overnight run, when auditing a stage executed in autonomous mode, or before changing the autonomous-run rules
 keywords: [adr, process, autonomous, overnight, git, auto-merge, stage-audit, audit-gate]
-status: accepted
+status: superseded
 created_at: 2026-07-12
-updated_at: 2026-11-16
+updated_at: 2026-12-12
 adr_id: "0.0.0004"
+superseded_by: "0.0.0027"
 decision: Define an autonomous overnight stage-execution mode where the agent self-merges stage PRs, with a clean-context audit (stage-audit + audit-gate label) substituting the human approval gate; each run must be explicitly authorized by flipping this ADR to accepted with the stage range recorded.
 context_stage: 0.0-global
 bounded_context: transversal
@@ -18,7 +19,9 @@ bounded_context: transversal
 
 ## Status
 
-`accepted`
+`superseded`
+
+> **Superseded (2026-12-12) by [ADR 0.0.0027](./0_0_0027-adopt-the-economic-harness-arm.md)** (issue #279): the Stage pipeline, the audit session and the merge by audit were replaced by `docs/COMO-TRABALHAMOS.md`. The text below is the record of how it worked until then.
 
 **This ADR defines the mechanics; each run is authorized separately.** A run only exists when a human flips this ADR to `accepted` **and** records the authorized stage range and date in the "Authorized runs" section below. The autonomous prompt variant refuses to start while this ADR is not `accepted` **or** while the target stage falls outside every authorized range.
 
@@ -49,13 +52,13 @@ Format: `<stage range> — authorized by <who> on <YYYY-MM-DD>`.
 
 ## Context
 
-Some stretches of the roadmap are plumbing and well-specified modeling whose decisions are already taken or documented (roadmap, overview, LAYOUT, skills). For those stretches, an unattended overnight run following `docs/PROMPT-stage-single-session.md` — one stage per session, chained — is viable, **if** each stage can be merged without waiting for a human, because the stage chain is dependency-ordered: stage N+1's real prerequisite is "N **merged** into `develop`", not "N marked done in the roadmap".
+Some stretches of the roadmap are plumbing and well-specified modeling whose decisions are already taken or documented (roadmap, overview, LAYOUT, skills). For those stretches, an unattended overnight run following `docs/_arquivo/processo/PROMPT-stage-single-session.md` — one stage per session, chained — is viable, **if** each stage can be merged without waiting for a human, because the stage chain is dependency-ordered: stage N+1's real prerequisite is "N **merged** into `develop`", not "N marked done in the roadmap".
 
 Three written surfaces conflict with unattended self-merge:
 
-- `docs/PROMPT-stage-single-session.md` §"REGRA DE PR": the implementing session opens the PR but **never merges** — the merge belongs to the user.
+- `docs/_arquivo/processo/PROMPT-stage-single-session.md` §"REGRA DE PR": the implementing session opens the PR but **never merges** — the merge belongs to the user.
 - `docs/GIT-WORKFLOW.md` §"Comportamento bloqueante" lists "merge without ≥ 1 approval" as an absolute stop.
-- `docs/PIPELINE.md` §11.1 echoes "o merge é do usuário" when describing the standard two-session flow.
+- `docs/_arquivo/processo/PIPELINE.md` §11.1 echoes "o merge é do usuário" when describing the standard two-session flow.
 
 Per CONVENTIONS §0 ("o dono vence"), the exception is registered once in the **owning** doc — `GIT-WORKFLOW.md` §Gates de PR, which owns the approval rule. The other two surfaces are echoes and carry only pointers to it: `PROMPT-stage-single-session.md` §REGRA DE PR (plus its closing recap) and `PIPELINE.md` §11.1. Outside an authorized run, all three read literally and the merge stays the user's.
 
@@ -132,12 +135,12 @@ For explicitly authorized overnight runs only:
 ## Implementation notes
 
 - Per-stage loop: issue + branch + `docs/stages/<N.M>-<slug>/` → implementer session runs the autonomous prompt variant → fresh-context auditor runs `stage-audit` and writes the label → CI green → merge (merge commit) → sync → next stage.
-- The autonomous prompt variant lives at `docs/PROMPT-stage-single-session-autonomous.md`.
+- The autonomous prompt variant lives at `docs/_arquivo/processo/PROMPT-stage-single-session-autonomous.md`.
 - Authorizing a run = flip `status` to `accepted` + fill "Authorized runs" + verify branch-protection state on `develop`.
 
 ## References
 
-- Related: `docs/PROMPT-stage-single-session.md`, `docs/GIT-WORKFLOW.md` §Gates / §Comportamento bloqueante, `docs/CONVENTIONS.md` §3.6, `.github/workflows/audit-gate.yml`, `.claude/skills/stage-audit/SKILL.md`.
+- Related: `docs/_arquivo/processo/PROMPT-stage-single-session.md`, `docs/GIT-WORKFLOW.md` §Gates / §Comportamento bloqueante, `docs/CONVENTIONS.md` §3.6, `.github/workflows/audit-gate.yml`, `.claude/skills/stage-audit/SKILL.md`.
 - Origin: adapted from the `financial-forecasting` repo's ADR 0.0.0050 (autonomous overnight mode), adjusted to this repo's audit-gate label flow and stack.
 
 ## Supersessão parcial

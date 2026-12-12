@@ -133,5 +133,5 @@ leaving it open would push the fork into the CRUD implementation, exactly what t
 - [`docs/domain/staff/workforce.md`](../domain/staff/workforce.md) §3.2 (lacuna + ADR demand).
 - [`roadmap.md`](../roadmap.md) — Stage 3.2 (CRUD de função), Stage 4.1 (demanda por função),
   Step 5 (auto-fill per function); [`overview.md`](../overview.md) §3 (hub previsto × realizado).
-- Process: [`PROMPT-step-single-session.md`](../PROMPT-step-single-session.md) §2 (fork anchored
+- Process: [`PROMPT-step-single-session.md`](../_arquivo/processo/PROMPT-step-single-session.md) §2 (fork anchored
   in docs → decided by the concept author subagent, 2026-07-27).

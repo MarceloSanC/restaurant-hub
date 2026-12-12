@@ -34,7 +34,7 @@ Mudanças de classe (são as únicas):
 
 ## 2. Evidência — interna primeiro, externa só para lacunas
 
-1. **Análise interna (você, sem web).** Leia o doc de domínio, os ADRs, o concept/technical e o
+1. **Análise interna (você, sem web).** Leia o doc de domínio, os ADRs, a spec da issue e o
    código envolvidos procurando o que eles já decidem ou contradizem: ADR que já fechou a questão,
    regra de domínio que invalida a proposta, fato do código que a torna inócua. No eval de origem
    (financial-forecasting#96) foi daí que saíram os achados mais baratos.
@@ -85,12 +85,12 @@ Mudanças de classe (são as únicas):
    deixou passar um caso que o próprio doc do projeto descrevia.
 4. `[SEM-FONTE-PRIMÁRIA]` é aceitável só em **C**, declarando o degrau que decidiu; em **E** é
    lacuna → reclassificar como C (se houver opções defensáveis) ou HALT de sourcing
-   (PROMPT-step §1: regra load-bearing sem fonte primária).
+   (regra load-bearing sem fonte primária não se decide por convenção).
 
 ## 5. Registro — decisão sai decidida
 
-Nada de "a ratificar". Gravar onde o processo já registra (ADR §Alternativas, §7 do technical,
-doc de domínio) neste formato — é por ele que o humano audita, sem ser interrompido:
+Nada de "a ratificar". Gravar onde o processo já registra (ADR §Alternativas, corpo da issue ou
+do commit, doc de domínio) neste formato — é por ele que o humano audita, sem ser interrompido:
 
 ```
 [decision:E|C] <id> — <pergunta em 1 linha>
@@ -101,17 +101,17 @@ Configuração candidata: <alternativa> | nenhuma · Reversível: sim | não (mo
 ```
 
 `Verificado:` começa por um dos três termos, escritos assim; depois do termo, texto livre (quem,
-quando). O `make docs-check` reprova o resto (`scripts/check_decision_records.py`), inclusive a
+quando). O `make docs-check` (sob demanda, fora do `make check`) reprova o resto (`scripts/check_decision_records.py`), inclusive a
 linha acima copiada sem escolher.
 - `sustenta` — o `evidence-verifier` (§4.2) respondeu `sustenta` em todos os itens.
 - `parcial→corrigido` — algum item voltou `parcial` ou `não sustenta`, e o registro foi corrigido
   (citação trocada ou retirada, decisão refeita pelo §3) antes de gravar.
 - `não verificado (§4.2)` — o verificador não rodou. Só vale para decisão **fora** das quatro
-  classes do §4.2; em port, schema persistido, contrato OpenAPI ou regra de segurança/tenant o
-  concept não é aprovado assim (fail-closed). A classe não se decide por texto: quem cobra é o
-  Checkpoint A e a `stage-audit`.
+  classes do §4.2; em port, schema persistido, contrato OpenAPI ou regra de segurança/tenant a
+  decisão não é gravada assim (fail-closed). A classe não se decide por texto: quem cobra é a
+  revisão do PR (`/code-review` e o humano).
 
-O campo é final no Checkpoint A: concept em `draft` não é conferido, ADR é sempre.
+O campo é final quando o ADR ou a spec entram no PR.
 
 ## 6. Pergunta ao humano — só P
 
@@ -119,9 +119,9 @@ O campo é final no Checkpoint A: concept em `draft` não é conferido, ADR é s
 - `AskUserQuestion`: todo `header` começa com `P:` e cabe em 12 caracteres (ex.: `P:Escopo`,
   `P:RBAC`). Fork listado em texto no fim do turno leva `[P]` na linha. O hook
   `.claude/hooks/triage_gate.py` bloqueia o que vier sem marca.
-- Formato da pergunta: PROMPT-step §2 "Anatomia da pergunta ao humano". Havendo resultado
-  executável, a pergunta vem ancorada nele (bloco "Valide você" do relatório): saída bruta +
-  passos para reproduzir + o que cada opção muda no resultado.
+- Formato da pergunta: 2–4 opções, uma recomendada, cada uma com o que muda no resultado
+  (`docs/COMO-TRABALHAMOS.md` §6). Havendo resultado executável, a pergunta vem ancorada nele:
+  saída bruta + passos para reproduzir + o que cada opção muda.
 
 ## Gotchas
 

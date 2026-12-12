@@ -128,5 +128,5 @@ the 3.2 use cases and the Step 5 matcher need the shape fixed.
   preference; on-demand as overflow).
 - Kickoff decisions (project memory, 2026-07-16): #5 (fixed = hours/week + preference), #6
   (named periods vocabulary).
-- Process: [`PROMPT-step-single-session.md`](../PROMPT-step-single-session.md) §2 (fork anchored
+- Process: [`PROMPT-step-single-session.md`](../_arquivo/processo/PROMPT-step-single-session.md) §2 (fork anchored
   in docs → decided by the concept author subagent, 2026-07-27).

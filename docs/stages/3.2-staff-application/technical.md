@@ -37,7 +37,7 @@ tasks_count: 13
 > **Stage = 1 branch.** Todo o trabalho desta Stage acontece em
 > `feat/35-3-2-staff-application` (ver `CONVENTIONS.md` §4). Não há
 > sub-PRs internos. Sobre o fluxo Git completo ver
-> [`PIPELINE.md`](../../PIPELINE.md) §10.
+> [`PIPELINE.md`](../../_arquivo/processo/PIPELINE.md) §10.
 
 ## 1. Contexto e estratégia de execução
 
@@ -1223,7 +1223,7 @@ Task 02 (Employee com estado) ────┴─► Task 03 (erros + importlinte
 > Preenchida durante/após a **Fase 4**. **Apenas esta seção é editável
 > após `status: done`** — alterações fora dos marcadores
 > `BEGIN/END: post-execution` são rejeitadas no Passo 10 do
-> [`RUNBOOK-STAGE-LIFECYCLE.md`](../../RUNBOOK-STAGE-LIFECYCLE.md) via
+> [`RUNBOOK-STAGE-LIFECYCLE.md`](../../_arquivo/processo/RUNBOOK-STAGE-LIFECYCLE.md) via
 > `scripts/check_technical_postexec.py`. O frontmatter `updated_at`
 > **não muda** com edições aqui — cada entrada carrega data + autor.
 > Seção pode estar vazia se a execução não produziu notas relevantes.

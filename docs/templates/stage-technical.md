@@ -39,7 +39,7 @@ tasks_count: 0
 > **Stage = 1 branch.** Todo o trabalho desta Stage acontece em
 > `feat/<num-issue>-<N-M>-<slug>` (ver `CONVENTIONS.md` §4). Não há
 > sub-PRs internos. Sobre o fluxo Git completo ver
-> [`PIPELINE.md`](../../PIPELINE.md) §10.
+> [`PIPELINE.md`](../../_arquivo/processo/PIPELINE.md) §10.
 
 ## 1. Contexto e estratégia de execução
 
@@ -67,7 +67,7 @@ dependências externas? Ordem das Tasks e razão.>
 > meio da Stage precisa de motivo concreto; do 4º ponto em diante, de
 > justificativa por ponto. Regra completa (onde pôr um ponto, varreduras
 > de totalidade, como o ponto é cumprido sob orquestração):
-> [`PIPELINE.md`](../../PIPELINE.md) §9.6.
+> [`PIPELINE.md`](../../_arquivo/processo/PIPELINE.md) §9.6.
 
 | # | Depois da Task | Motivo |
 |---|---|---|
@@ -193,7 +193,7 @@ Task 01 ─► Task 02 ─► Task 04
 > B (na Fase 3B), formato abaixo. **Apenas esta seção é editável
 > após `status: done`** — alterações fora dos marcadores
 > `BEGIN/END: post-execution` são rejeitadas no Passo 10 do
-> [`RUNBOOK-STAGE-LIFECYCLE.md`](../../RUNBOOK-STAGE-LIFECYCLE.md) via
+> [`RUNBOOK-STAGE-LIFECYCLE.md`](../../_arquivo/processo/RUNBOOK-STAGE-LIFECYCLE.md) via
 > `scripts/check_technical_postexec.py`. O frontmatter `updated_at`
 > **não muda** com edições aqui — cada entrada carrega data + autor.
 > Seção pode estar vazia se a execução não produziu notas relevantes.

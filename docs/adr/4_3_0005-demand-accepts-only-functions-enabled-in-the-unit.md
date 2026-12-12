@@ -123,7 +123,7 @@ Verificado: não verificado (§4.2)
 Configuração candidata: nenhuma · Reversível: sim, até a 4.5 mapear o status
 ```
 
-The litmus of `docs/PIPELINE.md` §4.5 (issue × Stage) was weighed: the enablement concept and
+The litmus of `docs/_arquivo/processo/PIPELINE.md` §4.5 (issue × Stage) was weighed: the enablement concept and
 the "valid only where enabled" rule are Stage 3.11's; this decision extends an existing read
 (port, facade, adapter) and adds one refusal at the site of an existing pre-check, with no new
 policy, schema or route. The issue body held the concept; it stays an issue, with this ADR.

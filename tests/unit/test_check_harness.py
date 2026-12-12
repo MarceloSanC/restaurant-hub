@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import re
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -226,7 +225,6 @@ def test_cited_files_must_exist_relative_to_skill_or_root(tmp_path: Path) -> Non
 # --- conteúdo de reference/ e âncora de link (issue #196) ---
 
 _DEMO = ".claude/skills/demo"
-_REAL_SKILLS = Path(__file__).resolve().parents[2] / ".claude" / "skills"
 
 
 def _reference(skill: Path, name: str, text: str) -> Path:
@@ -457,53 +455,8 @@ def test_heading_anchors_number_repeated_titles_and_skip_what_is_not_a_title() -
     assert ch.heading_anchors(text) == {"added", "added-1", "added-2"}
 
 
-def _copy_real_skill(name: str, root: Path) -> Path:
-    skill = root / ".claude" / "skills" / name / "SKILL.md"
-    skill.parent.mkdir(parents=True)
-    (skill.parent / "reference").mkdir()
-    for source in (_REAL_SKILLS / name).rglob("*.md"):
-        target = skill.parent / source.relative_to(_REAL_SKILLS / name)
-        target.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
-    return skill
-
-
-def _anchor_findings(root: Path, skill: Path) -> set[str]:
-    return {key for key in _layout(root, skill) if "::anchor:" in key}
-
-
-@pytest.mark.parametrize(("name", "floor"), [("stage-audit", 20), ("issue-audit", 16)])
-def test_real_audit_skills_anchors_are_all_checked(tmp_path: Path, name: str, floor: int) -> None:
-    """Piso sobre as skills reais: sem os títulos do catálogo, cada âncora para ele reprova.
-
-    O `test_real_harness_passes` fica verde tanto com as âncoras conferidas quanto com o
-    check cego. Este mede quantas ele enxerga: a cópia intacta não acusa nenhuma, e a
-    cópia com o catálogo sem títulos acusa as do `SKILL.md` e as do sumário (26 na
-    `stage-audit` e 22 na `issue-audit` em 2026-11-16; o piso deixa folga para edição).
-    """
-    skill = _copy_real_skill(name, tmp_path)
-    catalog = skill.parent / "reference" / "falso-verde.md"
-    assert _anchor_findings(tmp_path, skill) == set()
-
-    text = catalog.read_text(encoding="utf-8")
-    catalog.write_text(re.sub(r"(?m)^#+ ", "", text), encoding="utf-8")
-    found = _anchor_findings(tmp_path, skill)
-
-    from_skill = {key for key in found if key.startswith(f".claude/skills/{name}::")}
-    assert len(found) >= floor
-    assert from_skill and found - from_skill  # do SKILL.md e do sumário do próprio catálogo
-
-
-@pytest.mark.parametrize("name", ["stage-audit", "issue-audit"])
-def test_renaming_a_real_catalog_title_is_reported(tmp_path: Path, name: str) -> None:
-    """Critério da #196: renomear um título de conceito do catálogo reprova."""
-    skill = _copy_real_skill(name, tmp_path)
-    catalog = skill.parent / "reference" / "falso-verde.md"
-    lines = catalog.read_text(encoding="utf-8").splitlines()
-    index = next(i for i, line in enumerate(lines) if line.startswith("### "))
-    lines[index] += " renomeado"
-    catalog.write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-    assert _anchor_findings(tmp_path, skill)
+# Os testes de piso sobre as skills reais `stage-audit` e `issue-audit` saíram com
+# elas na issue #279 (ADR 0.0.0027); as âncoras seguem cobertas pelos fixtures acima.
 
 
 def test_agent_skills_must_exist(tmp_path: Path) -> None:

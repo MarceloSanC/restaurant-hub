@@ -405,7 +405,7 @@ T03 e T04 independem de T01/T02; T05 depende de T02 (L-DEACT); T06 de T04 (L-IG6
 ## 6. Referências
 
 - [`./concept.md`](./concept.md)
-- [`../../roadmap.md`](../../roadmap.md) §Stage 3.10; [`../../PIPELINE.md`](../../PIPELINE.md) §4.3, §9.6
+- [`../../roadmap.md`](../../roadmap.md) §Stage 3.10; [`../../PIPELINE.md`](../../_arquivo/processo/PIPELINE.md) §4.3, §9.6
 - ADRs 3.10.0001, 3.10.0002, 0.0.0010, 2.6.0002, 3.8.0001
 - Skills: hex-arch-python, ddd-tactical-patterns, repository-pattern, pytest-with-fakes,
   fastapi-thin-adapter, composition-root, task-ordering-hex

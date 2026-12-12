@@ -21,7 +21,7 @@ depends_on: []
 >
 > **Stage é a unidade de ciclo concept→technical→execução.** Sobre
 > hierarquia (Step → Stage → Task) e critérios de atomicidade, ver
-> [`PIPELINE.md`](../../PIPELINE.md) §4.
+> [`PIPELINE.md`](../../_arquivo/processo/PIPELINE.md) §4.
 
 ## 1. Escopo
 

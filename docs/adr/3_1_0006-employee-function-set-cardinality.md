@@ -110,5 +110,5 @@ exactly what the gate exists to prevent.
 - [`roadmap.md`](../roadmap.md) — Stage 4.1 (demand per function), Step 5 (auto-fill), Stage
   3.4 (e2e ordering).
 - Process: fork F1 returned by the Stage 3.1 concept author
-  ([`PROMPT-step-single-session.md`](../PROMPT-step-single-session.md) §2); **decided by the
+  ([`PROMPT-step-single-session.md`](../_arquivo/processo/PROMPT-step-single-session.md) §2); **decided by the
   human sponsor on 2026-07-28** via the master session (option b of the rich-format fork).

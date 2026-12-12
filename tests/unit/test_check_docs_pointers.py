@@ -56,7 +56,7 @@ _PROMPT_STEP_OLD = (
 def _repo(tmp_path: pathlib.Path, files: dict[str, str]) -> pathlib.Path:
     """Um repositório de mentira com as duas seções exigidas e os arquivos pedidos."""
     base = {
-        "docs/PIPELINE.md": "# Pipeline\n\n### 9.6 Plano de gates\n\nRegra.\n",
+        "docs/_arquivo/processo/PIPELINE.md": "# Pipeline\n\n### 9.6 Plano de gates\n\nRegra.\n",
         "docs/templates/stage-technical.md": "# Technical\n\n### Plano de gates\n\nTabela.\n",
     }
     for rel, content in {**base, **files}.items():
@@ -398,7 +398,9 @@ def test_a_renamed_required_heading_is_rejected(tmp_path: pathlib.Path, required
 def test_a_missing_required_file_is_rejected(tmp_path: pathlib.Path, required: object) -> None:
     """O arquivo que abrigava a seção sumiu: o achado diz qual."""
     assert isinstance(required, gate.RequiredHeading)
-    repo = _repo(tmp_path, {})
+    # Um doc normativo a mais: sem ele, apagar o template deixaria a varredura sem
+    # nada a ler (o PIPELINE, arquivado na issue #279, fica fora dela).
+    repo = _repo(tmp_path, {"CLAUDE.md": "# Contexto\n"})
     (repo / required.path).unlink()
     [problem] = gate.problems(repo)
     assert problem.startswith(f"{required.path}: arquivo não existe")
@@ -406,7 +408,7 @@ def test_a_missing_required_file_is_rejected(tmp_path: pathlib.Path, required: o
 
 def test_trailing_spaces_do_not_hide_a_heading(tmp_path: pathlib.Path) -> None:
     """Espaço no fim da linha do título não conta como ausência."""
-    repo = _repo(tmp_path, {"docs/PIPELINE.md": "### 9.6 Plano de gates   \n"})
+    repo = _repo(tmp_path, {"docs/_arquivo/processo/PIPELINE.md": "### 9.6 Plano de gates   \n"})
     assert gate.problems(repo) == []
 
 
@@ -447,129 +449,11 @@ def test_main_exits_2_when_no_normative_doc_is_found(
 
 
 # ---------------------------------------------------------------------------
-# Contra os docs reais
+# Contra os docs reais. Os testes de mutação sobre os prompts e o runbook saíram
+# com a issue #279 (ADR 0.0.0027): esses docs foram arquivados em
+# docs/_arquivo/processo/, fora da varredura.
 # ---------------------------------------------------------------------------
 
 
 def test_the_real_docs_are_clean() -> None:
-    """Trava o estado da issue #163: nenhum doc normativo traz a regra antiga."""
     assert gate.problems(_REPO_ROOT) == []
-
-
-def test_the_real_scan_reaches_the_docs_that_carried_the_rule() -> None:
-    """Os dois prompts que traziam a frase estão entre os arquivos varridos."""
-    scanned = {path.relative_to(_REPO_ROOT).as_posix() for path in gate.normative_files(_REPO_ROOT)}
-    assert {
-        "docs/PROMPT-stage-single-session.md",
-        "docs/PROMPT-step-single-session.md",
-        "docs/RUNBOOK-STAGE-LIFECYCLE.md",
-        "docs/templates/stage-technical.md",
-        ".claude/skills/task-ordering-hex/SKILL.md",
-    } <= scanned
-
-
-@pytest.mark.parametrize(
-    ("rel", "old_rule"),
-    [
-        ("docs/PROMPT-stage-single-session.md", _PROMPT_STAGE_OLD),
-        ("docs/PROMPT-step-single-session.md", _PROMPT_STEP_OLD),
-    ],
-)
-def test_reintroducing_the_old_rule_in_a_real_doc_is_rejected(
-    tmp_path: pathlib.Path, rel: str, old_rule: str
-) -> None:
-    """Mutação sobre o doc real: a frase antiga de volta ao prompt reprova."""
-    real = (_REPO_ROOT / rel).read_text(encoding="utf-8")
-    assert gate.retired_rules_in(real) == []
-    repo = _repo(tmp_path, {rel: real + "\n" + old_rule})
-    [problem] = gate.problems(repo)
-    assert problem.startswith(f"{rel}:")
-    assert "regra aposentada pelo ADR 0.0.0021" in problem
-
-
-def test_the_real_docs_have_command_blocks_to_scan() -> None:
-    """Piso: a varredura de blocos alcança os blocos de dentro dos prompts cercados.
-
-    Se o parser de cerca parar de descer no prompt (````markdown), os blocos de
-    dentro somem e o gate fica verde por não olhar.
-    """
-    blocks = 0
-    for path in gate.normative_files(_REPO_ROOT):
-        blocks += len(gate.code_blocks(path.read_text(encoding="utf-8-sig")))
-    floor = 100
-    assert blocks >= floor
-    prompt = (_REPO_ROOT / "docs/PROMPT-issue-single-session.md").read_text(encoding="utf-8")
-    inner_commits = [
-        block
-        for block in gate.code_blocks(prompt)
-        if any("git commit" in line for _, line in block)
-    ]
-    inner_floor = 2
-    assert len(inner_commits) >= inner_floor, "os blocos de commit de dentro do prompt sumiram"
-    runbook = (_REPO_ROOT / "docs/RUNBOOK-STAGE-LIFECYCLE.md").read_text(encoding="utf-8")
-    step9 = [
-        block
-        for block in gate.code_blocks(runbook)
-        if any("git commit" in line for _, line in block)
-        and any("make check" in line for _, line in block)
-    ]
-    assert len(step9) == 1, "o bloco do Passo 9 (com `make check` em comentário) sumiu"
-
-
-@pytest.mark.parametrize(
-    "rel",
-    [
-        "docs/RUNBOOK-STAGE-LIFECYCLE.md",
-        "docs/PROMPT-stage-single-session.md",
-        "docs/PROMPT-issue-single-session.md",
-    ],
-)
-def test_reintroducing_the_old_block_in_a_real_doc_is_rejected(
-    tmp_path: pathlib.Path, rel: str
-) -> None:
-    """Mutação sobre o doc real: o bloco antigo do Passo 9 de volta ao doc reprova."""
-    real = (_REPO_ROOT / rel).read_text(encoding="utf-8")
-    assert gate.retired_blocks_in(real) == []
-    repo = _repo(tmp_path, {rel: real + "\n" + _RUNBOOK_STEP9_OLD})
-    [problem] = gate.problems(repo)
-    assert problem.startswith(f"{rel}:")
-    assert "bloco de comandos" in problem
-
-
-def test_uncommenting_make_check_in_the_real_step9_is_rejected(tmp_path: pathlib.Path) -> None:
-    """Mutação no Passo 9 real: o `make check` em comentário vira comando e reprova."""
-    rel = "docs/RUNBOOK-STAGE-LIFECYCLE.md"
-    real = (_REPO_ROOT / rel).read_text(encoding="utf-8")
-    current = "# Task que é ponto do plano de gates (technical.md §1): rodar também `make check`"
-    assert current in real
-    mutated = real.replace(current, "make check          # rodar todos os checks")
-    [problem] = gate.problems(_repo(tmp_path, {rel: mutated}))
-    assert "bloco de comandos" in problem
-
-
-def test_a_task_commit_in_the_real_issue_prompt_with_make_check_is_rejected(
-    tmp_path: pathlib.Path,
-) -> None:
-    """Mutação dentro do prompt cercado: `make check` antes do commit da sub-task reprova."""
-    rel = "docs/PROMPT-issue-single-session.md"
-    real = (_REPO_ROOT / rel).read_text(encoding="utf-8")
-    current = "   git add <arquivos-da-sub-task>\n"
-    assert real.count(current) == 1
-    mutated = real.replace(current, "   make check\n" + current)
-    [problem] = gate.problems(_repo(tmp_path, {rel: mutated}))
-    assert "bloco de comandos" in problem
-
-
-@pytest.mark.parametrize("required", gate.REQUIRED_HEADINGS, ids=lambda r: r.path)
-def test_removing_a_required_heading_from_a_real_doc_is_rejected(
-    tmp_path: pathlib.Path, required: object
-) -> None:
-    """Mutação sobre o doc real: sem o título, os ponteiros para a seção ficam sem alvo."""
-    assert isinstance(required, gate.RequiredHeading)
-    real = (_REPO_ROOT / required.path).read_text(encoding="utf-8")
-    assert f"\n{required.heading}\n" in real
-    mutated = real.replace(f"\n{required.heading}\n", "\n")
-    repo = _repo(tmp_path, {required.path: mutated})
-    assert any(
-        problem.startswith(f"{required.path}: falta o título") for problem in gate.problems(repo)
-    )

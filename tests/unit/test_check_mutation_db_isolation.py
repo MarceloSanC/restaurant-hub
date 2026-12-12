@@ -93,12 +93,12 @@ def test_exige_exatamente_um_log(argv: list[str]) -> None:
 # disputa volta sem alarme e a contagem de mortos deixa de medir a suíte.
 # ---------------------------------------------------------------------------
 
-_AUDIT_GATE = _REPO_ROOT / ".github" / "workflows" / "audit-gate.yml"
+_MUTATION_WORKFLOW = _REPO_ROOT / ".github" / "workflows" / "mutation.yml"
 
 
 @pytest.fixture(scope="module")
 def steps() -> list[dict[str, Any]]:
-    workflow: dict[str, Any] = yaml.safe_load(_AUDIT_GATE.read_text(encoding="utf-8"))
+    workflow: dict[str, Any] = yaml.safe_load(_MUTATION_WORKFLOW.read_text(encoding="utf-8"))
     found: list[dict[str, Any]] = workflow["jobs"]["mutation"]["steps"]
     return found
 

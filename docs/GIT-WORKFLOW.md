@@ -75,47 +75,22 @@ git sync               # atualiza main local, sai checkado em main
 ### Gates de PR (fonte única)
 
 Todo PR (incluindo PRs de Stage) precisa passar nos gates abaixo antes do
-merge. Esta é a **fonte única** dos gates — [`./PIPELINE.md`](./PIPELINE.md) §9.5 e CLAUDE.md
-referenciam esta seção em vez de duplicar a lista:
+merge. Esta é a **fonte única** dos gates — `CLAUDE.md` e
+[`COMO-TRABALHAMOS.md`](./COMO-TRABALHAMOS.md) referenciam esta seção em vez
+de duplicar a lista:
 
-- **CI verde:** workflow `ci.yml` (lint + typecheck + layout-check +
-  tests) deve passar.
+- **CI verde:** workflow `ci.yml` (`make check`: lint + format + typecheck +
+  layout + imports + lock + testes) deve passar. Desde a issue #279
+  ([ADR 0.0.0027](./adr/0_0_0027-adopt-the-economic-harness-arm.md)) o
+  `make check` não roda o `docs-check` e não há o check `audit-gate`.
 - **Coverage ≥ 90%:** materializado em `pyproject.toml`
   `[tool.coverage.report] fail_under = 90`; o pytest falha sozinho se a
   cobertura cair abaixo.
-- **+1 aprovação:** code review obrigatório (`Require approvals: 1`).
-  **Exceção — corrida autônoma:** numa corrida overnight autorizada pelo
-  [ADR 0.0.0004](./adr/0_0_0004-autonomous-overnight-mode.md) (`status:
-  accepted` **e** a Stage dentro do recorte em "Authorized runs"), a
-  aprovação humana é substituída por **auditoria de contexto limpo**
-  (`stage-audit` por sessão fresca, que grava o label `complete` —
-  CONVENTIONS §3.6).
-  **Exceção — orquestração de Step:** na sessão mestra do
-  [`PROMPT-step-single-session.md`](./PROMPT-step-single-session.md)
-  ([ADR 0.0.0007](./adr/0_0_0007-step-orchestrator-self-merges.md)), a
-  aprovação humana também é substituída pela auditoria de contexto limpo:
-  a mestra mergeia sozinha quando valem as condições de §3.4 daquele
-  prompt (label `complete` gravado pelo auditor, sem blocker, CI verde,
-  branch atualizada, nenhum fork P/HALT pendente).
-  **Exceção — orquestração autônoma:** com o
-  [`PROMPT-orchestrator-autonomous.md`](./PROMPT-orchestrator-autonomous.md)
-  ([ADR 0.0.0008](./adr/0_0_0008-autonomous-orchestrator-parallel-worktrees.md)),
-  quem mergeia é o **auditor de contexto limpo** que auditou o PR, e só
-  quando valem as condições de merge da §3 daquele prompt (label
-  `complete`, sem blocker, Actions verde no head inclusive `audit-gate`,
-  branch rebaseada sem carona, nenhum fork P pendente).
-  **Exceção — PR auditado, em qualquer fluxo:** fora dos três fluxos
-  acima, o PR **contra `develop`** de Stage ou de issue avulsa também tem
-  a aprovação humana substituída pela auditoria de contexto limpo
-  ([ADR 0.0.0022](./adr/0_0_0022-audit-session-closes-the-pr-it-validated.md)):
-  a sessão que rodou `stage-audit`/`issue-audit` **sem ter implementado o
-  PR** mergeia sozinha, na Fase F da skill, quando valem as condições de
-  §"Fechamento autônomo pela auditoria".
-  Fora dessas quatro exceções, a aprovação continua obrigatória: PR
-  contra `main` (release, hotfix), PR sem auditoria, e PR "auditado" pela
-  mesma sessão que o implementou. Elas são
-  **registradas no dono**, como manda CONVENTIONS §0 — sem isso os ADRs
-  seriam letra morta.
+- **`/code-review` antes do PR e merge pelo humano:** quem implementou roda
+  `/code-review` no diff e corrige o que for real; o merge é do humano, ou de
+  quem ele pedir explicitamente. As exceções de merge sem humano por
+  auditoria de contexto limpo (ADRs 0.0.0004, 0.0.0007, 0.0.0008 e 0.0.0022)
+  foram aposentadas pelo ADR 0.0.0027.
 - **Branch atualizada:** PR precisa estar à frente da base (`Require
   branches to be up to date`).
 - **Conversas resolvidas:** todos os comentários do code review devem
@@ -124,8 +99,7 @@ referenciam esta seção em vez de duplicar a lista:
   preserva historicidade auditável (sequência de commits da Stage no
   branch fica visível em `git log --first-parent develop`).
 
-Mudar qualquer um desses números (ex: coverage de 90 → 80, aprovações de
-1 → 2) exige edição desta seção como ponto único — os ponteiros não
+Mudar qualquer um desses gates (ex: coverage de 90 → 80) exige edição desta seção como ponto único — os ponteiros não
 precisam mudar.
 
 > **Estes gates são hoje OBSERVACIONAIS, não mecânicos.** Branch
@@ -133,11 +107,8 @@ precisam mudar.
 > `gh api repos/:owner/:repo/branches/develop/protection` → **403
 > "Upgrade to GitHub Pro or make this repository public"**. Consequência
 > concreta: um PR com check **vermelho** fica `mergeStateStatus:
-> UNSTABLE`, **não** `BLOCKED` — e `gh pr merge` passa assim mesmo. Isso
-> vale inclusive para o `audit-gate` (o próprio
-> [`audit-gate.yml`](../.github/workflows/audit-gate.yml) admite: "ou
-> aceite como gate observacional"). **O que segura o merge é disciplina,
-> não o GitHub.** Ao migrar para repo público ou GitHub Pro, ativar os
+> UNSTABLE`, **não** `BLOCKED` — e `gh pr merge` passa assim mesmo.
+> **O que segura o merge é disciplina, não o GitHub.** Ao migrar para repo público ou GitHub Pro, ativar os
 > gates como Required Status Checks e atualizar esta nota.
 
 Para confirmar, classe a classe, que cada check rodado por `make check`
@@ -257,7 +228,7 @@ code review. Detalhes e exemplos: CONVENTIONS §4(c).
 
 **Antes de criar, buscar duplicata:** rodar `gh issue list --search "<termos do escopo>"` (use `--state all` se suspeitar que já foi resolvido) e conferir se não existe issue com o **mesmo escopo** — ou cujo escopo **comporta** este trabalho. Se houver, reaproveitar em vez de abrir card concorrente; só criar nova quando nenhuma encaixa. (Issue duplicada fragmenta a rastreabilidade do `Refs #`/`Closes #`.)
 
-**Decidir a forma — issue avulsa ou Stage?** Aplique o litmus de [`PIPELINE.md`](./PIPELINE.md) §4.5 ("o corpo já é o concept, ou pede um concept?"): **issue avulsa** quando o concept+technical cabem no corpo (fix/docs/chore, escopo objetivo, poucas tasks); **Stage** (concept+technical próprios, mesmo enxutos) quando o trabalho **carrega um conceito** — precisa definir modelo/invariante/contrato, tem decisão que merece ADR, ou o corpo não segura o escopo. Na dúvida, comece avulsa e **promova** se ao escrever o corpo você se pegar redigindo um mini-concept.
+**Decidir a forma — issue avulsa ou Stage?** Aplique o litmus de [`PIPELINE.md`](./_arquivo/processo/PIPELINE.md) §4.5 ("o corpo já é o concept, ou pede um concept?"): **issue avulsa** quando o concept+technical cabem no corpo (fix/docs/chore, escopo objetivo, poucas tasks); **Stage** (concept+technical próprios, mesmo enxutos) quando o trabalho **carrega um conceito** — precisa definir modelo/invariante/contrato, tem decisão que merece ADR, ou o corpo não segura o escopo. Na dúvida, comece avulsa e **promova** se ao escrever o corpo você se pegar redigindo um mini-concept.
 
 **Registrar melhoria futura como issue.** Toda melhoria/gap identificado que **não entra no escopo atual** deve virar **issue** — não ficar só num docstring, comentário de código ou `[finding]` em `technical.md`/`concept.md` (registro solto tem risco de esquecimento permanente; a issue é o que garante que o ponto volta à pauta). Se a melhoria ainda é **abstrata/incerta** (não se sabe se será mesmo necessária):
 
@@ -492,7 +463,7 @@ A worktree resolve o primeiro; o critério de conflito resolve os
 outros dois.
 
 **Orquestração autônoma** ([ADR 0.0.0008](./adr/0_0_0008-autonomous-orchestrator-parallel-worktrees.md),
-[`PROMPT-orchestrator-autonomous.md`](./PROMPT-orchestrator-autonomous.md)):
+[`PROMPT-orchestrator-autonomous.md`](./_arquivo/processo/PROMPT-orchestrator-autonomous.md)):
 vale um teto de **seis worktrees de implementação existindo ao
 mesmo tempo** (fixado pelo sponsor em 2026-11-16, issue #190; o motivo
 está na nota datada do ADR; a #65 não removeu este teto), contando as com
@@ -712,7 +683,9 @@ git push --force-with-lease
 gh pr checks <num> --watch
 ```
 
-**2. Gravar a auditoria `complete`** (só a sessão de auditoria —
+**2. Gravar a auditoria `complete`** (até a issue #279, que removeu o
+`audit-gate` e a sessão de auditoria — ADR 0.0.0027; hoje este passo não
+existe) (só a sessão de auditoria —
 CONVENTIONS §3.6) **com a branch já sem conflito**, depois do run do
 último push. A edição do corpo dispara um run novo do `audit-gate`;
 conferir que ele apareceu e ficou verde:
@@ -792,6 +765,11 @@ script sair com 2, religar no principal com
 
 ### Fechamento autônomo pela auditoria
 
+> **Aposentado pela issue #279 ([ADR 0.0.0027](./adr/0_0_0027-adopt-the-economic-harness-arm.md)).**
+> Não há mais sessão de auditoria nem label `complete`; o merge é do humano
+> (§"Gates de PR"). A seção fica como registro de como os PRs até a #279 foram
+> fechados.
+
 A sessão de auditoria que validou um PR fecha esse PR sozinha, sem pedir
 OK: é a **Fase F** da `stage-audit`/`issue-audit`
 ([ADR 0.0.0022](./adr/0_0_0022-audit-session-closes-the-pr-it-validated.md)).
@@ -805,10 +783,10 @@ despachado. Dois fluxos têm outro dono do merge, e neles a auditoria
 termina no label `complete`:
 
 - sessão mestra de Step
-  ([`PROMPT-step-single-session.md`](./PROMPT-step-single-session.md) §3.4,
+  ([`PROMPT-step-single-session.md`](./_arquivo/processo/PROMPT-step-single-session.md) §3.4,
   ADR 0.0.0007): quem mergeia é a mestra;
 - corrida overnight autorizada
-  ([`PROMPT-stage-single-session-autonomous.md`](./PROMPT-stage-single-session-autonomous.md)
+  ([`PROMPT-stage-single-session-autonomous.md`](./_arquivo/processo/PROMPT-stage-single-session-autonomous.md)
   §3, ADR 0.0.0004): quem mergeia é a sessão implementadora.
 
 Se quem pediu a auditoria disse para não mergear, ela não mergeia.
@@ -1024,7 +1002,7 @@ Exemplo de feedback construtivo:
 - Nome de branch **fora de inglês ASCII kebab-case** (ex.: `feat/42-adicionar-login` ou `feat/42-Add-Login` — deve ser `feat/42-add-google-login`; ver §Princípios fundamentais #3 e [`./CONVENTIONS.md`](./CONVENTIONS.md) §1)
 - Branch criada ou trocada **no checkout principal**, ou branch nova que **conflita** com uma em execução ou em review (critérios em §"Branches em execução"). Exceções: usuário pediu **explicitamente** o fluxo de PR parcial (§"Branches em execução" → §Quando precisar trocar de escopo no meio); na orquestração autônoma (ADR 0.0.0008) o teto é de **seis** worktrees de implementação, contando as com PR aberto — bloqueia a **sétima**
 - Body de commit de Task sem bullets, ou commit agrupando vários escopos diferentes (deve quebrar em commits separados por escopo mínimo)
-- Iniciar uma Stage (criar branch da Stage, pasta `docs/stages/N.M-<slug>/`, ou rodar prompt da Fase 3A) **sem que a issue correspondente já exista** no backlog do GitHub. Verificação: `gh issue view <num>` deve retornar a issue. Issue-first é Princípio fundamental #1; sem issue verificável, parar e criar a issue primeiro (ver [`./RUNBOOK-STAGE-LIFECYCLE.md`](./RUNBOOK-STAGE-LIFECYCLE.md) Passo 1 + `scripts/check_stage_issue.py` em `make docs-check`)
+- Iniciar uma Stage (criar branch da Stage, pasta `docs/stages/N.M-<slug>/`, ou rodar prompt da Fase 3A) **sem que a issue correspondente já exista** no backlog do GitHub. Verificação: `gh issue view <num>` deve retornar a issue. Issue-first é Princípio fundamental #1; sem issue verificável, parar e criar a issue primeiro (ver [`./RUNBOOK-STAGE-LIFECYCLE.md`](./_arquivo/processo/RUNBOOK-STAGE-LIFECYCLE.md) Passo 1 + `scripts/check_stage_issue.py` em `make docs-check`)
 
 **Ação:** Explicar o problema, sugerir correção, e exigir confirmação explícita se insistir:
 

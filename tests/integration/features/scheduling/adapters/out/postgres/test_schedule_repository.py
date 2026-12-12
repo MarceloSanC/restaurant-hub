@@ -363,7 +363,7 @@ def test_save_nao_regrava_periodo_nem_calendario(
 # ---------------------------------------------------------------------------
 # Mutantes equivalentes do adapter (issue #217)
 #
-# A corrida de mutação (`[tool.mutmut]`, job `mutation` do `audit-gate.yml`) muta este
+# A corrida de mutação (`[tool.mutmut]`, job `mutation` do `mutation.yml`) muta este
 # adapter. Os sobreviventes abaixo não têm teste porque nenhum estado que o schema admite
 # os distingue do original; cada um nomeia a premissa e o teste que a trava. Se a premissa
 # cair (o teste dela mudar), o mutante deixa de ser equivalente e precisa de teste.

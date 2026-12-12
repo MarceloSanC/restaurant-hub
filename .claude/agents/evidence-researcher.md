@@ -24,7 +24,7 @@ Não decida por preferência; relate o que a evidência sustenta e onde ela não
 3. **Implementação** da lib na versão travada no `uv.lock` (leia a versão lá; código na tag
    correspondente).
 
-## Fonte primária por tipo de regra (docs/PROMPT-step-single-session.md §1)
+## Fonte primária por tipo de regra
 
 - **Trabalhista/jornada:** texto consolidado da CLT e leis correlatas no Planalto
   (artigo/§/inciso, redação vigente — MP caducada não conta); convenção coletiva da categoria;

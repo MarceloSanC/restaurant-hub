@@ -21,7 +21,7 @@ depends_on: [3.3-staff-persistence]
 >
 > **Stage é a unidade de ciclo concept→technical→execução.** Sobre
 > hierarquia (Step → Stage → Task) e critérios de atomicidade, ver
-> [`PIPELINE.md`](../../PIPELINE.md) §4.
+> [`PIPELINE.md`](../../_arquivo/processo/PIPELINE.md) §4.
 >
 > **Status (apenas dois estados).** `draft` desde a criação; `done` após
 > o gate humano. Regressão `done → draft` é **permitida** quando a
@@ -726,7 +726,7 @@ consulta, não na estrutura.
 > mesmo conteúdo, com agrupamento diferente por duas razões mecânicas: as três
 > Tasks de escopo de unidade (2–4 abaixo) colapsam em duas, porque o corte entre
 > elas produz commit vermelho; e a Task 6 abaixo se divide em duas, porque
-> [`PIPELINE.md`](../../PIPELINE.md) §4.3 proíbe criar port e adapter desse port
+> [`PIPELINE.md`](../../_arquivo/processo/PIPELINE.md) §4.3 proíbe criar port e adapter desse port
 > no mesmo commit. Justificativa completa em `technical.md` §1.
 
 | # | Task | Camada |

@@ -3,10 +3,11 @@ title: ADR 0.0.0021 — A planned budget of 1 to 3 full gates per Stage replaces
 description: Architecture Decision Record
 when-use: Reference when writing the gate plan of a technical.md (Fase 3B), deciding what to run before a Task commit, adding a fourth full-gate point to a Stage, placing a gate point in a Stage that feeds a totality sweep, or before re-introducing a full gate on every commit or Task
 keywords: [adr, process, gates, make-check, gate-plan, budget, totality-sweep, github-actions, docs-check, issue-163]
-status: accepted
+status: superseded
 created_at: 2026-11-16
-updated_at: 2026-11-22
+updated_at: 2026-12-12
 adr_id: "0.0.0021"
+superseded_by: "0.0.0027"
 decision: 'Each Task runs only its own tests (the test files it wrote or changed plus the totality sweeps its files feed) and the pre-commit hooks; the full `make check` must be green only at the 1 to 3 points per Stage that the gate plan in §1 of the technical.md names, the exit gate included, and a 4th point needs a written justification or becomes a `[deviation]`. A point is met by a local run or, under the orchestrator, by the Actions run of that commit. check_docs_pointers.py rejects the retired rule in the normative docs.'
 context_stage: 0.0-global
 bounded_context: transversal
@@ -20,7 +21,11 @@ bounded_context: transversal
 
 ## Status
 
-`accepted` — issue #163, item 7 of issue #65, approved by the sponsor on 2026-10-19.
+`superseded`
+
+> **Superseded (2026-12-12) by [ADR 0.0.0027](./0_0_0027-adopt-the-economic-harness-arm.md)** (issue #279): the Stage pipeline, the audit session and the merge by audit were replaced by `docs/COMO-TRABALHAMOS.md`. The text below is the record of how it worked until then.
+
+Originally `accepted` — issue #163, item 7 of issue #65, approved by the sponsor on 2026-10-19.
 
 Ported from the financial-forecasting repo (FF), which retired the same rule in its issues #110 and #185: FF decision record `0.0.0059` ("A planned budget of 1–3 full gates per Stage instead of a gate on every Task"), FF commits `93377c5d`, `1dd3c863`, `ef4349ed` and `6558cd0b`.
 
@@ -28,7 +33,7 @@ Does not change [ADR 0.0.0008](./0_0_0008-autonomous-orchestrator-parallel-workt
 
 ## Context
 
-`docs/PROMPT-stage-single-session.md` (Fase 4, step 5) set a baseline for every Task: the full `make check` green before the commit. `docs/RUNBOOK-STAGE-LIFECYCLE.md` Passo 9 ran `make check` before each Task commit, and `docs/PROMPT-step-single-session.md` repeated the rule in its phase table.
+`docs/_arquivo/processo/PROMPT-stage-single-session.md` (Fase 4, step 5) set a baseline for every Task: the full `make check` green before the commit. `docs/_arquivo/processo/RUNBOOK-STAGE-LIFECYCLE.md` Passo 9 ran `make check` before each Task commit, and `docs/_arquivo/processo/PROMPT-step-single-session.md` repeated the rule in its phase table.
 
 Three facts made the rule cost more than it returned:
 
@@ -54,17 +59,17 @@ These tests reject any incremental change: a new error, use case, route or DTO w
 3. **Budget: 1 to 3 points per Stage, the exit gate included.** The exit gate (RUNBOOK Passo 10) is always one of them. A 4th or later point needs a justification written in the plan: the concrete break that point catches, and why the next planned point would catch it too late. "To be safe" is not a justification. When the need shows up during execution, the extra point is recorded as a `[deviation]` in §7 with the same justification.
 4. **Where a mid-Stage point goes.** Right after the last Task of a group whose break would invalidate the Tasks that follow. The groups are: a change to a port or contract read by another bounded context or layer; a change to `shared/` or to the composition root; a change to dependencies, tool configuration, gate scripts, a shared `conftest.py` or a migration. The author orders the Tasks so that these changes cluster and one point covers them. The totality sweeps add one more candidate, placed after the first Task of its group and not the last (item 5c). A Stage with none of these cases needs only the exit gate.
 5. **Totality sweeps.**
-   - (a) **Planned red stays forbidden.** A Task still carries, in the same commit, its entry in every totality its files feed: the new error goes with its line in the status map, the new use case with the container, the new route with its override and route-table rows. `docs/PIPELINE.md` §4.3 criterion 1 ("commitável de forma limpa") is unchanged. What this ADR accepts is accidental red between two points, not red by design.
+   - (a) **Planned red stays forbidden.** A Task still carries, in the same commit, its entry in every totality its files feed: the new error goes with its line in the status map, the new use case with the container, the new route with its override and route-table rows. `docs/_arquivo/processo/PIPELINE.md` §4.3 criterion 1 ("commitável de forma limpa") is unchanged. What this ADR accepts is accidental red between two points, not red by design.
    - (b) **The sweep is one of the Task's own tests.** The test files of the totalities a Task feeds go in that Task's verification command, next to the tests it wrote. Fase 3B maps them before cutting the Tasks. So the rejection of an incremental change is still seen at the commit, by a focused `pytest` and not by the full gate.
    - (c) **A totality is a reason to place a point.** A sweep the plan failed to map is red outside the Task's own tests, and every later Task of the same kind repeats the miss. When two or more Tasks feed the same totality, the first of them is a candidate mid-Stage point: the full gate there confirms the map before the pattern is replicated. The plan spends the budget on the totality whose miss would cost the most Tasks to redo.
 6. **How a point is met.** A point is met when `make check` exits 0 on the commit of the point's Task. In the manual mode that is a local run. Under the orchestrator (ADR 0.0.0008, unchanged) it is the `lint-and-test` job green on the Actions run whose head is that commit, with no local `make check`. Under the orchestrator the implementer keeps pushing after every Task and Actions runs on every push, at no local cost. The budget counts the points where the executor must hold for the verdict before it starts the next Task. Between points it does not wait. A red run that shows up between points is fixed before the next Task, like any red gate.
 7. **A red point** is fixed with a `fix(<scope>): ... [N.M/task-NN-fix]` commit before the next Task.
 8. **Standalone issues** follow the same rule. An issue has no technical.md, so the plan is listed with the sub-tasks. The default is one point, the exit. An extra point that shows up during execution goes in the PR body as a `[deviation]`.
 9. **`make check` stays the only verdict**, literally what CI runs ([ADR 2.3.0001](./2_3_0001-integration-tests-require-real-postgres.md)). The exit gates of a Stage are unchanged.
-10. **Drift guard.** `scripts/check_docs_pointers.py`, wired in `make docs-check`, rejects the retired rule (the full gate tied to every commit or Task) in the normative docs, and fails if the two homes of the new rule lose their heading: `docs/PIPELINE.md` §9.6 and the "Plano de gates" slot of `docs/templates/stage-technical.md`.
+10. **Drift guard.** `scripts/check_docs_pointers.py`, wired in `make docs-check`, rejects the retired rule (the full gate tied to every commit or Task) in the normative docs, and fails if the two homes of the new rule lose their heading: `docs/_arquivo/processo/PIPELINE.md` §9.6 and the "Plano de gates" slot of `docs/templates/stage-technical.md`.
 11. **Transition.** The rule applies to Stages and issues whose branch is opened after this ADR merges into `develop`. Stages in flight at the merge (2.7, 3.11 and 4.4) finish under the prompt they started with: their technical.md has no gate plan and none is required of them.
 
-The operational rules have a single source, `docs/PIPELINE.md` §9.6. `docs/CONVENTIONS.md` §0 makes PIPELINE the owner of phases and conceptual gates. The RUNBOOK, the prompts and the template point to it.
+The operational rules have a single source, `docs/_arquivo/processo/PIPELINE.md` §9.6. `docs/CONVENTIONS.md` §0 makes PIPELINE the owner of phases and conceptual gates. The RUNBOOK, the prompts and the template point to it.
 
 ## Alternatives considered
 
@@ -96,14 +101,14 @@ The operational rules have a single source, `docs/PIPELINE.md` §9.6. `docs/CONV
 
 ### Alternative F — Under the orchestrator, push only at the gate points
 - **Pros:** the number of Actions runs equals the number of points.
-- **Cons:** changes how ADR 0.0.0008 item 3 is applied (a draft PR at the first push "so every push runs the full `make check` on Actions"; `docs/PROMPT-orchestrator-autonomous.md` §1 item 3 has the implementer push after every Task) and throws away verdicts that cost nothing locally.
+- **Cons:** changes how ADR 0.0.0008 item 3 is applied (a draft PR at the first push "so every push runs the full `make check` on Actions"; `docs/_arquivo/processo/PROMPT-orchestrator-autonomous.md` §1 item 3 has the implementer push after every Task) and throws away verdicts that cost nothing locally.
 - **Why rejected:** the scarce resource is the local machine and the time spent waiting, not Actions runs. The budget counts waits.
 
 ## Decision records
 
 ```
 [decision:C] D1 — Which doc owns the operational rule of the gate plan?
-Escolha: docs/PIPELINE.md §9.6 · Alternativas: a new RUNBOOK section (as in FF); the PROMPT-stage itself · Degrau (C): 1
+Escolha: docs/_arquivo/processo/PIPELINE.md §9.6 · Alternativas: a new RUNBOOK section (as in FF); the PROMPT-stage itself · Degrau (C): 1
 Base: docs/CONVENTIONS.md §0, table "Classe de regra": "Hierarquia Step/Stage/Task, atomicidade, fases e gates conceituais" belongs to PIPELINE.md; the RUNBOOK owns only the gate checklists (Passos 5/7/10)
 Verificado: não verificado (§4.2) — not a port, schema, OpenAPI contract or security rule
 Configuração candidata: nenhuma · Reversível: sim
@@ -120,7 +125,7 @@ Configuração candidata: nenhuma · Reversível: sim
 ```
 [decision:C] D3 — Totality sweeps reject incremental change; per-Task tests would not run them
 Escolha: the Task carries its entry and runs the mapped sweeps as its own tests; the first Task feeding a repeated totality is a candidate point · Alternativas: allow a red window closed by a point (Alternative D); a point after every Task that feeds a totality (breaks the budget) · Degrau (C): 1
-Base: docs/PIPELINE.md §4.3 criterion 1: "Ser **commitável de forma limpa** (estado consistente entre commits)"
+Base: docs/_arquivo/processo/PIPELINE.md §4.3 criterion 1: "Ser **commitável de forma limpa** (estado consistente entre commits)"
 Verificado: não verificado (§4.2) — same reason
 Configuração candidata: nenhuma · Reversível: sim
 ```
@@ -158,7 +163,7 @@ Configuração candidata: nenhuma · Reversível: sim
 - FF decision record `0.0.0059` and FF commits `93377c5d`, `1dd3c863`, `ef4349ed`, `6558cd0b` (financial-forecasting repo, issues #110 and #185): the origin. The record was created as `0.0.0058` in `93377c5d` and renumbered to `0.0.0059` in FF commit `53bbd723`.
 - [ADR 0.0.0008](./0_0_0008-autonomous-orchestrator-parallel-worktrees.md): the full gate on Actions for orchestrated runs.
 - [ADR 2.3.0001](./2_3_0001-integration-tests-require-real-postgres.md): the CI job runs literally `make check`.
-- `docs/PIPELINE.md` §9.6: the operational single source. §4.3: the atomic-Task criteria.
+- `docs/_arquivo/processo/PIPELINE.md` §9.6: the operational single source. §4.3: the atomic-Task criteria.
 - `docs/templates/stage-technical.md` §1 "Plano de gates".
 - `scripts/check_docs_pointers.py`, `tests/unit/test_check_docs_pointers.py`.
 - `scripts/check_gate_plan.py`, `tests/unit/test_check_gate_plan.py` (issue #201).

@@ -106,6 +106,7 @@ def _problemas(tmp_path: pathlib.Path, texto: str, nome: str = "docs/x.md") -> l
 
 
 def test_o_repositorio_real_cita_o_roadmap_so_por_ancora_que_resolve() -> None:
+    # Desde a issue #279 as âncoras `§Stage N.M` resolvem no detalhamento arquivado.
     assert gate.problemas(_REPO_ROOT) == []
 
 

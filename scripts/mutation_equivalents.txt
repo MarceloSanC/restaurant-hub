@@ -1,7 +1,7 @@
 # Mutantes equivalentes conhecidos da corrida de mutação (issue #217).
 #
 # `scripts/check_mutation_run.py --equivalentes` confere esta lista contra a
-# saída do `mutmut results` no job `mutation` do `audit-gate.yml`:
+# saída do `mutmut results` no job `mutation` do `mutation.yml`:
 # - mutante não morto fora daqui reprova (sobrevivente novo: teste ou entrada
 #   nova, com a justificativa);
 # - item daqui que não sobreviveu reprova (lista desatualizada: o mutmut numera

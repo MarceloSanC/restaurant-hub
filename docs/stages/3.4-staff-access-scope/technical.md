@@ -38,7 +38,7 @@ tasks_count: 6
 > `feat/40-3-4-staff-http` — nome antigo, mantido de propósito: a branch nasceu
 > antes do corte da Fase 3A, e renomeá-la depois do primeiro push só produziria
 > ruído de referência. Não há sub-PRs internos. Sobre o fluxo Git completo ver
-> [`PIPELINE.md`](../../PIPELINE.md) §10.
+> [`PIPELINE.md`](../../_arquivo/processo/PIPELINE.md) §10.
 
 ## 1. Contexto e estratégia de execução
 
@@ -144,12 +144,12 @@ contrato, fronteira nem critério de aceite**, por duas razões mecânicas:
 - as três Tasks de escopo de unidade **colapsam em duas** (03 e 04), porque o
   corte entre elas produz commit vermelho — a caixa acima demonstra;
 - a Task de `AccessGuard` **se divide em duas** (05 e 06), porque o critério 4 de
-  Task Atômica ([`PIPELINE.md`](../../PIPELINE.md) §4.3) proíbe criar port e
+  Task Atômica ([`PIPELINE.md`](../../_arquivo/processo/PIPELINE.md) §4.3) proíbe criar port e
   adapter desse port no mesmo commit — e o tradutor **é** o adapter do
   `AccessGuard`.
 
 Total: **6 Tasks**, o mesmo número que o concept validou em §12. Pelo critério de
-[`PROMPT-stage-single-session.md`](../../PROMPT-stage-single-session.md)
+[`PROMPT-stage-single-session.md`](../../_arquivo/processo/PROMPT-stage-single-session.md)
 §"Verificação de gap no Concept", isto é **refinamento de detalhe**, não gap
 material — o concept **não regride**.
 
@@ -1008,7 +1008,7 @@ Task 05 (port AccessGuard + leis + fake) ─────────► Task 06 
   (commits), §6 (tamanho de Stage)
 - [`../../LAYOUT.md`](../../LAYOUT.md) §3 (dependências), §6 (composition root), §8
   (o pacote `in`)
-- [`../../PIPELINE.md`](../../PIPELINE.md) §4.3 (Task Atômica)
+- [`../../PIPELINE.md`](../../_arquivo/processo/PIPELINE.md) §4.3 (Task Atômica)
 - Stages precedentes: [`../3.2-staff-application/concept.md`](../3.2-staff-application/concept.md)
   (leis dos ports), [`../3.3-staff-persistence/technical.md`](../3.3-staff-persistence/technical.md)
   (§7 byte NUL; a promoção da suíte de contrato),
@@ -1036,7 +1036,7 @@ Task 05 (port AccessGuard + leis + fake) ─────────► Task 06 
 > Preenchida durante/após a **Fase 4**. **Apenas esta seção é editável
 > após `status: done`** — alterações fora dos marcadores
 > `BEGIN/END: post-execution` são rejeitadas no Passo 10 do
-> [`RUNBOOK-STAGE-LIFECYCLE.md`](../../RUNBOOK-STAGE-LIFECYCLE.md) via
+> [`RUNBOOK-STAGE-LIFECYCLE.md`](../../_arquivo/processo/RUNBOOK-STAGE-LIFECYCLE.md) via
 > `scripts/check_technical_postexec.py`. O frontmatter `updated_at`
 > **não muda** com edições aqui — cada entrada carrega data + autor.
 >

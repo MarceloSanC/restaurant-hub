@@ -200,14 +200,16 @@ RETIRED_RULES: tuple[RetiredRule, ...] = (
         reason=(
             "`make check` completo amarrado a todo commit ou a toda Task: regra aposentada "
             "pelo ADR 0.0.0021. Por Task rodam só os testes dela; o `make check` completo "
-            "roda nos 1 a 3 pontos do plano de gates (docs/PIPELINE.md §9.6)"
+            "roda nos 1 a 3 pontos do plano de gates (docs/_arquivo/processo/PIPELINE.md §9.6)"
         ),
     ),
 )
 
 REQUIRED_HEADINGS: tuple[RequiredHeading, ...] = (
     RequiredHeading(
-        path="docs/PIPELINE.md",
+        # Arquivado na issue #279 (ADR 0.0.0027); os docs arquivados e as Stages
+        # anteriores seguem apontando para a §9.6.
+        path="docs/_arquivo/processo/PIPELINE.md",
         heading="### 9.6 Plano de gates",
         reason=(
             "fonte única do plano de gates (ADR 0.0.0021): RUNBOOK, PROMPTs e template "
@@ -229,7 +231,8 @@ REQUIRED_HEADINGS: tuple[RequiredHeading, ...] = (
 RETIRED_BLOCK_REASON = (
     "bloco de comandos que roda `make check` antes do `git commit` de uma Task (marca "
     "`task-`): regra aposentada pelo ADR 0.0.0021. Por Task rodam só os testes dela; o "
-    "`make check` completo roda nos 1 a 3 pontos do plano de gates (docs/PIPELINE.md §9.6)"
+    "`make check` completo roda nos 1 a 3 pontos do plano de gates "
+    "(docs/_arquivo/processo/PIPELINE.md §9.6)"
 )
 # Abertura ou fechamento de cerca, com a linguagem depois dela.
 _FENCE = re.compile(r"^[\s>]*(`{3,}|~{3,})(.*)$")

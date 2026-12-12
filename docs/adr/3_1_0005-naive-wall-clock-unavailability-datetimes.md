@@ -101,6 +101,6 @@ needed) — never by the staff domain.
   interpretation in the unit's timezone).
 - [`docs/domain/staff/workforce.md`](../domain/staff/workforce.md) §3.6 (temporal
   interpretation); [`overview.md`](../overview.md) §6 (timezone per unit is configuration).
-- Process: [`PROMPT-step-single-session.md`](../PROMPT-step-single-session.md) §2; raised as a
+- Process: [`PROMPT-step-single-session.md`](../_arquivo/processo/PROMPT-step-single-session.md) §2; raised as a
   finding by the Checkpoint A conformity reviewer (2026-07-27) — representation had a real
   discarded alternative and lacked an ADR.

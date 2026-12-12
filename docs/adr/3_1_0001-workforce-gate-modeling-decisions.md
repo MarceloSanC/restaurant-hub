@@ -24,7 +24,7 @@ bounded_context: staff
 
 These three decisions were taken at the **domain gate of Step 3** (2026-07-23), while
 synthesizing the theory layer [`docs/domain/staff/workforce.md`](../domain/staff/workforce.md)
-required by [`PROMPT-step-single-session.md`](../PROMPT-step-single-session.md) §1. Per §2 of the
+required by [`PROMPT-step-single-session.md`](../_arquivo/processo/PROMPT-step-single-session.md) §1. Per §2 of the
 same prompt, every fork with a **real discarded alternative** is registered as an ADR — this ADR
 consolidates the three forks of the gate that met that bar. Decision **(i)** was made by the
 **human sponsor** (Marcelo, 2026-07-23, via assisted decision); decisions **(ii)** and **(iii)**
@@ -164,5 +164,5 @@ exactly the drift the gate exists to prevent.
   time ranges).
 - Kickoff decisions (project memory, 2026-07-16/19): #2 (global unique e-mail/User), #5 (fixed
   schedule = hours/week).
-- Process: [`PROMPT-step-single-session.md`](../PROMPT-step-single-session.md) §1 (domain gate),
+- Process: [`PROMPT-step-single-session.md`](../_arquivo/processo/PROMPT-step-single-session.md) §1 (domain gate),
   §2 (fork with real alternative → ADR); sponsor decision (i) on 2026-07-23.

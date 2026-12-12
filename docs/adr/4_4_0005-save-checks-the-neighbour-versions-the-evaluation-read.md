@@ -123,7 +123,7 @@ vizinhas depois dos ids · Degrau: 4 (recusas de "releia" antes da de conteúdo)
 Configuração candidata: nenhuma · Reversível: sim
 ```
 
-The litmus of `docs/PIPELINE.md` §4.5 (issue × Stage) was weighed: the change adds a port
+The litmus of `docs/_arquivo/processo/PIPELINE.md` §4.5 (issue × Stage) was weighed: the change adds a port
 law, which is the signal of a Stage, but it is an extension of an existing law (L-SC4) over
 concepts already modelled (neighbour, version, refusal, unit lock), and the issue body already
 stated the solution (`save` receives the neighbour versions and refuses with

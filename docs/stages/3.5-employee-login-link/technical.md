@@ -1002,7 +1002,7 @@ T06 (Email NUL) ─► T07 (tijolos identity) ─► T08 (fachada) ────�
 > Preenchida durante/após a **Fase 4**. **Apenas esta seção é editável após
 > `status: done`** — alterações fora dos marcadores
 > `BEGIN/END: post-execution` são rejeitadas no Passo 10 do
-> [`RUNBOOK-STAGE-LIFECYCLE.md`](../../RUNBOOK-STAGE-LIFECYCLE.md) via
+> [`RUNBOOK-STAGE-LIFECYCLE.md`](../../_arquivo/processo/RUNBOOK-STAGE-LIFECYCLE.md) via
 > `scripts/check_technical_postexec.py`. O frontmatter `updated_at`
 > **não muda** com edições aqui — cada entrada carrega data + autor.
 >
