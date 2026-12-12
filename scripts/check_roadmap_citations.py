@@ -54,6 +54,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROADMAP = Path("docs") / "roadmap.md"
+# O detalhamento por Step saiu do roadmap para cá na issue #279 (ADR 0.0.0027): as
+# âncoras `§Stage N.M` dos docs anteriores resolvem nele.
+ARQUIVO_DO_ROADMAP = Path("docs") / "_arquivo" / "roadmap-detalhamento-por-step.md"
 
 # Onde moram os docs que citam o roadmap. A raiz entra só no primeiro nível
 # (CLAUDE.md, README.md); `.venv`, `htmlcov` e afins nunca são varridos.
@@ -233,8 +236,8 @@ def arquivos(repo_root: Path) -> list[Path]:
     candidatos = list(repo_root.glob("*.md"))
     for pasta in PASTAS_VARRIDAS:
         candidatos.extend((repo_root / pasta).rglob("*.md"))
-    roadmap = (repo_root / ROADMAP).resolve()
-    return sorted(p for p in candidatos if p.resolve() != roadmap)
+    proprios = {(repo_root / ROADMAP).resolve(), (repo_root / ARQUIVO_DO_ROADMAP).resolve()}
+    return sorted(p for p in candidatos if p.resolve() not in proprios)
 
 
 def problemas(repo_root: Path) -> list[str]:
@@ -243,6 +246,9 @@ def problemas(repo_root: Path) -> list[str]:
     if not caminho_roadmap.exists():
         return [f"FATAL: {ROADMAP.as_posix()} não existe"]
     todas = secoes(caminho_roadmap.read_text(encoding="utf-8-sig"))
+    arquivo_do_roadmap = repo_root / ARQUIVO_DO_ROADMAP
+    if arquivo_do_roadmap.is_file():
+        todas += secoes(arquivo_do_roadmap.read_text(encoding="utf-8-sig"))
 
     saida: list[str] = []
     for arquivo in arquivos(repo_root):

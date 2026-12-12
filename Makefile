@@ -124,7 +124,7 @@ $(error check-fast exige TESTS="<caminhos de teste da fatia>")
 endif
 # No Windows, `TESTS="..."` mal citado vira a pasta atual e roda a suíte inteira.
 ifneq ($(filter-out tests/%,$(TESTS)),)
-$(error check-fast: todo caminho em TESTS começa com tests/ (recebido: $(filter-out tests/%,$(TESTS))))
+$(error check-fast: todo caminho em TESTS comeca com tests/ (recebido: $(filter-out tests/%,$(TESTS))))
 endif
 endif
 

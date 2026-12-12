@@ -56,7 +56,7 @@ _PROMPT_STEP_OLD = (
 def _repo(tmp_path: pathlib.Path, files: dict[str, str]) -> pathlib.Path:
     """Um repositório de mentira com as duas seções exigidas e os arquivos pedidos."""
     base = {
-        "docs/PIPELINE.md": "# Pipeline\n\n### 9.6 Plano de gates\n\nRegra.\n",
+        "docs/_arquivo/processo/PIPELINE.md": "# Pipeline\n\n### 9.6 Plano de gates\n\nRegra.\n",
         "docs/templates/stage-technical.md": "# Technical\n\n### Plano de gates\n\nTabela.\n",
     }
     for rel, content in {**base, **files}.items():
@@ -398,7 +398,9 @@ def test_a_renamed_required_heading_is_rejected(tmp_path: pathlib.Path, required
 def test_a_missing_required_file_is_rejected(tmp_path: pathlib.Path, required: object) -> None:
     """O arquivo que abrigava a seção sumiu: o achado diz qual."""
     assert isinstance(required, gate.RequiredHeading)
-    repo = _repo(tmp_path, {})
+    # Um doc normativo a mais: sem ele, apagar o template deixaria a varredura sem
+    # nada a ler (o PIPELINE, arquivado na issue #279, fica fora dela).
+    repo = _repo(tmp_path, {"CLAUDE.md": "# Contexto\n"})
     (repo / required.path).unlink()
     [problem] = gate.problems(repo)
     assert problem.startswith(f"{required.path}: arquivo não existe")
@@ -406,7 +408,7 @@ def test_a_missing_required_file_is_rejected(tmp_path: pathlib.Path, required: o
 
 def test_trailing_spaces_do_not_hide_a_heading(tmp_path: pathlib.Path) -> None:
     """Espaço no fim da linha do título não conta como ausência."""
-    repo = _repo(tmp_path, {"docs/PIPELINE.md": "### 9.6 Plano de gates   \n"})
+    repo = _repo(tmp_path, {"docs/_arquivo/processo/PIPELINE.md": "### 9.6 Plano de gates   \n"})
     assert gate.problems(repo) == []
 
 
@@ -447,7 +449,11 @@ def test_main_exits_2_when_no_normative_doc_is_found(
 
 
 # ---------------------------------------------------------------------------
-# Contra os docs reais: saiu com a issue #279 (ADR 0.0.0027). Os prompts e o
-# runbook que carregavam a regra foram arquivados em docs/_arquivo/processo/ e o
-# `docs-check` deixou o `make check`; o validador segue coberto pelos fixtures.
+# Contra os docs reais. Os testes de mutação sobre os prompts e o runbook saíram
+# com a issue #279 (ADR 0.0.0027): esses docs foram arquivados em
+# docs/_arquivo/processo/, fora da varredura.
 # ---------------------------------------------------------------------------
+
+
+def test_the_real_docs_are_clean() -> None:
+    assert gate.problems(_REPO_ROOT) == []
