@@ -683,7 +683,9 @@ git push --force-with-lease
 gh pr checks <num> --watch
 ```
 
-**2. Gravar a auditoria `complete`** (só a sessão de auditoria —
+**2. Gravar a auditoria `complete`** (até a issue #279, que removeu o
+`audit-gate` e a sessão de auditoria — ADR 0.0.0027; hoje este passo não
+existe) (só a sessão de auditoria —
 CONVENTIONS §3.6) **com a branch já sem conflito**, depois do run do
 último push. A edição do corpo dispara um run novo do `audit-gate`;
 conferir que ele apareceu e ficou verde:

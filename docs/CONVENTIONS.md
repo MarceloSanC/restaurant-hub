@@ -28,7 +28,8 @@ O dono vence; corrija o eco.
 | Hierarquia Step/Stage/Task, atomicidade, fases e gates conceituais, litmus issue×Stage, exceções | [`PIPELINE.md`](./_arquivo/processo/PIPELINE.md) |
 | Checklists operacionais de gate (concept / technical / saída da Stage) | [`RUNBOOK-STAGE-LIFECYCLE.md`](./_arquivo/processo/RUNBOOK-STAGE-LIFECYCLE.md) Passos 5/7/10 |
 | Arquitetura e regras de import | [`LAYOUT.md`](./LAYOUT.md) |
-| Procedimento de auditoria e falsos verdes | skills `stage-audit` / `issue-audit` |
+| Como trabalhar numa tarefa: triagem N0/N1/N2, nível de teste, fechamento | [`COMO-TRABALHAMOS.md`](./COMO-TRABALHAMOS.md) |
+| Procedimento de auditoria e falsos verdes (até a issue #279) | skills `stage-audit` / `issue-audit`, removidas na #279 (ADR 0.0.0027) |
 
 **Regra do eco:** citar uma regra fora do doc dono é permitido como
 **1 frase + ponteiro** (a regra acionável fica no ponto de uso); o texto
@@ -415,7 +416,8 @@ redefine):
 - **Só a sessão de auditoria** grava `complete` (fase de aplicação de
   `stage-audit`/`issue-audit`), junto do comentário do veredito no PR.
   Gravar `complete` à mão sem auditoria burla o gate.
-- **Gate `audit-gate`** ([`.github/workflows/audit-gate.yml`](../.github/workflows/audit-gate.yml)):
+- **Gate `audit-gate`** (o `audit-gate.yml`, removido na issue #279 — a corrida de mutação que morava nele
+  foi para o `mutation.yml`):
   extrai o valor da linha canônica e passa **iff** `complete` — *fail
   closed* (ausente/inválido → falha). Lê **só** essa linha, então as
   palavras `draft`/`review`/`complete` podem aparecer livremente na prosa
