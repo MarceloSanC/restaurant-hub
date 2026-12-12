@@ -105,8 +105,9 @@ def _problemas(tmp_path: pathlib.Path, texto: str, nome: str = "docs/x.md") -> l
     return list(gate.problemas(_repo(tmp_path, {nome: texto})))
 
 
-def test_o_repositorio_real_cita_o_roadmap_so_por_ancora_que_resolve() -> None:
-    assert gate.problemas(_REPO_ROOT) == []
+# Sem o teste do repositório real desde a issue #279: o `docs-check` saiu do
+# `make check` (ADR 0.0.0027) e as âncoras citadas apontam para o detalhamento
+# por Step, arquivado. O validador segue testado sobre os fixtures abaixo.
 
 
 # --- Regra 1: número de linha ---------------------------------------------------
