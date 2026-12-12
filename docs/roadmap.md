@@ -301,6 +301,18 @@ O detalhamento por Step (blocos por Stage, file-scope e notas de fechamento) foi
 [`_arquivo/roadmap-detalhamento-por-step.md`](./_arquivo/roadmap-detalhamento-por-step.md) na issue #279.
 O escopo de uma Stage ou issue nova vai no corpo da issue ([`COMO-TRABALHAMOS.md`](./COMO-TRABALHAMOS.md) §1).
 
+Bounded contexts declarados (o `scripts/check_adr_bounded_context.py` lê daqui o conjunto válido
+para o `bounded_context` dos ADRs; BC novo entra nesta lista no PR que o cria):
+
+```yaml
+bounded_context: identity
+bounded_context: staff
+bounded_context: scheduling
+bounded_context: shared
+bounded_context: timeclock
+bounded_context: hub
+```
+
 ---
 
 ## Lacunas conhecidas
