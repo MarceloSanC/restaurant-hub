@@ -15,16 +15,16 @@
   --radius: 0.625rem;
 
   /* superfícies */
-  --background: oklch(0.985 0.003 75);
+  --background: oklch(0.995 0.001 75);
   --foreground: oklch(0.22 0.015 60);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.22 0.015 60);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.22 0.015 60);
-  --muted: oklch(0.955 0.005 75);
+  --muted: oklch(0.973 0.003 75);
   --muted-foreground: oklch(0.48 0.015 60);
-  --border: oklch(0.91 0.006 75);
-  --input: oklch(0.88 0.008 75);
+  --border: oklch(0.93 0.004 75);
+  --input: oklch(0.9 0.005 75);
   --ring: oklch(0.6 0.12 45);
 
   /* acento (marca) — terracota quente, legível como fundo de botão */
@@ -44,9 +44,9 @@
   --info-foreground: oklch(0.99 0 0);
 
   /* navegação lateral */
-  --sidebar: oklch(0.97 0.004 75);
+  --sidebar: oklch(0.99 0.002 75);
   --sidebar-foreground: oklch(0.3 0.015 60);
-  --sidebar-active: oklch(0.93 0.02 45);
+  --sidebar-active: oklch(0.95 0.025 45);
 
   /* Paleta categórica de gráficos — os 6 primeiros slots da paleta de referência da skill
      `dataviz`, em ordem FIXA (nunca ciclar; a cor segue a entidade, não a posição).
