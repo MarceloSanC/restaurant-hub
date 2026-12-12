@@ -592,6 +592,21 @@ def _scripts_run_by(target: str) -> list[str]:
 
 
 @pytest.mark.unit
+def test_check_fast_runs_the_static_checks_of_check() -> None:
+    """O `check-fast` roda os mesmos checks estáticos do `check`, sem o `test-gate`.
+
+    Checagem estática a menos no gate por Task só aparece no `make check` do fim,
+    depois de N commits apoiados nela (issue #279).
+    """
+    assert prerequisites("check-fast") == [
+        target for target in _check_prerequisites() if target != "test-gate"
+    ]
+    lines = (REPO_ROOT / "Makefile").read_text(encoding="utf-8").splitlines()
+    [header] = [i for i, line in enumerate(lines) if line.startswith("check-fast:")]
+    assert lines[header + 1] == "	uv run pytest $(TESTS) -q"
+
+
+@pytest.mark.unit
 def test_check_does_not_run_docs_check() -> None:
     """O `check` não roda o `docs-check` (issue #279, ADR 0.0.0027).
 

@@ -10,7 +10,7 @@
 # condicional vive em scripts Python (ex.: scripts/clean.py).
 
 .DEFAULT_GOAL := help
-.PHONY: help setup install run migrate check lint fmt fmt-check typecheck layout-check import-check lock-check docs-check test test-fast test-cov test-gate clean worktree worktree-orphans docker-build docker-build-prod docker-up docker-down docker-run docker-shell
+.PHONY: help setup install run migrate check check-fast lint fmt fmt-check typecheck layout-check import-check lock-check docs-check test test-fast test-cov test-gate clean worktree worktree-orphans docker-build docker-build-prod docker-up docker-down docker-run docker-shell
 
 # Tag das imagens Docker. Mesmo nome usado em docker-compose.yml `image:` para
 # reusar o cache de layer (`make docker-build` e `make docker-up` produzem a
@@ -27,6 +27,7 @@ help:
 	@echo   make run              Sobe o servidor de desenvolvimento com hot-reload na APP_PORT
 	@echo   make migrate          Aplica migrations pendentes - alembic upgrade head
 	@echo   make check            Gate completo - lint + formatacao + types + layout + imports + lock + testes com cobertura
+	@echo   make check-fast TESTS=...  Checks estaticos + testes so da fatia, sem cobertura - gate por Task
 	@echo   make test-gate        Suite com gate de cobertura 90 - usado pelo check
 	@echo   make lint             Roda ruff check - apenas reporta
 	@echo   make fmt              Formata o codigo com ruff format + ruff check --fix
@@ -106,6 +107,29 @@ migrate:
 # roadmap), que saiu. Os validadores ficam e rodam sob demanda.
 # ---------------------------------------------------------------------------
 check: lint fmt-check typecheck layout-check import-check lock-check test-gate
+
+# ---------------------------------------------------------------------------
+# check-fast — gate por Task: os mesmos checks estáticos do `check` + pytest só
+# nos caminhos de TESTS, sem cobertura. Uso:
+#   make check-fast TESTS="tests/unit/features/staff tests/integration/features/staff"
+#
+# NÃO substitui o `check`: o piso de cobertura mede o src/ inteiro e só a suíte
+# completa pega regressão fora da fatia (quando cada um roda:
+# docs/COMO-TRABALHAMOS.md §4). Fatia com integração ou e2e precisa do Postgres
+# da worktree no ar. Trazido do food-intel com o braço econômico (issue #279).
+# ---------------------------------------------------------------------------
+ifneq ($(filter check-fast,$(MAKECMDGOALS)),)
+ifeq ($(strip $(TESTS)),)
+$(error check-fast exige TESTS="<caminhos de teste da fatia>")
+endif
+# No Windows, `TESTS="..."` mal citado vira a pasta atual e roda a suíte inteira.
+ifneq ($(filter-out tests/%,$(TESTS)),)
+$(error check-fast: todo caminho em TESTS começa com tests/ (recebido: $(filter-out tests/%,$(TESTS))))
+endif
+endif
+
+check-fast: lint fmt-check typecheck layout-check import-check lock-check
+	uv run pytest $(TESTS) -q
 
 # ---------------------------------------------------------------------------
 # lint — verifica estilo e regras sem modificar arquivos
