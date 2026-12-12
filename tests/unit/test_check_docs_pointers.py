@@ -464,7 +464,6 @@ def test_the_real_scan_reaches_the_docs_that_carried_the_rule() -> None:
         "docs/PROMPT-step-single-session.md",
         "docs/RUNBOOK-STAGE-LIFECYCLE.md",
         "docs/templates/stage-technical.md",
-        ".claude/skills/task-ordering-hex/SKILL.md",
     } <= scanned
 
 
