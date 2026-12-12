@@ -90,7 +90,7 @@ _WELL_FORMED_TAGS = [
     "4.1/task-11-extra",
     "4.1/--",
     "12.10/task-07",
-    # Issue avulsa: o dono é #<num> (PROMPT-issue-single-session.md, issue-audit).
+    # Issue avulsa: o dono é #<num> (docs/COMO-TRABALHAMOS.md §4).
     "#34/task-01",
     "#34/task-01-fix",
     "#34/task-06-extra",
@@ -490,9 +490,7 @@ _PRESCRIBING_DOCS = (
     "docs/CONVENTIONS.md",
     "docs/GIT-WORKFLOW.md",
     "docs/LAYOUT.md",
-    "docs/PIPELINE.md",
-    "docs/PROMPT-*.md",
-    "docs/RUNBOOK-*.md",
+    "docs/COMO-TRABALHAMOS.md",
     "docs/templates/*.md",
     "docs/runbooks/*.md",
     ".claude/skills/*/SKILL.md",

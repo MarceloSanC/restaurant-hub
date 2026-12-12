@@ -1296,9 +1296,9 @@ dentro do teto de 12).
 
 ### 2026-09-27 — [decision] modo de execução — sessão mestra (Claude Opus 5.5)
 
-A Fase 4 desta Stage corre na **variante autônoma** (`docs/PROMPT-stage-single-session-autonomous.md`)
+A Fase 4 desta Stage corre na **variante autônoma** (`docs/_arquivo/processo/PROMPT-stage-single-session-autonomous.md`)
 por instrução explícita do sponsor nesta sessão: *"quero que voce siga o
-@docs/PROMPT-stage-single-session-autonomous.md, sem parar a cada checkpoint, só segue até o pr."*
+@docs/_arquivo/processo/PROMPT-stage-single-session-autonomous.md, sem parar a cada checkpoint, só segue até o pr."*
 Duas diferenças em relação ao texto da variante: (a) a 4.1 **não** está no recorte registrado em
 "Authorized runs" do ADR 0.0.0004 (`1.2`→`3.5`) — a autorização é esta instrução, registrada aqui;
 (b) o sponsor limitou a corrida **até o PR**: **sem auto-merge**. A auditoria da Stage roda num

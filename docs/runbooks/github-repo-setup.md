@@ -13,7 +13,7 @@ estimated_duration: 30min
 # Runbook — Setup do repositório no GitHub (1x por projeto)
 
 > Runbook em **português** (mesma exceção do
-> [`RUNBOOK-STAGE-LIFECYCLE.md`](../RUNBOOK-STAGE-LIFECYCLE.md)).
+> [`RUNBOOK-STAGE-LIFECYCLE.md`](../_arquivo/processo/RUNBOOK-STAGE-LIFECYCLE.md)).
 > Extraído do `GIT-WORKFLOW.md` §Setup inicial: o fluxo operacional
 > diário continua lá; aqui fica só o que se configura **uma vez por
 > projeto**. Os **Gates de PR** (fonte única) permanecem em

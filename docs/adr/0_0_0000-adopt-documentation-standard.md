@@ -47,11 +47,11 @@ Adopt a documentation-driven development standard with the following structure:
 
 3. **Auxiliary docs as needed**: ADRs (mandatory for non-obvious decisions, all stored together at `docs/adr/N_M_NNNN-<slug>.md` — the `N_M` filename prefix separates by Stage, no per-Stage subfolder), runbooks (for recurring operational procedures), read-only **audit reports** (`docs/audits/<bc>/<slug>.md` — durable diagnoses that cross-check an implementation against business/data reality, nested by bounded context; cross-cutting audits at the category root), and canonical **domain knowledge** (`docs/domain/<bc>/<subdomain>.md` — the conceptual what/why of a business subdomain, nested by bounded context mirroring `features/<bc>/`).
 
-4. **Session protocol**: defined prompts and gates per phase (see `docs/PIPELINE.md` and the `RUNBOOK-*.md` family). New session per phase change. New session for back-tracking when a later phase reveals a problem in an earlier one.
+4. **Session protocol**: defined prompts and gates per phase (see `docs/_arquivo/processo/PIPELINE.md` and the `RUNBOOK-*.md` family). New session per phase change. New session for back-tracking when a later phase reveals a problem in an earlier one.
 
 5. **Versioning**: docs live in `docs/` of the project repo. Updates to docs travel in the same PR as the code changes they describe. Closing a Stage requires updating the roadmap (`last_reviewed_at` + Stage `status: done`) in the same PR.
 
-The complete standard is defined in the `whaka-dev-project-template` repository, with templates, conventions (`docs/CONVENTIONS.md`), pipeline definition (`docs/PIPELINE.md`), and runbooks.
+The complete standard is defined in the `whaka-dev-project-template` repository, with templates, conventions (`docs/CONVENTIONS.md`), pipeline definition (`docs/_arquivo/processo/PIPELINE.md`), and runbooks.
 
 ## Alternatives considered
 

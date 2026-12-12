@@ -10,10 +10,10 @@
 |-----------|-----------|
 | [docs/LAYOUT.md](docs/LAYOUT.md) | Convenções de arquitetura — leia antes de codar |
 | [docs/GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md) | Fluxo de versionamento e CI/CD |
-| [docs/PIPELINE.md](docs/PIPELINE.md) | Pipeline conceitual (Step → Stage → Task, fases, gates) |
+| [docs/COMO-TRABALHAMOS.md](docs/COMO-TRABALHAMOS.md) | Como trabalhar numa Stage ou issue (triagem N0/N1/N2, do card ao PR) |
 | [docs/CONVENTIONS.md](docs/CONVENTIONS.md) | Convenções de frontmatter, branches, commits, versionamento |
 | [CLAUDE.md](CLAUDE.md) | Contexto para agentes de IA |
-| [docs/](docs/) | Documentação técnica (LAYOUT, GIT-WORKFLOW, PIPELINE, CONVENTIONS, runbook de Stage, ADRs) |
+| [docs/](docs/) | Documentação técnica (LAYOUT, GIT-WORKFLOW, CONVENTIONS, ADRs, domínio); a esteira de Stage antiga está em `docs/_arquivo/processo/` |
 
 ---
 

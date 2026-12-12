@@ -34,7 +34,7 @@ Two further kinds of document are now needed, and neither has a home in that
 standard.
 
 **1. The theory layer of a subdomain (`domain/`).** The Step-level orchestration
-prompt ([`PROMPT-step-single-session.md`](../PROMPT-step-single-session.md) §1)
+prompt ([`PROMPT-step-single-session.md`](../_arquivo/processo/PROMPT-step-single-session.md) §1)
 makes a `docs/domain/<bc>/<subdomain>.md` with `status: accepted` a **blocking
 gate**, from **Step 2 onward**: no Stage of a Step that carries a business domain
 may start until the theory the Stage's `concept.md` consumes is written down and
@@ -96,7 +96,7 @@ schemas, table layouts, endpoints or edge cases — those belong to the Stage
 Every rule that is *load-bearing* (i.e. that changes what the system decides,
 blocks or reports) carries a **traceable citation to a primary source**. The
 sourcing bar and its **fixed search order** live in
-[`PROMPT-step-single-session.md`](../PROMPT-step-single-session.md) §1 — this ADR
+[`PROMPT-step-single-session.md`](../_arquivo/processo/PROMPT-step-single-session.md) §1 — this ADR
 does not restate them. In short: the sources this project has **already
 ratified** come first ([`overview.md`](../overview.md) §10 Referências, the
 `## References` of the relevant ADRs, the `concept.md` of Stages already `done`
@@ -297,7 +297,7 @@ narrative docs — [CONVENTIONS.md §1](../CONVENTIONS.md)).
   `domain/` has no root tier.
 - **The domain gate applies from Step 2 on.** Step 1 (fundação: bootstrap + CI,
   BC `shared`) carries no business domain and is exempt — see
-  [`PROMPT-step-single-session.md`](../PROMPT-step-single-session.md) §1.
+  [`PROMPT-step-single-session.md`](../_arquivo/processo/PROMPT-step-single-session.md) §1.
 - **First `domain/` instance:** the tenancy + RBAC theory that unblocks Step 2
   (`docs/domain/identity/<subdomain>.md`), to be written under the domain gate of
   `PROMPT-step-single-session.md` §1 — not part of this ADR's PR.
@@ -310,7 +310,7 @@ narrative docs — [CONVENTIONS.md §1](../CONVENTIONS.md)).
 - Extends: [ADR 0.0.0000](./0_0_0000-adopt-documentation-standard.md)
   (documentation standard — project-level, per-Stage and auxiliary docs).
 - Gate that requires `domain/`:
-  [`PROMPT-step-single-session.md`](../PROMPT-step-single-session.md) §1 (domain
+  [`PROMPT-step-single-session.md`](../_arquivo/processo/PROMPT-step-single-session.md) §1 (domain
   gate, blocking from Step 2 on, with the sourcing bar).
 - Conventions: [CONVENTIONS.md §1–§3](../CONVENTIONS.md) (naming, frontmatter,
   status); [LAYOUT.md §2](../LAYOUT.md) (`features/<bc>/`, mirrored by the

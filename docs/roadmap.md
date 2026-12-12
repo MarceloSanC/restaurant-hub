@@ -11,7 +11,7 @@ last_reviewed_at: 2026-12-02
 
 # Roadmap — restaurant-hub
 
-> **Hierarquia (ver [`PIPELINE.md`](./PIPELINE.md) §4):**
+> **Hierarquia (ver [`PIPELINE.md`](./_arquivo/processo/PIPELINE.md) §4):**
 > - **Step:** entrega de negócio. Sem restrição arquitetural. Agrupa Stages.
 >   Vive apenas neste documento.
 > - **Stage:** unidade atômica de ciclo concept→technical→execução. 1 camada
@@ -164,7 +164,7 @@ graph LR
 ## Tabela de Issues
 
 Issues **avulsas** — trabalho cujo concept+technical cabem no corpo da issue (fix, docs,
-chore), sem pasta de Stage. O litmus está em [`PIPELINE.md`](./PIPELINE.md) §4.5: se o corpo
+chore), sem pasta de Stage. O litmus está em [`PIPELINE.md`](./_arquivo/processo/PIPELINE.md) §4.5: se o corpo
 vira um mini-concept, **promova a Stage**. Issue de Stage não entra aqui — vive na Tabela de
 Stages, e seu número fica no `issue_id` do `technical.md`.
 
@@ -289,7 +289,7 @@ Stages, e seu número fica no `issue_id` do `technical.md`.
 | [#272](https://github.com/MarceloSanC/restaurant-hub/issues/272) | Decidir a rota composta de "minha escala" entre unidades | scheduling | adapters/inbound/http + identity ou staff | open | #258 |
 
 **Legenda de status (issue):** `open`, `blocked`, `placeholder`, `done`. Vocabulário ditado pelo
-consumidor desta tabela, [`PROMPT-issue-single-session.md`](./PROMPT-issue-single-session.md):
+consumidor desta tabela, [`PROMPT-issue-single-session.md`](./_arquivo/processo/PROMPT-issue-single-session.md):
 `placeholder` = marcador de backlog sem DoD (não implementar direto); `blocked` = dependência
 externa não resolvida; `done` é o estado final que o prompt grava ao fechar (§DoD).
 

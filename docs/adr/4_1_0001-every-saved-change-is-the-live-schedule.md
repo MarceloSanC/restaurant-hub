@@ -24,7 +24,7 @@ bounded_context: scheduling
 
 This decision was taken at the **domain gate of Step 4** (2026-09-13) while synthesizing
 [`docs/domain/scheduling/shift-scheduling.md`](../domain/scheduling/shift-scheduling.md), per
-[`PROMPT-step-single-session.md`](../PROMPT-step-single-session.md) §1–§2. It consolidates two
+[`PROMPT-step-single-session.md`](../_arquivo/processo/PROMPT-step-single-session.md) §1–§2. It consolidates two
 forks of the gate triage (F1 — publication model; F8 — concurrent editing) because the second
 depends on the state model chosen by the first. Both were decided by the **human sponsor**
 (Marcelo, 2026-09-13).
@@ -180,7 +180,7 @@ the fork into four Stage concepts.
 - [`docs/domain/scheduling/shift-scheduling.md`](../domain/scheduling/shift-scheduling.md) §3.5,
   §3.8, §3.10.3, §6.
 - `src/restaurant_hub/shared/application/ports/out/clock.py` › `Clock.now` (absolute "when").
-- Process: [`PROMPT-step-single-session.md`](../PROMPT-step-single-session.md) §1–§2; sponsor
+- Process: [`PROMPT-step-single-session.md`](../_arquivo/processo/PROMPT-step-single-session.md) §1–§2; sponsor
   decisions F1 and F8 on 2026-09-13 (session record `gate-decisions.md`).
 - External: none — this is a product decision; no labour-law source constrains the publication
   model.

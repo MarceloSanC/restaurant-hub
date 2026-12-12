@@ -1,13 +1,13 @@
 ---
 title: ADR 0.0.0007 — The Step orchestrator self-merges each stage after a validated clean-context audit
 description: Architecture Decision Record
-when-use: Reference before running docs/PROMPT-step-single-session.md, when auditing a stage merged by the Step orchestrator, or before changing who merges stage PRs inside a Step
+when-use: Reference before running docs/_arquivo/processo/PROMPT-step-single-session.md, when auditing a stage merged by the Step orchestrator, or before changing who merges stage PRs inside a Step
 keywords: [adr, process, step, orchestrator, auto-merge, stage-audit, audit-gate, git]
 status: accepted
 created_at: 2026-10-19
 updated_at: 2026-10-19
 adr_id: "0.0.0007"
-decision: In the Step master session (docs/PROMPT-step-single-session.md) the orchestrator merges each stage PR and cleans its worktree without waiting for human approval, once the clean-context re-audit validated the stage and the merge conditions of §3.4 hold; the human report becomes informational.
+decision: In the Step master session (docs/_arquivo/processo/PROMPT-step-single-session.md) the orchestrator merges each stage PR and cleans its worktree without waiting for human approval, once the clean-context re-audit validated the stage and the merge conditions of §3.4 hold; the human report becomes informational.
 context_stage: 0.0-global
 bounded_context: transversal
 ---
@@ -22,7 +22,7 @@ bounded_context: transversal
 
 ## Context
 
-`docs/PROMPT-step-single-session.md` §3.5 required a human **OK on the stage report** before the orchestrator ran `gh pr merge`. That made every stage of a Step wait on the human even when the clean-context audit (`stage-audit` in a fresh subagent), the findings treatment and the re-audit had already validated it, and every objective gate was green.
+`docs/_arquivo/processo/PROMPT-step-single-session.md` §3.5 required a human **OK on the stage report** before the orchestrator ran `gh pr merge`. That made every stage of a Step wait on the human even when the clean-context audit (`stage-audit` in a fresh subagent), the findings treatment and the re-audit had already validated it, and every objective gate was green.
 
 Business and product judgment already reaches the human through another path: **P** forks are escalated by §2 (via the `evidence-resolution` triage) before or during the stage, not at merge time. The merge-time OK added latency without adding a decision the human had not already taken.
 
@@ -62,9 +62,9 @@ Unlike ADR 0.0.0004, this authorization is **not per stage range**: it applies t
 
 ## References
 
-- `docs/PROMPT-step-single-session.md` §3.4–§3.5
+- `docs/_arquivo/processo/PROMPT-step-single-session.md` §3.4–§3.5
 - `docs/GIT-WORKFLOW.md` §Gates de PR, §Comportamento bloqueante
-- `docs/PIPELINE.md` §11.1
+- `docs/_arquivo/processo/PIPELINE.md` §11.1
 - `docs/CONVENTIONS.md` §0, §3.6
 - [ADR 0.0.0004](./0_0_0004-autonomous-overnight-mode.md)
 - `.claude/skills/stage-audit/SKILL.md`

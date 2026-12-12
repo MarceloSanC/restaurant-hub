@@ -1,7 +1,7 @@
 ---
 title: ADR 0.0.0008 — An autonomous orchestrator runs stages and issues in up to three worktrees, and the clean-context auditor merges
 description: Architecture Decision Record
-when-use: Reference before running docs/PROMPT-orchestrator-autonomous.md, when auditing a PR merged by an orchestrated auditor, or before changing the parallel-worktree cap or who merges orchestrated PRs
+when-use: Reference before running docs/_arquivo/processo/PROMPT-orchestrator-autonomous.md, when auditing a PR merged by an orchestrated auditor, or before changing the parallel-worktree cap or who merges orchestrated PRs
 keywords: [adr, process, orchestrator, autonomous, worktree, parallel, auditor, auto-merge, github-actions, git]
 status: accepted
 created_at: 2026-11-01
@@ -34,7 +34,7 @@ Three constraints shaped the rules:
 
 ## Decision
 
-1. **Orchestrator.** A master session ([`PROMPT-orchestrator-autonomous.md`](../PROMPT-orchestrator-autonomous.md)) writes no implementation. It picks the next open stages/issues from `docs/roadmap.md`, creates each worktree with `scripts/worktree-new.py` (never on the main checkout, which stays on `develop`), and dispatches a fresh implementer subagent with the filled-in `PROMPT-stage-single-session.md` or `PROMPT-issue-single-session.md`. It answers the implementers' forks itself through the `evidence-resolution` triage; only **P** forks reach the human.
+1. **Orchestrator.** A master session ([`PROMPT-orchestrator-autonomous.md`](../_arquivo/processo/PROMPT-orchestrator-autonomous.md)) writes no implementation. It picks the next open stages/issues from `docs/roadmap.md`, creates each worktree with `scripts/worktree-new.py` (never on the main checkout, which stays on `develop`), and dispatches a fresh implementer subagent with the filled-in `PROMPT-stage-single-session.md` or `PROMPT-issue-single-session.md`. It answers the implementers' forks itself through the `evidence-resolution` triage; only **P** forks reach the human.
 2. **Cap: three worktrees.** At most **three** implementation worktrees exist at once, counting those whose PR is open but not merged. A new one opens only when one is removed, and only if it does not conflict with those in flight (criteria in `GIT-WORKFLOW.md` §"Branches em execução"). The orchestrator's own process-doc branch is not an implementation worktree.
 3. **CI on GitHub Actions.** The implementer opens the PR as a **draft** at its first push so every push runs the full `make check` on Actions; locally it runs only focused checks (ruff/mypy on touched files, the affected tests against the worktree's own Postgres). Exit-gate evidence for `make check`/coverage is the Actions run (`gh pr checks`, `gh run view --log`), not a local rerun. The implementer marks the PR ready when its exit gates hold.
 4. **The auditor merges.** When the implementer reports, the orchestrator dispatches a **fresh** auditor subagent (`stage-audit` / `issue-audit`). The auditor judges, applies in-scope fixes on the branch, writes the audit verdict comment and the `complete` label, and — only if the merge conditions hold (label `complete`; no open blocker; Actions green on the PR head, including `audit-gate`; branch rebased on `origin/develop` with no foreign-scope commits; no pending P fork) — merges with a merge commit (`gh pr merge --merge --delete-branch`), runs `docker compose down -v` in the worktree, `python scripts/worktree-rm.py <branch>`, and deletes the local branch. Any failing condition → no merge; the auditor reports and the orchestrator parks the item.
@@ -70,10 +70,10 @@ Three constraints shaped the rules:
 
 ## References
 
-- `docs/PROMPT-orchestrator-autonomous.md`
-- `docs/PROMPT-stage-single-session.md` §REGRA DE PR, `docs/PROMPT-issue-single-session.md` §REGRA DE PR
+- `docs/_arquivo/processo/PROMPT-orchestrator-autonomous.md`
+- `docs/_arquivo/processo/PROMPT-stage-single-session.md` §REGRA DE PR, `docs/_arquivo/processo/PROMPT-issue-single-session.md` §REGRA DE PR
 - `docs/GIT-WORKFLOW.md` §Princípios fundamentais #7, §Gates de PR, §Branches em execução
-- `docs/PIPELINE.md` §11.1
+- `docs/_arquivo/processo/PIPELINE.md` §11.1
 - `.github/workflows/ci.yml`, `.github/workflows/audit-gate.yml`
 - [ADR 0.0.0004](./0_0_0004-autonomous-overnight-mode.md), [ADR 0.0.0007](./0_0_0007-step-orchestrator-self-merges.md)
 

@@ -118,5 +118,5 @@ fix before the entities are modeled.
 - [`docs/domain/staff/workforce.md`](../domain/staff/workforce.md) §3.1 (lacuna delegated; per-unit
   record invariants).
 - [`overview.md`](../overview.md) §3 (login opcional; hub mini-cards), §6 (LGPD básica).
-- Process: [`PROMPT-step-single-session.md`](../PROMPT-step-single-session.md) §2 (fork anchored
+- Process: [`PROMPT-step-single-session.md`](../_arquivo/processo/PROMPT-step-single-session.md) §2 (fork anchored
   in docs → decided by the concept author subagent, 2026-07-27).

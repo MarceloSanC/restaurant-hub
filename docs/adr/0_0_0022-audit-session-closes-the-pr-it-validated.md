@@ -43,7 +43,7 @@ exceptions, each tied to one flow:
 - [ADR 0.0.0008](./0_0_0008-autonomous-orchestrator-parallel-worktrees.md): in the autonomous
   orchestration, the dispatched clean-context auditor merges.
 
-Outside those flows — the standard two-session flow of `docs/PIPELINE.md` §11.1, where a human
+Outside those flows — the standard two-session flow of `docs/_arquivo/processo/PIPELINE.md` §11.1, where a human
 opens a fresh session and asks for the audit — the audit session stopped at the `complete` label
 and the human merged. The skills said so (`stage-audit` and `issue-audit`: "Nunca faz merge — é do
 usuário, salvo pedido explícito"), and the two orchestration prompts each carried a callout
@@ -213,8 +213,8 @@ one is recorded and listed in the report so that he can revert it; this is that 
 - `docs/GIT-WORKFLOW.md` §Gates de PR, §"Merge e limpeza da worktree", §"Fechamento autônomo pela
   auditoria", §Comportamento bloqueante
 - `.claude/skills/stage-audit/SKILL.md`, `.claude/skills/issue-audit/SKILL.md` (Phase F)
-- `docs/PROMPT-step-single-session.md`, `docs/PROMPT-stage-single-session-autonomous.md`,
-  `docs/PROMPT-orchestrator-autonomous.md`, `docs/PIPELINE.md` §11.1
+- `docs/_arquivo/processo/PROMPT-step-single-session.md`, `docs/_arquivo/processo/PROMPT-stage-single-session-autonomous.md`,
+  `docs/_arquivo/processo/PROMPT-orchestrator-autonomous.md`, `docs/_arquivo/processo/PIPELINE.md` §11.1
 - `docs/CONVENTIONS.md` §0, §3.6, §5; `.github/workflows/audit-gate.yml`
 - [ADR 0.0.0004](./0_0_0004-autonomous-overnight-mode.md),
   [ADR 0.0.0007](./0_0_0007-step-orchestrator-self-merges.md),

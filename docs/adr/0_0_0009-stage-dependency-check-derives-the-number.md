@@ -213,7 +213,7 @@ verification command that is green for a Stage that is not done.
 - [ADR 1.2.0001](./1_2_0001-deterministic-pr-path-gates.md) — deterministic PR-path gates.
 - [ADR 0.0.0004](./0_0_0004-autonomous-overnight-mode.md) — the autonomous variant whose §4 this replaces.
 - `docs/CONVENTIONS.md` §1 (identifier forms), §3 (issue-first is programmatic), §4(b) (reserved commits).
-- `docs/GIT-WORKFLOW.md` §"Branches em execução"; `docs/PIPELINE.md` "Linearidade estrita";
-  `docs/RUNBOOK-STAGE-LIFECYCLE.md` §Pré-requisitos.
+- `docs/GIT-WORKFLOW.md` §"Branches em execução"; `docs/_arquivo/processo/PIPELINE.md` "Linearidade estrita";
+  `docs/_arquivo/processo/RUNBOOK-STAGE-LIFECYCLE.md` §Pré-requisitos.
 - `docs/stages/1.2-ci/technical.md` §7 — finding "`check_stage_issue.py` é repo-global";
   `docs/stages/4.1-scheduling-domain/technical.md` §7 — the rebase after the 3.5 merge.

@@ -3,8 +3,15 @@
 Regras prescritivas. Não são sugestões.
 
 Hierarquia conceitual (Step → Stage → Task) e fluxo de fases vivem em
-[`PIPELINE.md`](./PIPELINE.md). Este documento fixa
+[`PIPELINE.md`](./_arquivo/processo/PIPELINE.md). Este documento fixa
 nomes, frontmatter, status, branches, commits, versionamento e tamanhos.
+
+> **Desde a issue #279 ([ADR 0.0.0027](./adr/0_0_0027-adopt-the-economic-harness-arm.md))** a
+> tarefa segue [`COMO-TRABALHAMOS.md`](./COMO-TRABALHAMOS.md): sem `concept.md`/`technical.md`,
+> checkpoints, commits reservados de gate nem label de auditoria no PR. As regras deste documento
+> sobre esses artefatos (§3.1–§3.4, §3.6, mapeamento gate ↔ commit ↔ status, mensagens reservadas
+> de §4(b)) descrevem o histórico de `docs/stages/` e não se aplicam a tarefa nova. Nomes,
+> frontmatter, branches, commits e versionamento seguem valendo.
 
 ---
 
@@ -18,8 +25,8 @@ O dono vence; corrija o eco.
 |---|---|
 | Nomenclatura, frontmatter, status, formato de branch/commit/título de PR, tamanhos | `CONVENTIONS.md` (este doc) |
 | Fluxo git operacional, gates de PR, hotfix/release, comportamento bloqueante | [`GIT-WORKFLOW.md`](./GIT-WORKFLOW.md) |
-| Hierarquia Step/Stage/Task, atomicidade, fases e gates conceituais, litmus issue×Stage, exceções | [`PIPELINE.md`](./PIPELINE.md) |
-| Checklists operacionais de gate (concept / technical / saída da Stage) | [`RUNBOOK-STAGE-LIFECYCLE.md`](./RUNBOOK-STAGE-LIFECYCLE.md) Passos 5/7/10 |
+| Hierarquia Step/Stage/Task, atomicidade, fases e gates conceituais, litmus issue×Stage, exceções | [`PIPELINE.md`](./_arquivo/processo/PIPELINE.md) |
+| Checklists operacionais de gate (concept / technical / saída da Stage) | [`RUNBOOK-STAGE-LIFECYCLE.md`](./_arquivo/processo/RUNBOOK-STAGE-LIFECYCLE.md) Passos 5/7/10 |
 | Arquitetura e regras de import | [`LAYOUT.md`](./LAYOUT.md) |
 | Procedimento de auditoria e falsos verdes | skills `stage-audit` / `issue-audit` |
 
@@ -81,7 +88,7 @@ Comentários e docstrings permanecem em português (conforme §4 de commits/PR).
   recicla — Step 4 cancelado fica vago, Step 5 continua sendo Step 5.
   **Cresce indefinidamente.** Cada Step tem um **escopo temático claro**
   (ex.: "autenticação", "chat conversacional"; ver
-  [`PIPELINE.md`](./PIPELINE.md) §4.1). **Nunca use letra** para um Step —
+  [`PIPELINE.md`](./_arquivo/processo/PIPELINE.md) §4.1). **Nunca use letra** para um Step —
   a **única** exceção é `X`.
 - **`X` — bucket de escopo órfão/futuro.** Trabalho **já definido** como
   Stage futura, mas cujo **Step-lar ainda não foi criado/planejado**, fica
@@ -277,7 +284,7 @@ Procedimento:
 **Invariante de início da Fase 4 (execução):** `concept.status == done`
 **e** `technical.status == done` simultaneamente. Se qualquer um regredir
 para `draft`, a Fase 4 trava até ambos voltarem a `done` (Passo 8 do
-[`RUNBOOK-STAGE-LIFECYCLE.md`](./RUNBOOK-STAGE-LIFECYCLE.md)).
+[`RUNBOOK-STAGE-LIFECYCLE.md`](./_arquivo/processo/RUNBOOK-STAGE-LIFECYCLE.md)).
 
 Regressões depois de iniciada a Fase 4 caem em §3.4 (seção pós-execução
 do technical) — sem mudar status; usar `[decision]`/`[finding]`/`[deviation]`/`[measurement]`
@@ -607,7 +614,7 @@ A marca fecha o subject, depois de **um espaço**: `[<dono>/<posição>]`.
 | Dono | Forma | Branch |
 |---|---|---|
 | Stage | `N.M` — o **número** da Stage (`4.1`), não o `stage_id` (`4.1-scheduling-domain`) | de Stage |
-| Issue avulsa | `#<num>` — o número da issue (`#34`) | de issue avulsa ([`PROMPT-issue-single-session.md`](./PROMPT-issue-single-session.md)) |
+| Issue avulsa | `#<num>` — o número da issue (`#34`) | de issue avulsa ([`PROMPT-issue-single-session.md`](./_arquivo/processo/PROMPT-issue-single-session.md)) |
 
 | Posição | O commit… | Exemplo |
 |---|---|---|

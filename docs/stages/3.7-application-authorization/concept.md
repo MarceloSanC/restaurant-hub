@@ -20,7 +20,7 @@ depends_on: [3.5-employee-login-link]
 > fica no [`technical.md`](./technical.md) correspondente.
 >
 > **Origem.** Issue [#49](https://github.com/MarceloSanC/restaurant-hub/issues/49),
-> promovida a Stage em 2026-10-19 pelo litmus de [`PIPELINE.md`](../../PIPELINE.md)
+> promovida a Stage em 2026-10-19 pelo litmus de [`PIPELINE.md`](../../_arquivo/processo/PIPELINE.md)
 > §4.5: o corpo pedia um ADR (a forma), tocava os 17 use cases e exigia uma
 > propriedade sobre a camada inteira — o corpo pedia um concept.
 
