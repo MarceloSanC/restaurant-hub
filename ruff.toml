@@ -6,3 +6,8 @@
 # hooks seriam julgados pelo default do ruff (linha de 88, sem as regras do
 # projeto) quando o pre-commit os entrega da raiz. Aqui eles herdam a do backend.
 extend = "backend/pyproject.toml"
+
+# Os módulos de primeira parte são os do backend: sem isto, uma corrida que mistura
+# arquivos dos dois lados (o `make lint` com `../.claude/hooks/`) classificava
+# `tests` e `scripts` do backend como terceiros no isort.
+src = ["backend", "backend/src"]
