@@ -53,10 +53,12 @@ describe('useWorkspace — GET /me', () => {
         role: 'owner',
         restaurant: { id: IDS.restaurant, name: 'Cantina Bella Vista' },
         units: [unit(IDS.centro, 'Centro'), unit(IDS.shopping, 'Shopping Norte')],
+        impersonated_by: null,
       },
       email: 'dono@bellavista.dev',
       restaurant: { id: IDS.restaurant, name: 'Cantina Bella Vista' },
       units: [unit(IDS.centro, 'Centro'), unit(IDS.shopping, 'Shopping Norte')],
+      impersonatedBy: null,
     })
   })
 

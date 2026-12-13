@@ -1,4 +1,5 @@
 import { apiFetch } from '@/shared/api/client'
+import { PLANNED, type ImpersonationRequest } from '@/shared/api/planned'
 import type {
   LoginRequest,
   RequestPasswordResetRequest,
@@ -16,6 +17,17 @@ export const authApi = {
   /** Sempre 204 — mesmo token desconhecido. O access continua válido até expirar. */
   logout: (refreshToken: string) =>
     apiFetch<void>('/auth/logout', { method: 'POST', body: { refresh_token: refreshToken }, auth: false }),
+
+  /**
+   * PREVISTO (issue #13) — só `platform_admin`: abre uma sessão com poderes de dono no
+   * restaurante. Resposta na forma do login; autenticada com o token do admin.
+   */
+  impersonate: (restaurantId: string) =>
+    apiFetch<TokenResponse>('/auth/impersonation', {
+      method: 'POST',
+      body: { restaurant_id: restaurantId } satisfies ImpersonationRequest,
+      planned: PLANNED.impersonation,
+    }),
 
   /** Sempre 202, exista ou não a conta (não revela cadastro). */
   requestPasswordReset: (body: RequestPasswordResetRequest) =>

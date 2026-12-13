@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
+import type { ImpersonatorRef, MeImpersonationField } from '@/shared/api/planned'
 import type { MeResponse, MyRestaurantResponse, MyUnitResponse } from '@/shared/api/schema'
 import { readJson, STORAGE_PREFIX, writeJson } from '@/shared/lib/storage'
 import { useSession } from '@/entities/session'
@@ -15,11 +16,14 @@ export interface Workspace {
    */
   units: MyUnitResponse[]
   email: string
+  /** Admin por trás de uma sessão de acesso (issue #13); `null` numa sessão comum. */
+  impersonatedBy: ImpersonatorRef | null
 }
 
 async function fetchWorkspace(): Promise<Workspace> {
-  const me = await workspaceApi.me()
-  return { me, restaurant: me.restaurant, units: me.units, email: me.email }
+  // `impersonated_by` é campo previsto (issue #13): o backend de hoje não o manda.
+  const me: MeResponse & MeImpersonationField = await workspaceApi.me()
+  return { me, restaurant: me.restaurant, units: me.units, email: me.email, impersonatedBy: me.impersonated_by ?? null }
 }
 
 /** Perfil do ator + unidades que ele enxerga (`GET /me`). Dispara após o login. */
