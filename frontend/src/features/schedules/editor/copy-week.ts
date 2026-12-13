@@ -1,5 +1,5 @@
 import type { ScheduleOperation, ScheduleResult } from '@/shared/api/schema'
-import { addDays, combine, dateOf, daysBetween, timeOf, type NaiveDateTime } from '@/shared/lib/datetime'
+import { addDays, combine, dateOf, timeOf, type NaiveDateTime } from '@/shared/lib/datetime'
 import { newId } from '@/shared/lib/utils'
 
 export interface CopyWeekResult {
@@ -10,6 +10,8 @@ export interface CopyWeekResult {
   people: number
   /** Turnos que não entraram porque a semana já tem um no mesmo horário. */
   skippedBands: number
+  /** Turnos que, uma semana à frente, caem fora do período da escala de destino. */
+  outsideBands: number
   /** Alocações que não entraram: pessoa desligada ou fora da equipe da unidade. */
   skippedPeople: number
   /** Demandas que não entraram: a função saiu do catálogo. */
@@ -18,9 +20,14 @@ export interface CopyWeekResult {
 
 const shift = (value: NaiveDateTime, days: number): NaiveDateTime => combine(addDays(dateOf(value), days), timeOf(value))
 
+/** Uma semana: o turno copiado cai no MESMO dia da semana. */
+const WEEK_DAYS = 7
+
 /**
- * "Copiar semana anterior" (issue #15): cada turno da semana de origem vira um turno no
- * MESMO dia da semana do destino, com as mesmas funções, quantidades e pessoas. Gera
+ * "Copiar semana anterior" (issue #15): cada turno da semana de origem vira um turno
+ * EXATAMENTE uma semana depois — o mesmo dia da semana —, com as mesmas funções,
+ * quantidades e pessoas. Turno que, deslocado, cai fora do período da escala de destino
+ * (início de semana do restaurante mudou entre as duas) não entra. Gera
  * operações para o lote pendente — nada é gravado até a gerente publicar, e a avaliação
  * ao vivo mostra os avisos da cópia como mostra os de qualquer alteração.
  *
@@ -33,13 +40,18 @@ export function copyWeekOperations(
   target: ScheduleResult,
   activeEmployeeIds: ReadonlySet<string>,
 ): CopyWeekResult {
-  const offset = daysBetween(source.summary.first_day, target.summary.first_day)
   const taken = new Set(target.bands.map((b) => `${b.start}|${b.end}`))
-  const result: CopyWeekResult = { operations: [], bands: 0, people: 0, skippedBands: 0, skippedPeople: 0, skippedDemands: 0 }
+  const result: CopyWeekResult = { operations: [], bands: 0, people: 0, skippedBands: 0, outsideBands: 0, skippedPeople: 0, skippedDemands: 0 }
+  const { first_day: first, last_day: last } = target.summary
 
   for (const band of source.bands) {
-    const start = shift(band.start, offset)
-    const end = shift(band.end, offset)
+    const day = addDays(band.operational_day, WEEK_DAYS)
+    if (day < first || day > last) {
+      result.outsideBands += 1
+      continue
+    }
+    const start = shift(band.start, WEEK_DAYS)
+    const end = shift(band.end, WEEK_DAYS)
     if (taken.has(`${start}|${end}`)) {
       result.skippedBands += 1
       continue
