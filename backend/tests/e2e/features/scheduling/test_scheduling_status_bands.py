@@ -38,11 +38,8 @@ _D2 = "22222222-2222-4222-8222-222222222222"
 _A1 = "33333333-3333-4333-8333-333333333331"
 _A2 = "33333333-3333-4333-8333-333333333332"
 
-# Inalcançáveis por HTTP na Stage 4.5 (concept §6): entrada por totalidade.
+# Inalcançáveis por HTTP (concept 4.5 §6): entrada por totalidade.
 INALCANCAVEIS = {
-    "invalid_weekday": "a configuração de escala é editada na Stage 4.8",
-    "invalid_day_cutoff": "a configuração de escala é editada na Stage 4.8",
-    "invalid_validation_config": "a configuração de escala é editada na Stage 4.8",
     "invalid_evaluation_input": "o insumo do avaliador é montado pelo use case",
     "invalid_schedule_version": "a versão comparada é a lida do banco",
 }
@@ -218,6 +215,26 @@ async def _duplicada_na_faixa(ctx: _Contexto) -> Response:
     )
 
 
+def _configuracao(
+    calendario: dict[str, str] | None = None,
+    validacao: dict[str, object] | None = None,
+    versao: int = 0,
+) -> Cenario:
+    """`PUT /scheduling-settings` pelo dono, sobre os defaults lidos (Stage 4.8)."""
+
+    async def cenario(ctx: _Contexto) -> Response:
+        dono = auth(ctx.escala.base.owner)
+        lida = (await ctx.client.get(f"{API}/scheduling-settings", headers=dono)).json()
+        lida.pop("version")
+        lida["calendar"].update(calendario or {})
+        lida["validation"].update(validacao or {})
+        return await ctx.client.put(
+            f"{API}/scheduling-settings", json={**lida, "expected_version": versao}, headers=dono
+        )
+
+    return cenario
+
+
 # code → (status esperado, cenário)
 CENARIOS: dict[str, tuple[HTTPStatus, Cenario]] = {
     "schedule_not_found": (HTTPStatus.NOT_FOUND, _escala_nao_encontrada),
@@ -233,6 +250,20 @@ CENARIOS: dict[str, tuple[HTTPStatus, Cenario]] = {
         _lote(lambda c: [_demanda(_D1, "nao-existe")], lambda c: [_faixa(_F1)]),
     ),
     "schedule_version_conflict": (HTTPStatus.CONFLICT, _versao_vencida),
+    # A configuração do restaurante (Stage 4.8, ADR 4.8.0001).
+    "scheduling_settings_version_conflict": (HTTPStatus.CONFLICT, _configuracao(versao=3)),
+    "invalid_weekday": (
+        HTTPStatus.UNPROCESSABLE_ENTITY,
+        _configuracao(calendario={"week_start": "feriado"}),
+    ),
+    "invalid_day_cutoff": (
+        HTTPStatus.UNPROCESSABLE_ENTITY,
+        _configuracao(calendario={"day_cutoff": "25:00"}),
+    ),
+    "invalid_validation_config": (
+        HTTPStatus.UNPROCESSABLE_ENTITY,
+        _configuracao(validacao={"daily_cap_minutes": 0}),
+    ),
     "schedule_period_taken": (HTTPStatus.CONFLICT, _periodo_tomado),
     "identifier_in_use": (
         HTTPStatus.CONFLICT,
