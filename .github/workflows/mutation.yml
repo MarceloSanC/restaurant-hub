@@ -22,7 +22,7 @@ jobs:
   # M2 (issue #45) — teste de mutação nos módulos que decidem acesso (os quatro da
   # issue #45 e os que entraram depois) e no adapter Postgres da escala (issue
   # #217); lista exata, com a issue de cada entrada, em
-  # `tests/unit/test_mutation_scope.py`.
+  # `backend/tests/unit/test_mutation_scope.py`.
   #
   # **O nome do job é `mutation`, sem o escopo** (issue #217). Até a #217 era
   # `mutation-access-modules`, e deixou de descrever o que muta quando o adapter
@@ -61,6 +61,14 @@ jobs:
   mutation:
     runs-on: ubuntu-latest
 
+    # Monorepo (issue #288): a suíte e o escopo da mutação são do backend. Todo
+    # `run:` roda dentro de `backend/`, e a cópia do mutmut nasce em
+    # `backend/mutants/`. O `uses:` não obedece a este default: os caminhos dados
+    # às actions são relativos à raiz do repositório.
+    defaults:
+      run:
+        working-directory: backend
+
     # O mesmo Postgres do `ci.yml`, e pela mesma razão: os testes de integração
     # e e2e não se pulam quando falta banco (ADR 2.3.0001). Sem o service, cada
     # mutante seria "morto" por um erro de conexão, e a corrida reportaria uma
@@ -89,7 +97,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version-file: .python-version
+          python-version-file: backend/.python-version
 
       - name: Install uv
         uses: astral-sh/setup-uv@v3
@@ -162,8 +170,8 @@ jobs:
         with:
           name: mutmut-cache
           path: |
-            .mutmut-cache
-            mutants/
-            postgres-mutmut.log
+            backend/.mutmut-cache
+            backend/mutants/
+            backend/postgres-mutmut.log
           retention-days: 14
           if-no-files-found: ignore

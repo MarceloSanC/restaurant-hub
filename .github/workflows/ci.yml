@@ -5,6 +5,16 @@ on:
     branches: [main, develop]
   pull_request:
 
+# Monorepo (issue #288, ADR 0.0.0028 em backend/docs/adr/): o repositório tem duas
+# stacks independentes, `backend/` (Python) e `frontend/` (Node). Cada uma tem o
+# seu job, com o seu gate: o do backend é o `make check`, o do frontend são os
+# scripts npm que o `npm run check` encadeia.
+#
+# Os dois jobs rodam SEMPRE, em qualquer PR, e não por filtro de `paths`. É
+# deliberado: job pulado por filtro de path nunca reporta status, e um required
+# check que nunca reporta deixa o PR pendente para sempre. Se o custo de rodar a
+# stack não tocada incomodar, o caminho é o job sair cedo por conta própria (com
+# status verde), nunca ser pulado pelo gatilho.
 jobs:
   # Gate de origem de PRs para main:
   # Como GitHub Free não dá branch protection em repos privados, replicamos a
@@ -17,17 +27,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Bloquear se origem não for develop ou hotfix/*
+        # Nome da branch por env, nunca `${{ }}` dentro do script: a expressão é
+        # expandida antes do shell, e um nome de branch forjado viraria comando.
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
-          head="${{ github.event.pull_request.head.ref }}"
-          if [[ "$head" == "develop" || "$head" == hotfix/* ]]; then
-            echo "OK: PR para main vindo de '$head'"
+          if [[ "$HEAD_REF" == "develop" || "$HEAD_REF" == hotfix/* ]]; then
+            echo "OK: PR para main vindo de '$HEAD_REF'"
           else
-            echo "PRs para main só são aceitos de 'develop' ou 'hotfix/*'. Origem: $head" >&2
+            echo "PRs para main só são aceitos de 'develop' ou 'hotfix/*'. Origem: $HEAD_REF" >&2
             exit 1
           fi
 
-  lint-and-test:
+  backend:
     runs-on: ubuntu-latest
+
+    # Todo `run:` do job roda dentro de `backend/`, onde moram o Makefile, o
+    # pyproject e o lock. O `uses:` não obedece a este default: os caminhos dados
+    # às actions (`python-version-file`) são relativos à raiz do repositório.
+    defaults:
+      run:
+        working-directory: backend
 
     # Postgres real no gate (Stage 2.3, ADR 2.3.0001).
     #
@@ -38,7 +58,7 @@ jobs:
     # por não ter olhado". Aqui não existe caminho de skip, então não há o que
     # degradar em silêncio.
     #
-    # `tests/unit/test_ci_workflow.py` assere a presença deste bloco e da
+    # `backend/tests/unit/test_ci_workflow.py` assere a presença deste bloco e da
     # DATABASE_URL abaixo: removê-los reprova `make check` localmente, em vez de
     # só aparecer num run vermelho depois do push.
     services:
@@ -62,8 +82,8 @@ jobs:
     # Política de CI viaja por `env:`, NUNCA por argumento na linha de comando —
     # invariante I3 da Stage 1.2. O step abaixo roda literalmente `make check`, e
     # é isso que sustenta o argumento de transitividade do
-    # docs/runbooks/validate-ci-gate.md ("o que reprova localmente reprova no
-    # runner"). Um argumento extra aqui quebraria esse argumento em silêncio.
+    # backend/docs/runbooks/validate-ci-gate.md ("o que reprova localmente reprova
+    # no runner"). Um argumento extra aqui quebraria esse argumento em silêncio.
     env:
       DATABASE_URL: postgresql+psycopg://user:pass@localhost:5432/restaurant_hub
 
@@ -73,7 +93,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version-file: .python-version
+          python-version-file: backend/.python-version
 
       - name: Install uv
         uses: astral-sh/setup-uv@v3
@@ -81,8 +101,48 @@ jobs:
       - name: Install dependencies
         run: uv sync --extra dev
 
-      # O nome espelha a cadeia real do target `check` (Makefile). Se a cadeia
-      # mudar lá, atualize aqui — e em docs/runbooks/validate-ci-gate.md, que
-      # cita este nome verbatim.
+      # O nome espelha a cadeia real do target `check` (backend/Makefile). Se a
+      # cadeia mudar lá, atualize aqui — e em
+      # backend/docs/runbooks/validate-ci-gate.md, que cita este nome verbatim.
       - name: Run gate completo (lint + fmt-check + typecheck + layout-check + import-check + lock-check + test-gate)
         run: make check
+
+  # Gate de qualidade do frontend — o mesmo `npm run check` local, em passos
+  # separados para o log dizer qual falhou. Fonte:
+  # frontend/docs/adr/0_0_0005-quality-gates.md. Veio do `ci.yml` do repositório
+  # do frontend, importado com o histórico (issue #288).
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # `npm ci` exige lockfile em sincronia — também é o gate contra drift do lock.
+      - run: npm ci
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Lint (inclui as fronteiras de camada)
+        run: npm run lint
+
+      # Uma execução só da suíte: testes + gate de cobertura (o molde rodava duas).
+      - name: Testes com cobertura
+        run: npm run test:coverage
+
+      - name: Build
+        run: npm run build
+
+      # O contrato gerado tem de estar em dia com o snapshot versionado do OpenAPI.
+      - name: Tipos gerados em sincronia com o snapshot
+        run: |
+          npm run gen:api:snapshot
+          git diff --exit-code -- src/shared/api/generated/types.ts

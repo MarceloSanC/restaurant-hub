@@ -19,7 +19,7 @@ negócio do restaurante, escopo e prioridade são dele.
 
 | Classe | Quem fecha | Sinais |
 |---|---|---|
-| **P** preferência | humano | regra de negócio ou de produto (quem pode o quê no RBAC, o que o gerente/funcionário vê, texto e fluxo percebidos pelo piloto); muda escopo, "fora do escopo" ou premissa do [`overview.md`](../../../docs/overview.md) §3–§4; prioridade, prazo, custo de infra/hospedagem; default de validação configurável quando a lei dá uma faixa e escolher o ponto é apetite do negócio (bloquear × avisar); ação externa irreversível (merge em `main`, e-mail real, gastar dinheiro, publicar) |
+| **P** preferência | humano | regra de negócio ou de produto (quem pode o quê no RBAC, o que o gerente/funcionário vê, texto e fluxo percebidos pelo piloto); muda escopo, "fora do escopo" ou premissa do [`overview.md`](../../../backend/docs/overview.md) §3–§4; prioridade, prazo, custo de infra/hospedagem; default de validação configurável quando a lei dá uma faixa e escolher o ponto é apetite do negócio (bloquear × avisar); ação externa irreversível (merge em `main`, e-mail real, gastar dinheiro, publicar) |
 | **E** evidência decide | agente | existe resposta verificável: texto de lei (Planalto), requisito de segurança (OWASP ASVS/Cheat Sheet, RFC), semântica HTTP (RFC 9110), comportamento documentado ou no código da lib na versão pinada, propriedade de algoritmo |
 | **C** convenção | agente | ≥2 opções defensáveis e a evidência não elege vencedora (nome de campo de API, forma de paginação, formato de erro, organização interna) |
 

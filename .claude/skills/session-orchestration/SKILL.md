@@ -6,7 +6,7 @@ description: 'Invocar quando a sessão for orquestradora: o dono pede "orquestre
 # Session Orchestration
 
 O orquestrador escolhe o trabalho, dispara uma sessão por trabalho, espera e decide o passo
-seguinte. A sessão disparada implementa pelo [COMO-TRABALHAMOS](../../../docs/COMO-TRABALHAMOS.md).
+seguinte. A sessão disparada implementa pelo [COMO-TRABALHAMOS](../../../backend/docs/COMO-TRABALHAMOS.md).
 
 **Por que one-shot:** o cache de uma sessão parada vence; toda pausa maior que a validade dele
 regrava o contexto inteiro na retomada. Quem espera — CI, gate, resposta do dono — tem de ser o

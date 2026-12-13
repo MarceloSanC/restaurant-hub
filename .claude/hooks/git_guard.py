@@ -9,7 +9,7 @@ Recusa, quando o diretório efetivo do comando é o checkout PRINCIPAL (não uma
 Segmentos (`&&`, `||`, `;`, `|`, `&`, quebra de linha, grupos `( )`/`{ }`, bloco `if`/`foreach`
 do PowerShell) e diretório efetivo (`cwd` do hook, `cd <dir>` anteriores no mesmo comando,
 `git -C <dir>`): regra em `_shell_segments.py` (issue #65, port da FF#183). Regra de negócio:
-docs/GIT-WORKFLOW.md §"Branches em execução" (issue #56).
+backend/docs/GIT-WORKFLOW.md §"Branches em execução" (issue #56).
 """
 
 from __future__ import annotations
@@ -26,8 +26,8 @@ from _shell_segments import commands, executable, git_invocation
 BASE_BRANCH = "develop"
 REASON = (
     'Checkout principal fica livre em `develop` (GIT-WORKFLOW §"Branches em execução"). '
-    "Crie a worktree: `python scripts/worktree-new.py <branch> --no-vscode` "
-    "e trabalhe dentro dela."
+    "Crie a worktree, de `backend/` do checkout principal: "
+    "`python scripts/worktree-new.py <branch> --no-vscode`, e trabalhe dentro dela."
 )
 
 
