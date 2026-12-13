@@ -30,6 +30,8 @@ import type {
 export const PLANNED = {
   restaurantList: { stage: null, title: 'A listagem de restaurantes da plataforma' },
   ownerEmailFix: { stage: null, title: 'A correção do e-mail de um dono com convite pendente (issue #172)' },
+  platformRestaurants: { stage: null, title: 'A lista de restaurantes e unidades para o acesso do admin (issue #13)' },
+  impersonation: { stage: null, title: 'O acesso do admin da plataforma a um restaurante como dono (issue #13)' },
   unitEdit: { stage: null, title: 'A edição da unidade (nome e fuso horário)' },
   userList: { stage: null, title: 'A listagem e a edição de usuários e acessos' },
   scheduleChanges: { stage: null, title: 'A trilha de alterações da escala (quem mudou, quando)' },
@@ -77,6 +79,40 @@ export interface RestaurantSummary extends RestaurantRef {
 
 export interface CorrectOwnerEmailRequest {
   email: string
+}
+
+// ── acesso do admin a um restaurante (issue #13) ───────────────────────────
+// Contrato ACORDADO com o backend (em desenvolvimento em paralelo), não inferido. Sai daqui
+// quando o OpenAPI o trouxer: `npm run gen:api` → alias em `schema.ts`.
+
+/** Unidade na lista da plataforma (`GET /platform/restaurants`). */
+export interface PlatformUnit {
+  id: string
+  name: string
+  timezone: string
+}
+
+/** Restaurante com as unidades, só para `platform_admin` (`GET /platform/restaurants`). */
+export interface PlatformRestaurant {
+  id: string
+  name: string
+  units: PlatformUnit[]
+}
+
+/** Corpo de `POST /auth/impersonation`; a resposta tem a forma do login (`TokenResponse`). */
+export interface ImpersonationRequest {
+  restaurant_id: string
+}
+
+/** Quem está por trás de uma sessão de acesso — `GET /me` › `impersonated_by`. */
+export interface ImpersonatorRef {
+  user_id: string
+  email: string
+}
+
+/** Campo que o `GET /me` ganha; opcional até o backend o publicar no OpenAPI. */
+export interface MeImpersonationField {
+  impersonated_by?: ImpersonatorRef | null
 }
 
 // ── scheduling: configuração (Stages 4.6 e 4.8) ────────────────────────────
