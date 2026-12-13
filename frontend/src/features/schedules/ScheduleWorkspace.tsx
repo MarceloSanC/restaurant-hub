@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { CopyPlus, Plus, Printer, Sparkles } from 'lucide-react'
+import { CopyPlus, Printer, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { errorMessage } from '@/shared/api/errors'
@@ -7,6 +7,8 @@ import type { Employee, JobFunctionResponse, ScheduleResult, ScheduleSummary } f
 import { addDays, type IsoDate } from '@/shared/lib/datetime'
 import { formatDayLong, formatDayShort, formatInstant, plural } from '@/shared/lib/format'
 import { cn } from '@/shared/lib/utils'
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Callout } from '@/shared/ui/callout'
@@ -27,6 +29,7 @@ import { BandForm } from './editor/BandDialog'
 import { indexSchedule } from './editor/batch'
 import { EditorContext, useEditor, type EditorContextValue, type EditorDialog } from './editor/context'
 import { copyWeekOperations } from './editor/copy-week'
+import { DayActions } from './editor/DayActions'
 import { DayEditor } from './editor/DayEditor'
 import { DemandForm } from './editor/DemandDialog'
 import { EditorAlerts } from './editor/EditorAlerts'
@@ -43,7 +46,7 @@ import { employeeTotals, flaggedAssignments, violationLookups } from './lib/sche
  * perdia: o React Router 7 aplica a navegação em `startTransition` e a resposta do calendário
  * às vezes montava o editor antes.
  */
-type PendingAction = { kind: 'band'; day: IsoDate } | { kind: 'copy' }
+type PendingAction = { kind: 'band'; day: IsoDate } | { kind: 'copy'; day?: IsoDate }
 
 interface WorkspaceProps {
   unitId: string
@@ -134,16 +137,12 @@ function EmptyWeek({ unitId, weekFirstDay, days, onCreated }: EmptyWeekProps) {
               {day === clock.today && <Badge variant="accent">Hoje</Badge>}
             </header>
             <p className="text-xs text-muted-foreground">Sem turno.</p>
-            <Button
-              variant="outline"
-              size="sm"
-              className="self-start"
+            <DayActions
+              day={day}
               disabled={create.isPending}
-              onClick={() => start({ kind: 'band', day })}
-            >
-              <Plus aria-hidden />
-              Adicionar turno
-            </Button>
+              onAdd={() => start({ kind: 'band', day })}
+              onCopy={() => start({ kind: 'copy', day })}
+            />
           </section>
         )}
       </DayGrid>
@@ -186,22 +185,28 @@ function Editor({ unitId, base, days, employees, functions, initialAction, onAct
   // Trilha de publicações: rota só do mock (pedido #16 ao backend); no modo live some.
   const lastChange = useScheduleChanges(unitId, base.summary.schedule_id).data?.[0]
 
+  // Sem `day`: a semana inteira. Com `day`: só esse dia, a partir do mesmo dia da semana anterior.
   const copy = useMutation({
-    mutationFn: async () => {
-      const previousFirst = addDays(base.summary.first_day, -7)
-      const calendar = await scheduleApi.calendar(unitId, previousFirst, addDays(previousFirst, 6))
-      const previous = calendar.schedules.find((s) => s.first_day <= previousFirst && s.last_day >= previousFirst)
+    mutationFn: async (day?: IsoDate) => {
+      const from = day ? addDays(day, -7) : addDays(base.summary.first_day, -7)
+      const calendar = await scheduleApi.calendar(unitId, from, day ? from : addDays(from, 6))
+      const previous = calendar.schedules.find((s) => s.first_day <= from && s.last_day >= from)
       return previous ? scheduleApi.get(unitId, previous.schedule_id) : null
     },
-    onSuccess: (previous) => {
-      if (!previous || previous.bands.length === 0) {
-        toast.info('A semana anterior não tem turnos para copiar.')
+    onSuccess: (previous, day) => {
+      const source = day ? previous?.bands.filter((b) => b.operational_day === addDays(day, -7)) : previous?.bands
+      if (!previous || !source || source.length === 0) {
+        toast.info(
+          day ? `${capitalize(formatDayShort(addDays(day, -7)))} não tem turnos para copiar.` : 'A semana anterior não tem turnos para copiar.',
+        )
         return
       }
-      const result = copyWeekOperations(previous, editor.current, activeIds)
+      const result = copyWeekOperations(previous, editor.current, activeIds, day)
       if (result.operations.length === 0) {
         toast.info(
-          result.outsideBands > 0
+          day
+            ? `Nada a copiar: ${formatDayShort(day)} já tem os mesmos turnos.`
+            : result.outsideBands > 0
             ? 'Nada a copiar: os turnos da semana anterior caem fora do período desta escala (o início de semana mudou).'
             : 'Nada a copiar: esta semana já tem os mesmos turnos da semana anterior.',
         )
@@ -214,7 +219,8 @@ function Editor({ unitId, base, days, employees, functions, initialAction, onAct
         result.skippedPeople > 0 && `${plural(result.skippedPeople, 'pessoa', 'pessoas')} fora da equipe ativa da unidade`,
         result.skippedDemands > 0 && `${plural(result.skippedDemands, 'função saiu', 'funções saíram')} do catálogo`,
       ].filter(Boolean)
-      toast.success(`Semana anterior copiada: ${plural(result.bands, 'turno', 'turnos')} e ${plural(result.people, 'pessoa', 'pessoas')}. Confira e publique.`, {
+      const what = day ? `${capitalize(formatDayShort(addDays(day, -7)))} copiado` : 'Semana anterior copiada'
+      toast.success(`${what}: ${plural(result.bands, 'turno', 'turnos')} e ${plural(result.people, 'pessoa', 'pessoas')}. Confira e publique.`, {
         description: skipped.length > 0 ? `Ficou de fora: ${skipped.join('; ')}.` : undefined,
       })
     },
@@ -226,7 +232,7 @@ function Editor({ unitId, base, days, employees, functions, initialAction, onAct
   useEffect(() => {
     if (consumed.current || !initialAction) return
     consumed.current = true
-    if (initialAction.kind === 'copy') copy.mutate(undefined, { onError: (error) => toast.error(errorMessage(error)) })
+    if (initialAction.kind === 'copy') copy.mutate(initialAction.day, { onError: (error) => toast.error(errorMessage(error)) })
     onActionConsumed()
     // Só no primeiro render: a ação é consumida uma vez.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -242,6 +248,8 @@ function Editor({ unitId, base, days, employees, functions, initialAction, onAct
     flagged: flaggedAssignments(editor.current.violations),
     totals: employeeTotals(editor.current.bands),
     open: setDialog,
+    copyDay: (day) => copy.mutate(day, { onError: (error) => toast.error(errorMessage(error)) }),
+    copyingDay: copy.isPending ? (copy.variables ?? null) : null,
   }
   const hasBands = editor.current.bands.length > 0
   const hasPeople = editor.current.bands.some((b) => b.demands.some((d) => d.assignments.length > 0))
@@ -272,7 +280,7 @@ function Editor({ unitId, base, days, employees, functions, initialAction, onAct
                   : 'Os turnos da semana anterior entram nesta semana no mesmo dia da semana e horário, com as funções e as pessoas. Nada é publicado até você conferir.'
               }
               confirmLabel="Copiar semana anterior"
-              onConfirm={() => copy.mutateAsync()}
+              onConfirm={() => copy.mutateAsync(undefined)}
             />
             <Button variant="outline" onClick={() => setDialog({ kind: 'autofill' })}>
               <Sparkles aria-hidden />
@@ -311,12 +319,9 @@ function Editor({ unitId, base, days, employees, functions, initialAction, onAct
 
         <EditorAlerts />
 
-        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_23rem]">
-          <DayGrid days={days}>{(day) => <DayEditor key={day} day={day} today={day === clock.today} />}</DayGrid>
-          <div className="xl:sticky xl:top-20">
-            <ViolationsPanel />
-          </div>
-        </div>
+        <ViolationsPanel />
+
+        <DayGrid days={days}>{(day) => <DayEditor key={day} day={day} today={day === clock.today} />}</DayGrid>
 
         {week && hasPeople && (
           <section aria-labelledby="hours-title" className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4">

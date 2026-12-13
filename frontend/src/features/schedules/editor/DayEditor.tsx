@@ -9,6 +9,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/shared/ui/menu'
 import { AssignmentSummary, CoverageBadge, DemandFill, OrphanBadge } from '../components/schedule-parts'
 import { bandsOfDay, coverageOf, formatBandTime, functionLabel } from '../lib/schedule-view'
 import { MAX_DEMAND_QUANTITY, pendingQuantity } from './batch'
+import { DayActions } from './DayActions'
 import { useEditor } from './context'
 
 function DemandEditor({ band, demand }: { band: BandResult; demand: DemandResult }) {
@@ -152,7 +153,7 @@ function BandEditor({ band }: { band: BandResult }) {
  * acionável, e "Adicionar turno" no fim do cartão (o próximo passo natural de quem monta).
  */
 export function DayEditor({ day, today = false }: { day: IsoDate; today?: boolean }) {
-  const { editor, open } = useEditor()
+  const { editor, open, copyDay, copyingDay } = useEditor()
   const bands = bandsOfDay(editor.current.bands, day)
   return (
     <section
@@ -171,10 +172,13 @@ export function DayEditor({ day, today = false }: { day: IsoDate; today?: boolea
       ) : (
         bands.map((band) => <BandEditor key={band.band_id} band={band} />)
       )}
-      <Button variant="outline" size="sm" className="self-start" onClick={() => open({ kind: 'band', day })}>
-        <Plus aria-hidden />
-        Adicionar turno
-      </Button>
+      <DayActions
+        day={day}
+        disabled={copyingDay !== null}
+        copying={copyingDay === day}
+        onAdd={() => open({ kind: 'band', day })}
+        onCopy={() => copyDay(day)}
+      />
     </section>
   )
 }

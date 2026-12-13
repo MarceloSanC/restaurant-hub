@@ -1,5 +1,5 @@
 import type { ScheduleOperation, ScheduleResult } from '@/shared/api/schema'
-import { addDays, combine, dateOf, timeOf, type NaiveDateTime } from '@/shared/lib/datetime'
+import { addDays, combine, dateOf, timeOf, type IsoDate, type NaiveDateTime } from '@/shared/lib/datetime'
 import { newId } from '@/shared/lib/utils'
 
 export interface CopyWeekResult {
@@ -34,11 +34,15 @@ const WEEK_DAYS = 7
  * Não copia o que o servidor recusaria ou que não faz mais sentido: turno que já existe no
  * destino com o mesmo início e fim, função que saiu do catálogo (`job_function_name` nulo)
  * e pessoa que não está ativa na unidade.
+ *
+ * Com `onlyDay`, copia só os turnos que caem nesse dia ("Copiar da última semana" no cartão
+ * do dia): o mesmo dia da semana anterior.
  */
 export function copyWeekOperations(
   source: ScheduleResult,
   target: ScheduleResult,
   activeEmployeeIds: ReadonlySet<string>,
+  onlyDay?: IsoDate,
 ): CopyWeekResult {
   const taken = new Set(target.bands.map((b) => `${b.start}|${b.end}`))
   const result: CopyWeekResult = { operations: [], bands: 0, people: 0, skippedBands: 0, outsideBands: 0, skippedPeople: 0, skippedDemands: 0 }
@@ -46,6 +50,7 @@ export function copyWeekOperations(
 
   for (const band of source.bands) {
     const day = addDays(band.operational_day, WEEK_DAYS)
+    if (onlyDay !== undefined && day !== onlyDay) continue
     if (day < first || day > last) {
       result.outsideBands += 1
       continue
