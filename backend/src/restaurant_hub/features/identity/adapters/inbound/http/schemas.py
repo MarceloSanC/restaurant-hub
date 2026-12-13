@@ -167,7 +167,9 @@ class ImpersonationRequest(BaseModel):
     O ator e o papel vêm do token; o papel efetivo é fixado em `owner` no use case.
     """
 
-    restaurant_id: str
+    # Sem byte NUL: o Postgres recusa NUL em texto, e o id iria ao banco como veio —
+    # o pedido malformado vira 422 aqui, não 500 lá.
+    restaurant_id: str = Field(pattern=r"^[^\x00]+$")
 
 
 class PlatformUnitResponse(BaseModel):

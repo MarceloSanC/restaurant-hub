@@ -40,7 +40,8 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     ProvisionRestaurantCommand,
     StartImpersonationCommand,
 )
-from restaurant_hub.features.identity.application.dtos.identifiers import PasswordHash
+from restaurant_hub.features.identity.application.dtos.identifiers import PasswordHash, SessionId
+from restaurant_hub.features.identity.application.dtos.session import Session
 from restaurant_hub.features.identity.application.ports.out.action_authorizer import (
     ActionAuthorizer,
 )
@@ -270,13 +271,25 @@ def _start_impersonation(autorizador: object) -> Montagem:
         User(id=ATOR, email=Email("adm@x.com"), role=Role.PLATFORM_ADMIN, tenant_id=None),
         PasswordHash("h"),
     )
+    sessoes = InMemorySessionRepository()
+    sessoes.add(
+        Session(
+            id=SessionId("sess-admin"),
+            user_id=ATOR,
+            refresh_token_fingerprint="fp::admin",
+            issued_at=_AGORA,
+            expires_at=_AGORA + timedelta(days=14),
+        )
+    )
     return montar(
         StartImpersonationUseCase,
-        StartImpersonationCommand(actor_id=ATOR, restaurant_id=TENANT),
+        StartImpersonationCommand(
+            actor_id=ATOR, restaurant_id=TENANT, source_session_id=SessionId("sess-admin")
+        ),
         {
             "users": users,
             "restaurants": grafo["restaurants"],
-            "sessions": InMemorySessionRepository(),
+            "sessions": sessoes,
             "token_issuer": FakeTokenIssuer(),
             "id_generator": grafo["id_generator"],
             "clock": grafo["clock"],

@@ -162,7 +162,13 @@ class RefreshSessionUseCase:
         # e fica antes da unidade para não alongar o lock da linha da sessão.
         new_session_id = SessionId(str(self._id_generator.next_id()))
         access_token_expires_at = now + self._access_token_ttl
-        refresh_token_expires_at = now + self._refresh_token_ttl
+        # A sessão de acesso como dono tem teto absoluto: a rotação não a estende além
+        # da expiração com que nasceu (a da sessão de admin de origem, ADR 0.0.0028).
+        refresh_token_expires_at = (
+            session.expires_at
+            if session.acting_tenant_id is not None
+            else now + self._refresh_token_ttl
+        )
 
         issued_refresh = self._token_issuer.issue_refresh_token()
         access_token = self._token_issuer.issue_access_token(

@@ -5,6 +5,7 @@ A autorização em si (só `manage_platform`, primeira instrução) é fixada pe
 """
 
 import logging
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -13,8 +14,10 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     AuthorizeActionCommand,
     StartImpersonationCommand,
 )
-from restaurant_hub.features.identity.application.dtos.identifiers import PasswordHash
+from restaurant_hub.features.identity.application.dtos.identifiers import PasswordHash, SessionId
+from restaurant_hub.features.identity.application.dtos.session import Session
 from restaurant_hub.features.identity.application.errors import (
+    InvalidAccessTokenError,
     PermissionDeniedError,
     RestaurantNotFoundError,
 )
@@ -68,6 +71,15 @@ class _Mundo:
             User(id=UserId("dono"), email=Email("dono@x.com"), role=Role.OWNER, tenant_id=_REST),
             PasswordHash("h"),
         )
+        self.sessions.add(
+            Session(
+                id=SessionId("sess-admin"),
+                user_id=_ADMIN,
+                refresh_token_fingerprint="fp::admin",
+                issued_at=_NOW - timedelta(hours=1),
+                expires_at=_NOW + timedelta(days=14),
+            )
+        )
         self.use_case = StartImpersonationUseCase(
             users=self.users,
             restaurants=self.restaurants,
@@ -85,12 +97,19 @@ class _Mundo:
         actor: UserId = _ADMIN,
         restaurant: RestaurantId = _REST,
         acting: RestaurantId | None = None,
+        source: str = "sess-admin",
     ) -> object:
         return self.use_case.execute(
             StartImpersonationCommand(
-                actor_id=actor, restaurant_id=restaurant, acting_tenant_id=acting
+                actor_id=actor,
+                restaurant_id=restaurant,
+                source_session_id=SessionId(source),
+                acting_tenant_id=acting,
             )
         )
+
+    def sessoes_de_acesso(self) -> list[Session]:
+        return [s for s in self.sessions.sessions.values() if s.acting_tenant_id is not None]
 
 
 def test_emite_token_de_dono_com_o_admin_no_sub_e_no_act() -> None:
@@ -111,7 +130,7 @@ def test_grava_sessao_propria_do_admin_com_o_restaurante() -> None:
 
     resultado = mundo.acessar()
 
-    (sessao,) = mundo.sessions.sessions.values()
+    (sessao,) = mundo.sessoes_de_acesso()
     assert sessao.user_id == _ADMIN
     assert sessao.acting_tenant_id == _REST
     assert sessao.refresh_token_fingerprint == mundo.issuer.fingerprint(
@@ -124,7 +143,7 @@ def test_restaurante_inexistente_e_404_sem_sessao() -> None:
 
     with pytest.raises(RestaurantNotFoundError):
         mundo.acessar(restaurant=RestaurantId("fantasma"))
-    assert mundo.sessions.sessions == {}
+    assert mundo.sessoes_de_acesso() == []
     assert mundo.issuer.issued_claims == []
 
 
@@ -133,7 +152,7 @@ def test_sessao_de_acesso_nao_emite_outra() -> None:
 
     with pytest.raises(PermissionDeniedError):
         mundo.acessar(acting=_REST)
-    assert mundo.sessions.sessions == {}
+    assert mundo.sessoes_de_acesso() == []
 
 
 def test_dono_de_verdade_nao_acessa() -> None:
@@ -173,3 +192,48 @@ def test_o_token_emitido_autoriza_como_dono_do_restaurante() -> None:
     )
     assert ator.role is Role.OWNER
     assert ator.actor_tenant_id == _REST
+
+
+def _origem(mundo: _Mundo, **campos: object) -> None:
+    """Troca a sessão de origem do admin por uma variante."""
+    mundo.sessions.sessions[SessionId("sess-admin")] = replace(
+        mundo.sessions.sessions[SessionId("sess-admin")], **campos
+    )
+
+
+@pytest.mark.parametrize(
+    "campos",
+    [
+        pytest.param({"revoked_at": _NOW - timedelta(minutes=1)}, id="origem-revogada"),
+        pytest.param({"expires_at": _NOW}, id="origem-expirada"),
+        pytest.param({"user_id": UserId("dono")}, id="origem-de-outra-conta"),
+        pytest.param({"acting_tenant_id": _REST}, id="origem-ja-e-acesso"),
+    ],
+)
+def test_acesso_so_nasce_de_sessao_de_admin_viva(campos: dict[str, object]) -> None:
+    """Um access token de admin vazado não abre acesso depois do logout dele."""
+    mundo = _Mundo()
+    _origem(mundo, **campos)
+
+    with pytest.raises(InvalidAccessTokenError):
+        mundo.acessar()
+    assert list(mundo.sessions.sessions) == [SessionId("sess-admin")]
+    assert mundo.issuer.issued_claims == []
+
+
+def test_sessao_de_origem_desconhecida_e_credencial_invalida() -> None:
+    mundo = _Mundo()
+
+    with pytest.raises(InvalidAccessTokenError):
+        mundo.acessar(source="fantasma")
+
+
+def test_acesso_nao_dura_mais_que_a_sessao_de_origem() -> None:
+    mundo = _Mundo()
+    _origem(mundo, expires_at=_NOW + timedelta(hours=2))
+
+    resultado = mundo.acessar()
+
+    (sessao,) = mundo.sessoes_de_acesso()
+    assert sessao.expires_at == _NOW + timedelta(hours=2)
+    assert resultado.refresh_token_expires_at == _NOW + timedelta(hours=2)  # type: ignore[attr-defined]

@@ -18,6 +18,7 @@ vira 4xx, em vez de estourar dentro do use case.
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
+from restaurant_hub.features.identity.application.dtos.identifiers import SessionId
 from restaurant_hub.features.identity.domain.entities.unit import DEFAULT_TIMEZONE
 from restaurant_hub.features.identity.domain.value_objects.email import Email
 from restaurant_hub.features.identity.domain.value_objects.identifiers import (
@@ -169,10 +170,14 @@ class StartImpersonationCommand:
     Issue #282, ADR 0.0.0028. `restaurant_id` é o **recurso** pedido (vem do corpo e
     é resolvido contra o banco, 404 se não existe); o ator e o `acting_tenant_id` vêm
     do token verificado. Uma sessão que já é de acesso não emite outra.
+
+    `source_session_id` é a sessão do token de onde o pedido sai (`sid`): o acesso só
+    nasce de uma sessão de admin ainda viva, e não dura mais do que ela.
     """
 
     actor_id: UserId
     restaurant_id: RestaurantId
+    source_session_id: SessionId
     acting_tenant_id: RestaurantId | None = None
 
 

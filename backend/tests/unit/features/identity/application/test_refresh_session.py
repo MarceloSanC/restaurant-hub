@@ -477,3 +477,15 @@ def test_sessao_de_acesso_de_conta_que_nao_e_mais_admin_e_recusada() -> None:
     with pytest.raises(InvalidRefreshTokenError):
         _rotacionar(fixture)
     assert fixture.issuer.issued_claims == []
+
+
+def test_rotacao_de_sessao_de_acesso_nao_estende_a_expiracao() -> None:
+    """Teto absoluto (ADR 0.0.0028): o acesso morre quando nasceu para morrer."""
+    fixture = _fixture_de_acesso()
+    fixture.clock.advance(timedelta(days=1))
+
+    resultado = _rotacionar(fixture)
+
+    # Uma sessão normal iria a `agora + TTL`; a de acesso fica na expiração original.
+    assert resultado.refresh_token_expires_at == _NOW + _REFRESH_TTL
+    assert resultado.access_token_expires_at == _NOW + timedelta(days=1) + _ACCESS_TTL

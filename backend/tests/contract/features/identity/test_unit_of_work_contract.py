@@ -320,6 +320,15 @@ _LEITURAS: dict[str, _Leitura] = {
         _ESCRITAS["sessoes.revoke"],
         _sessao_1_revogada,
     ),
+    # Issue #282 (ADR 0.0.0028) — as duas leituras do acesso do admin como dono.
+    "sessoes.find_by_id": _Leitura(
+        _ESCRITAS["sessoes.add"],
+        lambda r: r.sessoes.find_by_id(SessionId("sess-2")) is not None,
+    ),
+    "restaurantes.list_all": _Leitura(
+        _ESCRITAS["restaurantes.add"],
+        lambda r: "rest-b" in {x.id for x in r.restaurantes.list_all()},
+    ),
     "tokens.find_by_fingerprint": _Leitura(
         _ESCRITAS["tokens.consume"],
         _token_1_consumido,

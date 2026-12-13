@@ -52,6 +52,10 @@ class InMemorySessionRepository:
                 return session
         return None
 
+    def find_by_id(self, session_id: SessionId) -> Session | None:
+        # Sem filtro, como `find_by_fingerprint`.
+        return self.sessions.get(session_id)
+
     def revoke(self, session_id: SessionId, revoked_at: datetime) -> bool:
         session = self.sessions.get(session_id)
         if session is None:

@@ -355,6 +355,7 @@ def start_impersonation(
         StartImpersonationCommand(
             actor_id=actor.claims.subject,
             restaurant_id=RestaurantId(payload.restaurant_id),
+            source_session_id=actor.claims.session_id,
             acting_tenant_id=actor.acting_tenant_id,
         )
     )

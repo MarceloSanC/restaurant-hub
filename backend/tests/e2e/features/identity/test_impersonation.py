@@ -328,3 +328,33 @@ async def test_refresh_mantem_o_acesso_e_logout_encerra_so_ele(
         f"{API}/auth/refresh", json={"refresh_token": tokens["refresh_token"]}
     )
     assert morto.status_code == HTTPStatus.UNAUTHORIZED
+
+
+async def test_access_token_de_admin_depois_do_logout_nao_abre_acesso(
+    client: AsyncClient, plataforma: _Plataforma
+) -> None:
+    """O access token ainda não expirou, mas a sessão de admin de origem acabou."""
+    saida = await client.post(
+        f"{API}/auth/logout", json={"refresh_token": plataforma.admin["refresh_token"]}
+    )
+    assert saida.status_code == HTTPStatus.NO_CONTENT
+
+    resposta = await client.post(
+        f"{API}/auth/impersonation",
+        json={"restaurant_id": plataforma.rest_a},
+        headers=auth(plataforma.admin),
+    )
+
+    assert resposta.status_code == HTTPStatus.UNAUTHORIZED, resposta.text
+
+
+async def test_restaurant_id_com_byte_nul_e_422(
+    client: AsyncClient, plataforma: _Plataforma
+) -> None:
+    resposta = await client.post(
+        f"{API}/auth/impersonation",
+        json={"restaurant_id": "abc\u0000"},
+        headers=auth(plataforma.admin),
+    )
+
+    assert resposta.status_code == HTTPStatus.UNPROCESSABLE_ENTITY, resposta.text

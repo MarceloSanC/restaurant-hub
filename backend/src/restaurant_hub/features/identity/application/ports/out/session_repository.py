@@ -45,6 +45,14 @@ class SessionRepository(Protocol):
         """Devolve a sessão do fingerprint, **sem** filtrar revogada/expirada."""
         ...
 
+    def find_by_id(self, session_id: SessionId) -> Session | None:
+        """Devolve a sessão do id, **sem** filtrar revogada/expirada, como a busca acima.
+
+        Issue #282 (ADR 0.0.0028): quem abre o acesso como dono confere que a sessão
+        do token de onde o pedido saiu ainda vale. Filtrar é papel do chamador.
+        """
+        ...
+
     def revoke(self, session_id: SessionId, revoked_at: datetime) -> bool:
         """Revoga uma sessão. Idempotente; id inexistente é no-op.
 

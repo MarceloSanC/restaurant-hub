@@ -14,6 +14,12 @@ efetivo a partir da conta gravada (`_owner_access.effective_actor`).
 rotação reemita o mesmo acesso, e não um token de admin. O logout com o refresh desta
 sessão revoga só ela: a sessão de admin de onde o pedido saiu continua valendo.
 
+**O acesso nasce de uma sessão de admin viva e não dura mais do que ela.** O pedido
+traz a sessão do token (`sid`); se ela foi revogada (logout, reuso), expirou ou já é
+de acesso, a credencial não vale (401). A sessão de acesso expira no instante da
+sessão de origem, no máximo, e a rotação não a renova (`RefreshSessionUseCase`): um
+access token de admin vazado não vira acesso de dias.
+
 **Uma sessão de acesso não abre outra**: ela age como `owner`, que não detém
 `manage_platform`, e a autorização (primeira instrução) a nega.
 
@@ -100,7 +106,8 @@ class StartImpersonationUseCase:
                 restaurante e toda sessão que já é de acesso.
             RestaurantNotFoundError: o restaurante pedido não existe (404).
             InvalidAccessTokenError: a conta do ator sumiu entre a autorização e a
-                emissão.
+                emissão, ou a sessão de origem do token não está viva, não é dele ou
+                já é de acesso.
         """
         authorize_requirement(
             self._authorizer,
@@ -109,6 +116,16 @@ class StartImpersonationUseCase:
             tenant_id=None,
             acting_tenant_id=command.acting_tenant_id,
         )
+
+        now = self._clock.now()
+        source = self._sessions.find_by_id(command.source_session_id)
+        if (
+            source is None
+            or source.user_id != command.actor_id
+            or source.acting_tenant_id is not None
+            or not source.is_active(now)
+        ):
+            raise InvalidAccessTokenError()
 
         restaurant = self._restaurants.find_by_id(command.restaurant_id)
         if restaurant is None:
@@ -119,10 +136,9 @@ class StartImpersonationUseCase:
         # A mesma regra da decisão de acesso: só uma conta `platform_admin` age como dono.
         owner = effective_actor(admin, restaurant.id)
 
-        now = self._clock.now()
         session_id = SessionId(str(self._id_generator.next_id()))
         access_token_expires_at = now + self._access_token_ttl
-        refresh_token_expires_at = now + self._refresh_token_ttl
+        refresh_token_expires_at = min(now + self._refresh_token_ttl, source.expires_at)
 
         issued_refresh = self._token_issuer.issue_refresh_token()
         access_token = self._token_issuer.issue_access_token(
