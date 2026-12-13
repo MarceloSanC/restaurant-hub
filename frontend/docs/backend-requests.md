@@ -4,7 +4,7 @@ description: O que o frontend precisa e o backend ainda não expõe nem tem Stag
 when-use: Ao planejar Stages do backend; ao abrir issue no restaurant-hub; ao remover uma ponte local do frontend
 status: in_progress
 created_at: 2026-11-09
-updated_at: 2026-12-02
+updated_at: 2026-12-13
 ---
 
 # Pedidos ao backend
@@ -65,6 +65,7 @@ forma, o diff do `openapi.snapshot.json` mostra o que ajustar.
 | 7.x | ponto | `POST /units/{u}/time-records/sync`, `GET /units/{u}/attendance`, `GET/PUT /timeclock-settings` |
 | 8.2 | hub | `GET /hub/overview?unit_id=<id>|general` |
 | 6.3 | healthcheck | `GET /health` |
+| issue #13 do frontend (contrato **acordado**, backend em desenvolvimento) | acesso do admin a um restaurante como dono | `GET /platform/restaurants` → `[{id, name, units: [{id, name, timezone}]}]`; `POST /auth/impersonation` `{restaurant_id}` → par de tokens na forma do login; `impersonated_by: {user_id, email} \| null` no `GET /me`; saída por `POST /auth/logout` com o refresh da sessão de acesso. A SPA monta a UI de dono pelo acesso guardado, não pelas claims do token |
 
 ## Pontos em que a SPA depende de uma decisão do backend ainda aberta
 
