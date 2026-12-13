@@ -95,6 +95,8 @@ class SchedulingSettingsVersionConflictError(SchedulingError):
 
     A mesma regra da escala (ADR 4.1.0001 §2) aplicada à configuração do restaurante: a
     versão 0 é "nunca gravada". Carrega a versão atual; o estado atual chega pela releitura.
+    **Sempre "releia"**: não há vizinha, e a versão atual é lida depois da recusa — numa
+    corrida pode até coincidir com a esperada, e reenviar sem reler sobrescreveria às cegas.
     """
 
     def __init__(self, expected_version: int, current_version: int) -> None:

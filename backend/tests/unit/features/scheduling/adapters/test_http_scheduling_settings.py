@@ -157,56 +157,85 @@ def _com_calendario(**campos: object) -> dict[str, Any]:
     return corpo
 
 
+# Valor de tipo certo que o domínio (ou o teto da coluna) recusa: corpo de scheduling, `code`
+# próprio, e só depois de autorizar.
+_VALORES_RECUSADOS = {
+    "corte-sem-zero": (_com_calendario(day_cutoff="5:00"), "invalid_day_cutoff"),
+    "corte-24h": (_com_calendario(day_cutoff="24:00"), "invalid_day_cutoff"),
+    "corte-com-segundos": (_com_calendario(day_cutoff="05:00:30"), "invalid_day_cutoff"),
+    "dia-desconhecido": (_com_calendario(week_start="feriado"), "invalid_weekday"),
+    "limite-acima-do-integer": (
+        _com_validacao(daily_cap_minutes=2_147_483_648),
+        "invalid_validation_config",
+    ),
+    "limite-negativo": (_com_validacao(min_rest_minutes=-1), "invalid_validation_config"),
+    "teto-diario-zero": (_com_validacao(daily_cap_minutes=0), "invalid_validation_config"),
+    "teto-semanal-zero": (_com_validacao(weekly_cap_minutes=0), "invalid_validation_config"),
+    "modo-desconhecido": (
+        _com_validacao(overlap={"enabled": True, "mode": "deny"}),
+        "invalid_validation_config",
+    ),
+    "direcao-desconhecida": (
+        _com_validacao(workload_direction="deficit"),
+        "invalid_validation_config",
+    ),
+    "versao-negativa": (_corpo(expected_version=-1), "invalid_schedule_request"),
+    "versao-no-teto-do-integer": (
+        _corpo(expected_version=2_147_483_647),
+        "invalid_schedule_request",
+    ),
+}
+
+
+@pytest.mark.parametrize("caso", sorted(_VALORES_RECUSADOS))
+async def test_valor_recusado_e_422_de_scheduling_e_nada_e_gravado(
+    ambiente: Ambiente, client: AsyncClient, caso: str
+) -> None:
+    corpo, code = _VALORES_RECUSADOS[caso]
+    resposta = await client.put(_URL, json=corpo, headers=_DONO)
+    assert resposta.status_code == HTTPStatus.UNPROCESSABLE_ENTITY, resposta.text
+    assert (resposta.json()["type"], resposta.json()["code"]) == ("scheduling_error", code)
+    assert "save_settings" not in ambiente.world.config.calls
+
+
+@pytest.mark.parametrize("caso", sorted(_VALORES_RECUSADOS))
+async def test_sem_permissao_o_valor_recusado_e_403_e_nao_422(
+    ambiente: Ambiente, client: AsyncClient, caso: str
+) -> None:
+    """Autorizar antes de converter (ADR 3.6.0002): o valor não vaza o contrato a quem não pode."""
+    ambiente.world.guard.tenant_grants.clear()
+    corpo, _ = _VALORES_RECUSADOS[caso]
+    resposta = await client.put(_URL, json=corpo, headers=_DONO)
+    assert resposta.status_code == HTTPStatus.FORBIDDEN
+
+
+# Forma errada (tipo, campo a mais ou ausente): 422 do framework, como nos outros corpos.
 @pytest.mark.parametrize(
     "corpo",
     [
-        _com_calendario(day_cutoff="5:00"),
-        _com_calendario(day_cutoff="24:00"),
-        _com_calendario(day_cutoff="05:00:30"),
-        _com_calendario(week_start="feriado"),
         _com_calendario(timezone="America/Sao_Paulo"),
-        _com_validacao(daily_cap_minutes=2_147_483_648),
-        _com_validacao(min_rest_minutes=-1),
         _com_validacao(min_rest_minutes=True),
+        _com_validacao(min_rest_minutes=1.5),
         _com_validacao(overlap={"enabled": "sim", "mode": "block"}),
-        _com_validacao(overlap={"enabled": True, "mode": "deny"}),
         _com_validacao(unavailability={"enabled": False, "mode": "warn"}),
-        _corpo(expected_version=-1),
-        _corpo(expected_version=2_147_483_648),
+        _corpo(expected_version="1"),
         {k: v for k, v in _corpo().items() if k != "expected_version"},
     ],
     ids=[
-        "corte-sem-zero",
-        "corte-24h",
-        "corte-com-segundos",
-        "dia-desconhecido",
         "campo-a-mais-no-calendario",
-        "limite-acima-do-integer",
-        "limite-negativo",
         "limite-bool",
+        "limite-float",
         "enabled-texto",
-        "modo-desconhecido",
         "indisponibilidade-nao-e-configuravel",
-        "versao-negativa",
-        "versao-acima-do-integer",
+        "versao-texto",
         "sem-versao",
     ],
 )
-async def test_corpo_malformado_e_422_e_nada_e_gravado(
+async def test_corpo_de_forma_errada_e_422_e_nada_e_gravado(
     ambiente: Ambiente, client: AsyncClient, corpo: dict[str, Any]
 ) -> None:
     resposta = await client.put(_URL, json=corpo, headers=_DONO)
     assert resposta.status_code == HTTPStatus.UNPROCESSABLE_ENTITY, resposta.text
-    assert "save_settings" not in ambiente.world.config.calls
-
-
-@pytest.mark.parametrize("campo", ["daily_cap_minutes", "weekly_cap_minutes"])
-async def test_teto_zero_e_recusado_pelo_dominio_com_o_corpo_de_scheduling(
-    ambiente: Ambiente, client: AsyncClient, campo: str
-) -> None:
-    resposta = await client.put(_URL, json=_com_validacao(**{campo: 0}), headers=_DONO)
-    assert resposta.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
-    assert resposta.json()["code"] == "invalid_validation_config"
     assert "save_settings" not in ambiente.world.config.calls
 
 

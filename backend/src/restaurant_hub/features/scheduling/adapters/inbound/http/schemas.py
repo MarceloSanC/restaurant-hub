@@ -25,8 +25,9 @@ Decisões deste módulo (concept 4.5 §4.2; ADR 4.5.0003 §Decision 5):
    contrato do frontend: `calendar` (`week_start`, `day_cutoff` em `HH:MM`) e `validation`
    (uma regra por política configurável, os limites em minutos inteiros e a direção). Os
    sub-objetos recusam campo a mais; o topo segue permissivo, e `notify_on_publish` (Stage
-   4.6) é ignorado. Os inteiros têm o teto do `INTEGER` do Postgres: acima dele, a coluna
-   estouraria com 500.
+   4.6) é ignorado. Dia, corte, modo, direção e o teto dos inteiros (o do `INTEGER` do
+   Postgres, acima do qual a coluna estouraria com 500) são conferidos por `to_calendar`,
+   `to_validation` e `check_expected_settings_version`, com o corpo de scheduling.
 
 **Conversão em dois tempos.** `check_operation_identifiers`/`check_acknowledgement_identifiers`
 validam só identificadores e rodam **antes** de autorizar (ADR 3.6.0002); `to_operation` e
@@ -35,9 +36,11 @@ validam só identificadores e rodam **antes** de autorizar (ADR 3.6.0002); `to_o
 o corpo do BC — nunca um `RequestValidationError`, que teria outro corpo.
 """
 
+import re
 from collections.abc import Iterable
 from datetime import date, datetime, time
 from decimal import Decimal, InvalidOperation
+from enum import StrEnum
 from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
@@ -75,6 +78,10 @@ from restaurant_hub.features.scheduling.application.dtos.results import (
     SchedulingSettingsResult,
 )
 from restaurant_hub.features.scheduling.application.errors import InvalidScheduleRequestError
+from restaurant_hub.features.scheduling.domain.exceptions.errors import (
+    InvalidDayCutoffError,
+    InvalidValidationConfigError,
+)
 from restaurant_hub.features.scheduling.domain.value_objects.demand_quantity import (
     DemandQuantity,
 )
@@ -292,17 +299,16 @@ class PublishScheduleRequest(BaseModel):
 
 _SETTINGS_CONFIG: Final = ConfigDict(extra="forbid")
 # `HH:MM` de 00:00 a 23:59 — o corte é de minuto inteiro (`DayCutoff`).
-_HH_MM: Final = r"^([01][0-9]|2[0-3]):[0-5][0-9]$"
-_Minutes = Annotated[StrictInt, Field(ge=0, le=MAX_QUANTITY)]
+_HH_MM: Final = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
 
 
 class PolicyRulePayload(BaseModel):
-    """Habilitação e modo de uma política configurável."""
+    """Habilitação e modo de uma política configurável (`mode`: `block` ou `warn`)."""
 
     model_config = _SETTINGS_CONFIG
 
     enabled: StrictBool
-    mode: EnforcementMode
+    mode: str
 
 
 class OperationalCalendarPayload(BaseModel):
@@ -310,12 +316,12 @@ class OperationalCalendarPayload(BaseModel):
 
     model_config = _SETTINGS_CONFIG
 
-    week_start: Weekday
-    day_cutoff: Annotated[str, Field(pattern=_HH_MM)]
+    week_start: str
+    day_cutoff: str
 
 
 class ValidationConfigPayload(BaseModel):
-    """A configuração de validação: as oito políticas configuráveis e os limites."""
+    """A configuração de validação: as oito políticas configuráveis e os limites em minutos."""
 
     model_config = _SETTINGS_CONFIG
 
@@ -327,11 +333,11 @@ class ValidationConfigPayload(BaseModel):
     function_mismatch: PolicyRulePayload
     over_coverage: PolicyRulePayload
     break_divergence: PolicyRulePayload
-    min_rest_minutes: _Minutes
-    daily_cap_minutes: _Minutes
-    weekly_cap_minutes: _Minutes
-    workload_tolerance_minutes: _Minutes
-    workload_direction: WorkloadDirection
+    min_rest_minutes: StrictInt
+    daily_cap_minutes: StrictInt
+    weekly_cap_minutes: StrictInt
+    workload_tolerance_minutes: StrictInt
+    workload_direction: str
 
 
 class UpdateSchedulingSettingsRequest(BaseModel):
@@ -339,7 +345,7 @@ class UpdateSchedulingSettingsRequest(BaseModel):
 
     calendar: OperationalCalendarPayload
     validation: ValidationConfigPayload
-    expected_version: Annotated[StrictInt, Field(ge=0, le=MAX_QUANTITY)]
+    expected_version: StrictInt
 
 
 class SchedulingSettingsResponse(BaseModel):
@@ -353,13 +359,13 @@ class SchedulingSettingsResponse(BaseModel):
     def from_result(cls, result: SchedulingSettingsResult) -> "SchedulingSettingsResponse":
         validation = result.validation
         rules = {
-            name: PolicyRulePayload(enabled=rule.enabled, mode=rule.mode)
+            name: PolicyRulePayload(enabled=rule.enabled, mode=rule.mode.value)
             for name in ValidationConfigPayload.model_fields
             if isinstance(rule := getattr(validation, name), PolicyRule)
         }
         return cls(
             calendar=OperationalCalendarPayload(
-                week_start=result.calendar.week_start,
+                week_start=result.calendar.week_start.value,
                 day_cutoff=result.calendar.day_cutoff.at.strftime("%H:%M"),
             ),
             validation=ValidationConfigPayload(
@@ -368,31 +374,69 @@ class SchedulingSettingsResponse(BaseModel):
                 daily_cap_minutes=validation.daily_cap_minutes,
                 weekly_cap_minutes=validation.weekly_cap_minutes,
                 workload_tolerance_minutes=validation.workload_tolerance_minutes,
-                workload_direction=validation.workload_direction,
+                workload_direction=validation.workload_direction.value,
             ),
             version=result.version,
         )
 
 
 def to_calendar(payload: OperationalCalendarPayload) -> OperationalCalendar:
-    """O calendário do corpo, pelos construtores do domínio."""
+    """O calendário do corpo, pelos construtores do domínio.
+
+    Raises:
+        InvalidWeekdayError: dia da semana desconhecido (422).
+        InvalidDayCutoffError: corte fora de `HH:MM` entre 00:00 e 23:59 (422).
+    """
+    if _HH_MM.fullmatch(payload.day_cutoff) is None:
+        raise InvalidDayCutoffError(f"esperado HH:MM, recebido {payload.day_cutoff!r}")
     return OperationalCalendar(
-        week_start=payload.week_start,
+        week_start=Weekday.from_string(payload.week_start),
         day_cutoff=DayCutoff(at=time.fromisoformat(payload.day_cutoff)),
     )
 
 
+def _enum_or_refuse[E: StrEnum](kind: type[E], value: str, name: str) -> E:
+    try:
+        return kind(value)
+    except ValueError as exc:
+        raise InvalidValidationConfigError(f"{name} desconhecido: {value!r}") from exc
+
+
 def to_validation(payload: ValidationConfigPayload) -> ValidationConfig:
-    """A validação do corpo, pelo construtor do domínio (que barra os limites inválidos)."""
+    """A validação do corpo, pelo construtor do domínio (que barra os limites inválidos).
+
+    O teto de cada limite é o do `INTEGER` do Postgres: acima dele, a coluna estouraria (500).
+
+    Raises:
+        InvalidValidationConfigError: modo ou direção desconhecidos, limite fora da faixa (422).
+    """
     fields: dict[str, object] = {}
     for name in ValidationConfigPayload.model_fields:
         value = getattr(payload, name)
-        fields[name] = (
-            PolicyRule(enabled=value.enabled, mode=value.mode)
-            if isinstance(value, PolicyRulePayload)
-            else value
-        )
+        if isinstance(value, PolicyRulePayload):
+            mode = _enum_or_refuse(EnforcementMode, value.mode, f"{name}.mode")
+            fields[name] = PolicyRule(enabled=value.enabled, mode=mode)
+        elif isinstance(value, int):
+            if value > MAX_QUANTITY:
+                raise InvalidValidationConfigError(f"{name} acima de {MAX_QUANTITY}")
+            fields[name] = value
+    fields["workload_direction"] = _enum_or_refuse(
+        WorkloadDirection, payload.workload_direction, "workload_direction"
+    )
     return ValidationConfig(**fields)  # type: ignore[arg-type]
+
+
+def check_expected_settings_version(value: int) -> int:
+    """A versão esperada cabe na coluna depois do `+ 1` da gravação (`INTEGER`).
+
+    O piso (`>= 0`) é do use case (`require_version`).
+
+    Raises:
+        InvalidScheduleRequestError: acima de `MAX_QUANTITY - 1` (422).
+    """
+    if value >= MAX_QUANTITY:
+        raise InvalidScheduleRequestError(f"expected_version acima de {MAX_QUANTITY - 1}")
+    return value
 
 
 # ---------------------------------------------------------------------------

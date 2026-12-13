@@ -53,6 +53,7 @@ from restaurant_hub.features.scheduling.adapters.inbound.http.schemas import (
     SchedulingSettingsResponse,
     UpdateSchedulingSettingsRequest,
     check_acknowledgement_identifiers,
+    check_expected_settings_version,
     check_operation_identifiers,
     to_acknowledgement,
     to_calendar,
@@ -401,7 +402,7 @@ def update_scheduling_settings(
             tenant_id=scope.tenant_id,
             calendar=to_calendar(payload.calendar),
             validation=to_validation(payload.validation),
-            expected_version=payload.expected_version,
+            expected_version=check_expected_settings_version(payload.expected_version),
         )
     )
     return SchedulingSettingsResponse.from_result(result)
