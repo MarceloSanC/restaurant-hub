@@ -1,6 +1,17 @@
-import type { RestaurantSummary, UserSummary } from '@/shared/api/planned'
+import type { MeImpersonationField, PlatformRestaurant, RestaurantSummary, UserSummary } from '@/shared/api/planned'
 import type { MeResponse, Role, UnitResponse } from '@/shared/api/schema'
-import { actorOf, authorize, can, issueTokens, tenantOf, tokenTenantOf, toUserResponse, visibleUnitIds, requiredToGrant } from '../auth'
+import {
+  actorOf,
+  authorize,
+  can,
+  impersonatorOf,
+  issueTokens,
+  tenantOf,
+  tokenTenantOf,
+  toUserResponse,
+  visibleUnitIds,
+  requiredToGrant,
+} from '../auth'
 import { getDb, resetDb, type MockUser } from '../db'
 import {
   accepted,
@@ -160,8 +171,26 @@ export function registerIdentityHandlers(router: MockRouter): void {
     const user = db.users.find((u) => u.id === session.user_id)
     if (!user) throw unauthorized()
     session.revoked = true
-    // A rotação abre uma sessão NOVA (sid novo), como o `RefreshSessionUseCase`.
+    // A rotação abre uma sessão NOVA (sid novo), como o `RefreshSessionUseCase`. A de acesso
+    // (issue #13) continua de acesso — e cai se o restaurante sumiu.
+    const tenant = session.impersonated_tenant_id
+    if (tenant) {
+      if (!db.restaurants.some((r) => r.id === tenant)) throw unauthorized()
+      return ok(issueTokens(user, undefined, { impersonatedTenantId: tenant }))
+    }
     return ok(issueTokens(user))
+  })
+
+  // PREVISTO (issue #13): o admin da plataforma abre uma sessão de dono num restaurante.
+  // Só `platform_admin` (uma sessão de acesso já age como dono e é recusada aqui).
+  router.post('/auth/impersonation', (req) => {
+    const actor = actorOf(req)
+    const restaurantId = str(asObject(req.body), 'restaurant_id')
+    authorize(actor, 'manage_platform')
+    if (!getDb().restaurants.some((r) => r.id === restaurantId)) {
+      throw notFound('identity_error', `restaurante não encontrado: '${restaurantId}'`)
+    }
+    return ok(issueTokens(actor, undefined, { impersonatedTenantId: restaurantId }))
   })
 
   router.post('/auth/logout', (req) => {
@@ -213,14 +242,33 @@ export function registerIdentityHandlers(router: MockRouter): void {
       .map(unitDetails)
       .map(({ id, name, timezone }) => ({ id, name, timezone }))
       .sort((a, b) => byCodePoint(a.name, b.name) || byCodePoint(a.id, b.id))
-    const me: MeResponse = {
+    const admin = impersonatorOf(req)
+    const me: MeResponse & MeImpersonationField = {
       user_id: actor.id,
       email: actor.email,
       role: actor.role,
       restaurant: restaurant ? { id: restaurant.id, name: restaurant.name } : null,
       units,
+      impersonated_by: admin ? { user_id: admin.id, email: admin.email } : null,
     }
     return ok(me)
+  })
+
+  // PREVISTO (issue #13): restaurantes com as unidades, para o admin escolher onde entrar.
+  router.get('/platform/restaurants', (req) => {
+    authorize(actorOf(req), 'manage_platform')
+    const db = getDb()
+    const list: PlatformRestaurant[] = db.restaurants
+      .map((r) => ({
+        id: r.id,
+        name: r.name,
+        units: db.units
+          .filter((u) => u.restaurant_id === r.id)
+          .map(({ id, name, timezone }) => ({ id, name, timezone }))
+          .sort((a, b) => byCodePoint(a.name, b.name) || byCodePoint(a.id, b.id)),
+      }))
+      .sort((a, b) => byCodePoint(a.name, b.name) || byCodePoint(a.id, b.id))
+    return ok(list)
   })
 
   // ── plataforma ────────────────────────────────────────────────────────────

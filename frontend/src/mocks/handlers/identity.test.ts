@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiFetch, configureAuth } from '@/shared/api/client'
-import type { RestaurantSummary, UserSummary } from '@/shared/api/planned'
+import type { PlatformRestaurant, RestaurantSummary, UserSummary } from '@/shared/api/planned'
 import type { MeResponse, ProvisionedRestaurantResponse, Role, TokenResponse, UnitResponse, UserResponse } from '@/shared/api/schema'
 import { fetchTransport, setTransport } from '@/shared/api/transport'
 import { apiFailure, connectStoredSessionAuth, loginTokens, toStoredSession, writeStoredSession } from '@/test/helpers'
@@ -382,6 +382,7 @@ describe('POST /restaurants (A.3.6)', () => {
       role: 'owner',
       restaurant: { id: created.id, name: 'Trattoria Nova' },
       units: [],
+      impersonated_by: null,
     })
     // Tenant novo é isolado: não enxerga o catálogo nem as unidades do piloto.
     await expect(apiFetch('/job-functions')).resolves.toEqual([])
@@ -828,6 +829,7 @@ describe('GET /me (REAL — backend #258, ADR 0.0.0026)', () => {
       role: 'employee',
       restaurant: { id: IDS.restaurant, name: 'Cantina Bella Vista' },
       units: [unitOf(IDS.centro, 'Centro')],
+      impersonated_by: null,
     })
   })
 
@@ -864,6 +866,7 @@ describe('GET /me (REAL — backend #258, ADR 0.0.0026)', () => {
       role: 'platform_admin',
       restaurant: null,
       units: [],
+      impersonated_by: null,
     })
   })
 
@@ -1013,5 +1016,80 @@ describe('lacunas servidas só no mock (previstas): listagens e edição de aces
     await loginAs('employee')
     expect(await apiFailure(post(`/users/${IDS.users.hr}/deactivation`))).toMatchObject(FORBIDDEN)
     expect(await apiFailure(post(`/users/${IDS.users.hr}/reactivation`))).toMatchObject(FORBIDDEN)
+  })
+})
+
+describe('acesso do admin a um restaurante (previsto — issue #13)', () => {
+  const impersonate = (restaurantId: string) => post<TokenResponse>('/auth/impersonation', { restaurant_id: restaurantId })
+  const adopt = (tokens: TokenResponse) => writeStoredSession(toStoredSession(tokens))
+  const unitOf = (id: string, name: string) => ({ id, name, timezone: 'America/Sao_Paulo' })
+
+  it('GET /platform/restaurants: restaurantes com as unidades em ordem de nome, só para o admin', async () => {
+    await loginAs('admin')
+    getDb().restaurants.push({ id: 'r-vazio', name: 'Bistrô Sem Unidade' })
+    expect(await apiFetch<PlatformRestaurant[]>('/platform/restaurants')).toEqual([
+      { id: 'r-vazio', name: 'Bistrô Sem Unidade', units: [] },
+      {
+        id: IDS.restaurant,
+        name: 'Cantina Bella Vista',
+        units: [
+          { id: IDS.centro, name: 'Centro', timezone: 'America/Sao_Paulo' },
+          { id: IDS.shopping, name: 'Shopping Norte', timezone: 'America/Sao_Paulo' },
+        ],
+      },
+    ])
+  })
+
+  it.each<TestAccount>(['owner', 'manager', 'employee'])('GET /platform/restaurants: %s → 403', async (account) => {
+    await loginAs(account)
+    expect(await apiFailure(apiFetch('/platform/restaurants'))).toMatchObject(FORBIDDEN)
+  })
+
+  it('POST /auth/impersonation: sessão de dono — /me como dono, com o admin em impersonated_by', async () => {
+    await loginAs('admin')
+    const tokens = await impersonate(IDS.restaurant)
+    expect(tokens).toMatchObject({ token_type: 'bearer', access_token: expect.any(String) as string })
+    adopt(tokens)
+    expect(await apiFetch<MeResponse>('/me')).toEqual({
+      user_id: IDS.users.admin,
+      email: TEST_ACCOUNTS.admin,
+      role: 'owner',
+      restaurant: { id: IDS.restaurant, name: 'Cantina Bella Vista' },
+      units: [unitOf(IDS.centro, 'Centro'), unitOf(IDS.shopping, 'Shopping Norte')],
+      impersonated_by: { user_id: IDS.users.admin, email: TEST_ACCOUNTS.admin },
+    })
+    // Poderes de dono nas rotas de tenant; de plataforma, não.
+    await expect(apiFetch(`/units/${IDS.shopping}/employees`)).resolves.toEqual(expect.any(Array))
+    expect(await apiFailure(apiFetch('/platform/restaurants'))).toMatchObject(FORBIDDEN)
+    expect(await apiFailure(impersonate(IDS.restaurant))).toMatchObject(FORBIDDEN)
+  })
+
+  it('a rotação mantém a sessão de acesso; o logout a encerra', async () => {
+    await loginAs('admin')
+    const first = await impersonate(IDS.restaurant)
+    const rotated = await refresh(first.refresh_token)
+    adopt(rotated)
+    expect(await apiFetch<MeResponse>('/me')).toMatchObject({ role: 'owner', impersonated_by: { user_id: IDS.users.admin } })
+    await pub('/auth/logout', { refresh_token: rotated.refresh_token })
+    expect(await apiFailure(refresh(rotated.refresh_token))).toMatchObject(UNAUTHORIZED)
+  })
+
+  it('restaurante que sumiu derruba a sessão de acesso (401 no refresh e nas rotas)', async () => {
+    await loginAs('admin')
+    const tokens = await impersonate(IDS.restaurant)
+    getDb().restaurants = []
+    expect(await apiFailure(refresh(tokens.refresh_token))).toMatchObject(UNAUTHORIZED)
+    adopt(tokens)
+    expect(await apiFailure(apiFetch('/me'))).toMatchObject(UNAUTHORIZED)
+  })
+
+  it('POST /auth/impersonation: recusa quem não é admin (403), restaurante desconhecido (404) e anônimo (401)', async () => {
+    await loginAs('owner')
+    expect(await apiFailure(impersonate(IDS.restaurant))).toMatchObject(FORBIDDEN)
+    await loginAs('admin')
+    expect(await apiFailure(impersonate('nao-existe'))).toMatchObject({ status: 404, type: 'identity_error' })
+    expect(await apiFailure(post('/auth/impersonation', {}))).toMatchObject(SCHEMA)
+    anonymous()
+    expect(await apiFailure(impersonate(IDS.restaurant))).toMatchObject(UNAUTHORIZED)
   })
 })
