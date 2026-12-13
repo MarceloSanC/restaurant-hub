@@ -116,7 +116,7 @@ describe('HubPage', () => {
     await user.selectOptions(screen.getByLabelText('Unidade'), 'Shopping Norte')
     expect(await screen.findByText('Nenhuma escala no período')).toBeInTheDocument()
     expect(screen.getByText(/Shopping Norte não tem escala publicada em 16\/11 – 22\/11\/2026/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Montar escala' })).toHaveAttribute('href', `/u/${IDS.shopping}/escalas`)
+    expect(screen.getByRole('link', { name: 'Montar escala' })).toHaveAttribute('href', `/u/${IDS.shopping}/escala`)
   })
 
   it('muda o período para as últimas 4 semanas e passa a mostrar o realizado do ponto', async () => {
@@ -191,7 +191,7 @@ describe('HubPage', () => {
     await renderHub({ scenario: 'empty' })
     expect(await screen.findByText('Nenhuma escala no período')).toBeInTheDocument()
     expect(screen.getByText(/Matriz não tem escala publicada/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Montar escala' })).toHaveAttribute('href', `/u/${IDS.centro}/escalas`)
+    expect(screen.getByRole('link', { name: 'Montar escala' })).toHaveAttribute('href', `/u/${IDS.centro}/escala`)
   })
 
   it('Unidade Geral sem nenhuma escala explica que nenhuma unidade tem escala', async () => {

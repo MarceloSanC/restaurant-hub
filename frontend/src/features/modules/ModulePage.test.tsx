@@ -59,8 +59,7 @@ describe('ModulePage', () => {
     const card = await screens()
     expect(await within(card).findByText(/abrem em Centro, a unidade em foco/)).toBeInTheDocument()
     expect(linkTargets(card)).toEqual([
-      `/u/${IDS.centro}/escalas`,
-      `/u/${IDS.centro}/calendario`,
+      `/u/${IDS.centro}/escala`,
       '/minha-escala',
       '/configuracoes/escala',
     ])

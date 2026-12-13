@@ -83,8 +83,7 @@ describe('HomePage — gestão', () => {
 
     expect(actionLinks()).toEqual([
       ['Novo funcionário', `/u/${IDS.centro}/equipe/novo`],
-      ['Montar escala', `/u/${IDS.centro}/escalas`],
-      ['Ver calendário', `/u/${IDS.centro}/calendario`],
+      ['Montar escala', `/u/${IDS.centro}/escala`],
       ['Convidar usuário', '/configuracoes/usuarios'],
       ['Configurar validações', '/configuracoes/escala'],
     ])
@@ -104,7 +103,7 @@ describe('HomePage — gestão', () => {
     expect(await within(stat('Funcionários ativos')).findByText('10')).toBeInTheDocument()
     expect(screen.getByText('Gerente')).toBeInTheDocument()
     expect(await within(stat('Cobertura da semana')).findByText('78%')).toBeInTheDocument()
-    expect(actionLinks().map(([label]) => label)).toEqual(['Novo funcionário', 'Montar escala', 'Ver calendário', 'Convidar usuário'])
+    expect(actionLinks().map(([label]) => label)).toEqual(['Novo funcionário', 'Montar escala', 'Convidar usuário'])
   })
 
   it('RH: equipe e funções, sem os indicadores do hub nem montar escala', async () => {
@@ -116,7 +115,7 @@ describe('HomePage — gestão', () => {
     expect(await within(stat('Funções')).findByText('6')).toBeInTheDocument()
     expect(screen.queryByText('Cobertura da semana')).not.toBeInTheDocument()
     expect(screen.queryByText('Horas escaladas na semana')).not.toBeInTheDocument()
-    expect(actionLinks().map(([label]) => label)).toEqual(['Novo funcionário', 'Ver calendário', 'Convidar usuário'])
+    expect(actionLinks().map(([label]) => label)).toEqual(['Novo funcionário', 'Ver escala', 'Convidar usuário'])
     expect(overview).not.toHaveBeenCalled()
   })
 
@@ -169,7 +168,7 @@ describe('HomePage — gestão', () => {
     expect(await within(stat('Funções')).findByText('6')).toBeInTheDocument()
     expect(await within(stat('Cobertura da semana')).findByText('78%')).toBeInTheDocument()
     expect(screen.queryByText('Primeiros passos')).not.toBeInTheDocument()
-    expect(actionLinks()).toHaveLength(5)
+    expect(actionLinks()).toHaveLength(4)
   })
 
   it('falha ao carregar o restaurante: erro com nova tentativa, nunca página em branco', async () => {
@@ -287,7 +286,7 @@ describe('HomePage — modo live (dados previstos indisponíveis)', () => {
     expect(
       await screen.findByText(/Cobertura e horas da semana aparecem aqui quando o hub de análise estiver disponível na API \(Stage 8\.2\)\./),
     ).toBeInTheDocument()
-    expect(actionLinks()).toHaveLength(5)
+    expect(actionLinks()).toHaveLength(4)
   })
 
   it('gerente sem unidade visível: orientado a pedir ao dono', async () => {
@@ -329,8 +328,7 @@ describe('quickActions', () => {
     expect(quickActions(all, null).map((a) => a.id)).toEqual(['invite-user', 'validations'])
     expect(quickActions(all, 'u1').map((a) => a.to)).toEqual([
       '/u/u1/equipe/novo',
-      '/u/u1/escalas',
-      '/u/u1/calendario',
+      '/u/u1/escala',
       '/configuracoes/usuarios',
       '/configuracoes/escala',
     ])

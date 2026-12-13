@@ -23,11 +23,8 @@ const JobFunctionsPage = page(() => import('@/features/job-functions'), 'JobFunc
 const EmployeesPage = page(() => import('@/features/employees'), 'EmployeesPage')
 const NewEmployeePage = page(() => import('@/features/employees'), 'NewEmployeePage')
 const EmployeeDetailPage = page(() => import('@/features/employees'), 'EmployeeDetailPage')
-const SchedulesPage = page(() => import('@/features/schedules'), 'SchedulesPage')
-const ScheduleDetailPage = page(() => import('@/features/schedules'), 'ScheduleDetailPage')
-const ScheduleEditorPage = page(() => import('@/features/schedules'), 'ScheduleEditorPage')
+const SchedulePage = page(() => import('@/features/schedules'), 'SchedulePage')
 const SchedulePrintPage = page(() => import('@/features/schedules'), 'SchedulePrintPage')
-const CalendarPage = page(() => import('@/features/schedules'), 'CalendarPage')
 const MySchedulePage = page(() => import('@/features/my-schedule'), 'MySchedulePage')
 const TimeclockPage = page(() => import('@/features/timeclock'), 'TimeclockPage')
 const HubPage = page(() => import('@/features/hub'), 'HubPage')
@@ -43,6 +40,12 @@ function UnitScope() {
     if (unitId && userId) rememberUnit(userId, unitId)
   }, [unitId, userId])
   return <Outlet />
+}
+
+/** Link antigo de escala → a tela única de Escala da mesma unidade. */
+function ToSchedule() {
+  const { unitId } = useParams()
+  return <Navigate to={`/u/${unitId}/escala`} replace />
 }
 
 function Public({ children }: { children: ReactNode }) {
@@ -77,11 +80,12 @@ export const routes = [
           { path: 'equipe', element: <EmployeesPage /> },
           { path: 'equipe/novo', element: <NewEmployeePage /> },
           { path: 'equipe/:employeeId', element: <EmployeeDetailPage /> },
-          { path: 'escalas', element: <SchedulesPage /> },
-          { path: 'escalas/:scheduleId', element: <ScheduleDetailPage /> },
-          { path: 'escalas/:scheduleId/editar', element: <ScheduleEditorPage /> },
-          { path: 'escalas/:scheduleId/imprimir', element: <SchedulePrintPage /> },
-          { path: 'calendario', element: <CalendarPage /> },
+          { path: 'escala', element: <SchedulePage /> },
+          { path: 'escala/:scheduleId/imprimir', element: <SchedulePrintPage /> },
+          // Telas antigas (lista, leitura e editor por semana, calendário) viraram a Escala (#15).
+          { path: 'escalas/*', element: <ToSchedule /> },
+          { path: 'escalas', element: <ToSchedule /> },
+          { path: 'calendario', element: <ToSchedule /> },
           { path: 'ponto', element: <TimeclockPage /> },
         ],
       },

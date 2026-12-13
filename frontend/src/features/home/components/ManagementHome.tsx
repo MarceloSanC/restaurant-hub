@@ -81,7 +81,7 @@ export function ManagementHome({ workspace, unit, role }: { workspace: Workspace
             ? 'Com equipe e funções prontas, monte e publique a escala da semana.'
             : 'O gerente ou o dono montam e publicam a escala da semana.',
           done: hubTotals ? hubTotals.demandedSlots > 0 : null,
-          to: can('manage_schedule') ? `/u/${unit.id}/escalas` : undefined,
+          to: can('manage_schedule') ? `/u/${unit.id}/escala` : undefined,
           action: 'Montar escala',
         },
       ]

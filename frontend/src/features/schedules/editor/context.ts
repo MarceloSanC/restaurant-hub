@@ -12,7 +12,6 @@ export type EditorDialog =
   | { kind: 'assign'; demandId: string }
   | { kind: 'assignment'; assignmentId: string }
   | { kind: 'autofill' }
-  | { kind: 'past' }
 
 export interface EditorContextValue {
   unitId: string
@@ -34,6 +33,6 @@ export const EditorContext = createContext<EditorContextValue | null>(null)
 
 export function useEditor(): EditorContextValue {
   const value = use(EditorContext)
-  if (!value) throw new Error('useEditor fora do ScheduleEditorPage')
+  if (!value) throw new Error('useEditor fora do ScheduleWorkspace')
   return value
 }

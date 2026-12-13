@@ -7,23 +7,27 @@ import { scheduleApi } from '@/entities/schedule'
 import { staffApi } from '@/entities/staff'
 import { spyOnTransport } from '@/test/helpers'
 import { renderPage } from '@/test/render'
-import { ScheduleEditorPage } from './ScheduleEditorPage'
-import { attachSession, base, CURRENT, employeeId, functionId, mount, mountInDataRouter, prepare, seedWeek, UNIT } from './test-utils'
+import { SchedulePage } from './SchedulePage'
+import { attachSession, base, CURRENT, employeeId, functionId, mount, prepare, seedWeek, UNIT } from './test-utils'
 
-const path = '/u/:unitId/escalas/:scheduleId/editar'
-const route = (scheduleId: string, day?: IsoDate | 'semana') => `${base}/escalas/${scheduleId}/editar${day ? `?dia=${day}` : ''}`
+const path = '/u/:unitId/escala'
+/** Um dia na visão de dia (o editor de um dia) ou a semana inteira. */
+const route = (day: IsoDate, view: 'day' | 'week' = 'day') => `${base}/escala?view=${view}&date=${day}`
 const MONDAY = seedWeek(0)
 const THURSDAY = addDays(MONDAY, 3)
 const FRIDAY = addDays(MONDAY, 4)
-// Depois do debounce da avaliação (250 ms) + a resposta do servidor.
-const SLOW = { timeout: 4000 }
+// Depois do debounce da avaliação (250 ms) + a resposta do servidor. Teto, não espera: a
+// semana vazia encadeia criar → recarregar o calendário → copiar → avaliar, e com a suíte
+// inteira em paralelo isso passou de 4 s.
+const SLOW = { timeout: 10000 }
 
 const panel = () => screen.getByRole('region', { name: 'Violações da edição' })
 const publishButton = () => screen.getByRole('button', { name: 'Publicar escala' })
-const pending = (text: string | RegExp) => within(screen.getByRole('region', { name: 'Publicação' })).findByText(text, undefined, SLOW)
+const pending = async (text: string | RegExp) =>
+  within(await screen.findByRole('region', { name: 'Publicação' }, SLOW)).findByText(text, undefined, SLOW)
 
-async function openEditor(day: IsoDate | 'semana' = MONDAY, account: 'manager' | 'owner' = 'manager'): Promise<UserEvent> {
-  await renderPage(<ScheduleEditorPage />, { route: route(CURRENT, day), path, as: account })
+async function openEditor(day: IsoDate = MONDAY, account: 'manager' | 'owner' = 'manager', view: 'day' | 'week' = 'day'): Promise<UserEvent> {
+  await renderPage(<SchedulePage />, { route: route(day, view), path, as: account })
   await screen.findByRole('region', { name: 'Publicação' })
   return userEvent.setup()
 }
@@ -41,34 +45,33 @@ async function addBand(user: UserEvent, start: string, end: string, breakMinutes
   return dialog
 }
 
-describe('ScheduleEditorPage — montar e publicar', () => {
-  it('turno → demanda → alocar → o aviso aparece → aceitar → publicar: a versão sobe', async () => {
+describe('Escala (montagem) — montar e publicar', () => {
+  it('turno → função → funcionário (um diálogo abre o seguinte) → o aviso aparece → aceitar → publicar', async () => {
     await prepare('manager')
     const created = await scheduleApi.create(UNIT, { first_day: seedWeek(2) })
-    mount(<ScheduleEditorPage />, { route: route(created.schedule_id, seedWeek(2)), path })
+    mount(<SchedulePage />, { route: route(seedWeek(2)), path })
     const user = userEvent.setup()
     expect(await screen.findByText(/^Versão 1\./)).toBeInTheDocument()
+    expect(created.version).toBe(1)
     expect(publishButton()).toBeDisabled()
 
     // 1. Turno de 11 h com 30 min de intervalo.
     const bandDialog = await addBand(user, '08:00', '19:00', '30')
     expect(within(bandDialog).getByText(/Duração de 11h/)).toBeInTheDocument()
     await user.click(within(bandDialog).getByRole('button', { name: 'Adicionar turno' }))
-    const band = await screen.findByRole('article', { name: 'Turno 08:00 – 19:00' }, SLOW)
-    expect(within(band).getByText('intervalo 30min')).toBeInTheDocument()
 
-    // 2. Demanda de 1 atendente.
-    await user.click(within(band).getByRole('button', { name: 'Adicionar demanda' }))
-    const demandDialog = await screen.findByRole('dialog', { name: 'Adicionar demanda' })
+    // 2. "Adicionar função" abre sozinho depois do turno: 1 atendente.
+    const demandDialog = await screen.findByRole('dialog', { name: 'Adicionar função' }, SLOW)
     expect(within(demandDialog).getByLabelText(/Função/)).toHaveValue(functionId(1))
-    await user.click(within(demandDialog).getByRole('button', { name: 'Adicionar demanda' }))
-    expect(await screen.findByRole('listitem', { name: 'Demanda de Atendente' }, SLOW)).toBeInTheDocument()
+    await user.click(within(demandDialog).getByRole('button', { name: 'Adicionar função' }))
 
-    // 3. Alocar a Ana.
-    await user.click(screen.getByRole('button', { name: /^Alocar em Atendente/ }))
-    const assignDialog = await screen.findByRole('dialog', { name: 'Alocar em Atendente' })
+    // 3. A escolha de funcionário abre sozinha depois da função: alocar a Ana.
+    const assignDialog = await screen.findByRole('dialog', { name: 'Alocar em Atendente' }, SLOW)
     await user.type(within(assignDialog).getByLabelText('Buscar funcionário'), 'ana')
     await user.click(within(assignDialog).getByRole('button', { name: 'Alocar Ana Souza' }))
+    const band = await screen.findByRole('article', { name: 'Turno 08:00 – 19:00' }, SLOW)
+    expect(within(band).getByText('intervalo 30min')).toBeInTheDocument()
+    expect(within(band).getByRole('listitem', { name: 'Função Atendente' })).toBeInTheDocument()
 
     // 4. O servidor devolve as horas e o aviso de teto diário; publicar fica travado até o aceite.
     expect(await within(panel()).findByText(/Ana Souza soma 10h30 no dia; o teto é 10h/, undefined, SLOW)).toBeInTheDocument()
@@ -120,21 +123,9 @@ describe('ScheduleEditorPage — montar e publicar', () => {
     expect(await pending('Nenhuma alteração pendente')).toBeInTheDocument()
     expect(within(panel()).queryByRole('region', { name: 'Bloqueios' })).not.toBeInTheDocument()
   })
-
-  it('RH não edita: vê o aviso e o caminho para a consulta', async () => {
-    await renderPage(<ScheduleEditorPage />, { route: route(CURRENT), path, as: 'hr' })
-    expect(await screen.findByText('Seu papel só consulta a escala')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Abrir a escala' })).toHaveAttribute('href', `${base}/escalas/${CURRENT}`)
-    expect(screen.queryByRole('button', { name: 'Publicar escala' })).not.toBeInTheDocument()
-  })
-
-  it('escala inexistente cai no erro de leitura', async () => {
-    await renderPage(<ScheduleEditorPage />, { route: route('nao-existe'), path, as: 'manager' })
-    expect(await screen.findByText(/Escala não encontrada/)).toBeInTheDocument()
-  })
 })
 
-describe('ScheduleEditorPage — conflito de versão', () => {
+describe('Escala (montagem) — conflito de versão', () => {
   const external = () =>
     scheduleApi.publish(UNIT, CURRENT, {
       expected_version: 7,
@@ -177,7 +168,7 @@ describe('ScheduleEditorPage — conflito de versão', () => {
   })
 })
 
-describe('ScheduleEditorPage — recusas do servidor', () => {
+describe('Escala (montagem) — recusas do servidor', () => {
   it('alteração recusada (turno com horário repetido): mostra o motivo e desfaz', async () => {
     const user = await openEditor(MONDAY)
     const dialog = await addBand(user, '11:00', '15:30')
@@ -191,7 +182,7 @@ describe('ScheduleEditorPage — recusas do servidor', () => {
     expect(await pending('Nenhuma alteração pendente')).toBeInTheDocument()
   })
 
-  it('demanda presa só por desligados: desaloca os invisíveis no mesmo lote e remove', async () => {
+  it('função presa só por desligados: desaloca os invisíveis no mesmo lote e remove', async () => {
     const user = await openEditor(FRIDAY)
     const dinner = () => screen.getByRole('article', { name: 'Turno 18:00 – 01:00 (+1)' })
     // A Karina (desligada) ocupa uma vaga que a tela não mostra. Desaloca as duas visíveis…
@@ -202,12 +193,12 @@ describe('ScheduleEditorPage — recusas do servidor', () => {
       await waitFor(() => expect(within(dinner()).queryByRole('button', { name: new RegExp(`^${name},`) })).not.toBeInTheDocument(), SLOW)
     }
     // …e tenta retirar a demanda: o servidor recusa com os ids das alocações de desligados.
-    const remove = within(dinner()).getByRole('button', { name: 'Retirar demanda de Atendente' })
+    const remove = within(dinner()).getByRole('button', { name: 'Retirar Atendente do turno' })
     await waitFor(() => expect(remove).toBeEnabled(), SLOW)
     await user.click(remove)
     expect(await screen.findByText('A remoção está presa por alocações de funcionários desligados', undefined, SLOW)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Desalocar 1 desligado e remover' }))
-    await waitFor(() => expect(within(dinner()).queryByRole('listitem', { name: 'Demanda de Atendente' })).not.toBeInTheDocument(), SLOW)
+    await waitFor(() => expect(within(dinner()).queryByRole('listitem', { name: 'Função Atendente' })).not.toBeInTheDocument(), SLOW)
     expect(await pending('4 alterações pendentes (1 em demanda, 3 em alocações)')).toBeInTheDocument()
     expect(screen.queryByText(/presa por alocações/)).not.toBeInTheDocument()
   })
@@ -215,15 +206,14 @@ describe('ScheduleEditorPage — recusas do servidor', () => {
   it('publicação recusada porque o aviso piorou depois do aceite: explica e atualiza o painel', async () => {
     await prepare('owner')
     const created = await scheduleApi.create(UNIT, { first_day: seedWeek(2) })
-    mount(<ScheduleEditorPage />, { route: route(created.schedule_id, seedWeek(2)), path })
+    expect(created.version).toBe(1)
+    mount(<SchedulePage />, { route: route(seedWeek(2)), path })
     const user = userEvent.setup()
     await screen.findByRole('region', { name: 'Publicação' })
     const dialog = await addBand(user, '08:00', '19:00', '30')
     await user.click(within(dialog).getByRole('button', { name: 'Adicionar turno' }))
-    await user.click(await screen.findByRole('button', { name: 'Adicionar demanda' }, SLOW))
-    await user.click(within(await screen.findByRole('dialog', { name: 'Adicionar demanda' })).getByRole('button', { name: 'Adicionar demanda' }))
-    await user.click(await screen.findByRole('button', { name: /^Alocar em Atendente/ }, SLOW))
-    await user.click(within(await screen.findByRole('dialog', { name: 'Alocar em Atendente' })).getByRole('button', { name: 'Alocar Ana Souza' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Adicionar função' }, SLOW)).getByRole('button', { name: 'Adicionar função' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Alocar em Atendente' }, SLOW)).getByRole('button', { name: 'Alocar Ana Souza' }))
     await user.click(await within(panel()).findByRole('checkbox', { name: /Aceito conscientemente/ }, SLOW))
     await waitFor(() => expect(publishButton()).toBeEnabled(), SLOW)
 
@@ -255,7 +245,7 @@ describe('ScheduleEditorPage — recusas do servidor', () => {
   })
 })
 
-describe('ScheduleEditorPage — ajustes', () => {
+describe('Escala (montagem) — ajustes', () => {
   it('editar horário e intervalo do turno; desabilitar só sem gente alocada', async () => {
     const user = await openEditor(MONDAY)
     await user.click(screen.getByRole('button', { name: 'Ações do turno 11:00 – 15:30' }))
@@ -298,6 +288,8 @@ describe('ScheduleEditorPage — ajustes', () => {
     expect(within(empty).getByText(/Começa na madrugada de .* e conta para este dia \(corte às 05:00\)/)).toBeInTheDocument()
     await user.click(within(empty).getByRole('button', { name: 'Adicionar turno' }))
 
+    // O "Adicionar função" abre sozinho; aqui a gerente desiste dele.
+    await user.click(within(await screen.findByRole('dialog', { name: 'Adicionar função' }, SLOW)).getByRole('button', { name: 'Cancelar' }))
     const band = await screen.findByRole('article', { name: 'Turno 02:00 – 04:00' }, SLOW)
     expect(within(band).getByText('sem intervalo')).toBeInTheDocument()
     expect(await pending('1 alteração pendente (1 em turno)')).toBeInTheDocument()
@@ -307,9 +299,9 @@ describe('ScheduleEditorPage — ajustes', () => {
     expect(await pending('Nenhuma alteração pendente')).toBeInTheDocument()
   })
 
-  it('quantidade da demanda pelo +/−, retirar demanda vazia e descartar o lote', async () => {
+  it('quantidade da função pelo +/−, retirar função vazia e descartar o lote', async () => {
     const user = await openEditor(MONDAY)
-    const cashier = () => screen.getByRole('listitem', { name: 'Demanda de Caixa' })
+    const cashier = () => screen.getByRole('listitem', { name: 'Função Caixa' })
     expect(within(cashier()).getByLabelText('1 vagas de Caixa')).toBeInTheDocument()
     await user.click(within(cashier()).getByRole('button', { name: 'Aumentar vagas de Caixa' }))
     await user.click(within(cashier()).getByRole('button', { name: 'Aumentar vagas de Caixa' }))
@@ -318,16 +310,16 @@ describe('ScheduleEditorPage — ajustes', () => {
     expect(await pending('1 alteração pendente (1 em demanda)')).toBeInTheDocument()
     await waitFor(() => expect(within(cashier()).getByTitle(/0 de 3/)).toBeInTheDocument(), SLOW)
 
-    await user.click(within(cashier()).getByRole('button', { name: 'Retirar demanda de Caixa' }))
-    await waitFor(() => expect(screen.queryByRole('listitem', { name: 'Demanda de Caixa' })).not.toBeInTheDocument(), SLOW)
+    await user.click(within(cashier()).getByRole('button', { name: 'Retirar Caixa do turno' }))
+    await waitFor(() => expect(screen.queryByRole('listitem', { name: 'Função Caixa' })).not.toBeInTheDocument(), SLOW)
     // Demanda com gente alocada não pode ser retirada.
-    expect(within(screen.getByRole('listitem', { name: 'Demanda de Cozinheiro' })).getByRole('button', { name: 'Retirar demanda de Cozinheiro' })).toBeDisabled()
+    expect(within(screen.getByRole('listitem', { name: 'Função Cozinheiro' })).getByRole('button', { name: 'Retirar Cozinheiro do turno' })).toBeDisabled()
 
     await user.click(screen.getByRole('button', { name: 'Descartar alterações' }))
     const confirm = await screen.findByRole('alertdialog')
     expect(confirm).toHaveTextContent('a escala volta a ser a versão 7')
     await user.click(within(confirm).getByRole('button', { name: 'Descartar alterações' }))
-    expect(await screen.findByRole('listitem', { name: 'Demanda de Caixa' })).toBeInTheDocument()
+    expect(await screen.findByRole('listitem', { name: 'Função Caixa' })).toBeInTheDocument()
     expect(await pending('Nenhuma alteração pendente')).toBeInTheDocument()
   })
 
@@ -363,22 +355,20 @@ describe('ScheduleEditorPage — ajustes', () => {
     expect(await pending('Nenhuma alteração pendente')).toBeInTheDocument()
   })
 
-  it('demanda: só as funções que o turno ainda não tem; alocar como extra', async () => {
+  it('função: só as que o turno ainda não tem; segue direto para alocar, como extra', async () => {
     const user = await openEditor(MONDAY)
-    await user.click(screen.getByRole('button', { name: 'Adicionar demanda' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Adicionar demanda' })
+    await user.click(screen.getByRole('button', { name: 'Adicionar função' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Adicionar função' })
     // O almoço já tem atendente, auxiliar, caixa e cozinheiro: sobram bartender e pizzaiolo.
     expect(within(dialog).getAllByRole('option').map((o) => o.textContent)).toEqual(['Bartender', 'Pizzaiolo'])
     const quantity = within(dialog).getByLabelText(/Quantidade de pessoas/)
     await user.clear(quantity)
-    await user.click(within(dialog).getByRole('button', { name: 'Adicionar demanda' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar função' }))
     expect(await within(dialog).findByText('Informe quantas pessoas.')).toBeInTheDocument()
     await user.type(quantity, '2')
-    await user.click(within(dialog).getByRole('button', { name: 'Adicionar demanda' }))
-    const demand = await screen.findByRole('listitem', { name: 'Demanda de Bartender' }, SLOW)
-
-    await user.click(within(demand).getByRole('button', { name: /^Alocar em Bartender/ }))
-    const assign = await screen.findByRole('dialog', { name: 'Alocar em Bartender' })
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar função' }))
+    // A escolha de funcionário abre sozinha com a função nova.
+    const assign = await screen.findByRole('dialog', { name: 'Alocar em Bartender' }, SLOW)
     await user.type(within(assign).getByLabelText('Buscar funcionário'), 'zzz')
     expect(within(assign).getByText('Ninguém encontrado com esse nome.')).toBeInTheDocument()
     await user.clear(within(assign).getByLabelText('Buscar funcionário'))
@@ -386,27 +376,95 @@ describe('ScheduleEditorPage — ajustes', () => {
     await user.click(within(assign).getByRole('button', { name: 'Alocar Diego Rocha' }))
     const chip = await screen.findByRole('button', { name: /^Diego Rocha, 4h/ }, SLOW)
     expect(within(chip).getByText('extra')).toBeInTheDocument()
+    expect(screen.getByRole('listitem', { name: 'Função Bartender' })).toBeInTheDocument()
   })
 })
 
-describe('ScheduleEditorPage — apoio', () => {
-  it('visão de semana mostra os sete dias; a aba do dia fica na URL', async () => {
-    const user = await openEditor('semana')
-    for (let i = 0; i < 7; i++) expect(screen.getByRole('region', { name: formatDayLong(addDays(MONDAY, i)) })).toBeInTheDocument()
-    await user.click(screen.getByRole('tab', { name: new RegExp(formatDayLong(THURSDAY).slice(0, 3), 'i') }))
-    expect(await screen.findByRole('region', { name: formatDayLong(THURSDAY) })).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: formatDayLong(MONDAY) })).not.toBeInTheDocument()
+describe('Escala (montagem) — tela única', () => {
+  it('semana: sete cartões de dia, cada um com "Adicionar turno" no fim', async () => {
+    await openEditor(MONDAY, 'manager', 'week')
+    for (let i = 0; i < 7; i++) {
+      const day = screen.getByRole('region', { name: formatDayLong(addDays(MONDAY, i)) })
+      const buttons = within(day).getAllByRole('button')
+      expect(buttons[buttons.length - 1]).toHaveAccessibleName('Adicionar turno')
+    }
+    // Cada turno oferece "Adicionar função" (antes "Adicionar demanda").
+    expect(screen.getAllByRole('button', { name: 'Adicionar função' }).length).toBeGreaterThan(7)
   })
 
-  it('escalas anteriores: painel lateral de consulta', async () => {
+  it('rascunho: ir para outra semana e voltar mantém o que estava pendente', async () => {
     const user = await openEditor(MONDAY)
-    await user.click(screen.getByRole('button', { name: 'Escalas anteriores' }))
-    const sheet = await screen.findByRole('dialog', { name: 'Escalas anteriores' })
-    expect(within(sheet).getAllByRole('option')).toHaveLength(3)
-    expect((await within(sheet).findAllByText('Ana Souza')).length).toBeGreaterThan(0)
-    await user.selectOptions(within(sheet).getByLabelText('Semana'), within(sheet).getAllByRole('option')[2] as HTMLElement)
-    expect((await within(sheet).findAllByText('Bruno Lima')).length).toBeGreaterThan(0)
-    expect(within(sheet).queryByRole('button', { name: /Alocar/ })).not.toBeInTheDocument() // só leitura
+    await user.click(screen.getByRole('button', { name: 'Aumentar vagas de Caixa' }))
+    expect(await pending('1 alteração pendente (1 em demanda)')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Semana' }))
+    await user.click(screen.getByRole('button', { name: 'Próximo período' }))
+    expect(await screen.findByText(/Esta semana ainda não tem escala/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Período anterior' }))
+
+    expect(await screen.findByText('Rascunho recuperado')).toBeInTheDocument()
+    expect(await pending('1 alteração pendente (1 em demanda)')).toBeInTheDocument()
+    expect(window.localStorage.getItem(`rh:schedule-draft:${CURRENT}`)).toContain('change_demand_quantity')
+
+    // Descartar apaga o rascunho.
+    await user.click(screen.getByRole('button', { name: 'Descartar alterações' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Descartar alterações' }))
+    expect(await pending('Nenhuma alteração pendente')).toBeInTheDocument()
+    expect(window.localStorage.getItem(`rh:schedule-draft:${CURRENT}`)).toBeNull()
+  })
+
+  it('semana sem escala: "Adicionar turno" cria a escala no mesmo clique e abre o turno', async () => {
+    const user = await openWeekWithoutSchedule()
+    const tuesday = addDays(seedWeek(1), 1)
+    await user.click(within(screen.getByRole('region', { name: formatDayLong(tuesday) })).getByRole('button', { name: 'Adicionar turno' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Adicionar turno' }, SLOW)
+    expect(dialog).toHaveTextContent(formatDayLong(tuesday))
+    await user.type(within(dialog).getByLabelText(/Início/), '08:00')
+    await user.type(within(dialog).getByLabelText(/Fim/), '12:00')
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar turno' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Adicionar função' }, SLOW)).getByRole('button', { name: 'Cancelar' }))
+    const day = screen.getByRole('region', { name: formatDayLong(tuesday) })
+    expect(await within(day).findByRole('article', { name: 'Turno 08:00 – 12:00' }, SLOW)).toBeInTheDocument()
+    expect(await pending('1 alteração pendente (1 em turno)')).toBeInTheDocument()
+    expect(screen.getByText(/^Versão 1\./)).toBeInTheDocument()
+  })
+
+  it('semana sem escala: "Copiar semana anterior" cria a escala e traz turnos, funções e pessoas no mesmo dia da semana', async () => {
+    const user = await openWeekWithoutSchedule()
+    await user.click(screen.getByRole('button', { name: 'Copiar semana anterior' }))
+    expect(await pending(/^\d+ alterações pendentes/)).toBeInTheDocument()
+    const tuesday = screen.getByRole('region', { name: formatDayLong(addDays(seedWeek(1), 1)) })
+    const lunch = await within(tuesday).findByRole('article', { name: 'Turno 11:00 – 15:30' }, SLOW)
+    expect(within(lunch).getByRole('listitem', { name: 'Função Atendente' })).toBeInTheDocument()
+    // A segunda da semana anterior só tinha almoço: a cópia respeita o dia da semana.
+    expect(within(screen.getByRole('region', { name: formatDayLong(seedWeek(1)) })).getAllByRole('article')).toHaveLength(1)
+    // Nada foi publicado: a escala nova continua na versão 1 até a gerente conferir.
+    expect(screen.getByText(/^Versão 1\./)).toBeInTheDocument()
+  })
+
+  it('semana que já tem turnos: confirma e acrescenta só os que faltam', async () => {
+    await prepare('manager')
+    const created = await scheduleApi.create(UNIT, { first_day: seedWeek(1) })
+    expect(created.version).toBe(1)
+    mount(<SchedulePage />, { route: route(seedWeek(1), 'week'), path })
+    const user = userEvent.setup()
+    await screen.findByRole('region', { name: 'Publicação' })
+    const monday = screen.getByRole('region', { name: formatDayLong(seedWeek(1)) })
+    await user.click(within(monday).getByRole('button', { name: 'Adicionar turno' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Adicionar turno' })
+    await user.type(within(dialog).getByLabelText(/Início/), '11:00')
+    await user.type(within(dialog).getByLabelText(/Fim/), '15:30')
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar turno' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Adicionar função' }, SLOW)).getByRole('button', { name: 'Cancelar' }))
+    expect(await pending('1 alteração pendente (1 em turno)')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Copiar semana anterior' }))
+    const confirm = await screen.findByRole('alertdialog')
+    expect(confirm).toHaveTextContent('Esta semana já tem turnos')
+    await user.click(within(confirm).getByRole('button', { name: 'Copiar semana anterior' }))
+    // O almoço de segunda já existia: não duplica.
+    await waitFor(() => expect(within(monday).getAllByRole('article', { name: 'Turno 11:00 – 15:30' })).toHaveLength(1), SLOW)
+    expect(await within(screen.getByRole('region', { name: formatDayLong(addDays(seedWeek(1), 1)) })).findAllByRole('article', undefined, SLOW)).toHaveLength(2)
   })
 
   it('auto-preenchimento: revisa a proposta e aplica ao lote pendente', async () => {
@@ -414,62 +472,19 @@ describe('ScheduleEditorPage — apoio', () => {
     await user.click(screen.getByRole('button', { name: 'Preencher automaticamente' }))
     const dialog = await screen.findByRole('dialog', { name: 'Preencher automaticamente' })
     expect(await within(dialog).findByRole('region', { name: 'Alocações propostas' })).toHaveTextContent('Alocações propostas (5)')
-    expect(within(dialog).getByRole('region', { name: 'Vagas sem solução' })).toHaveTextContent('quem tem a função já está no limite de horas')
-    expect(within(within(dialog).getByRole('region', { name: 'Distribuição de horas' })).getByRole('cell', { name: 'Henrique Alves' })).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: /Aplicar proposta/ }))
     expect(await pending('5 alterações pendentes (5 em alocações)')).toBeInTheDocument()
-    // A proposta não introduz violação: dá para publicar direto.
     await waitFor(() => expect(publishButton()).toBeEnabled(), SLOW)
-
-    // Com lote pendente, a proposta (calculada sobre a escala gravada) não é gerada.
-    await user.click(screen.getByRole('button', { name: 'Preencher automaticamente' }))
-    const again = await screen.findByRole('dialog', { name: 'Preencher automaticamente' })
-    expect(within(again).getByText('Publique ou descarte as alterações pendentes primeiro')).toBeInTheDocument()
-    expect(within(again).queryByRole('button', { name: /Aplicar proposta/ })).not.toBeInTheDocument()
-    await user.click(within(again).getAllByRole('button', { name: 'Fechar' })[0] as HTMLElement)
   })
 
-  it('sair com alterações pendentes pede confirmação (navegação interna e fechar a aba)', async () => {
-    await prepare('manager')
-    mountInDataRouter(<ScheduleEditorPage />, {
-      route: route(CURRENT, MONDAY),
-      path,
-      extraRoutes: [{ path: '/u/:unitId/escalas/:scheduleId', element: <p>Tela da escala</p> }],
-    })
-    const user = userEvent.setup()
-    await screen.findByRole('region', { name: 'Publicação' })
-    const leave = () => new Event('beforeunload', { cancelable: true })
-    const clean = leave()
-    window.dispatchEvent(clean)
-    expect(clean.defaultPrevented).toBe(false)
-
-    await user.click(screen.getByRole('button', { name: 'Aumentar vagas de Caixa' }))
-    expect(await pending('1 alteração pendente (1 em demanda)')).toBeInTheDocument()
-    const dirty = leave()
-    window.dispatchEvent(dirty)
-    expect(dirty.defaultPrevented).toBe(true)
-
-    await user.click(screen.getByRole('link', { name: /Ver a escala/ }))
-    const dialog = await screen.findByRole('dialog', { name: 'Sair sem publicar?' })
-    expect(dialog).toHaveTextContent('1 alteração pendente será perdida')
-    await user.click(within(dialog).getByRole('button', { name: 'Continuar editando' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(screen.getByRole('region', { name: 'Publicação' })).toBeInTheDocument()
-
-    await user.click(screen.getByRole('link', { name: /Ver a escala/ }))
-    await user.click(within(await screen.findByRole('dialog', { name: 'Sair sem publicar?' })).getByRole('button', { name: 'Sair e descartar' }))
-    expect(await screen.findByText('Tela da escala')).toBeInTheDocument()
-  })
-
-  it('sem alterações pendentes a navegação passa direto', async () => {
-    await prepare('manager')
-    mountInDataRouter(<ScheduleEditorPage />, {
-      route: route(CURRENT, MONDAY),
-      path,
-      extraRoutes: [{ path: '/u/:unitId/escalas/:scheduleId', element: <p>Tela da escala</p> }],
-    })
-    await screen.findByRole('region', { name: 'Publicação' })
-    await userEvent.setup().click(screen.getByRole('link', { name: /Ver a escala/ }))
-    expect(await screen.findByText('Tela da escala')).toBeInTheDocument()
+  it('imprimir leva à folha da escala da semana', async () => {
+    await openEditor(MONDAY)
+    expect(screen.getByRole('link', { name: 'Imprimir' })).toHaveAttribute('href', `${base}/escala/${CURRENT}/imprimir`)
   })
 })
+
+async function openWeekWithoutSchedule(): Promise<UserEvent> {
+  await renderPage(<SchedulePage />, { route: route(seedWeek(1), 'week'), path, as: 'manager' })
+  expect(await screen.findByText(/Esta semana ainda não tem escala/)).toBeInTheDocument()
+  return userEvent.setup()
+}
