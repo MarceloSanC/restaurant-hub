@@ -139,10 +139,10 @@ describe('AppShell — navegação por papel', () => {
     expect(screen.queryByRole('button', { name: 'Trocar de unidade' })).toBeNull()
   })
 
-  it('admin da plataforma: só restaurantes; sem seletor de unidade nem rodapé de restaurante', async () => {
+  it('admin da plataforma: escolher empresa e restaurantes; sem seletor de unidade nem rodapé de restaurante', async () => {
     await renderShell('/', 'admin')
     expect(await within(sidebar()).findByRole('link', { name: 'Restaurantes' })).toHaveAttribute('href', '/plataforma/restaurantes')
-    expect(navLabels()).toEqual(['Início', 'Restaurantes', 'Configurações'])
+    expect(navLabels()).toEqual(['Escolher empresa', 'Restaurantes', 'Configurações'])
     expect(screen.queryByRole('button', { name: 'Trocar de unidade' })).toBeNull()
     expect(screen.queryByText('Cantina Bella Vista')).toBeNull()
   })

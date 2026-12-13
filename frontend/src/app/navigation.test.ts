@@ -52,9 +52,9 @@ describe('buildNavigation — por papel (todos os módulos ligados, com unidade 
     ])
   })
 
-  it('admin da plataforma: só restaurantes — nada de tenant', () => {
+  it('admin da plataforma: escolher empresa e restaurantes — nada de tenant', () => {
     expect(labels(nav('platform_admin', { unitId: null, unitName: null }))).toEqual([
-      [null, ['Início']],
+      [null, ['Escolher empresa']],
       ['Plataforma', ['Restaurantes']],
       [null, ['Configurações']],
     ])
@@ -68,10 +68,11 @@ describe('buildNavigation — por papel (todos os módulos ligados, com unidade 
     ])
   })
 
-  it('todo papel tem "Início" primeiro e "Configurações" por último', () => {
+  it('todo papel tem o início (`/`) primeiro e "Configurações" por último', () => {
     for (const role of ROLES) {
       const sections = nav(role)
-      expect(sections[0]?.items[0]).toMatchObject({ to: '/', label: 'Início', end: true })
+      const label = role === 'platform_admin' ? 'Escolher empresa' : 'Início'
+      expect(sections[0]?.items[0]).toMatchObject({ to: '/', label, end: true })
       expect(sections[sections.length - 1]?.items).toEqual([expect.objectContaining({ to: '/configuracoes', label: 'Configurações' })])
     }
   })

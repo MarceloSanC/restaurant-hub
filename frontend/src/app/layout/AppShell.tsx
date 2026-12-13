@@ -1,6 +1,6 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { ChevronsUpDown, FlaskConical, LogOut, Menu as MenuIcon, Moon, Store, Sun, UserRound } from 'lucide-react'
-import { Suspense, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { branding } from '@/shared/config/branding'
 import { env } from '@/shared/config/env'
@@ -15,6 +15,7 @@ import { ROLE_LABELS, useSession } from '@/entities/session'
 import { rememberUnit, useCurrentUnit, useWorkspace } from '@/entities/workspace'
 import { useModulePreferences } from '@/entities/modules'
 import { buildNavigation, type NavSection } from '../navigation'
+import { IMPERSONATION_BANNER_HEIGHT, ImpersonationBanner } from './ImpersonationBanner'
 
 function SidebarNav({ sections, onNavigate }: { sections: NavSection[]; onNavigate?: () => void }) {
   return (
@@ -150,12 +151,25 @@ function UserMenu() {
   )
 }
 
+/** Fim do acesso do admin (saída pela faixa ou sessão de acesso recusada): volta a "Escolher empresa". */
+function useReturnWhenImpersonationEnds(active: boolean) {
+  const navigate = useNavigate()
+  const wasActive = useRef(active)
+  useEffect(() => {
+    if (wasActive.current && !active) navigate('/', { replace: true })
+    wasActive.current = active
+  }, [active, navigate])
+}
+
 export function AppShell() {
-  const { role, tenantId } = useSession()
+  const { role, tenantId, impersonation } = useSession()
   const { unit, unitId } = useCurrentUnit()
   const { data } = useWorkspace()
   const { preferences } = useModulePreferences(tenantId)
   const [mobileOpen, setMobileOpen] = useState(false)
+  useReturnWhenImpersonationEnds(impersonation !== null)
+  // A faixa do acesso empurra a barra lateral e o cabeçalho fixos para baixo.
+  const offset = { '--banner-h': impersonation ? IMPERSONATION_BANNER_HEIGHT : '0px' } as CSSProperties
 
   const sections = useMemo(
     () => buildNavigation({ role, unitId, unitName: unit?.name ?? null, modules: preferences }),
@@ -163,7 +177,7 @@ export function AppShell() {
   )
 
   return (
-    <div className="flex min-h-dvh bg-background">
+    <div className="flex min-h-dvh flex-col bg-background" style={offset}>
       <a
         href="#conteudo"
         className="sr-only z-50 rounded-md bg-accent px-3 py-2 text-accent-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
@@ -171,51 +185,55 @@ export function AppShell() {
         Pular para o conteúdo
       </a>
 
-      <aside data-print-hide className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-border bg-sidebar lg:flex">
-        <Brand />
-        <SidebarNav sections={sections} />
-        {data?.restaurant && (
-          <div className="border-t border-border px-5 py-3 text-xs text-muted-foreground">
-            <span className="block truncate font-medium text-foreground">{data.restaurant.name}</span>
-          </div>
-        )}
-      </aside>
+      <ImpersonationBanner />
 
-      <DialogPrimitive.Root open={mobileOpen} onOpenChange={setMobileOpen}>
-        <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-black/50 lg:hidden" />
-          <DialogPrimitive.Content className="fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-sidebar shadow-lg lg:hidden">
-            <DialogPrimitive.Title className="sr-only">Menu</DialogPrimitive.Title>
-            <DialogPrimitive.Description className="sr-only">Navegação principal</DialogPrimitive.Description>
-            <Brand />
-            <SidebarNav sections={sections} onNavigate={() => setMobileOpen(false)} />
-          </DialogPrimitive.Content>
-        </DialogPrimitive.Portal>
-      </DialogPrimitive.Root>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header
-          data-print-hide
-          className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-background/90 px-4 backdrop-blur md:px-6"
-        >
-          <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Abrir menu" onClick={() => setMobileOpen(true)}>
-            <MenuIcon aria-hidden />
-          </Button>
-          {role !== 'platform_admin' && role !== 'employee' && <UnitSwitcher />}
-          <div className="flex-1" />
-          {env.apiMode === 'mock' && (
-            <Badge variant="info" title="Dados de demonstração servidos pelo mock local (VITE_USE_MOCK=true)">
-              <FlaskConical aria-hidden />
-              Demonstração
-            </Badge>
+      <div className="flex flex-1">
+        <aside data-print-hide className="sticky top-(--banner-h) hidden h-[calc(100dvh-var(--banner-h))] w-64 shrink-0 flex-col border-r border-border bg-sidebar lg:flex">
+          <Brand />
+          <SidebarNav sections={sections} />
+          {data?.restaurant && (
+            <div className="border-t border-border px-5 py-3 text-xs text-muted-foreground">
+              <span className="block truncate font-medium text-foreground">{data.restaurant.name}</span>
+            </div>
           )}
-          <UserMenu />
-        </header>
-        <main id="conteudo" data-print-root className="flex-1 px-4 py-6 md:px-8 md:py-8" tabIndex={-1}>
-          <Suspense fallback={<PageSkeleton />}>
-            <Outlet />
-          </Suspense>
-        </main>
+        </aside>
+
+        <DialogPrimitive.Root open={mobileOpen} onOpenChange={setMobileOpen}>
+          <DialogPrimitive.Portal>
+            <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-black/50 lg:hidden" />
+            <DialogPrimitive.Content className="fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-sidebar shadow-lg lg:hidden">
+              <DialogPrimitive.Title className="sr-only">Menu</DialogPrimitive.Title>
+              <DialogPrimitive.Description className="sr-only">Navegação principal</DialogPrimitive.Description>
+              <Brand />
+              <SidebarNav sections={sections} onNavigate={() => setMobileOpen(false)} />
+            </DialogPrimitive.Content>
+          </DialogPrimitive.Portal>
+        </DialogPrimitive.Root>
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header
+            data-print-hide
+            className="sticky top-(--banner-h) z-30 flex h-14 items-center gap-2 border-b border-border bg-background/90 px-4 backdrop-blur md:px-6"
+          >
+            <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Abrir menu" onClick={() => setMobileOpen(true)}>
+              <MenuIcon aria-hidden />
+            </Button>
+            {role !== 'platform_admin' && role !== 'employee' && <UnitSwitcher />}
+            <div className="flex-1" />
+            {env.apiMode === 'mock' && (
+              <Badge variant="info" title="Dados de demonstração servidos pelo mock local (VITE_USE_MOCK=true)">
+                <FlaskConical aria-hidden />
+                Demonstração
+              </Badge>
+            )}
+            <UserMenu />
+          </header>
+          <main id="conteudo" data-print-root className="flex-1 px-4 py-6 md:px-8 md:py-8" tabIndex={-1}>
+            <Suspense fallback={<PageSkeleton />}>
+              <Outlet />
+            </Suspense>
+          </main>
+        </div>
       </div>
     </div>
   )

@@ -6,6 +6,7 @@ import {
   Fingerprint,
   Home,
   LayoutGrid,
+  LogIn,
   Settings,
   Users,
   BarChart3,
@@ -46,7 +47,12 @@ const can = (role: Role | null, p: Permission) => hasPermission(role, p)
 const moduleOn = (prefs: ModulePreferences, id: ModuleId) => prefs[id] !== false
 
 export function buildNavigation({ role, unitId, unitName, modules }: NavInput): NavSection[] {
-  const sections: NavSection[] = [{ items: [{ to: '/', label: 'Início', icon: Home, end: true }] }]
+  // O início do admin é escolher em que restaurante entrar como dono (issue #13).
+  const home: NavItem =
+    role === 'platform_admin'
+      ? { to: '/', label: 'Escolher empresa', icon: LogIn, end: true }
+      : { to: '/', label: 'Início', icon: Home, end: true }
+  const sections: NavSection[] = [{ items: [home] }]
 
   if (role === 'platform_admin') {
     sections.push({
