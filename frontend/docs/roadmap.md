@@ -4,8 +4,8 @@ description: Steps de produto espelhados do roadmap do backend, com o estado de 
 when-use: Antes de iniciar uma Stage do frontend; ao fechar uma Stage do backend que promove uma rota de prevista a real
 status: in_progress
 created_at: 2026-11-09
-updated_at: 2026-12-02
-last_reviewed_at: 2026-12-02
+updated_at: 2026-12-13
+last_reviewed_at: 2026-12-13
 ---
 
 # Roadmap — restaurant-hub-frontend
@@ -25,7 +25,7 @@ explica o escopo; não há contrato para construir tela.
 | 1 | Fundação do repositório | done | done (Stage 1.1) | — |
 | 2 | Restaurante e acesso | in_progress | **live**: login, redefinição e definição de senha, provisionar restaurante + dono, convidar dono, criar unidade (com fuso), criar/convidar usuário (papéis concedíveis do mapa real), conta e unidades da sessão pelo `GET /me` (Stage 2.1) · **prévia**: listagens de usuários e restaurantes, edição de acesso, edição de unidade | lacunas #3–#5 e #12 de `backend-requests.md` |
 | 3 | Equipe da unidade | backend: 3.10 e 3.11 entregues | **live** (Stage 3.1): funções por unidade (criar, habilitar, renomear/apagar com alcance), funcionários (cadastro, jornada, preferência, indisponibilidades, desligar/recontratar, copiar, apagar, criar login), vínculo de login (vincular, trocar, desvincular) | lacunas #10–#11 |
-| 4 | Escala manual publicável | in_progress (4.5 entregue; 4.6–4.8 a fazer) | **live** (Stage 3.1): criar semana, editor com avaliação ao vivo e aceite de avisos, publicar, leitura, impressão, calendário, minha escala (por unidade) · **prévia**: configuração de validações (4.8), e-mail de publicação (4.6), imagem (4.7) | Stages 4.6–4.8 do backend; #194 do backend antes do piloto |
+| 4 | Escala manual publicável | in_progress (4.5 entregue; 4.6–4.8 a fazer) | **live** (Stages 3.1 e 4.1): tela única de Escala (dia/semana/mês) editável no cartão do dia, com avaliação ao vivo e aceite de avisos, rascunho por semana no navegador, copiar a semana anterior, publicar, impressão, minha escala (por unidade) · **prévia**: configuração de validações (4.8), e-mail de publicação (4.6), imagem (4.7) | Stages 4.6–4.8 do backend; #194 do backend antes do piloto |
 | 5 | Auto-preenchimento | not_started | **prévia**: proposta + aplicar no lote do editor | Stages 5.1–5.2 |
 | 6 | Implantação piloto | not_started | build estático pronto; falta hospedagem, CSP e `APP_BASE_URL` | Stage do front de deploy (a abrir junto com a 6.2) |
 | 7 | Ponto (Control iD) | not_started | **prévia**: sincronizar, previsto × realizado, tolerâncias | Stages 7.1–7.4 |
@@ -43,6 +43,7 @@ explica o escopo; não há contrato para construir tela.
 | `1.1-spa-v1` | SPA v1: fundação + todas as telas (reais e em prévia) — [concept](stages/1.1-spa-v1/concept.md), [technical](stages/1.1-spa-v1/technical.md) | done | backend `df6147c` |
 | `3.1-backend-live-contract` | SPA ligada ao backend real: 3.10, 3.11, fuso e as 7 rotas da 4.5 promovidas; validada em modo live — [concept](stages/3.1-backend-live-contract/concept.md), [technical](stages/3.1-backend-live-contract/technical.md) | done | backend `211d02be` |
 | `2.1-workspace-from-api` | Unidades da sessão pelo `GET /me`: diretório local removido, "minha escala" só nas unidades do servidor; validada em modo live por roteiro versionado — [concept](stages/2.1-workspace-from-api/concept.md), [technical](stages/2.1-workspace-from-api/technical.md) | done | backend `294d3463` |
+| `4.1-single-schedule-screen` | Tela única de Escala editável na semana: turno → função → funcionário no cartão do dia, rascunho por semana, copiar a semana anterior; saem a lista, a leitura e o editor por semana — [concept](stages/4.1-single-schedule-screen/concept.md) | done | backend 4.5 |
 
 > **Deriva do contrato:** resolvida pela Stage 2.1 (issue #9) — snapshot regravado do backend `294d3463`
 > (40 operações; a única diferença para `211d02be` é `GET /me`).
