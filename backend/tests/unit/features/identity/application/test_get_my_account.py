@@ -180,3 +180,55 @@ def test_platform_admin_com_tenant_no_token_e_negado() -> None:
 
     with pytest.raises(TenantNotVisibleError):
         mundo.ler(admin, token_tenant=_A)
+
+
+# Issue #282 (ADR 0.0.0028) — a sessão de acesso do admin como dono.
+def _ler_acesso(mundo: _Mundo, actor: UserId, acting: RestaurantId) -> MyAccountResult:
+    use_case = GetMyAccountUseCase(mundo.users, mundo.restaurants, mundo.units)
+    return use_case.execute(
+        GetMyAccountCommand(actor_id=actor, token_tenant_id=acting, acting_tenant_id=acting)
+    )
+
+
+def test_acesso_como_dono_ve_o_restaurante_e_todas_as_unidades_com_o_admin() -> None:
+    mundo = _Mundo()
+    admin = mundo.usuario("admin", Role.PLATFORM_ADMIN, tenant=None)
+
+    assert _ler_acesso(mundo, admin, _A) == MyAccountResult(
+        user_id=admin,
+        email=Email("admin@x.com"),
+        role=Role.OWNER,
+        restaurant_id=_A,
+        restaurant_name="Cantina",
+        units=(_unidade("u-1", "Centro"), _unidade("u-2", "Centro"), _unidade("u-3", "Praia")),
+        impersonated_by_user_id=admin,
+        impersonated_by_email=Email("admin@x.com"),
+    )
+
+
+def test_acesso_como_dono_de_outro_restaurante_ve_so_as_unidades_dele() -> None:
+    mundo = _Mundo()
+    admin = mundo.usuario("admin", Role.PLATFORM_ADMIN, tenant=None)
+
+    resultado = _ler_acesso(mundo, admin, _B)
+
+    assert resultado.restaurant_name == "Outra"
+    assert [u.id for u in resultado.units] == ["u-b"]
+
+
+def test_sessao_normal_nao_tem_impersonated_by() -> None:
+    mundo = _Mundo()
+    dono = mundo.usuario("dono", Role.OWNER)
+
+    resultado = mundo.ler(dono)
+
+    assert resultado.impersonated_by_user_id is None
+    assert resultado.impersonated_by_email is None
+
+
+def test_acesso_como_dono_de_conta_que_nao_e_admin_e_credencial_invalida() -> None:
+    mundo = _Mundo()
+    dono = mundo.usuario("dono", Role.OWNER)
+
+    with pytest.raises(InvalidAccessTokenError):
+        _ler_acesso(mundo, dono, _A)

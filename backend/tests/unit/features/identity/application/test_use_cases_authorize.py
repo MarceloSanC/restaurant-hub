@@ -24,7 +24,7 @@ import importlib.util
 import inspect
 import pathlib
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import get_type_hints
 
@@ -261,7 +261,11 @@ def _pedido(
     command: object, permissao: Permission, tenant: RestaurantId | None, unidade: object = None
 ) -> AuthorizeActionCommand:
     return AuthorizeActionCommand(
-        actor_id=command.actor_id, permission=permissao, tenant_id=tenant, unit_id=unidade
+        actor_id=command.actor_id,
+        permission=permissao,
+        tenant_id=tenant,
+        unit_id=unidade,
+        acting_tenant_id=command.acting_tenant_id,
     )
 
 
@@ -545,7 +549,11 @@ def test_a_primeira_instrucao_de_execute_e_a_autorizacao_de_r3(modulo: str) -> N
         _expr(permissoes, p),
     ]
     palavras = {k.arg: ast.dump(k.value) for k in chamada.keywords}
-    esperadas = {"tenant_id": _expr(tenant, p)}
+    esperadas = {
+        "tenant_id": _expr(tenant, p),
+        # Issue #282 (ADR 0.0.0028): o acesso como dono do command vai a todo pedido.
+        "acting_tenant_id": _expr("<p>.acting_tenant_id", p),
+    }
     if unidades is not None:
         esperadas["unit_ids"] = _expr(unidades, p)
     assert palavras == esperadas
@@ -1123,3 +1131,17 @@ def test_a_regra_de_composicao_e_definida_num_so_modulo_de_src() -> None:
     assert definidores == {
         _SRC / "features" / "identity" / "application" / "ports" / "out" / "action_authorizer.py"
     }
+
+
+@pytest.mark.parametrize("nome", sorted(CENARIOS))
+def test_o_acesso_como_dono_do_command_vai_a_todo_pedido(nome: str) -> None:
+    """Issue #282 (ADR 0.0.0028) — sem isto, o admin em acesso seria autorizado como
+    admin dentro do use case, mesmo que a rota o autorizasse como dono."""
+    autorizador = RecordingActionAuthorizer()
+    montagem = CENARIOS[nome](autorizador)
+    command = replace(montagem.command, acting_tenant_id=TENANT)  # type: ignore[type-var]
+
+    montagem.use_case.execute(command)  # type: ignore[attr-defined]
+
+    assert autorizador.calls
+    assert all(pedido.acting_tenant_id == TENANT for pedido in autorizador.calls)

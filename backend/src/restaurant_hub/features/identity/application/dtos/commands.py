@@ -53,6 +53,7 @@ class ProvisionRestaurantCommand:
     actor_id: UserId
     name: str
     owner_email: Email
+    acting_tenant_id: RestaurantId | None = None
 
 
 @dataclass(frozen=True)
@@ -68,6 +69,7 @@ class CreateUnitCommand:
     restaurant_id: RestaurantId
     name: str
     timezone: str = DEFAULT_TIMEZONE
+    acting_tenant_id: RestaurantId | None = None
 
 
 @dataclass(frozen=True)
@@ -97,6 +99,7 @@ class CreateUserCommand:
     role: Role
     tenant_id: RestaurantId | None
     unit_ids: Sequence[UnitId] = ()
+    acting_tenant_id: RestaurantId | None = None
 
 
 @dataclass(frozen=True)
@@ -146,12 +149,17 @@ class AuthorizeActionCommand:
     opcionais no tipo, mas não na regra: o use case exige `tenant_id` de quem
     pertence a um tenant, e `unit_id` de quem é escopado por unidade — omitir não
     é caminho de escalada (concept §5.6).
+
+    `acting_tenant_id` é o restaurante em que um `platform_admin` age como dono
+    (sessão de acesso, ADR 0.0.0028), copiado do token verificado; `None` numa sessão
+    normal. Vai à autorização, que só o aceita se a conta do ator ainda for admin.
     """
 
     actor_id: UserId
     permission: Permission
     tenant_id: RestaurantId | None = None
     unit_id: UnitId | None = None
+    acting_tenant_id: RestaurantId | None = None
 
 
 @dataclass(frozen=True)
@@ -166,6 +174,7 @@ class GetMyAccountCommand:
 
     actor_id: UserId
     token_tenant_id: RestaurantId | None
+    acting_tenant_id: RestaurantId | None = None
 
 
 @dataclass(frozen=True)
@@ -227,6 +236,7 @@ class InviteUserCommand:
     role: Role
     tenant_id: RestaurantId | None
     unit_ids: Sequence[UnitId] = ()
+    acting_tenant_id: RestaurantId | None = None
 
 
 @dataclass(frozen=True)
@@ -246,6 +256,7 @@ class InviteOwnerCommand:
     actor_id: UserId
     email: Email
     tenant_id: RestaurantId
+    acting_tenant_id: RestaurantId | None = None
 
 
 @dataclass(frozen=True)

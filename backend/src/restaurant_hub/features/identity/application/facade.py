@@ -287,10 +287,14 @@ class AccessPrincipal:
     Attributes:
         user_id: o sujeito do token aceito.
         tenant_id: o tenant do token; `None` para `platform_admin`.
+        acting_tenant_id: o restaurante em que o `platform_admin` age como dono
+            (sessão de acesso, ADR 0.0.0028); `None` numa sessão normal. Igual a
+            `tenant_id` quando presente.
     """
 
     user_id: str
     tenant_id: str | None
+    acting_tenant_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -349,6 +353,11 @@ class IdentityAccessFacade:
                 permission=Permission(permission),
                 tenant_id=RestaurantId(tenant_id) if tenant_id is not None else None,
                 unit_id=UnitId(unit_id) if unit_id is not None else None,
+                acting_tenant_id=(
+                    RestaurantId(principal.acting_tenant_id)
+                    if principal.acting_tenant_id is not None
+                    else None
+                ),
             ),
         )
         return AccessGrant(

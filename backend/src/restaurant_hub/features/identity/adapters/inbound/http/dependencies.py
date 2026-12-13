@@ -158,7 +158,11 @@ class IdentityGuard:
         if not isinstance(request, Request):
             raise InvalidAccessTokenError()
         claims = self.authenticate(request).claims
-        return AccessPrincipal(user_id=claims.subject, tenant_id=claims.tenant_id)
+        return AccessPrincipal(
+            user_id=claims.subject,
+            tenant_id=claims.tenant_id,
+            acting_tenant_id=claims.acting_tenant_id,
+        )
 
     def authorize(
         self,
@@ -174,6 +178,7 @@ class IdentityGuard:
             permission=permission,
             tenant_id=tenant_id,
             unit_id=unit_id,
+            acting_tenant_id=actor.claims.acting_tenant_id,
         )
         # As duas traduções de vazamento moram em `authorize_at_boundary` desde
         # a issue #47: a fachada de acesso que staff consome as aplica também, e
@@ -216,4 +221,5 @@ class IdentityGuard:
             permissions,
             tenant_id=tenant_id,
             unit_ids=unit_ids,
+            acting_tenant_id=actor.claims.acting_tenant_id,
         )

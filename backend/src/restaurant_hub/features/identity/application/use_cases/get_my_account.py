@@ -20,6 +20,11 @@ de identity e o composition root o importam (`test_use_cases_authorize.py`).
 credencial inválida (401, a mesma tradução de `authorize_at_boundary`); tenant do
 token diferente do gravado é negado (403), como no passo 3 do
 `AuthorizeActionUseCase`. O que se devolve é sempre o gravado.
+
+**Na sessão de acesso como dono** (issue #282, ADR 0.0.0028) a conta é a do admin
+agindo como dono do restaurante do token: papel `owner`, aquele restaurante e todas
+as unidades dele, mais o admin em `impersonated_by`. A conta gravada ainda precisa ser
+`platform_admin` (`effective_actor`, a mesma regra da decisão de acesso).
 """
 
 from restaurant_hub.features.identity.application.dtos.commands import GetMyAccountCommand
@@ -40,6 +45,9 @@ from restaurant_hub.features.identity.application.ports.out.unit_repository impo
 from restaurant_hub.features.identity.application.ports.out.user_repository import (
     UserRepository,
 )
+from restaurant_hub.features.identity.application.use_cases._owner_access import (
+    effective_actor,
+)
 
 
 class GetMyAccountUseCase:
@@ -59,12 +67,15 @@ class GetMyAccountUseCase:
         """Lê a conta do sujeito do token.
 
         Raises:
-            InvalidAccessTokenError: o sujeito do token não existe mais (401).
+            InvalidAccessTokenError: o sujeito do token não existe mais, ou o token
+                age como dono e a conta não é mais `platform_admin` (401).
             TenantNotVisibleError: o tenant do token não é o da conta gravada (403).
         """
-        user = self._users.find_by_id(command.actor_id)
-        if user is None:
+        stored = self._users.find_by_id(command.actor_id)
+        if stored is None:
             raise InvalidAccessTokenError()
+        user = effective_actor(stored, command.acting_tenant_id)
+        impersonator = stored if command.acting_tenant_id is not None else None
         if user.tenant_id != command.token_tenant_id:
             raise TenantNotVisibleError(user.tenant_id, str(command.token_tenant_id))
         if user.tenant_id is None:
@@ -80,4 +91,4 @@ class GetMyAccountUseCase:
             key=lambda unit: (unit.name, unit.id),
         )
         restaurant = self._restaurants.find_by_id(user.tenant_id)
-        return to_my_account_result(user, restaurant, tuple(visible))
+        return to_my_account_result(user, restaurant, tuple(visible), impersonator)

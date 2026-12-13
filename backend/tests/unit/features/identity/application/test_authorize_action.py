@@ -716,3 +716,98 @@ def test_unidade_sem_vinculo_e_negada_nomeando_ator_e_unidade(
 
     assert repr(ator) in str(erro.value)
     assert repr(_UNIT_A2) in str(erro.value)
+
+
+# --------------------------------------------------------------------------
+# Issue #282 — o admin da plataforma age como dono de um restaurante (ADR 0.0.0028)
+# --------------------------------------------------------------------------
+
+
+def _acesso(
+    permission: Permission,
+    tenant: RestaurantId | None = _TENANT_A,
+    unit: UnitId | None = None,
+    acting: RestaurantId = _TENANT_A,
+    actor: str = "adm",
+) -> AuthorizeActionCommand:
+    return AuthorizeActionCommand(
+        actor_id=UserId(actor),
+        permission=permission,
+        tenant_id=tenant,
+        unit_id=unit,
+        acting_tenant_id=acting,
+    )
+
+
+def _fixture_com_admin() -> _Fixture:
+    fixture = _Fixture()
+    fixture.add_user("adm", Role.PLATFORM_ADMIN, None)
+    return fixture
+
+
+@pytest.mark.parametrize("permission", sorted(Role.OWNER.permissions))
+def test_admin_em_acesso_detem_toda_permissao_do_dono_no_restaurante(
+    permission: Permission,
+) -> None:
+    fixture = _fixture_com_admin()
+
+    actor = fixture.use_case.execute(_acesso(permission, unit=_UNIT_A2))
+
+    assert actor.user_id == "adm"
+    assert actor.role is Role.OWNER
+    assert actor.actor_tenant_id == _TENANT_A
+    assert actor.scope_unit_id == _UNIT_A2
+
+
+def test_admin_em_acesso_ve_toda_unidade_do_restaurante_sem_vinculo() -> None:
+    fixture = _fixture_com_admin()
+
+    for unidade in (_UNIT_A1, _UNIT_A2):
+        assert fixture.use_case.execute(_acesso(Permission.MANAGE_STAFF, unit=unidade))
+
+
+def test_admin_em_acesso_nao_alcanca_outro_restaurante() -> None:
+    """Isolamento: o acesso vale só no restaurante escolhido."""
+    fixture = _fixture_com_admin()
+
+    with pytest.raises(TenantNotVisibleError):
+        fixture.use_case.execute(_acesso(Permission.MANAGE_STAFF, tenant=_TENANT_B))
+    with pytest.raises(TenantNotVisibleError):
+        fixture.use_case.execute(_acesso(Permission.MANAGE_STAFF, unit=_UNIT_B1))
+    with pytest.raises(TenantScopeRequiredError):
+        fixture.use_case.execute(_acesso(Permission.MANAGE_STAFF, tenant=None, unit=_UNIT_B1))
+
+
+def test_admin_em_acesso_perde_as_permissoes_de_plataforma() -> None:
+    """A sessão de acesso não chama rota de `platform_admin` (ADR 0.0.0028)."""
+    fixture = _fixture_com_admin()
+
+    with pytest.raises(PermissionDeniedError):
+        fixture.use_case.execute(_acesso(Permission.MANAGE_PLATFORM, tenant=None))
+
+
+@pytest.mark.parametrize(
+    ("role", "tenant"),
+    [
+        pytest.param(Role.OWNER, _TENANT_A, id="dono"),
+        pytest.param(Role.MANAGER, _TENANT_A, id="gerente"),
+        pytest.param(Role.EMPLOYEE, _TENANT_B, id="funcionario-de-outro-tenant"),
+    ],
+)
+def test_acesso_como_dono_de_conta_que_nao_e_admin_e_credencial_invalida(
+    role: Role, tenant: RestaurantId
+) -> None:
+    """A conta gravada é reconsultada: só `platform_admin` age como dono por acesso."""
+    fixture = _Fixture()
+    fixture.add_user("x", role, tenant)
+
+    with pytest.raises(InvalidAccessTokenError):
+        fixture.use_case.execute(_acesso(Permission.MANAGE_STAFF, unit=_UNIT_A1, actor="x"))
+
+
+def test_sem_acesso_o_admin_continua_sem_permissao_de_restaurante() -> None:
+    """Sessão normal do admin: nada muda (ADR 2.1.0002)."""
+    fixture = _fixture_com_admin()
+
+    with pytest.raises(PermissionDeniedError):
+        fixture.use_case.execute(_command("adm", Permission.MANAGE_STAFF, unit=_UNIT_A1))
