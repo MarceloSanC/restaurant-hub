@@ -7,11 +7,9 @@ name: docker-build
 #
 # Por que filtro de caminho e não todo PR: o build custa minutos, e o que ele
 # pega nasce nestes arquivos — o código em `src/` não muda o que a imagem
-# instala. Aqui se prova que a IMAGEM instala o lock. O `lock-check` do
-# `lint-and-test` ainda não reprova lock fora de sincronia com o pyproject: o
-# `uv sync` sem `--locked` do step de instalação reescreve o lock antes dele
-# (issue #265). Até lá, este build (que dispara com o `pyproject.toml`) é o
-# único check que fica vermelho nesse caso.
+# instala. Aqui se prova que a IMAGEM instala o lock. O lock fora de sincronia
+# com o pyproject já reprova no `lint-and-test`, no `uv sync --locked` do step
+# de instalação (issue #265).
 #
 # NÃO é check obrigatório: com filtro de caminho ele não roda na maioria dos
 # PRs, e um check obrigatório que não roda trava o merge.

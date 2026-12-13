@@ -175,7 +175,7 @@ src/restaurant_hub/
 
 O CI (`.github/workflows/ci.yml`, na raiz do monorepo) tem um job por stack e o
 guarda de `main`. O job `backend` roda dentro de `backend/`, instala com
-`uv sync --extra dev` e roda **exatamente** `make check` — o mesmo gate
+`uv sync --locked --extra dev` e roda **exatamente** `make check` — o mesmo gate
 local: lint, typecheck, layout-check, import-check, lock-check, docs-check e
 testes com cobertura ≥ 90% (`fail_under` no `pyproject.toml`) — e
 `guard-main-source` bloqueia PRs para `main` que não venham de
