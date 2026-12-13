@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiFetch, configureAuth } from '@/shared/api/client'
-import type { PlatformRestaurant, RestaurantSummary, UserSummary } from '@/shared/api/planned'
-import type { MeResponse, ProvisionedRestaurantResponse, Role, TokenResponse, UnitResponse, UserResponse } from '@/shared/api/schema'
+import type { RestaurantSummary, UserSummary } from '@/shared/api/planned'
+import type { MeResponse, PlatformRestaurant, ProvisionedRestaurantResponse, Role, TokenResponse, UnitResponse, UserResponse } from '@/shared/api/schema'
 import { fetchTransport, setTransport } from '@/shared/api/transport'
 import { apiFailure, connectStoredSessionAuth, loginTokens, toStoredSession, writeStoredSession } from '@/test/helpers'
 import { IDS, installMock, loginAs, TEST_ACCOUNTS, type TestAccount } from '@/test/render'
@@ -1081,6 +1081,17 @@ describe('acesso do admin a um restaurante (previsto — issue #13)', () => {
     expect(await apiFailure(refresh(tokens.refresh_token))).toMatchObject(UNAUTHORIZED)
     adopt(tokens)
     expect(await apiFailure(apiFetch('/me'))).toMatchObject(UNAUTHORIZED)
+  })
+
+  it('o acesso só nasce de sessão de admin viva (401) e não passa da validade dela, nem na rotação', async () => {
+    await loginAs('admin')
+    const admin = getDb().sessions.find((s) => s.user_id === IDS.users.admin && !s.impersonated_tenant_id)!
+    admin.refresh_expires_at = new Date(Date.now() + 3_600_000).toISOString()
+    const tokens = await impersonate(IDS.restaurant)
+    expect(tokens.refresh_token_expires_at).toBe(admin.refresh_expires_at)
+    expect((await refresh(tokens.refresh_token)).refresh_token_expires_at).toBe(admin.refresh_expires_at)
+    admin.revoked = true
+    expect(await apiFailure(impersonate(IDS.restaurant))).toMatchObject(UNAUTHORIZED)
   })
 
   it('POST /auth/impersonation: recusa quem não é admin (403), restaurante desconhecido (404) e anônimo (401)', async () => {

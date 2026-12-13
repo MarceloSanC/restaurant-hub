@@ -23,16 +23,19 @@ function randomToken(): string {
 /**
  * `impersonatedTenantId` emite a sessão de ACESSO do admin (issue #13): papel `owner` e tenant
  * do restaurante nas claims, e o admin como ator (`act`, RFC 8693 §4.1). A forma das claims é
- * escolha do mock — o contrato acordado só fixa a resposta e os poderes de dono.
+ * a do backend #282 (ADR 0.0.0028): `sub` = o admin, papel `owner`, tenant = o restaurante, `act`.
+ * `refreshCap` limita a validade do refresh (a sessão de acesso não sobrevive à de origem).
  */
 export function issueTokens(
   user: MockUser,
   sid: string = crypto.randomUUID(),
-  options: { impersonatedTenantId?: string } = {},
+  options: { impersonatedTenantId?: string; refreshCap?: string } = {},
 ): TokenResponse {
   const now = Date.now()
   const accessExp = now + ACCESS_TTL_MS
-  const refreshExp = now + REFRESH_TTL_MS
+  // Teto do refresh (sessão de acesso): nunca passa da sessão de admin de origem (ADR 0.0.0028 §4).
+  const cap = options.refreshCap ? new Date(options.refreshCap).getTime() : Infinity
+  const refreshExp = Math.min(now + REFRESH_TTL_MS, cap)
   const header = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))
   const tenant = options.impersonatedTenantId
   const payload = b64url(
@@ -99,6 +102,11 @@ export function actorOf(req: MockRequest): MockUser {
     return { ...user, role: 'owner', tenant_id: tenant, unit_ids: [] }
   }
   return user
+}
+
+/** `sid` do access token da requisição (a sessão que o emitiu). */
+export function sessionIdOf(req: MockRequest): string | null {
+  return claimsOf(req).sid ?? null
 }
 
 /** O admin por trás de uma sessão de acesso, ou `null` numa sessão comum. */

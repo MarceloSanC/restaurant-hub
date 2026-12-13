@@ -1,11 +1,12 @@
-import type { MeImpersonationField, PlatformRestaurant, RestaurantSummary, UserSummary } from '@/shared/api/planned'
-import type { MeResponse, Role, UnitResponse } from '@/shared/api/schema'
+import type { RestaurantSummary, UserSummary } from '@/shared/api/planned'
+import type { MeResponse, PlatformRestaurant, Role, UnitResponse } from '@/shared/api/schema'
 import {
   actorOf,
   authorize,
   can,
   impersonatorOf,
   issueTokens,
+  sessionIdOf,
   tenantOf,
   tokenTenantOf,
   toUserResponse,
@@ -176,21 +177,27 @@ export function registerIdentityHandlers(router: MockRouter): void {
     const tenant = session.impersonated_tenant_id
     if (tenant) {
       if (!db.restaurants.some((r) => r.id === tenant)) throw unauthorized()
-      return ok(issueTokens(user, undefined, { impersonatedTenantId: tenant }))
+      // A rotação mantém o teto absoluto da sessão de acesso, em vez de renová-lo.
+      return ok(issueTokens(user, undefined, { impersonatedTenantId: tenant, refreshCap: session.refresh_expires_at }))
     }
     return ok(issueTokens(user))
   })
 
-  // PREVISTO (issue #13): o admin da plataforma abre uma sessão de dono num restaurante.
-  // Só `platform_admin` (uma sessão de acesso já age como dono e é recusada aqui).
+  // REAL (backend #282, ADR 0.0.0028): o admin da plataforma abre uma sessão de dono num
+  // restaurante. Só `platform_admin` (uma sessão de acesso já age como dono: 403). O acesso só
+  // nasce de uma sessão de admin VIVA (a do `sid` do token; senão 401) e expira no máximo junto com ela.
   router.post('/auth/impersonation', (req) => {
     const actor = actorOf(req)
     const restaurantId = str(asObject(req.body), 'restaurant_id')
     authorize(actor, 'manage_platform')
-    if (!getDb().restaurants.some((r) => r.id === restaurantId)) {
+    const db = getDb()
+    const source = db.sessions.find((s) => s.sid === sessionIdOf(req))
+    const alive = source && !source.revoked && source.user_id === actor.id && !source.impersonated_tenant_id
+    if (!source || !alive || new Date(source.refresh_expires_at).getTime() <= Date.now()) throw unauthorized()
+    if (!db.restaurants.some((r) => r.id === restaurantId)) {
       throw notFound('identity_error', `restaurante não encontrado: '${restaurantId}'`)
     }
-    return ok(issueTokens(actor, undefined, { impersonatedTenantId: restaurantId }))
+    return ok(issueTokens(actor, undefined, { impersonatedTenantId: restaurantId, refreshCap: source.refresh_expires_at }))
   })
 
   router.post('/auth/logout', (req) => {
@@ -243,7 +250,7 @@ export function registerIdentityHandlers(router: MockRouter): void {
       .map(({ id, name, timezone }) => ({ id, name, timezone }))
       .sort((a, b) => byCodePoint(a.name, b.name) || byCodePoint(a.id, b.id))
     const admin = impersonatorOf(req)
-    const me: MeResponse & MeImpersonationField = {
+    const me: MeResponse = {
       user_id: actor.id,
       email: actor.email,
       role: actor.role,
@@ -254,7 +261,7 @@ export function registerIdentityHandlers(router: MockRouter): void {
     return ok(me)
   })
 
-  // PREVISTO (issue #13): restaurantes com as unidades, para o admin escolher onde entrar.
+  // REAL (backend #282): restaurantes com as unidades, para o admin escolher onde entrar.
   router.get('/platform/restaurants', (req) => {
     authorize(actorOf(req), 'manage_platform')
     const db = getDb()
