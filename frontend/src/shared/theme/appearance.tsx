@@ -33,7 +33,8 @@ export interface Appearance {
 }
 
 const KEY = `${STORAGE_PREFIX}appearance`
-const DEFAULTS: Appearance = { theme: 'system', accent: 'brand', density: 'comfortable' }
+// Claro por padrão (issue #17): o modo escuro do sistema só vale para quem escolher "Sistema".
+export const DEFAULT_APPEARANCE: Appearance = { theme: 'light', accent: 'brand', density: 'comfortable' }
 
 interface AppearanceContextValue {
   appearance: Appearance
@@ -54,9 +55,9 @@ function readStored(): Appearance {
   const raw: unknown = readJson<unknown>(KEY, null)
   const saved = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {}
   return {
-    theme: saved.theme === 'light' || saved.theme === 'dark' || saved.theme === 'system' ? saved.theme : DEFAULTS.theme,
-    accent: ACCENT_PRESETS.some((preset) => preset.id === saved.accent) ? (saved.accent as string) : DEFAULTS.accent,
-    density: saved.density === 'comfortable' || saved.density === 'compact' ? saved.density : DEFAULTS.density,
+    theme: saved.theme === 'light' || saved.theme === 'dark' || saved.theme === 'system' ? saved.theme : DEFAULT_APPEARANCE.theme,
+    accent: ACCENT_PRESETS.some((preset) => preset.id === saved.accent) ? (saved.accent as string) : DEFAULT_APPEARANCE.accent,
+    density: saved.density === 'comfortable' || saved.density === 'compact' ? saved.density : DEFAULT_APPEARANCE.density,
   }
 }
 
@@ -97,8 +98,8 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
           return next
         }),
       reset: () => {
-        writeJson(KEY, DEFAULTS)
-        setAppearance(DEFAULTS)
+        writeJson(KEY, DEFAULT_APPEARANCE)
+        setAppearance(DEFAULT_APPEARANCE)
       },
     }),
     [appearance, resolvedTheme],

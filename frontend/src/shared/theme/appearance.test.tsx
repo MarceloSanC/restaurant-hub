@@ -84,9 +84,10 @@ afterEach(() => {
 })
 
 describe('AppearanceProvider', () => {
-  it('default: tema do sistema (claro), acento da marca, densidade confortável', () => {
+  it('default: tema claro mesmo com o sistema no modo escuro, acento da marca, densidade confortável', () => {
+    media.setDark(true)
     render(<AppearanceProvider><Probe /></AppearanceProvider>)
-    expect(state()).toBe('system/brand/comfortable/light')
+    expect(state()).toBe('light/brand/comfortable/light')
     expect(root).not.toHaveClass('dark')
     expect(root.dataset.density).toBe('comfortable')
     expect(root.style.getPropertyValue('--accent')).toBe('')
@@ -124,6 +125,7 @@ describe('AppearanceProvider', () => {
   })
 
   it('"system" segue o matchMedia, inclusive quando o sistema muda com o app aberto', () => {
+    window.localStorage.setItem(KEY, JSON.stringify({ theme: 'system' }))
     media.setDark(true)
     render(<AppearanceProvider><Probe /></AppearanceProvider>)
     expect(state()).toBe('system/brand/comfortable/dark')
@@ -168,7 +170,7 @@ describe('AppearanceProvider', () => {
   ])('preferência salva inválida (%s) cai no default em vez de vazar para o DOM', (_, saved) => {
     window.localStorage.setItem(KEY, JSON.stringify(saved))
     render(<AppearanceProvider><Probe /></AppearanceProvider>)
-    expect(state()).toBe('system/brand/comfortable/light')
+    expect(state()).toBe('light/brand/comfortable/light')
     expect(root.dataset.density).toBe('comfortable')
     expect(root).not.toHaveClass('dark')
   })
@@ -183,8 +185,8 @@ describe('AppearanceProvider', () => {
     window.localStorage.setItem(KEY, JSON.stringify({ theme: 'dark', accent: 'basil', density: 'compact' }))
     render(<AppearanceProvider><Probe /></AppearanceProvider>)
     await click('restaurar')
-    expect(state()).toBe('system/brand/comfortable/light')
-    expect(stored()).toEqual({ theme: 'system', accent: 'brand', density: 'comfortable' })
+    expect(state()).toBe('light/brand/comfortable/light')
+    expect(stored()).toEqual({ theme: 'light', accent: 'brand', density: 'comfortable' })
     expect(root).not.toHaveClass('dark')
     expect(root.dataset.density).toBe('comfortable')
     expect(root.style.getPropertyValue('--accent')).toBe('')
@@ -192,6 +194,7 @@ describe('AppearanceProvider', () => {
 
   it('funciona sem matchMedia (navegador antigo): "system" vira claro', () => {
     media.restore()
+    window.localStorage.setItem(KEY, JSON.stringify({ theme: 'system' }))
     const original = window.matchMedia
     // @ts-expect-error simula ambiente sem a API
     window.matchMedia = undefined
@@ -226,7 +229,7 @@ describe('useAppearance', () => {
     const { result } = renderHook(() => useAppearance(), { wrapper })
     act(() => result.current.update({ density: 'compact' }))
     act(() => result.current.update({ accent: 'graphite' }))
-    expect(result.current.appearance).toEqual({ theme: 'system', accent: 'graphite', density: 'compact' })
+    expect(result.current.appearance).toEqual({ theme: 'light', accent: 'graphite', density: 'compact' })
   })
 })
 
