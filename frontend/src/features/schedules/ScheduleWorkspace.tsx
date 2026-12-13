@@ -33,6 +33,7 @@ import { EditorAlerts } from './editor/EditorAlerts'
 import { PublishBar } from './editor/PublishBar'
 import { useScheduleEditor } from './editor/useScheduleEditor'
 import { ViolationsPanel } from './editor/ViolationsPanel'
+import { schedulingErrorCode } from './lib/errors'
 import { employeeTotals, flaggedAssignments, violationLookups } from './lib/schedule-view'
 
 /**
@@ -99,7 +100,15 @@ function EmptyWeek({ unitId, weekFirstDay, days, onCreated }: EmptyWeekProps) {
       onCreated(action)
       await invalidate(unitId)
     },
+    // Período ocupado: o calendário na tela está velho (ou a semana cruza uma escala antiga).
+    onError: () => void invalidate(unitId),
   })
+  const createError =
+    schedulingErrorCode(create.error) === 'schedule_period_taken'
+      ? 'Parte desta semana já está numa escala existente (criada com outro início de semana, ou por outra pessoa agora). A tela foi atualizada; edite pelos dias que já têm escala.'
+      : create.error
+        ? errorMessage(create.error)
+        : null
 
   const start = (action: PendingAction) => create.mutate(action)
 
@@ -112,7 +121,7 @@ function EmptyWeek({ unitId, weekFirstDay, days, onCreated }: EmptyWeekProps) {
           Copiar semana anterior
         </Button>
       </div>
-      <FormError message={create.error ? errorMessage(create.error) : null} />
+      <FormError message={createError} />
       <DayGrid days={days}>
         {(day) => (
           <section
@@ -185,18 +194,23 @@ function Editor({ unitId, base, days, employees, functions, initialAction, onAct
       return previous ? scheduleApi.get(unitId, previous.schedule_id) : null
     },
     onSuccess: (previous) => {
-      if (!previous) {
-        toast.info('A semana anterior não tem escala para copiar.')
+      if (!previous || previous.bands.length === 0) {
+        toast.info('A semana anterior não tem turnos para copiar.')
         return
       }
       const result = copyWeekOperations(previous, editor.current, activeIds)
       if (result.operations.length === 0) {
-        toast.info('Nada a copiar: esta semana já tem os mesmos turnos da semana anterior.')
+        toast.info(
+          result.outsideBands > 0
+            ? 'Nada a copiar: os turnos da semana anterior caem fora do período desta escala (o início de semana mudou).'
+            : 'Nada a copiar: esta semana já tem os mesmos turnos da semana anterior.',
+        )
         return
       }
       editor.apply(result.operations)
       const skipped = [
         result.skippedBands > 0 && `${plural(result.skippedBands, 'turno já existia', 'turnos já existiam')}`,
+        result.outsideBands > 0 && `${plural(result.outsideBands, 'turno cai', 'turnos caem')} fora do período desta escala`,
         result.skippedPeople > 0 && `${plural(result.skippedPeople, 'pessoa', 'pessoas')} fora da equipe ativa da unidade`,
         result.skippedDemands > 0 && `${plural(result.skippedDemands, 'função saiu', 'funções saíram')} do catálogo`,
       ].filter(Boolean)
@@ -204,7 +218,6 @@ function Editor({ unitId, base, days, employees, functions, initialAction, onAct
         description: skipped.length > 0 ? `Ficou de fora: ${skipped.join('; ')}.` : undefined,
       })
     },
-    onError: (error) => toast.error(errorMessage(error)),
   })
 
   // Ação pedida antes de a escala existir: o diálogo de turno já nasceu aberto (estado
@@ -213,7 +226,7 @@ function Editor({ unitId, base, days, employees, functions, initialAction, onAct
   useEffect(() => {
     if (consumed.current || !initialAction) return
     consumed.current = true
-    if (initialAction.kind === 'copy') copy.mutate()
+    if (initialAction.kind === 'copy') copy.mutate(undefined, { onError: (error) => toast.error(errorMessage(error)) })
     onActionConsumed()
     // Só no primeiro render: a ação é consumida uma vez.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -273,6 +286,21 @@ function Editor({ unitId, base, days, employees, functions, initialAction, onAct
             </Button>
           </div>
         </div>
+
+        {editor.staleDraft !== null && (
+          <Callout
+            tone="warning"
+            title="Seu rascunho desta semana foi descartado"
+            action={
+              <Button variant="outline" size="sm" onClick={editor.dismissStaleDraft}>
+                Entendi
+              </Button>
+            }
+          >
+            A escala foi publicada por outra pessoa depois que você começou (seu rascunho era da versão {editor.staleDraft}; a escala
+            está na versão {base.summary.version}). Confira a versão nova antes de refazer as alterações.
+          </Callout>
+        )}
 
         {editor.restoredDraft && editor.batch.length > 0 && (
           <Callout tone="info" title="Rascunho recuperado">

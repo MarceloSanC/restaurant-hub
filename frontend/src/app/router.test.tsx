@@ -114,6 +114,12 @@ describe('rotas do shell', () => {
     await settle(() => expect(router.state.location.pathname).toBe(`/u/${IDS.centro}/escala`))
   })
 
+  it('/u/…/escalas/:id/imprimir (link antigo) leva à mesma folha de impressão', async () => {
+    const router = await renderApp(`/u/${IDS.centro}/escalas/s1/imprimir`, 'owner')
+    await findShell()
+    await settle(() => expect(router.state.location.pathname).toBe(`/u/${IDS.centro}/escala/s1/imprimir`))
+  })
+
   it.each([
     'funcoes',
     'minha-escala',
