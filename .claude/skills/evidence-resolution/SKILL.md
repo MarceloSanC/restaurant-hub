@@ -46,7 +46,9 @@ Mudanças de classe (são as únicas):
    confirmação). Lote > ~6 perguntas → dividir por tema, em paralelo.
 3. Fato sobre o **nosso sistema** (o que a API devolve hoje, quantas linhas uma consulta toca, o
    que o Postgres faz com a constraint) é medição, não bibliografia: rode o teste, a consulta ou o
-   endpoint e cite a saída.
+   endpoint e cite a saída. Quando a pergunta é sobre a **forma do dado** (colação e ordenação,
+   volume por tenant, cardinalidade e índice, coluna "sempre preenchida"), o método está na skill
+   [`data-shape-evidence`](../data-shape-evidence/SKILL.md).
 
 ## 3. Decisão
 
