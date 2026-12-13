@@ -157,7 +157,7 @@ function DayGrid({ days, children }: { days: IsoDate[]; children: (day: IsoDate)
     <div
       className={cn(
         'grid items-start gap-3',
-        days.length > 1 ? 'grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] *:max-w-72' : 'max-w-xl grid-cols-1',
+        days.length > 1 ? 'grid-cols-[repeat(auto-fill,minmax(13.25rem,1fr))] *:max-w-72' : 'max-w-xl grid-cols-1',
       )}
     >
       {days.map(children)}
