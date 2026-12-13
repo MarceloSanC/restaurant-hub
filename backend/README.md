@@ -30,7 +30,9 @@ Devcontainer e Docker Compose seguem suportados como opções.
 
 ### Caminho A — Host nativo (padrão; Windows, Linux ou macOS)
 
-Pré-requisitos: Python 3.12+, [uv](https://docs.astral.sh/uv/) e GNU Make 4+.
+Pré-requisitos: Python 3.12+, [uv](https://docs.astral.sh/uv/) e GNU Make 4+. O uv tem de ser
+igual ou mais novo que o da imagem (`required-version` no `pyproject.toml`); abaixo disso todo
+comando `uv` sai com erro, e `uv self update` resolve.
 
 **Setup de máquina no Windows (uma vez):**
 

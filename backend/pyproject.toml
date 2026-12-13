@@ -77,6 +77,16 @@ mutation = [
     "mutmut>=3.0",
 ]
 
+# ---------------------------------------------------------------------------
+# uv — piso da versão (issue #265)
+# ---------------------------------------------------------------------------
+[tool.uv]
+# A versão do uv vem do `Dockerfile` (`ghcr.io/astral-sh/uv:<versão>`), que o
+# `setup-uv` dos workflows repete. Aqui é piso, não igualdade: o host e a
+# worktree rodam um uv igual ou mais novo que o da imagem e do CI, e o uv sai
+# com erro abaixo dele. `tests/unit/test_workflow_uv.py` trava as três.
+required-version = ">=0.13.9"
+
 [tool.hatch.build.targets.wheel]
 # Apenas o pacote src/restaurant_hub é empacotado; scripts/ e tests/ ficam fora
 packages = ["src/restaurant_hub"]
