@@ -5,7 +5,7 @@ when-use: Consultar antes de escrever o concept.md de qualquer Stage do Step 4 (
 keywords: [domain, scheduling, shift-scheduling, escala, semana, dia-operacional, horario-de-corte, faixa, turno, intervalo, demanda, vaga, alocacao, excecao-de-funcao, sobre-cobertura, reconciliacao-na-leitura, desligamento, escala-vigente, publicacao, auditoria, versao, concorrencia, validacao, block, warn, aceite-consciente, sobreposicao, interjornada, teto-de-horas, carga-contratada, conta-para-a-carga, indisponibilidade, calendario, minha-escala, notificacao, imagem, fuso-horario, clt, lingua-ubiqua]
 status: accepted
 created_at: 2026-09-13
-updated_at: 2026-12-02
+updated_at: 2026-12-13
 bounded_context: scheduling
 subdomain: shift-scheduling
 references:
@@ -50,6 +50,7 @@ references:
   - ../../adr/4_2_0002-evaluator-input-and-violation-identity.md
   - ../../adr/4_3_0005-demand-accepts-only-functions-enabled-in-the-unit.md
   - ../../adr/4_4_0005-save-checks-the-neighbour-versions-the-evaluation-read.md
+  - ../../adr/4_8_0001-scheduling-settings-are-written-forward-only-under-a-version.md
 ---
 
 # Domínio scheduling/shift-scheduling — escala manual publicável
@@ -1267,6 +1268,20 @@ F10 (sobre-cobertura) decidida em 2026-09-26, durante o tratamento dos findings 
 > nelas é da 4.4 (adapter em lote, ligação do port reverso), da 4.5 (UX do lote, unidades do ator)
 > e da issue #106 (edição da configuração). O `make docs-check` (`scripts/check_doc_frontmatter.py`,
 > regra 8) reprova linha `| **N.M** |` desta forma de tabela com Stage `done` sem a marca.
+
+> **Nota (2026-12-13): a edição da configuração e a transição de calendário** (Stage 4.8, issue
+> #285, ADR 4.8.0001). O dono grava a configuração inteira (calendário e validação) por
+> `PUT /scheduling-settings`, sob versão otimista; ela vale dali para frente: a escala criada
+> depois nasce no calendário gravado, a avaliação seguinte usa a validação gravada, a escala já
+> gravada guarda o calendário em que nasceu, e a violação que só existe porque a validação mudou
+> aparece sem recusar nem pedir aceite numa publicação que não a introduziu. **A transição é
+> declarada, não preenchida** (decisão P delegada): ao mudar o dia de início, os 1 a 6 dias entre
+> a última escala no calendário antigo e o primeiro dia alinhado ao novo ficam sem escala
+> possível; ao atrasar o corte, as horas entre o corte antigo e o novo nessa fronteira não são de
+> período nenhum; ao adiantá-lo, a última escala antiga e a primeira nova se sobrepõem por essas
+> horas, e as políticas entre escalas (sobreposição, interjornada) continuam vendo as duas porque
+> a avaliação lê as vizinhas. O cliente avisa antes de gravar; o servidor não recusa. O período de
+> transição mais curto fica como evolução, se o piloto esbarrar no buraco.
 
 ---
 
