@@ -1,5 +1,5 @@
 import { apiFetch } from '@/shared/api/client'
-import { PLANNED, type CorrectOwnerEmailRequest, type RestaurantSummary } from '@/shared/api/planned'
+import { PLANNED, type CorrectOwnerEmailRequest, type PlatformRestaurant, type RestaurantSummary } from '@/shared/api/planned'
 import type {
   InviteOwnerRequest,
   ProvisionRestaurantRequest,
@@ -13,6 +13,9 @@ const enc = encodeURIComponent
 export const platformApi = {
   /** LACUNA — sem Stage: o backend não lista restaurantes. */
   listRestaurants: () => apiFetch<RestaurantSummary[]>('/restaurants', { planned: PLANNED.restaurantList }),
+
+  /** PREVISTO (issue #13) — restaurantes com as unidades, para o admin escolher onde entrar como dono. */
+  listAccessible: () => apiFetch<PlatformRestaurant[]>('/platform/restaurants', { planned: PLANNED.platformRestaurants }),
 
   /** IMPLEMENTADO (A.3.6) — restaurante + primeiro dono, tudo ou nada; o dono é CONVIDADO. */
   provisionRestaurant: (body: ProvisionRestaurantRequest) =>
@@ -34,5 +37,6 @@ export const platformApi = {
 export const platformKeys = {
   all: ['platform'] as const,
   restaurants: () => ['platform', 'restaurants'] as const,
+  accessible: () => ['platform', 'accessible-restaurants'] as const,
   session: (userId: string) => ['platform', 'session', userId] as const,
 }
