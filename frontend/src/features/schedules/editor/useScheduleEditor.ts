@@ -17,6 +17,7 @@ import {
   type BaseIndex,
   type PublishGate,
 } from './batch'
+import { readDraft, writeDraft } from './draft'
 
 /** Espera entre a última mudança e o pedido de avaliação (cliques em sequência viram um pedido). */
 export const EVALUATION_DEBOUNCE_MS = 250
@@ -72,6 +73,8 @@ export interface ScheduleEditor {
   publishError: unknown
   /** Relê a versão vigente; `keep` mantém o lote para reaplicar sobre ela. */
   reload: (keep: boolean) => Promise<void>
+  /** O lote veio do rascunho guardado neste navegador (não desta visita). */
+  restoredDraft: boolean
 }
 
 /**
@@ -88,8 +91,17 @@ export function useScheduleEditor(
   const version = base.summary.version
   const queryClient = useQueryClient()
   const invalidate = useInvalidateSchedules()
-  const [state, setState] = useState<EditorState>(EMPTY)
+  // O lote pendente sobrevive a trocar de semana e a recarregar: rascunho neste navegador.
+  const [state, setState] = useState<EditorState>(() => {
+    const draft = readDraft(scheduleId, version)
+    return draft ? { batch: draft.batch, history: [], accepted: draft.accepted } : EMPTY
+  })
+  const restored = useState(() => state.batch.length > 0)[0]
   const index = useMemo(() => indexSchedule(base), [base])
+
+  useEffect(() => {
+    writeDraft(scheduleId, { version, batch: state.batch, accepted: state.accepted })
+  }, [scheduleId, version, state.batch, state.accepted])
 
   const debounced = useDebouncedValue(state.batch, EVALUATION_DEBOUNCE_MS)
   const evaluation = useQuery({
@@ -184,5 +196,6 @@ export function useScheduleEditor(
       if (!keep) setState(EMPTY)
       await queryClient.invalidateQueries({ queryKey: scheduleKeys.detail(unitId, scheduleId) })
     },
+    restoredDraft: restored,
   }
 }
