@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { addDays, combine, type IsoDate } from '@/shared/lib/datetime'
-import { formatDayLong } from '@/shared/lib/format'
+import { formatDayLong, formatDayShort } from '@/shared/lib/format'
 import { scheduleApi } from '@/entities/schedule'
 import { staffApi } from '@/entities/staff'
 import { spyOnTransport } from '@/test/helpers'
@@ -382,12 +382,13 @@ describe('Escala (montagem) — ajustes', () => {
 })
 
 describe('Escala (montagem) — tela única', () => {
-  it('semana: sete cartões de dia, cada um com "Adicionar turno" no fim', async () => {
+  it('semana: sete cartões de dia, cada um com "Adicionar turno" e "Copiar da última semana" no fim', async () => {
     await openEditor(MONDAY, 'manager', 'week')
     for (let i = 0; i < 7; i++) {
-      const day = screen.getByRole('region', { name: formatDayLong(addDays(MONDAY, i)) })
-      const buttons = within(day).getAllByRole('button')
-      expect(buttons[buttons.length - 1]).toHaveAccessibleName('Adicionar turno')
+      const day = addDays(MONDAY, i)
+      const buttons = within(screen.getByRole('region', { name: formatDayLong(day) })).getAllByRole('button')
+      expect(buttons.at(-2)).toHaveAccessibleName('Adicionar turno')
+      expect(buttons.at(-1)).toHaveAccessibleName(`Copiar para ${formatDayLong(day)} os turnos de ${formatDayShort(addDays(day, -7))}`)
     }
     // Cada turno oferece "Adicionar função" (antes "Adicionar demanda").
     expect(screen.getAllByRole('button', { name: 'Adicionar função' }).length).toBeGreaterThan(7)
@@ -461,6 +462,34 @@ describe('Escala (montagem) — tela única', () => {
     expect(within(screen.getByRole('region', { name: formatDayLong(seedWeek(1)) })).getAllByRole('article')).toHaveLength(1)
     // Nada foi publicado: a escala nova continua na versão 1 até a gerente conferir.
     expect(screen.getByText(/^Versão 1\./)).toBeInTheDocument()
+  })
+
+  it('semana sem escala: "Copiar da última semana" no cartão cria a escala e traz só aquele dia', async () => {
+    const user = await openWeekWithoutSchedule()
+    const tuesdayDay = addDays(seedWeek(1), 1)
+    const tuesday = screen.getByRole('region', { name: formatDayLong(tuesdayDay) })
+    await user.click(within(tuesday).getByRole('button', { name: new RegExp(`^Copiar para ${formatDayLong(tuesdayDay)}`) }))
+    // A escala é criada e o editor monta no lugar dos cartões vazios.
+    const lunch = await screen.findByRole('article', { name: 'Turno 11:00 – 15:30' }, SLOW)
+    const copied = within(screen.getByRole('region', { name: formatDayLong(tuesdayDay) })).getAllByRole('article')
+    expect(copied).toContain(lunch)
+    expect(within(lunch).getByRole('listitem', { name: 'Função Atendente' })).toBeInTheDocument()
+    // Só a terça: nenhum outro dia ganhou turno.
+    expect(screen.getAllByRole('article')).toHaveLength(copied.length)
+    expect(screen.getByText(/^Versão 1\./)).toBeInTheDocument()
+  })
+
+  it('cartão de dia que já tem turno: copia o mesmo dia da semana anterior sem duplicar', async () => {
+    const user = await openEditor(MONDAY, 'manager', 'week')
+    const friday = () => screen.getByRole('region', { name: formatDayLong(FRIDAY) })
+    const before = within(friday()).queryAllByRole('article').length
+    await user.click(within(friday()).getByRole('button', { name: new RegExp(`^Copiar para ${formatDayLong(FRIDAY)}`) }))
+    // A cópia termina (botão volta) sem duplicar: turno no mesmo horário não entra de novo.
+    const copyButton = () => within(friday()).getByRole('button', { name: new RegExp(`^Copiar para ${formatDayLong(FRIDAY)}`) })
+    await waitFor(() => expect(copyButton()).toBeEnabled(), SLOW)
+    const times = within(friday()).queryAllByRole('article').map((a) => a.getAttribute('aria-label'))
+    expect(times).toHaveLength(new Set(times).size)
+    expect(times.length).toBeGreaterThanOrEqual(before)
   })
 
   it('semana que já tem turnos: confirma e acrescenta só os que faltam', async () => {

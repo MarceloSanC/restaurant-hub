@@ -86,6 +86,16 @@ describe('copiar a semana anterior', () => {
     ])
   })
 
+  it('um dia só: copia apenas os turnos do mesmo dia da semana anterior', () => {
+    const result = copyWeekOperations(source, week('2026-12-14', '2026-12-20', []), new Set(['ana']), '2026-12-18')
+    expect(result.operations.filter((op) => op.op === 'enable_band').map((op) => (op.op === 'enable_band' ? op.start : ''))).toEqual([
+      '2026-12-18T18:00:00',
+    ])
+    expect(result.bands).toBe(1)
+    expect(result.people).toBe(0)
+    expect(copyWeekOperations(source, week('2026-12-14', '2026-12-20', []), new Set(['ana']), '2026-12-15').operations).toEqual([])
+  })
+
   it('semana de origem vazia não gera nada', () => {
     expect(copyWeekOperations(week('2026-12-07', '2026-12-13', []), week('2026-12-14', '2026-12-20', []), new Set()).operations).toEqual([])
   })
