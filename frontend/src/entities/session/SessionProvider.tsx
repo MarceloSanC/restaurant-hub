@@ -4,7 +4,7 @@ import { configureAuth } from '@/shared/api/client'
 import type { Role } from '@/shared/api/schema'
 import { hasPermission, type Permission } from './access'
 import { authApi } from './api'
-import { refreshSession } from './refresh'
+import { refreshSession, withSessionLock } from './refresh'
 import {
   clearImpersonation,
   clearSession,
@@ -181,21 +181,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [])
 
   // "Sair" no meio de um acesso encerra as DUAS sessões: quem sai do computador não deixa a de admin.
+  // Sob o lock da sessão: uma rotação em voo não reescreve o par depois da limpeza.
   const logout = useCallback(async () => {
-    const refreshTokens = [readSession()?.refreshToken, readImpersonation()?.adminSession.refreshToken]
-    await Promise.all(
-      refreshTokens
-        .filter((token): token is string => typeof token === 'string')
-        .map((token) =>
-          authApi.logout(token).catch(() => {
-            /* logout local acontece de qualquer forma */
-          }),
-        ),
-    )
-    clearImpersonation()
-    setImpersonation(null)
-    setLoggedOut(true)
-    endSession()
+    await withSessionLock(async () => {
+      const refreshTokens = [readSession()?.refreshToken, readImpersonation()?.adminSession.refreshToken]
+      await Promise.all(
+        refreshTokens
+          .filter((token): token is string => typeof token === 'string')
+          .map((token) =>
+            authApi.logout(token).catch(() => {
+              /* logout local acontece de qualquer forma */
+            }),
+          ),
+      )
+      clearImpersonation()
+      setImpersonation(null)
+      setLoggedOut(true)
+      endSession()
+    })
   }, [endSession])
 
   const startImpersonation = useCallback(
@@ -212,16 +215,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [queryClient],
   )
 
+  // Logout do refresh de acesso e, logo em seguida, o par de admin no lugar dele: o refresh de
+  // acesso revogado SOME do storage. Reapresentá-lo seria reuso e o backend revogaria todas as
+  // sessões do admin (ADR 0.0.0028). O lock impede que uma rotação em voo o use ou o regrave.
   const stopImpersonation = useCallback(async () => {
-    const current = readSession()
-    if (current && readImpersonation()) {
-      try {
-        await authApi.logout(current.refreshToken)
-      } catch {
-        /* a sessão de acesso expira sozinha; a de admin volta de qualquer forma */
+    await withSessionLock(async () => {
+      const current = readSession()
+      if (current && readImpersonation()) {
+        try {
+          await authApi.logout(current.refreshToken)
+        } catch {
+          /* a sessão de acesso expira sozinha; a de admin volta de qualquer forma */
+        }
       }
-    }
-    restoreAdmin()
+      restoreAdmin()
+    })
   }, [restoreAdmin])
 
   const value = useMemo<SessionContextValue>(() => {
