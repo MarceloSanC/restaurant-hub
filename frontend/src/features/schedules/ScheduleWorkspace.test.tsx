@@ -6,7 +6,7 @@ import { formatDayLong } from '@/shared/lib/format'
 import { scheduleApi } from '@/entities/schedule'
 import { staffApi } from '@/entities/staff'
 import { spyOnTransport } from '@/test/helpers'
-import { renderPage } from '@/test/render'
+import { IDS, renderPage } from '@/test/render'
 import { SchedulePage } from './SchedulePage'
 import { attachSession, base, CURRENT, employeeId, functionId, mount, prepare, seedWeek, UNIT } from './test-utils'
 
@@ -14,6 +14,7 @@ const path = '/u/:unitId/escala'
 /** Um dia na visão de dia (o editor de um dia) ou a semana inteira. */
 const route = (day: IsoDate, view: 'day' | 'week' = 'day') => `${base}/escala?view=${view}&date=${day}`
 const MONDAY = seedWeek(0)
+const DRAFT_KEY = `rh:schedule-draft:${IDS.users.manager}:${CURRENT}`
 const THURSDAY = addDays(MONDAY, 3)
 const FRIDAY = addDays(MONDAY, 4)
 // Depois do debounce da avaliação (250 ms) + a resposta do servidor. Teto, não espera: a
@@ -404,13 +405,33 @@ describe('Escala (montagem) — tela única', () => {
 
     expect(await screen.findByText('Rascunho recuperado')).toBeInTheDocument()
     expect(await pending('1 alteração pendente (1 em demanda)')).toBeInTheDocument()
-    expect(window.localStorage.getItem(`rh:schedule-draft:${CURRENT}`)).toContain('change_demand_quantity')
+    expect(window.localStorage.getItem(DRAFT_KEY)).toContain('change_demand_quantity')
 
     // Descartar apaga o rascunho.
     await user.click(screen.getByRole('button', { name: 'Descartar alterações' }))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Descartar alterações' }))
     expect(await pending('Nenhuma alteração pendente')).toBeInTheDocument()
-    expect(window.localStorage.getItem(`rh:schedule-draft:${CURRENT}`)).toBeNull()
+    expect(window.localStorage.getItem(DRAFT_KEY)).toBeNull()
+  })
+
+  it('rascunho de outra versão (alguém publicou depois): não volta, e a gerente é avisada', async () => {
+    window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ version: 6, batch: [{ op: 'change_demand_quantity', demand_id: 'x', quantity: 3 }], accepted: {} }))
+    const user = await openEditor(MONDAY)
+    expect(await screen.findByText('Seu rascunho desta semana foi descartado')).toBeInTheDocument()
+    expect(screen.getByText(/seu rascunho era da versão 6; a escala está na versão 7/)).toBeInTheDocument()
+    expect(await pending('Nenhuma alteração pendente')).toBeInTheDocument()
+    await waitFor(() => expect(window.localStorage.getItem(DRAFT_KEY)).toBeNull())
+    await user.click(screen.getByRole('button', { name: 'Entendi' }))
+    expect(screen.queryByText('Seu rascunho desta semana foi descartado')).not.toBeInTheDocument()
+  })
+
+  it('rascunho é de quem montou: outra pessoa no mesmo navegador não o recebe', async () => {
+    const ownerKey = `rh:schedule-draft:${IDS.users.owner}:${CURRENT}`
+    window.localStorage.setItem(ownerKey, JSON.stringify({ version: 7, batch: [{ op: 'change_demand_quantity', demand_id: 'x', quantity: 3 }], accepted: {} }))
+    await openEditor(MONDAY, 'manager')
+    expect(await pending('Nenhuma alteração pendente')).toBeInTheDocument()
+    expect(screen.queryByText('Rascunho recuperado')).not.toBeInTheDocument()
+    expect(window.localStorage.getItem(ownerKey)).not.toBeNull()
   })
 
   it('semana sem escala: "Adicionar turno" cria a escala no mesmo clique e abre o turno', async () => {

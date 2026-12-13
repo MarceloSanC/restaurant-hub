@@ -43,9 +43,9 @@ function UnitScope() {
 }
 
 /** Link antigo de escala → a tela única de Escala da mesma unidade. */
-function ToSchedule() {
-  const { unitId } = useParams()
-  return <Navigate to={`/u/${unitId}/escala`} replace />
+function ToSchedule({ print = false }: { print?: boolean }) {
+  const { unitId, scheduleId } = useParams()
+  return <Navigate to={print ? `/u/${unitId}/escala/${scheduleId}/imprimir` : `/u/${unitId}/escala`} replace />
 }
 
 function Public({ children }: { children: ReactNode }) {
@@ -83,8 +83,8 @@ export const routes = [
           { path: 'escala', element: <SchedulePage /> },
           { path: 'escala/:scheduleId/imprimir', element: <SchedulePrintPage /> },
           // Telas antigas (lista, leitura e editor por semana, calendário) viraram a Escala (#15).
+          { path: 'escalas/:scheduleId/imprimir', element: <ToSchedule print /> },
           { path: 'escalas/*', element: <ToSchedule /> },
-          { path: 'escalas', element: <ToSchedule /> },
           { path: 'calendario', element: <ToSchedule /> },
           { path: 'ponto', element: <TimeclockPage /> },
         ],

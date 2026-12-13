@@ -212,7 +212,7 @@ export function TimeclockPage() {
               action={
                 can('view_schedule') && (
                   <Button asChild variant="outline">
-                    <Link to={`/u/${unitId}/escalas`}>Ver escalas</Link>
+                    <Link to={`/u/${unitId}/escala`}>Ver a escala</Link>
                   </Button>
                 )
               }

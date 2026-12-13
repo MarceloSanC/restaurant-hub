@@ -181,7 +181,7 @@ describe('TimeclockPage', () => {
     await syncNow(user)
     expect(await screen.findByText('Nenhuma marcação nova no Control iD.')).toBeInTheDocument()
     expect(await screen.findByText('Nada para comparar nesta semana')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Ver escalas' })).toHaveAttribute('href', `/u/${IDS.centro}/escalas`)
+    expect(screen.getByRole('link', { name: 'Ver a escala' })).toHaveAttribute('href', `/u/${IDS.centro}/escala`)
   })
 
   it('o RH consulta e sincroniza, mas não vê o atalho das tolerâncias', async () => {
