@@ -71,6 +71,12 @@ exists only through a separate, explicitly opened, restaurant-scoped session.
    `sessions.acting_tenant_id` (FK `restaurants.id`, migration 0009). Rotation re-issues the
    same access while the account is still admin (else `InvalidRefreshTokenError`). Logout of the
    access refresh revokes that one row; the admin's own session is untouched.
+   **An access is born only from a live admin session and never outlives it:** the request
+   carries the token's `sid`, and `SessionRepository.find_by_id` must return a session of the
+   same account that is active and is not itself an access session (else 401). The access
+   session expires at `min(now + refresh TTL, source session expiry)`, and rotation keeps that
+   expiry instead of renewing it — an absolute cap, so a leaked 15-minute admin access token
+   cannot mint owner sessions that last for days or survive the admin's logout.
 5. **`GET /me`** gains `impersonated_by` — always present, `null` in a normal session, the admin's
    `{user_id, email}` in an access session, where `role` is `owner` and `restaurant`/`units` are
    those of an owner of the chosen restaurant.
@@ -106,6 +112,12 @@ exists only through a separate, explicitly opened, restaurant-scoped session.
 - Risk accepted: the access token stays valid until it expires (15 min) after logout, as any
   access token does (ADR 2.2.0001).
 - Risk accepted: the log line is the only start-of-access audit, and only as durable as the logs.
+- Risk accepted: revoking the admin's own session does not revoke access sessions already opened
+  from it; they keep working until their capped expiry (at most the source session's expiry).
+- Risk accepted: `acting_tenant_id` defaults to `None` in the commands; a future route that
+  forgets to pass it would authorize an access token as the admin itself. Today every route
+  passes it, the route guard authorizes first with it, and
+  `test_o_acesso_como_dono_do_command_vai_a_todo_pedido` pins the use cases.
 - "My schedule" of an access session is empty: the admin is not an employee of the restaurant.
 
 ## References
