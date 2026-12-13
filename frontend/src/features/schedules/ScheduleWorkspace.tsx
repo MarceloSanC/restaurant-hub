@@ -151,7 +151,18 @@ function EmptyWeek({ unitId, weekFirstDay, days, onCreated }: EmptyWeekProps) {
 }
 
 function DayGrid({ days, children }: { days: IsoDate[]; children: (day: IsoDate) => React.ReactNode }) {
-  return <div className={cn('grid grid-cols-1 items-start gap-3', days.length > 1 && 'lg:grid-cols-2')}>{days.map(children)}</div>
+  // Semana: cartões estreitos de largura máxima fixa; em tela larga os sete dias cabem numa linha.
+  return (
+    // O número de colunas sai da largura MÍNIMA (13rem); cada cartão para em 18rem.
+    <div
+      className={cn(
+        'grid items-start gap-3',
+        days.length > 1 ? 'grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] *:max-w-72' : 'max-w-xl grid-cols-1',
+      )}
+    >
+      {days.map(children)}
+    </div>
+  )
 }
 
 interface LoadedProps {

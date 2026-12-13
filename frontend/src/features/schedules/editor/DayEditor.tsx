@@ -20,29 +20,31 @@ function DemandEditor({ band, demand }: { band: BandResult; demand: DemandResult
   const setQuantity = (next: number) => editor.apply({ op: 'change_demand_quantity', demand_id: demand.demand_id, quantity: next })
   const hasPeople = demand.assignments.length > 0
   return (
-    <li className="flex flex-col gap-2 rounded-md bg-muted/40 p-2.5" aria-label={`Função ${name}`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-sm font-medium text-foreground">{name}</span>
+    <li className="flex flex-col gap-1.5 rounded-md bg-muted/40 p-2" aria-label={`Função ${name}`}>
+      {/* Linha compacta: o selo N/M já mostra as vagas; − e + ficam colados nele. Em cartão
+          estreito, o selo e os botões descem para a linha de baixo e o nome aparece inteiro. */}
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+        <span className="text-sm font-medium break-words text-foreground">{name}</span>
+        <span className="sr-only" aria-label={`${quantity} vagas de ${name}`}>
+          {quantity}
+        </span>
+        <div className="ml-auto flex items-center gap-0.5">
           <DemandFill demand={demand} />
           <OrphanBadge demand={demand} />
-        </div>
-        <div className="flex items-center gap-1">
           <Button
-            variant="outline"
-            size="icon-sm"
+            variant="ghost"
+            size="icon-xs"
+            className="text-negative hover:bg-negative/10"
             aria-label={`Diminuir vagas de ${name}`}
             disabled={quantity <= 0}
             onClick={() => setQuantity(quantity - 1)}
           >
             <Minus aria-hidden />
           </Button>
-          <span className="tabular w-8 text-center text-sm" aria-label={`${quantity} vagas de ${name}`}>
-            {quantity}
-          </span>
           <Button
-            variant="outline"
-            size="icon-sm"
+            variant="ghost"
+            size="icon-xs"
+            className="text-positive hover:bg-positive/10"
             aria-label={`Aumentar vagas de ${name}`}
             disabled={quantity >= MAX_DEMAND_QUANTITY || !demand.function_enabled_in_unit}
             onClick={() => setQuantity(quantity + 1)}
@@ -51,7 +53,7 @@ function DemandEditor({ band, demand }: { band: BandResult; demand: DemandResult
           </Button>
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon-xs"
             aria-label={`Retirar ${name} do turno`}
             title={hasPeople ? 'Desaloque as pessoas antes de retirar a função' : undefined}
             disabled={hasPeople}
@@ -100,7 +102,7 @@ function BandEditor({ band }: { band: BandResult }) {
   const time = formatBandTime(band)
   const people = band.demands.reduce((n, d) => n + d.assignments.length, 0)
   return (
-    <article className="flex flex-col gap-3 rounded-md border border-border bg-background/60 p-3" aria-label={`Turno ${time}`}>
+    <article className="flex flex-col gap-2 rounded-md border border-border bg-background/60 p-2" aria-label={`Turno ${time}`}>
       <header className="flex items-center justify-between gap-2">
         <div className="flex flex-wrap items-baseline gap-x-2">
           <h4 className="tabular flex items-center gap-1.5 text-sm font-semibold text-foreground">
@@ -158,7 +160,7 @@ export function DayEditor({ day, today = false }: { day: IsoDate; today?: boolea
   return (
     <section
       aria-label={formatDayLong(day)}
-      className={cn('flex flex-col gap-3 rounded-lg border border-border bg-card p-3 shadow-xs', today && 'border-accent')}
+      className={cn('flex flex-col gap-2.5 rounded-lg border border-border bg-card p-2.5 shadow-xs', today && 'border-accent')}
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-foreground capitalize">{formatDayShort(day)}</h3>

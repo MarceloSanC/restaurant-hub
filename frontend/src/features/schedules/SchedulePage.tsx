@@ -48,7 +48,7 @@ export function SchedulePage() {
   const misaligned = view === 'week' && summary !== undefined && summary.first_day !== weekFirstDay
 
   return (
-    <Page>
+    <Page className="max-w-none">
       <PageHeader
         title="Escala"
         description={
