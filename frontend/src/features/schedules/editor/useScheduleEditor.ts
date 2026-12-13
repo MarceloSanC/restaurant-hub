@@ -18,6 +18,7 @@ import {
   type PublishGate,
 } from './batch'
 import { readDraft, writeDraft } from './draft'
+import { useSession } from '@/entities/session'
 
 /** Espera entre a última mudança e o pedido de avaliação (cliques em sequência viram um pedido). */
 export const EVALUATION_DEBOUNCE_MS = 250
@@ -36,9 +37,22 @@ interface EditorState {
   /** Lotes anteriores a cada ação — "desfazer" volta um passo. */
   history: ScheduleOperation[][]
   accepted: Accepted
+  /** Versão da escala sobre a qual o lote foi montado. */
+  version: number
+  /** A gerente pediu "recarregar e reaplicar": o lote acompanha a próxima versão. */
+  keep: boolean
+  /** Versão de um rascunho descartado porque a escala mudou (para avisar). */
+  staleDraft: number | null
 }
 
-const EMPTY: EditorState = { batch: [], history: [], accepted: {} }
+const emptyAt = (version: number, staleDraft: number | null = null): EditorState => ({
+  batch: [],
+  history: [],
+  accepted: {},
+  version,
+  keep: false,
+  staleDraft,
+})
 
 const evaluationKey = (unitId: string, scheduleId: string, version: number, batch: readonly ScheduleOperation[]) =>
   [...scheduleKeys.detail(unitId, scheduleId), 'evaluation', version, batch] as const
@@ -75,6 +89,9 @@ export interface ScheduleEditor {
   reload: (keep: boolean) => Promise<void>
   /** O lote veio do rascunho guardado neste navegador (não desta visita). */
   restoredDraft: boolean
+  /** Versão de um rascunho descartado porque outra pessoa publicou depois dele. */
+  staleDraft: number | null
+  dismissStaleDraft: () => void
 }
 
 /**
@@ -91,17 +108,31 @@ export function useScheduleEditor(
   const version = base.summary.version
   const queryClient = useQueryClient()
   const invalidate = useInvalidateSchedules()
-  // O lote pendente sobrevive a trocar de semana e a recarregar: rascunho neste navegador.
+  const owner = useSession().userId ?? 'anon'
+  // O lote pendente sobrevive a trocar de semana e a recarregar: rascunho deste usuário
+  // neste navegador. Rascunho de outra versão não é restaurado — a gerente é avisada.
   const [state, setState] = useState<EditorState>(() => {
-    const draft = readDraft(scheduleId, version)
-    return draft ? { batch: draft.batch, history: [], accepted: draft.accepted } : EMPTY
+    const draft = readDraft(owner, scheduleId)
+    if (!draft) return emptyAt(version)
+    if (draft.version !== version) return emptyAt(version, draft.version)
+    return { ...emptyAt(version), batch: draft.batch, accepted: draft.accepted }
   })
   const restored = useState(() => state.batch.length > 0)[0]
   const index = useMemo(() => indexSchedule(base), [base])
 
+  // A versão carregada mudou (publicação nossa, recarga pedida, ou outra pessoa publicou e a
+  // releitura chegou). Lote vazio ou "reaplicar" pedido: acompanha. Lote pendente sem pedido:
+  // descartado com aviso — reaplicá-lo em silêncio sobre a versão de outra pessoa publicaria
+  // um lote que a gerente não reviu.
+  if (state.version !== version) {
+    if (state.batch.length === 0 || state.keep) setState((prev) => ({ ...prev, version, keep: false }))
+    else setState((prev) => emptyAt(version, prev.version))
+  }
+
   useEffect(() => {
-    writeDraft(scheduleId, { version, batch: state.batch, accepted: state.accepted })
-  }, [scheduleId, version, state.batch, state.accepted])
+    // Grava com a versão do LOTE, nunca a da base: o rascunho não é reetiquetado.
+    writeDraft(owner, scheduleId, { version: state.version, batch: state.batch, accepted: state.accepted })
+  }, [owner, scheduleId, state.version, state.batch, state.accepted])
 
   const debounced = useDebouncedValue(state.batch, EVALUATION_DEBOUNCE_MS)
   const evaluation = useQuery({
@@ -142,7 +173,7 @@ export function useScheduleEditor(
       }),
     onSuccess: async (result) => {
       queryClient.setQueryData(scheduleKeys.detail(unitId, scheduleId), result)
-      setState(EMPTY)
+      setState((prev) => emptyAt(prev.version))
       options.onPublished?.(result)
       await invalidate(unitId)
     },
@@ -184,7 +215,7 @@ export function useScheduleEditor(
     },
     discard: () => {
       publication.reset()
-      setState(EMPTY)
+      setState((prev) => emptyAt(prev.version))
     },
     acknowledge: (violation, checked) => setState((prev) => ({ ...prev, accepted: setAcknowledged(prev.accepted, violation, checked) })),
     retryEvaluation: () => void evaluation.refetch(),
@@ -193,9 +224,11 @@ export function useScheduleEditor(
     publishError: publication.error,
     reload: async (keep) => {
       publication.reset()
-      if (!keep) setState(EMPTY)
+      setState((prev) => (keep ? { ...prev, keep: true } : emptyAt(prev.version)))
       await queryClient.invalidateQueries({ queryKey: scheduleKeys.detail(unitId, scheduleId) })
     },
     restoredDraft: restored,
+    staleDraft: state.staleDraft,
+    dismissStaleDraft: () => setState((prev) => ({ ...prev, staleDraft: null })),
   }
 }

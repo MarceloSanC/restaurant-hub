@@ -7,9 +7,10 @@ import type { Accepted } from './batch'
  * publicar (ADR 4.1.0001 do backend) —, então o lote pendente de cada semana fica guardado
  * aqui: a gerente vai à semana passada conferir e volta sem perder o que montou.
  *
- * O rascunho vale para a VERSÃO em que nasceu. Se a escala foi publicada por outra pessoa
- * (versão mudou), ele é descartado ao abrir: reaplicar um lote velho sobre a versão nova
- * em silêncio seria pior do que recomeçar.
+ * - A chave é do USUÁRIO e da escala: no computador compartilhado do restaurante, o
+ *   rascunho de uma gerente não aparece (nem é publicável) na sessão de outra.
+ * - O rascunho guarda a VERSÃO em que nasceu e nunca é regravado com outra: quem decide o
+ *   que fazer quando a escala mudou é o editor (`useScheduleEditor`), que avisa a gerente.
  */
 export interface ScheduleDraft {
   version: number
@@ -17,7 +18,7 @@ export interface ScheduleDraft {
   accepted: Accepted
 }
 
-const key = (scheduleId: string) => `${STORAGE_PREFIX}schedule-draft:${scheduleId}`
+const key = (owner: string, scheduleId: string) => `${STORAGE_PREFIX}schedule-draft:${owner}:${scheduleId}`
 
 function isDraft(value: unknown): value is ScheduleDraft {
   if (typeof value !== 'object' || value === null) return false
@@ -31,26 +32,22 @@ function isDraft(value: unknown): value is ScheduleDraft {
   )
 }
 
-/** O rascunho da escala, se for da versão informada; rascunho de outra versão é apagado. */
-export function readDraft(scheduleId: string, version: number): ScheduleDraft | null {
-  const stored = readJson<unknown>(key(scheduleId), null)
+/** O rascunho guardado (de qualquer versão), ou `null`; conteúdo corrompido é apagado. */
+export function readDraft(owner: string, scheduleId: string): ScheduleDraft | null {
+  const stored = readJson<unknown>(key(owner, scheduleId), null)
   if (!isDraft(stored)) {
-    if (stored !== null) removeKey(key(scheduleId))
-    return null
-  }
-  if (stored.version !== version) {
-    removeKey(key(scheduleId))
+    if (stored !== null) removeKey(key(owner, scheduleId))
     return null
   }
   return stored.batch.length > 0 ? stored : null
 }
 
 /** Grava o rascunho; lote vazio apaga (nada pendente = nada a guardar). */
-export function writeDraft(scheduleId: string, draft: ScheduleDraft): void {
-  if (draft.batch.length === 0) removeKey(key(scheduleId))
-  else writeJson(key(scheduleId), draft)
+export function writeDraft(owner: string, scheduleId: string, draft: ScheduleDraft): void {
+  if (draft.batch.length === 0) removeKey(key(owner, scheduleId))
+  else writeJson(key(owner, scheduleId), draft)
 }
 
-export function clearDraft(scheduleId: string): void {
-  removeKey(key(scheduleId))
+export function clearDraft(owner: string, scheduleId: string): void {
+  removeKey(key(owner, scheduleId))
 }
