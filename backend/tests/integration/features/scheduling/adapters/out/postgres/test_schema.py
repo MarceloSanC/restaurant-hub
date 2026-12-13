@@ -137,6 +137,7 @@ def _linha_de_configuracao(**campos: object) -> dict[str, Any]:
         "weekly_cap_minutes": 2640,
         "workload_tolerance_minutes": 0,
         "workload_direction": "excess",
+        "version": 1,
     }
     for policy in POLICY_FIELDS:
         linha[f"{policy}_enabled"] = True
@@ -399,8 +400,12 @@ def test_borda_de_version(banco_limpo: Engine) -> None:
     assert _recusa(banco_limpo, lambda c: _escala(c, "s1", version=0)) == (
         "ck_schedules_version_positive"
     )
+    assert _recusa(banco_limpo, lambda c: _configuracao(c, version=0)) == (
+        "ck_scheduling_settings_version_positive"
+    )
     with banco_limpo.begin() as conexao:
         _escala(conexao, "s1", version=1)
+        _configuracao(conexao, version=1)
 
 
 @pytest.mark.parametrize("dia", list(Weekday), ids=[w.value for w in Weekday])

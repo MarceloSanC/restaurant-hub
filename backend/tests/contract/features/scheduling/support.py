@@ -96,6 +96,7 @@ def seed_settings(engine: Engine, tenant_id: str, settings: SchedulingSettings) 
         "weekly_cap_minutes": validation.weekly_cap_minutes,
         "workload_tolerance_minutes": validation.workload_tolerance_minutes,
         "workload_direction": validation.workload_direction.value,
+        "version": 1,
     }
     for name, value in vars(validation).items():
         if isinstance(value, PolicyRule):

@@ -270,6 +270,26 @@ def row_to_settings(row: Row) -> SchedulingSettings:
     )
 
 
+def settings_to_row(settings: SchedulingSettings) -> dict[str, Any]:
+    """As colunas da configuração, sem `tenant_id` nem `version` (Stage 4.8).
+
+    Pelas mesmas tuplas de `tables.py` que `row_to_settings` lê: as duas direções não têm
+    duas listas.
+    """
+    validation = settings.validation
+    row: dict[str, Any] = {
+        "week_start": settings.calendar.week_start.value,
+        "day_cutoff": settings.calendar.day_cutoff.at,
+        "workload_direction": validation.workload_direction.value,
+    }
+    for policy in POLICY_FIELDS:
+        rule: PolicyRule = getattr(validation, policy)
+        row[f"{policy}_enabled"] = rule.enabled
+        row[f"{policy}_mode"] = rule.mode.value
+    row.update({name: getattr(validation, name) for name, _ in LIMIT_CHECKS})
+    return row
+
+
 # ---------------------------------------------------------------------------
 # A trilha — `ScheduleChange` ↔ linha de `schedule_changes`
 # ---------------------------------------------------------------------------

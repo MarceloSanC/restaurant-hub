@@ -90,6 +90,22 @@ class ScheduleVersionConflictError(SchedulingError):
         self.changed_neighbour_id = changed_neighbour_id
 
 
+class SchedulingSettingsVersionConflictError(SchedulingError):
+    """A versão da configuração vista pelo editor não é a gravada (ADR 4.8.0001 §2).
+
+    A mesma regra da escala (ADR 4.1.0001 §2) aplicada à configuração do restaurante: a
+    versão 0 é "nunca gravada". Carrega a versão atual; o estado atual chega pela releitura.
+    """
+
+    def __init__(self, expected_version: int, current_version: int) -> None:
+        super().__init__(
+            f"a configuração de escala mudou: versão esperada {expected_version}, "
+            f"versão atual {current_version}"
+        )
+        self.expected_version = expected_version
+        self.current_version = current_version
+
+
 class SchedulePeriodTakenError(SchedulingError):
     """O período pedido cruza dia já coberto por outra escala da unidade (L-SC2)."""
 

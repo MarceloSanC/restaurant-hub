@@ -149,6 +149,7 @@ def test_nomes_de_constraint_de_cada_tabela() -> None:
         "ck_scheduling_settings_workload_direction_known",
         *(f"ck_scheduling_settings_{policy}_mode_known" for policy in POLICY_FIELDS),
         *(f"ck_scheduling_settings_{name}_range" for name, _ in LIMIT_CHECKS),
+        "ck_scheduling_settings_version_positive",
     }
 
 
@@ -322,7 +323,7 @@ def test_as_politicas_configuraveis_sao_os_campos_policy_rule_de_validation_conf
 
 
 def test_scheduling_settings_tem_uma_coluna_por_campo_da_configuracao() -> None:
-    """Calendário, um par por política, os quatro limites e a direção — e nada mais."""
+    """Calendário, um par por política, os limites, a direção e a versão — e nada mais."""
     esperadas = {
         "tenant_id",
         "week_start",
@@ -331,8 +332,10 @@ def test_scheduling_settings_tem_uma_coluna_por_campo_da_configuracao() -> None:
         *(f"{policy}_mode" for policy in POLICY_FIELDS),
         *(name for name, _ in LIMIT_CHECKS),
         "workload_direction",
+        "version",
     }
     assert {c.name for c in scheduling_settings.columns} == esperadas
+    assert isinstance(scheduling_settings.c.version.type, Integer)
     assert [c.name for c in scheduling_settings.primary_key.columns] == ["tenant_id"]
     for policy in POLICY_FIELDS:
         assert isinstance(scheduling_settings.c[f"{policy}_enabled"].type, Boolean)
@@ -394,6 +397,7 @@ def test_texto_exato_das_checks_de_faixa_numerica() -> None:
             "workload_tolerance_minutes >= 0"
         ),
     }
+    assert configuracao["ck_scheduling_settings_version_positive"] == "version >= 1"
 
 
 def test_a_faixa_de_days_e_a_de_schedule_period() -> None:

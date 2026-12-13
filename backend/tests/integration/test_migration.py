@@ -28,6 +28,10 @@ A issue #241 acrescentou a `0008_employees_one_login_per_unit`, sobre a `0007`: 
 único parcial `uq_employees_tenant_unit_user` (ADR 0.0.0025). O `downgrade` de um passo
 remove só o índice; o `upgrade` sobre duas linhas da mesma unidade com o mesmo login
 **falha** e não aplica nada — a migration não conserta dados (fail-closed).
+
+A Stage 4.8 acrescentou a `0009_scheduling_settings_version`, sobre a `0008`: a coluna
+`version` de `scheduling_settings` (ADR 4.8.0001); a linha que já existia nasce na versão 1, e
+o default de servidor sai na mesma migration.
 """
 
 import logging
@@ -504,3 +508,58 @@ def test_0008_sobre_duplicata_da_unidade_falha_e_nao_aplica_nada(
         command.upgrade(config, "head")
 
     assert _INDICE_DA_0008 in _indices_de_employees(engine)
+
+
+# ---------------------------------------------------------------------------
+# Stage 4.8 — `0009_scheduling_settings_version` (ADR 4.8.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_0009_poe_a_versao_1_na_linha_existente_e_o_downgrade_a_remove(
+    engine: Engine, database_url: str
+) -> None:
+    """A linha semeada antes da `0009` nasce na versão 1; descer um passo tira só a coluna."""
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0009").down_revision
+    assert isinstance(anterior, str), anterior
+    politicas = (
+        "overlap",
+        "rest_between_shifts",
+        "daily_cap",
+        "weekly_cap",
+        "workload",
+        "function_mismatch",
+        "over_coverage",
+        "break_divergence",
+    )
+    colunas = ", ".join(f"{p}_enabled, {p}_mode" for p in politicas)
+    valores = ", ".join("true, 'warn'" for _ in politicas)
+    try:
+        command.downgrade(config, anterior)
+        assert "version" not in _colunas_de(engine, "scheduling_settings")
+        with engine.begin() as conexao:
+            conexao.execute(
+                text(
+                    "INSERT INTO scheduling_settings (tenant_id, week_start, day_cutoff, "
+                    f"{colunas}, min_rest_minutes, daily_cap_minutes, weekly_cap_minutes, "
+                    "workload_tolerance_minutes, workload_direction) VALUES "
+                    f"('t-0009', 'monday', '05:00', {valores}, 660, 600, 2640, 0, 'excess')"
+                )
+            )
+        command.upgrade(config, "head")
+        with engine.connect() as conexao:
+            versao = conexao.execute(
+                text("SELECT version FROM scheduling_settings WHERE tenant_id = 't-0009'")
+            ).scalar_one()
+            padrao = conexao.execute(
+                text(
+                    "SELECT column_default FROM information_schema.columns "
+                    "WHERE table_name = 'scheduling_settings' AND column_name = 'version'"
+                )
+            ).scalar_one()
+        assert (versao, padrao) == (1, None)
+    finally:
+        with engine.begin() as conexao:
+            conexao.execute(text("DELETE FROM scheduling_settings WHERE tenant_id = 't-0009'"))
+        command.upgrade(config, "head")
