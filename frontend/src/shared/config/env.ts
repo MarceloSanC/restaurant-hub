@@ -1,0 +1,21 @@
+/**
+ * Configuração de ambiente lida das variáveis `VITE_*`. Único lugar do app que lê
+ * `import.meta.env` (exceção: `import.meta.env.DEV` em `app/`), para que nenhum
+ * componente dependa de como o build injeta valores.
+ */
+export type ApiMode = 'live' | 'mock'
+
+function readMode(raw: string | undefined): ApiMode {
+  // Default do dev: mock — a SPA inteira navega sem backend. Produção define `false`.
+  if (raw === undefined || raw === '') return import.meta.env.DEV ? 'mock' : 'live'
+  return raw === 'true' ? 'mock' : 'live'
+}
+
+export const env = {
+  /** Origem do backend FastAPI (sem `/api/v1`; o prefixo é do cliente). */
+  apiBaseUrl: (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000').replace(/\/$/, ''),
+  /** `mock` = servidor em memória (src/mocks); `live` = backend real (ADR 0.0.0004). */
+  apiMode: readMode(import.meta.env.VITE_USE_MOCK),
+  /** Cenário do mock; validação e fallback ficam na camada de mock, dona do vocabulário. */
+  mockScenario: import.meta.env.VITE_MOCK_SCENARIO,
+} as const

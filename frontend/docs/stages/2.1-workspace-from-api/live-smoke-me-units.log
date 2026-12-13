@@ -1,0 +1,32 @@
+live-smoke me-units — SPA http://localhost:5173 · API http://localhost:8000 · 2026-12-02T14:30:17.141Z
+OK      dono         GET /me: papel owner — 2 unidade(s): Centro, Norte
+OK      dono         entra pela tela de login (modo live)
+OK      dono         seletor de unidade = unidades do GET /me, na mesma ordem — seletor: [Centro, Norte] · /me: [Centro, Norte]
+OK      dono         minha escala chama a rota só nas unidades do GET /me — 8 chamada(s) em 2 unidade(s)
+OK      dono         minha escala renderiza — esta semana: 0 dia(s) com turno · próxima semana: 0 dia(s) com turno
+OK      dono         nenhuma resposta 403 da API na sessão
+OK      dono         console sem erro
+OK      gerente      GET /me: papel manager — 1 unidade(s): Centro
+OK      gerente      entra pela tela de login (modo live)
+OK      gerente      seletor de unidade = unidades do GET /me, na mesma ordem — seletor: [Centro] · /me: [Centro]
+OK      gerente      Renomear só nas funções ao alcance (unidades do GET /me) — 1 com Renomear de 4 função(ões)
+OK      gerente      minha escala chama a rota só nas unidades do GET /me — 4 chamada(s) em 1 unidade(s)
+OK      gerente      minha escala renderiza — esta semana: 0 dia(s) com turno · próxima semana: 1 dia(s) com turno
+OK      gerente      nenhuma resposta 403 da API na sessão
+OK      gerente      console sem erro
+OK      RH           GET /me: papel hr — 1 unidade(s): Centro
+OK      RH           entra pela tela de login (modo live)
+OK      RH           seletor de unidade = unidades do GET /me, na mesma ordem — seletor: [Centro] · /me: [Centro]
+OK      RH           Renomear só nas funções ao alcance (unidades do GET /me) — 1 com Renomear de 4 função(ões)
+OK      RH           minha escala chama a rota só nas unidades do GET /me — 4 chamada(s) em 1 unidade(s)
+OK      RH           minha escala renderiza — esta semana: 0 dia(s) com turno · próxima semana: 0 dia(s) com turno
+OK      RH           nenhuma resposta 403 da API na sessão
+OK      RH           console sem erro
+OK      funcionária  GET /me: papel employee — 1 unidade(s): Centro
+OK      funcionária  entra pela tela de login (modo live)
+OK      funcionária  sem seletor de unidade (papel sem tela de unidade)
+OK      funcionária  minha escala chama a rota só nas unidades do GET /me — 4 chamada(s) em 1 unidade(s)
+OK      funcionária  minha escala renderiza — esta semana: 0 dia(s) com turno · próxima semana: 1 dia(s) com turno
+OK      funcionária  nenhuma resposta 403 da API na sessão
+OK      funcionária  console sem erro
+30/30 verificações OK

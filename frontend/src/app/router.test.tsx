@@ -1,0 +1,163 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { afterEach, describe, expect, it } from 'vitest'
+import { fetchTransport, setTransport } from '@/shared/api/transport'
+import { IDS, installMock, loginAs, Providers, TEST_ACCOUNTS, type TestAccount } from '@/test/render'
+import { routes } from './router'
+
+/**
+ * O roteador REAL (as mesmas `routes` do app) num MemoryRouter. As afirmações são sobre
+ * a URL e sobre peças da fundação (shell, 404, telas de auth) — não sobre o conteúdo das
+ * páginas de feature, que evoluem em outras frentes.
+ */
+async function renderApp(route: string, as: TestAccount | null) {
+  installMock()
+  if (as) await loginAs(as)
+  const router = createMemoryRouter(routes, { initialEntries: [route] })
+  render(
+    <Providers>
+      <RouterProvider router={router} />
+    </Providers>,
+  )
+  return router
+}
+
+/** As páginas são lazy: a primeira renderização de cada chunk paga o import — espera folgada. */
+const SLOW = { timeout: 8000 }
+const findHeading = (name: string) => screen.findByRole('heading', { level: 1, name }, SLOW)
+const findShell = () => screen.findByRole('navigation', { name: 'Navegação principal' }, SLOW)
+const settle = (assertion: () => void) => waitFor(assertion, SLOW)
+
+const pathOf = (router: ReturnType<typeof createMemoryRouter>) => `${router.state.location.pathname}${router.state.location.search}`
+
+afterEach(() => {
+  setTransport(fetchTransport)
+})
+
+describe('rotas protegidas', () => {
+  it.each(['/', '/funcoes', `/u/${IDS.centro}/equipe?inativos=1`, '/configuracoes/aparencia', '/rota/que/nao/existe'])(
+    'anônimo em %s → /login guardando o destino em state.from',
+    async (route) => {
+      const router = await renderApp(route, null)
+      await settle(() => expect(router.state.location.pathname).toBe('/login'))
+      expect(router.state.location.state).toEqual({ from: route })
+      expect(await findHeading('Entrar')).toBeInTheDocument()
+    },
+  )
+
+  it('com sessão, a rota protegida renderiza dentro do shell', async () => {
+    const router = await renderApp('/funcoes', 'manager')
+    expect(await findShell()).toBeInTheDocument()
+    expect(pathOf(router)).toBe('/funcoes')
+    expect(screen.getByRole('main')).toBeInTheDocument()
+  })
+})
+
+describe('rotas públicas', () => {
+  it('/login com sessão ativa leva ao início', async () => {
+    const router = await renderApp('/login', 'owner')
+    await settle(() => expect(router.state.location.pathname).toBe('/'))
+  })
+
+  it('/esqueci-senha é pública', async () => {
+    const router = await renderApp('/esqueci-senha', null)
+    expect(await findHeading('Redefinir senha')).toBeInTheDocument()
+    expect(pathOf(router)).toBe('/esqueci-senha')
+  })
+
+  it('/definir-senha é pública (o path fixo do link que o backend envia) e lê ?token=', async () => {
+    const router = await renderApp('/definir-senha?token=abc', null)
+    expect(await findHeading('Defina sua senha')).toBeInTheDocument()
+    expect(pathOf(router)).toBe('/definir-senha?token=abc')
+  })
+
+  it('/definir-senha continua acessível com sessão ativa (trocar a senha pelo link, logado)', async () => {
+    const router = await renderApp('/definir-senha?token=abc', 'manager')
+    expect(await findHeading('Defina sua senha')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/definir-senha')
+  })
+
+  it('/definir-senha sem token mostra o estado de link inválido', async () => {
+    await renderApp('/definir-senha', null)
+    expect(await findHeading('Link inválido ou expirado')).toBeInTheDocument()
+  })
+})
+
+describe('rotas do shell', () => {
+  it('rota desconhecida → página 404 DENTRO do shell, mantendo a URL', async () => {
+    const router = await renderApp('/nao/existe', 'owner')
+    expect(await findHeading('Página não encontrada')).toBeInTheDocument()
+    expect(screen.getByText(/“\/nao\/existe”/)).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Navegação principal' })).toBeInTheDocument()
+    expect(pathOf(router)).toBe('/nao/existe')
+  })
+
+  it('subrota desconhecida de unidade também cai no 404', async () => {
+    await renderApp(`/u/${IDS.centro}/nao-existe`, 'owner')
+    expect(await findHeading('Página não encontrada')).toBeInTheDocument()
+  })
+
+  it('/u/:unitId (índice) redireciona para a equipe da unidade', async () => {
+    const router = await renderApp(`/u/${IDS.shopping}`, 'owner')
+    await settle(() => expect(router.state.location.pathname).toBe(`/u/${IDS.shopping}/equipe`))
+  })
+
+  it('entrar numa rota de unidade lembra a unidade para a próxima visita (por usuário)', async () => {
+    await renderApp(`/u/${IDS.shopping}/equipe`, 'owner')
+    await settle(() => expect(window.localStorage.getItem(`rh:last-unit:${IDS.users.owner}`)).toBe(JSON.stringify(IDS.shopping)))
+  })
+
+  it.each([
+    'funcoes',
+    'minha-escala',
+    'hub',
+    'modulos',
+    'modulos/inventory',
+    'plataforma/restaurantes',
+    `u/${IDS.centro}/equipe`,
+    `u/${IDS.centro}/equipe/novo`,
+    `u/${IDS.centro}/equipe/e1`,
+    `u/${IDS.centro}/escalas`,
+    `u/${IDS.centro}/escalas/s1`,
+    `u/${IDS.centro}/escalas/s1/editar`,
+    `u/${IDS.centro}/escalas/s1/imprimir`,
+    `u/${IDS.centro}/calendario`,
+    `u/${IDS.centro}/ponto`,
+    'configuracoes/unidades',
+    'configuracoes/usuarios',
+    'configuracoes/escala',
+    'configuracoes/ponto',
+    'configuracoes/modulos',
+    'configuracoes/aparencia',
+    'configuracoes/conta',
+    'configuracoes/sistema',
+  ])('/%s está mapeada (não cai no 404)', async (path) => {
+    const router = await renderApp(`/${path}`, 'owner')
+    await findShell()
+    await settle(() => expect(screen.queryByLabelText('Carregando')).toBeNull())
+    expect(screen.queryByRole('heading', { name: 'Página não encontrada' })).toBeNull()
+    expect(router.state.location.pathname).toBe(`/${path}`)
+  })
+})
+
+describe('login pelo roteador real', () => {
+  async function signIn(account: TestAccount) {
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText(/e-mail/i, undefined, SLOW), TEST_ACCOUNTS[account])
+    await user.type(screen.getByLabelText(/senha/i), 'demo1234')
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
+  }
+
+  it('sem destino guardado, o login leva ao início', async () => {
+    const router = await renderApp('/login', null)
+    await signIn('manager')
+    await settle(() => expect(router.state.location.pathname).toBe('/'))
+    expect(await findShell()).toBeInTheDocument()
+  })
+
+  it('/configuracoes (índice) do dono leva à primeira seção', async () => {
+    const owner = await renderApp('/configuracoes', 'owner')
+    await settle(() => expect(owner.state.location.pathname).toBe('/configuracoes/unidades'))
+  })
+})

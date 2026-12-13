@@ -1,0 +1,4111 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "restaurant_hub",
+  "version": "0.1.0"
+ },
+ "paths": {
+  "/api/v1/auth/login": {
+   "post": {
+    "tags": [
+     "identity"
+    ],
+    "summary": "Login",
+    "description": "Autentica por e-mail e senha e abre uma sess\u00e3o de refresh.\n\nP\u00fablica por defini\u00e7\u00e3o. E-mail malformado levanta `InvalidEmailError` (422)\nantes de qualquer consulta \u2014 sem custo e sem tocar o banco.",
+    "operationId": "login_api_v1_auth_login_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LoginRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/auth/refresh": {
+   "post": {
+    "tags": [
+     "identity"
+    ],
+    "summary": "Refresh",
+    "description": "Rotaciona o par de tokens.\n\n**N\u00e3o exige access token**: a autoridade da opera\u00e7\u00e3o \u00e9 a posse do refresh \u2014\n\u00e9 justamente a rota que existe para quando o access j\u00e1 expirou. Reapresentar\num refresh j\u00e1 rotacionado dispara a detec\u00e7\u00e3o de reuso e derruba as sess\u00f5es do\nusu\u00e1rio (concept \u00a75 regra 5).",
+    "operationId": "refresh_api_v1_auth_refresh_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RefreshRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/auth/logout": {
+   "post": {
+    "tags": [
+     "identity"
+    ],
+    "summary": "Logout",
+    "description": "Encerra a sess\u00e3o do refresh apresentado.\n\nDevolve 204 **sempre**, inclusive para token desconhecido ou j\u00e1 revogado. Um\n404 aqui diria, a quem n\u00e3o tem credencial nenhuma, se um dado valor de\nrefresh existe.",
+    "operationId": "logout_api_v1_auth_logout_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LogoutRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/restaurants": {
+   "post": {
+    "tags": [
+     "identity"
+    ],
+    "summary": "Provision Restaurant",
+    "description": "Provisiona um tenant: o restaurante **e** o seu primeiro `owner`, tudo ou nada.\n\n**O dono \u00e9 convidado** (ADR 0.0.0018): o corpo leva s\u00f3 o e-mail dele, a conta\nnasce pendente e o link de defini\u00e7\u00e3o de senha sai por e-mail depois do\ncommit. A resposta n\u00e3o carrega token nem link. Se o envio falha, a resposta \u00e9\n500 com o tenant j\u00e1 comitado, e o dono recupera pelo pedido p\u00fablico de\nredefini\u00e7\u00e3o de senha.\n\nExige `manage_platform`, isto \u00e9: **s\u00f3 `platform_admin`** (decis\u00e3o do sponsor\nde 2026-07-19). `tenant_id=None` no comando de autoriza\u00e7\u00e3o porque esta \u00e9 uma\na\u00e7\u00e3o de plataforma, n\u00e3o de tenant \u2014 e um ator com tenant falha antes disso,\nna checagem de permiss\u00e3o.\n\n**Restaurante e dono nascem numa unidade de trabalho** (ADR 0.0.0014): antes\neram duas chamadas, e uma falha entre elas deixava um restaurante que ningu\u00e9m\nopera. Nenhum caminho da API cria restaurante sem dono.\n\n**\u00c9 uma das duas exce\u00e7\u00f5es declaradas \u00e0 regra \"n\u00e3o se concede o que n\u00e3o se\ndet\u00e9m\"** (a outra \u00e9 `POST /restaurants/{id}/owners`): o ator emite um `owner`\nsem deter `manage_tenant` nem `manage_users` \u2014 \u00e9 o que bootstrap significa.\nO papel n\u00e3o vem do request: \u00e9 o literal `Role.OWNER` dentro do use case, e \u00e9\nisso que mant\u00e9m \"nenhuma rota emite `platform_admin`\" (ADR 2.4.0003 \u00a72b).",
+    "operationId": "provision_restaurant_api_v1_restaurants_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ProvisionRestaurantRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProvisionedRestaurantResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/restaurants/{restaurant_id}/owners": {
+   "post": {
+    "tags": [
+     "identity"
+    ],
+    "summary": "Create Restaurant Owner",
+    "description": "Convida um `owner` para um restaurante existente \u2014 a\u00e7\u00e3o de **plataforma**.\n\n**O dono \u00e9 convidado, n\u00e3o recebe senha** (ADR 0.0.0018): a conta nasce\npendente e o link de defini\u00e7\u00e3o de senha sai s\u00f3 no e-mail. Antes da issue #114\na rota criava a conta com a senha escolhida pelo `platform_admin`; at\u00e9 a Stage\n2.7 ela convidava pelo use case do convite de tenant. Desde ent\u00e3o roda o\n`InviteOwnerUseCase`, que declara o pr\u00f3prio requisito \u2014 `manage_platform` \u2014 e\no autoriza antes de qualquer outra instru\u00e7\u00e3o (ADR 2.7.0001 \u00a7Decision 4).\n\nAt\u00e9 a issue #67 esta rota **era** o bootstrap: o restaurante nascia sozinho em\n`POST /restaurants` e o dono vinha aqui, numa segunda chamada. Hoje o\nrestaurante j\u00e1 nasce com o dono (ADR 0.0.0014), e esta rota ficou como o\ncaminho de suporte da plataforma \u2014 devolver acesso a um tenant cujos donos o\nperderam, ou dar dono a restaurante criado antes da mudan\u00e7a. `platform_admin`\ndet\u00e9m **apenas** `manage_platform` (mapa da 2.1) e n\u00e3o cria usu\u00e1rio pela rota\nde tenant (ADR 2.4.0003 \u00a75).\n\n**\u00c9 exce\u00e7\u00e3o declarada \u00e0 regra \"n\u00e3o se concede o que n\u00e3o se det\u00e9m\"**: o ator\nemite um `owner` sem deter `manage_tenant` nem `manage_users`. O que cont\u00e9m a\nexce\u00e7\u00e3o n\u00e3o \u00e9 a regra, \u00e9 o conjunto de rotas: s\u00e3o duas (esta e\n`POST /restaurants`), as duas exigem `manage_platform`, e nas duas o papel \u00e9 o\nliteral `Role.OWNER`, dentro do use case, nunca vindo do request. \u00c9 isso que\ngarante que **nenhuma rota emite `platform_admin`**.\n\n**O tenant vem do PATH, n\u00e3o do ator** (concept \u00a75 regra 3, segunda origem):\no ator \u00e9 `platform_admin` e o seu `actor_tenant_id` \u00e9 necessariamente `None`,\nent\u00e3o tir\u00e1-lo do ator produziria `MissingTenantError` e a rota seria\nnatimorta. Um path param nomeia o recurso e \u00e9 resolvido contra o banco\n(`RestaurantNotFoundError` \u2192 404), ao contr\u00e1rio de um campo de corpo, que\nseria afirma\u00e7\u00e3o n\u00e3o verificada do cliente.",
+    "operationId": "create_restaurant_owner_api_v1_restaurants__restaurant_id__owners_post",
+    "parameters": [
+     {
+      "name": "restaurant_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Restaurant Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/InviteOwnerRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/restaurants/{restaurant_id}/units": {
+   "post": {
+    "tags": [
+     "identity"
+    ],
+    "summary": "Create Unit",
+    "description": "Cria uma unidade sob um restaurante \u2014 a\u00e7\u00e3o do `owner`.\n\nExige `manage_tenant`, que s\u00f3 o `owner` det\u00e9m: `manager`/`hr` n\u00e3o t\u00eam, e\n`platform_admin` tamb\u00e9m n\u00e3o (\"acesso de plataforma n\u00e3o \u00e9 acesso de\nrestaurante\"). \u00c9 a decis\u00e3o do sponsor: o `owner` cria e gerencia unidades.\n\nO `restaurant_id` do path \u00e9 passado como **alvo** da autoriza\u00e7\u00e3o, de modo que\num `owner` de outro tenant falha em `_assert_tenant_scope` antes de qualquer\nescrita.",
+    "operationId": "create_unit_api_v1_restaurants__restaurant_id__units_post",
+    "parameters": [
+     {
+      "name": "restaurant_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Restaurant Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateUnitRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UnitResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/me": {
+   "get": {
+    "tags": [
+     "identity"
+    ],
+    "summary": "Read Me",
+    "description": "A conta autenticada, o restaurante e as unidades que ela enxerga (issue #258).\n\n**Autentica e n\u00e3o autoriza**, de prop\u00f3sito (ADR 0.0.0026 \u00a74): n\u00e3o h\u00e1 alvo al\u00e9m\ndo pr\u00f3prio ator, e uma permiss\u00e3o que todo papel detivesse n\u00e3o decidiria nada. A\nrota n\u00e3o l\u00ea path, query nem corpo \u2014 o sujeito e o tenant s\u00e3o os do token (ADR\n0.0.0005), e o use case confere o tenant contra a conta gravada (403 se\ndivergir; 401 se o sujeito sumiu). No Gate 2 ela est\u00e1 na allowlist das rotas do\npr\u00f3prio ator (`tests/e2e/test_deny_by_default.py`), fora s\u00f3 da perna do 403.",
+    "operationId": "read_me_api_v1_me_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MeResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/users": {
+   "post": {
+    "tags": [
+     "identity"
+    ],
+    "summary": "Create User",
+    "description": "Cria um usu\u00e1rio dentro do tenant do **ator**.\n\nTr\u00eas defesas comp\u00f5em esta rota, e nenhuma delas \u00e9 opcional:\n\n1. **\"N\u00e3o se concede o que n\u00e3o se det\u00e9m\"** \u2014 o conjunto de permiss\u00f5es\n   exigidas inclui todas as do papel alvo, derivadas do mapa da 2.1. Um\n   `manager` (que tem `manage_users`) n\u00e3o cria um `owner` (que tem\n   `manage_tenant`), e ningu\u00e9m cria um `platform_admin`.\n2. **Autoriza\u00e7\u00e3o por unidade requisitada** \u2014 cada `unit_id` do corpo \u00e9\n   checado. Al\u00e9m de impedir que um `manager` vincule algu\u00e9m a uma unidade que\n   n\u00e3o enxerga, \u00e9 o que mant\u00e9m seguras as faixas 404/422: uma unidade\n   n\u00e3o-vis\u00edvel levaria a `UnitNotFoundError` (404) ou `CrossTenantError`\n   (422), reabrindo o or\u00e1culo de enumera\u00e7\u00e3o. Desde a Stage 2.7 o use case\n   repete a mesma autoriza\u00e7\u00e3o como primeira instru\u00e7\u00e3o, e esta, aqui, \u00e9 a\n   defesa em profundidade (ADR 2.7.0001).\n3. **O tenant vem do ator**, nunca do corpo \u2014 o schema sequer tem o campo.",
+    "operationId": "create_user_api_v1_users_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateUserRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/users/invitations": {
+   "post": {
+    "tags": [
+     "identity"
+    ],
+    "summary": "Invite User",
+    "description": "Convida uma pessoa para o tenant do **ator**.\n\n**A autoriza\u00e7\u00e3o \u00e9 literalmente a mesma de `POST /users`**, e a repeti\u00e7\u00e3o \u00e9\ndeliberada: convidar concede exatamente o mesmo acesso que criar, ent\u00e3o\nafrouxar aqui seria criar uma porta lateral para a escalada que aquela rota\nfecha. As tr\u00eas defesas continuam valendo \u2014 \"n\u00e3o se concede o que n\u00e3o se\ndet\u00e9m\" via `required_permissions_for_role`, autoriza\u00e7\u00e3o por unidade\nrequisitada, e tenant vindo do ator e nunca do corpo.\n\nA resposta \u00e9 o `UserResponse` de sempre: **nenhum campo de token**. O link\nexiste apenas dentro do e-mail (concept \u00a75 regra 1).",
+    "operationId": "invite_user_api_v1_users_invitations_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/InviteUserRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/auth/password-reset-requests": {
+   "post": {
+    "tags": [
+     "identity"
+    ],
+    "summary": "Request Password Reset",
+    "description": "Pede a redefini\u00e7\u00e3o de senha. **Sempre 202, sempre com o mesmo corpo.**\n\nP\u00fablica por defini\u00e7\u00e3o, e \u00e9 justamente por isso que a resposta n\u00e3o pode\ndepender de o e-mail existir. **202 e n\u00e3o 200**: o servidor aceitou o pedido\ne n\u00e3o afirma nada sobre o que fez com ele \u2014 que \u00e9 literalmente a sem\u00e2ntica\ndesejada e a \u00fanica honesta.\n\nO corpo \u00e9 vazio, ent\u00e3o n\u00e3o h\u00e1 campo, mensagem nem contagem que difira entre\nos dois casos. O use case tampouco levanta: qualquer falha do envio ou da\nescrita \u00e9 absorvida l\u00e1 dentro, porque 500 num caminho e 202 no outro seria\nenumera\u00e7\u00e3o de contas pelo status (concept \u00a75 regra 8).\n\nE-mail malformado ainda \u00e9 422, e isso **n\u00e3o** fura a regra: o formato \u00e9\nconhecimento que o cliente j\u00e1 tem antes de perguntar, e n\u00e3o revela nada\nsobre a base.",
+    "operationId": "request_password_reset_api_v1_auth_password_reset_requests_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RequestPasswordResetRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/auth/password": {
+   "post": {
+    "tags": [
+     "identity"
+    ],
+    "summary": "Set Password",
+    "description": "Define a senha apresentando o token recebido por e-mail.\n\n**204 sem corpo \u2014 n\u00e3o autentica** (concept \u00a75 regra 14). Devolver um par de\ntokens aqui transformaria o link de e-mail numa credencial de sess\u00e3o: quem\ninterceptasse o e-mail ganharia acesso sem nunca provar que sabe a senha.\nO cliente faz login pelo caminho normal, logo em seguida.\n\nO usu\u00e1rio alvo **n\u00e3o** vem do corpo: sai do registro que o servidor gravou ao\nemitir o token. Token desconhecido, expirado, j\u00e1 usado ou de usu\u00e1rio apagado\nproduzem o mesmo 401 de corpo constante.",
+    "operationId": "set_password_api_v1_auth_password_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SetPasswordRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/job-functions": {
+   "get": {
+    "tags": [
+     "staff"
+    ],
+    "summary": "List Job Functions",
+    "description": "Lista o cat\u00e1logo do restaurante do ator, na ordem total de `L-ORD`.",
+    "operationId": "list_job_functions_api_v1_job_functions_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/JobFunctionResponse"
+         },
+         "type": "array",
+         "title": "Response List Job Functions Api V1 Job Functions Get"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "staff"
+    ],
+    "summary": "Create Job Function",
+    "description": "Cria uma fun\u00e7\u00e3o no cat\u00e1logo do restaurante do ator, habilitada onde o corpo diz.\n\nA borda autoriza o cat\u00e1logo (o tenant); o alcance sobre as unidades pedidas \u2014 ou\n`manage_tenant` para todas \u2014 \u00e9 do use case (ADR 3.11.0001 \u00a74).",
+    "operationId": "create_job_function_api_v1_job_functions_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateJobFunctionRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobFunctionResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/job-functions/{job_function_id}": {
+   "patch": {
+    "tags": [
+     "staff"
+    ],
+    "summary": "Rename Job Function",
+    "description": "Renomeia uma fun\u00e7\u00e3o do cat\u00e1logo.",
+    "operationId": "rename_job_function_api_v1_job_functions__job_function_id__patch",
+    "parameters": [
+     {
+      "name": "job_function_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Job Function Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RenameJobFunctionRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobFunctionResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "staff"
+    ],
+    "summary": "Delete Job Function",
+    "description": "Remove uma fun\u00e7\u00e3o do cat\u00e1logo; 409 se algum funcion\u00e1rio ainda a usa.",
+    "operationId": "delete_job_function_api_v1_job_functions__job_function_id__delete",
+    "parameters": [
+     {
+      "name": "job_function_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Job Function Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/job-functions/{job_function_id}/units": {
+   "put": {
+    "tags": [
+     "staff"
+    ],
+    "summary": "Set Job Function Units",
+    "description": "Substitui as unidades em que a fun\u00e7\u00e3o vale; `null` = todas (Stage 3.11).\n\nA borda autoriza o cat\u00e1logo (o tenant). O alcance sobre as unidades que\n**mudam** depende da habilita\u00e7\u00e3o gravada e \u00e9 do use case (ADR 3.11.0001 \u00a75);\naqui os ids pedidos s\u00e3o s\u00f3 validados, antes de qualquer guard.",
+    "operationId": "set_job_function_units_api_v1_job_functions__job_function_id__units_put",
+    "parameters": [
+     {
+      "name": "job_function_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Job Function Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SetJobFunctionUnitsRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobFunctionResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/job-functions": {
+   "get": {
+    "tags": [
+     "staff"
+    ],
+    "summary": "List Unit Job Functions",
+    "description": "Lista as fun\u00e7\u00f5es habilitadas na unidade do endere\u00e7o, na ordem de `L-ORD`.",
+    "operationId": "list_unit_job_functions_api_v1_units__unit_id__job_functions_get",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/JobFunctionResponse"
+         },
+         "title": "Response List Unit Job Functions Api V1 Units  Unit Id  Job Functions Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/employees": {
+   "post": {
+    "tags": [
+     "staff"
+    ],
+    "summary": "Create Employee",
+    "description": "Cria um funcion\u00e1rio na unidade do endere\u00e7o.",
+    "operationId": "create_employee_api_v1_units__unit_id__employees_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateEmployeeRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmployeeResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "staff"
+    ],
+    "summary": "List Employees",
+    "description": "Lista os funcion\u00e1rios da unidade; desligados s\u00f3 com `include_inactive`.",
+    "operationId": "list_employees_api_v1_units__unit_id__employees_get",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "include_inactive",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": false,
+       "title": "Include Inactive"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/EmployeeResponse"
+         },
+         "title": "Response List Employees Api V1 Units  Unit Id  Employees Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/employees/{employee_id}": {
+   "patch": {
+    "tags": [
+     "staff"
+    ],
+    "summary": "Rename Employee",
+    "description": "Renomeia o funcion\u00e1rio endere\u00e7ado pela unidade e pelo id.",
+    "operationId": "rename_employee_api_v1_units__unit_id__employees__employee_id__patch",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "employee_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Employee Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RenameEmployeeRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmployeeResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "staff"
+    ],
+    "summary": "Delete Employee",
+    "description": "Remove o registro do funcion\u00e1rio endere\u00e7ado.",
+    "operationId": "delete_employee_api_v1_units__unit_id__employees__employee_id__delete",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "employee_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Employee Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/employees/{employee_id}/job-functions": {
+   "put": {
+    "tags": [
+     "staff"
+    ],
+    "summary": "Assign Job Functions",
+    "description": "**Substitui** o conjunto de fun\u00e7\u00f5es do funcion\u00e1rio \u2014 n\u00e3o acrescenta.",
+    "operationId": "assign_job_functions_api_v1_units__unit_id__employees__employee_id__job_functions_put",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "employee_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Employee Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AssignJobFunctionsRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmployeeResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/employees/{employee_id}/workload-profile": {
+   "put": {
+    "tags": [
+     "staff"
+    ],
+    "summary": "Change Workload Profile",
+    "description": "Troca o perfil de jornada (fixa ou sob demanda).",
+    "operationId": "change_workload_profile_api_v1_units__unit_id__employees__employee_id__workload_profile_put",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "employee_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Employee Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChangeWorkloadProfileRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmployeeResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/employees/{employee_id}/shift-preference": {
+   "put": {
+    "tags": [
+     "staff"
+    ],
+    "summary": "Declare Shift Preference",
+    "description": "Declara ou **limpa** a prefer\u00eancia de turno.\n\n`{\"shift_preference\": null}` limpa; corpo `{}` recebe 422, porque o campo n\u00e3o\ntem default \u2014 com default, o cliente que esquecesse o campo apagaria um dado\nsem pedir.",
+    "operationId": "declare_shift_preference_api_v1_units__unit_id__employees__employee_id__shift_preference_put",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "employee_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Employee Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeclareShiftPreferenceRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmployeeResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/employees/{employee_id}/unavailabilities": {
+   "post": {
+    "tags": [
+     "staff"
+    ],
+    "summary": "Register Unavailability",
+    "description": "Acrescenta um per\u00edodo de indisponibilidade \u2014 **200, n\u00e3o 201**.\n\nO per\u00edodo n\u00e3o \u00e9 recurso endere\u00e7\u00e1vel: n\u00e3o ganha URL pr\u00f3pria, e um 201 sem\n`Location` prometeria uma que n\u00e3o existe. A resposta \u00e9 o funcion\u00e1rio\nresultante, como em toda escrita.",
+    "operationId": "register_unavailability_api_v1_units__unit_id__employees__employee_id__unavailabilities_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "employee_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Employee Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RegisterUnavailabilityRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmployeeResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "staff"
+    ],
+    "summary": "Remove Unavailability",
+    "description": "Remove um per\u00edodo **por igualdade de valor**, n\u00e3o por id.\n\n`UnavailabilityPeriod` \u00e9 value object e n\u00e3o tem identidade pr\u00f3pria: quem o\nremove reapresenta o valor. Da\u00ed os query params \u2014 eles expressam isso sem\nexigir corpo num `DELETE`. Per\u00edodo inexistente responde **422**\n(`UnavailabilityNotFoundError`), e n\u00e3o 404: o per\u00edodo \u00e9 um valor **dentro**\ndo agregado, e o funcion\u00e1rio existe e foi encontrado.",
+    "operationId": "remove_unavailability_api_v1_units__unit_id__employees__employee_id__unavailabilities_delete",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "employee_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Employee Id"
+      }
+     },
+     {
+      "name": "start",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date-time",
+       "title": "Start"
+      }
+     },
+     {
+      "name": "end",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date-time",
+       "title": "End"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmployeeResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/employees/{employee_id}/termination": {
+   "post": {
+    "tags": [
+     "staff"
+    ],
+    "summary": "Deactivate Employee",
+    "description": "Desliga o funcion\u00e1rio \u2014 o registro **sobrevive** (ADR 3.2.0006).",
+    "operationId": "deactivate_employee_api_v1_units__unit_id__employees__employee_id__termination_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "employee_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Employee Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmployeeResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/employees/{employee_id}/rehire": {
+   "post": {
+    "tags": [
+     "staff"
+    ],
+    "summary": "Reactivate Employee",
+    "description": "Recontrata o funcion\u00e1rio, devolvendo-o \u00e0 listagem default.",
+    "operationId": "reactivate_employee_api_v1_units__unit_id__employees__employee_id__rehire_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "employee_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Employee Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmployeeResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/employees/{employee_id}/copies": {
+   "post": {
+    "tags": [
+     "staff"
+    ],
+    "summary": "Copy Employee To Unit",
+    "description": "Copia o registro para **outra** unidade do mesmo restaurante.\n\n**Duas chamadas ao guard, com alvos distintos, e a duplica\u00e7\u00e3o \u00e9 L-AG4\naplicada \u2014 n\u00e3o uma otimiza\u00e7\u00e3o esquecida.** A origem (`unit_id` do path) e o\ndestino (`target_unit_id` do corpo) s\u00e3o dois alvos: reusar o escopo da origem\npara alcan\u00e7ar o destino \u00e9 escalada de escopo, e \u00e9 assim que uma c\u00f3pia vira\nexfiltra\u00e7\u00e3o para uma unidade que o ator n\u00e3o enxerga.\n\n**A orienta\u00e7\u00e3o \u00e9 fixa e \u00e9 o que CA34 trava:** `unit_id` do command \u00e9 a\n**origem** (de onde se l\u00ea) e `target_unit_id` \u00e9 o **destino** (onde a c\u00f3pia\ncai). Inverter os dois sobrevive a todo crit\u00e9rio que s\u00f3 olha status \u2014\nautorizar as duas unidades e gravar na errada continua respondendo 201.\n\n`target_unit_id` passa pelo **validador de identificador antes de qualquer\nautoriza\u00e7\u00e3o**: ele \u00e9 o segundo alvo, e vai para `units.find_by_id` **dentro\nde identity**, onde o byte NUL vira `DataError` e 500.\n\nAs tr\u00eas recusas do destino \u2014 outro tenant, inexistente, n\u00e3o vis\u00edvel \u2014\nproduzem o **mesmo** status e o **mesmo** corpo, por desenho: quem n\u00e3o\nenxerga a unidade n\u00e3o pode distinguir \"n\u00e3o existe\" de \"existe e n\u00e3o \u00e9 sua\".",
+    "operationId": "copy_employee_to_unit_api_v1_units__unit_id__employees__employee_id__copies_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "employee_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Employee Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CopyEmployeeRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmployeeResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/employees/{employee_id}/login": {
+   "post": {
+    "tags": [
+     "staff"
+    ],
+    "summary": "Create Login For Employee",
+    "description": "Cria a conta pendente em identity e a vincula ao registro \u2014 201 (R17).",
+    "operationId": "create_login_for_employee_api_v1_units__unit_id__employees__employee_id__login_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "employee_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Employee Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateLoginRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmployeeLoginResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/employees/{employee_id}/login-link": {
+   "post": {
+    "tags": [
+     "staff"
+    ],
+    "summary": "Link Existing Login",
+    "description": "Vincula ao registro sem login uma conta que j\u00e1 existe no restaurante (R18).",
+    "operationId": "link_existing_login_api_v1_units__unit_id__employees__employee_id__login_link_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "employee_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Employee Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExistingLoginRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmployeeResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "staff"
+    ],
+    "summary": "Relink Login",
+    "description": "Troca o login vinculado ao registro por outra conta existente (R19).",
+    "operationId": "relink_login_api_v1_units__unit_id__employees__employee_id__login_link_put",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "employee_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Employee Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExistingLoginRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmployeeResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "staff"
+    ],
+    "summary": "Unlink Login",
+    "description": "Desvincula o login do registro (R20).",
+    "operationId": "unlink_login_api_v1_units__unit_id__employees__employee_id__login_link_delete",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "employee_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Employee Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmployeeResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/schedules": {
+   "post": {
+    "tags": [
+     "scheduling"
+    ],
+    "summary": "Create Schedule",
+    "description": "Cria a escala vazia do per\u00edodo que come\u00e7a em `first_day` (id do servidor).",
+    "operationId": "create_schedule_api_v1_units__unit_id__schedules_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateScheduleRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ScheduleSummaryResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "scheduling"
+    ],
+    "summary": "List Past Schedules",
+    "description": "As escalas que terminam antes de `before`, da mais recente, at\u00e9 `limit` (1 a 52).",
+    "operationId": "list_past_schedules_api_v1_units__unit_id__schedules_get",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "title": "Before"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "default": 10,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ScheduleSummaryResponse"
+         },
+         "title": "Response List Past Schedules Api V1 Units  Unit Id  Schedules Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/schedules/{schedule_id}": {
+   "get": {
+    "tags": [
+     "scheduling"
+    ],
+    "summary": "Get Schedule",
+    "description": "A escala vigente, com faixas, aloca\u00e7\u00f5es de registros ativos e viola\u00e7\u00f5es atuais.",
+    "operationId": "get_schedule_api_v1_units__unit_id__schedules__schedule_id__get",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "schedule_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Schedule Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ScheduleResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/schedules/{schedule_id}/evaluations": {
+   "post": {
+    "tags": [
+     "scheduling"
+    ],
+    "summary": "Evaluate Schedule",
+    "description": "Avalia o lote sobre a vers\u00e3o vista \u2014 **200**: nada \u00e9 criado nem gravado.",
+    "operationId": "evaluate_schedule_api_v1_units__unit_id__schedules__schedule_id__evaluations_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "schedule_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Schedule Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EvaluateScheduleRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EvaluationResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/schedules/{schedule_id}/publications": {
+   "post": {
+    "tags": [
+     "scheduling"
+    ],
+    "summary": "Publish Schedule",
+    "description": "Publica o lote \u2014 **200, n\u00e3o 201**: grava uma nova vers\u00e3o da mesma escala, sem URL nova.",
+    "operationId": "publish_schedule_api_v1_units__unit_id__schedules__schedule_id__publications_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "schedule_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Schedule Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PublishScheduleRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ScheduleResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/calendar": {
+   "get": {
+    "tags": [
+     "scheduling"
+    ],
+    "summary": "Get Calendar",
+    "description": "As escalas que cruzam o recorte e as faixas cujo dia operacional cai nele.",
+    "operationId": "get_calendar_api_v1_units__unit_id__calendar_get",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "first_day",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "title": "First Day"
+      }
+     },
+     {
+      "name": "last_day",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "title": "Last Day"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CalendarResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/my-schedule": {
+   "get": {
+    "tags": [
+     "scheduling"
+    ],
+    "summary": "Get My Schedule",
+    "description": "Os turnos dos registros ativos vinculados ao login do token, na unidade (D-OWN).",
+    "operationId": "get_my_schedule_api_v1_units__unit_id__my_schedule_get",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "first_day",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "title": "First Day"
+      }
+     },
+     {
+      "name": "last_day",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "title": "Last Day"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MyScheduleResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "AcknowledgementPayload": {
+    "properties": {
+     "key": {
+      "$ref": "#/components/schemas/ViolationKeyPayload"
+     },
+     "observed": {
+      "type": "string",
+      "title": "Observed"
+     },
+     "limit": {
+      "type": "string",
+      "title": "Limit"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "key",
+     "observed",
+     "limit"
+    ],
+    "title": "AcknowledgementPayload",
+    "description": "Aceite consciente de uma viola\u00e7\u00e3o `warn`: a `key` e a medida que a gerente viu."
+   },
+   "AssignEmployeeOperation": {
+    "properties": {
+     "op": {
+      "type": "string",
+      "const": "assign_employee",
+      "title": "Op"
+     },
+     "assignment_id": {
+      "type": "string",
+      "title": "Assignment Id"
+     },
+     "demand_id": {
+      "type": "string",
+      "title": "Demand Id"
+     },
+     "employee_id": {
+      "type": "string",
+      "title": "Employee Id"
+     },
+     "counts_toward_workload": {
+      "type": "boolean",
+      "title": "Counts Toward Workload",
+      "default": true
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "op",
+     "assignment_id",
+     "demand_id",
+     "employee_id"
+    ],
+    "title": "AssignEmployeeOperation",
+    "description": "Aloca o registro \u00e0 demanda com a aloca\u00e7\u00e3o `assignment_id` (UUID criado pelo cliente)."
+   },
+   "AssignJobFunctionsRequest": {
+    "properties": {
+     "job_function_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Job Function Ids"
+     }
+    },
+    "type": "object",
+    "required": [
+     "job_function_ids"
+    ],
+    "title": "AssignJobFunctionsRequest",
+    "description": "Substitui\u00e7\u00e3o do conjunto de fun\u00e7\u00f5es do funcion\u00e1rio.\n\n\u00c9 **substitui\u00e7\u00e3o**, n\u00e3o acr\u00e9scimo \u2014 da\u00ed o `PUT` da rota correspondente."
+   },
+   "AssignmentResponse": {
+    "properties": {
+     "assignment_id": {
+      "type": "string",
+      "title": "Assignment Id"
+     },
+     "employee_id": {
+      "type": "string",
+      "title": "Employee Id"
+     },
+     "display_name": {
+      "type": "string",
+      "title": "Display Name"
+     },
+     "counts_toward_workload": {
+      "type": "boolean",
+      "title": "Counts Toward Workload"
+     },
+     "function_exception": {
+      "type": "boolean",
+      "title": "Function Exception"
+     },
+     "break_minutes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Break Minutes"
+     },
+     "worked_minutes": {
+      "type": "integer",
+      "title": "Worked Minutes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "assignment_id",
+     "employee_id",
+     "display_name",
+     "counts_toward_workload",
+     "function_exception",
+     "break_minutes",
+     "worked_minutes"
+    ],
+    "title": "AssignmentResponse",
+    "description": "Uma aloca\u00e7\u00e3o de registro ativo."
+   },
+   "BandResponse": {
+    "properties": {
+     "band_id": {
+      "type": "string",
+      "title": "Band Id"
+     },
+     "schedule_id": {
+      "type": "string",
+      "title": "Schedule Id"
+     },
+     "operational_day": {
+      "type": "string",
+      "format": "date",
+      "title": "Operational Day"
+     },
+     "start": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Start"
+     },
+     "end": {
+      "type": "string",
+      "format": "date-time",
+      "title": "End"
+     },
+     "break_minutes": {
+      "type": "integer",
+      "title": "Break Minutes"
+     },
+     "demands": {
+      "items": {
+       "$ref": "#/components/schemas/DemandResponse"
+      },
+      "type": "array",
+      "title": "Demands"
+     }
+    },
+    "type": "object",
+    "required": [
+     "band_id",
+     "schedule_id",
+     "operational_day",
+     "start",
+     "end",
+     "break_minutes",
+     "demands"
+    ],
+    "title": "BandResponse",
+    "description": "Uma faixa, em wall-clock da unidade, sem offset."
+   },
+   "CalendarResponse": {
+    "properties": {
+     "first_day": {
+      "type": "string",
+      "format": "date",
+      "title": "First Day"
+     },
+     "last_day": {
+      "type": "string",
+      "format": "date",
+      "title": "Last Day"
+     },
+     "schedules": {
+      "items": {
+       "$ref": "#/components/schemas/ScheduleSummaryResponse"
+      },
+      "type": "array",
+      "title": "Schedules"
+     },
+     "bands": {
+      "items": {
+       "$ref": "#/components/schemas/BandResponse"
+      },
+      "type": "array",
+      "title": "Bands"
+     }
+    },
+    "type": "object",
+    "required": [
+     "first_day",
+     "last_day",
+     "schedules",
+     "bands"
+    ],
+    "title": "CalendarResponse",
+    "description": "As escalas que cruzam o recorte e as faixas cujo dia operacional cai nele."
+   },
+   "ChangeDemandQuantityOperation": {
+    "properties": {
+     "op": {
+      "type": "string",
+      "const": "change_demand_quantity",
+      "title": "Op"
+     },
+     "demand_id": {
+      "type": "string",
+      "title": "Demand Id"
+     },
+     "quantity": {
+      "type": "integer",
+      "title": "Quantity"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "op",
+     "demand_id",
+     "quantity"
+    ],
+    "title": "ChangeDemandQuantityOperation",
+    "description": "Troca a quantidade-alvo da demanda."
+   },
+   "ChangeWorkloadProfileRequest": {
+    "properties": {
+     "workload_profile": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/FixedSchedulePayload"
+       },
+       {
+        "$ref": "#/components/schemas/OnDemandPayload"
+       }
+      ],
+      "title": "Workload Profile",
+      "discriminator": {
+       "propertyName": "type",
+       "mapping": {
+        "fixed": "#/components/schemas/FixedSchedulePayload",
+        "on_demand": "#/components/schemas/OnDemandPayload"
+       }
+      }
+     }
+    },
+    "type": "object",
+    "required": [
+     "workload_profile"
+    ],
+    "title": "ChangeWorkloadProfileRequest",
+    "description": "Troca do perfil de jornada."
+   },
+   "CopyEmployeeRequest": {
+    "properties": {
+     "target_unit_id": {
+      "type": "string",
+      "title": "Target Unit Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "target_unit_id"
+    ],
+    "title": "CopyEmployeeRequest",
+    "description": "C\u00f3pia do funcion\u00e1rio para outra unidade.\n\n`target_unit_id` \u00e9 o **\u00fanico** identificador de unidade que chega pelo corpo,\ne a exce\u00e7\u00e3o \u00e9 leg\u00edtima: o destino \u00e9 escolha do usu\u00e1rio, e por isso \u00e9 o\n**segundo alvo de autoriza\u00e7\u00e3o** da rota (L-AG4), n\u00e3o um par\u00e2metro de\nconveni\u00eancia."
+   },
+   "CreateEmployeeRequest": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "workload_profile": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/FixedSchedulePayload"
+       },
+       {
+        "$ref": "#/components/schemas/OnDemandPayload"
+       }
+      ],
+      "title": "Workload Profile",
+      "discriminator": {
+       "propertyName": "type",
+       "mapping": {
+        "fixed": "#/components/schemas/FixedSchedulePayload",
+        "on_demand": "#/components/schemas/OnDemandPayload"
+       }
+      }
+     },
+     "job_function_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Job Function Ids"
+     },
+     "shift_preference": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shift Preference"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "workload_profile",
+     "job_function_ids"
+    ],
+    "title": "CreateEmployeeRequest",
+    "description": "Cria\u00e7\u00e3o de funcion\u00e1rio na unidade do endere\u00e7o.\n\nSem `unit_id`: a unidade \u00e9 o recurso pai e vem do **path** (ADR 3.4.0007)."
+   },
+   "CreateJobFunctionRequest": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "unit_ids": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit Ids"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "title": "CreateJobFunctionRequest",
+    "description": "Cria\u00e7\u00e3o de fun\u00e7\u00e3o de trabalho no cat\u00e1logo do tenant.\n\n`unit_ids` ausente ou `null` = **todas** as unidades, que exige alcance sobre o\nrestaurante (`manage_tenant`); uma lista nomeia as unidades (Stage 3.11, ADR\n3.11.0001). Cada id \u00e9 validado na borda antes de alcan\u00e7ar o guard.\n\n`extra=\"forbid\"` porque aqui a **aus\u00eancia** de `unit_ids` \u00e9 o pedido mais largo:\num `unit_id` digitado no singular seria ignorado em sil\u00eancio e o dono criaria,\nsem saber, uma fun\u00e7\u00e3o v\u00e1lida em todas as unidades (Checkpoint C). Campo\ndesconhecido \u00e9 422 do framework."
+   },
+   "CreateLoginRequest": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "delivery": {
+      "type": "string",
+      "enum": [
+       "email",
+       "link"
+      ],
+      "title": "Delivery"
+     }
+    },
+    "type": "object",
+    "required": [
+     "email",
+     "delivery"
+    ],
+    "title": "CreateLoginRequest",
+    "description": "Cria\u00e7\u00e3o do login de um funcion\u00e1rio (R17, Stage 3.5).\n\nDois campos, os dois sem default. `email` viaja como **texto**: n\u00e3o \u00e9\nidentificador de staff (n\u00e3o passa por `validate_identifier`) e n\u00e3o vira VO\naqui \u2014 e-mail \u00e9 vocabul\u00e1rio de identity, que o valida atr\u00e1s do gateway\n(concept 3.5 \u00a75.7). `delivery` \u00e9 o canal do link de defini\u00e7\u00e3o de senha:\n`\"email\"` (identity envia) ou `\"link\"` (volta na resposta, para entrega em\nm\u00e3os). Sem default porque o canal decide o **prazo** do link e a **exposi\u00e7\u00e3o**\ndo segredo \u2014 \u00e9 o gestor que decide, explicitamente."
+   },
+   "CreateScheduleRequest": {
+    "properties": {
+     "first_day": {
+      "type": "string",
+      "format": "date",
+      "title": "First Day"
+     }
+    },
+    "type": "object",
+    "required": [
+     "first_day"
+    ],
+    "title": "CreateScheduleRequest",
+    "description": "S1 \u2014 cria\u00e7\u00e3o da escala do per\u00edodo que come\u00e7a em `first_day` (id do servidor)."
+   },
+   "CreateUnitRequest": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "timezone": {
+      "type": "string",
+      "title": "Timezone",
+      "description": "Chave IANA do fuso da unidade (ex.: America/Manaus).",
+      "default": "America/Sao_Paulo",
+      "examples": [
+       "America/Sao_Paulo"
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "title": "CreateUnitRequest",
+    "description": "Cria\u00e7\u00e3o de unidade sob um restaurante.\n\nSem `restaurant_id`: o restaurante \u00e9 o recurso pai, e vem do path.\n\n`timezone` \u00e9 opcional (issue #198, ADR 4.1.0005): omitido, a unidade nasce\nno fuso default. Chave fora da base IANA \u00e9 recusada pelo dom\u00ednio\n(`InvalidTimezoneError`, 422), n\u00e3o aqui: uma regra, um lugar."
+   },
+   "CreateUserRequest": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "password": {
+      "type": "string",
+      "format": "password",
+      "title": "Password",
+      "writeOnly": true
+     },
+     "role": {
+      "type": "string",
+      "title": "Role"
+     },
+     "unit_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Unit Ids"
+     }
+    },
+    "type": "object",
+    "required": [
+     "email",
+     "password",
+     "role"
+    ],
+    "title": "CreateUserRequest",
+    "description": "Cria\u00e7\u00e3o de usu\u00e1rio dentro do tenant do ator.\n\nSem `tenant_id` \u2014 ver a nota 3 do m\u00f3dulo."
+   },
+   "DeclareAllocationBreakOperation": {
+    "properties": {
+     "op": {
+      "type": "string",
+      "const": "declare_allocation_break",
+      "title": "Op"
+     },
+     "assignment_id": {
+      "type": "string",
+      "title": "Assignment Id"
+     },
+     "break_minutes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Break Minutes"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "op",
+     "assignment_id",
+     "break_minutes"
+    ],
+    "title": "DeclareAllocationBreakOperation",
+    "description": "Declara o intervalo pr\u00f3prio da aloca\u00e7\u00e3o; `null` volta a herdar o da faixa."
+   },
+   "DeclareDemandOperation": {
+    "properties": {
+     "op": {
+      "type": "string",
+      "const": "declare_demand",
+      "title": "Op"
+     },
+     "demand_id": {
+      "type": "string",
+      "title": "Demand Id"
+     },
+     "band_id": {
+      "type": "string",
+      "title": "Band Id"
+     },
+     "job_function_id": {
+      "type": "string",
+      "title": "Job Function Id"
+     },
+     "quantity": {
+      "type": "integer",
+      "title": "Quantity"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "op",
+     "demand_id",
+     "band_id",
+     "job_function_id",
+     "quantity"
+    ],
+    "title": "DeclareDemandOperation",
+    "description": "Declara a demanda `demand_id` (UUID criado pelo cliente) de uma fun\u00e7\u00e3o na faixa."
+   },
+   "DeclareShiftPreferenceRequest": {
+    "properties": {
+     "shift_preference": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shift Preference"
+     }
+    },
+    "type": "object",
+    "required": [
+     "shift_preference"
+    ],
+    "title": "DeclareShiftPreferenceRequest",
+    "description": "Declara\u00e7\u00e3o (ou limpeza) da prefer\u00eancia de turno.\n\n**`shift_preference` n\u00e3o tem default**, espelhando o command: ali `None`\nsignifica \"**limpe** a prefer\u00eancia\", n\u00e3o \"n\u00e3o mexa\". Com default, um corpo\n`{}` limparia a prefer\u00eancia em sil\u00eancio \u2014 e o cliente que esqueceu o campo\napagaria um dado sem pedir."
+   },
+   "DeclareWorkloadCountingOperation": {
+    "properties": {
+     "op": {
+      "type": "string",
+      "const": "declare_workload_counting",
+      "title": "Op"
+     },
+     "assignment_id": {
+      "type": "string",
+      "title": "Assignment Id"
+     },
+     "counts": {
+      "type": "boolean",
+      "title": "Counts"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "op",
+     "assignment_id",
+     "counts"
+    ],
+    "title": "DeclareWorkloadCountingOperation",
+    "description": "Re-declara se as horas da aloca\u00e7\u00e3o contam para a carga."
+   },
+   "DemandResponse": {
+    "properties": {
+     "demand_id": {
+      "type": "string",
+      "title": "Demand Id"
+     },
+     "job_function_id": {
+      "type": "string",
+      "title": "Job Function Id"
+     },
+     "job_function_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Job Function Name"
+     },
+     "function_enabled_in_unit": {
+      "type": "boolean",
+      "title": "Function Enabled In Unit"
+     },
+     "quantity": {
+      "type": "integer",
+      "title": "Quantity"
+     },
+     "assignments": {
+      "items": {
+       "$ref": "#/components/schemas/AssignmentResponse"
+      },
+      "type": "array",
+      "title": "Assignments"
+     }
+    },
+    "type": "object",
+    "required": [
+     "demand_id",
+     "job_function_id",
+     "job_function_name",
+     "function_enabled_in_unit",
+     "quantity",
+     "assignments"
+    ],
+    "title": "DemandResponse",
+    "description": "Uma demanda; `function_enabled_in_unit` falso \u00e9 a demanda \u00f3rf\u00e3 (ADR 4.3.0005)."
+   },
+   "DisableBandOperation": {
+    "properties": {
+     "op": {
+      "type": "string",
+      "const": "disable_band",
+      "title": "Op"
+     },
+     "band_id": {
+      "type": "string",
+      "title": "Band Id"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "op",
+     "band_id"
+    ],
+    "title": "DisableBandOperation",
+    "description": "Desabilita a faixa."
+   },
+   "EmployeeLoginResponse": {
+    "properties": {
+     "employee": {
+      "$ref": "#/components/schemas/EmployeeResponse"
+     },
+     "setup_link": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Setup Link",
+      "x-credential": true
+     }
+    },
+    "type": "object",
+    "required": [
+     "employee",
+     "setup_link"
+    ],
+    "title": "EmployeeLoginResponse",
+    "description": "A resposta de R17: o registro vinculado e, s\u00f3 no canal `link`, o segredo.\n\n`setup_link` \u00e9 `null` no canal `email` \u2014 o link foi por e-mail e a API n\u00e3o o\nrepete. No canal `link` \u00e9 o \u00fanico ponto em que o valor de um token de\ndefini\u00e7\u00e3o de senha sai por API (carve-out do ADR 3.5.0002), para quem acabou\nde provar `manage_staff` **e** `manage_users` sobre a unidade. \u00c9 `SetupLink`, e\na marca dele mant\u00e9m a resposta fora de cache (decis\u00e3o 6 do m\u00f3dulo)."
+   },
+   "EmployeeResponse": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "tenant_id": {
+      "type": "string",
+      "title": "Tenant Id"
+     },
+     "unit_id": {
+      "type": "string",
+      "title": "Unit Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "workload_profile": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/FixedSchedulePayload"
+       },
+       {
+        "$ref": "#/components/schemas/OnDemandPayload"
+       }
+      ],
+      "title": "Workload Profile",
+      "discriminator": {
+       "propertyName": "type",
+       "mapping": {
+        "fixed": "#/components/schemas/FixedSchedulePayload",
+        "on_demand": "#/components/schemas/OnDemandPayload"
+       }
+      }
+     },
+     "shift_preference": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shift Preference"
+     },
+     "job_function_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Job Function Ids"
+     },
+     "unavailabilities": {
+      "items": {
+       "$ref": "#/components/schemas/UnavailabilityPayload"
+      },
+      "type": "array",
+      "title": "Unavailabilities"
+     },
+     "active": {
+      "type": "boolean",
+      "title": "Active"
+     },
+     "user_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "User Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "tenant_id",
+     "unit_id",
+     "name",
+     "workload_profile",
+     "shift_preference",
+     "job_function_ids",
+     "unavailabilities",
+     "active",
+     "user_id"
+    ],
+    "title": "EmployeeResponse",
+    "description": "Funcion\u00e1rio no fio \u2014 a resposta de **toda** escrita sobre o registro."
+   },
+   "EnableBandOperation": {
+    "properties": {
+     "op": {
+      "type": "string",
+      "const": "enable_band",
+      "title": "Op"
+     },
+     "band_id": {
+      "type": "string",
+      "title": "Band Id"
+     },
+     "start": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Start"
+     },
+     "end": {
+      "type": "string",
+      "format": "date-time",
+      "title": "End"
+     },
+     "break_minutes": {
+      "type": "integer",
+      "title": "Break Minutes",
+      "default": 0
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "op",
+     "band_id",
+     "start",
+     "end"
+    ],
+    "title": "EnableBandOperation",
+    "description": "Habilita a faixa `band_id` (UUID criado pelo cliente)."
+   },
+   "EvaluateScheduleRequest": {
+    "properties": {
+     "expected_version": {
+      "type": "integer",
+      "title": "Expected Version"
+     },
+     "operations": {
+      "items": {
+       "oneOf": [
+        {
+         "$ref": "#/components/schemas/EnableBandOperation"
+        },
+        {
+         "$ref": "#/components/schemas/RescheduleBandOperation"
+        },
+        {
+         "$ref": "#/components/schemas/RedeclareBandBreakOperation"
+        },
+        {
+         "$ref": "#/components/schemas/DisableBandOperation"
+        },
+        {
+         "$ref": "#/components/schemas/DeclareDemandOperation"
+        },
+        {
+         "$ref": "#/components/schemas/ChangeDemandQuantityOperation"
+        },
+        {
+         "$ref": "#/components/schemas/WithdrawDemandOperation"
+        },
+        {
+         "$ref": "#/components/schemas/AssignEmployeeOperation"
+        },
+        {
+         "$ref": "#/components/schemas/UnassignEmployeeOperation"
+        },
+        {
+         "$ref": "#/components/schemas/DeclareWorkloadCountingOperation"
+        },
+        {
+         "$ref": "#/components/schemas/DeclareAllocationBreakOperation"
+        }
+       ],
+       "discriminator": {
+        "propertyName": "op",
+        "mapping": {
+         "assign_employee": "#/components/schemas/AssignEmployeeOperation",
+         "change_demand_quantity": "#/components/schemas/ChangeDemandQuantityOperation",
+         "declare_allocation_break": "#/components/schemas/DeclareAllocationBreakOperation",
+         "declare_demand": "#/components/schemas/DeclareDemandOperation",
+         "declare_workload_counting": "#/components/schemas/DeclareWorkloadCountingOperation",
+         "disable_band": "#/components/schemas/DisableBandOperation",
+         "enable_band": "#/components/schemas/EnableBandOperation",
+         "redeclare_band_break": "#/components/schemas/RedeclareBandBreakOperation",
+         "reschedule_band": "#/components/schemas/RescheduleBandOperation",
+         "unassign_employee": "#/components/schemas/UnassignEmployeeOperation",
+         "withdraw_demand": "#/components/schemas/WithdrawDemandOperation"
+        }
+       }
+      },
+      "type": "array",
+      "maxItems": 500,
+      "title": "Operations"
+     }
+    },
+    "type": "object",
+    "required": [
+     "expected_version",
+     "operations"
+    ],
+    "title": "EvaluateScheduleRequest",
+    "description": "S3 \u2014 o lote a avaliar sobre a vers\u00e3o que o editor viu."
+   },
+   "EvaluationResponse": {
+    "properties": {
+     "schedule": {
+      "$ref": "#/components/schemas/ScheduleResponse"
+     },
+     "blocking": {
+      "items": {
+       "$ref": "#/components/schemas/ViolationResponse"
+      },
+      "type": "array",
+      "title": "Blocking"
+     },
+     "warnings": {
+      "items": {
+       "$ref": "#/components/schemas/ViolationResponse"
+      },
+      "type": "array",
+      "title": "Warnings"
+     }
+    },
+    "type": "object",
+    "required": [
+     "schedule",
+     "blocking",
+     "warnings"
+    ],
+    "title": "EvaluationResponse",
+    "description": "A escala resultante do lote e as viola\u00e7\u00f5es que ele **introduz**, por modo."
+   },
+   "ExistingLoginRequest": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "title": "Email"
+     }
+    },
+    "type": "object",
+    "required": [
+     "email"
+    ],
+    "title": "ExistingLoginRequest",
+    "description": "A conta que j\u00e1 existe, nomeada pelo e-mail (R18 e R19, Stage 3.10).\n\nUm campo, sem default. `email` viaja como **texto**, como em R17: n\u00e3o \u00e9\nidentificador de staff e n\u00e3o vira VO aqui \u2014 identity o valida e o normaliza\natr\u00e1s do gateway (L-IG6). O `user_id` da conta n\u00e3o vem do cliente: o request\nde staff continua sem ele (decis\u00e3o 1 deste m\u00f3dulo; ADR 3.10.0002 \u00a71)."
+   },
+   "FixedSchedulePayload": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "fixed",
+      "title": "Type"
+     },
+     "weekly_hours": {
+      "type": "string",
+      "title": "Weekly Hours"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "type",
+     "weekly_hours"
+    ],
+    "title": "FixedSchedulePayload",
+    "description": "Jornada fixa no fio \u2014 `{\"type\": \"fixed\", \"weekly_hours\": \"40.0\"}`.\n\n`extra=\"forbid\"` porque a variante **\u00e9** o contrato: um campo a mais aqui \u00e9 o\nestado inv\u00e1lido que a uni\u00e3o existe para recusar, n\u00e3o ru\u00eddo a ignorar."
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "type": "array",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "title": "HTTPValidationError"
+   },
+   "InviteOwnerRequest": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "title": "Email"
+     }
+    },
+    "type": "object",
+    "required": [
+     "email"
+    ],
+    "title": "InviteOwnerRequest",
+    "description": "O `owner` convidado de um restaurante (a\u00e7\u00e3o de plataforma).\n\nCorpo de `POST /restaurants/{id}/owners` e campo `owner` de\n`ProvisionRestaurantRequest` \u2014 as duas rotas que emitem `owner` (ADR\n0.0.0014). **Sem campo de senha** (ADR 0.0.0018): o dono nasce como conta\npendente e define a pr\u00f3pria senha pelo link do convite \u2014 a plataforma n\u00e3o\nescolhe, n\u00e3o conhece e n\u00e3o transporta a credencial dele. Uma `password`\nenviada por cliente antigo \u00e9 ignorada, como todo campo extra (nota 3 do\nm\u00f3dulo).\n\nSem campo `role`: o papel \u00e9 fixado em `Role.OWNER` no c\u00f3digo (nos use cases\nde convite de dono e de provisionamento). \u00c9 o que garante que **nenhuma rota emite\n`platform_admin`** \u2014 se o papel viesse do request, estas seriam as rotas por\nonde ele entraria (ADR 2.4.0003 \u00a72b)."
+   },
+   "InviteUserRequest": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "role": {
+      "type": "string",
+      "title": "Role"
+     },
+     "unit_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Unit Ids"
+     }
+    },
+    "type": "object",
+    "required": [
+     "email",
+     "role"
+    ],
+    "title": "InviteUserRequest",
+    "description": "Convite de uma pessoa que ainda n\u00e3o tem conta.\n\n**Sem campo de senha, e a aus\u00eancia \u00e9 o ponto da Stage inteira**: quem convida\nn\u00e3o escolhe, n\u00e3o conhece e n\u00e3o transporta a credencial de quem \u00e9 convidado.\n\nSem `tenant_id` pela mesma raz\u00e3o de `CreateUserRequest` (nota 3 do m\u00f3dulo): o\ntenant vem do ator."
+   },
+   "JobFunctionResponse": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "tenant_id": {
+      "type": "string",
+      "title": "Tenant Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "all_units": {
+      "type": "boolean",
+      "title": "All Units"
+     },
+     "unit_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Unit Ids"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "tenant_id",
+     "name",
+     "all_units",
+     "unit_ids"
+    ],
+    "title": "JobFunctionResponse",
+    "description": "Fun\u00e7\u00e3o de trabalho no fio. Sem campo de estado \u2014 ela n\u00e3o tem ciclo de vida."
+   },
+   "LoginRequest": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "password": {
+      "type": "string",
+      "format": "password",
+      "title": "Password",
+      "writeOnly": true
+     }
+    },
+    "type": "object",
+    "required": [
+     "email",
+     "password"
+    ],
+    "title": "LoginRequest",
+    "description": "Credenciais de login."
+   },
+   "LogoutRequest": {
+    "properties": {
+     "refresh_token": {
+      "type": "string",
+      "format": "password",
+      "title": "Refresh Token",
+      "writeOnly": true
+     }
+    },
+    "type": "object",
+    "required": [
+     "refresh_token"
+    ],
+    "title": "LogoutRequest",
+    "description": "Pedido de encerramento da sess\u00e3o do refresh token apresentado."
+   },
+   "MeResponse": {
+    "properties": {
+     "user_id": {
+      "type": "string",
+      "title": "User Id"
+     },
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "role": {
+      "type": "string",
+      "title": "Role"
+     },
+     "restaurant": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MyRestaurantResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "units": {
+      "items": {
+       "$ref": "#/components/schemas/MyUnitResponse"
+      },
+      "type": "array",
+      "title": "Units"
+     }
+    },
+    "type": "object",
+    "required": [
+     "user_id",
+     "email",
+     "role",
+     "restaurant",
+     "units"
+    ],
+    "title": "MeResponse",
+    "description": "A conta autenticada, o restaurante e as unidades que ela enxerga (ADR 0.0.0026).\n\n`restaurant` \u00e9 `null` para `platform_admin`, que n\u00e3o tem tenant; `units` vem em\nordem de nome e id. Enxergar a unidade n\u00e3o \u00e9 ter registro de funcion\u00e1rio nela."
+   },
+   "MyRestaurantResponse": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name"
+    ],
+    "title": "MyRestaurantResponse",
+    "description": "O restaurante da conta autenticada (issue #258)."
+   },
+   "MyScheduleResponse": {
+    "properties": {
+     "first_day": {
+      "type": "string",
+      "format": "date",
+      "title": "First Day"
+     },
+     "last_day": {
+      "type": "string",
+      "format": "date",
+      "title": "Last Day"
+     },
+     "shifts": {
+      "items": {
+       "$ref": "#/components/schemas/MyShiftResponse"
+      },
+      "type": "array",
+      "title": "Shifts"
+     }
+    },
+    "type": "object",
+    "required": [
+     "first_day",
+     "last_day",
+     "shifts"
+    ],
+    "title": "MyScheduleResponse",
+    "description": "Os turnos do pr\u00f3prio ator no recorte."
+   },
+   "MyShiftResponse": {
+    "properties": {
+     "schedule_id": {
+      "type": "string",
+      "title": "Schedule Id"
+     },
+     "band_id": {
+      "type": "string",
+      "title": "Band Id"
+     },
+     "assignment_id": {
+      "type": "string",
+      "title": "Assignment Id"
+     },
+     "employee_id": {
+      "type": "string",
+      "title": "Employee Id"
+     },
+     "operational_day": {
+      "type": "string",
+      "format": "date",
+      "title": "Operational Day"
+     },
+     "start": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Start"
+     },
+     "end": {
+      "type": "string",
+      "format": "date-time",
+      "title": "End"
+     },
+     "job_function_id": {
+      "type": "string",
+      "title": "Job Function Id"
+     },
+     "job_function_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Job Function Name"
+     },
+     "worked_minutes": {
+      "type": "integer",
+      "title": "Worked Minutes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "schedule_id",
+     "band_id",
+     "assignment_id",
+     "employee_id",
+     "operational_day",
+     "start",
+     "end",
+     "job_function_id",
+     "job_function_name",
+     "worked_minutes"
+    ],
+    "title": "MyShiftResponse",
+    "description": "Um turno do pr\u00f3prio ator."
+   },
+   "MyUnitResponse": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "timezone": {
+      "type": "string",
+      "title": "Timezone"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "timezone"
+    ],
+    "title": "MyUnitResponse",
+    "description": "Uma unidade que a conta autenticada enxerga (issue #258).\n\nSem `restaurant_id`: \u00e9 sempre o de `restaurant`, na mesma resposta."
+   },
+   "OnDemandPayload": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "on_demand",
+      "title": "Type"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "type"
+    ],
+    "title": "OnDemandPayload",
+    "description": "Jornada sob demanda no fio \u2014 `{\"type\": \"on_demand\"}`, e nada mais.\n\n\u00c9 esta variante que faz `{\"type\": \"on_demand\", \"weekly_hours\": \"40\"}` receber\n422 (CA06): sem `extra=\"forbid\"`, o campo seria ignorado em sil\u00eancio e o\ncliente ficaria com uma jornada diferente da que pediu."
+   },
+   "ProvisionRestaurantRequest": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "owner": {
+      "$ref": "#/components/schemas/InviteOwnerRequest"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "owner"
+    ],
+    "title": "ProvisionRestaurantRequest",
+    "description": "Provisionamento de um tenant: o restaurante e o seu primeiro `owner`.\n\nS\u00f3 `platform_admin` alcan\u00e7a. O dono tem a forma de `InviteOwnerRequest` \u2014\ns\u00f3 o e-mail, sem `role`, sem tenant e sem senha: o papel \u00e9 `owner`, fixado no\nuse case, o tenant \u00e9 o restaurante que nasce junto (ADR 0.0.0014), e a senha\no dono define pelo convite (ADR 0.0.0018)."
+   },
+   "ProvisionedRestaurantResponse": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "owner": {
+      "$ref": "#/components/schemas/UserResponse"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "owner"
+    ],
+    "title": "ProvisionedRestaurantResponse",
+    "description": "Restaurante provisionado, com o dono criado na mesma unidade de trabalho."
+   },
+   "PublishScheduleRequest": {
+    "properties": {
+     "expected_version": {
+      "type": "integer",
+      "title": "Expected Version"
+     },
+     "operations": {
+      "items": {
+       "oneOf": [
+        {
+         "$ref": "#/components/schemas/EnableBandOperation"
+        },
+        {
+         "$ref": "#/components/schemas/RescheduleBandOperation"
+        },
+        {
+         "$ref": "#/components/schemas/RedeclareBandBreakOperation"
+        },
+        {
+         "$ref": "#/components/schemas/DisableBandOperation"
+        },
+        {
+         "$ref": "#/components/schemas/DeclareDemandOperation"
+        },
+        {
+         "$ref": "#/components/schemas/ChangeDemandQuantityOperation"
+        },
+        {
+         "$ref": "#/components/schemas/WithdrawDemandOperation"
+        },
+        {
+         "$ref": "#/components/schemas/AssignEmployeeOperation"
+        },
+        {
+         "$ref": "#/components/schemas/UnassignEmployeeOperation"
+        },
+        {
+         "$ref": "#/components/schemas/DeclareWorkloadCountingOperation"
+        },
+        {
+         "$ref": "#/components/schemas/DeclareAllocationBreakOperation"
+        }
+       ],
+       "discriminator": {
+        "propertyName": "op",
+        "mapping": {
+         "assign_employee": "#/components/schemas/AssignEmployeeOperation",
+         "change_demand_quantity": "#/components/schemas/ChangeDemandQuantityOperation",
+         "declare_allocation_break": "#/components/schemas/DeclareAllocationBreakOperation",
+         "declare_demand": "#/components/schemas/DeclareDemandOperation",
+         "declare_workload_counting": "#/components/schemas/DeclareWorkloadCountingOperation",
+         "disable_band": "#/components/schemas/DisableBandOperation",
+         "enable_band": "#/components/schemas/EnableBandOperation",
+         "redeclare_band_break": "#/components/schemas/RedeclareBandBreakOperation",
+         "reschedule_band": "#/components/schemas/RescheduleBandOperation",
+         "unassign_employee": "#/components/schemas/UnassignEmployeeOperation",
+         "withdraw_demand": "#/components/schemas/WithdrawDemandOperation"
+        }
+       }
+      },
+      "type": "array",
+      "maxItems": 500,
+      "title": "Operations"
+     },
+     "acknowledgements": {
+      "items": {
+       "$ref": "#/components/schemas/AcknowledgementPayload"
+      },
+      "type": "array",
+      "maxItems": 500,
+      "title": "Acknowledgements"
+     }
+    },
+    "type": "object",
+    "required": [
+     "expected_version",
+     "operations"
+    ],
+    "title": "PublishScheduleRequest",
+    "description": "S4 \u2014 o lote a publicar, com os aceites dos avisos que ele introduz."
+   },
+   "RedeclareBandBreakOperation": {
+    "properties": {
+     "op": {
+      "type": "string",
+      "const": "redeclare_band_break",
+      "title": "Op"
+     },
+     "band_id": {
+      "type": "string",
+      "title": "Band Id"
+     },
+     "break_minutes": {
+      "type": "integer",
+      "title": "Break Minutes"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "op",
+     "band_id",
+     "break_minutes"
+    ],
+    "title": "RedeclareBandBreakOperation",
+    "description": "Redeclara o intervalo da faixa."
+   },
+   "RefreshRequest": {
+    "properties": {
+     "refresh_token": {
+      "type": "string",
+      "format": "password",
+      "title": "Refresh Token",
+      "writeOnly": true
+     }
+    },
+    "type": "object",
+    "required": [
+     "refresh_token"
+    ],
+    "title": "RefreshRequest",
+    "description": "Pedido de rota\u00e7\u00e3o do par de tokens."
+   },
+   "RegisterUnavailabilityRequest": {
+    "properties": {
+     "start": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Start"
+     },
+     "end": {
+      "type": "string",
+      "format": "date-time",
+      "title": "End"
+     }
+    },
+    "type": "object",
+    "required": [
+     "start",
+     "end"
+    ],
+    "title": "RegisterUnavailabilityRequest",
+    "description": "Acr\u00e9scimo de um per\u00edodo de indisponibilidade."
+   },
+   "RenameEmployeeRequest": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "title": "RenameEmployeeRequest",
+    "description": "Renomea\u00e7\u00e3o de funcion\u00e1rio."
+   },
+   "RenameJobFunctionRequest": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "title": "RenameJobFunctionRequest",
+    "description": "Renomea\u00e7\u00e3o de fun\u00e7\u00e3o de trabalho."
+   },
+   "RequestPasswordResetRequest": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "title": "Email"
+     }
+    },
+    "type": "object",
+    "required": [
+     "email"
+    ],
+    "title": "RequestPasswordResetRequest",
+    "description": "Pedido p\u00fablico de redefini\u00e7\u00e3o de senha.\n\nS\u00f3 o e-mail. A resposta \u00e9 a mesma para endere\u00e7o cadastrado e n\u00e3o cadastrado \u2014\nn\u00e3o h\u00e1 campo, status ou corpo que os distinga (concept \u00a75 regra 7)."
+   },
+   "RescheduleBandOperation": {
+    "properties": {
+     "op": {
+      "type": "string",
+      "const": "reschedule_band",
+      "title": "Op"
+     },
+     "band_id": {
+      "type": "string",
+      "title": "Band Id"
+     },
+     "start": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Start"
+     },
+     "end": {
+      "type": "string",
+      "format": "date-time",
+      "title": "End"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "op",
+     "band_id",
+     "start",
+     "end"
+    ],
+    "title": "RescheduleBandOperation",
+    "description": "Move os limites da faixa."
+   },
+   "ScheduleResponse": {
+    "properties": {
+     "summary": {
+      "$ref": "#/components/schemas/ScheduleSummaryResponse"
+     },
+     "bands": {
+      "items": {
+       "$ref": "#/components/schemas/BandResponse"
+      },
+      "type": "array",
+      "title": "Bands"
+     },
+     "violations": {
+      "items": {
+       "$ref": "#/components/schemas/ViolationResponse"
+      },
+      "type": "array",
+      "title": "Violations"
+     }
+    },
+    "type": "object",
+    "required": [
+     "summary",
+     "bands",
+     "violations"
+    ],
+    "title": "ScheduleResponse",
+    "description": "A escala com faixas e as viola\u00e7\u00f5es atuais."
+   },
+   "ScheduleSummaryResponse": {
+    "properties": {
+     "schedule_id": {
+      "type": "string",
+      "title": "Schedule Id"
+     },
+     "unit_id": {
+      "type": "string",
+      "title": "Unit Id"
+     },
+     "first_day": {
+      "type": "string",
+      "format": "date",
+      "title": "First Day"
+     },
+     "last_day": {
+      "type": "string",
+      "format": "date",
+      "title": "Last Day"
+     },
+     "version": {
+      "type": "integer",
+      "title": "Version"
+     }
+    },
+    "type": "object",
+    "required": [
+     "schedule_id",
+     "unit_id",
+     "first_day",
+     "last_day",
+     "version"
+    ],
+    "title": "ScheduleSummaryResponse",
+    "description": "Resumo de uma escala."
+   },
+   "SetJobFunctionUnitsRequest": {
+    "properties": {
+     "unit_ids": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit Ids"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "unit_ids"
+    ],
+    "title": "SetJobFunctionUnitsRequest",
+    "description": "Substitui\u00e7\u00e3o das unidades em que uma fun\u00e7\u00e3o vale (Stage 3.11, ADR 3.11.0001 \u00a75).\n\n`unit_ids` \u00e9 **obrigat\u00f3rio e anul\u00e1vel**: `null` = todas as unidades, uma lista\nnomeia as unidades \u2014 e n\u00e3o h\u00e1 default. Com default, o corpo `{}` alargaria uma\nfun\u00e7\u00e3o restrita para o restaurante inteiro sem que o cliente o tivesse dito; \u00e9 a\nmesma raz\u00e3o de `DeclareShiftPreferenceRequest`. `extra=\"forbid\"` pela mesma\nraz\u00e3o da cria\u00e7\u00e3o: campo desconhecido \u00e9 erro, n\u00e3o ru\u00eddo."
+   },
+   "SetPasswordRequest": {
+    "properties": {
+     "token": {
+      "type": "string",
+      "format": "password",
+      "title": "Token",
+      "writeOnly": true
+     },
+     "password": {
+      "type": "string",
+      "format": "password",
+      "title": "Password",
+      "writeOnly": true
+     }
+    },
+    "type": "object",
+    "required": [
+     "token",
+     "password"
+    ],
+    "title": "SetPasswordRequest",
+    "description": "Reden\u00e7\u00e3o do token: define a senha da conta.\n\n**Sem campo de usu\u00e1rio, e a aus\u00eancia \u00e9 a defesa.** O usu\u00e1rio alvo sai do\nregistro que o servidor gravou ao emitir o token. Se houvesse um `user_id`\naqui, quem pedisse uma redefini\u00e7\u00e3o para a pr\u00f3pria conta definiria a senha de\nqualquer outra.\n\nOs dois campos s\u00e3o `SecretStr`: um \u00e9 credencial bearer viva, o outro \u00e9 senha\nem claro. Nenhum dos dois pode aparecer num traceback com `--showlocals`."
+   },
+   "TokenResponse": {
+    "properties": {
+     "access_token": {
+      "type": "string",
+      "title": "Access Token",
+      "x-credential": true
+     },
+     "refresh_token": {
+      "type": "string",
+      "title": "Refresh Token",
+      "x-credential": true
+     },
+     "token_type": {
+      "type": "string",
+      "title": "Token Type",
+      "default": "bearer"
+     },
+     "access_token_expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Access Token Expires At"
+     },
+     "refresh_token_expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Refresh Token Expires At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "access_token",
+     "refresh_token",
+     "access_token_expires_at",
+     "refresh_token_expires_at"
+    ],
+    "title": "TokenResponse",
+    "description": "Par de tokens emitido por login ou rota\u00e7\u00e3o.\n\n`refresh_token` \u00e9 `str`, e n\u00e3o `SecretStr`, por necessidade: ele **\u00e9** a\nresposta ao cliente, e um `SecretStr` serializaria como `**********`. A\nprote\u00e7\u00e3o do valor, no caminho de volta, \u00e9 o `SecretStr` do request. No\ncaminho de ida, \u00e9 a marca `Credential` dos dois tokens que impede a resposta\nde ficar em cache (nota 4 do m\u00f3dulo)."
+   },
+   "UnassignEmployeeOperation": {
+    "properties": {
+     "op": {
+      "type": "string",
+      "const": "unassign_employee",
+      "title": "Op"
+     },
+     "assignment_id": {
+      "type": "string",
+      "title": "Assignment Id"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "op",
+     "assignment_id"
+    ],
+    "title": "UnassignEmployeeOperation",
+    "description": "Desaloca."
+   },
+   "UnavailabilityPayload": {
+    "properties": {
+     "start": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Start"
+     },
+     "end": {
+      "type": "string",
+      "format": "date-time",
+      "title": "End"
+     }
+    },
+    "type": "object",
+    "required": [
+     "start",
+     "end"
+    ],
+    "title": "UnavailabilityPayload",
+    "description": "Um per\u00edodo de indisponibilidade no fio.\n\n`start` e `end` viajam **ing\u00eanuos** (ADR 3.6.0003 \u00a7Decision 3): s\u00e3o\nwall-clock do fuso da unidade, e um offset aqui deslocaria o que o gerente\ndeclarou. Um valor de entrada com `Z` \u00e9 parsado como tz-aware e recusado por\n`UnavailabilityPeriod` (422) \u2014 **n\u00e3o** convertido em sil\u00eancio."
+   },
+   "UnitResponse": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "restaurant_id": {
+      "type": "string",
+      "title": "Restaurant Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "timezone": {
+      "type": "string",
+      "title": "Timezone"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "restaurant_id",
+     "name",
+     "timezone"
+    ],
+    "title": "UnitResponse",
+    "description": "Unidade criada."
+   },
+   "UserResponse": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "role": {
+      "type": "string",
+      "title": "Role"
+     },
+     "tenant_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tenant Id"
+     },
+     "unit_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Unit Ids"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "email",
+     "role",
+     "tenant_id",
+     "unit_ids"
+    ],
+    "title": "UserResponse",
+    "description": "Usu\u00e1rio criado.\n\nCarrega `tenant_id` porque o cliente precisa saber em que tenant a conta\nnasceu \u2014 mas o valor \u00e9 o que o servidor **decidiu**, n\u00e3o o que o request\npediu."
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Location"
+     },
+     "msg": {
+      "type": "string",
+      "title": "Message"
+     },
+     "type": {
+      "type": "string",
+      "title": "Error Type"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "ctx": {
+      "type": "object",
+      "title": "Context"
+     }
+    },
+    "type": "object",
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError"
+   },
+   "ViolationKeyPayload": {
+    "properties": {
+     "policy": {
+      "type": "string",
+      "title": "Policy"
+     },
+     "employee_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Employee Id"
+     },
+     "demand_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Demand Id"
+     },
+     "operational_days": {
+      "items": {
+       "type": "string",
+       "format": "date"
+      },
+      "type": "array",
+      "title": "Operational Days"
+     },
+     "assignment_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Assignment Ids"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "policy",
+     "employee_id",
+     "demand_id",
+     "operational_days",
+     "assignment_ids"
+    ],
+    "title": "ViolationKeyPayload",
+    "description": "A identidade de aceite de uma viola\u00e7\u00e3o, ecoada como a resposta a trouxe."
+   },
+   "ViolationKeyResponse": {
+    "properties": {
+     "policy": {
+      "type": "string",
+      "title": "Policy"
+     },
+     "employee_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Employee Id"
+     },
+     "demand_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Demand Id"
+     },
+     "operational_days": {
+      "items": {
+       "type": "string",
+       "format": "date"
+      },
+      "type": "array",
+      "title": "Operational Days"
+     },
+     "assignment_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Assignment Ids"
+     }
+    },
+    "type": "object",
+    "required": [
+     "policy",
+     "employee_id",
+     "demand_id",
+     "operational_days",
+     "assignment_ids"
+    ],
+    "title": "ViolationKeyResponse",
+    "description": "A identidade de aceite (ADR 4.2.0002) \u2014 o que o aceite devolve."
+   },
+   "ViolationResponse": {
+    "properties": {
+     "policy": {
+      "type": "string",
+      "title": "Policy"
+     },
+     "mode": {
+      "type": "string",
+      "title": "Mode"
+     },
+     "employee_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Employee Id"
+     },
+     "demand_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Demand Id"
+     },
+     "operational_days": {
+      "items": {
+       "type": "string",
+       "format": "date"
+      },
+      "type": "array",
+      "title": "Operational Days"
+     },
+     "assignment_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Assignment Ids"
+     },
+     "observed": {
+      "type": "string",
+      "title": "Observed"
+     },
+     "limit": {
+      "type": "string",
+      "title": "Limit"
+     },
+     "key": {
+      "$ref": "#/components/schemas/ViolationKeyResponse"
+     }
+    },
+    "type": "object",
+    "required": [
+     "policy",
+     "mode",
+     "employee_id",
+     "demand_id",
+     "operational_days",
+     "assignment_ids",
+     "observed",
+     "limit",
+     "key"
+    ],
+    "title": "ViolationResponse",
+    "description": "Uma viola\u00e7\u00e3o: pol\u00edtica, modo, sujeito, dias, aloca\u00e7\u00f5es e a medida; sem texto (D-TEXT)."
+   },
+   "WithdrawDemandOperation": {
+    "properties": {
+     "op": {
+      "type": "string",
+      "const": "withdraw_demand",
+      "title": "Op"
+     },
+     "demand_id": {
+      "type": "string",
+      "title": "Demand Id"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "op",
+     "demand_id"
+    ],
+    "title": "WithdrawDemandOperation",
+    "description": "Retira a demanda."
+   }
+  }
+ }
+}
