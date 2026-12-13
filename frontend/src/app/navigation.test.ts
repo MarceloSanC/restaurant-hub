@@ -61,6 +61,16 @@ describe('buildNavigation — por papel (todos os módulos ligados, com unidade 
     expect(labels(nav('platform_admin'))).toEqual(labels(nav('platform_admin', { unitId: null })))
   })
 
+  it('dono em sessão de acesso do admin: sem "minha escala" (o sujeito é o admin, sem cadastro)', () => {
+    const items = (impersonating: boolean) =>
+      buildNavigation({ role: 'owner', unitId: 'u1', unitName: 'Centro', modules: ALL_ON, impersonating })
+        .flatMap((section) => section.items)
+        .map((item) => item.label)
+    expect(items(false)).toContain('Minha escala')
+    expect(items(true)).not.toContain('Minha escala')
+    expect(items(true)).toEqual(items(false).filter((label) => label !== 'Minha escala'))
+  })
+
   it('sem papel (sessão ainda não resolvida): só início e configurações', () => {
     expect(labels(nav(null))).toEqual([
       [null, ['Início']],

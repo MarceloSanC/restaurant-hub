@@ -172,8 +172,8 @@ export function AppShell() {
   const offset = { '--banner-h': impersonation ? IMPERSONATION_BANNER_HEIGHT : '0px' } as CSSProperties
 
   const sections = useMemo(
-    () => buildNavigation({ role, unitId, unitName: unit?.name ?? null, modules: preferences }),
-    [role, unitId, unit?.name, preferences],
+    () => buildNavigation({ role, unitId, unitName: unit?.name ?? null, modules: preferences, impersonating: impersonation !== null }),
+    [role, unitId, unit?.name, preferences, impersonation],
   )
 
   return (

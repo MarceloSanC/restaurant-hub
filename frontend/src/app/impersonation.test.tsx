@@ -112,15 +112,28 @@ describe('Escolher empresa (início do admin)', () => {
     expect(screen.getByRole('link', { name: 'Provisionar restaurante' })).toHaveAttribute('href', '/plataforma/restaurantes')
   })
 
-  it('modo live: a lista é prevista — "em desenvolvimento", sem chamar a rede', async () => {
+  it('modo live: a lista vem da rota real (backend #282)', async () => {
     envState.apiMode = 'live'
     installMock()
     await loginAs('admin')
     const spy = spyOnTransport()
     mount('/')
-    expect(await screen.findByText('Recurso em desenvolvimento', undefined, SLOW)).toBeInTheDocument()
-    expect(spy.to('/platform/restaurants')).toHaveLength(0)
+    expect(await screen.findByRole('region', { name: 'Cantina Bella Vista' }, SLOW)).toBeInTheDocument()
+    expect(spy.to('/platform/restaurants', 'GET')).toHaveLength(1)
+    expect(screen.queryByText('Prévia com dados de demonstração')).toBeNull()
     spy.restore()
+  })
+
+  it('sessão de admin de origem já encerrada: o acesso é recusado (401) e a pessoa vai ao login', async () => {
+    const { user, router } = await asAdmin()
+    await screen.findByRole('region', { name: 'Cantina Bella Vista' }, SLOW)
+    getDb().sessions.forEach((s) => {
+      s.revoked = true
+    })
+    await user.click(unitButton('Centro'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'), SLOW)
+    expect(readStoredSession()).toBeNull()
+    expect(window.localStorage.getItem(IMPERSONATION_KEY)).toBeNull()
   })
 
   it('falha ao entrar: o erro aparece na tela e a sessão de admin fica como estava', async () => {
@@ -154,6 +167,8 @@ describe('sessão de acesso', () => {
     const nav = screen.getByRole('navigation', { name: 'Navegação principal' })
     expect(await within(nav).findByRole('link', { name: 'Equipe' }, SLOW)).toHaveAttribute('href', `/u/${IDS.shopping}/equipe`)
     expect(within(nav).queryByRole('link', { name: 'Restaurantes' })).toBeNull()
+    // O sujeito é o admin, sem cadastro de funcionário: "minha escala" seria sempre vazia.
+    expect(within(nav).queryByRole('link', { name: 'Minha escala' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Trocar de unidade' })).toHaveTextContent('Shopping Norte')
   })
 
@@ -176,6 +191,13 @@ describe('sessão de acesso', () => {
     expect(readStoredSession()?.refreshToken).toBe(adminRefresh)
     expect(window.localStorage.getItem(IMPERSONATION_KEY)).toBeNull()
     expect(getDb().sessions.find((s) => s.refresh_token === accessRefresh)?.revoked).toBe(true)
+  })
+
+  it('a sessão de acesso não vale mais que a de admin de origem', async () => {
+    const { adminRefresh } = await enterShopping()
+    const expiry = (token: string | undefined) => getDb().sessions.find((s) => s.refresh_token === token)?.refresh_expires_at
+    const access = readStoredSession()
+    expect(Date.parse(access?.refreshExpiresAt ?? '')).toBeLessThanOrEqual(Date.parse(expiry(adminRefresh) ?? ''))
   })
 
   it('recarregar a página mantém o acesso, a faixa e a saída', async () => {

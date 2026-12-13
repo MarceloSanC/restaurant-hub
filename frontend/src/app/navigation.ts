@@ -41,12 +41,17 @@ interface NavInput {
   unitId: string | null
   unitName: string | null
   modules: ModulePreferences
+  /**
+   * Sessão de acesso do admin como dono (backend #282): o sujeito é o admin, sem cadastro de
+   * funcionário, e "minha escala" vem sempre vazia — o item sai do menu.
+   */
+  impersonating?: boolean
 }
 
 const can = (role: Role | null, p: Permission) => hasPermission(role, p)
 const moduleOn = (prefs: ModulePreferences, id: ModuleId) => prefs[id] !== false
 
-export function buildNavigation({ role, unitId, unitName, modules }: NavInput): NavSection[] {
+export function buildNavigation({ role, unitId, unitName, modules, impersonating = false }: NavInput): NavSection[] {
   // O início do admin é escolher em que restaurante entrar como dono (issue #13).
   const home: NavItem =
     role === 'platform_admin'
@@ -77,7 +82,7 @@ export function buildNavigation({ role, unitId, unitName, modules }: NavInput): 
 
   if (role && role !== 'platform_admin') {
     const items: NavItem[] = []
-    if (can(role, 'view_own_schedule') && moduleOn(modules, 'scheduling')) {
+    if (can(role, 'view_own_schedule') && moduleOn(modules, 'scheduling') && !impersonating) {
       items.push({ to: '/minha-escala', label: 'Minha escala', icon: ClipboardList })
     }
     if (can(role, 'manage_job_functions')) items.push({ to: '/funcoes', label: 'Funções', icon: LayoutGrid })
