@@ -5,7 +5,7 @@ when-use: Reference whenever revisiting how platform_admin is modeled relative t
 keywords: [adr, identity, platform-admin, tenancy, isolation, rbac]
 status: accepted
 created_at: 2026-07-17
-updated_at: 2026-07-17
+updated_at: 2026-12-13
 adr_id: "2.1.0002"
 decision: Model platform_admin as a User with tenant_id None, enforced by a role-conditional invariant, instead of a separate entity or a sentinel platform tenant.
 context_stage: 2.1-identity-domain
@@ -104,3 +104,12 @@ permissions — the two access axes stay orthogonal (see ADR 2.1.0001).
 - Related ADRs: [`2_1_0001-identity-aggregates-and-membership.md`](./2_1_0001-identity-aggregates-and-membership.md)
 - Concept: [`../stages/2.1-identity-domain/concept.md`](../stages/2.1-identity-domain/concept.md) §5, §7
 - Kickoff decisions: issue #17 body; ADR 0.0.0004 §Authorized runs
+
+## Nota — acesso como dono por sessão própria
+
+**2026-12-12 — issue #282 ([ADR 0.0.0028](./0_0_0028-platform-admin-acts-as-owner-in-a-restaurant.md)).**
+A sessão do `platform_admin` continua sem tenant e só com `manage_platform`. Acesso a um restaurante
+existe agora só por uma **sessão separada**, aberta explicitamente em `POST /auth/impersonation`, em
+que o admin age como `owner` de um restaurante escolhido; o principal efetivo é montado em memória a
+partir desta conta, sem linha nova em `users` e sem relaxar a invariante deste ADR. Nota
+*append-only*; o corpo acima não foi editado.

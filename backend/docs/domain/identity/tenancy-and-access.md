@@ -5,7 +5,7 @@ when-use: Consultar antes de escrever o concept.md de qualquer Stage que toque o
 keywords: [domain, identity, tenancy, tenant, restaurante, unidade, usuario, conta, rbac, papel, permissao, membership, vinculo, visibilidade, bypass, tenant-wide, autorizacao, fail-closed, provisionamento, platform-admin, sessao, refresh, rotacao, reuso, logout, fachada-de-acesso, convite, conta-pendente, token-de-setup, definicao-de-senha, redefinicao, enumeracao, unidade-de-trabalho, fachada, lingua-ubiqua]
 status: accepted
 created_at: 2026-11-02
-updated_at: 2026-12-02
+updated_at: 2026-12-13
 bounded_context: identity
 subdomain: tenancy-and-access
 references:
@@ -17,6 +17,7 @@ references:
   - ../../adr/0_0_0016-staff-access-guard-is-an-adapter-over-an-identity-access-facade.md
   - ../../adr/0_0_0018-restaurant-owner-is-provisioned-by-invitation.md
   - ../../adr/0_0_0020-identity-use-cases-authorize-their-own-target.md
+  - ../../adr/0_0_0028-platform-admin-acts-as-owner-in-a-restaurant.md
   - ../../adr/2_1_0001-identity-aggregates-and-membership.md
   - ../../adr/2_1_0002-platform-admin-without-tenant.md
   - ../../adr/2_2_0001-revocable-refresh-session-port.md
@@ -183,6 +184,9 @@ alcança**:
 - **Acesso de plataforma ≠ acesso de restaurante.** O `platform_admin` detém **só**
   `manage_platform`, e nenhum papel de restaurante detém `manage_platform` (concept 2.1 §5 regra
   7; [ADR 2.1.0002](../../adr/2_1_0002-platform-admin-without-tenant.md) §Decision).
+  Desde a issue #282 o admin pode abrir uma **sessão de acesso** separada, que age como `owner` de
+  um restaurante escolhido; a sessão própria do admin continua sem permissão de restaurante
+  ([ADR 0.0.0028](../../adr/0_0_0028-platform-admin-acts-as-owner-in-a-restaurant.md)).
 - **As permissões crescem por BC, por decisão.** O vocabulário nasceu com três capacidades de
   identity e foi estendido por staff com `manage_staff` e `manage_job_functions`
   ([ADR 3.4.0006](../../adr/3_4_0006-staff-rbac-two-permissions-and-hr-parity.md) §Decision);
