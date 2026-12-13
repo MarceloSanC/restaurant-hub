@@ -22,7 +22,7 @@ export const buttonVariants = cva(
         lg: 'h-10 px-6',
         icon: 'size-9',
         'icon-sm': 'size-8',
-        'icon-xs': 'size-6 rounded-full [&_svg]:size-3.5',
+        'icon-xs': 'size-5 rounded-full [&_svg]:size-3.5',
       },
     },
     defaultVariants: {

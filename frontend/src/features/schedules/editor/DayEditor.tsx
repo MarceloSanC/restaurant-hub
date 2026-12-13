@@ -5,6 +5,7 @@ import { formatDayLong, formatDayShort, formatMinutes } from '@/shared/lib/forma
 import { cn } from '@/shared/lib/utils'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
+import { Tooltip } from '@/shared/ui/controls'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/shared/ui/menu'
 import { AssignmentSummary, CoverageBadge, DemandFill, OrphanBadge } from '../components/schedule-parts'
 import { bandsOfDay, coverageOf, formatBandTime, functionLabel } from '../lib/schedule-view'
@@ -20,15 +21,18 @@ function DemandEditor({ band, demand }: { band: BandResult; demand: DemandResult
   const setQuantity = (next: number) => editor.apply({ op: 'change_demand_quantity', demand_id: demand.demand_id, quantity: next })
   const hasPeople = demand.assignments.length > 0
   return (
-    <li className="flex flex-col gap-1.5 rounded-md bg-muted/40 p-2" aria-label={`Função ${name}`}>
-      {/* Linha compacta: o selo N/M já mostra as vagas; − e + ficam colados nele. Em cartão
-          estreito, o selo e os botões descem para a linha de baixo e o nome aparece inteiro. */}
-      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-        <span className="text-sm font-medium break-words text-foreground">{name}</span>
+    <li className="flex flex-col gap-1.5 rounded-md bg-muted/40 px-1.5 py-2" aria-label={`Função ${name}`}>
+      {/* Uma linha só: nome (cortado com "…", completo na dica), selo N/M, − e + e lixeira. */}
+      <div className="flex items-center gap-1">
+        <Tooltip content={name}>
+          <span tabIndex={0} className="min-w-0 flex-1 truncate text-sm font-medium text-foreground focus-visible:outline-hidden">
+            {name}
+          </span>
+        </Tooltip>
         <span className="sr-only" aria-label={`${quantity} vagas de ${name}`}>
           {quantity}
         </span>
-        <div className="ml-auto flex items-center gap-0.5">
+        <div className="flex shrink-0 items-center gap-0.5">
           <DemandFill demand={demand} />
           <OrphanBadge demand={demand} />
           <Button
@@ -102,7 +106,7 @@ function BandEditor({ band }: { band: BandResult }) {
   const time = formatBandTime(band)
   const people = band.demands.reduce((n, d) => n + d.assignments.length, 0)
   return (
-    <article className="flex flex-col gap-2 rounded-md border border-border bg-background/60 p-2" aria-label={`Turno ${time}`}>
+    <article className="flex flex-col gap-2 rounded-md border border-border bg-background/60 p-1" aria-label={`Turno ${time}`}>
       <header className="flex items-center justify-between gap-2">
         <div className="flex flex-wrap items-baseline gap-x-2">
           <h4 className="tabular flex items-center gap-1.5 text-sm font-semibold text-foreground">
@@ -160,7 +164,7 @@ export function DayEditor({ day, today = false }: { day: IsoDate; today?: boolea
   return (
     <section
       aria-label={formatDayLong(day)}
-      className={cn('flex flex-col gap-2.5 rounded-lg border border-border bg-card p-2.5 shadow-xs', today && 'border-accent')}
+      className={cn('flex flex-col gap-2.5 rounded-lg border border-border bg-card p-2 shadow-xs', today && 'border-accent')}
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-foreground capitalize">{formatDayShort(day)}</h3>
