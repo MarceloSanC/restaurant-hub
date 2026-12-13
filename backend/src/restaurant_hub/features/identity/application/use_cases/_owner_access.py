@@ -15,10 +15,20 @@ própria conta (`GET /me`) e a emissão/rotação da sessão. Uma regra de
 acesso tem uma cópia só (ADR 0.0.0020 §Decision 3).
 """
 
+from restaurant_hub.features.identity.application.dtos.tokens import AccessTokenClaims
 from restaurant_hub.features.identity.application.errors import InvalidAccessTokenError
 from restaurant_hub.features.identity.domain.entities.user import User
 from restaurant_hub.features.identity.domain.value_objects.identifiers import RestaurantId
 from restaurant_hub.features.identity.domain.value_objects.role import Role
+
+
+def acting_tenant_of(claims: AccessTokenClaims) -> RestaurantId | None:
+    """O tenant em que o token age como dono, ou `None` numa sessão normal.
+
+    Só a claim `act` marca a sessão de acesso; o tenant é o do próprio token (a
+    coerência dos dois é garantida na construção das claims).
+    """
+    return claims.tenant_id if claims.act_subject is not None else None
 
 
 def effective_actor(user: User, acting_tenant_id: RestaurantId | None) -> User:

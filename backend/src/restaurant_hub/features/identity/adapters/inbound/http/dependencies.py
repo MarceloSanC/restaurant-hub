@@ -50,6 +50,9 @@ from restaurant_hub.features.identity.application.dtos.tokens import AccessToken
 from restaurant_hub.features.identity.application.errors import InvalidAccessTokenError
 from restaurant_hub.features.identity.application.facade import AccessPrincipal
 from restaurant_hub.features.identity.application.ports.out.token_issuer import TokenIssuer
+from restaurant_hub.features.identity.application.use_cases._owner_access import (
+    acting_tenant_of,
+)
 from restaurant_hub.features.identity.application.use_cases.authorize_action import (
     AuthorizeActionUseCase,
     authorize_at_boundary,
@@ -118,6 +121,11 @@ class AuthenticatedActor:
 
     claims: AccessTokenClaims
 
+    @property
+    def acting_tenant_id(self) -> RestaurantId | None:
+        """O restaurante em que o admin age como dono (ADR 0.0.0028), ou `None`."""
+        return acting_tenant_of(self.claims)
+
 
 class IdentityGuard:
     """Autentica pelo Bearer e delega a autorização ao use case."""
@@ -161,7 +169,7 @@ class IdentityGuard:
         return AccessPrincipal(
             user_id=claims.subject,
             tenant_id=claims.tenant_id,
-            acting_tenant_id=claims.acting_tenant_id,
+            acting_tenant_id=acting_tenant_of(claims),
         )
 
     def authorize(
@@ -178,7 +186,7 @@ class IdentityGuard:
             permission=permission,
             tenant_id=tenant_id,
             unit_id=unit_id,
-            acting_tenant_id=actor.claims.acting_tenant_id,
+            acting_tenant_id=actor.acting_tenant_id,
         )
         # As duas traduções de vazamento moram em `authorize_at_boundary` desde
         # a issue #47: a fachada de acesso que staff consome as aplica também, e
@@ -221,5 +229,5 @@ class IdentityGuard:
             permissions,
             tenant_id=tenant_id,
             unit_ids=unit_ids,
-            acting_tenant_id=actor.claims.acting_tenant_id,
+            acting_tenant_id=actor.acting_tenant_id,
         )

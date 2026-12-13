@@ -20,6 +20,7 @@ from restaurant_hub.features.identity.application.dtos.identifiers import Sessio
 from restaurant_hub.features.identity.application.dtos.tokens import AccessTokenClaims
 from restaurant_hub.features.identity.application.errors import InvalidAccessTokenError
 from restaurant_hub.features.identity.application.ports.out.token_issuer import TokenIssuer
+from restaurant_hub.features.identity.application.use_cases._owner_access import acting_tenant_of
 from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     RestaurantId,
     UserId,
@@ -243,7 +244,7 @@ def test_round_trip_preserva_a_claim_act() -> None:
     assert decodificado.act_subject == "adm-1"
     assert decodificado.subject == "adm-1"
     assert decodificado.role is Role.OWNER
-    assert decodificado.acting_tenant_id == _TENANT_PADRAO
+    assert acting_tenant_of(decodificado) == _TENANT_PADRAO
 
 
 def test_a_claim_act_segue_a_forma_da_rfc_8693() -> None:

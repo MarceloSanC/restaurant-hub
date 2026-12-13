@@ -108,6 +108,9 @@ from restaurant_hub.features.identity.application.use_cases.invite_owner import 
 from restaurant_hub.features.identity.application.use_cases.invite_user import (
     InviteUserUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.list_platform_restaurants import (
+    ListPlatformRestaurantsUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.provision_account import (
     ProvisionAccountUseCase,
 )
@@ -131,6 +134,9 @@ from restaurant_hub.features.identity.application.use_cases.send_invitation impo
 )
 from restaurant_hub.features.identity.application.use_cases.set_password_with_token import (
     SetPasswordWithTokenUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.start_impersonation import (
+    StartImpersonationUseCase,
 )
 
 # --- scheduling (Stages 4.4 e 4.5) — adapters, o guard e os sete use cases, num bloco próprio
@@ -301,6 +307,8 @@ class ApplicationDependencies:
     identity_provision_restaurant: ProvisionRestaurantUseCase
     identity_create_unit: CreateUnitUseCase
     identity_get_my_account: GetMyAccountUseCase
+    identity_start_impersonation: StartImpersonationUseCase
+    identity_list_platform_restaurants: ListPlatformRestaurantsUseCase
     identity_create_user: CreateUserUseCase
     identity_invite_user: InviteUserUseCase
     identity_invite_owner: InviteOwnerUseCase
@@ -608,6 +616,20 @@ def wire_dependencies(
         identity_get_my_account=GetMyAccountUseCase(
             users=users, restaurants=restaurants, units=units
         ),
+        identity_start_impersonation=StartImpersonationUseCase(
+            users=users,
+            restaurants=restaurants,
+            sessions=sessions,
+            token_issuer=token_issuer,
+            id_generator=id_generator,
+            clock=clock,
+            access_token_ttl=access_ttl,
+            refresh_token_ttl=refresh_ttl,
+            authorizer=authorize_action,
+        ),
+        identity_list_platform_restaurants=ListPlatformRestaurantsUseCase(
+            restaurants=restaurants, units=units, authorizer=authorize_action
+        ),
         identity_create_user=CreateUserUseCase(
             users=users,
             restaurants=restaurants,
@@ -810,6 +832,10 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         router_module._get_create_unit: lambda: deps.identity_create_unit,
         router_module._get_create_user: lambda: deps.identity_create_user,
         router_module._get_get_my_account: lambda: deps.identity_get_my_account,
+        router_module._get_start_impersonation: lambda: deps.identity_start_impersonation,
+        router_module._get_list_platform_restaurants: (
+            lambda: deps.identity_list_platform_restaurants
+        ),
         router_module._get_invite_user: lambda: deps.identity_invite_user,
         router_module._get_invite_owner: lambda: deps.identity_invite_owner,
         router_module._get_request_password_reset: (lambda: deps.identity_request_password_reset),

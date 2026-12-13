@@ -97,7 +97,9 @@ async def test_cada_papel_le_a_propria_conta_e_as_unidades_que_enxerga(
         {"id": unidades_a[nome], "name": nome, "timezone": "America/Manaus"}
         for nome in ("Bairro", "Centro", "Praia")
     ]
-    assert set(corpo) == {"user_id", "email", "role", "restaurant", "units"}
+    # `impersonated_by` desde a issue #282 (ADR 0.0.0028): sempre presente, nulo aqui.
+    assert set(corpo) == {"user_id", "email", "role", "restaurant", "units", "impersonated_by"}
+    assert corpo["impersonated_by"] is None
 
     # Membros: só as unidades dos vínculos — e nunca a do outro restaurante.
     for papel in ("manager", "hr", "employee"):

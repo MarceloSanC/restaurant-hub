@@ -51,6 +51,7 @@ from restaurant_hub.features.identity.application.dtos.results import (
     UserResult,
 )
 from restaurant_hub.features.identity.application.dtos.tokens import AccessTokenClaims
+from restaurant_hub.features.identity.application.use_cases._owner_access import acting_tenant_of
 from restaurant_hub.features.identity.domain.value_objects.email import Email
 from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     RestaurantId,
@@ -468,9 +469,9 @@ def test_claims_de_acesso_expoem_o_tenant_em_que_o_admin_age() -> None:
         expires_at=datetime(2026, 12, 12, tzinfo=UTC),
     )
 
-    assert acesso.acting_tenant_id == "rest-1"
+    assert acting_tenant_of(acesso) == "rest-1"
     assert normal.act_subject is None
-    assert normal.acting_tenant_id is None
+    assert acting_tenant_of(normal) is None
 
 
 @pytest.mark.parametrize(

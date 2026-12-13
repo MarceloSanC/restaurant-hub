@@ -74,8 +74,3 @@ class AccessTokenClaims:
         ):
             msg = "claim act incoerente: acesso como dono exige sub=act.sub, owner e tenant"
             raise ValueError(msg)
-
-    @property
-    def acting_tenant_id(self) -> RestaurantId | None:
-        """O tenant em que o admin age como dono, ou `None` numa sessão normal."""
-        return self.tenant_id if self.act_subject is not None else None

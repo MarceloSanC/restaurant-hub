@@ -18,6 +18,7 @@ from restaurant_hub.features.identity.application.errors import (
     PermissionDeniedError,
     RestaurantNotFoundError,
 )
+from restaurant_hub.features.identity.application.use_cases._owner_access import acting_tenant_of
 from restaurant_hub.features.identity.application.use_cases.authorize_action import (
     AuthorizeActionUseCase,
 )
@@ -167,7 +168,7 @@ def test_o_token_emitido_autoriza_como_dono_do_restaurante() -> None:
             actor_id=claims.subject,
             permission=Permission.MANAGE_TENANT,
             tenant_id=claims.tenant_id,
-            acting_tenant_id=claims.acting_tenant_id,
+            acting_tenant_id=acting_tenant_of(claims),
         )
     )
     assert ator.role is Role.OWNER
