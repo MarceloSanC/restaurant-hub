@@ -54,7 +54,7 @@ describe('copiar a semana anterior', () => {
     const breakOp = result.operations.find((op) => op.op === 'declare_allocation_break')
     const brunoAssign = assigns[1]
     expect(breakOp).toEqual({ op: 'declare_allocation_break', assignment_id: brunoAssign?.op === 'assign_employee' ? brunoAssign.assignment_id : '', break_minutes: 10 })
-    expect(result).toMatchObject({ bands: 2, people: 2, skippedBands: 0, skippedPeople: 1, skippedDemands: 1 })
+    expect(result).toMatchObject({ bands: 2, people: 2, skippedBands: 0, outsideBands: 0, skippedPeople: 1, skippedDemands: 1 })
   })
 
   it('ids novos: nada da semana de origem é reaproveitado', () => {
@@ -70,6 +70,20 @@ describe('copiar a semana anterior', () => {
     const result = copyWeekOperations(source, target, new Set(['ana']))
     expect(result.skippedBands).toBe(1)
     expect(result.operations.filter((op) => op.op === 'enable_band')).toHaveLength(1)
+  })
+
+  it('início de semana mudou: anda exatamente 7 dias e deixa de fora o que cai fora do período de destino', () => {
+    // Origem de segunda (07) a domingo (13); destino de domingo (20) a sábado (26).
+    const result = copyWeekOperations(source, week('2026-12-20', '2026-12-26', []), new Set(['ana']))
+    // Segunda 07 → segunda 14: fora do destino. Sexta 11 → sexta 18: fora também.
+    expect(result.outsideBands).toBe(2)
+    expect(result.operations).toEqual([])
+    const shifted = copyWeekOperations(source, week('2026-12-13', '2026-12-19', []), new Set(['ana']))
+    // Destino domingo 13 a sábado 19: segunda e sexta caem dentro, no mesmo dia da semana.
+    expect(shifted.operations.filter((op) => op.op === 'enable_band').map((op) => (op.op === 'enable_band' ? op.start : ''))).toEqual([
+      '2026-12-14T11:00:00',
+      '2026-12-18T18:00:00',
+    ])
   })
 
   it('semana de origem vazia não gera nada', () => {
