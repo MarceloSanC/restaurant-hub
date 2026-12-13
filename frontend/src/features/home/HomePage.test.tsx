@@ -184,19 +184,6 @@ describe('HomePage — gestão', () => {
   })
 })
 
-describe('HomePage — admin da plataforma', () => {
-  it('explica o papel e leva aos restaurantes', async () => {
-    await renderHome('admin')
-    expect(screen.getByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument()
-    expect(screen.getByText('Admin da plataforma')).toBeInTheDocument()
-    expect(screen.getByText(/Gerencia restaurantes e donos\. Não pertence a nenhum restaurante\./)).toBeInTheDocument()
-    expect(screen.getByText('Provisionar um restaurante novo já com o primeiro dono')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Abrir restaurantes' })).toHaveAttribute('href', '/plataforma/restaurantes')
-    expect(screen.queryByText('Ações rápidas')).not.toBeInTheDocument()
-    expect(screen.queryByText('Funcionários ativos')).not.toBeInTheDocument()
-  })
-})
-
 describe('HomePage — funcionário', () => {
   it('mostra o próximo turno e os caminhos para a escala e a conta', async () => {
     vi.spyOn(scheduleApi, 'mySchedule').mockResolvedValue(
@@ -315,11 +302,6 @@ describe('HomePage — modo live (dados previstos indisponíveis)', () => {
     await renderHome('employee')
     await waitFor(() => expect(spy).toHaveBeenCalled())
     expect(new Set(spy.mock.calls.map(([unitId]) => unitId))).toEqual(new Set([IDS.centro]))
-  })
-
-  it('admin da plataforma não depende de nenhuma rota prevista', async () => {
-    await renderHome('admin')
-    expect(screen.getByRole('link', { name: 'Abrir restaurantes' })).toBeInTheDocument()
   })
 })
 

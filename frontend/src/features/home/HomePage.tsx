@@ -5,18 +5,16 @@ import { useSession } from '@/entities/session'
 import { useCurrentUnit, useWorkspace } from '@/entities/workspace'
 import { EmployeeHome } from './components/EmployeeHome'
 import { ManagementHome } from './components/ManagementHome'
-import { PlatformAdminHome } from './components/PlatformAdminHome'
 
 /**
- * `/` — a primeira tela de todo papel. Cada papel tem o seu início, e cada bloco degrada
+ * `/` — a primeira tela dos papéis de tenant (o admin da plataforma começa em "Escolher empresa",
+ * composto no `app/router`). Cada papel tem o seu início, e cada bloco degrada
  * sozinho: dado previsto que a API ainda não tem some ou vira explicação, nunca página em branco.
  */
 export function HomePage() {
   const { role } = useSession()
   const workspace = useWorkspace()
   const { unit } = useCurrentUnit()
-
-  if (role === 'platform_admin') return <PlatformAdminHome />
 
   if (!role || workspace.isPending) {
     return (
