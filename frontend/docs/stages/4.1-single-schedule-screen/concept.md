@@ -43,7 +43,7 @@ mínimo de cliques, "Adicionar turno" no fim do cartão do dia, "Adicionar funç
 
 ```
 [decision:P] draft-local — Onde fica o que está sendo montado, se o backend não tem rascunho?
-Escolha: lote pendente guardado por escala neste navegador (`rh:schedule-draft:<id>`), válido só para a versão em que nasceu (P delegado — opção recomendada)
+Escolha: lote pendente guardado por USUÁRIO e escala neste navegador (`rh:schedule-draft:<user>:<id>`), válido só para a versão em que nasceu (P delegado — opção recomendada)
 Alternativas: (a) só em memória, com aviso ao sair (como antes — é o que o sponsor apontou como problema); (b) pedir rascunho ao backend
 Base: ADR 4.1.0001 do backend ("every saved change is the live schedule"); (b) é mudança de decisão do backend, fora desta Stage
 Configuração candidata: rascunho no servidor, se o piloto pedir montar em dois computadores
@@ -51,13 +51,13 @@ Reversível: sim — isolado em `editor/draft.ts`
 ```
 ```
 [decision:C] stale-draft — Rascunho de uma versão que outra pessoa já publicou
-Escolha: descartado ao abrir · Alternativas: reaplicar sobre a versão nova em silêncio
+Escolha: descartado COM AVISO — ao abrir, ou quando a releitura traz a versão nova; o rascunho nunca é regravado com outra versão. Exceção: "recarregar e reaplicar", escolhido pela gerente no conflito de versão · Alternativas: reaplicar sobre a versão nova em silêncio
 Degrau (C): 1 — já ratificado: o conflito de versão no publicar oferece "recarregar e reaplicar" com a gerente vendo; reaplicar sem ela ver contraria isso
 Reversível: sim
 ```
 ```
 [decision:P] copy-scope — O que "copiar a semana anterior" leva
-Escolha: turnos (mesmo dia da semana e horário, com intervalo), funções e quantidades, pessoas ATIVAS (com "conta para a carga" e intervalo próprio); entra como lote pendente, nada é publicado (P delegado — opção recomendada)
+Escolha: turnos (exatamente 7 dias depois — mesmo dia da semana e horário —, com intervalo; o que cair fora do período do destino fica de fora), funções e quantidades, pessoas ATIVAS (com "conta para a carga" e intervalo próprio); entra como lote pendente, nada é publicado (P delegado — opção recomendada)
 Alternativas: copiar só turnos e funções; publicar direto
 Base: pedido do sponsor ("copia os horários e funcionários"); publicar direto pularia a avaliação de avisos e bloqueios
 Fica de fora: turno que já existe no destino com o mesmo início e fim, função que saiu do catálogo, pessoa desligada
@@ -76,10 +76,17 @@ Degrau (C): 2 — fail-closed: não oferecer o que o servidor vai recusar
 
 ## 4. Verificação (2026-12-13)
 
-- `npm run check`: 92 arquivos de teste, 1.747 testes, cobertura de linhas 98,4%, build ok.
+- `npm run check`: 92 arquivos de teste, 1.751 testes, cobertura de linhas 98,4%, build ok.
 - Testes da tela nova contra o mock: fluxo turno → função → funcionário encadeado, rascunho ao trocar
   de semana e ao descartar, criação no primeiro clique, cópia em semana vazia e em semana já começada
   (sem duplicar turno), conflito de versão, recusas do servidor, RH só lendo, semana desalinhada.
 - Chrome real (modo demonstração, 1360 px): semana atual e semana vazia; o primeiro "Adicionar turno"
   criou a escala e abriu os diálogos em sequência; 0 erros de console.
+- `/code-review` (médio) no diff: 4 achados importantes, todos corrigidos — cópia com deslocamento
+  errado quando o início de semana muda; rascunho visível a outro usuário no mesmo computador;
+  rascunho regravado com a versão nova depois de outra pessoa publicar; criação em semana desalinhada
+  com erro genérico. Corrigidos também 3 menores (erro duplicado na cópia, mensagem de semana anterior
+  vazia, links antigos de impressão e do Ponto). Ficaram registrados, sem conserto: o diálogo encadeado
+  fecha e reabre enquanto o servidor avalia (~250 ms); duas abas na mesma escala gravam o mesmo
+  rascunho (a última vence).
 - **Não verificado:** contra o backend real (modo live só por teste com o modo simulado); celular.
