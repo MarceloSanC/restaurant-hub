@@ -1,5 +1,2 @@
-export { SchedulesPage } from './SchedulesPage'
-export { ScheduleDetailPage } from './ScheduleDetailPage'
-export { ScheduleEditorPage } from './ScheduleEditorPage'
+export { SchedulePage } from './SchedulePage'
 export { SchedulePrintPage } from './SchedulePrintPage'
-export { CalendarPage } from './CalendarPage'

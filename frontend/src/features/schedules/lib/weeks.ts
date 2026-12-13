@@ -2,7 +2,6 @@ import type { ScheduleSummary } from '@/shared/api/schema'
 import {
   addDays,
   dateRange,
-  daysBetween,
   endOfMonth,
   parseIsoDate,
   startOfMonth,
@@ -21,38 +20,6 @@ export const MAX_CALENDAR_DAYS = 42
 /** A escala que cobre algum dia de `[firstDay, lastDay]`, se houver. */
 export function scheduleCovering(schedules: readonly ScheduleSummary[], firstDay: IsoDate, lastDay: IsoDate = firstDay): ScheduleSummary | undefined {
   return schedules.find((s) => s.first_day <= lastDay && s.last_day >= firstDay)
-}
-
-export interface WeekOption {
-  firstDay: IsoDate
-  lastDay: IsoDate
-  /** Algum dia da semana já está coberto por uma escala da unidade. */
-  taken: boolean
-  label: string
-}
-
-/**
- * Semanas oferecidas para criar escala: a atual e as próximas (o que cabe num pedido de
- * calendário), mais a `requested` quando vier de fora desse recorte (link do calendário).
- */
-export function buildWeekOptions(
-  currentWeek: IsoDate,
-  schedules: readonly ScheduleSummary[],
-  requested?: IsoDate | null,
-  count = MAX_CALENDAR_DAYS / PERIOD_DAYS,
-): WeekOption[] {
-  const starts = Array.from({ length: count }, (_, i) => addDays(currentWeek, i * PERIOD_DAYS))
-  if (requested && !starts.includes(requested)) starts.push(requested)
-  return starts.sort().map((firstDay) => {
-    const lastDay = addDays(firstDay, PERIOD_DAYS - 1)
-    const offset = daysBetween(currentWeek, firstDay) / PERIOD_DAYS
-    return {
-      firstDay,
-      lastDay,
-      taken: scheduleCovering(schedules, firstDay, lastDay) !== undefined,
-      label: offset === 0 ? 'semana atual' : offset === 1 ? 'próxima semana' : '',
-    }
-  })
 }
 
 // ── calendário ───────────────────────────────────────────────────────────────

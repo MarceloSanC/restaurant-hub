@@ -185,7 +185,7 @@ export function HubPage() {
                 selectedUnit &&
                 can('manage_schedule') && (
                   <Button asChild variant="outline">
-                    <Link to={`/u/${selectedUnit.id}/escalas`}>Montar escala</Link>
+                    <Link to={`/u/${selectedUnit.id}/escala`}>Montar escala</Link>
                   </Button>
                 )
               }

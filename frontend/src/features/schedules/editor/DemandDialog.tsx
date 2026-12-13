@@ -14,9 +14,12 @@ import { MAX_DEMAND_QUANTITY } from './batch'
 import { useEditor } from './context'
 import { demandSchema, type DemandValues } from './schemas'
 
-/** Declarar a demanda de uma função num turno (uma por função; N é alvo, não teto). */
+/**
+ * "Adicionar função" a um turno: quantas pessoas de qual função (uma demanda por função;
+ * N é alvo, não teto). Ao confirmar, segue direto para escolher quem trabalha nela.
+ */
 export function DemandForm({ band, onClose }: { band: BandResult; onClose: () => void }) {
-  const { editor, functions } = useEditor()
+  const { editor, functions, open } = useEditor()
   const taken = new Set(band.demands.map((d) => d.job_function_id))
   const available = functions.filter((f) => !taken.has(f.id))
   const form = useForm<DemandValues>({
@@ -26,27 +29,30 @@ export function DemandForm({ band, onClose }: { band: BandResult; onClose: () =>
   const { errors } = form.formState
 
   function submit(values: DemandValues) {
+    const demandId = newId()
     editor.apply({
       op: 'declare_demand',
-      demand_id: newId(),
+      demand_id: demandId,
       band_id: band.band_id,
       job_function_id: values.jobFunctionId,
       quantity: values.quantity,
     })
-    onClose()
+    // Menos cliques: a escolha de funcionário abre assim que o servidor devolve a função nova.
+    if (values.quantity > 0) open({ kind: 'assign', demandId })
+    else onClose()
   }
 
   return (
     <form onSubmit={form.handleSubmit(submit)} noValidate className="flex flex-col gap-4">
       <DialogHeader
-        title="Adicionar demanda"
-        description={`Turno ${formatBandTime(band)} de ${formatDayShort(band.operational_day)}. Quantas pessoas de qual função este turno precisa.`}
+        title="Adicionar função"
+        description={`Turno ${formatBandTime(band)} de ${formatDayShort(band.operational_day)}. Qual função este turno precisa e quantas pessoas. Em seguida você escolhe quem.`}
       />
       {available.length === 0 ? (
-        <Callout tone="info" title={functions.length === 0 ? 'Nenhuma função cadastrada' : 'Todas as funções já têm demanda neste turno'}>
+        <Callout tone="info" title={functions.length === 0 ? 'Nenhuma função cadastrada' : 'Todas as funções já estão neste turno'}>
           {functions.length === 0
-            ? 'Cadastre as funções do restaurante em Equipe → Funções para poder declarar a demanda.'
-            : 'Ajuste a quantidade de uma demanda existente, ou retire uma para trocá-la.'}
+            ? 'Cadastre as funções do restaurante em Equipe → Funções para poder montar a escala.'
+            : 'Ajuste a quantidade de uma função que já está no turno, ou retire uma para trocá-la.'}
         </Callout>
       ) : (
         <FieldGroup>
@@ -86,7 +92,7 @@ export function DemandForm({ band, onClose }: { band: BandResult; onClose: () =>
         <Button variant="outline" onClick={onClose}>
           Cancelar
         </Button>
-        {available.length > 0 && <Button type="submit">Adicionar demanda</Button>}
+        {available.length > 0 && <Button type="submit">Adicionar função</Button>}
       </DialogFooter>
     </form>
   )

@@ -1,8 +1,9 @@
 import { Clock, EllipsisVertical, Minus, Plus, Trash2, UserPlus } from 'lucide-react'
 import type { BandResult, DemandResult } from '@/shared/api/schema'
 import type { IsoDate } from '@/shared/lib/datetime'
-import { formatDayLong, formatMinutes } from '@/shared/lib/format'
+import { formatDayLong, formatDayShort, formatMinutes } from '@/shared/lib/format'
 import { cn } from '@/shared/lib/utils'
+import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/shared/ui/menu'
 import { AssignmentSummary, CoverageBadge, DemandFill, OrphanBadge } from '../components/schedule-parts'
@@ -18,7 +19,7 @@ function DemandEditor({ band, demand }: { band: BandResult; demand: DemandResult
   const setQuantity = (next: number) => editor.apply({ op: 'change_demand_quantity', demand_id: demand.demand_id, quantity: next })
   const hasPeople = demand.assignments.length > 0
   return (
-    <li className="flex flex-col gap-2 rounded-md bg-muted/40 p-2.5" aria-label={`Demanda de ${name}`}>
+    <li className="flex flex-col gap-2 rounded-md bg-muted/40 p-2.5" aria-label={`Função ${name}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <span className="truncate text-sm font-medium text-foreground">{name}</span>
@@ -50,8 +51,8 @@ function DemandEditor({ band, demand }: { band: BandResult; demand: DemandResult
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={`Retirar demanda de ${name}`}
-            title={hasPeople ? 'Desaloque as pessoas antes de retirar a demanda' : undefined}
+            aria-label={`Retirar ${name} do turno`}
+            title={hasPeople ? 'Desaloque as pessoas antes de retirar a função' : undefined}
             disabled={hasPeople}
             onClick={() => editor.apply({ op: 'withdraw_demand', demand_id: demand.demand_id })}
           >
@@ -98,7 +99,7 @@ function BandEditor({ band }: { band: BandResult }) {
   const time = formatBandTime(band)
   const people = band.demands.reduce((n, d) => n + d.assignments.length, 0)
   return (
-    <article className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3 shadow-xs" aria-label={`Turno ${time}`}>
+    <article className="flex flex-col gap-3 rounded-md border border-border bg-background/60 p-3" aria-label={`Turno ${time}`}>
       <header className="flex items-center justify-between gap-2">
         <div className="flex flex-wrap items-baseline gap-x-2">
           <h4 className="tabular flex items-center gap-1.5 text-sm font-semibold text-foreground">
@@ -130,7 +131,7 @@ function BandEditor({ band }: { band: BandResult }) {
         </Menu>
       </header>
       {band.demands.length === 0 ? (
-        <p className="text-xs text-muted-foreground">Sem demanda ainda: diga quantas pessoas de cada função este turno precisa.</p>
+        <p className="text-xs text-muted-foreground">Sem função ainda: diga quais funções este turno precisa.</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {band.demands.map((demand) => (
@@ -138,37 +139,42 @@ function BandEditor({ band }: { band: BandResult }) {
           ))}
         </ul>
       )}
-      <Button variant="ghost" size="sm" className="self-start" onClick={() => open({ kind: 'demand', bandId: band.band_id })}>
+      <Button variant="outline" size="sm" className="self-start" onClick={() => open({ kind: 'demand', bandId: band.band_id })}>
         <Plus aria-hidden />
-        Adicionar demanda
+        Adicionar função
       </Button>
     </article>
   )
 }
 
-/** Um dia operacional no editor: turnos → demandas → alocações, tudo acionável. */
-export function DayEditor({ day }: { day: IsoDate }) {
+/**
+ * Um dia operacional como CARTÃO da tela de Escala: turnos → funções → pessoas, tudo
+ * acionável, e "Adicionar turno" no fim do cartão (o próximo passo natural de quem monta).
+ */
+export function DayEditor({ day, today = false }: { day: IsoDate; today?: boolean }) {
   const { editor, open } = useEditor()
   const bands = bandsOfDay(editor.current.bands, day)
   return (
-    <section aria-label={formatDayLong(day)} className="flex flex-col gap-3">
+    <section
+      aria-label={formatDayLong(day)}
+      className={cn('flex flex-col gap-3 rounded-lg border border-border bg-card p-3 shadow-xs', today && 'border-accent')}
+    >
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <h3 className="text-base font-semibold text-foreground first-letter:uppercase">{formatDayLong(day)}</h3>
+        <h3 className="text-sm font-semibold text-foreground capitalize">{formatDayShort(day)}</h3>
+        <span className="flex items-center gap-1.5">
+          {today && <Badge variant="accent">Hoje</Badge>}
           {bands.length > 0 && <CoverageBadge coverage={coverageOf(bands)} short />}
-        </div>
-        <Button variant="outline" size="sm" onClick={() => open({ kind: 'band', day })}>
-          <Plus aria-hidden />
-          Adicionar turno
-        </Button>
+        </span>
       </header>
       {bands.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
-          Nenhum turno neste dia. Adicione o primeiro para declarar a demanda.
-        </p>
+        <p className="text-xs text-muted-foreground">Sem turno.</p>
       ) : (
         bands.map((band) => <BandEditor key={band.band_id} band={band} />)
       )}
+      <Button variant="outline" size="sm" className="self-start" onClick={() => open({ kind: 'band', day })}>
+        <Plus aria-hidden />
+        Adicionar turno
+      </Button>
     </section>
   )
 }

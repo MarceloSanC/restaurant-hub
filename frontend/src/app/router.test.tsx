@@ -108,6 +108,12 @@ describe('rotas do shell', () => {
     await settle(() => expect(window.localStorage.getItem(`rh:last-unit:${IDS.users.owner}`)).toBe(JSON.stringify(IDS.shopping)))
   })
 
+  it.each([`escalas`, `escalas/s1`, `escalas/s1/editar`, `calendario`])('/u/…/%s (tela antiga) redireciona para a Escala', async (old) => {
+    const router = await renderApp(`/u/${IDS.centro}/${old}`, 'owner')
+    await findShell()
+    await settle(() => expect(router.state.location.pathname).toBe(`/u/${IDS.centro}/escala`))
+  })
+
   it.each([
     'funcoes',
     'minha-escala',
@@ -118,11 +124,8 @@ describe('rotas do shell', () => {
     `u/${IDS.centro}/equipe`,
     `u/${IDS.centro}/equipe/novo`,
     `u/${IDS.centro}/equipe/e1`,
-    `u/${IDS.centro}/escalas`,
-    `u/${IDS.centro}/escalas/s1`,
-    `u/${IDS.centro}/escalas/s1/editar`,
-    `u/${IDS.centro}/escalas/s1/imprimir`,
-    `u/${IDS.centro}/calendario`,
+    `u/${IDS.centro}/escala`,
+    `u/${IDS.centro}/escala/s1/imprimir`,
     `u/${IDS.centro}/ponto`,
     'configuracoes/unidades',
     'configuracoes/usuarios',
