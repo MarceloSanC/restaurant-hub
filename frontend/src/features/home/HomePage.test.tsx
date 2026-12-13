@@ -249,6 +249,7 @@ describe('HomePage — modo live (dados previstos indisponíveis)', () => {
       role: account,
       restaurant: { id: IDS.restaurant, name: 'Cantina Bella Vista' },
       units: [],
+      impersonated_by: null,
     })
   }
 
