@@ -2,14 +2,15 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { ArrowRight, Building2, SearchX, Store } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { PLANNED, type PlatformRestaurant } from '@/shared/api/planned'
+import { isApiError } from '@/shared/api/errors'
+import type { PlatformRestaurant } from '@/shared/api/schema'
 import { Button } from '@/shared/ui/button'
-import { PreviewNotice } from '@/shared/ui/callout'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Field, FormError } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
 import { Page, PageHeader } from '@/shared/ui/page'
 import { Skeleton } from '@/shared/ui/skeleton'
+import { toast } from '@/shared/ui/misc'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
 import { useSession } from '@/entities/session'
 import { useWorkspace } from '@/entities/workspace'
@@ -49,6 +50,13 @@ export function ChooseRestaurantPage() {
   const enter = useMutation({
     mutationFn: (target: Target) => startImpersonation(target.restaurant, workspace.data?.email ?? null),
     onSuccess: (_, target) => navigate(target.unitId ? `/u/${target.unitId}` : '/', { replace: true }),
+    // 401: a sessão de admin de origem não está mais viva (backend #282). A porta de auth já
+    // a encerrou e o `RequireAuth` leva ao login; o toast explica por quê, já que a tela some.
+    onError: (error) => {
+      if (isApiError(error) && error.status === 401) {
+        toast.error('Sua sessão de admin terminou. Entre de novo para acessar um restaurante.')
+      }
+    },
   })
   const pendingKey = enter.isPending && enter.variables ? targetKey(enter.variables) : null
 
@@ -66,7 +74,6 @@ export function ChooseRestaurantPage() {
           </Button>
         }
       />
-      <PreviewNotice planned={PLANNED.platformRestaurants} />
       <FormError message={enter.error ? `Não foi possível entrar no restaurante. ${enter.error.message}` : null} />
 
       {list.isPending ? (
