@@ -70,7 +70,7 @@ def test_todo_command_e_query_carrega_ator() -> None:
         if c.__name__ in nomes and "actor" in {f.name for f in dataclasses.fields(c)}
     }
     assert com_ator == nomes
-    assert len(nomes) == 7  # noqa: PLR2004
+    assert len(nomes) == 9  # noqa: PLR2004 — 7 de escala + 2 da configuração (4.8)
 
 
 def test_o_ator_nao_aparece_no_repr() -> None:

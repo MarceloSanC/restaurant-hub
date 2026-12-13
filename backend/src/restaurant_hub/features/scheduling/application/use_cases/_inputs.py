@@ -4,8 +4,10 @@ Módulo privado (precedente `identity/application/use_cases/_invitation.py`): fi
 varredura de use cases por começar com `_`. **Não escreve** — só lê ports; a escrita de
 cada use case fica no próprio `execute` (regra 10 do `check_layout`).
 
-- `settings_of`: a configuração gravada do tenant, ou os defaults de domínio — o único
-  sítio desses defaults na application.
+- `settings_of`: a configuração gravada do tenant, ou os defaults de domínio; os defaults
+  moram num sítio só na application, `default_settings`.
+- `versioned_settings_of`: o mesmo, com a versão (0 para os defaults) — Stage 4.8.
+- `require_version`: a versão esperada é inteiro `>= 0` (Stage 4.8).
 - `require_day`/`require_range`/`require_limit`: validação do pedido
   (`InvalidScheduleRequestError`). `datetime` é subclasse de `date`, então o tipo
   sozinho não barra um instante onde se pede um dia.
@@ -60,14 +62,39 @@ MAX_PAST_LIMIT = 52  # um ano de semanas (concept §7 D-PAST)
 _ONE_DAY = timedelta(days=1)
 
 
-def settings_of(config: ScheduleConfigRepository, tenant_id: TenantId) -> SchedulingSettings:
-    """A configuração do tenant, ou os defaults de domínio (concept §5.12)."""
-    stored = config.find_settings(tenant_id)
-    if stored is not None:
-        return stored
+NEVER_WRITTEN_VERSION = 0  # a versão da configuração que o tenant nunca gravou (ADR 4.8.0001)
+
+
+def default_settings() -> SchedulingSettings:
+    """Os defaults de domínio da configuração — o único sítio deles na application."""
     return SchedulingSettings(
         calendar=OperationalCalendar.default(), validation=ValidationConfig.default()
     )
+
+
+def settings_of(config: ScheduleConfigRepository, tenant_id: TenantId) -> SchedulingSettings:
+    """A configuração do tenant, ou os defaults de domínio (concept §5.12)."""
+    stored = config.find_settings(tenant_id)
+    return stored if stored is not None else default_settings()
+
+
+def versioned_settings_of(
+    config: ScheduleConfigRepository, tenant_id: TenantId
+) -> tuple[SchedulingSettings, int]:
+    """A configuração do tenant com a versão, ou os defaults na versão 0 (ADR 4.8.0001)."""
+    stored = config.find_versioned_settings(tenant_id)
+    if stored is None:
+        return default_settings(), NEVER_WRITTEN_VERSION
+    return stored.settings, stored.version
+
+
+def require_version(value: object) -> int:
+    """A versão esperada da configuração: inteiro `>= 0` — `bool` não é versão."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < NEVER_WRITTEN_VERSION:
+        raise InvalidScheduleRequestError(
+            f"expected_version deve ser um inteiro >= 0 (recebido: {value!r})"
+        )
+    return value
 
 
 def require_day(value: object, name: str) -> date:

@@ -31,7 +31,13 @@ from restaurant_hub.features.scheduling.domain.value_objects.identifiers import 
     TenantId,
     UnitId,
 )
+from restaurant_hub.features.scheduling.domain.value_objects.operational_calendar import (
+    OperationalCalendar,
+)
 from restaurant_hub.features.scheduling.domain.value_objects.time_range import TimeRange
+from restaurant_hub.features.scheduling.domain.value_objects.validation_config import (
+    ValidationConfig,
+)
 from restaurant_hub.features.scheduling.domain.value_objects.violation import ViolationKey
 
 # --- operações (uma por mutação do agregado) ------------------------------------------
@@ -179,3 +185,18 @@ class PublishScheduleCommand:
     expected_version: int
     operations: tuple[ScheduleOperation, ...]
     acknowledgements: tuple[ViolationAcknowledgement, ...] = ()
+
+
+@dataclass(frozen=True)
+class UpdateSchedulingSettingsCommand:
+    """Gravação da configuração inteira do restaurante sobre a versão vista (ADR 4.8.0001).
+
+    Sem unidade: a configuração é do tenant (ADR 4.1.0003). `expected_version` 0 é "nunca
+    gravada".
+    """
+
+    actor: Actor = field(repr=False)
+    tenant_id: TenantId
+    calendar: OperationalCalendar
+    validation: ValidationConfig
+    expected_version: int

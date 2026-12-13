@@ -25,6 +25,9 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 
+from restaurant_hub.features.scheduling.application.ports.out.schedule_config_repository import (
+    SchedulingSettings,
+)
 from restaurant_hub.features.scheduling.application.ports.out.staff_read_port import (
     StaffMember,
 )
@@ -42,7 +45,13 @@ from restaurant_hub.features.scheduling.domain.value_objects.identifiers import 
     TenantId,
     UnitId,
 )
+from restaurant_hub.features.scheduling.domain.value_objects.operational_calendar import (
+    OperationalCalendar,
+)
 from restaurant_hub.features.scheduling.domain.value_objects.time_range import TimeRange
+from restaurant_hub.features.scheduling.domain.value_objects.validation_config import (
+    ValidationConfig,
+)
 from restaurant_hub.features.scheduling.domain.value_objects.violation import Violation
 
 StaffIndex = Mapping[EmployeeId, StaffMember]
@@ -152,6 +161,21 @@ class MyScheduleResult:
 
 
 # --- mapeadores (um sítio de construção por classe) ----------------------------------
+
+
+@dataclass(frozen=True)
+class SchedulingSettingsResult:
+    """A configuração de escala do restaurante e a versão dela (ADR 4.8.0001).
+
+    Attributes:
+        calendar: o calendário operacional — o gravado, ou o default.
+        validation: a configuração de validação — a gravada, ou a default.
+        version: a versão gravada; 0 quando o tenant nunca gravou (defaults).
+    """
+
+    calendar: OperationalCalendar
+    validation: ValidationConfig
+    version: int
 
 
 def _visible(assignment: Assignment, staff: StaffIndex) -> bool:
@@ -340,4 +364,13 @@ def to_my_schedule_result(  # noqa: PLR0913 — recorte (2) + escalas + registro
         first_day=first_day,
         last_day=last_day,
         shifts=tuple(sorted(shifts, key=lambda t: (t.start, t.assignment_id))),
+    )
+
+
+def to_scheduling_settings_result(
+    settings: SchedulingSettings, version: int
+) -> SchedulingSettingsResult:
+    """A configuração com a versão — a gravada, ou os defaults na versão 0."""
+    return SchedulingSettingsResult(
+        calendar=settings.calendar, validation=settings.validation, version=version
     )

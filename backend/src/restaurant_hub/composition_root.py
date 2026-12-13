@@ -173,11 +173,17 @@ from restaurant_hub.features.scheduling.application.use_cases.get_my_schedule im
 from restaurant_hub.features.scheduling.application.use_cases.get_schedule import (
     GetScheduleUseCase,
 )
+from restaurant_hub.features.scheduling.application.use_cases.get_scheduling_settings import (
+    GetSchedulingSettingsUseCase,
+)
 from restaurant_hub.features.scheduling.application.use_cases.list_past_schedules import (
     ListPastSchedulesUseCase,
 )
 from restaurant_hub.features.scheduling.application.use_cases.publish_schedule import (
     PublishScheduleUseCase,
+)
+from restaurant_hub.features.scheduling.application.use_cases.update_scheduling_settings import (
+    UpdateSchedulingSettingsUseCase,
 )
 from restaurant_hub.features.staff.adapters.inbound.http import (
     dependencies as staff_dependencies_module,
@@ -385,6 +391,9 @@ class ApplicationDependencies:
     scheduling_get_calendar: GetCalendarUseCase
     scheduling_list_past_schedules: ListPastSchedulesUseCase
     scheduling_get_my_schedule: GetMyScheduleUseCase
+    # Stage 4.8: a configuração de escala do restaurante (ADR 4.8.0001).
+    scheduling_get_scheduling_settings: GetSchedulingSettingsUseCase
+    scheduling_update_scheduling_settings: UpdateSchedulingSettingsUseCase
     # Anotado com o **port**, como `staff_access_guard`: é o consumido pela borda.
     scheduling_access_guard: SchedulingAccessGuard
 
@@ -771,6 +780,12 @@ def wire_dependencies(
             staff=scheduling_staff_read,
             guard=scheduling_access_guard,
         ),
+        scheduling_get_scheduling_settings=GetSchedulingSettingsUseCase(
+            config=scheduling_settings, guard=scheduling_access_guard
+        ),
+        scheduling_update_scheduling_settings=UpdateSchedulingSettingsUseCase(
+            config=scheduling_settings, guard=scheduling_access_guard
+        ),
         scheduling_access_guard=scheduling_access_guard,
     )
 
@@ -850,7 +865,8 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         }
     )
 
-    # As oito entradas de scheduling (Stage 4.5): o guard e os sete use cases, uma a uma.
+    # As dez entradas de scheduling: o guard e os sete use cases da Stage 4.5, e os dois da
+    # configuração do restaurante (Stage 4.8), uma a uma.
     overrides.update(
         {
             scheduling_dependencies_module.get_access_guard: (lambda: deps.scheduling_access_guard),
@@ -869,6 +885,12 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
                 lambda: deps.scheduling_list_past_schedules
             ),
             scheduling_router_module._get_my_schedule: lambda: deps.scheduling_get_my_schedule,
+            scheduling_router_module._get_get_scheduling_settings: (
+                lambda: deps.scheduling_get_scheduling_settings
+            ),
+            scheduling_router_module._get_update_scheduling_settings: (
+                lambda: deps.scheduling_update_scheduling_settings
+            ),
         }
     )
 

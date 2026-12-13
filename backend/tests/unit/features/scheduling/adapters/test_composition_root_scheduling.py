@@ -62,11 +62,17 @@ from restaurant_hub.features.scheduling.application.use_cases.get_my_schedule im
 from restaurant_hub.features.scheduling.application.use_cases.get_schedule import (
     GetScheduleUseCase,
 )
+from restaurant_hub.features.scheduling.application.use_cases.get_scheduling_settings import (
+    GetSchedulingSettingsUseCase,
+)
 from restaurant_hub.features.scheduling.application.use_cases.list_past_schedules import (
     ListPastSchedulesUseCase,
 )
 from restaurant_hub.features.scheduling.application.use_cases.publish_schedule import (
     PublishScheduleUseCase,
+)
+from restaurant_hub.features.scheduling.application.use_cases.update_scheduling_settings import (
+    UpdateSchedulingSettingsUseCase,
 )
 from restaurant_hub.features.staff.application.facade import StaffReadFacade
 from restaurant_hub.shared.infrastructure.config.settings import Settings
@@ -90,6 +96,8 @@ _CAMPOS: dict[str, type] = {
     "scheduling_get_calendar": GetCalendarUseCase,
     "scheduling_list_past_schedules": ListPastSchedulesUseCase,
     "scheduling_get_my_schedule": GetMyScheduleUseCase,
+    "scheduling_get_scheduling_settings": GetSchedulingSettingsUseCase,
+    "scheduling_update_scheduling_settings": UpdateSchedulingSettingsUseCase,
     "scheduling_access_guard": AccessGuard,
 }
 _PROVISORIOS = ("scheduling_schedules", "scheduling_settings", "scheduling_staff_read")
@@ -100,7 +108,7 @@ def _dependencias() -> ApplicationDependencies:
     return wire_dependencies(Settings(_env_file=None))
 
 
-def test_o_conteiner_tem_os_sete_use_cases_e_o_guard_e_nenhum_port_de_dados() -> None:
+def test_o_conteiner_tem_os_nove_use_cases_e_o_guard_e_nenhum_port_de_dados() -> None:
     campos = {
         nome: campo.type
         for nome, campo in ApplicationDependencies.__dataclass_fields__.items()
@@ -142,8 +150,12 @@ def test_os_use_cases_sobre_os_adapters_reais_e_o_mesmo_grafo() -> None:
             continue
         use_case = getattr(deps, nome)
         assert use_case._guard is guard, nome
-        assert use_case._schedules is escalas, nome
-        for atributo, esperado in (("_config", configuracao), ("_staff", leitura)):
+        # Os da configuração (Stage 4.8) não leem escalas; quem tem o port tem o mesmo.
+        for atributo, esperado in (
+            ("_schedules", escalas),
+            ("_config", configuracao),
+            ("_staff", leitura),
+        ):
             if hasattr(use_case, atributo):
                 assert getattr(use_case, atributo) is esperado, (nome, atributo)
 
@@ -208,6 +220,8 @@ def test_cada_override_devolve_o_objeto_do_conteiner() -> None:
         "_get_calendar": deps.scheduling_get_calendar,
         "_get_list_past_schedules": deps.scheduling_list_past_schedules,
         "_get_my_schedule": deps.scheduling_get_my_schedule,
+        "_get_get_scheduling_settings": deps.scheduling_get_scheduling_settings,
+        "_get_update_scheduling_settings": deps.scheduling_update_scheduling_settings,
     }
     for nome, esperado in por_provedor.items():
         assert overrides[getattr(scheduling_router_module, nome)]() is esperado, nome

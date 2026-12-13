@@ -7,7 +7,8 @@ não por representante**:
 - **guard que nega** ⇒ a sentinela sobe crua (`is`) e nada acontece: nenhuma chamada a
   port de dados, nenhuma leitura do relógio, nenhum id gerado;
 - **guard permissivo** ⇒ exatamente um `authorize`, com (permissão, tenant, unidade) do
-  command;
+  command — ou um `authorize_tenant`, com (permissão, tenant), nos use cases da configuração
+  do restaurante (Stage 4.8, L-SG6);
 - **guard adversarial** (escopo com tenant e unidade inventados) ⇒ leitura e efeito
   caem no endereço do **command** — o escopo não é endereço (ADR 3.7.0001 §3);
 - **forma (AST)**: descontado o docstring, a 1ª instrução de `execute` é a chamada
@@ -24,7 +25,7 @@ import pkgutil
 import typing
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import time, timedelta
 from typing import Final
 from uuid import UUID
 
@@ -35,21 +36,28 @@ from restaurant_hub.features.scheduling.application.dtos.commands import (
     ChangeDemandQuantity,
     CreateScheduleCommand,
     PublishScheduleCommand,
+    UpdateSchedulingSettingsCommand,
 )
 from restaurant_hub.features.scheduling.application.dtos.queries import (
     EvaluateScheduleQuery,
     GetCalendarQuery,
     GetMyScheduleQuery,
     GetScheduleQuery,
+    GetSchedulingSettingsQuery,
     ListPastSchedulesQuery,
 )
 from restaurant_hub.features.scheduling.application.ports.out import access_guard
 from restaurant_hub.features.scheduling.application.ports.out.access_guard import (
     PERMISSION_MANAGE_SCHEDULE,
+    PERMISSION_MANAGE_SCHEDULE_SETTINGS,
     PERMISSION_VIEW_OWN_SCHEDULE,
     PERMISSION_VIEW_SCHEDULE,
     AccessGuard,
     AuthorizedScope,
+    AuthorizedTenantScope,
+)
+from restaurant_hub.features.scheduling.application.ports.out.schedule_config_repository import (
+    SchedulingSettings,
 )
 from restaurant_hub.features.scheduling.application.use_cases.create_schedule import (
     CreateScheduleUseCase,
@@ -66,11 +74,17 @@ from restaurant_hub.features.scheduling.application.use_cases.get_my_schedule im
 from restaurant_hub.features.scheduling.application.use_cases.get_schedule import (
     GetScheduleUseCase,
 )
+from restaurant_hub.features.scheduling.application.use_cases.get_scheduling_settings import (
+    GetSchedulingSettingsUseCase,
+)
 from restaurant_hub.features.scheduling.application.use_cases.list_past_schedules import (
     ListPastSchedulesUseCase,
 )
 from restaurant_hub.features.scheduling.application.use_cases.publish_schedule import (
     PublishScheduleUseCase,
+)
+from restaurant_hub.features.scheduling.application.use_cases.update_scheduling_settings import (
+    UpdateSchedulingSettingsUseCase,
 )
 from restaurant_hub.features.scheduling.domain.entities import (
     assignment,
@@ -92,7 +106,15 @@ from restaurant_hub.features.scheduling.domain.value_objects.identifiers import 
     TenantId,
     UnitId,
 )
+from restaurant_hub.features.scheduling.domain.value_objects.operational_calendar import (
+    DayCutoff,
+    OperationalCalendar,
+    Weekday,
+)
 from restaurant_hub.features.scheduling.domain.value_objects.time_range import TimeRange
+from restaurant_hub.features.scheduling.domain.value_objects.validation_config import (
+    ValidationConfig,
+)
 from tests.unit.features.scheduling.application.conftest import (
     COOK,
     MONDAY,
@@ -119,6 +141,7 @@ class Cenario:
     permissao: str
     le_o_sujeito: bool
     confere: Callable[[World, object], None]  # o efeito/leitura caiu no endereço do command
+    restaurante: bool = False  # alvo restaurante inteiro (`authorize_tenant`, L-SG6)
 
 
 def _resumo_em_t1(world: World, resultado: object) -> None:
@@ -147,6 +170,26 @@ def _turnos_da_ana(world: World, resultado: object) -> None:
 
 
 _LOTE = (ChangeDemandQuantity(ShiftDemandId("d1"), DemandQuantity(2)),)
+
+# A configuração semeada em t1 (≠ default) e a que a gravação escreve.
+_SEMEADA = SchedulingSettings(
+    calendar=OperationalCalendar(week_start=Weekday.MONDAY, day_cutoff=DayCutoff(time(4))),
+    validation=ValidationConfig.default(),
+)
+_NOVA_DO_CALENDARIO = OperationalCalendar(
+    week_start=Weekday.WEDNESDAY, day_cutoff=DayCutoff(time(6))
+)
+
+
+def _leu_a_configuracao_de_t1(world: World, resultado: object) -> None:
+    assert getattr(resultado, "calendar") == _SEMEADA.calendar  # noqa: B009
+
+
+def _gravou_em_t1(world: World, resultado: object) -> None:
+    gravada = world.config.find_settings(T1)
+    assert gravada is not None
+    assert gravada.calendar == _NOVA_DO_CALENDARIO
+
 
 CENARIOS: Final[dict[str, Cenario]] = {
     "create_schedule": Cenario(
@@ -198,6 +241,24 @@ CENARIOS: Final[dict[str, Cenario]] = {
         le_o_sujeito=True,
         confere=_turnos_da_ana,
     ),
+    "get_scheduling_settings": Cenario(
+        GetSchedulingSettingsUseCase,
+        lambda a: GetSchedulingSettingsQuery(a, T1),
+        PERMISSION_MANAGE_SCHEDULE_SETTINGS,
+        le_o_sujeito=False,
+        confere=_leu_a_configuracao_de_t1,
+        restaurante=True,
+    ),
+    "update_scheduling_settings": Cenario(
+        UpdateSchedulingSettingsUseCase,
+        lambda a: UpdateSchedulingSettingsCommand(
+            a, T1, _NOVA_DO_CALENDARIO, ValidationConfig.default(), 1
+        ),
+        PERMISSION_MANAGE_SCHEDULE_SETTINGS,
+        le_o_sujeito=False,
+        confere=_gravou_em_t1,
+        restaurante=True,
+    ),
 }
 
 
@@ -213,6 +274,7 @@ def _semeado() -> World:
     )
     world.schedules.add(dataclasses.replace(s1, version=1), blank_change())
     world.schedules.calls.clear()
+    world.config.set_settings(T1, _SEMEADA)
     return world
 
 
@@ -276,7 +338,12 @@ def test_ca03_guard_permissivo_recebe_exatamente_o_alvo_do_command(nome: str) ->
     ator = world.employee if cenario.permissao == PERMISSION_VIEW_OWN_SCHEDULE else world.manager
     use_case = _montar(cenario.classe, world, world.guard)
     use_case.execute(cenario.pedido(ator))  # type: ignore[attr-defined]
-    assert world.guard.calls == [f"authorize({cenario.permissao},{T1},{U1})"]
+    esperada = (
+        f"authorize_tenant({cenario.permissao},{T1})"
+        if cenario.restaurante
+        else f"authorize({cenario.permissao},{T1},{U1})"
+    )
+    assert world.guard.calls == [esperada]
 
 
 @dataclass
@@ -289,6 +356,11 @@ class _GuardAdversarial:
         return AuthorizedScope(
             tenant_id=TenantId("t-inventado"), unit_id=UnitId("u-inventada"), user_id="user-ana"
         )
+
+    def authorize_tenant(
+        self, actor: object, permission: str, *, tenant_id: str
+    ) -> AuthorizedTenantScope:
+        return AuthorizedTenantScope(tenant_id=TenantId("t-inventado"), user_id="user-ana")
 
 
 @pytest.mark.parametrize("nome", sorted(CENARIOS))
@@ -324,13 +396,13 @@ def test_ca03_a_primeira_instrucao_e_a_chamada_canonica_ao_guard(nome: str) -> N
         corpo = corpo[1:]
     primeira = corpo[0]
     permissao = _NOME_DA_PERMISSAO[CENARIOS[nome].permissao]
-    esperada = ast.dump(
-        ast.parse(
-            f"self._guard.authorize({param}.actor, {permissao}, "
-            f"tenant_id={param}.tenant_id, unit_id={param}.unit_id)",
-            mode="eval",
-        ).body
+    canonica = (
+        f"self._guard.authorize_tenant({param}.actor, {permissao}, tenant_id={param}.tenant_id)"
+        if CENARIOS[nome].restaurante
+        else f"self._guard.authorize({param}.actor, {permissao}, "
+        f"tenant_id={param}.tenant_id, unit_id={param}.unit_id)"
     )
+    esperada = ast.dump(ast.parse(canonica, mode="eval").body)
     if CENARIOS[nome].le_o_sujeito:
         assert isinstance(primeira, ast.Assign), f"{nome}: o escopo deveria ser guardado"
         assert [ast.dump(t) for t in primeira.targets] == [
@@ -344,7 +416,7 @@ def test_ca03_a_primeira_instrucao_e_a_chamada_canonica_ao_guard(nome: str) -> N
         for n in ast.walk(execute)
         if isinstance(n, ast.Call)
         and isinstance(n.func, ast.Attribute)
-        and n.func.attr == "authorize"
+        and n.func.attr in {"authorize", "authorize_tenant"}
     ]
     assert len(chamadas) == 1, f"{nome}: authorize fora da abertura"
 

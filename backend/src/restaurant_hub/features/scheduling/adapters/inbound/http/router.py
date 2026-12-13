@@ -16,6 +16,9 @@ o nomeia, nenhum schema o aceita.
 **Nenhuma rota lê `AuthorizedScope.unit_id`** (ADR 3.6.0001): a unidade do command é a do
 path. Há varredura de AST que reprova o atributo neste módulo.
 
+**A configuração do restaurante** (Stage 4.8, ADR 4.8.0001) mora fora de `/units`: o alvo é o
+restaurante inteiro, autorizado por `authorize_tenant` com `manage_schedule_settings`.
+
 **O ator vai em todo command e query** (ADR 4.3.0002): o use case autoriza de novo. A
 autorização daqui é defesa em profundidade — e é a que fecha o 403 antes de qualquer leitura.
 
@@ -30,6 +33,7 @@ from fastapi import APIRouter, Depends, status
 
 from restaurant_hub.features.scheduling.adapters.inbound.http.dependencies import (
     MANAGE_SCHEDULE_ACCESS,
+    MANAGE_SCHEDULE_SETTINGS_ACCESS,
     VIEW_OWN_SCHEDULE_ACCESS,
     VIEW_SCHEDULE_ACCESS,
     CurrentActor,
@@ -46,20 +50,26 @@ from restaurant_hub.features.scheduling.adapters.inbound.http.schemas import (
     PublishScheduleRequest,
     ScheduleResponse,
     ScheduleSummaryResponse,
+    SchedulingSettingsResponse,
+    UpdateSchedulingSettingsRequest,
     check_acknowledgement_identifiers,
     check_operation_identifiers,
     to_acknowledgement,
+    to_calendar,
     to_operation,
+    to_validation,
 )
 from restaurant_hub.features.scheduling.application.dtos.commands import (
     CreateScheduleCommand,
     PublishScheduleCommand,
+    UpdateSchedulingSettingsCommand,
 )
 from restaurant_hub.features.scheduling.application.dtos.queries import (
     EvaluateScheduleQuery,
     GetCalendarQuery,
     GetMyScheduleQuery,
     GetScheduleQuery,
+    GetSchedulingSettingsQuery,
     ListPastSchedulesQuery,
 )
 from restaurant_hub.features.scheduling.application.use_cases.create_schedule import (
@@ -77,11 +87,17 @@ from restaurant_hub.features.scheduling.application.use_cases.get_my_schedule im
 from restaurant_hub.features.scheduling.application.use_cases.get_schedule import (
     GetScheduleUseCase,
 )
+from restaurant_hub.features.scheduling.application.use_cases.get_scheduling_settings import (
+    GetSchedulingSettingsUseCase,
+)
 from restaurant_hub.features.scheduling.application.use_cases.list_past_schedules import (
     ListPastSchedulesUseCase,
 )
 from restaurant_hub.features.scheduling.application.use_cases.publish_schedule import (
     PublishScheduleUseCase,
+)
+from restaurant_hub.features.scheduling.application.use_cases.update_scheduling_settings import (
+    UpdateSchedulingSettingsUseCase,
 )
 from restaurant_hub.features.scheduling.domain.value_objects.identifiers import (
     ScheduleId,
@@ -127,6 +143,14 @@ def _get_list_past_schedules() -> ListPastSchedulesUseCase:
 
 def _get_my_schedule() -> GetMyScheduleUseCase:
     _not_wired("scheduling_get_my_schedule")
+
+
+def _get_get_scheduling_settings() -> GetSchedulingSettingsUseCase:
+    _not_wired("scheduling_get_scheduling_settings")
+
+
+def _get_update_scheduling_settings() -> UpdateSchedulingSettingsUseCase:
+    _not_wired("scheduling_update_scheduling_settings")
 
 
 # ---------------------------------------------------------------------------
@@ -343,3 +367,41 @@ def get_my_schedule(  # noqa: PLR0913 — endereço + recorte (2) + ator, guard 
         )
     )
     return MyScheduleResponse.from_result(result)
+
+
+# ---------------------------------------------------------------------------
+# C1/C2 — a configuração de escala do restaurante (Stage 4.8, ADR 4.8.0001)
+# ---------------------------------------------------------------------------
+
+
+@router.get("/scheduling-settings", response_model=SchedulingSettingsResponse)
+def get_scheduling_settings(
+    actor: CurrentActor,
+    guard: SchedulingAccessGuard,
+    use_case: Annotated[GetSchedulingSettingsUseCase, Depends(_get_get_scheduling_settings)],
+) -> SchedulingSettingsResponse:
+    """A configuração vigente com a versão — os defaults na versão 0, se nunca gravada."""
+    scope = guard.authorize_tenant(actor, MANAGE_SCHEDULE_SETTINGS_ACCESS.permission)
+    result = use_case.execute(GetSchedulingSettingsQuery(actor=actor, tenant_id=scope.tenant_id))
+    return SchedulingSettingsResponse.from_result(result)
+
+
+@router.put("/scheduling-settings", response_model=SchedulingSettingsResponse)
+def update_scheduling_settings(
+    payload: UpdateSchedulingSettingsRequest,
+    actor: CurrentActor,
+    guard: SchedulingAccessGuard,
+    use_case: Annotated[UpdateSchedulingSettingsUseCase, Depends(_get_update_scheduling_settings)],
+) -> SchedulingSettingsResponse:
+    """Grava a configuração inteira sobre `expected_version` — vale dali para frente."""
+    scope = guard.authorize_tenant(actor, MANAGE_SCHEDULE_SETTINGS_ACCESS.permission)
+    result = use_case.execute(
+        UpdateSchedulingSettingsCommand(
+            actor=actor,
+            tenant_id=scope.tenant_id,
+            calendar=to_calendar(payload.calendar),
+            validation=to_validation(payload.validation),
+            expected_version=payload.expected_version,
+        )
+    )
+    return SchedulingSettingsResponse.from_result(result)
