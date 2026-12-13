@@ -22,6 +22,11 @@ nomeado no contrato `bc-independence`.
 - **L-SG2/L-SG5 — ator sem tenant é negado aqui**, e não delegado à matriz de papéis, com a
   `PermissionDeniedError` de identity (a mesma faixa 403 de corpo constante).
 - **L-SG4 — o sujeito é o do token** (`AccessPrincipal.user_id`), que identity reconsulta.
+- **L-SG6 — o restaurante inteiro** (`authorize_tenant`, Stage 4.8): a mesma resolução do
+  tenant e a mesma negação do ator sem tenant, com `unit_id=None` para a fachada — que
+  dispensa a unidade só para as permissões tenant-wide de identity (ADR 3.4.0008). A
+  permissão fora de `TENANT_WIDE_PERMISSIONS` é recusada aqui, antes de identity: com
+  `unit_id=None`, uma permissão por unidade passaria para o `owner` (bypass de escopo).
 """
 
 from collections.abc import Callable
@@ -32,8 +37,10 @@ from restaurant_hub.features.identity.application.facade import (
     PermissionDeniedError,
 )
 from restaurant_hub.features.scheduling.application.ports.out.access_guard import (
+    TENANT_WIDE_PERMISSIONS,
     Actor,
     AuthorizedScope,
+    AuthorizedTenantScope,
 )
 from restaurant_hub.features.scheduling.domain.value_objects.identifiers import (
     TenantId,
@@ -72,14 +79,50 @@ class LocalAccessGuard:
             PermissionDeniedError: ator autorizado sem tenant (L-SG2/L-SG5).
             Exception: qualquer outra exceção de identity, sem tradução (L-SG1).
         """
-        if not isinstance(actor, AccessPrincipal):
-            msg = f"ator não autenticado por este guard: {type(actor).__name__}"
-            raise TypeError(msg)
+        principal = _principal(actor)
+        target_tenant_id = self._decide(principal, permission, tenant_id, unit_id)
+        return AuthorizedScope(
+            tenant_id=TenantId(target_tenant_id),
+            unit_id=UnitId(unit_id),
+            user_id=principal.user_id,
+        )
 
-        target_tenant_id = tenant_id if tenant_id is not None else actor.tenant_id
+    def authorize_tenant(
+        self,
+        actor: Actor,
+        permission: str,
+        *,
+        tenant_id: str | None = None,
+    ) -> AuthorizedTenantScope:
+        """O restaurante inteiro, para uma permissão tenant-wide (L-SG6).
+
+        Raises:
+            ValueError: permissão fora de `TENANT_WIDE_PERMISSIONS` — antes de identity.
+            TypeError: `actor` não veio de `authenticate` deste guard.
+            PermissionDeniedError: ator autorizado sem tenant (L-SG2/L-SG5).
+            Exception: qualquer outra exceção de identity, sem tradução (L-SG1).
+        """
+        if permission not in TENANT_WIDE_PERMISSIONS:
+            msg = f"permissão não é tenant-wide: {permission!r}"
+            raise ValueError(msg)
+        principal = _principal(actor)
+        target_tenant_id = self._decide(principal, permission, tenant_id, None)
+        return AuthorizedTenantScope(
+            tenant_id=TenantId(target_tenant_id), user_id=principal.user_id
+        )
+
+    def _decide(
+        self,
+        principal: AccessPrincipal,
+        permission: str,
+        tenant_id: str | None,
+        unit_id: str | None,
+    ) -> str:
+        """Resolve o tenant omitido (L-SG5), delega a identity e nega o ator sem tenant."""
+        target_tenant_id = tenant_id if tenant_id is not None else principal.tenant_id
 
         grant = self._access.authorize(
-            actor, permission, tenant_id=target_tenant_id, unit_id=unit_id
+            principal, permission, tenant_id=target_tenant_id, unit_id=unit_id
         )
 
         actor_tenant_id = grant.actor_tenant_id
@@ -87,9 +130,12 @@ class LocalAccessGuard:
             # A exceção de identity, e não uma nova de scheduling: "este ator não pode agir
             # sobre este alvo", com a mesma faixa 403 de corpo constante (L-SG1).
             raise PermissionDeniedError(grant.role, permission)
+        return target_tenant_id
 
-        return AuthorizedScope(
-            tenant_id=TenantId(target_tenant_id),
-            unit_id=UnitId(unit_id),
-            user_id=actor.user_id,
-        )
+
+def _principal(actor: Actor) -> AccessPrincipal:
+    """O ator como `AccessPrincipal`, ou `TypeError` — defeito de wiring, não um 403."""
+    if not isinstance(actor, AccessPrincipal):
+        msg = f"ator não autenticado por este guard: {type(actor).__name__}"
+        raise TypeError(msg)
+    return actor
