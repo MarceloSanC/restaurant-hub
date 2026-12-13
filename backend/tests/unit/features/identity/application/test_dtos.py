@@ -49,6 +49,7 @@ from restaurant_hub.features.identity.application.dtos.results import (
     UnitTimezoneResult,
     UserResult,
 )
+from restaurant_hub.features.identity.application.dtos.tokens import AccessTokenClaims
 from restaurant_hub.features.identity.domain.value_objects.email import Email
 from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     RestaurantId,
@@ -428,3 +429,52 @@ def test_ator_e_o_primeiro_campo_e_nao_tem_default(nome: str) -> None:
     assert primeiro.default_factory is dataclasses.MISSING
     with pytest.raises(TypeError, match="actor_id"):
         classe()
+
+
+# Issue #282 (ADR 0.0.0028) — a coerência da claim `act` mora nas claims, uma cópia só.
+_REST_1 = RestaurantId("rest-1")
+
+
+def _claims_com_act(
+    *,
+    act: str = "adm-1",
+    role: Role = Role.OWNER,
+    tenant: RestaurantId | None = _REST_1,
+) -> AccessTokenClaims:
+    return AccessTokenClaims(
+        subject=UserId("adm-1"),
+        role=role,
+        tenant_id=tenant,
+        session_id=SessionId("s"),
+        expires_at=datetime(2026, 12, 12, tzinfo=UTC),
+        act_subject=UserId(act),
+    )
+
+
+def test_claims_de_acesso_expoem_o_tenant_em_que_o_admin_age() -> None:
+    acesso = _claims_com_act()
+    normal = AccessTokenClaims(
+        subject=UserId("dono"),
+        role=Role.OWNER,
+        tenant_id=RestaurantId("rest-1"),
+        session_id=SessionId("s"),
+        expires_at=datetime(2026, 12, 12, tzinfo=UTC),
+    )
+
+    assert acesso.acting_tenant_id == "rest-1"
+    assert normal.act_subject is None
+    assert normal.acting_tenant_id is None
+
+
+@pytest.mark.parametrize(
+    "campos",
+    [
+        pytest.param({"act": "outro"}, id="act-diferente-do-sub"),
+        pytest.param({"role": Role.MANAGER}, id="papel-que-nao-e-dono"),
+        pytest.param({"role": Role.PLATFORM_ADMIN, "tenant": None}, id="papel-de-admin"),
+        pytest.param({"tenant": None}, id="sem-tenant"),
+    ],
+)
+def test_claims_com_act_incoerente_nao_se_formam(campos: dict[str, object]) -> None:
+    with pytest.raises(ValueError, match="act"):
+        _claims_com_act(**campos)  # type: ignore[arg-type]

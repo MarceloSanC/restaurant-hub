@@ -17,7 +17,10 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from restaurant_hub.features.identity.application.dtos.identifiers import SessionId
-from restaurant_hub.features.identity.domain.value_objects.identifiers import UserId
+from restaurant_hub.features.identity.domain.value_objects.identifiers import (
+    RestaurantId,
+    UserId,
+)
 
 
 @dataclass(frozen=True)
@@ -31,6 +34,10 @@ class Session:
         issued_at: instante da emissão.
         expires_at: instante em que a sessão deixa de valer.
         revoked_at: instante da revogação, ou `None` se nunca revogada.
+        acting_tenant_id: o restaurante em que o `platform_admin` dono da sessão
+            age como dono (sessão de acesso, ADR 0.0.0028), ou `None` numa sessão
+            normal. Gravado para que a rotação reemita o **mesmo** acesso, e não um
+            token de admin.
     """
 
     id: SessionId
@@ -39,6 +46,7 @@ class Session:
     issued_at: datetime
     expires_at: datetime
     revoked_at: datetime | None = None
+    acting_tenant_id: RestaurantId | None = None
 
     def is_active(self, now: datetime) -> bool:
         """True se a sessão ainda vale em `now`.

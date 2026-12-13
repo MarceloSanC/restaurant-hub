@@ -145,6 +145,8 @@ def test_sessions_nao_guarda_valor_de_token(cenario: Engine) -> None:
         "issued_at",
         "expires_at",
         "revoked_at",
+        # Issue #282 (ADR 0.0.0028): o restaurante da sessão de acesso como dono.
+        "acting_tenant_id",
     }
 
 
@@ -311,3 +313,48 @@ def test_purge_poupa_sessao_revogada_mas_ainda_nao_expirada(cenario: Engine) -> 
 
 def test_purge_em_banco_vazio_devolve_zero(cenario: Engine) -> None:
     assert PostgresSessionRepository(cenario).purge_expired(_NOW) == 0
+
+
+# ---------------------------------------------------------------------------
+# Issue #282 — a sessão de acesso como dono grava o restaurante (ADR 0.0.0028)
+# ---------------------------------------------------------------------------
+
+
+def test_sessao_de_acesso_faz_round_trip_do_restaurante(cenario: Engine) -> None:
+    repo = PostgresSessionRepository(cenario)
+    PostgresUserRepository(cenario).add(
+        User(id=UserId("adm"), email=Email("adm@x.com"), role=Role.PLATFORM_ADMIN, tenant_id=None),
+        _HASH,
+    )
+    acesso = Session(
+        id=SessionId("sess-acesso"),
+        user_id=UserId("adm"),
+        refresh_token_fingerprint="fp::acesso",
+        issued_at=_NOW,
+        expires_at=_NOW + _TTL,
+        acting_tenant_id=RestaurantId("rest-a"),
+    )
+    repo.add(acesso)
+    repo.add(_session())
+
+    lida = repo.find_by_fingerprint("fp::acesso")
+    normal = repo.find_by_fingerprint("fp::abc")
+
+    assert lida is not None
+    assert lida.acting_tenant_id == "rest-a"
+    assert normal is not None
+    assert normal.acting_tenant_id is None
+
+
+def test_sessao_de_acesso_a_restaurante_inexistente_nao_e_gravada(cenario: Engine) -> None:
+    """A FK para `restaurants` sobe como `IntegrityError`, como a do usuário."""
+    sessao = Session(
+        id=SessionId("sess-x"),
+        user_id=UserId("user-1"),
+        refresh_token_fingerprint="fp::x",
+        issued_at=_NOW,
+        expires_at=_NOW + _TTL,
+        acting_tenant_id=RestaurantId("fantasma"),
+    )
+    with pytest.raises(IntegrityError):
+        PostgresSessionRepository(cenario).add(sessao)

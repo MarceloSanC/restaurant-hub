@@ -163,8 +163,25 @@ def test_sessao_faz_round_trip_e_nao_carrega_valor_de_token() -> None:
         "issued_at",
         "expires_at",
         "revoked_at",
+        # Issue #282 (ADR 0.0.0028): o restaurante da sessão de acesso como dono.
+        "acting_tenant_id",
     }
     assert mappers.row_to_session(_linha(**linha)) == sessao
+
+
+def test_sessao_de_acesso_faz_round_trip_do_restaurante() -> None:
+    sessao = Session(
+        id=SessionId("sess-acesso"),
+        user_id=UserId("adm"),
+        refresh_token_fingerprint="fp::acesso",
+        issued_at=_NOW,
+        expires_at=_NOW + timedelta(days=7),
+        acting_tenant_id=RestaurantId("rest-1"),
+    )
+    linha = mappers.session_to_row(sessao)
+
+    assert linha["acting_tenant_id"] == "rest-1"
+    assert mappers.row_to_session(_linha(**linha)).acting_tenant_id == "rest-1"
 
 
 # ---------------------------------------------------------------------------
@@ -323,6 +340,7 @@ def test_datetime_lido_em_outro_fuso_volta_em_utc() -> None:
             issued_at=em_sao_paulo,
             expires_at=em_sao_paulo + timedelta(days=7),
             revoked_at=None,
+            acting_tenant_id=None,
         )
     )
 
@@ -346,6 +364,7 @@ def test_datetime_naive_e_interpretado_como_utc() -> None:
             issued_at=datetime(2026, 7, 19, 12, 0),
             expires_at=datetime(2026, 7, 26, 12, 0),
             revoked_at=None,
+            acting_tenant_id=None,
         )
     )
     assert sessao.issued_at.tzinfo == UTC
@@ -361,6 +380,7 @@ def test_revoked_at_nulo_continua_nulo() -> None:
             issued_at=_NOW,
             expires_at=_NOW + timedelta(days=7),
             revoked_at=None,
+            acting_tenant_id=None,
         )
     )
     assert sessao.revoked_at is None
@@ -376,6 +396,7 @@ def test_revoked_at_preenchido_volta_em_utc() -> None:
             issued_at=_NOW,
             expires_at=_NOW + timedelta(days=7),
             revoked_at=_NOW.astimezone(sao_paulo),
+            acting_tenant_id=None,
         )
     )
     assert sessao.revoked_at is not None

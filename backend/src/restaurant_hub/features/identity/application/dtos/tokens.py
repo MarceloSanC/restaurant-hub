@@ -44,6 +44,17 @@ class AccessTokenClaims:
         tenant_id: tenant do usuário; `None` para `platform_admin`.
         session_id: sessão que originou o token.
         expires_at: instante de expiração do access token.
+        act_subject: o `platform_admin` que age como dono numa sessão de acesso
+            (claim `act` da RFC 8693 §4.1; ADR 0.0.0028), ou `None` numa sessão
+            normal. Numa sessão de acesso o `subject` **é** o próprio admin — o
+            token não se passa por um dono real —, o papel é `owner` e o tenant é
+            o restaurante escolhido.
+
+    Raises:
+        ValueError: `act_subject` incoerente com o resto do token — diferente do
+            `subject`, papel que não é `owner` ou tenant ausente. O decode do
+            adapter traduz em `InvalidAccessTokenError`, então um token com `act`
+            malformado é recusado como qualquer outro inválido.
     """
 
     subject: UserId
@@ -51,3 +62,20 @@ class AccessTokenClaims:
     tenant_id: RestaurantId | None
     session_id: SessionId
     expires_at: datetime
+    act_subject: UserId | None = None
+
+    def __post_init__(self) -> None:
+        if self.act_subject is None:
+            return
+        if (
+            self.act_subject != self.subject
+            or self.role is not Role.OWNER
+            or self.tenant_id is None
+        ):
+            msg = "claim act incoerente: acesso como dono exige sub=act.sub, owner e tenant"
+            raise ValueError(msg)
+
+    @property
+    def acting_tenant_id(self) -> RestaurantId | None:
+        """O tenant em que o admin age como dono, ou `None` numa sessão normal."""
+        return self.tenant_id if self.act_subject is not None else None
