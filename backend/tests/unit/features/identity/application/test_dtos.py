@@ -43,6 +43,7 @@ from restaurant_hub.features.identity.application.dtos.results import (
     AuthenticationResult,
     AuthorizedActor,
     MyAccountResult,
+    PlatformRestaurantResult,
     ProvisionedAccountResult,
     ProvisionedRestaurantResult,
     UnitResult,
@@ -73,6 +74,7 @@ _RESULT_CLASSES = (
     ProvisionedRestaurantResult,
     UnitTimezoneResult,
     MyAccountResult,
+    PlatformRestaurantResult,
 )
 
 # Prefixo dos módulos de entidade — o que um result nunca pode carregar.
@@ -102,7 +104,9 @@ _ENTITIES_MODULE = "restaurant_hub.features.identity.domain.entities"
 # 32 desde a Stage 3.10, que acrescenta `FindAccountByEmailCommand` e
 # `AccountSummaryResult`.
 # 34 desde a issue #258, que acrescenta `GetMyAccountCommand` e `MyAccountResult`.
-_TOTAL_DE_DTOS = 34
+# 37 desde a issue #282, que acrescenta `StartImpersonationCommand`,
+# `ListPlatformRestaurantsCommand` e `PlatformRestaurantResult`.
+_TOTAL_DE_DTOS = 37
 
 
 def test_create_user_command_tem_unit_ids_vazio_por_padrao() -> None:
@@ -395,6 +399,9 @@ _COMMANDS_QUE_AGEM_POR_ATOR = frozenset(
         "CreateUserCommand",
         "InviteUserCommand",
         "InviteOwnerCommand",
+        # Issue #282 (ADR 0.0.0028) — as duas ações de plataforma do acesso como dono.
+        "StartImpersonationCommand",
+        "ListPlatformRestaurantsCommand",
     }
 )
 

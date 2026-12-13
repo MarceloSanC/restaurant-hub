@@ -163,6 +163,28 @@ class AuthorizeActionCommand:
 
 
 @dataclass(frozen=True)
+class StartImpersonationCommand:
+    """O `platform_admin` pede uma sessão que age como dono de um restaurante.
+
+    Issue #282, ADR 0.0.0028. `restaurant_id` é o **recurso** pedido (vem do corpo e
+    é resolvido contra o banco, 404 se não existe); o ator e o `acting_tenant_id` vêm
+    do token verificado. Uma sessão que já é de acesso não emite outra.
+    """
+
+    actor_id: UserId
+    restaurant_id: RestaurantId
+    acting_tenant_id: RestaurantId | None = None
+
+
+@dataclass(frozen=True)
+class ListPlatformRestaurantsCommand:
+    """O diretório de restaurantes do `platform_admin` (issue #282, ADR 0.0.0028)."""
+
+    actor_id: UserId
+    acting_tenant_id: RestaurantId | None = None
+
+
+@dataclass(frozen=True)
 class GetMyAccountCommand:
     """Leitura da própria conta pelo login autenticado (issue #258, ADR 0.0.0026).
 

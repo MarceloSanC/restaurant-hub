@@ -174,6 +174,19 @@ class MyAccountResult:
 
 
 @dataclass(frozen=True)
+class PlatformRestaurantResult:
+    """Um restaurante do diretório da plataforma, com as suas unidades (ADR 0.0.0028).
+
+    É o que o `platform_admin` vê para escolher onde agir como dono. `units` vem em
+    ordem de nome e id.
+    """
+
+    id: RestaurantId
+    name: str
+    units: tuple[UnitResult, ...]
+
+
+@dataclass(frozen=True)
 class AuthenticationResult:
     """Par de tokens emitido por um login bem-sucedido.
 
@@ -248,6 +261,20 @@ def to_my_account_result(
         units=tuple(to_unit_result(unit) for unit in units),
         impersonated_by_user_id=impersonator.id if impersonator is not None else None,
         impersonated_by_email=impersonator.email if impersonator is not None else None,
+    )
+
+
+def to_platform_restaurant_result(
+    restaurant: Restaurant, units: tuple[Unit, ...]
+) -> PlatformRestaurantResult:
+    """O único sítio de construção de `PlatformRestaurantResult` (regra 8).
+
+    `units` chega já ordenada pelo use case; aqui só se converte.
+    """
+    return PlatformRestaurantResult(
+        id=restaurant.id,
+        name=restaurant.name,
+        units=tuple(to_unit_result(unit) for unit in units),
     )
 
 

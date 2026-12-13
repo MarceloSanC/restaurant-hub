@@ -28,3 +28,12 @@ class RestaurantRepository(Protocol):
     def find_by_id(self, restaurant_id: RestaurantId) -> Restaurant | None:
         """Devolve o restaurante, ou `None` se não existir."""
         ...
+
+    def list_all(self) -> tuple[Restaurant, ...]:
+        """Todos os restaurantes da plataforma (issue #282, ADR 0.0.0028).
+
+        Leitura de **plataforma**, sem tenant: só o diretório de restaurantes do
+        `platform_admin` a usa, depois de autorizar `manage_platform`. **Sem ordem
+        prometida** — quem precisa de ordem a impõe. Sem restaurante, `()`.
+        """
+        ...

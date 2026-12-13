@@ -752,3 +752,15 @@ def test_set_password_hash_de_usuario_inexistente_nao_cria_linha(repos: Reposito
         repos.usuarios.set_password_hash(UserId("fantasma"), PasswordHash("hashed::x"))
 
     assert repos.usuarios.find_by_id(UserId("fantasma")) is None
+
+
+def test_listagem_de_todos_os_restaurantes(repos: Repositorios) -> None:
+    """Issue #282 (ADR 0.0.0028) — o diretório da plataforma; sem ordem prometida."""
+    assert repos.restaurantes.list_all() == ()
+    repos.restaurantes.add(Restaurant(id=RestaurantId("rest-x"), name="Xis"))
+    repos.restaurantes.add(Restaurant(id=RestaurantId("rest-y"), name="Ypsilon"))
+
+    listados = repos.restaurantes.list_all()
+
+    assert isinstance(listados, tuple)
+    assert sorted((r.id, r.name) for r in listados) == [("rest-x", "Xis"), ("rest-y", "Ypsilon")]

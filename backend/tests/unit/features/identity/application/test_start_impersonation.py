@@ -1,0 +1,174 @@
+"""O admin da plataforma abre uma sessão que age como dono (issue #282, ADR 0.0.0028).
+
+A autorização em si (só `manage_platform`, primeira instrução) é fixada pela tabela de
+`test_use_cases_authorize.py`; aqui, o que a sessão emitida carrega e o que não faz.
+"""
+
+import logging
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from restaurant_hub.features.identity.application.dtos.commands import (
+    AuthorizeActionCommand,
+    StartImpersonationCommand,
+)
+from restaurant_hub.features.identity.application.dtos.identifiers import PasswordHash
+from restaurant_hub.features.identity.application.errors import (
+    PermissionDeniedError,
+    RestaurantNotFoundError,
+)
+from restaurant_hub.features.identity.application.use_cases.authorize_action import (
+    AuthorizeActionUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.start_impersonation import (
+    StartImpersonationUseCase,
+)
+from restaurant_hub.features.identity.domain.entities.restaurant import Restaurant
+from restaurant_hub.features.identity.domain.entities.user import User
+from restaurant_hub.features.identity.domain.value_objects.email import Email
+from restaurant_hub.features.identity.domain.value_objects.identifiers import (
+    RestaurantId,
+    UserId,
+)
+from restaurant_hub.features.identity.domain.value_objects.permission import Permission
+from restaurant_hub.features.identity.domain.value_objects.role import Role
+from tests.fakes.features.identity.fake_token_issuer import FakeTokenIssuer
+from tests.fakes.features.identity.in_memory_restaurant_repository import (
+    InMemoryRestaurantRepository,
+)
+from tests.fakes.features.identity.in_memory_session_repository import (
+    InMemorySessionRepository,
+)
+from tests.fakes.features.identity.in_memory_unit_repository import InMemoryUnitRepository
+from tests.fakes.features.identity.in_memory_user_repository import InMemoryUserRepository
+from tests.fakes.shared.fake_clock import FakeClock
+from tests.fakes.shared.fake_id_generator import FakeIdGenerator
+
+pytestmark = pytest.mark.unit
+
+_NOW = datetime(2026, 12, 12, 15, 0, tzinfo=UTC)
+_ADMIN = UserId("adm-1")
+_REST = RestaurantId("rest-a")
+
+
+class _Mundo:
+    def __init__(self) -> None:
+        self.users = InMemoryUserRepository()
+        self.restaurants = InMemoryRestaurantRepository()
+        self.sessions = InMemorySessionRepository()
+        self.issuer = FakeTokenIssuer()
+        self.restaurants.add(Restaurant(id=_REST, name="Cantina"))
+        self.users.add(
+            User(id=_ADMIN, email=Email("adm@x.com"), role=Role.PLATFORM_ADMIN, tenant_id=None),
+            PasswordHash("h"),
+        )
+        self.users.add(
+            User(id=UserId("dono"), email=Email("dono@x.com"), role=Role.OWNER, tenant_id=_REST),
+            PasswordHash("h"),
+        )
+        self.use_case = StartImpersonationUseCase(
+            users=self.users,
+            restaurants=self.restaurants,
+            sessions=self.sessions,
+            token_issuer=self.issuer,
+            id_generator=FakeIdGenerator(),
+            clock=FakeClock(_NOW),
+            access_token_ttl=timedelta(minutes=15),
+            refresh_token_ttl=timedelta(days=14),
+            authorizer=AuthorizeActionUseCase(self.users, InMemoryUnitRepository()),
+        )
+
+    def acessar(
+        self,
+        actor: UserId = _ADMIN,
+        restaurant: RestaurantId = _REST,
+        acting: RestaurantId | None = None,
+    ) -> object:
+        return self.use_case.execute(
+            StartImpersonationCommand(
+                actor_id=actor, restaurant_id=restaurant, acting_tenant_id=acting
+            )
+        )
+
+
+def test_emite_token_de_dono_com_o_admin_no_sub_e_no_act() -> None:
+    mundo = _Mundo()
+
+    mundo.acessar()
+
+    (claims,) = mundo.issuer.issued_claims
+    assert claims.subject == _ADMIN
+    assert claims.act_subject == _ADMIN
+    assert claims.role is Role.OWNER
+    assert claims.tenant_id == _REST
+    assert claims.expires_at == _NOW + timedelta(minutes=15)
+
+
+def test_grava_sessao_propria_do_admin_com_o_restaurante() -> None:
+    mundo = _Mundo()
+
+    resultado = mundo.acessar()
+
+    (sessao,) = mundo.sessions.sessions.values()
+    assert sessao.user_id == _ADMIN
+    assert sessao.acting_tenant_id == _REST
+    assert sessao.refresh_token_fingerprint == mundo.issuer.fingerprint(
+        resultado.refresh_token  # type: ignore[attr-defined]
+    )
+
+
+def test_restaurante_inexistente_e_404_sem_sessao() -> None:
+    mundo = _Mundo()
+
+    with pytest.raises(RestaurantNotFoundError):
+        mundo.acessar(restaurant=RestaurantId("fantasma"))
+    assert mundo.sessions.sessions == {}
+    assert mundo.issuer.issued_claims == []
+
+
+def test_sessao_de_acesso_nao_emite_outra() -> None:
+    mundo = _Mundo()
+
+    with pytest.raises(PermissionDeniedError):
+        mundo.acessar(acting=_REST)
+    assert mundo.sessions.sessions == {}
+
+
+def test_dono_de_verdade_nao_acessa() -> None:
+    mundo = _Mundo()
+
+    with pytest.raises(PermissionDeniedError):
+        mundo.acessar(actor=UserId("dono"))
+
+
+def test_registra_o_inicio_do_acesso_no_log(caplog: pytest.LogCaptureFixture) -> None:
+    mundo = _Mundo()
+
+    with caplog.at_level(logging.INFO):
+        mundo.acessar()
+
+    (registro,) = [r for r in caplog.records if "acesso como dono" in r.getMessage()]
+    mensagem = registro.getMessage()
+    assert "admin=adm-1" in mensagem
+    assert "restaurante=rest-a" in mensagem
+    assert _NOW.isoformat() in mensagem
+
+
+def test_o_token_emitido_autoriza_como_dono_do_restaurante() -> None:
+    """Ponta a ponta na application: o acesso do token vale na decisão de acesso."""
+    mundo = _Mundo()
+    mundo.acessar()
+    (claims,) = mundo.issuer.issued_claims
+    autorizar = AuthorizeActionUseCase(mundo.users, InMemoryUnitRepository())
+
+    ator = autorizar.execute(
+        AuthorizeActionCommand(
+            actor_id=claims.subject,
+            permission=Permission.MANAGE_TENANT,
+            tenant_id=claims.tenant_id,
+            acting_tenant_id=claims.acting_tenant_id,
+        )
+    )
+    assert ator.role is Role.OWNER
+    assert ator.actor_tenant_id == _REST

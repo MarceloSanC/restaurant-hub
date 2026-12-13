@@ -36,8 +36,11 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     CreateUserCommand,
     InviteOwnerCommand,
     InviteUserCommand,
+    ListPlatformRestaurantsCommand,
     ProvisionRestaurantCommand,
+    StartImpersonationCommand,
 )
+from restaurant_hub.features.identity.application.dtos.identifiers import PasswordHash
 from restaurant_hub.features.identity.application.ports.out.action_authorizer import (
     ActionAuthorizer,
 )
@@ -53,11 +56,18 @@ from restaurant_hub.features.identity.application.use_cases.invite_owner import 
 from restaurant_hub.features.identity.application.use_cases.invite_user import (
     InviteUserUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.list_platform_restaurants import (
+    ListPlatformRestaurantsUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.provision_restaurant import (
     ProvisionRestaurantUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.start_impersonation import (
+    StartImpersonationUseCase,
+)
 from restaurant_hub.features.identity.domain.entities.restaurant import Restaurant
 from restaurant_hub.features.identity.domain.entities.unit import Unit
+from restaurant_hub.features.identity.domain.entities.user import User
 from restaurant_hub.features.identity.domain.value_objects.email import Email
 from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     RestaurantId,
@@ -68,11 +78,15 @@ from restaurant_hub.features.identity.domain.value_objects.permission import Per
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 from tests.fakes.features.identity.fake_password_hasher import FakePasswordHasher
 from tests.fakes.features.identity.fake_setup_token_issuer import FakeSetupTokenIssuer
+from tests.fakes.features.identity.fake_token_issuer import FakeTokenIssuer
 from tests.fakes.features.identity.in_memory_password_setup_token_repository import (
     InMemoryPasswordSetupTokenRepository,
 )
 from tests.fakes.features.identity.in_memory_restaurant_repository import (
     InMemoryRestaurantRepository,
+)
+from tests.fakes.features.identity.in_memory_session_repository import (
+    InMemorySessionRepository,
 )
 from tests.fakes.features.identity.in_memory_unit_of_work import InMemoryUnitOfWork
 from tests.fakes.features.identity.in_memory_unit_repository import InMemoryUnitRepository
@@ -97,7 +111,9 @@ U2 = UnitId("unit-2")
 # produziria outra sequência de pedidos.
 UNIDADES_PEDIDAS = (U2, U1, U2)
 # Os parâmetros de construtor que não são port: não têm o que espionar.
-ESCALARES = frozenset({"invitation_ttl", "base_url", "authorizer"})
+ESCALARES = frozenset(
+    {"invitation_ttl", "base_url", "authorizer", "access_token_ttl", "refresh_token_ttl"}
+)
 
 
 class Espiao:
@@ -246,6 +262,40 @@ def _invite_user(autorizador: object) -> Montagem:
     )
 
 
+def _start_impersonation(autorizador: object) -> Montagem:
+    grafo = _grafo_de_convite()
+    users = grafo["users"]
+    assert isinstance(users, InMemoryUserRepository)
+    users.add(
+        User(id=ATOR, email=Email("adm@x.com"), role=Role.PLATFORM_ADMIN, tenant_id=None),
+        PasswordHash("h"),
+    )
+    return montar(
+        StartImpersonationUseCase,
+        StartImpersonationCommand(actor_id=ATOR, restaurant_id=TENANT),
+        {
+            "users": users,
+            "restaurants": grafo["restaurants"],
+            "sessions": InMemorySessionRepository(),
+            "token_issuer": FakeTokenIssuer(),
+            "id_generator": grafo["id_generator"],
+            "clock": grafo["clock"],
+        },
+        autorizador,
+        {"access_token_ttl": timedelta(minutes=15), "refresh_token_ttl": timedelta(days=14)},
+    )
+
+
+def _list_platform_restaurants(autorizador: object) -> Montagem:
+    grafo = _grafo_de_convite()
+    return montar(
+        ListPlatformRestaurantsUseCase,
+        ListPlatformRestaurantsCommand(actor_id=ATOR),
+        {"restaurants": grafo["restaurants"], "units": grafo["units"]},
+        autorizador,
+    )
+
+
 # módulo de `use_cases/` → montagem. Cresce por Task; a totalidade contra a pasta
 # nasce na Task 06, quando os cinco estão aqui.
 CENARIOS: dict[str, Callable[[object], Montagem]] = {
@@ -254,6 +304,9 @@ CENARIOS: dict[str, Callable[[object], Montagem]] = {
     "create_unit": _create_unit,
     "create_user": _create_user,
     "invite_user": _invite_user,
+    # Issue #282 (ADR 0.0.0028) — as duas ações de plataforma do acesso como dono.
+    "start_impersonation": _start_impersonation,
+    "list_platform_restaurants": _list_platform_restaurants,
 }
 
 
@@ -290,6 +343,8 @@ _MATRIZ_R3: dict[str, Callable[[object], list[AuthorizeActionCommand]]] = {
     "create_unit": lambda c: [_pedido(c, Permission.MANAGE_TENANT, c.restaurant_id)],
     "create_user": _composto,
     "invite_user": _composto,
+    "start_impersonation": lambda c: [_pedido(c, Permission.MANAGE_PLATFORM, None)],
+    "list_platform_restaurants": lambda c: [_pedido(c, Permission.MANAGE_PLATFORM, None)],
 }
 
 
@@ -332,7 +387,13 @@ def test_o_requisito_e_exatamente_o_de_r3(nome: str) -> None:
     assert all(pedido.actor_id == ATOR for pedido in autorizador.calls)
 
 
-@pytest.mark.parametrize("nome", sorted(CENARIOS))
+# Os dois de plataforma da issue #282 não devolvem tenant: o acesso como dono devolve
+# tokens, e o diretório, todos os restaurantes. Os testes próprios de cada um conferem
+# que o restaurante do resultado é o do command, não o do escopo.
+_SEM_TENANT_NO_RESULT = frozenset({"start_impersonation", "list_platform_restaurants"})
+
+
+@pytest.mark.parametrize("nome", sorted(set(CENARIOS) - _SEM_TENANT_NO_RESULT))
 def test_o_use_case_opera_no_command_e_nao_no_escopo_devolvido(nome: str) -> None:
     """R4 — o escopo infiel do autorizador não chega ao result."""
     montagem = CENARIOS[nome](RecordingActionAuthorizer())
@@ -415,6 +476,8 @@ _FORMA_R3: dict[str, tuple[str, str, str | None]] = {
         "<p>.tenant_id",
         "<p>.unit_ids",
     ),
+    "start_impersonation": ("frozenset({Permission.MANAGE_PLATFORM})", "None", None),
+    "list_platform_restaurants": ("frozenset({Permission.MANAGE_PLATFORM})", "None", None),
 }
 
 
