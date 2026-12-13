@@ -5,7 +5,7 @@ description: Onde cada arquivo vai e como integrar uma rota do backend no restau
 
 # Arquitetura do restaurant-hub-frontend
 
-Fonte única: [`docs/LAYOUT.md`](../../../docs/LAYOUT.md). Esta skill é o roteiro de execução.
+Fonte única: [`frontend/docs/LAYOUT.md`](../../../frontend/docs/LAYOUT.md). Esta skill é o roteiro de execução.
 
 ## Checklist — nova tela de um recurso
 
