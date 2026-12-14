@@ -11,6 +11,7 @@ import pytest
 from restaurant_hub.features.scheduling.adapters.inbound.http import dependencies
 from restaurant_hub.features.scheduling.adapters.inbound.http.dependencies import (
     MANAGE_SCHEDULE_ACCESS,
+    MANAGE_SCHEDULE_SETTINGS_ACCESS,
     VIEW_OWN_SCHEDULE_ACCESS,
     VIEW_SCHEDULE_ACCESS,
     authenticated_actor,
@@ -101,6 +102,12 @@ def test_os_tres_requisitos_sao_as_permissoes_do_port_sobre_a_unidade() -> None:
         r.names_unit
         for r in (VIEW_SCHEDULE_ACCESS, MANAGE_SCHEDULE_ACCESS, VIEW_OWN_SCHEDULE_ACCESS)
     )
+
+
+def test_o_requisito_da_configuracao_e_o_restaurante_inteiro() -> None:
+    """Stage 4.8 (ADR 4.8.0001 §4): tenant-wide, sem unidade a nomear."""
+    assert MANAGE_SCHEDULE_SETTINGS_ACCESS.permission == "manage_schedule_settings"
+    assert MANAGE_SCHEDULE_SETTINGS_ACCESS.names_unit is False
 
 
 def test_get_access_guard_falha_alto_sem_wiring() -> None:

@@ -41,6 +41,7 @@ _FAIXAS: dict[int, set[str]] = {
     404: {"ScheduleNotFoundError", "StaffMemberNotFoundError", "JobFunctionNotFoundError"},
     409: {
         "ScheduleVersionConflictError",
+        "SchedulingSettingsVersionConflictError",
         "SchedulePeriodTakenError",
         "IdentifierInUseError",
         "InactiveStaffMemberError",
@@ -76,10 +77,10 @@ _FAIXAS: dict[int, set[str]] = {
         "InvalidEvaluationInputError",
     },
 }
-_TOTAL_DE_ERROS = 35
+_TOTAL_DE_ERROS = 36
 
 
-def test_as_faixas_transcritas_somam_os_35_erros_do_concept() -> None:
+def test_as_faixas_transcritas_somam_os_36_erros() -> None:
     nomes = [n for grupo in _FAIXAS.values() for n in grupo]
     assert len(nomes) == len(set(nomes)) == _TOTAL_DE_ERROS
 
@@ -92,7 +93,7 @@ def test_par_a_par(nome: str, faixa: int) -> None:
     assert SCHEDULING_ERROR_STATUS[classe] == faixa
 
 
-def test_o_mapa_tem_exatamente_os_35_pares() -> None:
+def test_o_mapa_tem_exatamente_os_36_pares() -> None:
     assert {c.__name__ for c in SCHEDULING_ERROR_STATUS} == {
         n for grupo in _FAIXAS.values() for n in grupo
     }
@@ -109,6 +110,7 @@ _CODES = {
     "StaffMemberNotFoundError": "staff_member_not_found",
     "JobFunctionNotFoundError": "job_function_not_found",
     "ScheduleVersionConflictError": "schedule_version_conflict",
+    "SchedulingSettingsVersionConflictError": "scheduling_settings_version_conflict",
     "SchedulePeriodTakenError": "schedule_period_taken",
     "IdentifierInUseError": "identifier_in_use",
     "InactiveStaffMemberError": "inactive_staff_member",
@@ -185,6 +187,7 @@ def _violacao() -> Violation:
 
 _CASOS: dict[str, Exception] = {
     "versao": app_errors.ScheduleVersionConflictError(1, 3),
+    "configuracao": app_errors.SchedulingSettingsVersionConflictError(0, 2),
     "vizinha": app_errors.ScheduleVersionConflictError(2, 2, changed_neighbour_id="s9"),
     "bloqueio": app_errors.BlockingViolationsError((_violacao(),)),
     "aceite": app_errors.UnacknowledgedViolationsError((_violacao(),)),
@@ -204,6 +207,19 @@ def test_recusa_otimista_da_propria_escala(client: TestClient) -> None:
     assert (corpo["type"], corpo["code"]) == ("scheduling_error", "schedule_version_conflict")
     assert (corpo["expected_version"], corpo["current_version"]) == (1, 3)
     assert corpo["changed_neighbour_id"] is None
+
+
+def test_recusa_otimista_da_configuracao(client: TestClient) -> None:
+    resposta = client.get("/levanta/configuracao")
+    assert resposta.status_code == 409  # noqa: PLR2004
+    corpo = resposta.json()
+    assert corpo == {
+        "detail": corpo["detail"],
+        "type": "scheduling_error",
+        "code": "scheduling_settings_version_conflict",
+        "expected_version": 0,
+        "current_version": 2,
+    }
 
 
 def test_recusa_otimista_da_vizinha_traz_o_id_e_versoes_iguais(client: TestClient) -> None:

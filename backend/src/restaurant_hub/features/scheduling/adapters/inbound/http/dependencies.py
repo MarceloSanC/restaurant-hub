@@ -38,6 +38,7 @@ from fastapi import Depends, Request
 from restaurant_hub.features.scheduling.application.errors import InvalidScheduleRequestError
 from restaurant_hub.features.scheduling.application.ports.out.access_guard import (
     PERMISSION_MANAGE_SCHEDULE,
+    PERMISSION_MANAGE_SCHEDULE_SETTINGS,
     PERMISSION_VIEW_OWN_SCHEDULE,
     PERMISSION_VIEW_SCHEDULE,
     AccessGuard,
@@ -104,11 +105,13 @@ def validate_instant(value: datetime, *, name: str) -> datetime:
 
 @dataclass(frozen=True)
 class AccessRequirement:
-    """O requisito de acesso de uma rota: a permissão exigida, sobre a unidade do path.
+    """O requisito de acesso de uma rota: a permissão exigida, e se o alvo é a unidade.
 
-    É **declaração**, não decisão. Toda rota de scheduling nomeia a unidade (as três
-    permissões são unit-scoped, ADR 4.1.0004 §1); o campo existe para que o teste de borda
-    compare a rota com o requisito sem ler o corpo do handler.
+    É **declaração**, não decisão. As rotas da escala nomeiam a unidade (as três permissões
+    são unit-scoped, ADR 4.1.0004 §1); as da configuração do restaurante (Stage 4.8) não —
+    o alvo é o restaurante inteiro, autorizado por `authorize_tenant` (ADR 4.8.0001 §4). O
+    campo existe para que o teste de borda compare a rota com o requisito sem ler o corpo do
+    handler.
     """
 
     permission: str
@@ -120,6 +123,10 @@ class AccessRequirement:
 VIEW_SCHEDULE_ACCESS: Final = AccessRequirement(permission=PERMISSION_VIEW_SCHEDULE)
 MANAGE_SCHEDULE_ACCESS: Final = AccessRequirement(permission=PERMISSION_MANAGE_SCHEDULE)
 VIEW_OWN_SCHEDULE_ACCESS: Final = AccessRequirement(permission=PERMISSION_VIEW_OWN_SCHEDULE)
+# Stage 4.8: a configuração do restaurante — ler e gravar, só o dono (ADR 4.8.0001 §4).
+MANAGE_SCHEDULE_SETTINGS_ACCESS: Final = AccessRequirement(
+    permission=PERMISSION_MANAGE_SCHEDULE_SETTINGS, names_unit=False
+)
 
 
 def _not_wired(name: str) -> Never:

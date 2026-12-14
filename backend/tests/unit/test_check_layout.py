@@ -1421,6 +1421,8 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         "EmployeeRepository.delete",
         "ScheduleRepository.add",
         "ScheduleRepository.save",
+        # Stage 4.8: grava a configuração do restaurante sob versão (L-CF3).
+        "ScheduleConfigRepository.save_settings",
     }
     assert check_layout.is_write("IdentityGateway", "provision_employee_login", portas)
     assert check_layout.is_write("IdentityGateway", "revoke_login_sessions", portas)
@@ -1504,6 +1506,8 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     ("features/scheduling/application/ports/out/access_guard.py", "AccessGuard"): {
         "authenticate": _NAO_GRAVA,
         "authorize": _NAO_GRAVA,
+        # Alvo "restaurante inteiro" (L-SG6, Stage 4.8): só decide, não grava.
+        "authorize_tenant": _NAO_GRAVA,
     },
     ("features/scheduling/application/ports/out/staff_read_port.py", "StaffReadPort"): {
         "list_active_members": _NAO_GRAVA,

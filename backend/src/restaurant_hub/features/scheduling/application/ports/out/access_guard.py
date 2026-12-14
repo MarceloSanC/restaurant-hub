@@ -14,18 +14,22 @@ os use cases usam. Os use cases não autenticam — o ator chega no command, já
 **As entradas são `str` nua; a saída carrega os `NewType` de scheduling** — o que
 entra veio de fora; o que sai é endereço deste BC.
 
-**A unidade é obrigatória**: toda permissão de escala que este port autoriza é por
+**Em `authorize`, a unidade é obrigatória**: toda permissão de escala da unidade é por
 unidade (ADR 4.1.0004 §1). **O tenant é opcional**: omitido, é o tenant do ator (ADR
 0.0.0005, cláusula 3) — a borda não o conhece, e só a implementação que produziu o ator o
-lê. Os use cases continuam nomeando o tenant do command. A configuração tenant-wide (Stage
-4.8) estende este port com alvo "restaurante inteiro" quando nascer o consumidor.
+lê. Os use cases continuam nomeando o tenant do command.
+
+**O alvo "restaurante inteiro" é outra operação, `authorize_tenant`** (Stage 4.8, ADR
+4.8.0001 §4), e não uma unidade opcional: em staff, `unit_id is None` não separa a permissão
+tenant-wide do papel que dispensa a unidade (`AuthorizedScope` de staff), e aqui o método diz
+qual dos dois é. Só aceita as permissões de `TENANT_WIDE_PERMISSIONS`.
 
 **O escopo não é endereço** (ADR 3.7.0001 §3): o use case opera no alvo do command.
 Do escopo lê-se o `tenant_id` (a borda, quando omitiu o tenant) e o `user_id` — o sujeito
 autenticado, derivado do token (ADR 0.0.0005), que é o autor da trilha e o "eu" de "minha
 escala" (ADR 4.3.0002 §4).
 
-**As cinco leis** (provadas contra o fake, `tests/fakes/features/scheduling/`, e contra o
+**As seis leis** (provadas contra o fake, `tests/fakes/features/scheduling/`, e contra o
 adapter):
 
 - **L-SG1 — a recusa sai crua.** `authenticate` e `authorize` levantam quando a credencial
@@ -41,6 +45,10 @@ adapter):
   nunca tirado do pedido.
 - **L-SG5 — tenant omitido é o do ator.** Sem `tenant_id`, o escopo traz o tenant do ator
   autenticado; ator sem tenant (`platform_admin`) é **negado**, nunca coagido para `""`.
+- **L-SG6 — o alvo restaurante só por permissão tenant-wide** (Stage 4.8).
+  `authorize_tenant` recusa com `ValueError` — defeito de quem chama, não decisão de acesso —
+  a permissão fora de `TENANT_WIDE_PERMISSIONS`; nas outras, valem L-SG1, L-SG2 (o escopo tem
+  exatamente o tenant pedido), L-SG3, L-SG4 e L-SG5 como em `authorize`.
 """
 
 from dataclasses import dataclass
@@ -60,6 +68,12 @@ Actor = object
 PERMISSION_VIEW_SCHEDULE: Final = "view_schedule"
 PERMISSION_MANAGE_SCHEDULE: Final = "manage_schedule"
 PERMISSION_VIEW_OWN_SCHEDULE: Final = "view_own_schedule"
+# A configuração de escala do restaurante (Stage 4.8; ADR 4.5.0001 §Decision 5): tenant-wide.
+PERMISSION_MANAGE_SCHEDULE_SETTINGS: Final = "manage_schedule_settings"
+
+# As permissões cujo alvo é o restaurante, as únicas que `authorize_tenant` aceita (L-SG6).
+# Espelha, para scheduling, o `TENANT_WIDE_PERMISSIONS` de identity (ADR 3.4.0008).
+TENANT_WIDE_PERMISSIONS: Final = frozenset({PERMISSION_MANAGE_SCHEDULE_SETTINGS})
 
 
 @dataclass(frozen=True)
@@ -76,6 +90,19 @@ class AuthorizedScope:
 
     tenant_id: TenantId
     unit_id: UnitId
+    user_id: str
+
+
+@dataclass(frozen=True)
+class AuthorizedTenantScope:
+    """O escopo que a autorização sobre o **restaurante inteiro** concedeu (L-SG6).
+
+    Attributes:
+        tenant_id: o restaurante autorizado — o pedido, confirmado, ou o do ator.
+        user_id: o sujeito autenticado (L-SG4).
+    """
+
+    tenant_id: TenantId
     user_id: str
 
 
@@ -111,6 +138,29 @@ class AccessGuard(Protocol):
             O escopo concedido — **um por alvo** (L-SG3), com o sujeito (L-SG4).
 
         Raises:
+            Exception: a exceção do implementador, **sem tradução** (L-SG1).
+        """
+        ...
+
+    def authorize_tenant(
+        self,
+        actor: Actor,
+        permission: str,
+        *,
+        tenant_id: str | None = None,
+    ) -> AuthorizedTenantScope:
+        """Autoriza `actor` a exercer a permissão tenant-wide sobre o restaurante (L-SG6).
+
+        Args:
+            actor: a credencial verificada, opaca.
+            permission: uma de `TENANT_WIDE_PERMISSIONS`, como valor.
+            tenant_id: o restaurante alvo — confirmado contra o token. Ausente, é o do ator.
+
+        Returns:
+            O escopo concedido, com o tenant e o sujeito.
+
+        Raises:
+            ValueError: permissão fora de `TENANT_WIDE_PERMISSIONS` (L-SG6).
             Exception: a exceção do implementador, **sem tradução** (L-SG1).
         """
         ...

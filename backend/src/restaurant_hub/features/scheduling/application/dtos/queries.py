@@ -71,3 +71,11 @@ class GetMyScheduleQuery:
     unit_id: UnitId
     first_day: date
     last_day: date
+
+
+@dataclass(frozen=True)
+class GetSchedulingSettingsQuery:
+    """A configuração de escala vigente do restaurante, com os defaults (ADR 4.8.0001)."""
+
+    actor: Actor = field(repr=False)
+    tenant_id: TenantId

@@ -59,6 +59,7 @@ from restaurant_hub.features.scheduling.adapters.out.identity.local_access_guard
 )
 from restaurant_hub.features.scheduling.application.ports.out.access_guard import (
     PERMISSION_MANAGE_SCHEDULE,
+    PERMISSION_MANAGE_SCHEDULE_SETTINGS,
     PERMISSION_VIEW_OWN_SCHEDULE,
     PERMISSION_VIEW_SCHEDULE,
     AccessGuard,
@@ -149,7 +150,7 @@ def _forma(alvo: object, metodo: str) -> list[tuple[str, object, object]]:
     ]
 
 
-@pytest.mark.parametrize("metodo", ["authenticate", "authorize"])
+@pytest.mark.parametrize("metodo", ["authenticate", "authorize", "authorize_tenant"])
 def test_o_adapter_tem_a_forma_do_port(metodo: str) -> None:
     assert _forma(LocalAccessGuard, metodo) == _forma(AccessGuard, metodo)
 
@@ -424,3 +425,84 @@ def test_l_sg3_cada_alvo_e_uma_decisao_no_adapter() -> None:
         (PERMISSION_MANAGE_SCHEDULE, "u2"),
         (PERMISSION_VIEW_SCHEDULE, "u1"),
     ]
+
+
+# ---------------------------------------------------------------------------
+# Stage 4.8 — L-SG6: o restaurante inteiro (ADR 4.8.0001 §4)
+# ---------------------------------------------------------------------------
+
+_CONFIG: Final = PERMISSION_MANAGE_SCHEDULE_SETTINGS
+
+
+@pytest.mark.parametrize(("pedido", "resolvido"), _TENANT_RESOLVIDO)
+def test_l_sg6_a_fachada_recebe_o_tenant_resolvido_e_nenhuma_unidade(
+    pedido: str | None, resolvido: str
+) -> None:
+    facade = _SpyAccessFacade(_grant(role="owner"))
+    guard = _guard(facade)
+    if pedido == "":
+        with pytest.raises(PermissionDeniedError):
+            guard.authorize_tenant(_ator(), _CONFIG, tenant_id=pedido)
+    else:
+        escopo = guard.authorize_tenant(_ator(), _CONFIG, tenant_id=pedido)
+        assert (escopo.tenant_id, escopo.user_id) == (resolvido, "user-1")
+    assert facade.received == {
+        "principal": _ator(),
+        "permission": _CONFIG,
+        "tenant_id": resolvido,
+        "unit_id": None,
+    }
+
+
+@pytest.mark.parametrize("permissao", _PERMISSOES)
+def test_l_sg6_permissao_da_unidade_e_recusada_antes_de_identity(permissao: str) -> None:
+    facade = _SpyAccessFacade(_grant(role="owner"))
+    with pytest.raises(ValueError, match="tenant-wide"):
+        _guard(facade).authorize_tenant(_ator(), permissao)
+    assert facade.received == {}
+
+
+@pytest.mark.parametrize("tenant_do_ator", [None, ""], ids=["ausente", "vazio"])
+def test_l_sg6_ator_sem_tenant_e_negado(tenant_do_ator: str | None) -> None:
+    facade = _SpyAccessFacade(_grant(actor_tenant_id=tenant_do_ator, role="platform_admin"))
+    with pytest.raises(PermissionDeniedError):
+        _guard(facade).authorize_tenant(_ator(tenant_id=tenant_do_ator), _CONFIG)
+
+
+def test_l_sg6_a_recusa_de_identity_sobe_crua_e_o_ator_estranho_e_defeito() -> None:
+    facade = _SpyAccessFacade()
+    facade.error = PermissionDeniedError("manager", _CONFIG)
+    with pytest.raises(PermissionDeniedError) as excinfo:
+        _guard(facade).authorize_tenant(_ator(), _CONFIG)
+    assert excinfo.value is facade.error
+    with pytest.raises(TypeError, match="object"):
+        _guard(facade).authorize_tenant(object(), _CONFIG)
+
+
+@pytest.mark.parametrize("tenant_pedido", [None, _TENANT], ids=["tenant-omitido", "tenant-nomeado"])
+@pytest.mark.parametrize("papel", [Role.OWNER, Role.MANAGER, Role.HR, Role.EMPLOYEE])
+def test_cadeia_real_so_o_dono_grava_a_configuracao(papel: Role, tenant_pedido: str | None) -> None:
+    mundo = _Mundo()
+    unidade = None if papel is Role.OWNER else _U1
+    ator = mundo.ator(papel, _TENANT, unidade)
+    if papel is Role.OWNER:
+        escopo = mundo.guard.authorize_tenant(ator, _CONFIG, tenant_id=tenant_pedido)
+        assert escopo.tenant_id == _TENANT
+    else:
+        with pytest.raises(PermissionDeniedError):
+            mundo.guard.authorize_tenant(ator, _CONFIG, tenant_id=tenant_pedido)
+
+
+def test_cadeia_real_dono_de_outro_tenant_nao_alcanca_a_configuracao_alheia() -> None:
+    mundo = _Mundo()
+    ator = mundo.ator(Role.OWNER, _OUTRO_TENANT, None)
+    with pytest.raises(TenantNotVisibleError):
+        mundo.guard.authorize_tenant(ator, _CONFIG, tenant_id=_TENANT)
+    assert mundo.guard.authorize_tenant(ator, _CONFIG).tenant_id == _OUTRO_TENANT
+
+
+def test_cadeia_real_platform_admin_nao_grava_a_configuracao() -> None:
+    mundo = _Mundo()
+    ator = mundo.ator(Role.PLATFORM_ADMIN, None, None)
+    with pytest.raises(PermissionDeniedError):
+        mundo.guard.authorize_tenant(ator, _CONFIG)

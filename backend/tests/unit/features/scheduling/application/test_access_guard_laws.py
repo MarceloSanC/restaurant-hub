@@ -1,4 +1,4 @@
-"""As leis L-SG1…L-SG4 do `AccessGuard` de scheduling, provadas contra o fake (CA21).
+"""As leis L-SG1…L-SG6 do `AccessGuard` de scheduling, provadas contra o fake (CA21).
 
 A 4.4/4.5 acrescentam o tradutor de produção à mesma prova.
 """
@@ -7,8 +7,10 @@ import pytest
 
 from restaurant_hub.features.scheduling.application.ports.out.access_guard import (
     PERMISSION_MANAGE_SCHEDULE,
+    PERMISSION_MANAGE_SCHEDULE_SETTINGS,
     PERMISSION_VIEW_OWN_SCHEDULE,
     PERMISSION_VIEW_SCHEDULE,
+    TENANT_WIDE_PERMISSIONS,
 )
 from tests.fakes.features.scheduling.in_memory_access_guard import (
     FakeActor,
@@ -164,3 +166,76 @@ def test_l_sg1_authenticate_sem_credencial_levanta_a_sentinela_crua(pedido: obje
     with pytest.raises(Exception) as excinfo:
         guard.authenticate(pedido)
     assert excinfo.value is guard.authentication_error
+
+
+# ---------------------------------------------------------------------------
+# Stage 4.8 — L-SG6: o restaurante inteiro (ADR 4.8.0001 §4)
+# ---------------------------------------------------------------------------
+
+_CONFIG = PERMISSION_MANAGE_SCHEDULE_SETTINGS
+
+
+def _guard_do_dono() -> tuple[InMemoryAccessGuard, FakeActor]:
+    guard = InMemoryAccessGuard()
+    dono = guard.issue("dono-1", _T)
+    guard.grant_tenant(_CONFIG, tenant_id=_T)
+    return guard, dono
+
+
+def test_l_sg6_as_permissoes_tenant_wide_sao_so_a_da_configuracao() -> None:
+    assert frozenset({"manage_schedule_settings"}) == TENANT_WIDE_PERMISSIONS
+
+
+@pytest.mark.parametrize("pedido", [_T, None], ids=["tenant-nomeado", "tenant-omitido"])
+def test_l_sg6_o_escopo_e_o_tenant_com_o_sujeito(pedido: str | None) -> None:
+    guard, dono = _guard_do_dono()
+    escopo = guard.authorize_tenant(dono, _CONFIG, tenant_id=pedido)
+    assert (escopo.tenant_id, escopo.user_id) == (_T, "dono-1")
+    assert guard.calls == [f"authorize_tenant({_CONFIG},{pedido})"]
+
+
+@pytest.mark.parametrize(
+    "permissao",
+    [PERMISSION_MANAGE_SCHEDULE, PERMISSION_VIEW_SCHEDULE, PERMISSION_VIEW_OWN_SCHEDULE],
+)
+def test_l_sg6_permissao_da_unidade_no_alvo_restaurante_e_defeito(permissao: str) -> None:
+    guard, dono = _guard_do_dono()
+    with pytest.raises(ValueError, match="tenant-wide"):
+        guard.authorize_tenant(dono, permissao)
+
+
+def test_l_sg6_concessao_de_unidade_nao_concede_o_restaurante() -> None:
+    guard, ator = _guard()
+    guard.grant(_CONFIG, tenant_id=_T, unit_id=_U)
+    with pytest.raises(Exception) as excinfo:
+        guard.authorize_tenant(ator, _CONFIG)
+    assert excinfo.value is guard.authorization_error
+
+
+@pytest.mark.parametrize(
+    ("user_id", "tenant_do_ator", "pedido"),
+    [
+        ("dono-2", None, None),  # sem tenant, omitido (L-SG5)
+        ("dono-2", None, _T),  # sem tenant, nomeado (L-SG2)
+        ("  ", _T, None),  # sem sujeito (L-SG4)
+        ("dono-2", "t2", _T),  # outro tenant (L-SG2)
+        ("dono-2", _T, ""),  # alvo vazio explícito (L-SG2)
+    ],
+)
+def test_l_sg6_ator_ou_alvo_invalido_e_negado_mesmo_concedido(
+    user_id: str, tenant_do_ator: str | None, pedido: str | None
+) -> None:
+    guard, _ = _guard_do_dono()
+    guard.grant_tenant(_CONFIG, tenant_id="")
+    guard.grant_tenant(_CONFIG, tenant_id="t2")
+    ator = guard.issue(user_id, tenant_do_ator)
+    with pytest.raises(Exception) as excinfo:
+        guard.authorize_tenant(ator, _CONFIG, tenant_id=pedido)
+    assert excinfo.value is guard.authorization_error
+
+
+def test_l_sg6_ator_nao_emitido_e_negado() -> None:
+    guard, _ = _guard_do_dono()
+    with pytest.raises(Exception) as excinfo:
+        guard.authorize_tenant(FakeActor(user_id="dono-1", tenant_id=_T), _CONFIG)
+    assert excinfo.value is guard.authorization_error

@@ -39,6 +39,7 @@ _DE_APLICACAO = {
 _DE_DOMINIO = {
     errors.SchedulePeriodTakenError,
     errors.ScheduleVersionConflictError,
+    errors.SchedulingSettingsVersionConflictError,
     errors.BlockingViolationsError,
     errors.UnacknowledgedViolationsError,
     errors.InactiveStaffMemberError,
@@ -48,6 +49,7 @@ _DE_DOMINIO = {
 _NOMES = {
     "ScheduleNotFoundError",
     "ScheduleVersionConflictError",
+    "SchedulingSettingsVersionConflictError",
     "SchedulePeriodTakenError",
     "IdentifierInUseError",
     "BlockingViolationsError",
@@ -101,6 +103,12 @@ def test_o_conflito_de_versao_carrega_a_versao_atual() -> None:
     # Sem vizinha nomeada: quem mudou foi a própria escala editada.
     assert erro.changed_neighbour_id is None
     assert "vizinha" not in str(erro)
+
+
+def test_o_conflito_da_configuracao_carrega_as_duas_versoes() -> None:
+    erro = errors.SchedulingSettingsVersionConflictError(expected_version=0, current_version=2)
+    assert (erro.expected_version, erro.current_version) == (0, 2)
+    assert "configuração" in str(erro)
 
 
 def test_o_conflito_de_vizinha_nomeia_a_vizinha_e_mantem_a_versao_da_editada() -> None:

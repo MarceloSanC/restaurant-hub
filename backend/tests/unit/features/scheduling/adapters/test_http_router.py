@@ -1,4 +1,7 @@
-"""As sete rotas de scheduling pela app FastAPI, sobre os fakes (Stage 4.5).
+"""As sete rotas da escala pela app FastAPI, sobre os fakes (Stage 4.5).
+
+As duas da configuração do restaurante (Stage 4.8), fora de `/units`, têm suíte própria:
+`test_http_scheduling_settings.py`; a totalidade de `router.routes` é cobrada aqui.
 
 Cobre o caminho feliz de cada rota, a totalidade `router.routes` contra `INVOCACOES`, a
 autorização da **rota** com espião (CA14 — na matriz e2e o use case negaria igual), a ordem
@@ -155,6 +158,10 @@ async def _invocar(  # noqa: PLR0913 — cliente, rota, cabeçalho e o endereço
 # --- totalidade ---------------------------------------------------------------------------
 
 
+# As rotas da configuração do restaurante (Stage 4.8) — sem unidade no path.
+ROTAS_DA_CONFIGURACAO = {("GET", "/scheduling-settings"), ("PUT", "/scheduling-settings")}
+
+
 def test_cada_rota_do_router_tem_invocacao_declarada() -> None:
     rotas = {
         (metodo, rota.path)
@@ -162,12 +169,14 @@ def test_cada_rota_do_router_tem_invocacao_declarada() -> None:
         if isinstance(rota, APIRoute)
         for metodo in rota.methods
     }
-    assert rotas == set(INVOCACOES)
+    assert rotas == set(INVOCACOES) | ROTAS_DA_CONFIGURACAO
+    assert all("{unit_id}" in caminho for _, caminho in INVOCACOES)
 
 
 def test_cada_rota_usa_um_provedor_de_use_case_distinto() -> None:
     provedores = [nome for nome, valor in vars(router_module).items() if nome.startswith("_get_")]
-    assert len(provedores) == len(INVOCACOES) == 7  # noqa: PLR2004
+    assert len(INVOCACOES) == 7  # noqa: PLR2004
+    assert len(provedores) == len(INVOCACOES) + len(ROTAS_DA_CONFIGURACAO)
 
 
 # --- caminho feliz --------------------------------------------------------------------------

@@ -56,6 +56,7 @@ from restaurant_hub.features.scheduling.application.errors import (
     SchedulePeriodTakenError,
     ScheduleVersionConflictError,
     SchedulingApplicationError,
+    SchedulingSettingsVersionConflictError,
     StaffMemberNotFoundError,
     UnacknowledgedViolationsError,
 )
@@ -103,6 +104,8 @@ SCHEDULING_ERROR_STATUS: Final[dict[type[SchedulingFailure], int]] = {
     # 409 — conflito com estado gravado.
     # A versão vista não é a vigente, ou uma vizinha lida mudou (ADR 4.4.0005).
     ScheduleVersionConflictError: HTTP_CONFLICT,
+    # A versão da configuração do restaurante que o editor viu não é a gravada (ADR 4.8.0001).
+    SchedulingSettingsVersionConflictError: HTTP_CONFLICT,
     SchedulePeriodTakenError: HTTP_CONFLICT,
     # Id de criação já usado na escala ou na vizinha (ADR 4.3.0004).
     IdentifierInUseError: HTTP_CONFLICT,
@@ -142,12 +145,13 @@ SCHEDULING_ERROR_STATUS: Final[dict[type[SchedulingFailure], int]] = {
     DuplicateShiftDemandError: HTTP_UNPROCESSABLE,
     DuplicateAssignmentError: HTTP_UNPROCESSABLE,
     DuplicateAssignmentInBandError: HTTP_UNPROCESSABLE,
-    # Entradas por **totalidade**, inalcançáveis por HTTP na Stage 4.5 (concept §6): a
-    # configuração é da 4.8; o insumo do avaliador é montado pelo use case; a versão
-    # comparada é a lida do banco. Não escrever e2e esperando produzi-las.
+    # A configuração que o corpo de `PUT /scheduling-settings` traz e o domínio recusa
+    # (Stage 4.8): o dia de início e o corte chegam tipados pela borda, os limites não.
     InvalidWeekdayError: HTTP_UNPROCESSABLE,
     InvalidDayCutoffError: HTTP_UNPROCESSABLE,
     InvalidValidationConfigError: HTTP_UNPROCESSABLE,
+    # Entradas por **totalidade**, inalcançáveis por HTTP (concept 4.5 §6): o insumo do
+    # avaliador é montado pelo use case; a versão comparada é a lida do banco.
     InvalidEvaluationInputError: HTTP_UNPROCESSABLE,
     InvalidScheduleVersionError: HTTP_UNPROCESSABLE,
 }
@@ -173,12 +177,15 @@ def error_code(exc: BaseException) -> str:
 def _state_of(exc: SchedulingFailure) -> dict[str, object]:
     """Os campos de estado da recusa (concept 4.5 §4.3), ou nenhum."""
     match exc:
-        case ScheduleVersionConflictError():
-            return {
+        case ScheduleVersionConflictError() | SchedulingSettingsVersionConflictError():
+            versions: dict[str, object] = {
                 "expected_version": exc.expected_version,
                 "current_version": exc.current_version,
-                "changed_neighbour_id": exc.changed_neighbour_id,
             }
+            # A vizinha é só da escala (ADR 4.4.0005); a configuração não tem vizinha.
+            if isinstance(exc, ScheduleVersionConflictError):
+                versions["changed_neighbour_id"] = exc.changed_neighbour_id
+            return versions
         case BlockingViolationsError() | UnacknowledgedViolationsError():
             return {
                 "violations": [

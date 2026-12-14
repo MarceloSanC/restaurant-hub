@@ -8,6 +8,11 @@ restaurante e o `platform_admin` são negados em tudo.
 
 A autorização da **rota** é provada pelo teste de borda com espião (CA14, unitário): aqui a
 decisão é a de ponta a ponta — rota e use case juntos.
+
+**As duas rotas da configuração** (Stage 4.8, ADR 4.8.0001 §4) são do restaurante, não da
+unidade A: só o dono as alcança — e o dono de **outro** restaurante também, mas sobre o
+**próprio** restaurante, porque o tenant vem do token (ADR 0.0.0005). Que ele não alcança a
+configuração deste restaurante é provado em `test_scheduling_settings_flow.py`.
 """
 
 from collections.abc import Awaitable, Callable
@@ -90,6 +95,18 @@ async def _s7(client: AsyncClient, escala: Escala, sid: str, h: dict[str, str]) 
     )
 
 
+async def _c1(client: AsyncClient, escala: Escala, sid: str, h: dict[str, str]) -> Response:
+    return await client.get(f"{API}/scheduling-settings", headers=h)
+
+
+async def _c2(client: AsyncClient, escala: Escala, sid: str, h: dict[str, str]) -> Response:
+    lida = await client.get(f"{API}/scheduling-settings", headers=auth(escala.base.owner))
+    corpo = {k: v for k, v in lida.json().items() if k != "version"}
+    return await client.put(
+        f"{API}/scheduling-settings", json={**corpo, "expected_version": 0}, headers=h
+    )
+
+
 ROTAS: dict[str, tuple[Rota, HTTPStatus]] = {
     "S1 criar": (_s1, HTTPStatus.CREATED),
     "S2 ler": (_s2, HTTPStatus.OK),
@@ -98,21 +115,24 @@ ROTAS: dict[str, tuple[Rota, HTTPStatus]] = {
     "S5 calendario": (_s5, HTTPStatus.OK),
     "S6 anteriores": (_s6, HTTPStatus.OK),
     "S7 minha escala": (_s7, HTTPStatus.OK),
+    "C1 ler configuracao": (_c1, HTTPStatus.OK),
+    "C2 gravar configuracao": (_c2, HTTPStatus.OK),
 }
 
 _TODAS = frozenset(ROTAS)
 _LER = frozenset({"S2 ler", "S5 calendario", "S6 anteriores"})
 _PROPRIA = frozenset({"S7 minha escala"})
+_CONFIGURACAO = frozenset({"C1 ler configuracao", "C2 gravar configuracao"})
 
 # A matriz da §4.4 do concept, transcrita (não derivada do mapa de papéis).
 PERMITIDAS: dict[str, frozenset[str]] = {
     "dono": _TODAS,
-    "gerente membro": _TODAS,
+    "gerente membro": _TODAS - _CONFIGURACAO,
     "gerente de outra unidade": frozenset(),
     "rh membro": _LER | _PROPRIA,
     "funcionario membro": _PROPRIA,
     "funcionario de outra unidade": frozenset(),
-    "dono de outro restaurante": frozenset(),
+    "dono de outro restaurante": _CONFIGURACAO,  # a do próprio restaurante
     "platform_admin": frozenset(),
 }
 
@@ -175,11 +195,13 @@ _ENDERECOS: dict[str, tuple[str, str]] = {
     "S5 calendario": ("GET", "/units/{unit_id}/calendar"),
     "S6 anteriores": ("GET", "/units/{unit_id}/schedules"),
     "S7 minha escala": ("GET", "/units/{unit_id}/my-schedule"),
+    "C1 ler configuracao": ("GET", "/scheduling-settings"),
+    "C2 gravar configuracao": ("PUT", "/scheduling-settings"),
 }
 
 
 def test_a_matriz_e_total_sobre_o_router_de_scheduling() -> None:
-    """Uma rota nova no router (a da configuração, na 4.8) reprova aqui até entrar na matriz."""
+    """Uma rota nova no router reprova aqui até entrar na matriz."""
     rotas = {
         (metodo, rota.path)
         for rota in scheduling_router.routes
@@ -214,7 +236,7 @@ async def test_ca2_matriz_papel_por_rota(
         assert resposta.json() == _CORPO_403
 
 
-_ESCRITAS = sorted(_TODAS - _LER - _PROPRIA)
+_ESCRITAS = sorted(_TODAS - _LER - _PROPRIA - _CONFIGURACAO)
 
 
 async def test_rh_cria_e_convida_gerente_e_segue_sem_escrever_na_escala(
