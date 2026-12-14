@@ -44,6 +44,9 @@ services:
     ports:
       - "${APP_PORT:-8000}:8000"
     environment:
+      # O compose sobe o servidor de desenvolvimento (--reload); fora de
+      # development/test a app recusa o ConsoleSender (issue #171).
+      APP_ENV: development
       DEBUG: "true"
       HOST: "0.0.0.0"
       PORT: "8000"
