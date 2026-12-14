@@ -60,9 +60,17 @@ jobs:
         run: docker build --target runtime -t restaurant_hub-app:prod .
 
       # A runtime não tem as dependências de dev: importar a app prova que as de
-      # produção bastam para subir.
+      # produção bastam para subir. `APP_ENV=test` porque o import monta a app, e
+      # sem sender real a app só sobe em development/test (issue #171).
       - name: A app importa na runtime
-        run: docker run --rm restaurant_hub-app:prod python -c "import restaurant_hub.main"
+        run: docker run --rm -e APP_ENV=test restaurant_hub-app:prod python -c "import restaurant_hub.main"
+
+      # Sem APP_ENV vale `production`: a imagem de deploy recusa subir com o
+      # ConsoleSender, que escreveria no log os links de convite (issue #171).
+      - name: Sem APP_ENV, a runtime recusa o ConsoleSender
+        run: |
+          out=$(docker run --rm restaurant_hub-app:prod python -c "import restaurant_hub.main" 2>&1) && exit 1
+          echo "$out" | grep -q "recusa subir com o ConsoleSender"
 
       # Todo pacote instalado na runtime tem a versão do `uv.lock`, e nenhuma
       # dependência de dev entrou.
