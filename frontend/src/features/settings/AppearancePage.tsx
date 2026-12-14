@@ -1,7 +1,7 @@
 import { Monitor, Moon, RotateCcw, Sun, type LucideIcon } from 'lucide-react'
 import { useId, type ReactNode } from 'react'
 import { cn } from '@/shared/lib/utils'
-import { ACCENT_PRESETS, useAppearance, type Density, type ThemePreference } from '@/shared/theme/appearance'
+import { ACCENT_PRESETS, DEFAULT_APPEARANCE, useAppearance, type Density, type ThemePreference } from '@/shared/theme/appearance'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card'
@@ -44,7 +44,10 @@ export function AppearancePage() {
   useDocumentTitle('Aparência')
   const uid = useId()
   const { appearance, resolvedTheme, update, reset } = useAppearance()
-  const isDefault = appearance.theme === 'system' && appearance.accent === 'brand' && appearance.density === 'comfortable'
+  const isDefault =
+    appearance.theme === DEFAULT_APPEARANCE.theme &&
+    appearance.accent === DEFAULT_APPEARANCE.accent &&
+    appearance.density === DEFAULT_APPEARANCE.density
 
   return (
     <div className="flex flex-col gap-6">

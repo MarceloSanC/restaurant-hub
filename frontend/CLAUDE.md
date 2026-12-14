@@ -2,7 +2,8 @@
 
 SPA do **Restaurant Hub** (SaaS modular de gestão de restaurantes): React 19 + TypeScript strict +
 Vite 8 + Tailwind CSS 4 + TanStack Query 5 + React Router 7 + Radix/CVA + Recharts + Vitest.
-Consome o backend FastAPI `restaurant-hub` (repositório irmão `../restaurant-hub`, base `/api/v1`).
+Consome o backend FastAPI do mesmo monorepo (`../backend`, base `/api/v1`). Entrada do repositório:
+[`../CLAUDE.md`](../CLAUDE.md).
 Segue o molde do `erp-intel-frontend`, com as correções registradas nos ADRs `docs/adr/`.
 
 Leia antes de codar: [docs/LAYOUT.md](docs/LAYOUT.md) (camadas, onde cada coisa vai) e
@@ -44,13 +45,17 @@ npm run gen:api:snapshot  # regenera do openapi.snapshot.json versionado
 
 Interface, docs, comentários, commits, PRs: **PT-BR**. Identificadores de código e nomes de branch: **inglês**.
 
-## Git (herdado do backend — `../restaurant-hub/docs/GIT-WORKFLOW.md`)
+## Git (o do repositório — `../backend/docs/GIT-WORKFLOW.md`)
 
 - Branch `feat/<issue>-<N-M>-<slug>` saindo de `develop`; Conventional Commits em PT com escopo
   obrigatório: `feat(shared.api): descrição [N.M/task-NN]`, corpo em bullets, `Refs #<issue>`.
 - 1 commit = 1 Task do `technical.md` da Stage. Gate antes do PR: `npm run check` verde.
+- Worktree: do checkout principal, `cd backend && python scripts/worktree-new.py <branch> --no-vscode`
+  (cria a worktree do monorepo inteiro e roda o `npm ci` em `frontend/`). Título de issue e PR com
+  `[front]`.
+- O hook `commit-msg` da raiz (`../.pre-commit-config.yaml`) confere a mensagem de todo commit.
 
-## Skills (`.claude/skills/`)
+## Skills (`../.claude/skills/`, na raiz do monorepo)
 
 | Skill | Quando |
 |---|---|

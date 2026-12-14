@@ -1,0 +1,380 @@
+"""Fachada de identity — o *Open Host Service* in-process para outros bounded contexts.
+
+**É o único módulo de identity que outro BC pode importar** (LAYOUT §3, ADR
+3.5.0001 §1 e §4): o contrato `bc-independence` do import-linter nomeia
+exatamente um par, `staff.adapters.out.identity.* -> identity.application.facade`,
+e qualquer outro import de identity a partir de staff continua reprovando. Uma
+segunda aresta entra por decisão — um segundo par nomeado —, nunca por deriva.
+
+Três propriedades definem a fachada:
+
+1. **Assinaturas em primitivos** (`str`, `Sequence[str]`, `bool`). A conversão
+   para value object (`Email(...)`, `Role.from_string(...)`, `RestaurantId`,
+   `UnitId`) acontece **aqui dentro**, para que o consumidor nunca precise
+   nomear um tipo de identity — é o que mantém a varredura AST de
+   `test_bc_independence.py` (nenhum módulo de staff nomeia `Role`/`Permission`)
+   verdadeira com a aresta aberta.
+2. **Não traduz exceção nenhuma.** As de identity sobem como são; quem traduz é o
+   gateway do consumidor, no vocabulário do próprio BC (L-IG2 de staff). Para
+   que o consumidor não precise de um segundo módulo de identity só para
+   nomear o que vai capturar, este módulo **re-exporta** as duas exceções que
+   um consumidor é esperado a traduzir: `EmailAlreadyRegisteredError` e
+   `InvalidEmailError`. `InvitationNotSentError` (a falha do envio, desde a
+   issue #175) **não** é re-exportada: o consumidor não a traduz — ela já tem
+   handler, o de identity, registrado na app (L-IG2 de staff).
+3. **Não autoriza as próprias operações.** Desde a Stage 2.7 os use cases de
+   identity que agem em nome de um ator autorizam o próprio alvo, como os de
+   staff e de scheduling (ADR 0.0.0020, ADR 2.7.0001); os cinco que só esta
+   fachada chama ficam fora, por exclusão nomeada no inventário do ADR 0.0.0020:
+   quem chama a fachada responde pela autorização do seu lado — para staff, o
+   use case consumidor (`create_login_for_employee`, ADR 3.7.0001) e a rota R17
+   exigem `manage_staff` **e** `manage_users` (concept 3.5 §5.3). A fachada é,
+   assumidamente, um segundo caminho de entrada para "criar conta" que não passa
+   por `required_permissions_for_role`; por isso **`provision_account` só aceita
+   o papel `employee`** (ADR 2.7.0001 §Decision 5) — outro papel válido sobe
+   `RoleNotProvisionableError` antes de qualquer porta. O gateway de staff já
+   fixa o papel como valor (`"employee"`, L-IG1). Desde a Stage 4.5 o `employee`
+   detém `view_own_schedule`, e criar um passou a exigir `manage_users` **e** ela; o
+   argumento continua valendo por uma propriedade que `test_http_dependencies.py`
+   trava: todo papel que detém o requisito de R17 (`manage_staff` e `manage_users`)
+   detém também o que o `employee` detém (ADR 4.5.0001; nota no ADR 2.7.0001).
+
+**A fachada de acesso (`IdentityAccessFacade`, issue #47, ADR 0.0.0016)** é a
+segunda classe deste módulo, e a propriedade 3 não a contradiz: ela não autoriza
+as **suas** chamadas, ela **expõe** a decisão de acesso de identity — a mesma que
+o guard HTTP toma — em primitivos, para que o `AccessGuard` de staff seja
+implementado em `staff/adapters/out/identity/` em vez de no `composition_root`.
+Mora neste módulo, e não num segundo, para que a aresta continue sendo **um** par
+nomeado no `.importlinter`. O que ela **não** faz é autenticar a requisição:
+extrair o Bearer e anotar o ator para o log (#26) são do adapter HTTP de
+identity, que publica `AccessPrincipal` — o tipo daqui — por
+`IdentityGuard.authenticate_principal`.
+
+**A fachada da unidade (`IdentityUnitFacade`, issue #198, ADR 4.1.0005)** é a
+terceira classe deste módulo: a leitura do fuso da unidade, para o BC que converte
+horário de parede em instante (e-mail da 4.6, ponto do Step 7, hub). Classe
+própria, e não um método a mais em `IdentityFacade`, porque o consumidor é outro:
+o gateway de staff não precisa do fuso, e quem precisa do fuso não precisa de
+provisionar conta. Valem as três propriedades — primitivos, sem tradução, sem
+autorizar —, e o endereço é o par (tenant, unidade): unidade de outro tenant é
+`None`, como a inexistente. Ainda **não** é montada no `composition_root`: nenhum
+BC a consome, e o port de leitura do consumidor nasce com ele (o par nomeado no
+`.importlinter` também). A montagem entra no mesmo PR do primeiro consumidor.
+
+A fachada é montada **uma vez**, no `composition_root`, sobre os **mesmos
+repositórios, `EmailSender` e `Clock`** que servem as rotas de identity — um
+grafo, não dois. Os três primeiros use cases por baixo dela nasceram na Stage
+3.5; o quarto, `GetAccountRoleUseCase`, na 3.8 (ADR 3.8.0001 §3), e o quinto,
+`FindAccountByEmailUseCase`, na 3.10 (ADR 3.10.0002 §2) — os dois de leitura. Todos
+têm a fachada como único consumidor (ADR 3.5.0001 §Consequences).
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+
+from restaurant_hub.features.identity.application.dtos.commands import (
+    AuthorizeActionCommand,
+    FindAccountByEmailCommand,
+    GetAccountRoleCommand,
+    GetUnitTimezoneCommand,
+    ProvisionAccountCommand,
+    RevokeAllSessionsCommand,
+    SendInvitationCommand,
+)
+from restaurant_hub.features.identity.application.errors import (
+    EmailAlreadyRegisteredError,
+    PermissionDeniedError,
+    RoleNotProvisionableError,
+)
+from restaurant_hub.features.identity.application.use_cases.authorize_action import (
+    AuthorizeActionUseCase,
+    authorize_at_boundary,
+)
+from restaurant_hub.features.identity.application.use_cases.find_account_by_email import (
+    FindAccountByEmailUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.get_account_role import (
+    GetAccountRoleUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.get_unit_timezone import (
+    GetUnitTimezoneUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.provision_account import (
+    PROVISIONABLE_ROLES,
+    ProvisionAccountUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.revoke_all_sessions import (
+    RevokeAllSessionsUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.send_invitation import (
+    SendInvitationUseCase,
+)
+from restaurant_hub.features.identity.domain.exceptions.errors import InvalidEmailError
+from restaurant_hub.features.identity.domain.value_objects.email import Email
+from restaurant_hub.features.identity.domain.value_objects.identifiers import (
+    RestaurantId,
+    UnitId,
+    UserId,
+)
+from restaurant_hub.features.identity.domain.value_objects.permission import Permission
+from restaurant_hub.features.identity.domain.value_objects.role import Role
+
+__all__ = [
+    "AccessGrant",
+    "AccessPrincipal",
+    "AccountSummary",
+    "EmailAlreadyRegisteredError",
+    "IdentityAccessFacade",
+    "IdentityFacade",
+    "IdentityUnitFacade",
+    "InvalidEmailError",
+    "PermissionDeniedError",
+    "ProvisionedAccount",
+]
+
+
+@dataclass(frozen=True)
+class ProvisionedAccount:
+    """O que a fachada devolve ao consumidor: o id da conta e o link que a ativa.
+
+    Primitivos, não `UserResult`: o consumidor não conhece os DTOs de identity.
+    `repr=False` no link pelo mesmo motivo de `ProvisionedAccountResult` — é
+    credencial bearer viva e atravessa dois BCs antes de chegar a quem a exibe.
+    """
+
+    user_id: str
+    setup_link: str = field(repr=False)
+
+
+@dataclass(frozen=True)
+class AccountSummary:
+    """Quem é uma conta, em primitivos (Stage 3.10, ADR 3.10.0002 §2).
+
+    Attributes:
+        user_id: a conta.
+        tenant_id: o restaurante da conta; `None` só para `platform_admin`.
+        unit_ids: as unidades de que **esta** conta é membro, em ordem estável.
+        sees_every_unit: a conta enxerga todas as unidades do seu tenant sem
+            membership (o dono); falso para conta sem tenant.
+    """
+
+    user_id: str
+    tenant_id: str | None
+    unit_ids: tuple[str, ...]
+    sees_every_unit: bool
+
+
+class IdentityFacade:
+    """As cinco operações que um consumidor de identity pode pedir."""
+
+    def __init__(
+        self,
+        provision_account: ProvisionAccountUseCase,
+        send_invitation: SendInvitationUseCase,
+        revoke_all_sessions: RevokeAllSessionsUseCase,
+        get_account_role: GetAccountRoleUseCase,
+        find_account_by_email: FindAccountByEmailUseCase,
+    ) -> None:
+        self._provision_account = provision_account
+        self._send_invitation = send_invitation
+        self._revoke_all_sessions = revoke_all_sessions
+        self._get_account_role = get_account_role
+        self._find_account_by_email = find_account_by_email
+
+    def provision_account(
+        self,
+        *,
+        email: str,
+        role: str,
+        tenant_id: str,
+        unit_ids: Sequence[str],
+        handed_over: bool,
+    ) -> ProvisionedAccount:
+        """Cria a conta pendente e devolve o link.
+
+        Raises:
+            InvalidRoleError: `role` desconhecido.
+            RoleNotProvisionableError: `role` válido, mas fora de
+                `PROVISIONABLE_ROLES` (hoje só `employee`) — a fachada cria contas
+                sem autorizar e só serve o login de funcionário (ADR 2.7.0001
+                §Decision 5). Checado primeiro, antes do e-mail e de qualquer
+                porta; o conjunto é o do use case, uma cópia só (issue #234).
+            InvalidEmailError: `email` malformado (inclusive byte NUL).
+            EmailAlreadyRegisteredError: e-mail já usado em qualquer tenant.
+            RestaurantNotFoundError, UnitNotFoundError, CrossTenantError,
+            PlatformAdminMembershipError: como no use case — sem tradução.
+        """
+        papel = Role.from_string(role)
+        if papel not in PROVISIONABLE_ROLES:
+            raise RoleNotProvisionableError(role)
+
+        result = self._provision_account.execute(
+            ProvisionAccountCommand(
+                email=Email(email),
+                role=papel,
+                tenant_id=RestaurantId(tenant_id),
+                unit_ids=tuple(UnitId(unit_id) for unit_id in unit_ids),
+                handed_over=handed_over,
+            )
+        )
+        return ProvisionedAccount(user_id=result.user.id, setup_link=result.setup_link)
+
+    def send_invitation(self, *, user_id: str, email: str, setup_link: str) -> None:
+        """Envia o convite com o link já emitido.
+
+        `user_id` é a conta que o link ativa — o que `provision_account` devolveu
+        para este `email`. É o único dado do convite que vai ao log se o envio
+        falhar (issue #175).
+
+        Raises:
+            InvitationNotSentError: o `EmailSender` falhou — trocada pelo use
+                case, sem cadeia até a falha original (issue #175). Sobe sem
+                tradução, como as demais; quem a responde é o handler de
+                identity (status 500, corpo constante).
+        """
+        self._send_invitation.execute(
+            SendInvitationCommand(
+                user_id=UserId(user_id), email=Email(email), setup_link=setup_link
+            )
+        )
+
+    def revoke_all_sessions(self, user_id: str) -> None:
+        """Corta todas as sessões vivas do usuário; id desconhecido não levanta."""
+        self._revoke_all_sessions.execute(RevokeAllSessionsCommand(user_id=UserId(user_id)))
+
+    def account_role(self, user_id: str) -> str | None:
+        """O papel da conta em texto (`Role.value`), ou `None` se ela não existe.
+
+        Só leitura (Stage 3.8, ADR 3.8.0001 §3). Devolve o **valor** do papel,
+        não o `Role`: o consumidor não nomeia tipos de identity (propriedade 1).
+        A falha do repositório sobe como é (propriedade 2).
+        """
+        result = self._get_account_role.execute(GetAccountRoleCommand(user_id=UserId(user_id)))
+        return None if result is None else result.role.value
+
+    def find_account_by_email(self, email: str) -> AccountSummary | None:
+        """A conta do e-mail — id, tenant, unidades e alcance —, ou `None`.
+
+        Só leitura (Stage 3.10, ADR 3.10.0002 §2). E-mail em qualquer tenant: a
+        decisão de vincular, inclusive a recusa uniforme de conta alheia, é do
+        consumidor. Sem papel na resposta (propriedade 1).
+
+        Raises:
+            InvalidEmailError: `email` malformado (inclusive byte NUL) — sem
+                tradução (propriedade 2).
+        """
+        result = self._find_account_by_email.execute(FindAccountByEmailCommand(email=Email(email)))
+        if result is None:
+            return None
+        return AccountSummary(
+            user_id=result.user_id,
+            tenant_id=result.tenant_id,
+            unit_ids=tuple(result.unit_ids),
+            sees_every_unit=result.sees_every_unit,
+        )
+
+
+@dataclass(frozen=True)
+class AccessPrincipal:
+    """Quem a credencial verificada diz ser — em primitivos (issue #47).
+
+    É o que o adapter HTTP de identity publica para outro BC depois de verificar
+    o Bearer (`IdentityGuard.authenticate_principal`), e o que volta a esta
+    fachada em `IdentityAccessFacade.authorize`. Só os dois campos que a decisão
+    de acesso de um consumidor usa: o sujeito, que identity reconsulta no banco,
+    e o tenant do token, que resolve o alvo omitido (ADR 0.0.0005, cláusula 3).
+
+    Attributes:
+        user_id: o sujeito do token aceito.
+        tenant_id: o tenant do token; `None` para `platform_admin`.
+    """
+
+    user_id: str
+    tenant_id: str | None
+
+
+@dataclass(frozen=True)
+class AccessGrant:
+    """O que a decisão de acesso concedeu — campos de `AuthorizedActor`, em texto.
+
+    Attributes:
+        role: o papel do ator (`Role.value`), para a mensagem de uma negação
+            que o consumidor imponha por conta própria (L-AG3 de staff).
+        actor_tenant_id: o tenant do **ator**, lido do banco; `None` para
+            `platform_admin`. Não é o alvo pedido.
+        scope_unit_id: a unidade alvo aprovada; `None` quando o pedido não
+            nomeou unidade.
+    """
+
+    role: str
+    actor_tenant_id: str | None
+    scope_unit_id: str | None
+
+
+class IdentityAccessFacade:
+    """A decisão de acesso de identity, exposta a outro BC em primitivos (#47)."""
+
+    def __init__(self, authorize_action: AuthorizeActionUseCase) -> None:
+        self._authorize_action = authorize_action
+
+    def authorize(
+        self,
+        principal: AccessPrincipal,
+        permission: str,
+        *,
+        tenant_id: str | None,
+        unit_id: str | None,
+    ) -> AccessGrant:
+        """Decide se `principal` pode exercer `permission` sobre o alvo, ou levanta.
+
+        `tenant_id` e `unit_id` chegam **como o chamador os pediu** — `None` é
+        "não declarei". A resolução do tenant omitido é do chamador, que é quem
+        conhece o significado da omissão no seu contrato; a fachada não a faz
+        para não decidir por ele.
+
+        Raises:
+            ValueError: `permission` não é um nome do vocabulário de identity —
+                defeito de programação do chamador, não decisão de acesso, e por
+                isso não é mascarado como 403.
+            InvalidAccessTokenError, UnitNotVisibleError: os dois oráculos
+                fechados por `authorize_at_boundary`.
+            PermissionDeniedError, TenantScopeRequiredError,
+            TenantNotVisibleError, UnitScopeRequiredError: como no use case —
+                sem tradução.
+        """
+        authorized = authorize_at_boundary(
+            self._authorize_action,
+            AuthorizeActionCommand(
+                actor_id=UserId(principal.user_id),
+                permission=Permission(permission),
+                tenant_id=RestaurantId(tenant_id) if tenant_id is not None else None,
+                unit_id=UnitId(unit_id) if unit_id is not None else None,
+            ),
+        )
+        return AccessGrant(
+            role=authorized.role.value,
+            actor_tenant_id=authorized.actor_tenant_id,
+            scope_unit_id=authorized.scope_unit_id,
+        )
+
+
+class IdentityUnitFacade:
+    """O que outro BC pode ler de uma unidade, em primitivos (issue #198)."""
+
+    def __init__(self, get_unit_timezone: GetUnitTimezoneUseCase) -> None:
+        self._get_unit_timezone = get_unit_timezone
+
+    def timezone(self, *, tenant_id: str, unit_id: str) -> str | None:
+        """A chave IANA do fuso da unidade, ou `None` se ela não existe no tenant.
+
+        Só leitura (ADR 4.1.0005). Unidade de outro tenant é `None`, como a
+        inexistente: a fachada não autoriza, mas a leitura não atravessa tenants.
+        Devolve a chave, não um `ZoneInfo`: a conversão de horário de parede em
+        instante é do consumidor (ADR 4.1.0005 §Decision 3), e é ele quem trata
+        a chave que a base dele não carregar: a chave foi conferida na criação da
+        unidade, não nesta leitura. A falha do repositório sobe como é.
+        """
+        result = self._get_unit_timezone.execute(
+            GetUnitTimezoneCommand(tenant_id=RestaurantId(tenant_id), unit_id=UnitId(unit_id))
+        )
+        return None if result is None else result.timezone
