@@ -4,7 +4,7 @@
 bounded context: hoje são duas rotas de identity e uma de staff, e a próxima pode
 ser de qualquer um. É o mesmo nível de `test_deny_by_default.py`.
 
-**Duas partes, uma por critério de aceite.**
+**Duas partes, uma por critério de aceite da #61** (a terceira é da #82, abaixo).
 
 1. **As três rotas de hoje, pelo caminho feliz, contra Postgres** — login (200),
    refresh (200) e R17 nos dois canais (201). É o corpo 2xx que carrega o
@@ -25,12 +25,15 @@ escondida do schema (`include_in_schema=False`) sairia desta varredura, e por
 isso `test_nenhuma_rota_esta_escondida_do_schema` (`test_deny_by_default.py`) já
 a reprova.
 
-**O que esta varredura não pega, declarado.** Um campo de credencial que nasça
-**sem** a marca não entra no domínio, e nada aqui o acusa. O resíduo e a razão de
-nenhuma forma por rota fechá-lo estão no docstring de
-`shared/infrastructure/http/credential_no_store.py`.
+**A marca esquecida, pelo tripwire da parte 3 (issue #82).** Um campo de
+credencial que nasça **sem** a marca não entra no domínio da varredura. A parte 3
+o acusa pelo nome: todo campo de resposta da app real cujo nome sugira credencial
+(`token`, `link`, `secret`…) tem de trazer a marca ou estar em
+`CAMPOS_DISPENSADOS` com motivo. O resíduo — credencial de nome inocente — está
+declarado no docstring de `shared/infrastructure/http/credential_no_store.py`.
 """
 
+import re
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from functools import cache
@@ -505,3 +508,306 @@ def test_os_parametros_de_caminho_sao_substituidos() -> None:
     url = _url(f"{API}/units/{{unit_id}}/employees/{{employee_id}}/login")
 
     assert url == f"{API}/units/{_PARAMETRO}/employees/{_PARAMETRO}/login"
+
+
+# ---------------------------------------------------------------------------
+# Parte 3 — o tripwire da marca esquecida (issue #82)
+# ---------------------------------------------------------------------------
+#
+# As partes 1 e 2 cobram a rota que **declara** credencial. Um campo que nasça
+# sem a marca fica fora das duas, e é isso que esta parte vigia: todo campo de
+# resposta da app real cujo **nome** sugira credencial tem de trazer a marca ou
+# estar dispensado abaixo, com motivo. O vocabulário erra por omissão do lado
+# oposto — credencial de nome inocente continua passando —, e isso está
+# declarado no docstring de `credential_no_store.py`.
+
+# Os pedaços de nome que sugerem credencial. Casam por **palavra** do nome
+# (`setup_link` → `setup`, `link`; `accessToken` → `access`, `token`), com o
+# plural tolerado, e não por substring: `keyboard` ou `linked_unit_id` não são
+# suspeitos, e uma substring os poria na allowlist sem motivo de verdade.
+_PALAVRAS_DE_CREDENCIAL = frozenset(
+    {
+        "apikey",
+        "credential",
+        "jwt",
+        "key",
+        "link",
+        "otp",
+        "passwd",
+        "password",
+        "pwd",
+        "secret",
+        "token",
+        "url",
+    }
+)
+
+# Os campos de resposta que o nome acusa e que **não** são credencial, cada um
+# com o motivo. A chave é `(schema, campo)`, e não só o nome do campo: dispensar
+# `key` em toda a app deixaria passar um `key` futuro que fosse segredo. Entrar
+# aqui é decisão de segurança; os testes abaixo cobram o conjunto exato, entrada
+# morta e motivo curto, no desenho de `ROTAS_PUBLICAS` (`test_deny_by_default.py`).
+CAMPOS_DISPENSADOS: dict[tuple[str, str], str] = {
+    ("TokenResponse", "token_type"): (
+        "é o literal `bearer` da RFC 6750, igual para todo cliente; não concede nada"
+    ),
+    ("TokenResponse", "access_token_expires_at"): (
+        "é o instante de expiração do access token, não o token; saber quando ele "
+        "vence não permite usá-lo"
+    ),
+    ("TokenResponse", "refresh_token_expires_at"): (
+        "é o instante de expiração do refresh token, não o token; saber quando ele "
+        "vence não permite usá-lo"
+    ),
+    ("ViolationResponse", "key"): (
+        "é a identidade de aceite de uma violação de escala (ADR 4.2.0002) — política, "
+        "sujeito e dias —, que o cliente ecoa para aceitá-la; não autentica ninguém"
+    ),
+}
+
+# Piso de tamanho do motivo de uma dispensa, o mesmo de `test_deny_by_default.py`.
+_TAMANHO_MINIMO_DO_MOTIVO = 20
+
+# Dono de um campo que não está em nenhum schema nomeado: a própria operação.
+_DONO_EM_LINHA = "<em linha>"
+
+
+def _palavras(nome: str) -> list[str]:
+    """As palavras de um nome de campo, em minúsculas, de `snake_case` ou `camelCase`."""
+    return [parte.lower() for parte in re.findall(r"[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])", nome)]
+
+
+def _sugere_credencial(nome: str) -> bool:
+    return any(
+        palavra in _PALAVRAS_DE_CREDENCIAL or palavra.removesuffix("s") in _PALAVRAS_DE_CREDENCIAL
+        for palavra in _palavras(nome)
+    )
+
+
+@dataclass(frozen=True)
+class CampoDeResposta:
+    """Um campo de schema de resposta, com o schema que o declara e se traz a marca."""
+
+    schema: str
+    nome: str
+    marcado: bool
+
+
+def _campos(
+    no: object, spec: dict[str, Any], dono: str, vistos: frozenset[str]
+) -> set[CampoDeResposta]:
+    """Todo campo em qualquer nível do schema, seguindo `$ref` com memória contra laço.
+
+    O dono de um campo é o schema nomeado mais próximo acima dele — o que o
+    `$ref` alcançou por último —, e é por ele que a dispensa é escrita.
+    """
+    if isinstance(no, list):
+        return set().union(*(_campos(item, spec, dono, vistos) for item in no))
+    if not isinstance(no, dict):
+        return set()
+    achados: set[CampoDeResposta] = set()
+    propriedades = no.get("properties")
+    if isinstance(propriedades, dict):
+        for nome, schema in propriedades.items():
+            marcado = isinstance(schema, dict) and schema.get(_MARCA) is True
+            achados.add(CampoDeResposta(dono, nome, marcado))
+    for chave, filho in no.items():
+        # `properties` é dicionário de nome → schema: os nomes já foram lidos, e
+        # os valores são schemas que a descida abaixo visita.
+        filhos = filho.values() if chave == "properties" and isinstance(filho, dict) else [filho]
+        for item in filhos:
+            achados |= _campos(item, spec, dono, vistos)
+    referencia = no.get("$ref")
+    if isinstance(referencia, str) and referencia not in vistos:
+        alvo = _resolver(referencia, spec)
+        achados |= _campos(alvo, spec, referencia.rsplit("/", 1)[-1], vistos | {referencia})
+    return achados
+
+
+def _campos_de_resposta(spec: dict[str, Any]) -> set[CampoDeResposta]:
+    """Todo campo de toda resposta documentada de toda rota, erros incluídos."""
+    return set().union(
+        set(),
+        *(
+            _campos(conteudo.get("schema", {}), spec, _DONO_EM_LINHA, frozenset())
+            for operacoes in spec["paths"].values()
+            for operacao in operacoes.values()
+            for resposta in operacao.get("responses", {}).values()
+            for conteudo in resposta.get("content", {}).values()
+        ),
+    )
+
+
+def _suspeitos_sem_marca(campos: set[CampoDeResposta]) -> list[tuple[str, str]]:
+    """O que o tripwire reprova: nome suspeito, sem marca e sem dispensa."""
+    return sorted(
+        (campo.schema, campo.nome)
+        for campo in campos
+        if _sugere_credencial(campo.nome)
+        and not campo.marcado
+        and (campo.schema, campo.nome) not in CAMPOS_DISPENSADOS
+    )
+
+
+_CAMPOS_DA_APP = _campos_de_resposta(_spec())
+
+
+def test_campo_de_resposta_com_nome_de_credencial_traz_a_marca_ou_a_dispensa() -> None:
+    """O tripwire: a marca esquecida num campo de nome suspeito reprova aqui."""
+    suspeitos = _suspeitos_sem_marca(_CAMPOS_DA_APP)
+
+    assert suspeitos == [], (
+        f"campos de resposta com nome de credencial e sem a marca `{_MARCA}`: "
+        f"{suspeitos}. Se é credencial, marque o campo (os aliases `Credential` de "
+        f"identity e `SetupLink` de staff); se não é, dispense-o em "
+        f"CAMPOS_DISPENSADOS com o motivo."
+    )
+
+
+def test_o_tripwire_ve_os_campos_marcados_de_hoje() -> None:
+    """Guarda contra o tripwire vacuamente verde.
+
+    Um caminhador que não achasse campo nenhum não acusaria nada. Os três campos
+    marcados de hoje têm nome suspeito, então o tripwire os tem de ver — e vê-los
+    marcados.
+    """
+    marcados = {(campo.schema, campo.nome) for campo in _CAMPOS_DA_APP if campo.marcado}
+
+    assert {
+        ("TokenResponse", "access_token"),
+        ("TokenResponse", "refresh_token"),
+    } <= marcados
+    assert any(nome == "setup_link" for _, nome in marcados)
+    assert all(_sugere_credencial(nome) for _, nome in marcados)
+
+
+def test_a_allowlist_de_campos_dispensados_nao_cresceu() -> None:
+    """Dispensa nova reprova aqui até ser deliberada — é a metade que a entrada morta não cobra."""
+    assert set(CAMPOS_DISPENSADOS) == {
+        ("TokenResponse", "token_type"),
+        ("TokenResponse", "access_token_expires_at"),
+        ("TokenResponse", "refresh_token_expires_at"),
+        ("ViolationResponse", "key"),
+    }
+
+
+def test_a_allowlist_de_campos_dispensados_nao_tem_entrada_morta_nem_motivo_curto() -> None:
+    """Dispensa de campo extinto espera por um homônimo; motivo de uma palavra não é argumento.
+
+    E uma dispensa só se justifica para nome que o vocabulário acusa: dispensar
+    um nome inocente é ruído que esconde as dispensas que importam. Campo
+    dispensado e marcado ao mesmo tempo diria duas coisas opostas.
+    """
+    na_app = {(campo.schema, campo.nome): campo for campo in _CAMPOS_DA_APP}
+    orfas = sorted(chave for chave in CAMPOS_DISPENSADOS if chave not in na_app)
+    sem_motivo = sorted(
+        chave
+        for chave, motivo in CAMPOS_DISPENSADOS.items()
+        if len(motivo) < _TAMANHO_MINIMO_DO_MOTIVO
+    )
+    inocentes = sorted(chave for chave in CAMPOS_DISPENSADOS if not _sugere_credencial(chave[1]))
+    contraditorias = sorted(
+        chave for chave in CAMPOS_DISPENSADOS if chave in na_app and na_app[chave].marcado
+    )
+
+    assert orfas == []
+    assert sem_motivo == []
+    assert inocentes == []
+    assert contraditorias == []
+
+
+class _ReemissaoSemMarca(BaseModel):
+    """A rota irmã de R17 com a marca esquecida — o caso que a issue #82 nomeia."""
+
+    reset_link: str
+    expires_at: str
+
+
+class _EnvelopeSemMarca(BaseModel):
+    """Um envelope com o segredo dois níveis abaixo, num campo `camelCase` no plural."""
+
+    entrega: list[_ReemissaoSemMarca]
+    apiKeys: list[str]
+
+
+class _ConviteComMarca(BaseModel):
+    invite_token: Annotated[str, Field(json_schema_extra={_MARCA: True})]
+
+
+def _app_com_violadores() -> FastAPI:
+    app = create_app(_settings(_SEM_BANCO))
+    router = APIRouter()
+
+    @router.post("/sonda/reemitir-sem-marca", response_model=_ReemissaoSemMarca)
+    def reemitir() -> _ReemissaoSemMarca:  # pragma: no cover — só o schema é lido
+        raise NotImplementedError
+
+    @router.get("/sonda/envelope", response_model=_EnvelopeSemMarca)
+    def envelope() -> _EnvelopeSemMarca:  # pragma: no cover — só o schema é lido
+        raise NotImplementedError
+
+    @router.post("/sonda/convite", response_model=_ConviteComMarca)
+    def convite() -> _ConviteComMarca:  # pragma: no cover — só o schema é lido
+        raise NotImplementedError
+
+    app.include_router(router, prefix=API_PREFIX)
+    return app
+
+
+def test_o_tripwire_reprova_rota_plantada_com_campo_de_credencial_sem_marca() -> None:
+    """O critério de aceite da issue #82: a rota plantada, na app que a fábrica real monta.
+
+    O `reset_link` sem marca reprova em qualquer profundidade, inclusive dentro de
+    lista num envelope; o `apiKeys` mostra o `camelCase` e o plural; o
+    `expires_at` e o `entrega`, de nome inocente, ficam de fora; o
+    `invite_token` marcado passa. Sem isto, um tripwire que aprovasse tudo
+    passaria no teste da app real, que hoje está limpa.
+    """
+    suspeitos = _suspeitos_sem_marca(_campos_de_resposta(_app_com_violadores().openapi()))
+    # O que a app real já acusasse é do teste do tripwire acima; aqui só a sonda.
+    da_app = set(_suspeitos_sem_marca(_CAMPOS_DA_APP))
+
+    assert [suspeito for suspeito in suspeitos if suspeito not in da_app] == [
+        ("_EnvelopeSemMarca", "apiKeys"),
+        ("_ReemissaoSemMarca", "reset_link"),
+    ]
+
+
+def test_a_dispensa_vale_para_o_schema_e_nao_para_o_nome() -> None:
+    """Um `token_type` fora do `TokenResponse` não herda a dispensa dele."""
+    campos = {
+        CampoDeResposta("TokenResponse", "token_type", marcado=False),
+        CampoDeResposta("OutraResposta", "token_type", marcado=False),
+    }
+
+    assert _suspeitos_sem_marca(campos) == [("OutraResposta", "token_type")]
+
+
+@pytest.mark.parametrize(
+    ("nome", "esperado"),
+    [
+        ("setup_link", ["setup", "link"]),
+        ("accessToken", ["access", "token"]),
+        ("APIKey", ["api", "key"]),
+        ("refresh_token_expires_at", ["refresh", "token", "expires", "at"]),
+    ],
+)
+def test_as_palavras_saem_de_snake_e_de_camel_case(nome: str, esperado: list[str]) -> None:
+    assert _palavras(nome) == esperado
+
+
+@pytest.mark.parametrize(
+    ("nome", "suspeito"),
+    [
+        ("password", True),
+        ("client_secret", True),
+        ("setup_links", True),
+        ("callbackUrl", True),
+        ("keyboard_layout", False),
+        ("linked_unit_id", False),
+        ("tokenizer", False),
+        ("display_name", False),
+    ],
+)
+def test_o_vocabulario_casa_por_palavra_e_nao_por_substring(nome: str, suspeito: bool) -> None:
+    assert _sugere_credencial(nome) is suspeito
