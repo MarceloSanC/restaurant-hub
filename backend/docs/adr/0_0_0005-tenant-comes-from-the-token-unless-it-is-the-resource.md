@@ -5,7 +5,7 @@ when-use: Reference before adding an HTTP route in any bounded context, when dec
 keywords: [adr, transversal, multi-tenancy, tenant, rbac, boundary, confused-deputy, bola, asvs, http, routing]
 status: accepted
 created_at: 2026-08-18
-updated_at: 2026-12-02
+updated_at: 2026-12-13
 adr_id: 0.0.0005
 decision: Three clauses — the tenant that decides access always derives from the token and any tenant in the request is only a declaration confirmed against it; it appears in the path only when the bounded context owns the tenant as an addressable resource or the actor may act outside its own tenant; and it is resolved in a single trusted layer whose location follows the opacity of the actor (the context's own adapter in identity, the composition root in staff)
 context_stage: 3.6-staff-http
@@ -378,3 +378,13 @@ há decisão de acesso a tomar com ele; mesmo assim o use case confere o tenant 
 conta gravada e nega a divergência (403), como o passo 3 do `AuthorizeActionUseCase` faz nas demais
 rotas — a frase *"A token whose tenant no longer matches the stored user is denied"* continua
 verdadeira para todas. Nota *append-only*; o corpo acima não foi editado (CONVENTIONS §5).
+
+## Nota — acesso do admin como dono na tabela de rotas
+
+**2026-12-12 — issue #282 ([ADR 0.0.0029](./0_0_0029-platform-admin-acts-as-owner-in-a-restaurant.md)).**
+Duas linhas a mais na tabela de §Decision. `GET /platform/restaurants` (identity) — cláusula
+**nenhuma**: ação de plataforma, sem tenant. `POST /auth/impersonation` (identity) — cláusula **2**:
+o restaurante é o **recurso** pedido, vem do corpo e é resolvido contra o banco (404 se não existe),
+como o `{restaurant_id}` de `POST /restaurants/{id}/owners`. O token que ela emite carrega esse
+restaurante como tenant, e daí em diante vale a cláusula 1 em todas as rotas: o tenant da sessão de
+acesso vem do token. Nota *append-only*; o corpo acima não foi editado (CONVENTIONS §5).

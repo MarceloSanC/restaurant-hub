@@ -18,6 +18,7 @@ vira 4xx, em vez de estourar dentro do use case.
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
+from restaurant_hub.features.identity.application.dtos.identifiers import SessionId
 from restaurant_hub.features.identity.domain.entities.unit import DEFAULT_TIMEZONE
 from restaurant_hub.features.identity.domain.value_objects.email import Email
 from restaurant_hub.features.identity.domain.value_objects.identifiers import (
@@ -53,6 +54,7 @@ class ProvisionRestaurantCommand:
     actor_id: UserId
     name: str
     owner_email: Email
+    acting_tenant_id: RestaurantId | None = None
 
 
 @dataclass(frozen=True)
@@ -68,6 +70,7 @@ class CreateUnitCommand:
     restaurant_id: RestaurantId
     name: str
     timezone: str = DEFAULT_TIMEZONE
+    acting_tenant_id: RestaurantId | None = None
 
 
 @dataclass(frozen=True)
@@ -97,6 +100,7 @@ class CreateUserCommand:
     role: Role
     tenant_id: RestaurantId | None
     unit_ids: Sequence[UnitId] = ()
+    acting_tenant_id: RestaurantId | None = None
 
 
 @dataclass(frozen=True)
@@ -146,12 +150,43 @@ class AuthorizeActionCommand:
     opcionais no tipo, mas não na regra: o use case exige `tenant_id` de quem
     pertence a um tenant, e `unit_id` de quem é escopado por unidade — omitir não
     é caminho de escalada (concept §5.6).
+
+    `acting_tenant_id` é o restaurante em que um `platform_admin` age como dono
+    (sessão de acesso, ADR 0.0.0029), copiado do token verificado; `None` numa sessão
+    normal. Vai à autorização, que só o aceita se a conta do ator ainda for admin.
     """
 
     actor_id: UserId
     permission: Permission
     tenant_id: RestaurantId | None = None
     unit_id: UnitId | None = None
+    acting_tenant_id: RestaurantId | None = None
+
+
+@dataclass(frozen=True)
+class StartImpersonationCommand:
+    """O `platform_admin` pede uma sessão que age como dono de um restaurante.
+
+    Issue #282, ADR 0.0.0029. `restaurant_id` é o **recurso** pedido (vem do corpo e
+    é resolvido contra o banco, 404 se não existe); o ator e o `acting_tenant_id` vêm
+    do token verificado. Uma sessão que já é de acesso não emite outra.
+
+    `source_session_id` é a sessão do token de onde o pedido sai (`sid`): o acesso só
+    nasce de uma sessão de admin ainda viva, e não dura mais do que ela.
+    """
+
+    actor_id: UserId
+    restaurant_id: RestaurantId
+    source_session_id: SessionId
+    acting_tenant_id: RestaurantId | None = None
+
+
+@dataclass(frozen=True)
+class ListPlatformRestaurantsCommand:
+    """O diretório de restaurantes do `platform_admin` (issue #282, ADR 0.0.0029)."""
+
+    actor_id: UserId
+    acting_tenant_id: RestaurantId | None = None
 
 
 @dataclass(frozen=True)
@@ -166,6 +201,7 @@ class GetMyAccountCommand:
 
     actor_id: UserId
     token_tenant_id: RestaurantId | None
+    acting_tenant_id: RestaurantId | None = None
 
 
 @dataclass(frozen=True)
@@ -227,6 +263,7 @@ class InviteUserCommand:
     role: Role
     tenant_id: RestaurantId | None
     unit_ids: Sequence[UnitId] = ()
+    acting_tenant_id: RestaurantId | None = None
 
 
 @dataclass(frozen=True)
@@ -246,6 +283,7 @@ class InviteOwnerCommand:
     actor_id: UserId
     email: Email
     tenant_id: RestaurantId
+    acting_tenant_id: RestaurantId | None = None
 
 
 @dataclass(frozen=True)

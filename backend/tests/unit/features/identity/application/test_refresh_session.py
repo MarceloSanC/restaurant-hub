@@ -416,3 +416,76 @@ def test_falha_no_revoke_da_antiga_nao_grava_nada() -> None:
     assert set(fixture.sessions.sessions) == {antiga.id}
     assert fixture.sessions.sessions[antiga.id].revoked_at is None
     assert fixture.unidade.rollbacks == 1
+
+
+# ---------------------------------------------------------------------------
+# Issue #282 — a sessão de acesso como dono rotaciona como acesso (ADR 0.0.0029)
+# ---------------------------------------------------------------------------
+
+_ADMIN_ID = UserId("adm-1")
+_REST = RestaurantId("rest-9")
+
+
+def _fixture_de_acesso(role: Role = Role.PLATFORM_ADMIN) -> _Fixture:
+    fixture = _Fixture()
+    tenant = None if role is Role.PLATFORM_ADMIN else _REST
+    fixture.users.add(
+        User(id=_ADMIN_ID, email=Email("adm@x.com"), role=role, tenant_id=tenant),
+        PasswordHash("h"),
+        (),
+    )
+    fixture.sessions.add(
+        Session(
+            id=SessionId("sess-acesso"),
+            user_id=_ADMIN_ID,
+            refresh_token_fingerprint=fixture.issuer.fingerprint("refresh-original"),
+            issued_at=_NOW - timedelta(minutes=10),
+            expires_at=_NOW + _REFRESH_TTL,
+            acting_tenant_id=_REST,
+        )
+    )
+    return fixture
+
+
+def test_rotacao_de_sessao_de_acesso_reemite_o_mesmo_acesso() -> None:
+    fixture = _fixture_de_acesso()
+
+    _rotacionar(fixture)
+
+    claims = fixture.issuer.issued_claims[-1]
+    assert claims.subject == _ADMIN_ID
+    assert claims.act_subject == _ADMIN_ID
+    assert claims.role is Role.OWNER
+    assert claims.tenant_id == _REST
+    nova = [s for s in fixture.sessions.sessions.values() if s.revoked_at is None]
+    assert [s.acting_tenant_id for s in nova] == [_REST]
+
+
+def test_rotacao_de_sessao_normal_nao_ganha_act() -> None:
+    fixture = _Fixture().com_usuario()
+    fixture.com_sessao()
+
+    _rotacionar(fixture)
+
+    assert fixture.issuer.issued_claims[-1].act_subject is None
+    assert all(s.acting_tenant_id is None for s in fixture.sessions.sessions.values())
+
+
+def test_sessao_de_acesso_de_conta_que_nao_e_mais_admin_e_recusada() -> None:
+    fixture = _fixture_de_acesso(role=Role.OWNER)
+
+    with pytest.raises(InvalidRefreshTokenError):
+        _rotacionar(fixture)
+    assert fixture.issuer.issued_claims == []
+
+
+def test_rotacao_de_sessao_de_acesso_nao_estende_a_expiracao() -> None:
+    """Teto absoluto (ADR 0.0.0029): o acesso morre quando nasceu para morrer."""
+    fixture = _fixture_de_acesso()
+    fixture.clock.advance(timedelta(days=1))
+
+    resultado = _rotacionar(fixture)
+
+    # Uma sessão normal iria a `agora + TTL`; a de acesso fica na expiração original.
+    assert resultado.refresh_token_expires_at == _NOW + _REFRESH_TTL
+    assert resultado.access_token_expires_at == _NOW + timedelta(days=1) + _ACCESS_TTL

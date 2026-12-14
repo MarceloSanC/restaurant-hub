@@ -35,6 +35,13 @@ from restaurant_hub.features.identity.domain.value_objects.role import Role
 _REFRESH_ENTROPY_BYTES = 32
 
 
+def _act_subject(act: object) -> str:
+    """O `sub` da claim `act`; outra forma levanta e o decode a recusa."""
+    if not isinstance(act, dict) or not isinstance(act["sub"], str):
+        raise TypeError("claim act malformada")
+    return act["sub"]
+
+
 class JwtTokenIssuer:
     """Implementação de `TokenIssuer` com JWT simétrico."""
 
@@ -44,13 +51,17 @@ class JwtTokenIssuer:
 
     def issue_access_token(self, claims: AccessTokenClaims) -> str:
         """Assina o access token com as claims dadas."""
-        payload = {
+        payload: dict[str, object] = {
             "sub": str(claims.subject),
             "role": claims.role.value,
             "tenant_id": claims.tenant_id,
             "sid": str(claims.session_id),
             "exp": claims.expires_at,
         }
+        if claims.act_subject is not None:
+            # Claim `act` da RFC 8693 §4.1: identifica quem age. Só existe na sessão
+            # de acesso como dono (ADR 0.0.0029); a sessão normal não a carrega.
+            payload["act"] = {"sub": str(claims.act_subject)}
         token: str = jwt.encode(payload, self._secret_key, algorithm=self._algorithm)
         return token
 
@@ -75,6 +86,7 @@ class JwtTokenIssuer:
         try:
             payload = jwt.decode(token, self._secret_key, algorithms=[self._algorithm])
             tenant_id = payload["tenant_id"]
+            act = payload.get("act")
             return AccessTokenClaims(
                 subject=UserId(payload["sub"]),
                 role=Role.from_string(payload["role"]),
@@ -84,6 +96,10 @@ class JwtTokenIssuer:
                 tenant_id=None if tenant_id is None else RestaurantId(tenant_id),
                 session_id=SessionId(payload["sid"]),
                 expires_at=datetime.fromtimestamp(payload["exp"], tz=UTC),
+                # `act` ausente é sessão normal. Presente, precisa ser objeto com
+                # `sub` em texto: outra forma levanta `TypeError`/`KeyError` aqui, e
+                # a coerência com o resto do token é do `__post_init__` das claims.
+                act_subject=None if act is None else UserId(_act_subject(act)),
             )
         except (jwt.PyJWTError, InvalidRoleError, KeyError, ValueError, TypeError) as exc:
             raise InvalidAccessTokenError() from exc

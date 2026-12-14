@@ -37,6 +37,11 @@ class InMemoryRestaurantRepository:
         self.find_calls += 1
         return self.restaurants.get(restaurant_id)
 
+    def list_all(self) -> tuple[Restaurant, ...]:
+        # Ordem inversa à de inserção, de propósito: o port não promete ordem, e
+        # quem ordena precisa provar que ordena.
+        return tuple(reversed(self.restaurants.values()))
+
 
 # Conformidade estrutural com o port, checada por mypy (alvo `typecheck` cobre
 # tests/fakes/). Sem esta linha, um fake que divergisse do `Protocol` passaria em

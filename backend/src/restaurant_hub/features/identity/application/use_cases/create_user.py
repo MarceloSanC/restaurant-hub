@@ -108,6 +108,7 @@ class CreateUserUseCase:
             required_permissions_for_role(command.role),
             tenant_id=command.tenant_id,
             unit_ids=command.unit_ids,
+            acting_tenant_id=command.acting_tenant_id,
         )
 
         if self._users.exists_by_email(command.email):

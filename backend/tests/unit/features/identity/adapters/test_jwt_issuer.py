@@ -20,6 +20,7 @@ from restaurant_hub.features.identity.application.dtos.identifiers import Sessio
 from restaurant_hub.features.identity.application.dtos.tokens import AccessTokenClaims
 from restaurant_hub.features.identity.application.errors import InvalidAccessTokenError
 from restaurant_hub.features.identity.application.ports.out.token_issuer import TokenIssuer
+from restaurant_hub.features.identity.application.use_cases._owner_access import acting_tenant_of
 from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     RestaurantId,
     UserId,
@@ -216,3 +217,94 @@ def test_fingerprint_tem_o_tamanho_de_um_sha256_hex() -> None:
     esperado = 64
 
     assert len(_issuer().fingerprint("qualquer-coisa")) == esperado
+
+
+# ---------------------------------------------------------------------------
+# Issue #282 — a claim `act` da sessão de acesso como dono (ADR 0.0.0029)
+# ---------------------------------------------------------------------------
+
+
+def _claims_de_acesso() -> AccessTokenClaims:
+    return AccessTokenClaims(
+        subject=UserId("adm-1"),
+        role=Role.OWNER,
+        tenant_id=_TENANT_PADRAO,
+        session_id=SessionId("sess-acesso"),
+        expires_at=_futuro(),
+        act_subject=UserId("adm-1"),
+    )
+
+
+def test_round_trip_preserva_a_claim_act() -> None:
+    issuer = _issuer()
+    claims = _claims_de_acesso()
+
+    decodificado = issuer.decode_access_token(issuer.issue_access_token(claims))
+
+    assert decodificado.act_subject == "adm-1"
+    assert decodificado.subject == "adm-1"
+    assert decodificado.role is Role.OWNER
+    assert acting_tenant_of(decodificado) == _TENANT_PADRAO
+
+
+def test_a_claim_act_segue_a_forma_da_rfc_8693() -> None:
+    """`act` é um objeto com `sub` (RFC 8693 §4.1), e só existe na sessão de acesso."""
+    issuer = _issuer()
+
+    acesso = jwt.decode(
+        issuer.issue_access_token(_claims_de_acesso()), _SEGREDO, algorithms=["HS256"]
+    )
+    normal = jwt.decode(issuer.issue_access_token(_claims()), _SEGREDO, algorithms=["HS256"])
+
+    assert acesso["act"] == {"sub": "adm-1"}
+    assert acesso["sub"] == "adm-1"
+    assert "act" not in normal
+    assert issuer.decode_access_token(issuer.issue_access_token(_claims())).act_subject is None
+
+
+@pytest.mark.parametrize(
+    "act",
+    [
+        pytest.param("adm-1", id="act-em-texto"),
+        pytest.param({}, id="act-sem-sub"),
+        pytest.param({"sub": 7}, id="sub-nao-texto"),
+        pytest.param({"sub": "outro-adm"}, id="act-sub-diferente-do-sub"),
+    ],
+)
+def test_recusa_claim_act_malformada_ou_incoerente(act: object) -> None:
+    payload = {
+        "sub": "adm-1",
+        "role": "owner",
+        "tenant_id": "rest-1",
+        "sid": "s",
+        "exp": _futuro(),
+        "act": act,
+    }
+    token = jwt.encode(payload, _SEGREDO, algorithm="HS256")
+
+    with pytest.raises(InvalidAccessTokenError):
+        _issuer().decode_access_token(token)
+
+
+@pytest.mark.parametrize(
+    ("role", "tenant_id"),
+    [
+        pytest.param("platform_admin", None, id="act-com-papel-de-admin"),
+        pytest.param("manager", "rest-1", id="act-com-papel-que-nao-e-dono"),
+        pytest.param("owner", None, id="act-sem-tenant"),
+    ],
+)
+def test_recusa_act_fora_da_forma_de_acesso_como_dono(role: str, tenant_id: str | None) -> None:
+    """Bem assinado não basta: `act` só vale com `owner` e tenant (ADR 0.0.0029)."""
+    payload = {
+        "sub": "adm-1",
+        "role": role,
+        "tenant_id": tenant_id,
+        "sid": "s",
+        "exp": _futuro(),
+        "act": {"sub": "adm-1"},
+    }
+    token = jwt.encode(payload, _SEGREDO, algorithm="HS256")
+
+    with pytest.raises(InvalidAccessTokenError):
+        _issuer().decode_access_token(token)

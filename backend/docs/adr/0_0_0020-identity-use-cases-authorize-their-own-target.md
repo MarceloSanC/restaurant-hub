@@ -5,7 +5,7 @@ when-use: Reference before adding or changing an identity use case that creates,
 keywords: [adr, identity, authorization, application, fail-closed, defense-in-depth, second-driver, platform-admin, escalation, transversal, issue-115]
 status: accepted
 created_at: 2026-11-09
-updated_at: 2026-12-02
+updated_at: 2026-12-13
 adr_id: "0.0.0020"
 decision: 'Identity adopts the ADR 3.7.0001 shape for the four use cases that act on behalf of an authenticated actor (ProvisionRestaurant, CreateUnit, CreateUser, InviteUser): the actor travels in the command, and the use case declares its own access requirement and runs it through AuthorizeActionUseCase before any other statement, while the HTTP boundary keeps authorizing as defense in depth. The ten other identity use cases are out by kind (credential-as-authority, the decision itself, facade-only) and the inventory says why. Implementation is Stage 2.7-identity-application-authorization. With a third bounded context following it, the rule "every use case that acts for an actor authorizes its own target" is transversal (ADR 4.3.0002 §5 trigger): each bounded context keeps its own port shape.'
 context_stage: 0.0-global
@@ -332,3 +332,13 @@ por decisão, com autorização própria. O use case continua fail-closed nos fa
 sumido é 401 e tenant do token diferente do gravado é 403. O inventário passa a dezoito use cases
 na pasta, cinco afetados e treze exclusões nomeadas. Nota *append-only*; o corpo acima não foi
 editado.
+
+## Nota — dois use cases de plataforma entram como afetados
+
+**2026-12-12 — issue #282 ([ADR 0.0.0029](./0_0_0029-platform-admin-acts-as-owner-in-a-restaurant.md)).**
+`StartImpersonationUseCase` e `ListPlatformRestaurantsUseCase` agem por um ator e **autorizam o
+próprio alvo** como primeira instrução (`manage_platform`, `tenant_id=None`): entram em `CENARIOS`,
+não nas exclusões. Os commands que autorizam passam a levar `acting_tenant_id`, repassado a
+`authorize_requirement`; a forma de R3 em `test_use_cases_authorize.py` o confere. O inventário passa
+a vinte use cases na pasta, sete afetados e treze exclusões nomeadas. Nota *append-only*; o corpo
+acima não foi editado.

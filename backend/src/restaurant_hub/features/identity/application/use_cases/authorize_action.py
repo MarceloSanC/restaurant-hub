@@ -53,6 +53,9 @@ from restaurant_hub.features.identity.application.ports.out.unit_repository impo
 from restaurant_hub.features.identity.application.ports.out.user_repository import (
     UserRepository,
 )
+from restaurant_hub.features.identity.application.use_cases._owner_access import (
+    effective_actor,
+)
 from restaurant_hub.features.identity.domain.entities.user import User
 from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     RestaurantId,
@@ -78,6 +81,8 @@ class AuthorizeActionUseCase:
 
         Raises:
             UserNotFoundError: ator inexistente.
+            InvalidAccessTokenError: o comando diz agir como dono (sessão de acesso),
+                e a conta do ator não é mais `platform_admin`.
             PermissionDeniedError: papel não concede a permissão (eixo RBAC).
             TenantScopeRequiredError: ator de tenant não declarou o tenant alvo.
             TenantNotVisibleError: tenant alvo não é o do ator, ou o par
@@ -87,10 +92,13 @@ class AuthorizeActionUseCase:
             UnitNotFoundError: unidade alvo inexistente.
             UnitNotVisibleError: ator não enxerga a unidade (eixo visibilidade).
         """
-        # 1. Ator
-        user = self._users.find_by_id(command.actor_id)
-        if user is None:
+        # 1. Ator — na sessão de acesso, o admin como dono do restaurante escolhido
+        # (ADR 0.0.0029). A conta gravada ainda precisa ser admin; daqui em diante
+        # todas as checagens rodam sobre o principal efetivo, sem caminho próprio.
+        stored = self._users.find_by_id(command.actor_id)
+        if stored is None:
             raise UserNotFoundError(command.actor_id)
+        user = effective_actor(stored, command.acting_tenant_id)
 
         # 2. Eixo RBAC
         if not user.has_permission(command.permission):
@@ -205,13 +213,16 @@ def authorize_at_boundary(
         raise UnitNotVisibleError(command.actor_id, exc.unit_id) from exc
 
 
-def authorize_requirement(
+# PLR0913: os três primeiros são o pedido; os três nomeados, o alvo e o acesso como
+# dono (ADR 0.0.0029) — todos só por nome, nenhum trocável por posição.
+def authorize_requirement(  # noqa: PLR0913
     authorizer: ActionAuthorizer,
     actor_id: UserId,
     permissions: frozenset[Permission],
     *,
     tenant_id: RestaurantId | None,
     unit_ids: Sequence[UnitId] = (),
+    acting_tenant_id: RestaurantId | None = None,
 ) -> AuthorizedActor:
     """Autoriza **cada** permissão exigida contra **cada** unidade requisitada.
 
@@ -228,6 +239,8 @@ def authorize_requirement(
     - **Sem unidade, um pedido com `unit_id=None` por permissão** — e um ator
       escopado por unidade é negado por `UnitScopeRequiredError`: omitir a unidade
       não é caminho de escalada (ADR 2.2.0002).
+    - **`acting_tenant_id` vai a todo pedido**: na sessão de acesso, o admin age
+      como dono do restaurante do token (ADR 0.0.0029).
     - **Cada pedido passa por `authorize_at_boundary`**: ator inexistente vira
       `InvalidAccessTokenError`; unidade inexistente vira `UnitNotVisibleError`.
 
@@ -242,6 +255,7 @@ def authorize_requirement(
                 permission=permission,
                 tenant_id=tenant_id,
                 unit_id=unit_id,
+                acting_tenant_id=acting_tenant_id,
             ),
         )
         for permission in sorted(permissions)
