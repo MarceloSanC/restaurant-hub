@@ -148,6 +148,21 @@ jobs:
       - name: Build
         run: npm run build
 
+      # O build live (VITE_USE_MOCK ausente, como no passo acima, ou `false`) não publica o
+      # servidor mock: a guarda do `import('./mocks')` em src/main.tsx tem de seguir resolvível no
+      # build, senão o chunk sai no `dist/` com as contas de demonstração (issue #292).
+      - name: Build live sem o chunk do mock
+        run: |
+          fail_if_mock_chunk() {
+            if compgen -G 'dist/assets/mocks-*.js' > /dev/null; then
+              echo "::error::build live ($1) emitiu o chunk do mock: $(ls dist/assets/mocks-*.js)"
+              exit 1
+            fi
+          }
+          fail_if_mock_chunk 'VITE_USE_MOCK ausente'
+          VITE_USE_MOCK=false npx vite build --logLevel warn
+          fail_if_mock_chunk 'VITE_USE_MOCK=false'
+
       # O contrato gerado tem de estar em dia com o snapshot versionado do OpenAPI.
       - name: Tipos gerados em sincronia com o snapshot
         run: |
