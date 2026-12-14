@@ -131,11 +131,119 @@ strict = true
 # Permite importar libs sem stubs sem gerar erro
 ignore_missing_imports = true
 
+# Dívida de tipo dos testes (issue #216). O `make typecheck` cobre `tests/` inteiro;
+# os módulos abaixo já tinham erro quando os testes entraram no gate (445 erros em
+# 93 módulos, `uv run mypy src/ tests/ scripts/ ../.claude/hooks/`, 2026-12-14).
+# Cada um desliga só os códigos que acusava, não o módulo: um erro de outro código
+# reprova, e módulo de teste novo não entra aqui. Sair da lista é corrigir o módulo
+# e apagar a linha; o `tests/unit/test_ci_workflow.py` cobra que só módulo de
+# `tests.` apareça e que nenhum override use `ignore_errors`.
+overrides = [
+    { module = "tests.contract.features.staff.test_employee_repository_laws", disable_error_code = ["arg-type"] },
+    { module = "tests.contract.shared.test_email_sender_contract", disable_error_code = ["no-any-return"] },
+    { module = "tests.e2e.features.identity.conftest", disable_error_code = ["call-arg", "no-any-return", "type-arg"] },
+    { module = "tests.e2e.features.identity.test_authorization", disable_error_code = ["call-arg", "type-arg"] },
+    { module = "tests.e2e.features.identity.test_invitation_flow", disable_error_code = ["type-arg"] },
+    { module = "tests.e2e.features.identity.test_invitation_send_failure", disable_error_code = ["type-arg"] },
+    { module = "tests.e2e.features.identity.test_me", disable_error_code = ["type-arg"] },
+    { module = "tests.e2e.features.identity.test_status_bands", disable_error_code = ["type-arg"] },
+    { module = "tests.e2e.features.identity.test_suppressed_cause_log", disable_error_code = ["type-arg"] },
+    { module = "tests.e2e.features.scheduling.conftest", disable_error_code = ["type-arg"] },
+    { module = "tests.e2e.features.scheduling.test_my_units_and_schedules", disable_error_code = ["attr-defined", "list-item", "type-arg"] },
+    { module = "tests.e2e.features.scheduling.test_scheduling_authorization", disable_error_code = ["attr-defined", "type-arg", "union-attr"] },
+    { module = "tests.e2e.features.scheduling.test_scheduling_flow", disable_error_code = ["attr-defined", "type-arg"] },
+    { module = "tests.e2e.features.scheduling.test_scheduling_settings_flow", disable_error_code = ["attr-defined", "no-any-return"] },
+    { module = "tests.e2e.features.scheduling.test_scheduling_status_bands", disable_error_code = ["attr-defined", "type-arg"] },
+    { module = "tests.e2e.features.staff.conftest", disable_error_code = ["call-arg", "no-any-return", "type-arg"] },
+    { module = "tests.e2e.features.staff.test_employee_login_flow", disable_error_code = ["no-any-return", "type-arg"] },
+    { module = "tests.e2e.features.staff.test_login_invitation_send_failure", disable_error_code = ["type-arg"] },
+    { module = "tests.e2e.features.staff.test_login_link_management", disable_error_code = ["type-arg"] },
+    { module = "tests.e2e.features.staff.test_staff_authorization", disable_error_code = ["operator", "type-arg"] },
+    { module = "tests.e2e.features.staff.test_staff_flow", disable_error_code = ["type-arg"] },
+    { module = "tests.e2e.test_credential_responses_are_not_stored", disable_error_code = ["call-arg", "operator", "type-arg"] },
+    { module = "tests.e2e.test_deny_by_default", disable_error_code = ["call-arg", "var-annotated"] },
+    { module = "tests.integration.features.identity.adapters.out.postgres.test_use_cases_atomicos", disable_error_code = ["func-returns-value"] },
+    { module = "tests.integration.features.staff.adapters.out.postgres.test_employee_repository", disable_error_code = ["arg-type"] },
+    { module = "tests.unit.features.identity.adapters.test_argon2_hasher", disable_error_code = ["attr-defined"] },
+    { module = "tests.unit.features.identity.adapters.test_composition_root_identity", disable_error_code = ["attr-defined", "call-arg"] },
+    { module = "tests.unit.features.identity.adapters.test_http_dependencies", disable_error_code = ["arg-type"] },
+    { module = "tests.unit.features.identity.adapters.test_http_error_handlers", disable_error_code = ["arg-type", "attr-defined", "index", "return-value", "union-attr"] },
+    { module = "tests.unit.features.identity.adapters.test_http_router", disable_error_code = ["misc", "return-value"] },
+    { module = "tests.unit.features.identity.adapters.test_http_schemas", disable_error_code = ["call-arg"] },
+    { module = "tests.unit.features.identity.adapters.test_integrity_errors", disable_error_code = ["unused-ignore"] },
+    { module = "tests.unit.features.identity.adapters.test_tables", disable_error_code = ["union-attr"] },
+    { module = "tests.unit.features.identity.application.test_application_authorization_chain", disable_error_code = ["arg-type", "assignment"] },
+    { module = "tests.unit.features.identity.application.test_authorize_action", disable_error_code = ["arg-type"] },
+    { module = "tests.unit.features.identity.application.test_dtos", disable_error_code = ["attr-defined"] },
+    { module = "tests.unit.features.identity.application.test_find_account_by_email", disable_error_code = ["unused-ignore"] },
+    { module = "tests.unit.features.identity.application.test_invite_owner", disable_error_code = ["arg-type", "attr-defined", "misc"] },
+    { module = "tests.unit.features.identity.application.test_invite_user", disable_error_code = ["assignment", "unused-ignore"] },
+    { module = "tests.unit.features.identity.application.test_request_password_reset", disable_error_code = ["assignment", "func-returns-value", "unused-ignore"] },
+    { module = "tests.unit.features.identity.application.test_set_password_with_token", disable_error_code = ["assignment", "func-returns-value", "unused-ignore"] },
+    { module = "tests.unit.features.identity.application.test_setup_token_issuance", disable_error_code = ["func-returns-value"] },
+    { module = "tests.unit.features.identity.application.test_use_cases_authorize", disable_error_code = ["arg-type", "attr-defined"] },
+    { module = "tests.unit.features.identity.domain.test_role_permission", disable_error_code = ["comparison-overlap"] },
+    { module = "tests.unit.features.scheduling.adapters.test_composition_root_scheduling", disable_error_code = ["attr-defined", "call-arg"] },
+    { module = "tests.unit.features.scheduling.adapters.test_http_router", disable_error_code = ["dict-item", "union-attr"] },
+    { module = "tests.unit.features.scheduling.adapters.test_http_schemas", disable_error_code = ["arg-type", "unused-ignore"] },
+    { module = "tests.unit.features.scheduling.adapters.test_local_access_guard", disable_error_code = ["comparison-overlap"] },
+    { module = "tests.unit.features.scheduling.adapters.test_schedule_repository_static", disable_error_code = ["attr-defined", "no-untyped-call"] },
+    { module = "tests.unit.features.scheduling.application.test_publish_protocol", disable_error_code = ["misc"] },
+    { module = "tests.unit.features.scheduling.application.test_use_cases_authorize", disable_error_code = ["attr-defined", "misc", "unused-ignore"] },
+    { module = "tests.unit.features.scheduling.domain.services.validation.test_evaluation_context", disable_error_code = ["unused-ignore"] },
+    { module = "tests.unit.features.scheduling.domain.services.validation.test_overlap_policy", disable_error_code = ["unused-ignore"] },
+    { module = "tests.unit.features.scheduling.domain.services.validation.test_rest_between_shifts_policy", disable_error_code = ["unused-ignore"] },
+    { module = "tests.unit.features.scheduling.domain.services.validation.test_workload_policy", disable_error_code = ["arg-type"] },
+    { module = "tests.unit.features.scheduling.domain.test_employee_facts", disable_error_code = ["unused-ignore"] },
+    { module = "tests.unit.features.scheduling.domain.test_exceptions", disable_error_code = ["unused-ignore"] },
+    { module = "tests.unit.features.scheduling.domain.test_schedule", disable_error_code = ["union-attr", "unused-ignore"] },
+    { module = "tests.unit.features.scheduling.domain.test_schedule_mutations", disable_error_code = ["index"] },
+    { module = "tests.unit.features.scheduling.domain.test_validation_config", disable_error_code = ["arg-type", "attr-defined", "no-untyped-call", "unused-ignore"] },
+    { module = "tests.unit.features.scheduling.test_bc_independence", disable_error_code = ["arg-type"] },
+    { module = "tests.unit.features.staff.adapters.test_composition_root_staff", disable_error_code = ["call-arg", "operator"] },
+    { module = "tests.unit.features.staff.adapters.test_http_boundary_sweeps", disable_error_code = ["arg-type", "attr-defined", "operator"] },
+    { module = "tests.unit.features.staff.adapters.test_http_dependencies", disable_error_code = ["arg-type", "attr-defined"] },
+    { module = "tests.unit.features.staff.adapters.test_http_error_handlers", disable_error_code = ["arg-type", "attr-defined", "index", "misc"] },
+    { module = "tests.unit.features.staff.adapters.test_http_path_addresses_the_record", disable_error_code = ["arg-type"] },
+    { module = "tests.unit.features.staff.adapters.test_http_router_employee_profile", disable_error_code = ["misc"] },
+    { module = "tests.unit.features.staff.adapters.test_http_router_employees", disable_error_code = ["misc"] },
+    { module = "tests.unit.features.staff.adapters.test_http_router_job_functions", disable_error_code = ["arg-type", "misc"] },
+    { module = "tests.unit.features.staff.adapters.test_http_router_lifecycle_and_copy", disable_error_code = ["misc"] },
+    { module = "tests.unit.features.staff.adapters.test_http_router_login", disable_error_code = ["misc"] },
+    { module = "tests.unit.features.staff.adapters.test_http_router_login_link", disable_error_code = ["misc"] },
+    { module = "tests.unit.features.staff.adapters.test_http_schemas", disable_error_code = ["arg-type", "call-arg", "unused-ignore", "var-annotated"] },
+    { module = "tests.unit.features.staff.adapters.test_integrity_errors", disable_error_code = ["unused-ignore"] },
+    { module = "tests.unit.features.staff.adapters.test_tables", disable_error_code = ["misc"] },
+    { module = "tests.unit.features.staff.application.test_application_guards", disable_error_code = ["attr-defined", "misc"] },
+    { module = "tests.unit.features.staff.application.test_dtos", disable_error_code = ["arg-type", "attr-defined", "unused-ignore"] },
+    { module = "tests.unit.features.staff.application.test_link_existing_login", disable_error_code = ["arg-type", "unused-ignore"] },
+    { module = "tests.unit.features.staff.application.test_login_link_single_point", disable_error_code = ["arg-type", "unused-ignore"] },
+    { module = "tests.unit.features.staff.application.test_relink_login", disable_error_code = ["arg-type", "unused-ignore"] },
+    { module = "tests.unit.features.staff.application.test_use_cases_authorize", disable_error_code = ["attr-defined", "misc", "unused-ignore"] },
+    { module = "tests.unit.features.staff.domain.test_employee", disable_error_code = ["arg-type"] },
+    { module = "tests.unit.features.staff.domain.test_workload_profile", disable_error_code = ["comparison-overlap"] },
+    { module = "tests.unit.features.staff.test_bc_independence", disable_error_code = ["arg-type"] },
+    { module = "tests.unit.shared.test_credential_no_store", disable_error_code = ["call-arg", "prop-decorator"] },
+    { module = "tests.unit.shared.test_database_and_logging", disable_error_code = ["comparison-overlap"] },
+    { module = "tests.unit.shared.test_settings", disable_error_code = ["call-arg"] },
+    { module = "tests.unit.test_bootstrap", disable_error_code = ["call-arg"] },
+    { module = "tests.unit.test_check_stage_deps", disable_error_code = ["no-any-return"] },
+    { module = "tests.unit.test_status_map", disable_error_code = ["arg-type"] },
+    { module = "tests.unit.test_workflow_uv", disable_error_code = ["no-any-return"] },
+    { module = "tests.unit.test_worktree_new", disable_error_code = ["func-returns-value"] },
+    { module = "tests.unit.test_worktree_rm", disable_error_code = ["func-returns-value", "no-any-return", "unused-ignore"] },
+]
+
 # ---------------------------------------------------------------------------
 # Pytest
 # ---------------------------------------------------------------------------
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# `scripts/` no sys.path (issue #216): os testes importam `database_url_guard` pelo
+# nome de topo, o mesmo que o `worktree-new.py` usa e o mesmo que o mypy dá ao
+# arquivo quando o `make typecheck` recebe `scripts/` e `tests/` juntos. Pelo nome
+# `scripts.database_url_guard` o mypy acharia o arquivo duas vezes e pararia.
+pythonpath = ["scripts"]
 asyncio_mode = "auto"
 markers = [
     "unit: testes unitários — sem I/O, sem banco, sem rede",

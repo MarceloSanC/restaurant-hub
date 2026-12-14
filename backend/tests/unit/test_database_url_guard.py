@@ -27,18 +27,18 @@ from collections.abc import Iterator
 from pathlib import Path
 from types import ModuleType
 
+import database_url_guard as guard
 import pytest
 import yaml
-from sqlalchemy import make_url
-
-from restaurant_hub.shared.infrastructure.config.settings import get_settings
-from scripts import database_url_guard as guard
-from scripts.database_url_guard import (
+from database_url_guard import (
     COMPOSE_DEFAULT_POSTGRES_PORT,
     database_port_mismatch,
     is_loopback,
     published_postgres_port,
 )
+from sqlalchemy import make_url
+
+from restaurant_hub.shared.infrastructure.config.settings import get_settings
 from tests.conftest import resolve_test_database_url
 
 pytestmark = pytest.mark.unit
@@ -409,7 +409,7 @@ class _Ran:
 @pytest.fixture
 def ran(monkeypatch: pytest.MonkeyPatch) -> _Ran:
     fake = _Ran()
-    monkeypatch.setattr(guard.subprocess, "run", fake)
+    monkeypatch.setattr(subprocess, "run", fake)
     return fake
 
 
@@ -541,7 +541,7 @@ def test_ctrl_c_on_make_run_exits_quietly(worktree: Path, monkeypatch: pytest.Mo
     def interrupted(command: list[str], *, check: bool) -> subprocess.CompletedProcess[str]:
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(guard.subprocess, "run", interrupted)
+    monkeypatch.setattr(subprocess, "run", interrupted)
 
     assert guard.main(["run"], compose_dir=worktree) == SIGINT_EXIT
 

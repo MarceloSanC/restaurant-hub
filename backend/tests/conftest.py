@@ -22,19 +22,19 @@ suíte nenhuma, porque inspiraria confiança no que não foi verificado.
 """
 
 import os
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
 from alembic import command
 from alembic.config import Config
+from database_url_guard import checkout_database_url
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import Engine, create_engine, make_url, text
 from sqlalchemy.exc import OperationalError
 
 from restaurant_hub.shared.infrastructure.http.app import create_app
-from scripts.database_url_guard import checkout_database_url
 
 # A suíte roda como `test` (issue #171, ADR 0.0.0030): o default de `APP_ENV` é
 # `production`, que recusa o `ConsoleSender` no boot. `setdefault` deixa o teste
@@ -93,7 +93,7 @@ def truncar_tudo(engine: Engine) -> None:
 
 
 @pytest.fixture
-async def client() -> AsyncClient:
+async def client() -> AsyncIterator[AsyncClient]:
     """Cliente HTTP assíncrono apontando para a aplicação FastAPI em memória.
 
     Usa ASGITransport do httpx para fazer requisições sem abrir porta TCP.
