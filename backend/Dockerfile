@@ -45,7 +45,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # uv: gerenciador de pacotes oficial deste template (ver CLAUDE.md). Versao
 # fixada, como recomenda a doc do uv ("Using uv in Docker"): o `--locked`
-# depende de como o uv le o lock, e `latest` muda isso sem commit.
+# depende de como o uv le o lock, e `latest` muda isso sem commit. Esta tag e a
+# fonte da versao: o `setup-uv` dos workflows repete e o `required-version` do
+# pyproject usa como piso (tests/unit/test_workflow_uv.py trava, issue #265).
 COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /uvx /usr/local/bin/
 
 WORKDIR /app
