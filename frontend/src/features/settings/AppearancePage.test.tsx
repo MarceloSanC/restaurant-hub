@@ -10,9 +10,9 @@ const render = () => renderPage(<AppearancePage />, { route: '/configuracoes/apa
 const stored = () => JSON.parse(window.localStorage.getItem('rh:appearance') ?? '{}') as Record<string, string>
 
 describe('AppearancePage', () => {
-  it('começa no padrão: tema do sistema, acento da marca e densidade confortável', async () => {
+  it('começa no padrão: tema claro, acento da marca e densidade confortável', async () => {
     await render()
-    expect(await screen.findByRole('radio', { name: /sistema/i })).toBeChecked()
+    expect(await screen.findByRole('radio', { name: /claro/i })).toBeChecked()
     expect(screen.getByRole('radio', { name: /terracota \(padrão\)/i })).toBeChecked()
     expect(screen.getByRole('radio', { name: /confortável/i })).toBeChecked()
     expect(screen.getAllByRole('radio')).toHaveLength(3 + ACCENT_PRESETS.length + 2)
@@ -48,11 +48,11 @@ describe('AppearancePage', () => {
     await user.click(screen.getByRole('radio', { name: 'Vinho' }))
     await user.click(screen.getByRole('radio', { name: /compacta/i }))
     await user.click(screen.getByRole('button', { name: 'Restaurar aparência padrão' }))
-    expect(screen.getByRole('radio', { name: /sistema/i })).toBeChecked()
+    expect(screen.getByRole('radio', { name: /claro/i })).toBeChecked()
     expect(screen.getByRole('radio', { name: /terracota \(padrão\)/i })).toBeChecked()
     expect(document.documentElement).not.toHaveClass('dark')
     expect(document.documentElement.style.getPropertyValue('--accent')).toBe('')
     expect(document.documentElement.dataset.density).toBe('comfortable')
-    expect(stored()).toEqual({ theme: 'system', accent: 'brand', density: 'comfortable' })
+    expect(stored()).toEqual({ theme: 'light', accent: 'brand', density: 'comfortable' })
   })
 })
