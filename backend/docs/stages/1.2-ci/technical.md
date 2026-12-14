@@ -161,8 +161,7 @@ continua valendo e é verificado por `make check`.
   - `docs/runbooks/validate-ci-gate.md`
 - **O que fazer:** três edições, todas exigidas pela §Maintenance do próprio
   runbook (que manda estender na mesma Stage que endurece o gate):
-  1. **§Purpose e §Verification** citam o nome antigo do step *verbatim* (`:25` e
-     `:337`). Alinhar ao nome da Task 02 — senão o runbook aponta para um step
+  1. **§Purpose e §Verification** citam o nome antigo do step *verbatim*. Alinhar ao nome da Task 02 — senão o runbook aponta para um step
      que não existe.
   2. **§Class 5** ganha a sub-classe do **freeze §7 (diff vs baseline)** com a
      **pré-condição de ambiente** que ela agora tem no runner: histórico completo

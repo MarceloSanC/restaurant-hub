@@ -520,3 +520,103 @@ def test_numero_cortado_pela_janela_do_trecho_nao_e_linha(tmp_path: pathlib.Path
 )
 def test_status_http_em_prosa_inglesa_nao_e_linha(tmp_path: pathlib.Path, texto: str) -> None:
     assert _repo2(tmp_path, texto) == []
+
+
+# --- Docs de processo: LAYOUT, runbook, concept/technical de Stage (issue #174) -----
+
+
+def _com_runbook(tmp_path: pathlib.Path, texto: str) -> list[str]:
+    repo = _repo(tmp_path, {"docs/runbooks/validate-ci-gate.md": "# R\n", "docs/x.md": texto})
+    return list(gate.problemas(repo))
+
+
+@pytest.mark.parametrize(
+    ("texto", "alvo"),
+    [
+        ("- `LAYOUT.md` 38 marca o diretório como planejado.", "LAYOUT.md"),
+        ("[`../LAYOUT.md`](../LAYOUT.md) §2 (linha 38 — `services/`), §3.", "../LAYOUT.md"),
+        ("o diretório (LAYOUT §2, linha 38) segue", "LAYOUT"),
+        ("ver `docs/LAYOUT.md#L38` antes", "docs/LAYOUT.md"),
+        ("`validate-ci-gate.md`:25 e :337 citam o step", "validate-ci-gate.md"),
+        ("o runbook [`validate-ci-gate.md`](runbooks/validate-ci-gate.md) linha 25", "validate"),
+        ("`docs/stages/3.2-staff-application/concept.md` 301–308 (law L-E5).", "3.2-staff"),
+        ("the Stage 3.6 concept (finding, lines 926–933) asked", "Stage 3.6 concept"),
+        ("os findings (concept 3.5 §13, linhas 1009–1019; technical 3.8 §7)", "concept 3.5"),
+        ("a nota do 4.1 technical, line 187, diz", "4.1 technical"),
+        ("como o concept da Stage 3.1 (l. 63) decidiu", "concept da Stage 3.1"),
+        ("o [`technical.md`](../4.1/technical.md) 187 diz", "technical.md"),
+    ],
+    ids=[
+        "layout-numero-seguido-de-palavra",
+        "layout-link-e-linha",
+        "layout-nome-curto",
+        "layout-fragmento",
+        "runbook-dois-pontos",
+        "runbook-link-e-linha",
+        "concept-caminho-e-faixa",
+        "concept-prosa-stage-n-m",
+        "concept-n-m-linhas",
+        "technical-n-m-line",
+        "concept-da-stage-l",
+        "technical-link-e-numero",
+    ],
+)
+def test_numero_de_linha_depois_de_doc_de_processo_reprova(
+    tmp_path: pathlib.Path, texto: str, alvo: str
+) -> None:
+    achados = _com_runbook(tmp_path, texto)
+    assert len(achados) == 1, achados
+    assert "citação por número de linha a" in achados[0]
+    assert alvo in achados[0]
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        '`docs/stages/3.2-staff-application/concept.md` §4 › "L-E5 —" (law L-E5).',
+        "`LAYOUT.md` §2 › `services/` marca o diretório como planejado.",
+        '(concept 3.5 §13 › "Vincular login existente"; technical 3.8 §7)',
+        "a §7 do `technical.md`: (1) **3.6** — o router não infere",
+        "`validate-ci-gate.md` §Maintenance manda estender o runbook.",
+        "o concept 4.2 §7 D6 e D7 fecharam a lacuna 12 da Stage 4.2",
+        "Line citations (`concept.md 301–308`, `LAYOUT.md §2 (linha 38)`) are out.",
+        "o concept fixou 12 regras, e a Stage 3.6 concept tem 40 findings",
+        "LAYOUT.md (M — Task 04)",
+        "`technical.md` (2026-11-01) e a versão 0.13.9 technical",
+    ],
+    ids=[
+        "concept-ancora",
+        "layout-ancora",
+        "concept-n-m-ancora",
+        "enumeracao-de-um-digito",
+        "runbook-titulo",
+        "decisoes-e-lacuna",
+        "exemplo-em-literal",
+        "quantidade-depois-de-palavra",
+        "task",
+        "data-e-versao",
+    ],
+)
+def test_doc_de_processo_por_ancora_passa(tmp_path: pathlib.Path, texto: str) -> None:
+    assert _com_runbook(tmp_path, texto) == []
+
+
+def test_runbook_e_descoberto_pela_pasta(tmp_path: pathlib.Path) -> None:
+    """Runbook novo entra no gate sem editar o script; nome que não é runbook não é referência."""
+    repo = _repo(
+        tmp_path,
+        {"docs/runbooks/novo-runbook.md": "# R\n", "docs/x.md": "`novo-runbook.md` 42 e `y.md` 42"},
+    )
+    achados = gate.problemas(repo)
+    assert len(achados) == 1, achados
+    assert "novo-runbook.md" in achados[0]
+
+
+def test_o_repositorio_real_cita_docs_de_processo() -> None:
+    """O verde do repo real não é vazio: há centenas de referências a docs de processo."""
+    regex = gate.regex_de_doc_de_processo(gate.runbooks(_REPO_ROOT))
+    referencias = sum(
+        len(regex.findall(gate.sem_blocos_cercados(gate.texto_varrido(arquivo))))
+        for arquivo in gate.arquivos(_REPO_ROOT)
+    )
+    assert referencias > 100  # noqa: PLR2004

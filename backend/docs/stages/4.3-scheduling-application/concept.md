@@ -577,7 +577,7 @@ leituras: é dado.
   efetivas = N versões, todas listadas na `ScheduleChange`; a granularidade de armazenamento é da
   4.4 (divergência 11). ADR 4.3.0004.
 - **D-LINK (C, degrau 1 — fora da 4.3)** — os findings de "vincular login existente" (concept 3.5
-  §13, linhas 1009–1019; technical 3.8 §7: checar o tenant do `User`, regra de fim de vínculo)
+  §13 › "Vincular login existente e desvincular/trocar login de um registro"; technical 3.8 §7: checar o tenant do `User`, regra de fim de vínculo)
   nomeiam a 4.3 *"ou uma Stage de gestão de acesso anterior a ela"*. Ficam **fora**: são escrita em
   staff + identity (outro BC e outra camada que a `camada_alvo: application` de scheduling), e
   `get_my_schedule` já os alcança sem mudança no dia em que o vínculo existir (lê

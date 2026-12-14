@@ -1,10 +1,12 @@
-"""Guard: doc cita um ADR ou um arquivo de código/config do repo por âncora, nunca por linha.
+"""Guard: doc cita ADR, código/config do repo e doc de processo por âncora, nunca por linha.
 
 Uso:
     python scripts/check_adr_code_citations.py
     python scripts/check_adr_code_citations.py --repo .
 
-Issue #154, ADR 0.0.0019. Ligado em `make docs-check`. Terceiro da família de
+Issue #154, ADR 0.0.0019; os docs de processo (`LAYOUT.md`, runbooks, concept e
+technical de Stage) entraram na issue #174 (ADR 0.0.0031). Ligado em
+`make docs-check`. Terceiro da família de
 `check_roadmap_citations.py` (ADR 0.0.0012) e `check_domain_citations.py` (ADR
 0.0.0017, que também cobre o `overview.md`).
 
@@ -31,6 +33,10 @@ ADR, comparado sem `*`, crase, `>` de citação e com o espaço normalizado.
 `pyproject.toml`, `*.yml`...) e o símbolo depois de ` › ` (`Classe.metodo`,
 constante, chave de config, nome de teste).
 
+*Doc de processo:* o `LAYOUT.md`, um runbook (`docs/runbooks/*.md`, pelo nome) ou o
+concept/technical de uma Stage (pelo caminho ou por `Stage 3.6 concept`/`concept
+3.5`), a seção (`§2`, `§Maintenance`) e um rótulo opcional depois de ` › `.
+
 **As regras.**
 
 1. *Sem número de linha* depois de uma referência a ADR ou a arquivo de código do
@@ -40,10 +46,14 @@ constante, chave de config, nome de teste).
    depois de ` › ` está no texto dele. O localizador não é conferido (os ADRs não
    têm forma única de subseção).
 
-**O símbolo de código não é conferido.** Os concepts e technicals de Stages
-`done` descrevem o código do seu tempo; conferir o símbolo contra o HEAD
-reprovaria o histórico a cada refatoração. O ganho do símbolo é que ele não se
-desloca com uma linha inserida acima e é buscável (`git log -S`).
+**O símbolo de código e a seção de doc de processo não são conferidos.** Os
+concepts e technicals de Stages `done` descrevem o código do seu tempo; conferir
+o símbolo contra o HEAD reprovaria o histórico a cada refatoração. O ganho do
+símbolo é que ele não se desloca com uma linha inserida acima e é buscável
+(`git log -S`). Pelo mesmo motivo a seção do LAYOUT (que perdeu a §8 em
+`ccb97aea`) e a do concept não são.
+Depois de um doc de processo, o número logo após a referência é linha mesmo
+seguido de palavra (`LAYOUT.md 38 marca`); depois de código, não.
 
 **Fora do gate.**
 - Arquivo que não é do repo (`engine/base.py` do SQLAlchemy 2.0.51,
@@ -51,6 +61,8 @@ desloca com uma linha inserida acima e é buscável (`git log -S`).
   repo o arquivo cujo caminho citado é sufixo de um arquivo do repo, ou cujo nome
   sem pasta é nome de um arquivo do repo.
 - Bloco cercado (```` ``` ````): é saída capturada (traceback), não ponteiro.
+- Doc de processo num literal que continua com espaço (`` `concept.md 301–308` ``):
+  é a forma proibida citada como exemplo (ADR 0.0.0019), não ponteiro.
 - A §7 dos `technical.md` (registro histórico), como nos outros dois gates.
 
 Códigos de saída:
@@ -114,6 +126,33 @@ _REF_CODIGO = re.compile(
     r"(?![\w-])`?(?:\]\([^)\s]*\))?"
 )
 
+# Docs de processo (issue #174, ADR 0.0.0031): o `LAYOUT.md`, um runbook de
+# `docs/runbooks/` e o concept/technical de uma Stage — pelo nome do arquivo (com
+# caminho, crase ou link) ou, para a Stage, pela prosa com o número
+# (`Stage 3.6 concept`, `the 4.1 technical`, `concept 4.2`, `concept da Stage 3.1`).
+RUNBOOKS_DIR = Path("docs") / "runbooks"
+_TIPO_DE_STAGE = r"concept|technical"
+_N_M = r"(?<![\w.])\d+\.\d+(?![\d.]*\d)"
+
+
+def regex_de_doc_de_processo(runbooks: list[str]) -> re.Pattern[str]:
+    """Referência a doc de processo; `runbooks` são os nomes sem `.md` de `docs/runbooks/`."""
+    nomes = "|".join(["LAYOUT", "concept", "technical", *(re.escape(n) for n in runbooks)])
+    return re.compile(
+        rf"(?<![\w./-])(?P<caminho>(?:[\w.-]+/)*(?:{nomes})\.md)"
+        r"(?![\w-])`?(?:\]\([^)\s]*\))?"
+        rf"|\bLAYOUT\b(?=[ \t]+§)"
+        rf"|(?:\b(?:Stage\s+)?{_N_M}\s+(?:{_TIPO_DE_STAGE})\b"
+        rf"|\b(?:{_TIPO_DE_STAGE})\s+(?:(?:da|of(?:\s+the)?)\s+)?(?:Stage\s+)?{_N_M})",
+        re.IGNORECASE,
+    )
+
+
+def runbooks(repo_root: Path) -> list[str]:
+    """Os nomes sem `.md` dos runbooks do repo."""
+    return sorted(c.stem for c in (repo_root / RUNBOOKS_DIR).glob("*.md"))
+
+
 # --- Regra 1: número de linha (mesma leitura dos outros dois gates) ------------
 
 _FIM_DO_TRECHO = re.compile(
@@ -167,6 +206,31 @@ _NUMERO_IMEDIATO = re.compile(
     r"(?!\s*\N{MULTIPLICATION SIGN}|\s+(?!(?:e|and)\s+\d)[^\W\d_])",  # "(25 tests)": quantidade
     re.IGNORECASE,
 )
+# Logo depois de um doc de processo, o número de 2 a 4 dígitos é linha mesmo seguido de
+# palavra (`LAYOUT.md` 38 marca o diretório): prosa sobre um doc não o conta, como faz com
+# código ("13 → 15"). Um dígito só é linha com a palavra (`(1)` enumera).
+_NUMERO_IMEDIATO_DE_DOC = re.compile(
+    r"^`?[ \t]*[:,@—]?[ \t]*\(?[ \t]*(?:(?:(?:linhas?|lines?|ll?\.)[ \t]*)?\d{2,4}"
+    r"|(?:linhas?|lines?|ll?\.)[ \t]*\d)\b(?!\.\d|-\d{2}-\d)",
+    re.IGNORECASE,
+)
+
+
+# Depois do nome, o literal continua com espaço: `` `concept.md 301–308` `` é a forma
+# proibida citada como exemplo (ADR 0.0.0019), não ponteiro — como no gate de domínio.
+_RESTO_DO_LITERAL = re.compile(r"[ \t][^`\n]*`")
+
+
+def _e_exemplo_em_literal(texto: str, ref: re.Match[str]) -> bool:
+    """A referência está num literal que continua depois do nome (a forma citada como exemplo)."""
+    inicio_da_linha = texto.rfind("\n", 0, ref.start()) + 1
+    dentro = texto.count("`", inicio_da_linha, ref.start()) % 2 == 1
+    return (
+        dentro
+        and ref.group(0)[-1] not in "`)"  # o literal fechou (ou é link) antes do número
+        and _RESTO_DO_LITERAL.match(texto, ref.end()) is not None
+    )
+
 
 # --- Regra 2: trecho do ADR ------------------------------------------------------
 
@@ -297,7 +361,11 @@ def sem_blocos_cercados(texto: str) -> str:
 
 
 def problemas_no_texto(
-    texto: str, todos: dict[str, Adr], caminhos: set[str], nomes: set[str]
+    texto: str,
+    todos: dict[str, Adr],
+    caminhos: set[str],
+    nomes: set[str],
+    nomes_de_runbook: list[str] | None = None,
 ) -> list[tuple[int, str]]:
     """(linha, motivo) de cada citação por linha a ADR ou código e de cada trecho quebrado."""
     texto = sem_blocos_cercados(texto)
@@ -344,7 +412,28 @@ def problemas_no_texto(
             linha = _linha_de(texto, ref.start())
             mostrado = (ref.group(0) + trecho).replace("\n", " ").strip()
             achados.append((linha, f"citação por número de linha a {citado}: {mostrado[:100]!r}"))
+    achados.extend(linhas_a_docs_de_processo(texto, nomes_de_runbook or []))
     return sorted(achados)
+
+
+def linhas_a_docs_de_processo(texto: str, nomes_de_runbook: list[str]) -> list[tuple[int, str]]:
+    """(linha, motivo) de cada citação por linha ao LAYOUT, a runbook ou a concept/technical."""
+    achados: list[tuple[int, str]] = []
+    for ref in regex_de_doc_de_processo(nomes_de_runbook).finditer(texto):
+        if _e_exemplo_em_literal(texto, ref):
+            continue
+        resto, trecho = _trecho(texto, ref.end())
+        if (
+            _FRAGMENTO_DE_LINHA.search(ref.group(0))
+            or _FRAGMENTO_DE_LINHA.match(resto)
+            or _NUMERO_IMEDIATO_DE_DOC.match(resto)
+            or _tem_numero_de_linha("", trecho, solto=False)
+        ):
+            citado = ref.group("caminho") or " ".join(ref.group(0).split())
+            mostrado = (ref.group(0) + trecho).replace("\n", " ").strip()
+            motivo = f"citação por número de linha a {citado}: {mostrado[:100]!r}"
+            achados.append((_linha_de(texto, ref.start()), motivo))
+    return achados
 
 
 def texto_varrido(caminho: Path) -> str:
@@ -382,10 +471,12 @@ def problemas(repo_root: Path) -> list[str]:
     if not todos:
         return [f"FATAL: nenhum ADR em {ADR_DIR.as_posix()}/"]
     caminhos, nomes = arquivos_de_codigo(repo_root)
+    de_runbook = runbooks(repo_root)
     saida: list[str] = []
     for arquivo in arquivos(repo_root):
         rel = _rel(arquivo, repo_root)
-        for linha, motivo in problemas_no_texto(texto_varrido(arquivo), todos, caminhos, nomes):
+        texto = texto_varrido(arquivo)
+        for linha, motivo in problemas_no_texto(texto, todos, caminhos, nomes, de_runbook):
             saida.append(f"{rel}:{linha}: {motivo}")
     return saida
 
@@ -393,7 +484,10 @@ def problemas(repo_root: Path) -> list[str]:
 def main() -> int:
     """Varre os docs e reprova citação por linha a ADR ou código e trecho de ADR que não resolve."""
     parser = argparse.ArgumentParser(
-        description="Reprova citação a ADR ou a código por número de linha (issue #154)"
+        description=(
+            "Reprova citação a ADR, a código ou a doc de processo por número de linha"
+            " (issues #154 e #174)"
+        )
     )
     parser.add_argument("--repo", default=".", help="Raiz do repositório (padrão: .)")
     args = parser.parse_args()
@@ -406,14 +500,16 @@ def main() -> int:
         print(
             f"check_adr_code_citations: {len(achados)} problema(s). Cite o ADR por localizador e"
             ' trecho (ADR 4.1.0003 (c) › "trecho") e o código por símbolo'
-            " (`x.py` › `Classe.metodo`)"
-            " — CONVENTIONS §5, ADR 0.0.0019:\n",
+            " (`x.py` › `Classe.metodo`), e o LAYOUT, o runbook e o concept por seção"
+            " (`LAYOUT.md` §2) — CONVENTIONS §5, ADRs 0.0.0019 e 0.0.0031:\n",
             file=sys.stderr,
         )
         for achado in achados:
             print(f"  {achado}", file=sys.stderr)
         return 1
-    print("check_adr_code_citations: nenhuma citação por linha a ADR ou a código.")
+    print(
+        "check_adr_code_citations: nenhuma citação por linha a ADR, a código ou a doc de processo."
+    )
     return 0
 
 

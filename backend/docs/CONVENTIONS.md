@@ -880,6 +880,21 @@ Docs vivem no git, então o histórico é o versionamento. Mas:
     Stage `done` descrevem o código do seu tempo. Fora do gate: arquivo de terceiro com versão fixa
     (`engine/base.py` do SQLAlchemy), bloco cercado (saída capturada), a `## Errata` de um ADR e a §7
     dos `technical.md` (registro histórico).
+- **Citação ao LAYOUT, a runbook e a concept/technical de Stage — por seção, nunca por número de
+  linha** ([ADR 0.0.0031](./adr/0_0_0031-cite-layout-runbooks-and-stage-docs-without-line-numbers.md),
+  issue #174). O LAYOUT perde seção quando a regra some, o concept ganha nota datada, o runbook
+  cresce a cada classe de gate. A forma é seção + rótulo opcional:
+  - **Referência:** o arquivo (`` `LAYOUT.md` ``, `` `validate-ci-gate.md` ``, o caminho
+    `` `docs/stages/3.2-staff-application/concept.md` ``) ou, para a Stage, a prosa com o número
+    (`Stage 3.6 concept`, `concept 3.5`, `technical 4.1`). `concept.md` solto não diz qual Stage.
+  - **Seção e rótulo:** `§N` (título `## N.` do LAYOUT ou do concept) ou o título do runbook
+    (`§Maintenance`, `§"Class 5c"`); item de lista vai no rótulo ou em prosa (`§5 regra 13`).
+    Ex.: `` `LAYOUT.md` §2 › `services/` ``; `concept 3.5 §13 › "Vincular login existente"`.
+  - **Gate:** `scripts/check_adr_code_citations.py` reprova número de linha logo depois da
+    referência (mesmo seguido de palavra), `linha N` e `#LN`. A âncora **não** é conferida: LAYOUT
+    e concept perdem e renumeram seções, e os docs de Stage `done` citam a seção do seu tempo. Fora
+    do gate: o nome dentro de literal que continua com espaço (`` `concept.md 301–308` ``, forma
+    citada como exemplo) e a §7 dos `technical.md`.
 - **Lockfile de dependências (`uv.lock`):** **versionado** por padrão
   (este template gera aplicações; lock garante reprodutibilidade
   dev/CI/prod e segurança via SBOM). O `scripts/init-project.py` roda
