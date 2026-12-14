@@ -1,0 +1,85 @@
+# Hooks mínimos que espelham o `make check` do backend (ruff, mypy e
+# import-linter) e validam a mensagem de commit contra
+# backend/docs/CONVENTIONS.md §4 e backend/docs/GIT-WORKFLOW.md.
+#
+# Na RAIZ do monorepo (issue #288): o pre-commit roda da raiz do git e entrega os
+# caminhos relativos a ela (`backend/src/...`). Por isso os hooks de ferramenta
+# chamam o `uv` do backend: `--project backend` quando recebem os arquivos do
+# commit (o caminho continua relativo à raiz, e o ruff acha a configuração pelo
+# arquivo), `--directory backend` quando rodam o comando do target do Makefile
+# (cwd = backend/, os mesmos caminhos do target). Os `.py` de `.claude/hooks/`
+# usam a configuração do ruff do backend pelo `ruff.toml` da raiz.
+#
+# O frontend não tem hook de pre-commit: o gate dele é o `npm run check` e o job
+# `frontend` do CI. A mensagem de commit é regra do repositório inteiro, e o
+# `check-commit-msg` vale para os dois.
+#
+# Instalação (uma vez por clone, no checkout principal — automatizada em
+# `make setup`, dentro de backend/):
+#     uv run python scripts/install_hooks.py
+# Os hooks valem para todas as worktrees; nunca rode `pre-commit install` dentro de
+# uma (backend/docs/GIT-WORKFLOW.md §"Hooks do git", issue #100).
+#
+# Nenhum hook traz a própria versão da ferramenta (issue #7). Todos são `local` e
+# chamam a ferramenta pelo `uv run`: o mesmo binário, na versão do `uv.lock`, que
+# os targets do Makefile usam. Um repositório remoto pinado por `rev`
+# (ruff-pre-commit, mirrors-mypy) é uma segunda fonte de versão, que se afasta da
+# do lock sem aviso: o ruff do hook aprovou o que o `make lint` rejeitava (Stage
+# 1.1), e o mypy do hook, num ambiente isolado sem PyJWT nem argon2, reprovou o
+# que o `make typecheck` aprovava (Stage 2.4). O
+# `backend/tests/unit/test_precommit_config.py` reprova a volta de um `rev` ou de
+# `additional_dependencies` e cobra que cada hook rode o comando do seu target.
+
+repos:
+  - repo: local
+    hooks:
+      # Formata os arquivos do commit. A contrapartida no `make check` é o
+      # `make fmt-check`, que confere sem formatar (issue #99,
+      # backend/docs/runbooks/validate-ci-gate.md §Class 2).
+      - id: ruff-format
+        name: ruff format
+        entry: uv run --project backend ruff format --force-exclude
+        language: system
+        types_or: [python, pyi, jupyter]
+        require_serial: true
+
+      # O `make lint` sobre os arquivos do commit, corrigindo o que for seguro.
+      - id: ruff
+        name: ruff check
+        entry: uv run --project backend ruff check --force-exclude --fix
+        language: system
+        types_or: [python, pyi, jupyter]
+        require_serial: true
+
+      # Exatamente o `make typecheck`: o programa inteiro, não os arquivos do
+      # commit (`pass_filenames: false`). Com a lista de arquivos, o mypy não
+      # olha para quem importa o que mudou — trocar a assinatura de um port
+      # passava no hook e quebrava os implementadores e chamadores em outros
+      # arquivos. Dispara quando muda o que decide o veredito: o código checado,
+      # a configuração (`[tool.mypy]` do pyproject) e o lock (versão do mypy e
+      # dos pacotes tipados).
+      - id: mypy
+        name: mypy (make typecheck)
+        entry: uv run --directory backend mypy src/ tests/fakes/ scripts/ ../.claude/hooks/
+        language: system
+        pass_filenames: false
+        files: ^(backend/(src/|tests/fakes/|scripts/|pyproject\.toml$|uv\.lock$)|\.claude/hooks/)
+
+  - repo: local
+    hooks:
+      - id: check-commit-msg
+        name: check-commit-msg (Conventional Commits + reserved gates)
+        entry: python backend/scripts/check_commit_msg.py
+        language: system
+        stages: [commit-msg]
+        # Validates the subject of the commit message file passed by git.
+        # Rules: backend/docs/CONVENTIONS.md §4(a)/§4(b), backend/docs/GIT-WORKFLOW.md §Commits.
+
+      - id: lint-imports
+        name: lint-imports (import-linter contracts — LAYOUT §3)
+        # `language: system` executa no PATH do shell (sem venv ativado),
+        # então o entry precisa do `uv run` para resolver o console script.
+        entry: uv run --directory backend lint-imports
+        language: system
+        pass_filenames: false
+        files: ^backend/.*\.(py|importlinter)$

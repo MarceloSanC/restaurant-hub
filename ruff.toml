@@ -1,0 +1,13 @@
+# Configuração do ruff para os `.py` da raiz do monorepo (issue #288).
+#
+# O único Python fora de `backend/` são os hooks do Claude Code
+# (`.claude/hooks/`), que o `make lint`/`fmt-check` do backend confere. O ruff
+# resolve a configuração pelo arquivo, não pelo cwd: sem este arquivo, esses
+# hooks seriam julgados pelo default do ruff (linha de 88, sem as regras do
+# projeto) quando o pre-commit os entrega da raiz. Aqui eles herdam a do backend.
+extend = "backend/pyproject.toml"
+
+# Os módulos de primeira parte são os do backend: sem isto, uma corrida que mistura
+# arquivos dos dois lados (o `make lint` com `../.claude/hooks/`) classificava
+# `tests` e `scripts` do backend como terceiros no isort.
+src = ["backend", "backend/src"]

@@ -1,7 +1,7 @@
 # restaurant-hub-frontend
 
 SPA do **Restaurant Hub** — SaaS modular de gestão de restaurantes (equipe, escala, ponto e hub de
-análise). Consome a API FastAPI do repositório [`restaurant-hub`](../restaurant-hub).
+análise). Consome a API FastAPI do backend, em [`../backend`](../backend), neste mesmo monorepo.
 
 React 19 · TypeScript (strict) · Vite 8 · Tailwind CSS 4 · TanStack Query 5 · React Router 7 ·
 Radix UI + CVA · Recharts · Vitest + Testing Library.
@@ -42,7 +42,7 @@ npm run check      # typecheck + lint (fronteiras de camada) + testes com cobert
 Roteiros de validação de Stage em `scripts/live-smoke/` — fora do CI (exigem backend, Postgres e
 navegador). Usam o Chrome instalado pelo DevTools Protocol, sem dependência nova.
 
-1. Backend (`../restaurant-hub`): Postgres do `docker compose` no ar, `make migrate` e
+1. Backend (`../backend`): Postgres do `docker compose` no ar, `make migrate` e
    `uv run python -m uvicorn restaurant_hub.main:app --host 127.0.0.1 --port 8000`.
 2. Contas: um restaurante com ao menos duas unidades, dono, gerente e RH vinculados a uma só delas e
    uma funcionária com login vinculado ao próprio cadastro (criáveis pela própria SPA; todas com a
@@ -89,5 +89,8 @@ Variáveis opcionais: `SPA_URL`, `API_URL`, `CHROME_PATH`. Cada verificação sa
 
 ## Branches
 
-Toda branch nasce numa worktree: `node scripts/worktree-new.mjs feat/<issue>-<N-M>-<slug>`.
-Convenções de commit e de PR: as do backend (`../restaurant-hub/docs/GIT-WORKFLOW.md`).
+Toda branch nasce numa worktree do monorepo, criada do checkout principal pelo script do backend
+(`cd backend && python scripts/worktree-new.py <branch> --no-vscode`), que também roda o `npm ci`
+aqui. Convenções de commit e de PR: as do backend
+([`../backend/docs/GIT-WORKFLOW.md`](../backend/docs/GIT-WORKFLOW.md)); título de issue e PR com
+`[front]` ([`../CLAUDE.md`](../CLAUDE.md)).

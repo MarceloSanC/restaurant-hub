@@ -35,6 +35,11 @@ describe('MySchedulePage', () => {
   })
 
   it('navega entre semanas; período sem turno mostra o vazio de quem é funcionário', async () => {
+    // Relógio fixo (issue #303): com o relógio real, domingo à noite o último jantar da semana
+    // passada (18:00–01:00) ainda não terminou e a contagem de "Encerrado" dá 5.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 2, 4, 12, 0, 0))
+    const WEEK = startOfWeek(today(), 'monday')
     await renderPage(<MySchedulePage />, { ...at(WEEK), as: 'employee' })
     const user = userEvent.setup()
     await screen.findByText('6 turnos')
