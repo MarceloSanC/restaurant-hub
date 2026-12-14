@@ -36,6 +36,10 @@ o default de servidor sai na mesma migration.
 A issue #282 acrescentou a `0010_sessions_acting_tenant`, sobre a `0009`: a coluna anulável
 `acting_tenant_id` em `sessions`, com FK para `restaurants` (ADR 0.0.0029). O `downgrade` de
 um passo remove só a coluna.
+
+A Stage 4.6 acrescentou a `0011_scheduling_settings_notify_on_publish`, sobre a `0010`: a
+coluna `notify_on_publish` (ADR 4.6.0001); a linha que já existia nasce desligada, e o default
+de servidor sai na mesma migration.
 """
 
 import logging
@@ -606,3 +610,63 @@ def test_downgrade_da_0010_remove_so_a_coluna_do_acesso_como_dono(
         command.upgrade(config, "head")
 
     assert "acting_tenant_id" in _colunas_de(engine, "sessions")
+
+
+# ---------------------------------------------------------------------------
+# Stage 4.6 — `0011_scheduling_settings_notify_on_publish` (ADR 4.6.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_0011_desliga_o_aviso_na_linha_existente_e_o_downgrade_o_remove(
+    engine: Engine, database_url: str
+) -> None:
+    """A linha gravada antes da `0011` nasce sem aviso; descer um passo tira só a coluna."""
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0011").down_revision
+    assert anterior == "0010", anterior
+    politicas = (
+        "overlap",
+        "rest_between_shifts",
+        "daily_cap",
+        "weekly_cap",
+        "workload",
+        "function_mismatch",
+        "over_coverage",
+        "break_divergence",
+    )
+    colunas = ", ".join(f"{p}_enabled, {p}_mode" for p in politicas)
+    valores = ", ".join("true, 'warn'" for _ in politicas)
+    try:
+        command.downgrade(config, anterior)
+        assert "notify_on_publish" not in _colunas_de(engine, "scheduling_settings")
+        assert "version" in _colunas_de(engine, "scheduling_settings")
+        with engine.begin() as conexao:
+            conexao.execute(
+                text(
+                    "INSERT INTO scheduling_settings (tenant_id, week_start, day_cutoff, "
+                    f"{colunas}, min_rest_minutes, daily_cap_minutes, weekly_cap_minutes, "
+                    "workload_tolerance_minutes, workload_direction, version) VALUES "
+                    f"('t-0011', 'monday', '05:00', {valores}, 660, 600, 2640, 0, 'excess', 3)"
+                )
+            )
+        command.upgrade(config, "head")
+        with engine.connect() as conexao:
+            aviso, versao = conexao.execute(
+                text(
+                    "SELECT notify_on_publish, version FROM scheduling_settings "
+                    "WHERE tenant_id = 't-0011'"
+                )
+            ).one()
+            padrao = conexao.execute(
+                text(
+                    "SELECT column_default FROM information_schema.columns "
+                    "WHERE table_name = 'scheduling_settings' "
+                    "AND column_name = 'notify_on_publish'"
+                )
+            ).scalar_one()
+        assert (aviso, versao, padrao) == (False, 3, None)
+    finally:
+        with engine.begin() as conexao:
+            conexao.execute(text("DELETE FROM scheduling_settings WHERE tenant_id = 't-0011'"))
+        command.upgrade(config, "head")

@@ -52,6 +52,7 @@ _OUTRA = SchedulingSettings(
         overlap=PolicyRule(enabled=False, mode=EnforcementMode.WARN),
         min_rest_minutes=600,
     ),
+    notify_on_publish=True,
 )
 
 

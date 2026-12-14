@@ -27,7 +27,8 @@ configuração do tenant (`scheduling_settings`). O que nelas carrega lei:
    escala exige decidir o destino da trilha dela.
 8. **`scheduling_settings` é sempre uma configuração completa**: toda coluna é
    `NOT NULL`, sem default de servidor — o port não inventa default (lei L-CF1). A
-   `version` (Stage 4.8, migration `0009`) é a da checagem otimista da gravação (L-CF3).
+   `version` (Stage 4.8, migration `0009`) é a da checagem otimista da gravação (L-CF3);
+   `notify_on_publish` (Stage 4.6, migration `0011`) liga o e-mail da publicação.
 
 As regras internas do agregado que só o conjunto vê (par `(início, fim)` distinto entre
 faixas, uma demanda por função na faixa, um registro por faixa) **não** viram
@@ -313,6 +314,8 @@ scheduling_settings = Table(
     *_limit_columns(),
     Column("workload_direction", Text, nullable=False),
     Column("version", Integer, nullable=False),
+    # Stage 4.6 (migration `0011`): publicar avisa os afetados por e-mail (ADR 4.6.0001).
+    Column("notify_on_publish", Boolean, nullable=False),
     PrimaryKeyConstraint("tenant_id", name="pk_scheduling_settings"),
     CheckConstraint("version >= 1", name="ck_scheduling_settings_version_positive"),
     CheckConstraint(

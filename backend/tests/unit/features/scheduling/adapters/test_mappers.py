@@ -298,6 +298,7 @@ def _linha_de_configuracao(**alteracao: object) -> SimpleNamespace:
         "week_start": "sunday",
         "day_cutoff": time(3, 30),
         "workload_direction": "both",
+        "notify_on_publish": True,
         **_LIMITES,
     }
     for policy in POLICY_FIELDS:
@@ -309,6 +310,7 @@ def _linha_de_configuracao(**alteracao: object) -> SimpleNamespace:
 
 def test_configuracao_lida_campo_a_campo() -> None:
     lida = row_to_settings(_linha_de_configuracao())
+    assert lida.notify_on_publish is True
     assert lida.calendar == OperationalCalendar(
         week_start=Weekday.SUNDAY, day_cutoff=DayCutoff(time(3, 30))
     )

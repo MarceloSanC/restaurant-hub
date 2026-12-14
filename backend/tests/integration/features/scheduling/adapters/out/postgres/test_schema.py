@@ -137,6 +137,7 @@ def _linha_de_configuracao(**campos: object) -> dict[str, Any]:
         "weekly_cap_minutes": 2640,
         "workload_tolerance_minutes": 0,
         "workload_direction": "excess",
+        "notify_on_publish": False,
         "version": 1,
     }
     for policy in POLICY_FIELDS:
