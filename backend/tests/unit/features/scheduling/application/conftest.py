@@ -46,6 +46,9 @@ from tests.fakes.features.scheduling.in_memory_access_guard import (
     FakeActor,
     InMemoryAccessGuard,
 )
+from tests.fakes.features.scheduling.in_memory_login_email_directory import (
+    InMemoryLoginEmailDirectory,
+)
 from tests.fakes.features.scheduling.in_memory_schedule_config_repository import (
     InMemoryScheduleConfigRepository,
 )
@@ -55,6 +58,7 @@ from tests.fakes.features.scheduling.in_memory_schedule_repository import (
 from tests.fakes.features.scheduling.in_memory_staff_read import InMemoryStaffRead
 from tests.fakes.shared.fake_clock import FakeClock
 from tests.fakes.shared.fake_id_generator import FakeIdGenerator
+from tests.fakes.shared.recording_email_sender import RecordingEmailSender
 
 T1, T2 = TenantId("t1"), TenantId("t2")
 U1, U2 = UnitId("u1"), UnitId("u2")
@@ -138,10 +142,19 @@ class World:
     config: InMemoryScheduleConfigRepository = field(
         default_factory=InMemoryScheduleConfigRepository
     )
+    # Stage 4.6: o aviso da publicação — as contas de login e a caixa de saída.
+    emails: InMemoryLoginEmailDirectory = field(default_factory=InMemoryLoginEmailDirectory)
+    sender: RecordingEmailSender = field(default_factory=RecordingEmailSender)
 
     def port_calls(self) -> list[str]:
         """Toda chamada recebida pelos ports de dados (para "nada tocado")."""
-        return [*self.schedules.calls, *self.config.calls, *self.staff.calls]
+        return [
+            *self.schedules.calls,
+            *self.config.calls,
+            *self.staff.calls,
+            *(f"login_emails{chamada}" for chamada in self.emails.calls),
+            *(f"send({m.to})" for m in self.sender.sent),
+        ]
 
 
 def new_world() -> World:

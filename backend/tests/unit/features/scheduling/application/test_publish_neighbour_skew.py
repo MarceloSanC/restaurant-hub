@@ -116,7 +116,13 @@ def _publicar(world: World, sid: ScheduleId) -> None:
     gravada = world.schedules.find_by_id(T1, U1, sid)
     assert gravada is not None
     PublishScheduleUseCase(
-        world.schedules, world.config, world.staff, world.clock, world.guard
+        world.schedules,
+        world.config,
+        world.staff,
+        world.clock,
+        world.guard,
+        login_emails=world.emails,
+        email_sender=world.sender,
     ).execute(PublishScheduleCommand(world.manager, T1, U1, sid, gravada.version, _LOTES[sid], ()))
 
 

@@ -138,6 +138,7 @@ from restaurant_hub.features.identity.application.use_cases.set_password_with_to
 from restaurant_hub.features.identity.application.use_cases.start_impersonation import (
     StartImpersonationUseCase,
 )
+from restaurant_hub.features.identity.domain.value_objects.identifiers import UserId
 
 # --- scheduling (Stages 4.4 e 4.5) — adapters, o guard e os sete use cases, num bloco próprio
 from restaurant_hub.features.scheduling.adapters.inbound.http import (
@@ -151,6 +152,9 @@ from restaurant_hub.features.scheduling.adapters.inbound.http import (
 )
 from restaurant_hub.features.scheduling.adapters.out.identity.local_access_guard import (
     LocalAccessGuard as SchedulingLocalAccessGuard,
+)
+from restaurant_hub.features.scheduling.adapters.out.identity.local_login_email_directory import (
+    LocalLoginEmailDirectory,
 )
 from restaurant_hub.features.scheduling.adapters.out.postgres.schedule_config_repository import (
     PostgresScheduleConfigRepository,
@@ -791,6 +795,12 @@ def wire_dependencies(
             staff=scheduling_staff_read,
             clock=clock,
             guard=scheduling_access_guard,
+            # Stage 4.6 (ADR 4.6.0001): o aviso da publicação, pelo **mesmo** sender dos
+            # convites, aos e-mails de login lidos do **mesmo** repositório de usuários.
+            login_emails=LocalLoginEmailDirectory(
+                find_account=lambda user_id: users.find_by_id(UserId(user_id))
+            ),
+            email_sender=sender,
         ),
         scheduling_get_calendar=GetCalendarUseCase(
             schedules=scheduling_schedules,

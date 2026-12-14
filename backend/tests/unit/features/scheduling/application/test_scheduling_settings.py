@@ -235,7 +235,13 @@ def _semear_ana_de_seis_horas(world: World) -> None:
 
 def _publicar(world: World) -> PublishScheduleUseCase:
     return PublishScheduleUseCase(
-        world.schedules, world.config, world.staff, world.clock, world.guard
+        world.schedules,
+        world.config,
+        world.staff,
+        world.clock,
+        world.guard,
+        login_emails=world.emails,
+        email_sender=world.sender,
     )
 
 

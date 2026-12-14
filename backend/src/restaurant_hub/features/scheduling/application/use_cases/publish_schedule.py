@@ -7,6 +7,11 @@ escopo, instante do `Clock`, versão anterior, operações efetivas, aceites) �
 se nenhuma operação mudou a escala (§5.10). A escrita é condicionada à versão da escala
 **e** à das vizinhas que a avaliação leu (L-SC9, issue #199): uma vizinha publicada no
 meio recusa com `ScheduleVersionConflictError`, e a nova avaliação a enxerga.
+
+**Aviso por e-mail** (Stage 4.6, ADR 4.6.0001): com `notify_on_publish` ligado na configuração
+do restaurante, **depois** do `save`, cada funcionário afetado pelo lote (turnos desta escala
+introduzidos, mudados ou removidos) com login recebe um e-mail
+(`_publication_notice.notify_affected`). A falha do aviso não desfaz nem recusa a publicação.
 """
 
 from restaurant_hub.features.scheduling.application.dtos.commands import PublishScheduleCommand
@@ -22,6 +27,9 @@ from restaurant_hub.features.scheduling.application.ports.out.access_guard impor
     PERMISSION_MANAGE_SCHEDULE,
     AccessGuard,
 )
+from restaurant_hub.features.scheduling.application.ports.out.login_email_directory import (
+    LoginEmailDirectory,
+)
 from restaurant_hub.features.scheduling.application.ports.out.schedule_config_repository import (
     ScheduleConfigRepository,
 )
@@ -32,6 +40,9 @@ from restaurant_hub.features.scheduling.application.ports.out.schedule_repositor
 from restaurant_hub.features.scheduling.application.ports.out.staff_read_port import (
     StaffReadPort,
 )
+from restaurant_hub.features.scheduling.application.use_cases._publication_notice import (
+    notify_affected,
+)
 from restaurant_hub.features.scheduling.application.use_cases._publish import (
     load_for_edit,
     run_batch,
@@ -41,24 +52,30 @@ from restaurant_hub.features.scheduling.domain.value_objects.validation_config i
     EnforcementMode,
 )
 from restaurant_hub.shared.application.ports.out.clock import Clock
+from restaurant_hub.shared.application.ports.out.email_sender import EmailSender
 
 
 class PublishScheduleUseCase:
     """Publica o lote, recusando ou pedindo aceite só do que ele introduz."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 — os quatro ports da 4.3, o guard e os dois do aviso (4.6)
         self,
         schedules: ScheduleRepository,
         config: ScheduleConfigRepository,
         staff: StaffReadPort,
         clock: Clock,
         guard: AccessGuard,
+        *,
+        login_emails: LoginEmailDirectory,
+        email_sender: EmailSender,
     ) -> None:
         self._schedules = schedules
         self._config = config
         self._staff = staff
         self._clock = clock
         self._guard = guard
+        self._login_emails = login_emails
+        self._email_sender = email_sender
 
     def execute(self, command: PublishScheduleCommand) -> ScheduleResult:
         """Publica e devolve a escala vigente.
@@ -104,6 +121,11 @@ class PublishScheduleUseCase:
                     acknowledged=accepted,
                 ),
             )
+            if batch.notify_on_publish:
+                # Depois do `save`: o aviso é efeito da publicação gravada (ADR 2.6.0002 §3).
+                notify_affected(
+                    self._login_emails, self._email_sender, loaded, batch.after, batch.view
+                )
         return to_schedule_result(
             batch.after,
             batch.view.members,
