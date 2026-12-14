@@ -21,10 +21,10 @@ const links = (sections: NavSection[]) => sections.flatMap((s) => s.items.map((i
 const section = (sections: NavSection[], title: string) => sections.find((s) => s.title === title)
 
 describe('buildNavigation — por papel (todos os módulos ligados, com unidade em foco)', () => {
-  it('dono: unidade (equipe, escalas, calendário, ponto), restaurante (minha escala, funções, hub), em breve e configurações', () => {
+  it('dono: unidade (equipe, escala, ponto), restaurante (minha escala, funções, hub), em breve e configurações', () => {
     expect(labels(nav('owner'))).toEqual([
       [null, ['Início']],
-      ['Centro', ['Equipe', 'Escalas', 'Calendário', 'Ponto']],
+      ['Centro', ['Equipe', 'Escala', 'Ponto']],
       ['Restaurante', ['Minha escala', 'Funções', 'Hub de análise']],
       ['Em breve', ['Estoque', 'Caixa (Eyemobile)', 'Pedidos em mesa', 'Delivery', 'Assinatura']],
       [null, ['Configurações']],
@@ -38,7 +38,7 @@ describe('buildNavigation — por papel (todos os módulos ligados, com unidade 
   it('RH: equipe, escala (leitura) e ponto; sem hub e sem "em breve"', () => {
     expect(labels(nav('hr'))).toEqual([
       [null, ['Início']],
-      ['Centro', ['Equipe', 'Escalas', 'Calendário', 'Ponto']],
+      ['Centro', ['Equipe', 'Escala', 'Ponto']],
       ['Restaurante', ['Minha escala', 'Funções']],
       [null, ['Configurações']],
     ])
@@ -81,8 +81,7 @@ describe('buildNavigation — unidade em foco', () => {
   it('os links da unidade levam o id da unidade no path', () => {
     expect(section(nav('owner', { unitId: 'abc' }), 'Centro')?.items.map((i) => i.to)).toEqual([
       '/u/abc/equipe',
-      '/u/abc/escalas',
-      '/u/abc/calendario',
+      '/u/abc/escala',
       '/u/abc/ponto',
     ])
   })
@@ -107,14 +106,14 @@ describe('buildNavigation — unidade em foco', () => {
 describe('buildNavigation — módulos do restaurante', () => {
   it('ponto desligado: some o item da unidade', () => {
     const sections = nav('owner', { modules: without('timeclock') })
-    expect(section(sections, 'Centro')?.items.map((i) => i.label)).toEqual(['Equipe', 'Escalas', 'Calendário'])
+    expect(section(sections, 'Centro')?.items.map((i) => i.label)).toEqual(['Equipe', 'Escala'])
   })
 
   it('hub desligado: some do restaurante', () => {
     expect(section(nav('owner', { modules: without('hub') }), 'Restaurante')?.items.map((i) => i.label)).toEqual(['Minha escala', 'Funções'])
   })
 
-  it('escala desligada (defensivo — o módulo é obrigatório): somem escalas, calendário e minha escala; equipe e funções ficam', () => {
+  it('escala desligada (defensivo — o módulo é obrigatório): somem escala e minha escala; equipe e funções ficam', () => {
     const sections = nav('manager', { modules: without('scheduling') })
     expect(section(sections, 'Centro')?.items.map((i) => i.label)).toEqual(['Equipe', 'Ponto'])
     expect(section(sections, 'Restaurante')?.items.map((i) => i.label)).toEqual(['Funções', 'Hub de análise'])
@@ -153,7 +152,7 @@ describe('buildNavigation — integridade', () => {
     const badge = (label: string) => items.find((i) => i.label === label)?.badge
     for (const label of ['Ponto', 'Hub de análise']) expect(badge(label), label).toBe('Prévia')
     // Escala real desde a Stage 4.5 do backend: sem selo.
-    for (const label of ['Escalas', 'Calendário', 'Minha escala']) expect(badge(label), label).toBeUndefined()
+    for (const label of ['Escala', 'Minha escala']) expect(badge(label), label).toBeUndefined()
     for (const label of ['Início', 'Equipe', 'Funções', 'Configurações']) expect(badge(label), label).toBeUndefined()
   })
 

@@ -18,7 +18,7 @@ import { bandSchema, type BandValues } from './schemas'
  * formulário diz quando o turno entra pela madrugada.
  */
 export function BandForm({ day, band, onClose }: { day: IsoDate; band?: BandResult; onClose: () => void }) {
-  const { editor, dayCutoff } = useEditor()
+  const { editor, dayCutoff, open } = useEditor()
   const form = useForm<BandValues>({
     resolver: zodResolver(bandSchema),
     defaultValues: band
@@ -42,10 +42,13 @@ export function BandForm({ day, band, onClose }: { day: IsoDate; band?: BandResu
         { op: 'reschedule_band', band_id: band.band_id, start: range.start, end: range.end },
         { op: 'redeclare_band_break', band_id: band.band_id, break_minutes: range.break_minutes },
       ])
+      onClose()
     } else {
-      editor.apply({ op: 'enable_band', band_id: newId(), ...range })
+      const bandId = newId()
+      editor.apply({ op: 'enable_band', band_id: bandId, ...range })
+      // Menos cliques: "Adicionar função" abre assim que o servidor devolve o turno novo.
+      open({ kind: 'demand', bandId })
     }
-    onClose()
   }
 
   return (
@@ -54,7 +57,7 @@ export function BandForm({ day, band, onClose }: { day: IsoDate; band?: BandResu
         title={band ? 'Editar turno' : 'Adicionar turno'}
         description={
           <>
-            <span className="first-letter:uppercase">{formatDayLong(day)}</span>. Reagendar mantém as demandas e as alocações do turno.
+            <span className="first-letter:uppercase">{formatDayLong(day)}</span>.{band ? ' Reagendar mantém as funções e as pessoas do turno.' : ' Em seguida você diz quais funções ele precisa.'}
           </>
         }
       />

@@ -1,11 +1,9 @@
-import { CalendarPlus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { BandResult, CalendarResult } from '@/shared/api/schema'
-import { startOfWeek, type IsoDate, type Weekday } from '@/shared/lib/datetime'
+import type { IsoDate } from '@/shared/lib/datetime'
 import { formatDayLong, formatDayShort, formatWeekdayShort } from '@/shared/lib/format'
 import { cn } from '@/shared/lib/utils'
 import { Badge } from '@/shared/ui/badge'
-import { Button } from '@/shared/ui/button'
 import { bandsOfDay, coverageLabel, coverageOf, coverageTone, formatBandTime, functionLabel } from '../lib/schedule-view'
 import { scheduleCovering, weeksOf } from '../lib/weeks'
 import { CoverageBadge } from './schedule-parts'
@@ -15,40 +13,23 @@ export interface CalendarContext {
   unitId: string
   calendar: CalendarResult
   today: IsoDate
-  weekStart: Weekday
-  canManage: boolean
   /** Link para a visão de dia de uma data (mantém os parâmetros na URL). */
   dayHref: (day: IsoDate) => string
 }
 
-const detailHref = (unitId: string, scheduleId: string) => `/u/${unitId}/escalas/${scheduleId}`
-const createHref = (unitId: string, day: IsoDate, weekStart: Weekday) => `/u/${unitId}/escalas?criar=${startOfWeek(day, weekStart)}`
-
-/** Dia sem escala cobrindo-o: diz isso e oferece criar a semana (a quem pode). */
-function NoSchedule({ ctx, day, compact = false }: { ctx: CalendarContext; day: IsoDate; compact?: boolean }) {
-  return (
-    <div className={cn('flex flex-col items-start gap-1.5 text-xs text-muted-foreground', compact && 'gap-0.5')}>
-      <span>Sem escala</span>
-      {ctx.canManage && !compact && (
-        <Button asChild variant="outline" size="sm">
-          <Link to={createHref(ctx.unitId, day, ctx.weekStart)}>
-            <CalendarPlus aria-hidden />
-            Criar escala da semana
-          </Link>
-        </Button>
-      )}
-    </div>
-  )
+/** Dia sem escala cobrindo-o (leitura: quem monta edita na visão de semana ou de dia). */
+function NoSchedule() {
+  return <span className="text-xs text-muted-foreground">Sem escala</span>
 }
 
-/** Mini-cartão de um turno: horário, cobertura e quem está nele. Leva à escala. */
+/** Mini-cartão de um turno: horário, cobertura e quem está nele. Leva ao dia. */
 function BandMini({ ctx, band }: { ctx: CalendarContext; band: BandResult }) {
   const coverage = coverageOf([band])
   const people = band.demands.flatMap((d) => d.assignments.map((a) => ({ ...a, functionName: functionLabel(d) })))
   return (
     <Link
-      to={detailHref(ctx.unitId, band.schedule_id)}
-      aria-label={`Turno ${formatBandTime(band)} de ${formatDayShort(band.operational_day)} — ${coverageLabel(coverage)}. Abrir escala`}
+      to={ctx.dayHref(band.operational_day)}
+      aria-label={`Turno ${formatBandTime(band)} de ${formatDayShort(band.operational_day)} — ${coverageLabel(coverage)}. Abrir o dia`}
       className="flex flex-col gap-1.5 rounded-md border border-border bg-background/60 p-2 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
     >
       <span className="flex items-center justify-between gap-2">
@@ -81,14 +62,9 @@ export function DayView({ ctx, day }: { ctx: CalendarContext; day: IsoDate }) {
           {day === ctx.today && <Badge variant="accent">Hoje</Badge>}
           {bands.length > 0 && <CoverageBadge coverage={coverageOf(bands)} />}
         </div>
-        {schedule && (
-          <Button asChild variant="outline" size="sm">
-            <Link to={detailHref(ctx.unitId, schedule.schedule_id)}>Abrir escala da semana</Link>
-          </Button>
-        )}
       </header>
       {!schedule ? (
-        <NoSchedule ctx={ctx} day={day} />
+        <NoSchedule />
       ) : bands.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nenhum turno habilitado neste dia.</p>
       ) : (
@@ -128,7 +104,7 @@ export function WeekView({ ctx, days }: { ctx: CalendarContext; days: IsoDate[] 
               </span>
             </header>
             {!schedule ? (
-              <NoSchedule ctx={ctx} day={day} />
+              <NoSchedule />
             ) : bands.length === 0 ? (
               <p className="text-xs text-muted-foreground">Sem turno.</p>
             ) : (

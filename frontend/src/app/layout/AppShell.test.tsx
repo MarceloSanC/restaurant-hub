@@ -111,8 +111,7 @@ describe('AppShell — navegação por papel', () => {
     expect(navLabels()).toEqual([
       'Início',
       'Equipe',
-      'Escalas',
-      'Calendário',
+      'Escala',
       'PontoPrévia',
       'Minha escala',
       'Funções',
@@ -129,7 +128,7 @@ describe('AppShell — navegação por papel', () => {
   it('RH: sem hub e sem "em breve"', async () => {
     await renderShell('/', 'hr')
     await within(sidebar()).findByRole('link', { name: 'Equipe' })
-    expect(navLabels()).toEqual(['Início', 'Equipe', 'Escalas', 'Calendário', 'PontoPrévia', 'Minha escala', 'Funções', 'Configurações'])
+    expect(navLabels()).toEqual(['Início', 'Equipe', 'Escala', 'PontoPrévia', 'Minha escala', 'Funções', 'Configurações'])
   })
 
   it('funcionário: só a própria escala e configurações; sem seletor de unidade', async () => {
@@ -148,11 +147,11 @@ describe('AppShell — navegação por papel', () => {
   })
 
   it('a unidade do path manda nos links da navegação', async () => {
-    await renderShell(`/u/${IDS.shopping}/escalas`, 'owner')
+    await renderShell(`/u/${IDS.shopping}/escala`, 'owner')
     const team = await within(sidebar()).findByRole('link', { name: 'Equipe' })
     expect(team).toHaveAttribute('href', `/u/${IDS.shopping}/equipe`)
     await waitFor(() => expect(within(sidebar()).getByText('Shopping Norte')).toBeInTheDocument())
-    expect(within(sidebar()).getByRole('link', { name: /Escalas/ })).toHaveAttribute('aria-current', 'page')
+    expect(within(sidebar()).getByRole('link', { name: /^Escala$/ })).toHaveAttribute('aria-current', 'page')
   })
 
   it('reage às preferências de módulos do restaurante', async () => {
@@ -181,10 +180,10 @@ describe('AppShell — seletor de unidade', () => {
     expect(items.map((i) => i.textContent)).toEqual(['Centroatual', 'Shopping Norte'])
   })
 
-  it('trocar de unidade preserva a seção: /u/A/escalas → /u/B/escalas', async () => {
-    const { router, user } = await renderShell(`/u/${IDS.centro}/escalas`, 'owner')
+  it('trocar de unidade preserva a seção: /u/A/escala → /u/B/escala', async () => {
+    const { router, user } = await renderShell(`/u/${IDS.centro}/escala`, 'owner')
     await switchTo(user, 'Shopping Norte')
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/u/${IDS.shopping}/escalas`))
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/u/${IDS.shopping}/escala`))
     expect(window.localStorage.getItem(`rh:last-unit:${IDS.users.owner}`)).toBe(JSON.stringify(IDS.shopping))
   })
 

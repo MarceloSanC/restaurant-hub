@@ -19,7 +19,6 @@ import {
   violationSignature,
 } from './schedule-view'
 import {
-  buildWeekOptions,
   calendarRange,
   calendarTitle,
   parseDateParam,
@@ -167,18 +166,6 @@ describe('semanas e calendário', () => {
     expect(scheduleCovering(schedules, '2026-03-08')?.schedule_id).toBe('s1')
     expect(scheduleCovering(schedules, '2026-03-09')).toBeUndefined()
     expect(scheduleCovering(schedules, '2026-03-08', '2026-03-14')?.schedule_id).toBe('s1')
-  })
-
-  it('opções de semana: a atual e as próximas, marcando as ocupadas e a pedida de fora do recorte', () => {
-    const options = buildWeekOptions('2026-03-02', schedules)
-    expect(options).toHaveLength(6)
-    expect(options[0]).toEqual({ firstDay: '2026-03-02', lastDay: '2026-03-08', taken: true, label: 'semana atual' })
-    expect(options[1]).toMatchObject({ firstDay: '2026-03-09', taken: false, label: 'próxima semana' })
-    expect(options[2]?.label).toBe('')
-    const withPast = buildWeekOptions('2026-03-02', schedules, '2026-02-16')
-    expect(withPast.map((o) => o.firstDay)[0]).toBe('2026-02-16')
-    expect(withPast).toHaveLength(7)
-    expect(buildWeekOptions('2026-03-02', schedules, '2026-03-09')).toHaveLength(6)
   })
 
   it('lê a visão e a data da URL com fallback', () => {

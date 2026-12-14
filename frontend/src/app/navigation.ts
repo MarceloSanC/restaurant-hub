@@ -1,6 +1,5 @@
 import {
   Building2,
-  CalendarDays,
   CalendarRange,
   ClipboardList,
   Fingerprint,
@@ -60,8 +59,7 @@ export function buildNavigation({ role, unitId, unitName, modules }: NavInput): 
     const items: NavItem[] = []
     if (can(role, 'manage_staff')) items.push({ to: `${u}/equipe`, label: 'Equipe', icon: Users })
     if (can(role, 'view_schedule') && moduleOn(modules, 'scheduling')) {
-      items.push({ to: `${u}/escalas`, label: 'Escalas', icon: CalendarRange })
-      items.push({ to: `${u}/calendario`, label: 'Calendário', icon: CalendarDays })
+      items.push({ to: `${u}/escala`, label: 'Escala', icon: CalendarRange })
     }
     if (can(role, 'view_timeclock') && moduleOn(modules, 'timeclock')) {
       items.push({ to: `${u}/ponto`, label: 'Ponto', icon: Fingerprint, badge: 'Prévia' })
