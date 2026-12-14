@@ -39,27 +39,16 @@ npm run check      # typecheck + lint (fronteiras de camada) + testes com cobert
 
 ### Validação live (contra o backend real)
 
-Roteiros de validação de Stage em `scripts/live-smoke/` — fora do CI (exigem backend, Postgres e
-navegador). Usam o Chrome instalado pelo DevTools Protocol, sem dependência nova.
-
-1. Backend (`../backend`): Postgres do `docker compose` no ar, `make migrate` e
-   `uv run python -m uvicorn restaurant_hub.main:app --host 127.0.0.1 --port 8000`.
-2. Contas: um restaurante com ao menos duas unidades, dono, gerente e RH vinculados a uma só delas e
-   uma funcionária com login vinculado ao próprio cadastro (criáveis pela própria SPA; todas com a
-   mesma senha).
-3. SPA: `VITE_USE_MOCK=false npm run dev`.
-4. Rodar (PowerShell: `$env:LIVE_PASSWORD = '…'` etc.):
+Roteiros de validação de Stage em `scripts/live-smoke/` — fora do CI e do build (exigem backend,
+Postgres e o Chrome instalado). Pré-requisitos, criação das contas (inclusive a `platform_admin`) e
+variáveis: [`scripts/live-smoke/README.md`](scripts/live-smoke/README.md).
 
 ```bash
-LIVE_PASSWORD=… LIVE_OWNER=dono@… LIVE_MANAGER=gerente@… LIVE_HR=rh@… LIVE_EMPLOYEE=func@… LIVE_LOG=docs/stages/<stage>/live-smoke-me-units.log node scripts/live-smoke/me-units.mjs
+LIVE_PASSWORD=… LIVE_ADMIN=… LIVE_OWNER=… LIVE_MANAGER=… LIVE_HR=… LIVE_EMPLOYEE=… npm run smoke:live -- --out <arquivo>
 ```
 
-| Roteiro | O que confere |
-|---|---|
-| `me-units.mjs` | por papel: `GET /me`, login pela tela, seletor de unidade = unidades do `GET /me`, "Renomear" de função só ao alcance, "minha escala" só nas unidades do `GET /me`, nenhum 403 e console sem erro |
-
-Variáveis opcionais: `SPA_URL`, `API_URL`, `CHROME_PATH`. Cada verificação sai como `OK`/`FALHOU`; com
-`LIVE_LOG` a saída vai também para o arquivo, que o technical da Stage cita.
+Cada verificação sai como `OK`/`FALHOU`/`PULADO`; o arquivo de `--out` é o log que o technical da
+Stage cita.
 
 ## O que tem
 

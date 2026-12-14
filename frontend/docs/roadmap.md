@@ -68,4 +68,4 @@ Cada uma é disparada por um evento do backend ou do piloto — não têm data.
 | Refresh token em storage legível por script | ADR 0.0.0006 | pedido #6 ao backend |
 | Módulos por navegador (o diretório de unidades saiu na 2.1) | ADR 0.0.0007 | configuração de módulos no servidor (Step 13) |
 | O mock de escala é uma aproximação da application do backend (códigos de erro derivados do texto) | `stages/3.1-backend-live-contract/technical.md` §5 | — (o contrato já é o real; o mock segue como oráculo de teste) |
-| Sem suíte e2e em navegador; há roteiros live versionados por Stage (`scripts/live-smoke/`, desde a 2.1), mas o passeio da 3.1 não foi trazido | issue #6 | Stage `1.x-e2e-browser` |
+| Sem suíte e2e em navegador; há roteiros live versionados por Stage (`scripts/live-smoke/`, desde a 2.1; o passeio por papel da 3.1 virou `roles.mjs`, issue #293 do monorepo) | issue #6 | Stage `1.x-e2e-browser` |
