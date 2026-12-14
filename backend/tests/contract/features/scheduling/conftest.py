@@ -20,6 +20,16 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import Engine
 
+from restaurant_hub.features.identity.domain.entities.user import User
+from restaurant_hub.features.identity.domain.value_objects.email import Email
+from restaurant_hub.features.identity.domain.value_objects.identifiers import (
+    RestaurantId,
+    UserId,
+)
+from restaurant_hub.features.identity.domain.value_objects.role import Role
+from restaurant_hub.features.scheduling.adapters.out.identity.local_login_email_directory import (
+    LocalLoginEmailDirectory,
+)
 from restaurant_hub.features.scheduling.adapters.out.postgres.schedule_config_repository import (
     PostgresScheduleConfigRepository,
 )
@@ -28,6 +38,9 @@ from restaurant_hub.features.scheduling.adapters.out.postgres.schedule_repositor
 )
 from restaurant_hub.features.scheduling.adapters.out.staff.local_staff_read_adapter import (
     LocalStaffReadAdapter,
+)
+from restaurant_hub.features.scheduling.application.ports.out.login_email_directory import (
+    LoginEmailDirectory,
 )
 from restaurant_hub.features.scheduling.application.ports.out.schedule_config_repository import (
     ScheduleConfigRepository,
@@ -84,6 +97,10 @@ from restaurant_hub.features.staff.domain.value_objects.unit_enablement import U
 from restaurant_hub.features.staff.domain.value_objects.workload_profile import FixedSchedule
 from tests.conftest import truncar_tudo
 from tests.contract.features.scheduling.support import read_trail, seed_settings
+from tests.fakes.features.identity.in_memory_user_repository import InMemoryUserRepository
+from tests.fakes.features.scheduling.in_memory_login_email_directory import (
+    InMemoryLoginEmailDirectory,
+)
 from tests.fakes.features.scheduling.in_memory_schedule_config_repository import (
     InMemoryScheduleConfigRepository,
 )
@@ -263,4 +280,45 @@ def config_world(
         seed_settings(engine, T1, gravada)
         yield PostgresScheduleConfigRepository(engine), gravada
         return
+    raise AssertionError(f"implementação desconhecida: {request.param!r}")
+
+
+# --- LoginEmailDirectory (Stage 4.6, ADR 4.6.0001) -------------------------------------------
+
+LOGIN_EMAIL_IMPLEMENTATIONS = ("fake", "real")
+# (user_id, e-mail, tenant, papel): duas contas de t1, uma de t2 e um admin sem tenant.
+_CONTAS: tuple[tuple[str, str, str | None, Role], ...] = (
+    ("user-ana", "ana@example.com", "t1", Role.EMPLOYEE),
+    ("user-ger", "gerente@example.com", "t1", Role.MANAGER),
+    ("user-dani", "dani@example.com", "t2", Role.EMPLOYEE),
+    ("user-adm", "adm@example.com", None, Role.PLATFORM_ADMIN),
+)
+
+
+def _diretorio_fake() -> LoginEmailDirectory:
+    fake = InMemoryLoginEmailDirectory()
+    for user_id, email, tenant, _ in _CONTAS:
+        fake.add_account(user_id, email, tenant_id=tenant)
+    return fake
+
+
+def _diretorio_real() -> LoginEmailDirectory:
+    """O adapter ligado como no `composition_root`, sobre o repositório de usuários em memória."""
+    users = InMemoryUserRepository()
+    for user_id, email, tenant, papel in _CONTAS:
+        users.users[UserId(user_id)] = User(
+            id=UserId(user_id),
+            email=Email(email),
+            role=papel,
+            tenant_id=None if tenant is None else RestaurantId(tenant),
+        )
+    return LocalLoginEmailDirectory(find_account=lambda uid: users.find_by_id(UserId(uid)))
+
+
+@pytest.fixture(params=LOGIN_EMAIL_IMPLEMENTATIONS)
+def diretorio(request: pytest.FixtureRequest) -> LoginEmailDirectory:
+    if request.param == "fake":
+        return _diretorio_fake()
+    if request.param == "real":
+        return _diretorio_real()
     raise AssertionError(f"implementação desconhecida: {request.param!r}")

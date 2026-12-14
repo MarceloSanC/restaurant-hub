@@ -42,6 +42,7 @@ def _member(record: StaffRecord) -> StaffMember:
         unavailabilities=tuple(
             UnavailabilityWindow(start=start, end=end) for start, end in record.unavailabilities
         ),
+        user_id=record.user_id,
     )
 
 

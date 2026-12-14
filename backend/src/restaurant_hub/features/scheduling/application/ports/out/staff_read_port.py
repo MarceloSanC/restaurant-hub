@@ -22,6 +22,8 @@ unidade — é da issue #209 (ADR 4.3.0005), que estende as quatro do ADR 4.3.00
 - **L-ST6 — funções da unidade.** `list_unit_job_functions` = as funções do tenant
   habilitadas na unidade (as que valem em todas as unidades e as que a nomeiam), só elas;
   função restrita a outras unidades não vem, nem a de outro tenant.
+- **L-ST7 — login do registro** (Stage 4.6, ADR 4.6.0001). `StaffMember.user_id` é o login
+  vinculado ao registro, ou `None` sem vínculo — em toda leitura de registro.
 
 Nenhuma ordem é garantida: o use case ordena.
 """
@@ -53,6 +55,8 @@ class StaffMember:
         job_function_ids: as funções que o registro detém hoje.
         contracted_weekly_hours: carga semanal contratada; `None` = sob demanda.
         unavailabilities: as janelas de indisponibilidade.
+        user_id: o login vinculado ao registro, opaco, ou `None` — é por ele que o e-mail da
+            publicação acha o destinatário (Stage 4.6, ADR 4.6.0001).
     """
 
     employee_id: EmployeeId
@@ -62,6 +66,7 @@ class StaffMember:
     job_function_ids: frozenset[JobFunctionId]
     contracted_weekly_hours: Decimal | None
     unavailabilities: tuple[UnavailabilityWindow, ...]
+    user_id: str | None = None
 
 
 @dataclass(frozen=True)
