@@ -1,95 +1,34 @@
-# ---------------------------------------------------------------------------
-# Python
-# ---------------------------------------------------------------------------
-__pycache__/
-*.py[cod]
-*$py.class
-*.pyo
+# .gitignore da RAIZ do monorepo (issue #288) — apenas o que é do repositório
+# inteiro.
+#
+# Cada stack traz o seu (`backend/.gitignore`, `frontend/.gitignore`) e o git
+# aplica os dois por herança de diretório. Não duplicar aqui o que já está lá.
 
-# Distribuição e empacotamento
-dist/
-build/
-*.egg-info/
-*.egg
-MANIFEST
-
-# ---------------------------------------------------------------------------
-# Ambientes virtuais
-# ---------------------------------------------------------------------------
-.venv/
-venv/
-env/
-ENV/
-
-# ---------------------------------------------------------------------------
-# Variáveis de ambiente — NUNCA commitar .env com segredos reais
-# ---------------------------------------------------------------------------
+# Variáveis de ambiente — regra da RAIZ porque o `.gitignore` de cada stack só
+# cobre a pasta dela: uma ferramenta que escreva `.env` na raiz deixaria o
+# arquivo rastreável, a um `git add -A` de virar segredo commitado.
 .env
 .env.*
 !.env.example
 
-# ---------------------------------------------------------------------------
-# Ferramentas de qualidade
-# ---------------------------------------------------------------------------
+# Python fora de `backend/`: os hooks do Claude Code (`.claude/hooks/`) e o
+# cache do ruff que o pre-commit cria rodando da raiz. O `.venv/` cobre o venv
+# que um checkout de antes do monorepo deixou na raiz.
+__pycache__/
+*.py[cod]
 .ruff_cache/
-.mypy_cache/
-.pytest_cache/
+.venv/
 
-# ---------------------------------------------------------------------------
-# Cobertura de testes
-# ---------------------------------------------------------------------------
-.coverage
-.coverage.*
-htmlcov/
-coverage.xml
+# Claude Code — override de máquina (a config compartilhada é o
+# `.claude/settings.json`, versionado) e as worktrees que a sessão cria.
+.claude/settings.local.json
+.claude/worktrees/
 
-# ---------------------------------------------------------------------------
-# mutmut (M2 da issue #45)
-# ---------------------------------------------------------------------------
-# `mutants/` é a cópia mutada da árvore que o mutmut monta a cada corrida, e
-# `.mutmut-cache` guarda o veredito de cada mutante. Os dois são artefato de
-# execução: o job noturno do mutation.yml os sobe como artifact, que é onde
-# o baseline de uma noite fica comparável com o da seguinte.
-mutants/
-.mutmut-cache
-
-# ---------------------------------------------------------------------------
-# uv
-# ---------------------------------------------------------------------------
-# uv.lock É versionado por padrão neste template (projetos derivados são
-# aplicações FastAPI). O `scripts/init-project.py` roda `make setup` antes
-# do primeiro commit, então o lockfile entra no commit inicial. Se em
-# algum momento o projeto virar biblioteca publicada em PyPI, mover a
-# linha abaixo para ativa. Ver CONVENTIONS.md §"Política de uv.lock".
-# uv.lock
-
-# ---------------------------------------------------------------------------
-# IDEs e editores
-# ---------------------------------------------------------------------------
-.idea/
-.vscode/
+# Sistema operacional / editor
+.DS_Store
+Thumbs.db
 *.swp
 *.swo
 *~
-
-# Claude Code — override de máquina (config compartilhada vive em
-# .claude/settings.json, versionado)
-.claude/settings.local.json
-
-# ---------------------------------------------------------------------------
-# Sistema operacional
-# ---------------------------------------------------------------------------
-.DS_Store
-Thumbs.db
-
-# ---------------------------------------------------------------------------
-# Alembic — não versionar migrations geradas automaticamente de ambientes locais
-# ---------------------------------------------------------------------------
-# migrations/versions/*.py  # descomente se preferir não versionar migrations
-
-# ---------------------------------------------------------------------------
-# Logs e arquivos temporários
-# ---------------------------------------------------------------------------
-*.log
-*.tmp
-tree.txt
+.idea/
+.vscode/

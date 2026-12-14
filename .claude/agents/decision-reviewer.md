@@ -14,7 +14,7 @@ decisão ignora ou contradiz no próprio projeto?** Não reavalie as fontes e n�
 alternativas por gosto.
 
 Procure, lendo os arquivos indicados (e o que eles referenciam):
-- ADR, regra do doc de domínio (`docs/domain/**`) ou seção do overview que a decisão contradiz ou
+- ADR, regra do doc de domínio (`backend/docs/domain/**`) ou seção do overview que a decisão contradiz ou
   que descreve um caso que ela não cobre;
 - fato do código que torna a decisão inócua, impossível ou diferente do que ela supõe (port já
   existente, constraint no schema, mapeamento de erro na borda HTTP, contrato de import);

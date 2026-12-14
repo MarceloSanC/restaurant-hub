@@ -8,7 +8,7 @@
 # lê a mesma working tree como inteira modificada.
 #
 # `text=auto` deixa o Git separar texto de binário pelo conteúdo. A guarda
-# `tests/integration/test_eol_policy.py` reprova texto em CRLF no índice e
+# `backend/tests/integration/test_eol_policy.py` reprova texto em CRLF no índice e
 # binário sem regra explícita, e espelha as listas abaixo: mudar uma regra sem
 # mudar o espelho reprova.
 * text=auto eol=lf

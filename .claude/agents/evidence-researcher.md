@@ -16,8 +16,8 @@ Não decida por preferência; relate o que a evidência sustenta e onde ela não
 
 ## Ordem de busca
 
-1. **O que o projeto já ratificou**: `docs/overview.md` §10, `## References` dos ADRs em
-   `docs/adr/`, §7 dos docs de `docs/domain/**`, `concept.md` das Stages `done`. Fonte da lista
+1. **O que o projeto já ratificou**: `backend/docs/overview.md` §10, `## References` dos ADRs em
+   `backend/docs/adr/`, §7 dos docs de `backend/docs/domain/**`, `concept.md` das Stages `done`. Fonte da lista
    "já citado" que vier na mensagem **não se repesquisa**: devolva-a como `[projeto]` com o
    localizador dado.
 2. **Fonte primária externa**, só para lacunas.

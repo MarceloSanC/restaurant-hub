@@ -16,23 +16,28 @@ name: docker-build
 # NÃO é check obrigatório: com filtro de caminho ele não roda na maioria dos
 # PRs, e um check obrigatório que não roda trava o merge.
 #
-# `tests/unit/test_dockerfile.py` trava os caminhos do filtro e as permissões.
+# `backend/tests/unit/test_dockerfile.py` trava os caminhos do filtro e as
+# permissões.
+#
+# Monorepo (issue #288): a imagem é do backend. Os caminhos do filtro são da raiz
+# do repositório (`backend/...`), e todo `run:` roda dentro de `backend/`, o
+# contexto do `docker build`.
 
 on:
   pull_request:
     paths:
-      - Dockerfile
-      - .dockerignore
-      - pyproject.toml
-      - uv.lock
+      - backend/Dockerfile
+      - backend/.dockerignore
+      - backend/pyproject.toml
+      - backend/uv.lock
       - .github/workflows/docker-build.yml
   push:
     branches: [develop]
     paths:
-      - Dockerfile
-      - .dockerignore
-      - pyproject.toml
-      - uv.lock
+      - backend/Dockerfile
+      - backend/.dockerignore
+      - backend/pyproject.toml
+      - backend/uv.lock
       - .github/workflows/docker-build.yml
 
 # Só lê o repositório: o repo é público e PR de fork dispara este build.
@@ -42,6 +47,9 @@ permissions:
 jobs:
   build-images:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
     steps:
       - uses: actions/checkout@v4
 

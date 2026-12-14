@@ -1,0 +1,1 @@
+export { JobFunctionsPage } from './JobFunctionsPage'

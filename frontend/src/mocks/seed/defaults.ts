@@ -1,0 +1,23 @@
+import type { SchedulingSettings } from '@/shared/api/planned'
+
+/** Defaults do backend (ADR 4.1.0003) — duplicados aqui porque mocks/ não importa entities/. */
+export const DEFAULT_SCHEDULING_SETTINGS: SchedulingSettings = {
+  calendar: { week_start: 'monday', day_cutoff: '05:00' },
+  validation: {
+    overlap: { enabled: true, mode: 'block' },
+    rest_between_shifts: { enabled: true, mode: 'warn' },
+    daily_cap: { enabled: true, mode: 'warn' },
+    weekly_cap: { enabled: true, mode: 'warn' },
+    workload: { enabled: true, mode: 'warn' },
+    function_mismatch: { enabled: true, mode: 'warn' },
+    over_coverage: { enabled: true, mode: 'warn' },
+    break_divergence: { enabled: true, mode: 'warn' },
+    min_rest_minutes: 660,
+    daily_cap_minutes: 600,
+    weekly_cap_minutes: 2640,
+    workload_tolerance_minutes: 0,
+    workload_direction: 'excess',
+  },
+  notify_on_publish: false,
+  version: 1,
+}
