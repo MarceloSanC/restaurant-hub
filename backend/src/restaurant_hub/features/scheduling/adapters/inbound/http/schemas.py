@@ -24,10 +24,11 @@ Decisões deste módulo (concept 4.5 §4.2; ADR 4.5.0003 §Decision 5):
 6. **A configuração do restaurante** (Stage 4.8, ADR 4.8.0001) viaja inteira, na forma do
    contrato do frontend: `calendar` (`week_start`, `day_cutoff` em `HH:MM`) e `validation`
    (uma regra por política configurável, os limites em minutos inteiros e a direção). Os
-   sub-objetos recusam campo a mais; o topo segue permissivo, e `notify_on_publish` (Stage
-   4.6) é ignorado. Dia, corte, modo, direção e o teto dos inteiros (o do `INTEGER` do
-   Postgres, acima do qual a coluna estouraria com 500) são conferidos por `to_calendar`,
-   `to_validation` e `check_expected_settings_version`, com o corpo de scheduling.
+   sub-objetos recusam campo a mais; o topo segue permissivo. `notify_on_publish` (Stage 4.6,
+   ADR 4.6.0001) é booleano estrito e obrigatório no PUT, como o resto da configuração. Dia,
+   corte, modo, direção e o teto dos inteiros (o do `INTEGER` do Postgres, acima do qual a
+   coluna estouraria com 500) são conferidos por `to_calendar`, `to_validation` e
+   `check_expected_settings_version`, com o corpo de scheduling.
 
 **Conversão em dois tempos.** `check_operation_identifiers`/`check_acknowledgement_identifiers`
 validam só identificadores e rodam **antes** de autorizar (ADR 3.6.0002); `to_operation` e
@@ -345,6 +346,7 @@ class UpdateSchedulingSettingsRequest(BaseModel):
 
     calendar: OperationalCalendarPayload
     validation: ValidationConfigPayload
+    notify_on_publish: StrictBool
     expected_version: StrictInt
 
 
@@ -353,6 +355,7 @@ class SchedulingSettingsResponse(BaseModel):
 
     calendar: OperationalCalendarPayload
     validation: ValidationConfigPayload
+    notify_on_publish: bool
     version: int
 
     @classmethod
@@ -376,6 +379,7 @@ class SchedulingSettingsResponse(BaseModel):
                 workload_tolerance_minutes=validation.workload_tolerance_minutes,
                 workload_direction=validation.workload_direction.value,
             ),
+            notify_on_publish=result.notify_on_publish,
             version=result.version,
         )
 

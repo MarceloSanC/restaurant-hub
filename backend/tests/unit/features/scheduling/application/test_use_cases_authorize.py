@@ -252,7 +252,7 @@ CENARIOS: Final[dict[str, Cenario]] = {
     "update_scheduling_settings": Cenario(
         UpdateSchedulingSettingsUseCase,
         lambda a: UpdateSchedulingSettingsCommand(
-            a, T1, _NOVA_DO_CALENDARIO, ValidationConfig.default(), 1
+            a, T1, _NOVA_DO_CALENDARIO, ValidationConfig.default(), 1, False
         ),
         PERMISSION_MANAGE_SCHEDULE_SETTINGS,
         le_o_sujeito=False,

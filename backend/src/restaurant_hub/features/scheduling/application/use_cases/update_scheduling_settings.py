@@ -1,9 +1,9 @@
 """Use case: gravar a configuração de escala do restaurante (Stage 4.8, ADR 4.8.0001).
 
-Grava a configuração **inteira** — calendário e validação — sobre a versão que o editor viu
-(0 quando o tenant nunca gravou); outra versão é recusada pelo port
-(`SchedulingSettingsVersionConflictError`, L-CF3). Os valores chegam como value objects, já
-validados pelos construtores do domínio; nenhuma política nem default novos.
+Grava a configuração **inteira** — calendário, validação e o aviso de publicação (Stage 4.6)
+— sobre a versão que o editor viu (0 quando o tenant nunca gravou); outra versão é recusada
+pelo port (`SchedulingSettingsVersionConflictError`, L-CF3). Os valores chegam como value
+objects, já validados pelos construtores do domínio; nenhuma política nem default novos.
 
 **Vale dali para frente** (ADR 4.8.0001 §5): a escala criada depois nasce no calendário
 gravado; a avaliação seguinte, de qualquer escala, usa a validação gravada; a escala já
@@ -50,7 +50,11 @@ class UpdateSchedulingSettingsUseCase:
             command.actor, PERMISSION_MANAGE_SCHEDULE_SETTINGS, tenant_id=command.tenant_id
         )
         expected_version = require_version(command.expected_version)
-        settings = SchedulingSettings(calendar=command.calendar, validation=command.validation)
+        settings = SchedulingSettings(
+            calendar=command.calendar,
+            validation=command.validation,
+            notify_on_publish=command.notify_on_publish,
+        )
         version = self._config.save_settings(
             command.tenant_id, settings, expected_version=expected_version
         )
