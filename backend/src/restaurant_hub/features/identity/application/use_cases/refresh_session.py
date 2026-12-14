@@ -151,7 +151,7 @@ class RefreshSessionUseCase:
             # 404 — para quem apresenta o token, é apenas credencial inválida.
             raise InvalidRefreshTokenError()
 
-        # Sessão de acesso como dono (ADR 0.0.0028): a rotação reemite o mesmo acesso,
+        # Sessão de acesso como dono (ADR 0.0.0029): a rotação reemite o mesmo acesso,
         # e só enquanto a conta for `platform_admin` — senão o refresh não vale.
         try:
             acting = effective_actor(user, session.acting_tenant_id)
@@ -163,7 +163,7 @@ class RefreshSessionUseCase:
         new_session_id = SessionId(str(self._id_generator.next_id()))
         access_token_expires_at = now + self._access_token_ttl
         # A sessão de acesso como dono tem teto absoluto: a rotação não a estende além
-        # da expiração com que nasceu (a da sessão de admin de origem, ADR 0.0.0028).
+        # da expiração com que nasceu (a da sessão de admin de origem, ADR 0.0.0029).
         refresh_token_expires_at = (
             session.expires_at
             if session.acting_tenant_id is not None

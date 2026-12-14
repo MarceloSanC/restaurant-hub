@@ -145,7 +145,7 @@ def test_sessions_nao_guarda_valor_de_token(cenario: Engine) -> None:
         "issued_at",
         "expires_at",
         "revoked_at",
-        # Issue #282 (ADR 0.0.0028): o restaurante da sessão de acesso como dono.
+        # Issue #282 (ADR 0.0.0029): o restaurante da sessão de acesso como dono.
         "acting_tenant_id",
     }
 
@@ -316,7 +316,7 @@ def test_purge_em_banco_vazio_devolve_zero(cenario: Engine) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Issue #282 — a sessão de acesso como dono grava o restaurante (ADR 0.0.0028)
+# Issue #282 — a sessão de acesso como dono grava o restaurante (ADR 0.0.0029)
 # ---------------------------------------------------------------------------
 
 

@@ -755,7 +755,7 @@ def test_set_password_hash_de_usuario_inexistente_nao_cria_linha(repos: Reposito
 
 
 def test_listagem_de_todos_os_restaurantes(repos: Repositorios) -> None:
-    """Issue #282 (ADR 0.0.0028) — o diretório da plataforma; sem ordem prometida."""
+    """Issue #282 (ADR 0.0.0029) — o diretório da plataforma; sem ordem prometida."""
     assert repos.restaurantes.list_all() == ()
     repos.restaurantes.add(Restaurant(id=RestaurantId("rest-x"), name="Xis"))
     repos.restaurantes.add(Restaurant(id=RestaurantId("rest-y"), name="Ypsilon"))
@@ -767,7 +767,7 @@ def test_listagem_de_todos_os_restaurantes(repos: Repositorios) -> None:
 
 
 def test_sessao_por_id_nao_filtra_revogada(repos: Repositorios) -> None:
-    """Issue #282 (ADR 0.0.0028) — `find_by_id`, sem filtro, como `find_by_fingerprint`."""
+    """Issue #282 (ADR 0.0.0029) — `find_by_id`, sem filtro, como `find_by_fingerprint`."""
     _semear_tenant(repos)
     repos.usuarios.add(_user(), _HASH)
     sessao = Session(

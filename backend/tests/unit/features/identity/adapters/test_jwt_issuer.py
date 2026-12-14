@@ -220,7 +220,7 @@ def test_fingerprint_tem_o_tamanho_de_um_sha256_hex() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Issue #282 — a claim `act` da sessão de acesso como dono (ADR 0.0.0028)
+# Issue #282 — a claim `act` da sessão de acesso como dono (ADR 0.0.0029)
 # ---------------------------------------------------------------------------
 
 
@@ -295,7 +295,7 @@ def test_recusa_claim_act_malformada_ou_incoerente(act: object) -> None:
     ],
 )
 def test_recusa_act_fora_da_forma_de_acesso_como_dono(role: str, tenant_id: str | None) -> None:
-    """Bem assinado não basta: `act` só vale com `owner` e tenant (ADR 0.0.0028)."""
+    """Bem assinado não basta: `act` só vale com `owner` e tenant (ADR 0.0.0029)."""
     payload = {
         "sub": "adm-1",
         "role": role,

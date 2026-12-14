@@ -152,7 +152,7 @@ class AuthorizeActionCommand:
     é caminho de escalada (concept §5.6).
 
     `acting_tenant_id` é o restaurante em que um `platform_admin` age como dono
-    (sessão de acesso, ADR 0.0.0028), copiado do token verificado; `None` numa sessão
+    (sessão de acesso, ADR 0.0.0029), copiado do token verificado; `None` numa sessão
     normal. Vai à autorização, que só o aceita se a conta do ator ainda for admin.
     """
 
@@ -167,7 +167,7 @@ class AuthorizeActionCommand:
 class StartImpersonationCommand:
     """O `platform_admin` pede uma sessão que age como dono de um restaurante.
 
-    Issue #282, ADR 0.0.0028. `restaurant_id` é o **recurso** pedido (vem do corpo e
+    Issue #282, ADR 0.0.0029. `restaurant_id` é o **recurso** pedido (vem do corpo e
     é resolvido contra o banco, 404 se não existe); o ator e o `acting_tenant_id` vêm
     do token verificado. Uma sessão que já é de acesso não emite outra.
 
@@ -183,7 +183,7 @@ class StartImpersonationCommand:
 
 @dataclass(frozen=True)
 class ListPlatformRestaurantsCommand:
-    """O diretório de restaurantes do `platform_admin` (issue #282, ADR 0.0.0028)."""
+    """O diretório de restaurantes do `platform_admin` (issue #282, ADR 0.0.0029)."""
 
     actor_id: UserId
     acting_tenant_id: RestaurantId | None = None

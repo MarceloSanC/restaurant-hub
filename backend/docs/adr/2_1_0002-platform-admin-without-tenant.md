@@ -107,7 +107,7 @@ permissions — the two access axes stay orthogonal (see ADR 2.1.0001).
 
 ## Nota — acesso como dono por sessão própria
 
-**2026-12-12 — issue #282 ([ADR 0.0.0028](./0_0_0028-platform-admin-acts-as-owner-in-a-restaurant.md)).**
+**2026-12-12 — issue #282 ([ADR 0.0.0029](./0_0_0029-platform-admin-acts-as-owner-in-a-restaurant.md)).**
 A sessão do `platform_admin` continua sem tenant e só com `manage_platform`. Acesso a um restaurante
 existe agora só por uma **sessão separada**, aberta explicitamente em `POST /auth/impersonation`, em
 que o admin age como `owner` de um restaurante escolhido; o principal efetivo é montado em memória a

@@ -34,7 +34,7 @@ A Stage 4.8 acrescentou a `0009_scheduling_settings_version`, sobre a `0008`: a 
 o default de servidor sai na mesma migration.
 
 A issue #282 acrescentou a `0010_sessions_acting_tenant`, sobre a `0009`: a coluna anulável
-`acting_tenant_id` em `sessions`, com FK para `restaurants` (ADR 0.0.0028). O `downgrade` de
+`acting_tenant_id` em `sessions`, com FK para `restaurants` (ADR 0.0.0029). O `downgrade` de
 um passo remove só a coluna.
 """
 
@@ -130,7 +130,7 @@ def test_sessions_nao_tem_coluna_para_o_valor_do_refresh_token(engine: Engine) -
         "issued_at",
         "expires_at",
         "revoked_at",
-        # Issue #282 (ADR 0.0.0028): o restaurante da sessão de acesso como dono.
+        # Issue #282 (ADR 0.0.0029): o restaurante da sessão de acesso como dono.
         "acting_tenant_id",
     }
 
@@ -572,7 +572,7 @@ def test_0009_poe_a_versao_1_na_linha_existente_e_o_downgrade_a_remove(
 
 
 # ---------------------------------------------------------------------------
-# Issue #282 — `0010_sessions_acting_tenant` (ADR 0.0.0028)
+# Issue #282 — `0010_sessions_acting_tenant` (ADR 0.0.0029)
 # ---------------------------------------------------------------------------
 
 

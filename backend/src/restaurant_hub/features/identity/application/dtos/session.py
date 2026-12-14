@@ -35,7 +35,7 @@ class Session:
         expires_at: instante em que a sessão deixa de valer.
         revoked_at: instante da revogação, ou `None` se nunca revogada.
         acting_tenant_id: o restaurante em que o `platform_admin` dono da sessão
-            age como dono (sessão de acesso, ADR 0.0.0028), ou `None` numa sessão
+            age como dono (sessão de acesso, ADR 0.0.0029), ou `None` numa sessão
             normal. Gravado para que a rotação reemita o **mesmo** acesso, e não um
             token de admin.
     """

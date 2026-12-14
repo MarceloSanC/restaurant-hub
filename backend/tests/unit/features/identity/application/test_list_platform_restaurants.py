@@ -1,4 +1,4 @@
-"""O diretório de restaurantes do admin da plataforma (issue #282, ADR 0.0.0028)."""
+"""O diretório de restaurantes do admin da plataforma (issue #282, ADR 0.0.0029)."""
 
 import pytest
 

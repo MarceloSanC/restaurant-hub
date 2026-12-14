@@ -182,7 +182,7 @@ def test_platform_admin_com_tenant_no_token_e_negado() -> None:
         mundo.ler(admin, token_tenant=_A)
 
 
-# Issue #282 (ADR 0.0.0028) — a sessão de acesso do admin como dono.
+# Issue #282 (ADR 0.0.0029) — a sessão de acesso do admin como dono.
 def _ler_acesso(mundo: _Mundo, actor: UserId, acting: RestaurantId) -> MyAccountResult:
     use_case = GetMyAccountUseCase(mundo.users, mundo.restaurants, mundo.units)
     return use_case.execute(

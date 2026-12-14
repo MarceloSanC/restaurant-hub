@@ -1,4 +1,4 @@
-"""O principal efetivo da sessão de acesso como dono — uma cópia só (ADR 0.0.0028).
+"""O principal efetivo da sessão de acesso como dono — uma cópia só (ADR 0.0.0029).
 
 O `platform_admin` escolhe um restaurante e recebe uma sessão que age como **dono**
 nele. O token não se passa por um dono real: o sujeito é o próprio admin, e o papel

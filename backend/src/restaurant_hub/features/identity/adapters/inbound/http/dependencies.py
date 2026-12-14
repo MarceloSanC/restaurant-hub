@@ -123,7 +123,7 @@ class AuthenticatedActor:
 
     @property
     def acting_tenant_id(self) -> RestaurantId | None:
-        """O restaurante em que o admin age como dono (ADR 0.0.0028), ou `None`."""
+        """O restaurante em que o admin age como dono (ADR 0.0.0029), ou `None`."""
         return acting_tenant_of(self.claims)
 
 

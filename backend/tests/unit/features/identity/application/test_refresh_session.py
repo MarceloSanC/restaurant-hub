@@ -419,7 +419,7 @@ def test_falha_no_revoke_da_antiga_nao_grava_nada() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Issue #282 — a sessão de acesso como dono rotaciona como acesso (ADR 0.0.0028)
+# Issue #282 — a sessão de acesso como dono rotaciona como acesso (ADR 0.0.0029)
 # ---------------------------------------------------------------------------
 
 _ADMIN_ID = UserId("adm-1")
@@ -480,7 +480,7 @@ def test_sessao_de_acesso_de_conta_que_nao_e_mais_admin_e_recusada() -> None:
 
 
 def test_rotacao_de_sessao_de_acesso_nao_estende_a_expiracao() -> None:
-    """Teto absoluto (ADR 0.0.0028): o acesso morre quando nasceu para morrer."""
+    """Teto absoluto (ADR 0.0.0029): o acesso morre quando nasceu para morrer."""
     fixture = _fixture_de_acesso()
     fixture.clock.advance(timedelta(days=1))
 

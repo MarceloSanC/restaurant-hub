@@ -21,7 +21,7 @@ credencial inválida (401, a mesma tradução de `authorize_at_boundary`); tenan
 token diferente do gravado é negado (403), como no passo 3 do
 `AuthorizeActionUseCase`. O que se devolve é sempre o gravado.
 
-**Na sessão de acesso como dono** (issue #282, ADR 0.0.0028) a conta é a do admin
+**Na sessão de acesso como dono** (issue #282, ADR 0.0.0029) a conta é a do admin
 agindo como dono do restaurante do token: papel `owner`, aquele restaurante e todas
 as unidades dele, mais o admin em `impersonated_by`. A conta gravada ainda precisa ser
 `platform_admin` (`effective_actor`, a mesma regra da decisão de acesso).

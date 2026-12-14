@@ -184,7 +184,7 @@ sessions = Table(
     # Nulo enquanto a sessão nunca foi revogada. `revoke` preserva o instante da
     # PRIMEIRA revogação, que é o dado que a forense de reuso de token precisa.
     Column("revoked_at", _TIMESTAMPTZ, nullable=True),
-    # Nulo na sessão normal. Na sessão de acesso como dono (ADR 0.0.0028), o
+    # Nulo na sessão normal. Na sessão de acesso como dono (ADR 0.0.0029), o
     # restaurante em que o `platform_admin` age — **não** é o tenant do usuário
     # (esse continua nulo em `users`), por isso não se chama `tenant_id`.
     Column(

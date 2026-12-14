@@ -719,7 +719,7 @@ def test_unidade_sem_vinculo_e_negada_nomeando_ator_e_unidade(
 
 
 # --------------------------------------------------------------------------
-# Issue #282 — o admin da plataforma age como dono de um restaurante (ADR 0.0.0028)
+# Issue #282 — o admin da plataforma age como dono de um restaurante (ADR 0.0.0029)
 # --------------------------------------------------------------------------
 
 
@@ -779,7 +779,7 @@ def test_admin_em_acesso_nao_alcanca_outro_restaurante() -> None:
 
 
 def test_admin_em_acesso_perde_as_permissoes_de_plataforma() -> None:
-    """A sessão de acesso não chama rota de `platform_admin` (ADR 0.0.0028)."""
+    """A sessão de acesso não chama rota de `platform_admin` (ADR 0.0.0029)."""
     fixture = _fixture_com_admin()
 
     with pytest.raises(PermissionDeniedError):

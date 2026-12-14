@@ -60,7 +60,7 @@ class JwtTokenIssuer:
         }
         if claims.act_subject is not None:
             # Claim `act` da RFC 8693 §4.1: identifica quem age. Só existe na sessão
-            # de acesso como dono (ADR 0.0.0028); a sessão normal não a carrega.
+            # de acesso como dono (ADR 0.0.0029); a sessão normal não a carrega.
             payload["act"] = {"sub": str(claims.act_subject)}
         token: str = jwt.encode(payload, self._secret_key, algorithm=self._algorithm)
         return token

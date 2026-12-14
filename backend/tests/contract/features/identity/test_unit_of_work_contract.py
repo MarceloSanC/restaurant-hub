@@ -320,7 +320,7 @@ _LEITURAS: dict[str, _Leitura] = {
         _ESCRITAS["sessoes.revoke"],
         _sessao_1_revogada,
     ),
-    # Issue #282 (ADR 0.0.0028) — as duas leituras do acesso do admin como dono.
+    # Issue #282 (ADR 0.0.0029) — as duas leituras do acesso do admin como dono.
     "sessoes.find_by_id": _Leitura(
         _ESCRITAS["sessoes.add"],
         lambda r: r.sessoes.find_by_id(SessionId("sess-2")) is not None,

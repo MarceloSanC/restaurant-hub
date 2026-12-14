@@ -1,18 +1,18 @@
 ---
-title: ADR 0.0.0028 — The platform admin acts as owner in a chosen restaurant through a session of its own
+title: ADR 0.0.0029 — The platform admin acts as owner in a chosen restaurant through a session of its own
 description: Architecture Decision Record
 when-use: Reference before changing how a platform_admin reaches restaurant data, before adding a claim to the access token, before changing how the authorization resolves the actor, or before touching session rotation
 keywords: [adr, identity, platform-admin, impersonation, act-claim, rfc-8693, owner, session, refresh, audit, tenancy, issue-282]
 status: accepted
 created_at: 2026-12-12
 updated_at: 2026-12-12
-adr_id: "0.0.0028"
+adr_id: "0.0.0029"
 decision: 'A platform_admin opens, through `POST /auth/impersonation`, a refresh session of its own that acts as owner of one chosen restaurant: the access token keeps the admin as `sub`, carries role `owner`, the restaurant as tenant and an RFC 8693 `act` claim naming the admin; the authorization rebuilds that owner principal in memory from the stored admin account (which must still be platform_admin), so no owner row exists and no action is attributed to a real owner. The session row stores the restaurant (`sessions.acting_tenant_id`) so rotation re-issues the same access; logout of that refresh ends only that session. An access session holds only owner permissions, so it cannot open another access nor call platform routes. Start is logged (admin, restaurant, session, instant); no audit table.'
 context_stage: 0.0-global
 bounded_context: transversal
 ---
 
-# ADR 0.0.0028 — The platform admin acts as owner in a chosen restaurant
+# ADR 0.0.0029 — The platform admin acts as owner in a chosen restaurant
 
 > ADRs are written and consumed in **English**, even when the rest of the project docs are in
 > Portuguese. Short ADR (Nygard form): one written for an N2 change of

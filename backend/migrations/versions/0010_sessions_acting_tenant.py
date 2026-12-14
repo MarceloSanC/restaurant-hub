@@ -1,4 +1,4 @@
-"""identity — a coluna `acting_tenant_id` em `sessions` (issue #282, ADR 0.0.0028).
+"""identity — a coluna `acting_tenant_id` em `sessions` (issue #282, ADR 0.0.0029).
 
 A sessão de acesso como dono: o `platform_admin` escolhe um restaurante e recebe um
 par de tokens que age como dono nele. O refresh dessa sessão precisa reemitir o

@@ -37,7 +37,7 @@ _NOMES_PROIBIDOS_EM_RESPOSTA = (
 # renomeado: sem ele, uma varredura que não encontrasse schema nenhum passaria.
 # 7 desde a issue #258: `MeResponse` e as duas partes dela (ADR 0.0.0026).
 # 10 desde a issue #282: `ImpersonatorResponse` e o diretório da plataforma
-# (`PlatformRestaurantResponse`, `PlatformUnitResponse`) — ADR 0.0.0028.
+# (`PlatformRestaurantResponse`, `PlatformUnitResponse`) — ADR 0.0.0029.
 _TOTAL_DE_SCHEMAS_DE_RESPOSTA = 10
 
 

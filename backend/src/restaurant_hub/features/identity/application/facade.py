@@ -288,7 +288,7 @@ class AccessPrincipal:
         user_id: o sujeito do token aceito.
         tenant_id: o tenant do token; `None` para `platform_admin`.
         acting_tenant_id: o restaurante em que o `platform_admin` age como dono
-            (sessão de acesso, ADR 0.0.0028); `None` numa sessão normal. Igual a
+            (sessão de acesso, ADR 0.0.0029); `None` numa sessão normal. Igual a
             `tenant_id` quando presente.
     """
 

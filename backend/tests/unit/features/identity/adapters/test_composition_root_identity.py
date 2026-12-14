@@ -449,7 +449,7 @@ _QUE_AUTORIZAM = (
     "identity_create_user",
     "identity_invite_user",
     "identity_invite_owner",
-    # Issue #282 (ADR 0.0.0028) — as duas ações de plataforma do acesso como dono.
+    # Issue #282 (ADR 0.0.0029) — as duas ações de plataforma do acesso como dono.
     "identity_start_impersonation",
     "identity_list_platform_restaurants",
 )

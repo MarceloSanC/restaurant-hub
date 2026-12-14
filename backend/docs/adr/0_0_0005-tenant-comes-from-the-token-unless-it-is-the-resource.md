@@ -381,7 +381,7 @@ verdadeira para todas. Nota *append-only*; o corpo acima não foi editado (CONVE
 
 ## Nota — acesso do admin como dono na tabela de rotas
 
-**2026-12-12 — issue #282 ([ADR 0.0.0028](./0_0_0028-platform-admin-acts-as-owner-in-a-restaurant.md)).**
+**2026-12-12 — issue #282 ([ADR 0.0.0029](./0_0_0029-platform-admin-acts-as-owner-in-a-restaurant.md)).**
 Duas linhas a mais na tabela de §Decision. `GET /platform/restaurants` (identity) — cláusula
 **nenhuma**: ação de plataforma, sem tenant. `POST /auth/impersonation` (identity) — cláusula **2**:
 o restaurante é o **recurso** pedido, vem do corpo e é resolvido contra o banco (404 se não existe),

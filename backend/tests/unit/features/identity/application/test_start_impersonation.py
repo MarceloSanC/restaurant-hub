@@ -1,4 +1,4 @@
-"""O admin da plataforma abre uma sessão que age como dono (issue #282, ADR 0.0.0028).
+"""O admin da plataforma abre uma sessão que age como dono (issue #282, ADR 0.0.0029).
 
 A autorização em si (só `manage_platform`, primeira instrução) é fixada pela tabela de
 `test_use_cases_authorize.py`; aqui, o que a sessão emitida carrega e o que não faz.

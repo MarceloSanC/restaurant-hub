@@ -400,7 +400,7 @@ _COMMANDS_QUE_AGEM_POR_ATOR = frozenset(
         "CreateUserCommand",
         "InviteUserCommand",
         "InviteOwnerCommand",
-        # Issue #282 (ADR 0.0.0028) — as duas ações de plataforma do acesso como dono.
+        # Issue #282 (ADR 0.0.0029) — as duas ações de plataforma do acesso como dono.
         "StartImpersonationCommand",
         "ListPlatformRestaurantsCommand",
     }
@@ -439,7 +439,7 @@ def test_ator_e_o_primeiro_campo_e_nao_tem_default(nome: str) -> None:
         classe()
 
 
-# Issue #282 (ADR 0.0.0028) — a coerência da claim `act` mora nas claims, uma cópia só.
+# Issue #282 (ADR 0.0.0029) — a coerência da claim `act` mora nas claims, uma cópia só.
 _REST_1 = RestaurantId("rest-1")
 
 

@@ -135,7 +135,7 @@ class MyUnitResponse(BaseModel):
 
 
 class ImpersonatorResponse(BaseModel):
-    """O `platform_admin` que age como dono numa sessão de acesso (ADR 0.0.0028)."""
+    """O `platform_admin` que age como dono numa sessão de acesso (ADR 0.0.0029)."""
 
     user_id: str
     email: str
@@ -147,7 +147,7 @@ class MeResponse(BaseModel):
     `restaurant` é `null` para `platform_admin`, que não tem tenant; `units` vem em
     ordem de nome e id. Enxergar a unidade não é ter registro de funcionário nela.
 
-    `impersonated_by` é sempre presente (issue #282, ADR 0.0.0028): `null` numa sessão
+    `impersonated_by` é sempre presente (issue #282, ADR 0.0.0029): `null` numa sessão
     normal; na sessão de acesso, o admin que age como dono — e então `role` é
     `owner`, e `restaurant` e `units` são os do restaurante do acesso.
     """
@@ -161,7 +161,7 @@ class MeResponse(BaseModel):
 
 
 class ImpersonationRequest(BaseModel):
-    """O restaurante em que o `platform_admin` quer agir como dono (ADR 0.0.0028).
+    """O restaurante em que o `platform_admin` quer agir como dono (ADR 0.0.0029).
 
     O restaurante é o **recurso** pedido, resolvido contra o banco (404 se não existe).
     O ator e o papel vêm do token; o papel efetivo é fixado em `owner` no use case.

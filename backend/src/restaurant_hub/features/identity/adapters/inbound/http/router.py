@@ -341,7 +341,7 @@ def start_impersonation(
 ) -> TokenResponse:
     """O `platform_admin` abre uma sessão que age como dono de um restaurante.
 
-    Issue #282, ADR 0.0.0028. Resposta no formato do login. O token emitido tem o
+    Issue #282, ADR 0.0.0029. Resposta no formato do login. O token emitido tem o
     próprio admin como sujeito, papel `owner`, o restaurante escolhido como tenant e
     a claim `act` (RFC 8693 §4.1): não se passa por um dono real. Sair é o
     `POST /auth/logout` com o refresh desta sessão, que revoga só ela.
@@ -370,7 +370,7 @@ def list_platform_restaurants(
 ) -> list[PlatformRestaurantResponse]:
     """O diretório da plataforma: restaurantes e unidades, em ordem de nome.
 
-    Issue #282, ADR 0.0.0028. Exige `manage_platform` — os demais papéis e a sessão
+    Issue #282, ADR 0.0.0029. Exige `manage_platform` — os demais papéis e a sessão
     de acesso como dono recebem 403.
     """
     guard.authorize(actor, Permission.MANAGE_PLATFORM)

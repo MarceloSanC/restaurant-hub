@@ -1,6 +1,6 @@
 """Use case: o `platform_admin` abre uma sessão que age como dono de um restaurante.
 
-Issue #282, ADR 0.0.0028. O admin escolhe um restaurante no diretório da plataforma e
+Issue #282, ADR 0.0.0029. O admin escolhe um restaurante no diretório da plataforma e
 recebe um par de tokens no formato do login. A sessão emitida age com os poderes de
 **dono** naquele tenant, em todas as unidades, e em nenhum outro.
 

@@ -1,6 +1,6 @@
 """O admin da plataforma acessa um restaurante como dono — pela API real (issue #282).
 
-ADR 0.0.0028. O fluxo inteiro, com o grafo de produção e o Postgres da worktree:
+ADR 0.0.0029. O fluxo inteiro, com o grafo de produção e o Postgres da worktree:
 listar o diretório, abrir o acesso, agir como dono em identity, staff e scheduling,
 renovar, sair — e o que não muda: o isolamento entre tenants, as rotas de plataforma
 fechadas para a sessão de acesso, as sessões normais de dono, gerente, RH e

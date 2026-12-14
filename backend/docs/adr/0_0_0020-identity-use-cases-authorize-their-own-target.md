@@ -335,7 +335,7 @@ editado.
 
 ## Nota — dois use cases de plataforma entram como afetados
 
-**2026-12-12 — issue #282 ([ADR 0.0.0028](./0_0_0028-platform-admin-acts-as-owner-in-a-restaurant.md)).**
+**2026-12-12 — issue #282 ([ADR 0.0.0029](./0_0_0029-platform-admin-acts-as-owner-in-a-restaurant.md)).**
 `StartImpersonationUseCase` e `ListPlatformRestaurantsUseCase` agem por um ator e **autorizam o
 próprio alvo** como primeira instrução (`manage_platform`, `tenant_id=None`): entram em `CENARIOS`,
 não nas exclusões. Os commands que autorizam passam a levar `acting_tenant_id`, repassado a

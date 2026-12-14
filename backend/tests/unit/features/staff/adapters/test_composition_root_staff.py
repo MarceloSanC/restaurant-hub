@@ -368,7 +368,7 @@ def test_o_conteiner_de_staff_tem_exatamente_os_campos_declarados() -> None:
 # 22 desde a Stage 3.10: R18, R19 e R20 (login-link).
 _TOTAL_DE_OVERRIDES_DE_STAFF = 22
 _TOTAL_DE_ROTAS_DE_STAFF = 22
-# 11 desde a issue #258: `GET /me` (ADR 0.0.0026); 13 desde a #282 (ADR 0.0.0028).
+# 11 desde a issue #258: `GET /me` (ADR 0.0.0026); 13 desde a #282 (ADR 0.0.0029).
 _TOTAL_DE_ROTAS_DE_IDENTITY = 13
 _PACOTE_HTTP_IDENTITY = "restaurant_hub.features.identity.adapters.inbound.http"
 _PACOTE_HTTP_STAFF = "restaurant_hub.features.staff.adapters.inbound.http"
@@ -384,7 +384,7 @@ _PREFIXO_DA_API = "/api/v1"
 _ROTAS_DE_IDENTITY: frozenset[tuple[str, str]] = frozenset(
     {
         ("POST", "/api/v1/auth/login"),
-        # Issue #282 (ADR 0.0.0028) — o acesso do admin como dono.
+        # Issue #282 (ADR 0.0.0029) — o acesso do admin como dono.
         ("POST", "/api/v1/auth/impersonation"),
         ("GET", "/api/v1/platform/restaurants"),
         ("POST", "/api/v1/auth/logout"),

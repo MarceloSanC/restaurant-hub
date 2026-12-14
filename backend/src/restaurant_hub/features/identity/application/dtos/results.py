@@ -158,7 +158,7 @@ class MyAccountResult:
         units: as unidades do tenant que a conta **enxerga** (`User.can_view_unit`),
             em ordem de nome e id. Enxergar não é ter registro de funcionário.
         impersonated_by_user_id, impersonated_by_email: o `platform_admin` que age
-            como dono nesta sessão de acesso (ADR 0.0.0028), ou `None` numa sessão
+            como dono nesta sessão de acesso (ADR 0.0.0029), ou `None` numa sessão
             normal. Na sessão de acesso, `role` é `owner` e o restaurante e as
             unidades são os do acesso.
     """
@@ -175,7 +175,7 @@ class MyAccountResult:
 
 @dataclass(frozen=True)
 class PlatformRestaurantResult:
-    """Um restaurante do diretório da plataforma, com as suas unidades (ADR 0.0.0028).
+    """Um restaurante do diretório da plataforma, com as suas unidades (ADR 0.0.0029).
 
     É o que o `platform_admin` vê para escolher onde agir como dono. `units` vem em
     ordem de nome e id.
@@ -250,7 +250,7 @@ def to_my_account_result(
     """O único sítio de construção de `MyAccountResult` (regra 8).
 
     `units` chega já filtrada e ordenada pelo use case; aqui só se converte.
-    `impersonator` é a conta gravada do admin numa sessão de acesso (ADR 0.0.0028).
+    `impersonator` é a conta gravada do admin numa sessão de acesso (ADR 0.0.0029).
     """
     return MyAccountResult(
         user_id=user.id,

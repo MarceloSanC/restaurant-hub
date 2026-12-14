@@ -1,4 +1,4 @@
-"""Use case: o diretório de restaurantes do `platform_admin` (issue #282, ADR 0.0.0028).
+"""Use case: o diretório de restaurantes do `platform_admin` (issue #282, ADR 0.0.0029).
 
 É a tela em que o admin escolhe onde agir como dono: todos os restaurantes, cada um
 com as suas unidades, em ordem de nome (e id, para desempatar). Ação de

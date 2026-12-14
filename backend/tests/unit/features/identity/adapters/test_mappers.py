@@ -163,7 +163,7 @@ def test_sessao_faz_round_trip_e_nao_carrega_valor_de_token() -> None:
         "issued_at",
         "expires_at",
         "revoked_at",
-        # Issue #282 (ADR 0.0.0028): o restaurante da sessão de acesso como dono.
+        # Issue #282 (ADR 0.0.0029): o restaurante da sessão de acesso como dono.
         "acting_tenant_id",
     }
     assert mappers.row_to_session(_linha(**linha)) == sessao

@@ -45,7 +45,7 @@ class AccessTokenClaims:
         session_id: sessão que originou o token.
         expires_at: instante de expiração do access token.
         act_subject: o `platform_admin` que age como dono numa sessão de acesso
-            (claim `act` da RFC 8693 §4.1; ADR 0.0.0028), ou `None` numa sessão
+            (claim `act` da RFC 8693 §4.1; ADR 0.0.0029), ou `None` numa sessão
             normal. Numa sessão de acesso o `subject` **é** o próprio admin — o
             token não se passa por um dono real —, o papel é `owner` e o tenant é
             o restaurante escolhido.

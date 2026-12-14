@@ -30,7 +30,7 @@ class RestaurantRepository(Protocol):
         ...
 
     def list_all(self) -> tuple[Restaurant, ...]:
-        """Todos os restaurantes da plataforma (issue #282, ADR 0.0.0028).
+        """Todos os restaurantes da plataforma (issue #282, ADR 0.0.0029).
 
         Leitura de **plataforma**, sem tenant: só o diretório de restaurantes do
         `platform_admin` a usa, depois de autorizar `manage_platform`. **Sem ordem
