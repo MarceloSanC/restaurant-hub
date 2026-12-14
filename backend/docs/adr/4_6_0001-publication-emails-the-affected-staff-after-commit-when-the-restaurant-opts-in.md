@@ -74,8 +74,9 @@ boolean on the response and on the PUT.
    constructor. The port is classified as non-writing in rule 10 of `check_layout`.
 5. **Content and cadence (delegated: plain text, one e-mail per publication).** Subject "Sua escala
    de DD/MM/AAAA a DD/MM/AAAA mudou"; plain-text body with the employee's name and their shifts in
-   that schedule after the batch (operational day, start–end, function), or "Você não tem mais turnos
-   nesta escala." No HTML (ADR 2.5.0001 non-goal), no debounce: each effective publication is one
+   that schedule after the batch (civil day of the start — a 01:00 band belongs to the previous
+   operational day but is worked on the next calendar day —, start–end, function), or "Você não
+   tem mais turnos nesta escala." No HTML (ADR 2.5.0001 non-goal), no debounce: each effective publication is one
    e-mail per affected employee; an ineffective batch saves nothing and sends nothing.
 
 ## Alternatives considered
@@ -92,7 +93,11 @@ boolean on the response and on the PUT.
 
 - The publish request now performs up to N synchronous sends after the save; N is the affected
   employees with login, small in the pilot. A slow provider slows the response, not the commit.
-- A delivery failure is visible only in the log; there is no retry or sent-state.
+- A delivery failure is visible only in the log; there is no retry or sent-state. A failure of the
+  batch lookup drops every e-mail of that publication, not only the failing account's.
+- The e-mail does not name the unit or the restaurant: their names live in identity, which this
+  Stage does not read. A login with records in two units gets two e-mails told apart only by their
+  shifts — a candidate for the identity-facade follow-up of §4.
 - Scheduling's adapter depends on the *shape* of identity's `User` (`email.value`, `tenant_id`), not
   on its types; a rename there breaks the contract suite, not the import-linter.
 - The staff facade's records carry the login id; its consumers already were authorized to read them.

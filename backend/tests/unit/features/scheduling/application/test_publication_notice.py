@@ -8,6 +8,7 @@ não desfaz nem recusa a publicação.
 
 import dataclasses
 import logging
+from datetime import timedelta
 
 import pytest
 
@@ -25,6 +26,9 @@ from restaurant_hub.features.scheduling.application.dtos.commands import (
 )
 from restaurant_hub.features.scheduling.application.ports.out.schedule_config_repository import (
     SchedulingSettings,
+)
+from restaurant_hub.features.scheduling.application.use_cases import (
+    _publication_notice as aviso_module,
 )
 from restaurant_hub.features.scheduling.application.use_cases._inputs import StaffView
 from restaurant_hub.features.scheduling.application.use_cases._publication_notice import (
@@ -269,4 +273,37 @@ def test_leitura_de_contas_que_falha_e_absorvida(
     gravada = mundo.schedules.find_by_id(T1, U1, _S1)
     assert gravada is not None
     assert gravada.version == 1 + len(_BASE)  # uma versão por operação efetiva
+    assert any("schedule_id=s1" in r.getMessage() for r in caplog.records)
+
+
+def test_faixa_da_madrugada_mostra_o_dia_civil_do_inicio() -> None:
+    """Terça 01h-04h é do dia operacional de segunda (corte 05:00), mas é terça que se chega."""
+    terca = MONDAY + timedelta(days=1)
+    antes = schedule("s1")
+    depois = (
+        antes.enable_band(_F1, TimeRange(start=at(terca, 1), end=at(terca, 4)))
+        .declare_demand(_COZ, _F1, COOK, DemandQuantity(1))
+        .assign(_A_ANA, _COZ, _ANA, counts_toward_workload=True, function_exception=False)
+    )
+    ana = dataclasses.replace(member("ana"), user_id="user-ana")
+    visao = StaffView(
+        members={_ANA: ana}, function_names={COOK: "Cozinheiro"}, unit_function_ids=frozenset()
+    )
+    ((_, mensagem),) = publication_notices(antes, depois, visao, {"user-ana": _EMAIL_ANA})
+    assert "- ter 03/11, 01:00–04:00 · Cozinheiro\n" in mensagem.body_text
+
+
+def test_falha_ao_montar_o_aviso_tambem_e_absorvida(
+    mundo: World, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nada do que roda depois do `save` chega à borda: nem o cálculo dos afetados."""
+
+    def _quebra(*_: object) -> frozenset[EmployeeId]:
+        raise RuntimeError("inconsistente")
+
+    monkeypatch.setattr(aviso_module, "affected_employees", _quebra)
+    _aviso(mundo, ligado=True)
+    with caplog.at_level(logging.ERROR):
+        _publicar(mundo, _BASE)
+    assert mundo.sender.sent == ()
     assert any("schedule_id=s1" in r.getMessage() for r in caplog.records)

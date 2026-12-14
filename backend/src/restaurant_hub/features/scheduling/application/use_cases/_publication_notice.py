@@ -104,8 +104,10 @@ def _message(
         lines.append("Seus turnos nesta escala:")
         for shift in sorted(shifts):
             function = view.function_names.get(shift.job_function_id, shift.job_function_id)
+            # O dia civil do início, não o operacional: a faixa de 01:00 de domingo, com
+            # corte às 05:00, é do dia operacional de sábado, mas é no domingo que se chega.
             lines.append(
-                f"- {_format_day(shift.operational_day)}, "
+                f"- {_format_day(shift.start.date())}, "
                 f"{shift.start:%H:%M}–{shift.end:%H:%M} · {function}"
             )
     else:
@@ -140,6 +142,22 @@ def publication_notices(
     return tuple(notices)
 
 
+def _notices(
+    directory: LoginEmailDirectory, before: Schedule, after: Schedule, view: StaffView
+) -> tuple[tuple[EmployeeId, EmailMessage], ...]:
+    user_ids = frozenset(
+        member.user_id
+        for employee in affected_employees(before, after)
+        if (member := view.members.get(employee)) is not None
+        and member.active
+        and member.user_id is not None
+    )
+    if not user_ids:
+        return ()
+    emails = directory.login_emails(after.tenant_id, user_ids)
+    return publication_notices(before, after, view, emails)
+
+
 def notify_affected(
     directory: LoginEmailDirectory,
     sender: EmailSender,
@@ -147,19 +165,14 @@ def notify_affected(
     after: Schedule,
     view: StaffView,
 ) -> None:
-    """Envia o aviso a cada afetado com e-mail. **Nunca levanta** (ADR 4.6.0001 §3)."""
-    affected = affected_employees(before, after)
-    user_ids = frozenset(
-        member.user_id
-        for employee in affected
-        if (member := view.members.get(employee)) is not None
-        and member.active
-        and member.user_id is not None
-    )
-    if not user_ids:
-        return
+    """Envia o aviso a cada afetado com e-mail. **Nunca levanta** (ADR 4.6.0001 §3).
+
+    Tudo o que roda depois do `save` fica dentro de um `try`: o cálculo dos afetados, a
+    leitura dos e-mails e a montagem das mensagens num só; cada envio no seu, para que os
+    demais sigam.
+    """
     try:
-        emails = directory.login_emails(after.tenant_id, user_ids)
+        notices = _notices(directory, before, after, view)
     except Exception as exc:  # a publicação já foi gravada; só registra
         _log.error(
             "aviso da publicação não enviado (falha absorvida): schedule_id=%s erro=%s",
@@ -167,7 +180,7 @@ def notify_affected(
             _failure(exc),
         )
         return
-    for employee, message in publication_notices(before, after, view, emails):
+    for employee, message in notices:
         try:
             sender.send(message)
         except Exception as exc:  # idem; os demais envios seguem
