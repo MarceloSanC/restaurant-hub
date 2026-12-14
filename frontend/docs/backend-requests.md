@@ -4,7 +4,7 @@ description: O que o frontend precisa e o backend ainda não expõe nem tem Stag
 when-use: Ao planejar Stages do backend; ao abrir issue no restaurant-hub; ao remover uma ponte local do frontend
 status: in_progress
 created_at: 2026-11-09
-updated_at: 2026-12-02
+updated_at: 2026-12-13
 ---
 
 # Pedidos ao backend
@@ -42,7 +42,7 @@ tem dono lá na issue #272 (rota composta de "minha escala").
 
 ## Atendidos
 
-Fechados na Stage 3.1 do frontend (backend `211d02be`) e na Stage 2.1 (backend `294d3463`).
+Fechados na Stage 3.1 do frontend (backend `211d02be`), na Stage 2.1 (backend `294d3463`) e na issue #13 (backend #282, PR #284).
 
 | Stage do backend | Recurso | Rota real | Diferença para o previsto |
 |---|---|---|---|
@@ -51,6 +51,7 @@ Fechados na Stage 3.1 do frontend (backend `211d02be`) e na Stage 2.1 (backend `
 | 3.11 | função por unidade | `GET /job-functions` (já com `all_units`/`unit_ids`), `GET /units/{u}/job-functions`, `PUT /job-functions/{id}/units`, `unit_ids` na criação | sem `?include=units`; criar sem `unit_ids` exige `manage_tenant`; renomear/apagar exigem alcance (ADR 0.0.0023) |
 | 4.4 | fuso da unidade | `timezone` em `CreateUnitRequest`/`UnitResponse` | só na criação; sem edição (#12) |
 | 4.5 | escala | `POST/GET /units/{u}/schedules`, `…/{id}`, `…/{id}/evaluations`, `…/{id}/publications`, `GET /units/{u}/calendar`, `GET /units/{u}/my-schedule` | faixa sem `time_range`; violação com `key`; bloqueio/aviso sem aceite em **422**; códigos `schedule_*`; minha escala por unidade |
+| issue #282 (ADR 0.0.0028) | acesso do admin a um restaurante como dono (issue #13 do frontend) | `GET /platform/restaurants` → `[{id, name, units: [{id, name, timezone}]}]`; `POST /auth/impersonation` `{restaurant_id}` → par de tokens do login; `impersonated_by: {user_id, email} \| null` sempre presente no `GET /me`; sair = `POST /auth/logout` com o refresh de acesso | 401 se a sessão de admin de origem não está viva; a sessão de acesso expira no máximo com a de origem (teto mantido na rotação); reapresentar o refresh de acesso revogado é reuso e derruba todas as sessões do admin, então a SPA o descarta já no logout, sob o lock do refresh; no `/me` de acesso, `user_id`/`email` são os do admin e "minha escala" vem vazia (o item sai do menu) |
 
 ## Contratos previstos que a SPA ainda consome (forma inferida)
 

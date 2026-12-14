@@ -207,6 +207,7 @@ describe('HubPage', () => {
       role: 'manager',
       restaurant: { id: IDS.restaurant, name: 'Cantina Bella Vista' },
       units: [],
+      impersonated_by: null,
     })
     await renderHub({ as: 'manager' })
     expect(await screen.findByText('Nenhuma unidade para analisar')).toBeInTheDocument()

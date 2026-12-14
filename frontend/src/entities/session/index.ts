@@ -1,4 +1,4 @@
-export { SessionProvider, useSession, type SessionContextValue } from './SessionProvider'
+export { SessionProvider, useSession, type Impersonation, type SessionContextValue } from './SessionProvider'
 export { RequireAuth, RedirectIfAuthenticated, Can, safeFrom } from './guards'
 export {
   hasPermission,

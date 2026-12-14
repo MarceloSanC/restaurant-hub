@@ -28,6 +28,18 @@ export function refreshSession(): Promise<StoredSession | null> {
   return inFlight
 }
 
+/**
+ * Roda `fn` com a sessão PARADA: espera a renovação em voo desta aba e segura o mesmo lock
+ * entre abas, de modo que nenhuma rotação aconteça no meio. É o caminho para encerrar uma
+ * sessão (logout): reapresentar um refresh já rotacionado é reuso e revoga TODAS as sessões
+ * da conta — e, na saída do acesso do admin, isso derrubaria também a sessão de admin
+ * (backend #282, ADR 0.0.0028). `fn` deve reler o storage: o par pode ter mudado na espera.
+ */
+export async function withSessionLock<T>(fn: () => Promise<T>): Promise<T> {
+  await inFlight?.catch(() => undefined)
+  return withLock(fn)
+}
+
 async function withLock<T>(fn: () => Promise<T>): Promise<T> {
   const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
   if (locks && typeof locks.request === 'function') {
