@@ -5,7 +5,7 @@ when-use: Consultar antes de iniciar nova Stage; atualizar ao fechar qualquer St
 keywords: [roadmap, steps, stages, planejamento, escala, saas, restaurantes]
 status: in_progress
 created_at: 2026-07-10
-updated_at: 2026-12-13
+updated_at: 2026-12-14
 last_reviewed_at: 2026-12-02
 ---
 
@@ -104,7 +104,7 @@ graph LR
 | 3 | Equipe da unidade | Gerente cadastra funções customizadas e funcionários com jornada (fixa/sob demanda), preferências e indisponibilidades | in_progress | 3.1 → 3.11 |
 | 4 | Escala manual publicável | Gerente monta, valida e publica a escala; funcionário consulta; planilha/papel aposentados | in_progress | 4.1 → 4.8 |
 | 5 | Auto-preenchimento | Escala se monta sozinha respeitando regras e justiça distributiva; gerente só ajusta | not_started | 5.1 → 5.2 |
-| 6 | Implantação piloto | Sistema no ar para o restaurante piloto usar no dia a dia | not_started | 6.1 → 6.3 |
+| 6 | Implantação piloto | Sistema no ar para o restaurante piloto usar no dia a dia | in_progress | 6.1 → 6.3 |
 | 7 | Ponto (Control iD) | Previsto × realizado visível sem conferência manual | not_started | 7.1 → 7.4 |
 | 8 | Hub v1 | Diretores analisam a operação (cobertura, cumprimento, extras) por unidade e na Unidade Geral | not_started | 8.1 → 8.2 |
 | 9 | Estoque de insumos | Entrada por NF, baixa por fechamento × ficha técnica, alertas de reposição | not_started | a decompor |
@@ -149,7 +149,7 @@ graph LR
 | `4.8-scheduling-settings` | Edição da configuração de escala do restaurante (calendário e validação) | vertical (scheduling) | draft | `4.5-scheduling-http` |
 | `5.1-autofill-domain` | Algoritmo de auto-preenchimento | domain | draft | `4.7-schedule-image` |
 | `5.2-autofill-delivery` | Preview e aplicação do auto-fill | vertical (scheduling) | draft | `5.1-autofill-domain` |
-| `6.1-hosting-study` | Estudo de hospedagem (ADR) | bootstrap | draft | `4.5-scheduling-http` |
+| `6.1-hosting-study` | Estudo de hospedagem (ADR) | bootstrap | in_progress | `4.5-scheduling-http` |
 | `6.2-deploy-pipeline` | CD para development/production | bootstrap | draft | `6.1-hosting-study` |
 | `6.3-ops-baseline` | Backup, healthcheck e runbook | shared/infrastructure | draft | `6.2-deploy-pipeline` |
 | `7.1-controlid-spike` | Spike API Control iD (ASSUM-1) | bootstrap | draft | `1.2-ci` |
