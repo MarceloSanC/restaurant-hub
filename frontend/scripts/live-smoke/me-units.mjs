@@ -13,7 +13,7 @@
  *
  * Sem dependência: fala o Chrome DevTools Protocol pelo `WebSocket` nativo do Node (>= 22).
  * Não entra no CI (exige backend, Postgres e navegador) — é ferramenta de validação de Stage.
- * Pré-requisitos e uso: README › "Validação live".
+ * Pré-requisitos e uso: scripts/live-smoke/README.md.
  *
  * Variáveis de ambiente:
  *   LIVE_PASSWORD (obrigatória)     senha comum das contas de validação
@@ -63,7 +63,7 @@ function fatal(message) {
 }
 
 const missing = ['LIVE_PASSWORD', 'LIVE_OWNER', 'LIVE_MANAGER', 'LIVE_HR', 'LIVE_EMPLOYEE'].filter((k) => !process.env[k])
-if (missing.length) fatal(`faltam variáveis de ambiente: ${missing.join(', ')} (README › "Validação live")`)
+if (missing.length) fatal(`faltam variáveis de ambiente: ${missing.join(', ')} (scripts/live-smoke/README.md)`)
 const chromePath = CHROME_CANDIDATES.find((p) => existsSync(p))
 if (!chromePath) fatal('Chrome não encontrado; informe CHROME_PATH')
 
