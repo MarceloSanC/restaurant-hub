@@ -68,7 +68,7 @@ exists only through a separate, explicitly opened, restaurant-scoped session.
    `manage_platform`, so an access session gets 403 on `POST /auth/impersonation`,
    `GET /platform/restaurants`, `POST /restaurants` and `POST /restaurants/{id}/owners`.
 4. **Session.** The refresh row stores the restaurant in a new nullable column
-   `sessions.acting_tenant_id` (FK `restaurants.id`, migration 0009). Rotation re-issues the
+   `sessions.acting_tenant_id` (FK `restaurants.id`, migration 0010). Rotation re-issues the
    same access while the account is still admin (else `InvalidRefreshTokenError`). Logout of the
    access refresh revokes that one row; the admin's own session is untouched.
    **An access is born only from a live admin session and never outlives it:** the request
