@@ -184,7 +184,7 @@ lista escrita à mão: a 12ª mutação que a 4.2/4.3 acrescentar passaria verde
   `$env:PATH += ";C:\msys64\usr\bin"; $env:UV_SYSTEM_CERTS="1"; make check`. Os
   blocos abaixo trazem os comandos diretos (`uv run …`), que rodam em qualquer
   shell; onde aparece `make check`, aplicar o prefixo acima.
-- **Nenhum arquivo em `domain/services/`** — `LAYOUT.md` 38 marca o diretório
+- **Nenhum arquivo em `domain/services/`** — `LAYOUT.md` §2 › `services/` marca o diretório
   como `[planejado]` e `scripts/check_docs_claims.py` reprova caminho anotado que
   já existe. A contagem de horas mora no `TimeRange` (concept §1, §7).
 
@@ -1166,7 +1166,7 @@ lado, que nenhum contrato de import expressa.
       delas virou invariante estrutural por descuido, e de que o modo `warn` da
       4.2 continua possível.
 - [ ] `src/restaurant_hub/features/scheduling/domain/services/` **não existe** — o
-      `[planejado]` de `LAYOUT.md` 38 continua verdadeiro.
+      `[planejado]` de `LAYOUT.md` §2 › `services/` continua verdadeiro.
 
 ### Checklist de fechamento da Stage
 - [ ] Todas as **10** Tasks commitadas, cada uma com `make check` verde
@@ -1257,7 +1257,7 @@ dentro do teto de 12).
   `0008` (faixa além do corte), `0009` (raiz do agregado), `0010` (faixa
   habilitada e cardinalidade da demanda), `0011` (intervalo na faixa **e** na
   alocação), `0012` (uma vaga por registro em cada faixa).
-- [`../../LAYOUT.md`](../../LAYOUT.md) §2 (linha 38 — `services/` `[planejado]`),
+- [`../../LAYOUT.md`](../../LAYOUT.md) §2 › `services/` (`[planejado]`),
   §3, §7; [`../../CONVENTIONS.md`](../../CONVENTIONS.md) §2, §4.
 - `.importlinter` › `[importlinter:contract:staff-domain-purity]`, `[importlinter:contract:bc-independence]`,
   os dois espelhos desta Stage; `scripts/check_layout.py`
