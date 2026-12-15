@@ -479,7 +479,10 @@ def wire_dependencies(
     # (ADR 0.0.0004 §Decision 7). O provedor real (Resend, kickoff #7) entra na
     # 6.2 e é a troca de **uma linha** aqui — nenhum use case muda, porque todos
     # dependem do port `EmailSender`, não desta classe.
-    sender = email_sender if email_sender is not None else ConsoleSender()
+    # Fora de desenvolvimento e teste, sem sender injetado, o boot falha (#171).
+    sender = (
+        email_sender if email_sender is not None else ConsoleSender.for_environment(cfg.app_env)
+    )
     token_issuer = JwtTokenIssuer(secret_key=cfg.jwt_secret_key, algorithm=cfg.jwt_algorithm)
     clock = SystemClock()
     id_generator = Uuid4Generator()

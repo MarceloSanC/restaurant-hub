@@ -11,6 +11,7 @@ Uso em qualquer módulo:
 """
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -30,6 +31,16 @@ class Settings(BaseSettings):
     # ---------------------------------------------------------------------------
     app_name: str = "restaurant_hub"
     debug: bool = False  # Em produção: DEBUG=false
+
+    # Onde a app roda (issue #171, ADR 0.0.0030). É o sinal de "desenvolvimento"
+    # que o `debug` não pode ser: `debug=false` é também o default da suíte.
+    #
+    # O default é `production` porque falha fechado: um deploy que esquece a
+    # variável cai no modo mais restrito, e o composition root recusa subir com
+    # o `ConsoleSender`, que escreve no log o corpo do e-mail (link de convite e
+    # de redefinição de senha). Quem roda local declara `APP_ENV=development`
+    # (`.env.example`, docker-compose); a suíte declara `test` no conftest.
+    app_env: Literal["development", "test", "production"] = "production"
 
     # ---------------------------------------------------------------------------
     # Database
