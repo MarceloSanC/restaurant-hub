@@ -41,12 +41,14 @@ coisa — a marca e o `Depends` —, e o FastAPI descarta os cabeçalhos da
 sub-resposta quando o handler devolve um `Response` ou levanta.
 
 **O que fica de fora, declarado.** Um campo de credencial que nasça **sem** a
-marca escapa da regra e da varredura do e2e. Não é como esquecer o `Depends` de
-autenticação, que a perna 401 do deny-by-default reprova em toda rota não
-pública: aqui nenhum gate vê o esquecimento. Nenhuma forma por rota o fecharia —
-só `no-store` global, que a issue põe como non-goal. A mitigação é de
-proximidade: cada BC declara a marca num alias ao lado do schema que a rota nova
-vai copiar.
+marca escapa da regra e da varredura do e2e. O tripwire da issue #82
+(`tests/e2e/test_credential_responses_are_not_stored.py`, parte 3) acusa o
+esquecimento pelo **nome**: campo de resposta cujo nome sugira credencial
+(`token`, `link`, `secret`…) tem de trazer a marca ou uma dispensa com motivo. O
+resíduo é a credencial de nome inocente, que nenhum vocabulário pega e nenhuma
+forma por rota fecharia — só `no-store` global, que a issue #61 põe como
+non-goal. A mitigação dela é de proximidade: cada BC declara a marca num alias
+ao lado do schema que a rota nova vai copiar.
 
 **A política é da rota, não da resposta.** Os cabeçalhos saem em toda resposta da
 rota marcada, 2xx e 4xx tratados, e não só na que traz o segredo. Fica de fora o
