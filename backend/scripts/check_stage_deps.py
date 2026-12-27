@@ -27,11 +27,26 @@ linha da alvo na *Tabela de Stages* do `docs/roadmap.md`:
   linha (senão `stage N.M: complete` não diz qual fechou); o status é `done`; e há um
   commit cujo subject é **exatamente** `stage <N.M>: complete` alcançável de uma
   branch de integração — `origin/develop`, `develop`, `origin/main`, `main`, as que
-  resolverem (as mesmas do `check_technical_postexec.py`). Exato: `conceptual
-  approved` ou `stage 11.1: complete` nunca satisfazem `1.1`. `--ref` (repetível)
-  troca essas branches por refs explícitas, que precisam resolver todas.
+  resolverem (as mesmas do `check_technical_postexec.py`) — **e que fechou esta
+  Stage** (abaixo). Exato: `conceptual approved` ou `stage 11.1: complete` nunca
+  satisfazem `1.1`. `--ref` (repetível) troca essas branches por refs explícitas,
+  que precisam resolver todas.
 - **issue** (`#N`): tem linha na *Tabela de Issues* com status `done` — a regra que o
   PROMPT-issue já usa. Issue de Stage não entra naquela tabela: liste o `stage_id`.
+
+**Qual Stage o commit fechou (issue #185).** O subject só carrega o número, e o número
+pode mudar de dono: a `3.8-termination-access-scope` fechou como 3.7 (`4c5ef923`) e foi
+renumerada depois, então `develop` tem dois `stage 3.7: complete`. Sem mais nada, o
+`complete` deixado por uma Stage renumerada fecharia, sem aviso, a dependência de quem
+herdasse o número. O commit diz qual Stage fechou pelo trailer `Stage-Id: <stage_id>` no
+corpo (CONVENTIONS §4(b)), com o `stage_id` da hora do fechamento:
+
+- com trailer, fecha só a Stage do trailer (um trailer só; dois ou mais valores
+  diferentes não fecham nada);
+- sem trailer, é legado — anterior à regra, alcançável de `LEGACY_CUTOFF` — e fecha a
+  Stage que tem o número hoje, salvo os de `RENUMBERED_AFTER_CLOSING`, que fecharam
+  outra;
+- sem trailer e fora do legado, não fecha nada: o vermelho diz o que falta.
 
 O status vem do roadmap da working tree; os commits, das refs. Roadmap sem `git pull`
 dá vermelho falso, nunca verde.
@@ -80,6 +95,20 @@ DONE = "done"
 DUPLICATED_ISSUE = "<mais de uma linha>"
 NO_DEPS = frozenset({"—", "-", ""})
 
+# `stage 4.5: complete`, o último commit reservado anterior ao trailer `Stage-Id` (issue
+# #185). Commit `complete` sem trailer alcançável daqui é legado; depois dele, o trailer é
+# obrigatório. Os 26 commits `complete` de `develop` em 2026-12-27 são alcançáveis dele.
+LEGACY_CUTOFF = "6f03b6d85435eda813f0bb1186a6d07244bf5d11"
+
+# Commits `complete` legados que fecharam outra Stage — a que hoje tem outro número — e
+# por isso não fecham a dona atual do número do subject. Fonte de cada um: o commit
+# reservado que deu à Stage o número novo.
+RENUMBERED_AFTER_CLOSING: Mapping[str, str] = {
+    # `stage 3.7: complete` (Refs #60): a Stage executada como 3.7 e renumerada para 3.8
+    # depois de fechar; `da495dc9` (`stage 3.8: complete`, PR #182) conta a história.
+    "4c5ef923382068175ff31747873dc6beadb3e12d": "3.8-termination-access-scope",
+}
+
 # Onde "mergeada" é verdade: as mesmas branches, na mesma ordem, do
 # `check_technical_postexec.py` (ADR 1.2.0001).
 INTEGRATION_REFS = ("origin/develop", "develop", "origin/main", "main")
@@ -93,6 +122,15 @@ EXIT_ERROR = 2
 _STAGE_ID = re.compile(r"^(?P<number>(?:\d+|X)\.\d+)-[a-z0-9]+(?:-[a-z0-9]+)*$")
 _BARE_NUMBER = re.compile(r"^(?:\d+|X)\.\d+$")
 _ISSUE_REF = re.compile(r"^#(?P<number>\d+)$")
+# Trailer do corpo do commit reservado que diz qual Stage ele fechou (issue #185).
+STAGE_ID_TRAILER = "Stage-Id"
+_TRAILER = re.compile(rf"^{STAGE_ID_TRAILER}:[ \t]*(?P<value>\S.*?)[ \t]*$", re.MULTILINE)
+# `git log --grep` (ERE, linha a linha): só os commits que podem ser reservados de
+# fechamento; o subject exato é conferido no Python.
+_COMPLETE_GREP = r"^stage .+: complete$"
+_FIELD = "\x1f"
+_RECORD = "\x1e"
+_LOG_FORMAT = "--format=%H%x1f%s%x1f%b%x1e"
 # Célula `Issue` da Tabela de Issues: `[#59](https://…/issues/59)` ou `#59`.
 _ISSUE_CELL = re.compile(r"^\[#(?P<linked>\d+)\]\([^)]*\)$|^#(?P<bare>\d+)$")
 _CODE_SPAN = re.compile(r"^`([^`]*)`$")
@@ -130,10 +168,25 @@ class StageRow:
 
 
 @dataclass(frozen=True)
-class History:
-    """Subjects alcançáveis das refs que resolveram — e quais foram (o "onde")."""
+class Commit:
+    """Um commit alcançável que pode fechar Stage: subject, corpo e se é legado."""
 
-    subjects: frozenset[str]
+    sha: str
+    subject: str
+    body: str = ""
+    legacy: bool = False
+
+    @property
+    def stage_ids(self) -> tuple[str, ...]:
+        """Valores do trailer `Stage-Id`, na ordem em que aparecem no corpo."""
+        return tuple(m.group("value") for m in _TRAILER.finditer(self.body))
+
+
+@dataclass(frozen=True)
+class History:
+    """Commits alcançáveis das refs que resolveram — e quais foram (o "onde")."""
+
+    commits: tuple[Commit, ...]
     refs: tuple[str, ...]
 
     @property
@@ -365,10 +418,47 @@ def _check_stage_dependency(
     problems: list[str] = []
     if dep_row.status != DONE:
         problems.append(f"{where}: status `{dep_row.status}` na {STAGES_TABLE} (esperado `{DONE}`)")
-    subject = complete_subject(dep)
-    if history is not None and subject not in history.subjects:
-        problems.append(f"{where}: commit `{subject}` não está mergeado em {history.where}")
+    if history is not None:
+        problems.extend(_check_complete_commit(where, dep, history))
     return problems
+
+
+def _check_complete_commit(where: str, dep: str, history: History) -> list[str]:
+    """Algum `stage N.M: complete` mergeado fechou `dep` — não outra Stage com o número."""
+    subject = complete_subject(dep)
+    candidates = [commit for commit in history.commits if commit.subject == subject]
+    if not candidates:
+        return [f"{where}: commit `{subject}` não está mergeado em {history.where}"]
+    refusals = [reason for commit in candidates if (reason := _refusal(commit, dep)) is not None]
+    if len(refusals) < len(candidates):
+        return []
+    return [
+        f"{where}: nenhum `{subject}` mergeado em {history.where} fechou {dep} — "
+        + "; ".join(refusals)
+    ]
+
+
+def _refusal(commit: Commit, dep: str) -> str | None:
+    """Por que `commit` não fecha `dep` — ou None, se fecha."""
+    short = commit.sha[:8]
+    stage_ids = set(commit.stage_ids)
+    if stage_ids == {dep}:
+        return None
+    if len(stage_ids) > 1:
+        return (
+            f"{short} tem mais de um trailer `{STAGE_ID_TRAILER}` ({', '.join(sorted(stage_ids))})"
+        )
+    if stage_ids:
+        return f"{short} fechou `{stage_ids.pop()}` (trailer `{STAGE_ID_TRAILER}`)"
+    renumbered = RENUMBERED_AFTER_CLOSING.get(commit.sha)
+    if renumbered is not None:
+        return f"{short} fechou `{renumbered}`, renumerada depois do fechamento"
+    if commit.legacy:
+        return None
+    return (
+        f"{short} não tem o trailer `{STAGE_ID_TRAILER}: {dep}` no corpo "
+        "(obrigatório depois de `stage 4.5: complete`, CONVENTIONS §4(b))"
+    )
 
 
 def _check_issue_dependency(where: str, number: int, issues: Mapping[int, str]) -> list[str]:
@@ -413,7 +503,10 @@ def _resolves(ref: str, repo: Path) -> bool:
 
 
 def git_history(refs: Sequence[str], repo: Path, every_ref: bool) -> History:
-    """Subjects de todo commit alcançável de qualquer uma das `refs` que resolvem.
+    """Commits `stage … complete` alcançáveis de qualquer uma das `refs` que resolvem.
+
+    Legado é o alcançável de `LEGACY_CUTOFF`; se ele não resolve, nenhum é (vermelho
+    para o commit sem trailer, nunca verde).
 
     `every_ref` (refs explícitas, `--ref`): ref que não resolve é erro. Sem ele (as
     branches de integração), basta uma resolver.
@@ -433,8 +526,25 @@ def git_history(refs: Sequence[str], repo: Path, every_ref: bool) -> History:
     if not resolved:
         msg = f"nenhuma branch de integração resolve ({', '.join(refs)}) — faltou `git fetch`?"
         raise HistoryUnavailable(msg)
-    log = _git(["log", "--format=%s", *resolved], repo)
-    return History(frozenset(line.strip() for line in log.splitlines()), resolved)
+    commits = _complete_commits(resolved, repo)
+    legacy: set[str] = set()
+    if _resolves(LEGACY_CUTOFF, repo):
+        legacy = {commit.sha for commit in _complete_commits((LEGACY_CUTOFF,), repo)}
+    return History(
+        tuple(Commit(c.sha, c.subject, c.body, legacy=c.sha in legacy) for c in commits),
+        resolved,
+    )
+
+
+def _complete_commits(refs: Sequence[str], repo: Path) -> list[Commit]:
+    log = _git(["log", "-E", f"--grep={_COMPLETE_GREP}", _LOG_FORMAT, *refs], repo)
+    commits: list[Commit] = []
+    for record in log.split(_RECORD):
+        if not record.strip():
+            continue
+        sha, subject, body = record.split(_FIELD, 2)
+        commits.append(Commit(sha.strip(), subject.strip(), body))
+    return commits
 
 
 def read_roadmap(repo: Path) -> str:
