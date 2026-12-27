@@ -24,6 +24,21 @@ class UnitRepository(Protocol):
         """
         ...
 
+    def update_timezone(self, unit: Unit) -> None:
+        """Grava o fuso da unidade recebida sobre a linha dela (issue #236).
+
+        **É `UPDATE`, não upsert, e o endereço é (restaurante, unidade).** Unidade
+        inexistente, ou gravada sob outro restaurante que o da entidade recebida,
+        levanta `UnitNotFoundError` e **nada** é gravado: o `restaurant_id` não é
+        atualizável e uma escrita não atravessa tenants.
+
+        **Grava só o fuso.** Nome e restaurante ficam como estão gravados, qualquer
+        que seja o da entidade, como `set_password_hash` toca só o hash. Recebe a
+        entidade, e não a chave solta, para que a chave gravada seja a que passou
+        por `Unit.change_timezone`; o adapter não confere a base IANA.
+        """
+        ...
+
     def find_by_id(self, unit_id: UnitId) -> Unit | None:
         """Devolve a unidade, ou `None` se não existir."""
         ...

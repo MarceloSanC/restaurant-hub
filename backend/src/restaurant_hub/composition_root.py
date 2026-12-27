@@ -87,6 +87,9 @@ from restaurant_hub.features.identity.application.use_cases.authenticate_user im
 from restaurant_hub.features.identity.application.use_cases.authorize_action import (
     AuthorizeActionUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.change_unit_timezone import (
+    ChangeUnitTimezoneUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.create_unit import (
     CreateUnitUseCase,
 )
@@ -310,6 +313,7 @@ class ApplicationDependencies:
     identity_revoke_session: RevokeSessionUseCase
     identity_provision_restaurant: ProvisionRestaurantUseCase
     identity_create_unit: CreateUnitUseCase
+    identity_change_unit_timezone: ChangeUnitTimezoneUseCase
     identity_get_my_account: GetMyAccountUseCase
     identity_start_impersonation: StartImpersonationUseCase
     identity_list_platform_restaurants: ListPlatformRestaurantsUseCase
@@ -620,6 +624,9 @@ def wire_dependencies(
             id_generator=id_generator,
             authorizer=authorize_action,
         ),
+        identity_change_unit_timezone=ChangeUnitTimezoneUseCase(
+            units=units, authorizer=authorize_action
+        ),
         identity_get_my_account=GetMyAccountUseCase(
             users=users, restaurants=restaurants, units=units
         ),
@@ -843,6 +850,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         router_module._get_revoke_session: lambda: deps.identity_revoke_session,
         router_module._get_provision_restaurant: lambda: deps.identity_provision_restaurant,
         router_module._get_create_unit: lambda: deps.identity_create_unit,
+        router_module._get_change_unit_timezone: lambda: deps.identity_change_unit_timezone,
         router_module._get_create_user: lambda: deps.identity_create_user,
         router_module._get_get_my_account: lambda: deps.identity_get_my_account,
         router_module._get_start_impersonation: lambda: deps.identity_start_impersonation,

@@ -184,3 +184,43 @@ def test_fuso_nao_entra_na_igualdade() -> None:
         id=UnitId("u1"), restaurant_id=RestaurantId("r1"), name="Matriz", timezone="America/Manaus"
     )
     assert antes == depois
+
+
+# ---------------------------------------------------------------------------
+# Alteração do fuso (issue #236)
+# ---------------------------------------------------------------------------
+
+
+def test_change_timezone_troca_so_o_fuso() -> None:
+    unidade = Unit(id=UnitId("u1"), restaurant_id=RestaurantId("r1"), name="Matriz")
+
+    alterada = unidade.change_timezone("America/Manaus")
+
+    assert alterada.timezone == "America/Manaus"
+    assert (alterada.id, alterada.restaurant_id, alterada.name) == ("u1", "r1", "Matriz")
+    # Imutável: a original não muda.
+    assert unidade.timezone == "America/Sao_Paulo"
+
+
+def test_change_timezone_para_o_fuso_atual_nao_e_erro() -> None:
+    unidade = Unit(id=UnitId("u1"), restaurant_id=RestaurantId("r1"), name="Matriz", timezone="UTC")
+    assert unidade.change_timezone("UTC").timezone == "UTC"
+
+
+@pytest.mark.parametrize(
+    "invalida", ["", "Lua/Base", "america/sao_paulo", "America/Sao_Paulo ", "America"]
+)
+def test_change_timezone_recusa_chave_fora_da_base_iana(invalida: str) -> None:
+    unidade = Unit(id=UnitId("u1"), restaurant_id=RestaurantId("r1"), name="Matriz")
+
+    with pytest.raises(InvalidTimezoneError, match="fuso horário inválido"):
+        unidade.change_timezone(invalida)
+
+
+def test_unidade_gravada_com_chave_fora_da_base_pode_sair_dela() -> None:
+    """A chave antiga (`US/Pacific-New`, removida na 2020b) é legível e trocável:
+    a conferência olha a chave nova, não a gravada."""
+    unidade = Unit(
+        id=UnitId("u1"), restaurant_id=RestaurantId("r1"), name="Matriz", timezone="US/Pacific-New"
+    )
+    assert unidade.change_timezone("America/Los_Angeles").timezone == "America/Los_Angeles"

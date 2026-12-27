@@ -107,8 +107,22 @@ class CreateUnitRequest(BaseModel):
     )
 
 
+class ChangeUnitTimezoneRequest(BaseModel):
+    """Alteração do fuso de uma unidade já criada (issue #236).
+
+    Sem `restaurant_id` nem `unit_id`: os dois vêm do path. `timezone` é
+    obrigatório; chave fora da base IANA é recusada pelo domínio
+    (`InvalidTimezoneError`, 422), como na criação.
+    """
+
+    timezone: str = Field(
+        description="Chave IANA do novo fuso da unidade (ex.: America/Manaus).",
+        examples=["America/Manaus"],
+    )
+
+
 class UnitResponse(BaseModel):
-    """Unidade criada."""
+    """Unidade criada, ou como ficou depois de alterada."""
 
     id: str
     restaurant_id: str

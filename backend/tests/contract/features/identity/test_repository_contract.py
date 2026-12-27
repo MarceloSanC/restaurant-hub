@@ -44,6 +44,7 @@ from restaurant_hub.features.identity.application.errors import (
     SessionFingerprintAlreadyExistsError,
     UnitAlreadyExistsError,
     UnitMembershipAlreadyExistsError,
+    UnitNotFoundError,
     UserAlreadyExistsError,
     UserNotFoundError,
 )
@@ -248,6 +249,77 @@ def test_listagem_de_restaurante_sem_unidade_ou_inexistente_e_vazia(repos: Repos
 
     assert repos.unidades.list_by_restaurant(RestaurantId("rest-vazio")) == ()
     assert repos.unidades.list_by_restaurant(RestaurantId("fantasma")) == ()
+
+
+def test_update_timezone_grava_o_fuso_e_so_ele(repos: Repositorios) -> None:
+    """Issue #236 — a releitura traz o fuso novo; nome e restaurante, os gravados."""
+    _semear_tenant(repos)
+    # Nome divergente na entidade: o port grava só o fuso.
+    repos.unidades.update_timezone(
+        Unit(
+            id=UnitId("unit-a1"),
+            restaurant_id=RestaurantId("rest-a"),
+            name="Outro nome",
+            timezone="America/Manaus",
+        )
+    )
+
+    lida = _unidade_a1(repos)
+    assert (lida.restaurant_id, lida.name, lida.timezone) == ("rest-a", "Centro", "America/Manaus")
+
+
+def test_update_timezone_atinge_so_a_unidade_indicada(repos: Repositorios) -> None:
+    _semear_tenant(repos, tenant="rest-a", unidade="unit-a1")
+    repos.unidades.add(
+        Unit(id=UnitId("unit-a2"), restaurant_id=RestaurantId("rest-a"), name="Praia")
+    )
+
+    repos.unidades.update_timezone(
+        Unit(
+            id=UnitId("unit-a1"),
+            restaurant_id=RestaurantId("rest-a"),
+            name="Centro",
+            timezone="UTC",
+        )
+    )
+
+    vizinha = repos.unidades.find_by_id(UnitId("unit-a2"))
+    assert vizinha is not None
+    assert vizinha.timezone == "America/Sao_Paulo"
+
+
+def test_update_timezone_de_unidade_inexistente_levanta_e_nao_cria_linha(
+    repos: Repositorios,
+) -> None:
+    repos.restaurantes.add(Restaurant(id=RestaurantId("rest-a"), name="Cantina"))
+    fantasma = Unit(
+        id=UnitId("fantasma"), restaurant_id=RestaurantId("rest-a"), name="X", timezone="UTC"
+    )
+
+    with pytest.raises(UnitNotFoundError) as erro:
+        repos.unidades.update_timezone(fantasma)
+
+    assert erro.value.unit_id == "fantasma"
+    assert repos.unidades.find_by_id(UnitId("fantasma")) is None
+
+
+def test_update_timezone_nao_atravessa_tenant(repos: Repositorios) -> None:
+    """A unidade existe, mas sob outro restaurante: a escrita recusa e nada muda."""
+    _semear_tenant(repos, tenant="rest-a", unidade="unit-a1")
+    repos.restaurantes.add(Restaurant(id=RestaurantId("rest-b"), name="Outra"))
+
+    with pytest.raises(UnitNotFoundError):
+        repos.unidades.update_timezone(
+            Unit(
+                id=UnitId("unit-a1"),
+                restaurant_id=RestaurantId("rest-b"),
+                name="Centro",
+                timezone="UTC",
+            )
+        )
+
+    lida = _unidade_a1(repos)
+    assert (lida.restaurant_id, lida.timezone) == ("rest-a", "America/Sao_Paulo")
 
 
 # ---------------------------------------------------------------------------

@@ -35,6 +35,9 @@ from restaurant_hub.features.identity.application.ports.out.action_authorizer im
 from restaurant_hub.features.identity.application.use_cases.authorize_action import (
     AuthorizeActionUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.change_unit_timezone import (
+    ChangeUnitTimezoneUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.create_unit import (
     CreateUnitUseCase,
 )
@@ -148,6 +151,9 @@ class _Ambiente:
                     restaurants=self.restaurants,
                     id_generator=FakeIdGenerator(),
                     authorizer=autorizador,
+                ),
+                router_module._get_change_unit_timezone: lambda: ChangeUnitTimezoneUseCase(
+                    units=self.units, authorizer=autorizador
                 ),
                 router_module._get_create_user: lambda: CreateUserUseCase(
                     users=self.users,
@@ -651,6 +657,148 @@ async def test_platform_admin_nao_cria_unidade(ambiente: _Ambiente, client: Asyn
 
 
 # ---------------------------------------------------------------------------
+# Issue #236 — PATCH /restaurants/{id}/units/{unit_id}
+# ---------------------------------------------------------------------------
+
+
+def _fuso(unit_id: UnitId | str, tenant: RestaurantId = _TENANT) -> str:
+    return f"/api/v1/restaurants/{tenant}/units/{unit_id}"
+
+
+async def test_owner_altera_o_fuso_da_unidade_do_proprio_tenant(
+    ambiente: _Ambiente, client: AsyncClient
+) -> None:
+    ambiente.com_restaurante()
+    unidade = ambiente.com_unidade("unit-1")
+    owner = ambiente.com_usuario(user_id="owner", role=Role.OWNER, tenant_id=_TENANT)
+
+    resposta = await client.patch(
+        _fuso(unidade), json={"timezone": "America/Manaus"}, headers=ambiente.auth(owner)
+    )
+
+    assert resposta.status_code == HTTPStatus.OK
+    assert resposta.json() == {
+        "id": "unit-1",
+        "restaurant_id": _TENANT,
+        "name": "Unidade",
+        "timezone": "America/Manaus",
+    }
+    assert ambiente.units.units[unidade].timezone == "America/Manaus"
+
+
+async def test_alterar_fuso_com_chave_invalida_e_422_e_nao_grava(
+    ambiente: _Ambiente, client: AsyncClient
+) -> None:
+    ambiente.com_restaurante()
+    unidade = ambiente.com_unidade("unit-1")
+    owner = ambiente.com_usuario(user_id="owner", role=Role.OWNER, tenant_id=_TENANT)
+
+    resposta = await client.patch(
+        _fuso(unidade), json={"timezone": "Lua/Base"}, headers=ambiente.auth(owner)
+    )
+
+    assert resposta.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert "fuso horário inválido" in resposta.json()["detail"]
+    assert ambiente.units.units[unidade].timezone == "America/Sao_Paulo"
+
+
+async def test_alterar_fuso_sem_o_campo_e_422(ambiente: _Ambiente, client: AsyncClient) -> None:
+    ambiente.com_restaurante()
+    unidade = ambiente.com_unidade("unit-1")
+    owner = ambiente.com_usuario(user_id="owner", role=Role.OWNER, tenant_id=_TENANT)
+
+    resposta = await client.patch(_fuso(unidade), json={}, headers=ambiente.auth(owner))
+
+    assert resposta.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert ambiente.units.units[unidade].timezone == "America/Sao_Paulo"
+
+
+async def _corpo_403(client: AsyncClient, ambiente: _Ambiente) -> dict[str, object]:
+    """O corpo constante da faixa 403, medido numa recusa conhecida (papel sem permissão)."""
+    ambiente.com_restaurante()
+    unidade = ambiente.com_unidade("unit-ref")
+    employee = ambiente.com_usuario(
+        user_id="employee-ref", role=Role.EMPLOYEE, tenant_id=_TENANT, unidades=(unidade,)
+    )
+    resposta = await client.patch(
+        _fuso(unidade), json={"timezone": "UTC"}, headers=ambiente.auth(employee)
+    )
+    assert resposta.status_code == HTTPStatus.FORBIDDEN
+    return resposta.json()
+
+
+@pytest.mark.parametrize("cenario", ["outro-tenant", "unidade-alheia", "unidade-inexistente"])
+async def test_quem_nao_e_dono_da_unidade_recebe_o_mesmo_403_e_nada_muda(
+    ambiente: _Ambiente, client: AsyncClient, cenario: str
+) -> None:
+    """Critério da issue #236: faixas 403 de identity, corpo constante. Chave
+    inválida de propósito: a recusa de acesso vem antes do 422."""
+    referencia = await _corpo_403(client, ambiente)
+    ambiente.com_restaurante(_OUTRO_TENANT)
+    minha = ambiente.com_unidade("unit-1")
+    alheia = ambiente.com_unidade("unit-b", tenant_id=_OUTRO_TENANT)
+    dono = ambiente.com_usuario(user_id="dono", role=Role.OWNER, tenant_id=_TENANT)
+    intruso = ambiente.com_usuario(user_id="intruso", role=Role.OWNER, tenant_id=_OUTRO_TENANT)
+    ator, caminho = {
+        "outro-tenant": (intruso, _fuso(minha)),
+        "unidade-alheia": (dono, _fuso(alheia)),
+        "unidade-inexistente": (dono, _fuso("fantasma")),
+    }[cenario]
+
+    resposta = await client.patch(
+        caminho, json={"timezone": "Lua/Base"}, headers=ambiente.auth(ator)
+    )
+
+    assert resposta.status_code == HTTPStatus.FORBIDDEN
+    assert resposta.json() == referencia
+    assert {u.timezone for u in ambiente.units.units.values()} == {"America/Sao_Paulo"}
+
+
+@pytest.mark.parametrize("papel", [Role.MANAGER, Role.HR, Role.EMPLOYEE, Role.PLATFORM_ADMIN])
+async def test_papeis_sem_manage_tenant_nao_alteram_o_fuso(
+    ambiente: _Ambiente, client: AsyncClient, papel: Role
+) -> None:
+    ambiente.com_restaurante()
+    unidade = ambiente.com_unidade("unit-1")
+    tenant = None if papel is Role.PLATFORM_ADMIN else _TENANT
+    unidades = () if papel is Role.PLATFORM_ADMIN else (unidade,)
+    ator = ambiente.com_usuario(user_id="ator", role=papel, tenant_id=tenant, unidades=unidades)
+
+    resposta = await client.patch(
+        _fuso(unidade), json={"timezone": "UTC"}, headers=ambiente.auth(ator)
+    )
+
+    assert resposta.status_code == HTTPStatus.FORBIDDEN
+    assert ambiente.units.units[unidade].timezone == "America/Sao_Paulo"
+
+
+async def test_a_borda_nega_a_alteracao_de_fuso_sem_depender_do_use_case() -> None:
+    """R7 (Stage 2.7) para a rota da issue #236: com o use case concedendo tudo, o
+    403 só pode vir da borda; e o controle, com o dono, mostra o dublê consultado."""
+    do_use_case = RecordingActionAuthorizer()
+    ambiente = _Ambiente(autorizador_dos_use_cases=do_use_case)
+    ambiente.com_restaurante()
+    unidade = ambiente.com_unidade("unit-r7")
+    manager = ambiente.com_usuario(
+        user_id="manager-r7", role=Role.MANAGER, tenant_id=_TENANT, unidades=(unidade,)
+    )
+    owner = ambiente.com_usuario(user_id="owner-r7", role=Role.OWNER, tenant_id=_TENANT)
+
+    async with AsyncClient(transport=ASGITransport(app=ambiente.app), base_url="http://t") as c:
+        negada = await c.patch(
+            _fuso(unidade), json={"timezone": "UTC"}, headers=ambiente.auth(manager)
+        )
+        assert negada.status_code == HTTPStatus.FORBIDDEN
+        assert do_use_case.calls == []
+
+        aceita = await c.patch(
+            _fuso(unidade), json={"timezone": "UTC"}, headers=ambiente.auth(owner)
+        )
+    assert aceita.status_code == HTTPStatus.OK
+    assert len(do_use_case.calls) == 1
+
+
+# ---------------------------------------------------------------------------
 # CA13, CA14, CA15, CA20 — POST /users
 # ---------------------------------------------------------------------------
 
@@ -826,6 +974,7 @@ async def test_papel_desconhecido_e_422(ambiente: _Ambiente, client: AsyncClient
         "_get_revoke_session",
         "_get_provision_restaurant",
         "_get_create_unit",
+        "_get_change_unit_timezone",
         "_get_create_user",
         "_get_invite_user",
         "_get_invite_owner",

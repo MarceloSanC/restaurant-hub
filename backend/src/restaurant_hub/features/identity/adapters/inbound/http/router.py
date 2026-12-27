@@ -23,6 +23,7 @@ from fastapi import APIRouter, Depends, Request, Response, status
 
 from restaurant_hub.features.identity.application.dtos.commands import (
     AuthenticateUserCommand,
+    ChangeUnitTimezoneCommand,
     CreateUnitCommand,
     CreateUserCommand,
     GetMyAccountCommand,
@@ -49,6 +50,9 @@ from restaurant_hub.features.identity.application.ports.out.action_authorizer im
 )
 from restaurant_hub.features.identity.application.use_cases.authenticate_user import (
     AuthenticateUserUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.change_unit_timezone import (
+    ChangeUnitTimezoneUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.create_unit import (
     CreateUnitUseCase,
@@ -96,6 +100,7 @@ from restaurant_hub.features.identity.domain.value_objects.role import Role
 
 from .dependencies import AuthenticatedActor, IdentityGuard
 from .schemas import (
+    ChangeUnitTimezoneRequest,
     CreateUnitRequest,
     CreateUserRequest,
     ImpersonationRequest,
@@ -147,6 +152,10 @@ def _get_provision_restaurant() -> ProvisionRestaurantUseCase:
 
 def _get_create_unit() -> CreateUnitUseCase:
     _not_wired("create_unit")
+
+
+def _get_change_unit_timezone() -> ChangeUnitTimezoneUseCase:
+    _not_wired("change_unit_timezone")
 
 
 def _get_create_user() -> CreateUserUseCase:
@@ -384,7 +393,7 @@ def list_platform_restaurants(
 
 
 # ---------------------------------------------------------------------------
-# Tenancy — as quatro rotas de criação, todas autenticadas
+# Tenancy — as quatro rotas de criação e a de alteração da unidade, todas autenticadas
 # ---------------------------------------------------------------------------
 
 
@@ -521,6 +530,47 @@ def create_unit(
             actor_id=actor.claims.subject,
             restaurant_id=tenant_id,
             name=payload.name,
+            timezone=payload.timezone,
+            acting_tenant_id=actor.acting_tenant_id,
+        )
+    )
+    return _unit_response(result)
+
+
+@router.patch(
+    "/restaurants/{restaurant_id}/units/{unit_id}",
+    response_model=UnitResponse,
+)
+def change_unit_timezone(  # noqa: PLR0913 — os dois ids do path, o corpo e as três dependências
+    restaurant_id: str,
+    unit_id: str,
+    payload: ChangeUnitTimezoneRequest,
+    actor: Annotated[AuthenticatedActor, Depends(_authenticated_actor)],
+    guard: Annotated[IdentityGuard, Depends(_get_guard)],
+    use_case: Annotated[ChangeUnitTimezoneUseCase, Depends(_get_change_unit_timezone)],
+) -> UnitResponse:
+    """Altera o fuso de uma unidade já criada — ação do `owner` (issue #236).
+
+    `PATCH` sobre a unidade, endereçada como na criação: o restaurante do path é o
+    tenant alvo, e a unidade, filha dele. O corpo leva só o que muda (`timezone`); a
+    resposta é a unidade como ficou, a mesma `UnitResponse` da criação.
+
+    Exige `manage_tenant`, como `POST /restaurants/{id}/units`. A unidade vai no
+    pedido de autorização: owner de outro tenant, unidade de outro restaurante e
+    unidade inexistente recebem o mesmo 403 de corpo constante, antes do use case.
+    A chave só é conferida para quem passou da autorização: fora da base IANA é
+    422 sem gravar. (Corpo sem `timezone` é 422 do FastAPI, que valida o corpo
+    antes do handler — o formato não revela nada da base.)
+    """
+    tenant_id = RestaurantId(restaurant_id)
+    target_unit = UnitId(unit_id)
+    guard.authorize(actor, Permission.MANAGE_TENANT, tenant_id=tenant_id, unit_id=target_unit)
+
+    result = use_case.execute(
+        ChangeUnitTimezoneCommand(
+            actor_id=actor.claims.subject,
+            restaurant_id=tenant_id,
+            unit_id=target_unit,
             timezone=payload.timezone,
             acting_tenant_id=actor.acting_tenant_id,
         )

@@ -124,8 +124,11 @@ def _semear(repos: Repositorios) -> None:
 def _retrato(repos: Repositorios) -> tuple[object, ...]:
     """Tudo o que as escritas da tabela abaixo podem mudar, lido pelos próprios ports."""
     credenciais = repos.usuarios.find_credentials_by_email(Email("um@x.com"))
+    unit_a1 = repos.unidades.find_by_id(UnitId("unit-a1"))
     return (
         repos.restaurantes.find_by_id(RestaurantId("rest-b")),
+        # O fuso, não a entidade: `Unit` compara por identidade.
+        unit_a1.timezone if unit_a1 is not None else None,
         repos.unidades.find_by_id(UnitId("unit-a2")),
         repos.usuarios.find_by_id(UserId("user-2")),
         repos.usuarios.list_memberships(UserId("user-2")),
@@ -135,6 +138,12 @@ def _retrato(repos: Repositorios) -> tuple[object, ...]:
     )
 
 
+def _trocar_fuso_da_unit_a1(repos: Repositorios) -> None:
+    unidade = repos.unidades.find_by_id(UnitId("unit-a1"))
+    assert unidade is not None
+    repos.unidades.update_timezone(unidade.change_timezone("America/Manaus"))
+
+
 def _vincular_user_2(repos: Repositorios) -> None:
     unidade = repos.unidades.find_by_id(UnitId("unit-a1"))
     assert unidade is not None
@@ -142,7 +151,7 @@ def _vincular_user_2(repos: Repositorios) -> None:
     repos.usuarios.add(user_2, _HASH, [user_2.link_to_unit(unidade)])
 
 
-# Os doze métodos de escrita dos cinco ports. Um método novo de escrita num port de
+# Os treze métodos de escrita dos cinco ports. Um método novo de escrita num port de
 # identity precisa entrar aqui — é o que mantém a L1 total, e o teste de totalidade
 # do fim do módulo reprova enquanto ele não entra.
 _ESCRITAS: dict[str, Callable[[Repositorios], object]] = {
@@ -152,6 +161,7 @@ _ESCRITAS: dict[str, Callable[[Repositorios], object]] = {
     "unidades.add": lambda r: r.unidades.add(
         Unit(id=UnitId("unit-a2"), restaurant_id=RestaurantId("rest-a"), name="Praia")
     ),
+    "unidades.update_timezone": _trocar_fuso_da_unit_a1,
     "usuarios.add": _vincular_user_2,
     "usuarios.set_password_hash": lambda r: r.usuarios.set_password_hash(
         UserId("user-1"), PasswordHash("hashed::dois")

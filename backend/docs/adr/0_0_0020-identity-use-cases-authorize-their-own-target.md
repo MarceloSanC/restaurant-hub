@@ -5,7 +5,7 @@ when-use: Reference before adding or changing an identity use case that creates,
 keywords: [adr, identity, authorization, application, fail-closed, defense-in-depth, second-driver, platform-admin, escalation, transversal, issue-115]
 status: accepted
 created_at: 2026-11-09
-updated_at: 2026-12-13
+updated_at: 2026-12-27
 adr_id: "0.0.0020"
 decision: 'Identity adopts the ADR 3.7.0001 shape for the four use cases that act on behalf of an authenticated actor (ProvisionRestaurant, CreateUnit, CreateUser, InviteUser): the actor travels in the command, and the use case declares its own access requirement and runs it through AuthorizeActionUseCase before any other statement, while the HTTP boundary keeps authorizing as defense in depth. The ten other identity use cases are out by kind (credential-as-authority, the decision itself, facade-only) and the inventory says why. Implementation is Stage 2.7-identity-application-authorization. With a third bounded context following it, the rule "every use case that acts for an actor authorizes its own target" is transversal (ADR 4.3.0002 §5 trigger): each bounded context keeps its own port shape.'
 context_stage: 0.0-global
@@ -342,3 +342,14 @@ não nas exclusões. Os commands que autorizam passam a levar `acting_tenant_id`
 `authorize_requirement`; a forma de R3 em `test_use_cases_authorize.py` o confere. O inventário passa
 a vinte use cases na pasta, sete afetados e treze exclusões nomeadas. Nota *append-only*; o corpo
 acima não foi editado.
+
+## Nota — `ChangeUnitTimezoneUseCase` entra como afetado
+
+**2026-12-27 — issue #236.** `ChangeUnitTimezoneUseCase`, a alteração do fuso de uma unidade já
+criada, dirigido por `PATCH /restaurants/{restaurant_id}/units/{unit_id}`, age por um ator e
+**autoriza o próprio alvo** como primeira instrução: `manage_tenant` no restaurante do command,
+com a unidade do command no pedido (`unit_ids=(command.unit_id,)`), para que o par
+(restaurante, unidade) passe pela coerência do passo 5 e a unidade alheia ou inexistente caia na
+faixa 403 de corpo constante. Entra em `CENARIOS`, `_MATRIZ_R3` e `_FORMA_R3` de
+`test_use_cases_authorize.py`. O inventário passa a vinte e um use cases na pasta, oito afetados e
+treze exclusões nomeadas. Nota *append-only*; o corpo acima não foi editado.
