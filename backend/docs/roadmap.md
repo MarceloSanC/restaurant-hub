@@ -5,7 +5,7 @@ when-use: Consultar antes de iniciar nova Stage; atualizar ao fechar qualquer St
 keywords: [roadmap, steps, stages, planejamento, escala, saas, restaurantes]
 status: in_progress
 created_at: 2026-07-10
-updated_at: 2026-12-14
+updated_at: 2026-12-27
 last_reviewed_at: 2026-12-14
 ---
 
@@ -272,7 +272,7 @@ Stages, e seu número fica no `issue_id` do `technical.md`.
 | [#226](https://github.com/MarceloSanC/restaurant-hub/issues/226) | Decidir o controle otimista (`ETag`/`If-Match`) das edições de equipe (especulativa) | staff | application + adapters | open | — |
 | [#233](https://github.com/MarceloSanC/restaurant-hub/issues/233) | Fechar os pontos cegos da varredura de alcance dos use cases facade-only | identity | tests | done | #211 |
 | [#234](https://github.com/MarceloSanC/restaurant-hub/issues/234) | A fachada de provisionamento lê `PROVISIONABLE_ROLES` em vez do literal | identity | application | done | #211, `3.10-login-link-management` |
-| [#236](https://github.com/MarceloSanC/restaurant-hub/issues/236) | Alterar o fuso de uma unidade já criada | identity | domain + application + adapters | open | #198 |
+| [#236](https://github.com/MarceloSanC/restaurant-hub/issues/236) | Alterar o fuso de uma unidade já criada | identity | domain + application + adapters | done | #198 |
 | [#237](https://github.com/MarceloSanC/restaurant-hub/issues/237) | Conferir o `Verificado:` das decisões gravadas fora da forma do §5 da `evidence-resolution` | shared | tooling | open | #212 |
 | [#241](https://github.com/MarceloSanC/restaurant-hub/issues/241) | Fechar com lock por `user_id` o resíduo da corrida de fim de vínculo na unidade | staff | application + adapters/out | done | `3.10-login-link-management` |
 | [#242](https://github.com/MarceloSanC/restaurant-hub/issues/242) | Dar escrita própria ao estado ativo do registro de funcionário | staff | application + adapters/out | done | `3.10-login-link-management` |
