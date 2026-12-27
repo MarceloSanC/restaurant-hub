@@ -5,7 +5,7 @@ when-use: Reference before changing how the tenant scheduling settings are read 
 keywords: [adr, scheduling, settings, calendar, validation, optimistic-lock, tenant-wide, access-guard, transition]
 status: accepted
 created_at: 2026-12-13
-updated_at: 2026-12-14
+updated_at: 2026-12-27
 adr_id: 4.8.0001
 decision: 'GET and PUT /scheduling-settings read and write the whole tenant settings (calendar and validation) under an integer version (0 = never written, defaults served) checked optimistically; both require the tenant-wide manage_schedule_settings through a new AccessGuard.authorize_tenant; the port gains find_versioned_settings and save_settings (laws L-CF2, L-CF3) over a version column added by migration 0009; a calendar change is forward-only and the 1-6 day gap (week start) or the cutoff hour gap/overlap between the last old and the first new schedule is declared, not filled; no audit trail of the settings in v1.'
 context_stage: 4.8-scheduling-settings
@@ -78,6 +78,25 @@ write. The forces:
    the actor's when omitted, and carries the subject; an actor without tenant is denied). The
    `LocalAccessGuard` passes `unit_id=None` to identity's facade, whose `TENANT_WIDE_PERMISSIONS`
    already exempts the permission from the unit target (ADR 3.4.0008).
+
+   > **Partially superseded (2026-12-27, issue #319): reading is for every restaurant role.**
+   > The product owner decided that `GET /scheduling-settings` is read by every role of the
+   > tenant (owner, manager, hr, employee) — the schedule screens of every role compute the week
+   > from these settings, and with the owner-only read they fell back to the defaults (frontend
+   > request #18, PR #318). The `GET` now requires `view_schedule_settings`, a **new tenant-wide
+   > permission** held by every restaurant role and not by `platform_admin` (in the access
+   > session the admin acts as owner, ADR 0.0.0029); it joins both `TENANT_WIDE_PERMISSIONS`
+   > (identity's and scheduling's, L-SG6). The `PUT` keeps `manage_schedule_settings`,
+   > owner-only. What changes against the text above: "owner-only for read", "a manager does not
+   > read the screen" and the Consequence "Managers and HR get 403 on `GET`". The rest of §4
+   > (`authorize_tenant`, L-SG6, `unit_id=None` to the facade) stands. Record:
+   > [decision 319-perm](#decision-records). Declared consequences: the read is
+   > restaurant-wide, so a manager or employee of another unit, or with no membership at all,
+   > reads it too; and a terminated employee who logs in (ADR 3.5.0003 §3) reads it as well —
+   > it is the first employee permission that does not go through the active staff record (note
+   > of 2026-12-27 there; issue #259). The deny-by-default gate gains the allowlist
+   > `ROTAS_DE_TODO_PAPEL_DO_RESTAURANTE` (employee 200, platform_admin 403). Append-only: the
+   > body above was not edited.
 5. **Forward only, as already decided.** The settings written apply from then on: a schedule created
    later is born on the written calendar; the next evaluation, of any schedule, uses the written
    validation; a stored schedule keeps the calendar it was born with (ADR 4.1.0009); a violation that
@@ -122,6 +141,16 @@ write. The forces:
 - Managers and HR get 403 on `GET /scheduling-settings` (the frontend gates the screen on
   `view_schedule`; it must gate it on `manage_schedule_settings`).
 - No record of who changed the settings or when.
+
+## Decision records
+
+```
+[decision:C] 319-perm — GET /scheduling-settings para todo papel do tenant: permissão nova ou uma que todos já detêm?
+Escolha: permissão nova `view_schedule_settings`, tenant-wide (no TENANT_WIDE_PERMISSIONS de identity e no de scheduling), de owner, manager, hr e employee; platform_admin não; o PUT segue `manage_schedule_settings` · Alternativas: reaproveitar `view_own_schedule` (unit-scoped; pedida sem unidade nega manager/hr/employee no passo 4, e torná-la tenant-wide a faria ser as duas coisas e dispensaria a unidade em "minha escala"); autorizar só pelo tenant do token, sem permissão (forma do `GET /me`, ADR 0.0.0026, que vale quando o único alvo é o próprio ator — aqui o alvo é o restaurante) · Degrau (C): 1
+Base: ADR 3.4.0006 §Decision 4 "A single permission cannot be both." · ADR 3.4.0008 §Decision 3 "The default stays fail-closed, and the exemption is per permission — never per role." · este ADR §Alternatives "`view_schedule` for `GET` … rejected: it is unit-scoped, and the settings have no unit to name." · `authorize_action.py` passo 4 (UnitScopeRequiredError para permissão fora de TENANT_WIDE_PERMISSIONS sem unidade, ator sem bypass)
+Verificado: sustenta — evidence-verifier, 2026-12-27 (os quatro trechos e o mapa de papéis); completude pelo decision-reviewer, incorporada (desligado lê, alcance sem vínculo de unidade, notas nos ADRs 4.5.0001 e 3.5.0003, gate deny-by-default, frontend)
+Configuração candidata: nenhuma · Reversível: sim (a permissão não é persistida; o mapa de papéis é código)
+```
 
 ## References
 

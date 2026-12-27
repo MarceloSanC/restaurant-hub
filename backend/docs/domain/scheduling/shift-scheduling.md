@@ -5,7 +5,7 @@ when-use: Consultar antes de escrever o concept.md de qualquer Stage do Step 4 (
 keywords: [domain, scheduling, shift-scheduling, escala, semana, dia-operacional, horario-de-corte, faixa, turno, intervalo, demanda, vaga, alocacao, excecao-de-funcao, sobre-cobertura, reconciliacao-na-leitura, desligamento, escala-vigente, publicacao, auditoria, versao, concorrencia, validacao, block, warn, aceite-consciente, sobreposicao, interjornada, teto-de-horas, carga-contratada, conta-para-a-carga, indisponibilidade, calendario, minha-escala, notificacao, imagem, fuso-horario, clt, lingua-ubiqua]
 status: accepted
 created_at: 2026-09-13
-updated_at: 2026-12-14
+updated_at: 2026-12-27
 bounded_context: scheduling
 subdomain: shift-scheduling
 references:
@@ -960,6 +960,11 @@ e alocações, aceitar avisos, salvar) e **própria** ("minha escala").
 > 3.10). Consequência medida: o RH deixa de criar e convidar gerente. O e-mail da 4.6 é efeito
 > da publicação, sob `manage_schedule`, sem permissão própria. O `AccessGuard` não vai a
 > `shared/`.
+
+> **Nota (2026-12-27, issue #319 — ADR 4.8.0001 §4):** **ler** a configuração do restaurante é de
+> todo papel do restaurante, com a permissão tenant-wide `view_schedule_settings` — as telas de
+> escala de todos calculam a semana por ela. **Gravar** segue só do dono
+> (`manage_schedule_settings`).
 
 ---
 
