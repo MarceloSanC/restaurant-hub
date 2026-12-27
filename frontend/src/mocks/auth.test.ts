@@ -165,12 +165,22 @@ describe('actorOf', () => {
 describe('can — mapa papel → permissão (catálogo B.1 + ADR 4.1.0004)', () => {
   const MATRIX: Record<Role, string[]> = {
     platform_admin: ['manage_platform'],
-    owner: ['manage_tenant', 'manage_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'manage_schedule', 'view_own_schedule'],
+    owner: ['manage_tenant', 'manage_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'manage_schedule', 'view_own_schedule', 'manage_schedule_settings'],
     manager: ['manage_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'manage_schedule', 'view_own_schedule'],
     hr: ['manage_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule'],
     employee: ['view_own_schedule'],
   }
-  const PERMS = ['manage_platform', 'manage_tenant', 'manage_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'manage_schedule', 'view_own_schedule'] as const
+  const PERMS = [
+    'manage_platform',
+    'manage_tenant',
+    'manage_users',
+    'manage_staff',
+    'manage_job_functions',
+    'view_schedule',
+    'manage_schedule',
+    'view_own_schedule',
+    'manage_schedule_settings',
+  ] as const
 
   it.each(ROLES)('%s', (role) => {
     const actor: MockUser = { ...user('owner'), role }

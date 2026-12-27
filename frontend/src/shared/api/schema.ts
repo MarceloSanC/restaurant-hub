@@ -6,7 +6,7 @@
  * muda. Contratos de rotas ainda PREVISTAS vivem em `planned.ts`; quando a Stage do
  * backend entregar, o tipo previsto é trocado por um alias daqui.
  */
-import type { NaiveDateTime } from '@/shared/lib/datetime'
+import type { NaiveDateTime, Weekday } from '@/shared/lib/datetime'
 import type { components } from './generated/types'
 
 type Schemas = components['schemas']
@@ -182,6 +182,30 @@ export interface PublishScheduleRequest extends EvaluateScheduleRequest {
   acknowledgements: Acknowledgement[]
 }
 
+// ── scheduling: configuração do restaurante (Stage 4.8 do backend) ─────────
+// `GET`/`PUT /scheduling-settings`, só do dono (`manage_schedule_settings`, ADR 4.8.0001). O
+// OpenAPI gera dia, modo e direção como `string` (validados no domínio, não no schema); estreitamos.
+// `notify_on_publish` não é deste contrato: vem com a Stage 4.6 (o backend o ignora se vier).
+export type PolicyRule = Omit<Schemas['PolicyRulePayload'], 'mode'> & { mode: EnforcementMode }
+
+/** Políticas configuráveis (a indisponibilidade é fixa: sempre `block`). */
+export type ConfigurablePolicy = Exclude<PolicyKind, 'unavailability'>
+
+export type ValidationConfig = Omit<Schemas['ValidationConfigPayload'], ConfigurablePolicy | 'workload_direction'> &
+  Record<ConfigurablePolicy, PolicyRule> & { workload_direction: 'excess' | 'both' }
+
+/** `day_cutoff` em `HH:MM`, de 00:00 a 23:59. */
+export type OperationalCalendar = Omit<Schemas['OperationalCalendarPayload'], 'week_start'> & { week_start: Weekday }
+
+/** A configuração vigente; `version: 0` = nunca gravada (o servidor devolve os defaults). */
+export type SchedulingSettings = Omit<Schemas['SchedulingSettingsResponse'], 'calendar' | 'validation'> & {
+  calendar: OperationalCalendar
+  validation: ValidationConfig
+}
+
+/** O `PUT` grava a configuração inteira sobre a versão lida (0 no primeiro). */
+export type UpdateSchedulingSettingsRequest = Omit<SchedulingSettings, 'version'> & { expected_version: number }
+
 /**
  * Corpo das recusas de scheduling (ADR 4.5.0002 do backend): `code` = nome da exceção em
  * snake_case sem `Error`; os campos de estado aparecem conforme o caso. Os códigos listados
@@ -201,6 +225,10 @@ export interface SchedulingErrorPayload {
     | 'missing_staff_records'
     | 'job_function_not_enabled_in_unit'
     | 'invalid_schedule_request'
+    | 'scheduling_settings_version_conflict'
+    | 'invalid_day_cutoff'
+    | 'invalid_weekday'
+    | 'invalid_validation_config'
     | (string & {})
   /** Conflito de versão: `null` = a própria escala mudou (reler); id = uma vizinha mudou (reenviar o lote). */
   expected_version?: number

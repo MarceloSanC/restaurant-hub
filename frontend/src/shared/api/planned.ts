@@ -3,19 +3,17 @@
  *
  * ⚠️ INFERRED. Cada tipo aqui é a forma MAIS PROVÁVEL do contrato, derivada da camada
  * application do backend (escala: DTOs reais da Stage 4.3), dos concepts das Stages em
- * andamento (3.11, 4.8) e do roadmap. Não é contrato acordado. Quando a Stage do
+ * andamento (3.11) e do roadmap. Não é contrato acordado. Quando a Stage do
  * backend entregar a rota, o tipo daqui vira alias de `schema.ts` (tipo gerado) e a
  * entrada de `PLANNED` sai — a feature continua igual (ADR 0.0.0003).
  *
  * Fonte do levantamento: docs/stages/1.1-spa-v1/survey.md (catálogo do backend).
  */
-import type { IsoDate, NaiveDateTime, Weekday } from '@/shared/lib/datetime'
+import type { IsoDate, NaiveDateTime } from '@/shared/lib/datetime'
 import type { PlannedRef } from './errors'
 import type {
   EmployeeResponse,
-  EnforcementMode,
   JobFunctionResponse,
-  PolicyKind,
   Role,
   ScheduleOperation,
   UnitResponse,
@@ -34,7 +32,6 @@ export const PLANNED = {
   userList: { stage: null, title: 'A listagem e a edição de usuários e acessos' },
   scheduleChanges: { stage: null, title: 'A trilha de alterações da escala (quem mudou, quando)' },
   scheduleImage: { stage: '4.7', title: 'A imagem da escala para divulgação' },
-  schedulingSettings: { stage: '4.8', title: 'A configuração da escala do restaurante' },
   publishNotifications: { stage: '4.6', title: 'A notificação de publicação por e-mail' },
   autofill: { stage: '5.2', title: 'O auto-preenchimento da escala' },
   timeclock: { stage: '7.4', title: 'O ponto Control iD (previsto × realizado)' },
@@ -78,47 +75,6 @@ export interface RestaurantSummary extends RestaurantRef {
 export interface CorrectOwnerEmailRequest {
   email: string
 }
-
-// ── scheduling: configuração (Stages 4.6 e 4.8) ────────────────────────────
-export interface PolicyRule {
-  enabled: boolean
-  mode: EnforcementMode
-}
-
-export interface ValidationConfig {
-  overlap: PolicyRule
-  rest_between_shifts: PolicyRule
-  daily_cap: PolicyRule
-  weekly_cap: PolicyRule
-  workload: PolicyRule
-  function_mismatch: PolicyRule
-  over_coverage: PolicyRule
-  break_divergence: PolicyRule
-  min_rest_minutes: number
-  daily_cap_minutes: number
-  weekly_cap_minutes: number
-  workload_tolerance_minutes: number
-  workload_direction: 'excess' | 'both'
-}
-
-/** Políticas configuráveis (a indisponibilidade é fixa: sempre `block`). */
-export type ConfigurablePolicy = Exclude<PolicyKind, 'unavailability'>
-
-export interface OperationalCalendar {
-  week_start: Weekday
-  /** `HH:MM`. */
-  day_cutoff: string
-}
-
-export interface SchedulingSettings {
-  calendar: OperationalCalendar
-  validation: ValidationConfig
-  /** Stage 4.6 — "sempre notificar alterações na escala". */
-  notify_on_publish: boolean
-  version: number
-}
-
-export type UpdateSchedulingSettingsRequest = Omit<SchedulingSettings, 'version'> & { expected_version: number }
 
 // ── auto-preenchimento (Step 5) ─────────────────────────────────────────────
 export interface UnfilledDemand {

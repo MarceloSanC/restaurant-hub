@@ -134,6 +134,7 @@ type Perm =
   | 'view_schedule'
   | 'manage_schedule'
   | 'view_own_schedule'
+  | 'manage_schedule_settings'
 
 const PERMS: Record<Role, Perm[]> = {
   platform_admin: ['manage_platform'],
@@ -145,6 +146,7 @@ const PERMS: Record<Role, Perm[]> = {
     'view_schedule',
     'manage_schedule',
     'view_own_schedule',
+    'manage_schedule_settings',
   ],
   manager: ['manage_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'manage_schedule', 'view_own_schedule'],
   hr: ['manage_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule'],

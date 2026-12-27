@@ -1,5 +1,4 @@
-import type { ConfigurablePolicy, SchedulingSettings, ValidationConfig } from '@/shared/api/planned'
-import type { PolicyKind, Violation, ViolationKey } from '@/shared/api/schema'
+import type { ConfigurablePolicy, PolicyKind, SchedulingSettings, ValidationConfig, Violation, ViolationKey } from '@/shared/api/schema'
 import type { Weekday } from '@/shared/lib/datetime'
 import { formatDayShort, formatMinutes } from '@/shared/lib/format'
 
@@ -23,7 +22,6 @@ export const DEFAULT_VALIDATION: ValidationConfig = {
 export const DEFAULT_SETTINGS: SchedulingSettings = {
   calendar: { week_start: 'monday', day_cutoff: '05:00' },
   validation: DEFAULT_VALIDATION,
-  notify_on_publish: false,
   version: 0,
 }
 

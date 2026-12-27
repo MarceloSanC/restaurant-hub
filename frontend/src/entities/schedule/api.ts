@@ -1,10 +1,5 @@
 import { apiFetch } from '@/shared/api/client'
-import {
-  type AutofillPreview,
-  PLANNED,
-  type SchedulingSettings,
-  type UpdateSchedulingSettingsRequest,
-} from '@/shared/api/planned'
+import { type AutofillPreview, PLANNED } from '@/shared/api/planned'
 import type {
   CalendarResult,
   CreateScheduleRequest,
@@ -14,6 +9,8 @@ import type {
   PublishScheduleRequest,
   ScheduleResult,
   ScheduleSummary,
+  SchedulingSettings,
+  UpdateSchedulingSettingsRequest,
 } from '@/shared/api/schema'
 import type { IsoDate } from '@/shared/lib/datetime'
 
@@ -21,8 +18,8 @@ const enc = encodeURIComponent
 const base = (unitId: string) => `/units/${enc(unitId)}`
 
 /**
- * Escala — as 7 rotas da Stage 4.5 do backend são REAIS (unidade no path, tenant do token);
- * auto-preenchimento (Step 5) e configuração (4.6/4.8) continuam PREVISTOS.
+ * Escala — as 7 rotas da Stage 4.5 e as 2 da configuração (Stage 4.8) do backend são REAIS
+ * (unidade no path, tenant do token); o auto-preenchimento (Step 5) continua PREVISTO.
  */
 export const scheduleApi = {
   create: (unitId: string, body: CreateScheduleRequest) =>
@@ -56,10 +53,12 @@ export const scheduleApi = {
       planned: PLANNED.autofill,
     }),
 
-  // ── configuração do restaurante (Stages 4.6 + 4.8) ─────────────────────────
-  getSettings: () => apiFetch<SchedulingSettings>('/scheduling-settings', { planned: PLANNED.schedulingSettings }),
+  // ── configuração do restaurante (Stage 4.8): tenant-wide, só do dono ──────
+  /** Os defaults na versão 0 se o restaurante nunca gravou. 403 para quem não é dono. */
+  getSettings: () => apiFetch<SchedulingSettings>('/scheduling-settings'),
+  /** Grava a configuração inteira sobre `expected_version` (0 no primeiro); 409 se outra pessoa gravou antes. */
   updateSettings: (body: UpdateSchedulingSettingsRequest) =>
-    apiFetch<SchedulingSettings>('/scheduling-settings', { method: 'PUT', body, planned: PLANNED.schedulingSettings }),
+    apiFetch<SchedulingSettings>('/scheduling-settings', { method: 'PUT', body }),
 }
 
 export const scheduleKeys = {

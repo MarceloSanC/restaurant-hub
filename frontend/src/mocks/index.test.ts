@@ -297,7 +297,7 @@ describe('db', () => {
     a.employees[0]?.job_function_ids.push('x')
     a.settings[IDS.restaurant] = { ...b.settings[IDS.restaurant]!, version: 99 }
     expect(b.employees[0]?.job_function_ids).not.toContain('x')
-    expect(seedPilot().settings[IDS.restaurant]?.version).toBe(1)
+    expect(seedPilot().settings[IDS.restaurant]?.version).toBe(0)
     expect(seedEmpty().settings[IDS.restaurant]).not.toBe(seedEmpty().settings[IDS.restaurant])
   })
 })

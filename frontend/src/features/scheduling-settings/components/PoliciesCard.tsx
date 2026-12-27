@@ -1,7 +1,7 @@
 import { Lock, RotateCcw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Controller, useWatch, type UseFormReturn } from 'react-hook-form'
-import type { ConfigurablePolicy } from '@/shared/api/planned'
+import type { ConfigurablePolicy } from '@/shared/api/schema'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/shared/ui/card'
@@ -41,7 +41,7 @@ function parametersOf(policy: ConfigurablePolicy, form: Form): ReactNode {
   }
 }
 
-function PolicyRow({ policy, form, readOnly }: { policy: ConfigurablePolicy; form: Form; readOnly: boolean }) {
+function PolicyRow({ policy, form }: { policy: ConfigurablePolicy; form: Form }) {
   const info = POLICY_INFO[policy]
   const enabled = useWatch({ control: form.control, name: `rules.${policy}.enabled` })
   return (
@@ -57,7 +57,7 @@ function PolicyRow({ policy, form, readOnly }: { policy: ConfigurablePolicy; for
           control={form.control}
           name={`rules.${policy}.enabled`}
           render={({ field }) => (
-            <Switch checked={field.value} onCheckedChange={field.onChange} disabled={readOnly} aria-label={`Ativar: ${info.label}`} />
+            <Switch checked={field.value} onCheckedChange={field.onChange} aria-label={`Ativar: ${info.label}`} />
           )}
         />
       </TableCell>
@@ -70,7 +70,7 @@ function PolicyRow({ policy, form, readOnly }: { policy: ConfigurablePolicy; for
               className="min-w-28"
               value={field.value}
               onChange={(event) => field.onChange(event.target.value)}
-              disabled={readOnly || !enabled}
+              disabled={!enabled}
               aria-label={`Ao violar: ${info.label}`}
             >
               <option value="block">Bloquear</option>
@@ -88,7 +88,7 @@ function PolicyRow({ policy, form, readOnly }: { policy: ConfigurablePolicy; for
  * Políticas de validação da escala (Stage 4.8): uma configuração para todas as unidades.
  * A indisponibilidade é fixa — sempre ativa, sempre bloqueia.
  */
-export function PoliciesCard({ form, readOnly }: { form: Form; readOnly: boolean }) {
+export function PoliciesCard({ form }: { form: Form }) {
   function restoreDefaults() {
     const defaults = toFormValues(DEFAULT_SETTINGS)
     const options = { shouldDirty: true, shouldValidate: true }
@@ -131,7 +131,7 @@ export function PoliciesCard({ form, readOnly }: { form: Form; readOnly: boolean
           </TableHeader>
           <TableBody>
             {CONFIGURABLE_POLICIES.map((policy) => (
-              <PolicyRow key={policy} policy={policy} form={form} readOnly={readOnly} />
+              <PolicyRow key={policy} policy={policy} form={form} />
             ))}
             <TableRow>
               <TableCell className="align-top">
@@ -162,12 +162,10 @@ export function PoliciesCard({ form, readOnly }: { form: Form; readOnly: boolean
           Padrões: descanso de 11 h entre jornadas (CLT art. 66), teto de 10 h por dia e 44 h por semana; a sobreposição
           bloqueia e as demais regras avisam.
         </p>
-        {!readOnly && (
-          <Button variant="outline" size="sm" className="shrink-0" onClick={restoreDefaults}>
-            <RotateCcw aria-hidden />
-            Restaurar padrões
-          </Button>
-        )}
+        <Button variant="outline" size="sm" className="shrink-0" onClick={restoreDefaults}>
+          <RotateCcw aria-hidden />
+          Restaurar padrões
+        </Button>
       </CardFooter>
     </Card>
   )

@@ -1,4 +1,3 @@
-import type { SchedulingSettings } from '@/shared/api/planned'
 import type {
   Acknowledgement,
   CalendarResult,
@@ -7,6 +6,7 @@ import type {
   ScheduleOperation,
   ScheduleResult,
   ScheduleSummary,
+  SchedulingSettings,
   Violation,
 } from '@/shared/api/schema'
 import { addDays, daysBetween, weekdayOf, type IsoDate } from '@/shared/lib/datetime'

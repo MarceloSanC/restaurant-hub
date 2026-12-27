@@ -2,9 +2,10 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { RefreshCw, Save } from 'lucide-react'
 import { useId, useState } from 'react'
-import { Controller, useForm } from 'react-hook-form'
+import { useForm } from 'react-hook-form'
 import { errorMessage } from '@/shared/api/errors'
-import { PLANNED, type SchedulingSettings } from '@/shared/api/planned'
+import { PLANNED } from '@/shared/api/planned'
+import type { SchedulingSettings } from '@/shared/api/schema'
 import { env } from '@/shared/config/env'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -14,17 +15,25 @@ import { SettingRow, Switch } from '@/shared/ui/controls'
 import { FormError } from '@/shared/ui/field'
 import { toast } from '@/shared/ui/misc'
 import { scheduleApi, scheduleKeys } from '@/entities/schedule'
-import { isVersionConflict, settingsSchema, toFormValues, toSettings, type SettingsFormValues } from '../form-model'
+import {
+  isVersionConflict,
+  settingsRefusal,
+  settingsSchema,
+  toFormValues,
+  toSettings,
+  type SettingsFormValues,
+} from '../form-model'
 import { CalendarCard } from './CalendarCard'
 import { PoliciesCard } from './PoliciesCard'
 
 /**
- * Formulário da configuração de escala. Salvar é EXPLÍCITO (há validação cruzada e a
- * mudança de calendário tem consequência); o `expected_version` protege contra duas
- * pessoas editando ao mesmo tempo. A página remonta este componente (`key = version`)
- * a cada versão nova, então o formulário sempre parte do que está gravado.
+ * Formulário da configuração de escala (só o dono chega aqui). Salvar é EXPLÍCITO (há
+ * validação cruzada e a mudança de calendário tem consequência); o `expected_version` — 0 se
+ * o restaurante nunca gravou — protege contra duas pessoas editando ao mesmo tempo. A página
+ * remonta este componente (`key = version`) a cada versão nova, então o formulário sempre
+ * parte do que está gravado.
  */
-export function SettingsForm({ settings, readOnly }: { settings: SchedulingSettings; readOnly: boolean }) {
+export function SettingsForm({ settings }: { settings: SchedulingSettings }) {
   const uid = useId()
   const queryClient = useQueryClient()
   const [serverError, setServerError] = useState<string | null>(null)
@@ -43,8 +52,17 @@ export function SettingsForm({ settings, readOnly }: { settings: SchedulingSetti
       queryClient.setQueryData(scheduleKeys.settings(), saved)
       toast.success('Configuração da escala salva. Ela já vale para as próximas avaliações.')
     } catch (error) {
-      if (isVersionConflict(error)) setConflict(true)
-      else setServerError(errorMessage(error))
+      if (isVersionConflict(error)) {
+        setConflict(true)
+        return
+      }
+      const refusal = settingsRefusal(error)
+      if (refusal?.field) {
+        form.setError(refusal.field, { type: 'server', message: refusal.message }, { shouldFocus: true })
+        setServerError('O servidor recusou a configuração. Revise o campo destacado em vermelho.')
+      } else {
+        setServerError(refusal?.message ?? errorMessage(error))
+      }
     }
   }
 
@@ -58,10 +76,10 @@ export function SettingsForm({ settings, readOnly }: { settings: SchedulingSetti
       onSubmit={form.handleSubmit(submit, () => setServerError('Há campos inválidos. Revise os destaques em vermelho antes de salvar.'))}
       noValidate
     >
-      <fieldset disabled={readOnly} className="m-0 flex min-w-0 flex-col gap-6 border-0 p-0">
+      <fieldset className="m-0 flex min-w-0 flex-col gap-6 border-0 p-0">
         <legend className="sr-only">Configuração da escala</legend>
         <CalendarCard form={form} idPrefix={uid} />
-        <PoliciesCard form={form} readOnly={readOnly} />
+        <PoliciesCard form={form} />
 
         <Card>
           <CardHeader>
@@ -81,62 +99,52 @@ export function SettingsForm({ settings, readOnly }: { settings: SchedulingSetti
                   )}
                 </span>
               }
-              description="Ligado, cada publicação envia um e-mail para os funcionários afetados que têm login."
-              control={
-                <Controller
-                  control={form.control}
-                  name="notify_on_publish"
-                  render={({ field }) => (
-                    <Switch id={`${uid}-notify`} checked={field.value} onCheckedChange={field.onChange} disabled={readOnly} />
-                  )}
-                />
-              }
+              description="Chega com a Stage 4.6 do backend. Até lá, publicar uma escala não envia e-mail."
+              control={<Switch id={`${uid}-notify`} checked={false} disabled />}
             />
           </CardContent>
         </Card>
       </fieldset>
 
-      {!readOnly && (
-        <div className="sticky bottom-0 z-10 mt-6 flex flex-col gap-3 border-t border-border bg-background/95 py-3 backdrop-blur">
-          {conflict && (
-            <Callout
-              tone="warning"
-              title="A configuração mudou enquanto você editava"
-              action={
-                <Button variant="outline" size="sm" onClick={() => void reload()}>
-                  <RefreshCw aria-hidden />
-                  Recarregar configuração
-                </Button>
-              }
+      <div className="sticky bottom-0 z-10 mt-6 flex flex-col gap-3 border-t border-border bg-background/95 py-3 backdrop-blur">
+        {conflict && (
+          <Callout
+            tone="warning"
+            title="A configuração mudou enquanto você editava"
+            action={
+              <Button variant="outline" size="sm" onClick={() => void reload()}>
+                <RefreshCw aria-hidden />
+                Recarregar configuração
+              </Button>
+            }
+          >
+            Outra pessoa salvou uma versão mais nova. Nada do que está nesta tela foi gravado. Recarregue para ver a versão
+            atual — as alterações que você fez aqui serão descartadas.
+          </Callout>
+        )}
+        <FormError message={serverError} />
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-muted-foreground" role="status">
+            {isDirty ? 'Há alterações não salvas.' : 'Nenhuma alteração pendente.'}
+          </p>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row">
+            <Button
+              variant="outline"
+              disabled={!isDirty || isSubmitting}
+              onClick={() => {
+                form.reset()
+                setServerError(null)
+              }}
             >
-              Outra pessoa salvou uma versão mais nova. Nada do que está nesta tela foi gravado. Recarregue para ver a versão
-              atual — as alterações que você fez aqui serão descartadas.
-            </Callout>
-          )}
-          <FormError message={serverError} />
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-muted-foreground" role="status">
-              {isDirty ? 'Há alterações não salvas.' : 'Nenhuma alteração pendente.'}
-            </p>
-            <div className="flex flex-col-reverse gap-2 sm:flex-row">
-              <Button
-                variant="outline"
-                disabled={!isDirty || isSubmitting}
-                onClick={() => {
-                  form.reset()
-                  setServerError(null)
-                }}
-              >
-                Descartar alterações
-              </Button>
-              <Button type="submit" pending={isSubmitting} disabled={!isDirty || conflict}>
-                <Save aria-hidden />
-                Salvar configuração
-              </Button>
-            </div>
+              Descartar alterações
+            </Button>
+            <Button type="submit" pending={isSubmitting} disabled={!isDirty || conflict}>
+              <Save aria-hidden />
+              Salvar configuração
+            </Button>
           </div>
         </div>
-      )}
+      </div>
     </form>
   )
 }

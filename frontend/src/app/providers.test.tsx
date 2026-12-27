@@ -42,7 +42,7 @@ describe('createQueryClient — política de retry', () => {
     ['404', new ApiError({ status: 404, type: 'staff_error', detail: 'x' })],
     ['409', new ApiError({ status: 409, type: 'staff_error', detail: 'x' })],
     ['422', new ApiError({ status: 422, type: 'validation_error' })],
-    ['rota prevista (501 not_available)', new ApiError({ status: 501, type: 'not_available', planned: PLANNED.schedulingSettings })],
+    ['rota prevista (501 not_available)', new ApiError({ status: 501, type: 'not_available', planned: PLANNED.scheduleImage })],
   ])('erro de autorização, de contrato ou de rota prevista (%s): NÃO repete', (_, error) => {
     expect(retry(0, error)).toBe(false)
   })
@@ -132,13 +132,13 @@ describe('SETTINGS_SECTIONS', () => {
     expect(Object.fromEntries(SETTINGS_SECTIONS.filter((s) => s.permission).map((s) => [s.path, s.permission]))).toEqual({
       unidades: 'manage_tenant',
       usuarios: 'manage_users',
-      escala: 'view_schedule',
+      escala: 'manage_schedule_settings',
       ponto: 'view_timeclock',
       modulos: 'manage_tenant',
     })
   })
 
   it('as seções de recurso previsto levam o selo "Prévia"', () => {
-    expect(SETTINGS_SECTIONS.filter((s) => s.badge === 'Prévia').map((s) => s.path)).toEqual(['escala', 'ponto'])
+    expect(SETTINGS_SECTIONS.filter((s) => s.badge === 'Prévia').map((s) => s.path)).toEqual(['ponto'])
   })
 })

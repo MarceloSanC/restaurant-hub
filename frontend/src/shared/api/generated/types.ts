@@ -89,7 +89,7 @@ export interface paths {
          * Start Impersonation
          * @description O `platform_admin` abre uma sessão que age como dono de um restaurante.
          *
-         *     Issue #282, ADR 0.0.0028. Resposta no formato do login. O token emitido tem o
+         *     Issue #282, ADR 0.0.0029. Resposta no formato do login. O token emitido tem o
          *     próprio admin como sujeito, papel `owner`, o restaurante escolhido como tenant e
          *     a claim `act` (RFC 8693 §4.1): não se passa por um dono real. Sair é o
          *     `POST /auth/logout` com o refresh desta sessão, que revoga só ela.
@@ -115,7 +115,7 @@ export interface paths {
          * List Platform Restaurants
          * @description O diretório da plataforma: restaurantes e unidades, em ordem de nome.
          *
-         *     Issue #282, ADR 0.0.0028. Exige `manage_platform` — os demais papéis e a sessão
+         *     Issue #282, ADR 0.0.0029. Exige `manage_platform` — os demais papéis e a sessão
          *     de acesso como dono recebem 403.
          */
         get: operations["list_platform_restaurants_api_v1_platform_restaurants_get"];
@@ -892,6 +892,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/scheduling-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Scheduling Settings
+         * @description A configuração vigente com a versão — os defaults na versão 0, se nunca gravada.
+         */
+        get: operations["get_scheduling_settings_api_v1_scheduling_settings_get"];
+        /**
+         * Update Scheduling Settings
+         * @description Grava a configuração inteira sobre `expected_version` — vale dali para frente.
+         */
+        put: operations["update_scheduling_settings_api_v1_scheduling_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1370,7 +1394,7 @@ export interface components {
         };
         /**
          * ImpersonationRequest
-         * @description O restaurante em que o `platform_admin` quer agir como dono (ADR 0.0.0028).
+         * @description O restaurante em que o `platform_admin` quer agir como dono (ADR 0.0.0029).
          *
          *     O restaurante é o **recurso** pedido, resolvido contra o banco (404 se não existe).
          *     O ator e o papel vêm do token; o papel efetivo é fixado em `owner` no use case.
@@ -1381,7 +1405,7 @@ export interface components {
         };
         /**
          * ImpersonatorResponse
-         * @description O `platform_admin` que age como dono numa sessão de acesso (ADR 0.0.0028).
+         * @description O `platform_admin` que age como dono numa sessão de acesso (ADR 0.0.0029).
          */
         ImpersonatorResponse: {
             /** User Id */
@@ -1475,7 +1499,7 @@ export interface components {
          *     `restaurant` é `null` para `platform_admin`, que não tem tenant; `units` vem em
          *     ordem de nome e id. Enxergar a unidade não é ter registro de funcionário nela.
          *
-         *     `impersonated_by` é sempre presente (issue #282, ADR 0.0.0028): `null` numa sessão
+         *     `impersonated_by` é sempre presente (issue #282, ADR 0.0.0029): `null` numa sessão
          *     normal; na sessão de acesso, o admin que age como dono — e então `role` é
          *     `owner`, e `restaurant` e `units` são os do restaurante do acesso.
          */
@@ -1584,6 +1608,16 @@ export interface components {
             type: "on_demand";
         };
         /**
+         * OperationalCalendarPayload
+         * @description O calendário operacional: dia de início da semana e corte do dia (`HH:MM`).
+         */
+        OperationalCalendarPayload: {
+            /** Week Start */
+            week_start: string;
+            /** Day Cutoff */
+            day_cutoff: string;
+        };
+        /**
          * PlatformRestaurantResponse
          * @description Um restaurante do diretório da plataforma, com as unidades em ordem de nome.
          */
@@ -1606,6 +1640,16 @@ export interface components {
             name: string;
             /** Timezone */
             timezone: string;
+        };
+        /**
+         * PolicyRulePayload
+         * @description Habilitação e modo de uma política configurável (`mode`: `block` ou `warn`).
+         */
+        PolicyRulePayload: {
+            /** Enabled */
+            enabled: boolean;
+            /** Mode */
+            mode: string;
         };
         /**
          * ProvisionRestaurantRequest
@@ -1770,6 +1814,16 @@ export interface components {
             version: number;
         };
         /**
+         * SchedulingSettingsResponse
+         * @description A configuração vigente e a versão dela (0: os defaults, nunca gravada).
+         */
+        SchedulingSettingsResponse: {
+            calendar: components["schemas"]["OperationalCalendarPayload"];
+            validation: components["schemas"]["ValidationConfigPayload"];
+            /** Version */
+            version: number;
+        };
+        /**
          * SetJobFunctionUnitsRequest
          * @description Substituição das unidades em que uma função vale (Stage 3.11, ADR 3.11.0001 §5).
          *
@@ -1887,6 +1941,16 @@ export interface components {
             timezone: string;
         };
         /**
+         * UpdateSchedulingSettingsRequest
+         * @description `PUT /scheduling-settings` — a configuração inteira sobre a versão vista (0: nunca).
+         */
+        UpdateSchedulingSettingsRequest: {
+            calendar: components["schemas"]["OperationalCalendarPayload"];
+            validation: components["schemas"]["ValidationConfigPayload"];
+            /** Expected Version */
+            expected_version: number;
+        };
+        /**
          * UserResponse
          * @description Usuário criado.
          *
@@ -1905,6 +1969,30 @@ export interface components {
             tenant_id: string | null;
             /** Unit Ids */
             unit_ids: string[];
+        };
+        /**
+         * ValidationConfigPayload
+         * @description A configuração de validação: as oito políticas configuráveis e os limites em minutos.
+         */
+        ValidationConfigPayload: {
+            overlap: components["schemas"]["PolicyRulePayload"];
+            rest_between_shifts: components["schemas"]["PolicyRulePayload"];
+            daily_cap: components["schemas"]["PolicyRulePayload"];
+            weekly_cap: components["schemas"]["PolicyRulePayload"];
+            workload: components["schemas"]["PolicyRulePayload"];
+            function_mismatch: components["schemas"]["PolicyRulePayload"];
+            over_coverage: components["schemas"]["PolicyRulePayload"];
+            break_divergence: components["schemas"]["PolicyRulePayload"];
+            /** Min Rest Minutes */
+            min_rest_minutes: number;
+            /** Daily Cap Minutes */
+            daily_cap_minutes: number;
+            /** Weekly Cap Minutes */
+            weekly_cap_minutes: number;
+            /** Workload Tolerance Minutes */
+            workload_tolerance_minutes: number;
+            /** Workload Direction */
+            workload_direction: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -3363,6 +3451,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyScheduleResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_scheduling_settings_api_v1_scheduling_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchedulingSettingsResponse"];
+                };
+            };
+        };
+    };
+    update_scheduling_settings_api_v1_scheduling_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSchedulingSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchedulingSettingsResponse"];
                 };
             };
             /** @description Validation Error */

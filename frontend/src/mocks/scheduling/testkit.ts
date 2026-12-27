@@ -1,5 +1,4 @@
-import type { SchedulingSettings } from '@/shared/api/planned'
-import type { Employee, ScheduleOperation, TimeRange } from '@/shared/api/schema'
+import type { Employee, ScheduleOperation, SchedulingSettings, TimeRange } from '@/shared/api/schema'
 import { addDays, combine, type IsoDate } from '@/shared/lib/datetime'
 import type { MockBand, MockDb, MockSchedule } from '../db'
 import { DEFAULT_SCHEDULING_SETTINGS } from '../seed/defaults'

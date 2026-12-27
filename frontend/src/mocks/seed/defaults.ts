@@ -1,6 +1,9 @@
-import type { SchedulingSettings } from '@/shared/api/planned'
+import type { SchedulingSettings } from '@/shared/api/schema'
 
-/** Defaults do backend (ADR 4.1.0003) — duplicados aqui porque mocks/ não importa entities/. */
+/**
+ * Defaults do backend (ADR 4.1.0003) — duplicados aqui porque mocks/ não importa entities/. Versão 0:
+ * o restaurante nunca gravou (ADR 4.8.0001 do backend).
+ */
 export const DEFAULT_SCHEDULING_SETTINGS: SchedulingSettings = {
   calendar: { week_start: 'monday', day_cutoff: '05:00' },
   validation: {
@@ -18,6 +21,5 @@ export const DEFAULT_SCHEDULING_SETTINGS: SchedulingSettings = {
     workload_tolerance_minutes: 0,
     workload_direction: 'excess',
   },
-  notify_on_publish: false,
-  version: 1,
+  version: 0,
 }

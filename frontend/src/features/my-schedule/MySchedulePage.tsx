@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query'
 import { CalendarClock, CalendarOff, ChevronLeft, ChevronRight, MapPin, UserRoundX } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -11,7 +10,7 @@ import { Button } from '@/shared/ui/button'
 import { Page, PageHeader, Stat } from '@/shared/ui/page'
 import { PageSkeleton } from '@/shared/ui/skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
-import { DEFAULT_SETTINGS, scheduleApi, scheduleKeys, useMySchedule, type UnitShift } from '@/entities/schedule'
+import { DEFAULT_SETTINGS, useMySchedule, useSchedulingSettings, type UnitShift } from '@/entities/schedule'
 import { useSession } from '@/entities/session'
 import { useWorkspace } from '@/entities/workspace'
 import { shiftMoments, shiftsByDay, shiftTime, totalMinutes, WEEK_DAYS, weekOf, type ShiftMoment } from './model'
@@ -38,20 +37,15 @@ export function MySchedulePage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [now] = useState(() => toNaive(new Date()))
 
-  // O início da semana é configuração do restaurante; quem só vê a própria escala não a
-  // lê (403) — para esses vale o default do backend (segunda, corte 05:00).
-  const settings = useQuery({
-    queryKey: scheduleKeys.settings(),
-    queryFn: scheduleApi.getSettings,
-    enabled: can('view_schedule'),
-    staleTime: 5 * 60_000,
-  })
+  // O início da semana é configuração do restaurante; só o dono a lê — para os demais vale o
+  // default do backend (segunda, corte 05:00), que o hook entrega sem chamar a API.
+  const settings = useSchedulingSettings()
   const calendar = settings.data?.calendar ?? DEFAULT_SETTINGS.calendar
   const today = operationalDayOf(now, calendar.day_cutoff)
   const currentWeek = weekOf(null, today, calendar.week_start)
   const firstDay = weekOf(searchParams.get('semana'), today, calendar.week_start)
   const lastDay = addDays(firstDay, WEEK_DAYS - 1)
-  const waitingSettings = can('view_schedule') && settings.isPending
+  const waitingSettings = settings.isPending
 
   const mine = useMySchedule(unitIds, firstDay, lastDay, !waitingSettings && workspace.isSuccess)
 

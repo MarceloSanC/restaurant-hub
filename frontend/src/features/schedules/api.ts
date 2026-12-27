@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { apiFetch } from '@/shared/api/client'
-import { PLANNED, type OperationalCalendar } from '@/shared/api/planned'
+import { PLANNED } from '@/shared/api/planned'
+import type { OperationalCalendar } from '@/shared/api/schema'
 import { operationalDayOf, startOfWeek, toNaive, type IsoDate } from '@/shared/lib/datetime'
 import { DEFAULT_SETTINGS, scheduleKeys, useSchedulingSettings } from '@/entities/schedule'
 

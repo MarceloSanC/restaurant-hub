@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { apiFetch, configureAuth } from '@/shared/api/client'
-import type { SchedulingSettings, UpdateSchedulingSettingsRequest } from '@/shared/api/planned'
+import type { SchedulingSettings, UpdateSchedulingSettingsRequest } from '@/shared/api/schema'
 import { fetchTransport, setTransport } from '@/shared/api/transport'
 import { apiFailure, connectStoredSessionAuth } from '@/test/helpers'
 import { IDS, installMock, loginAs } from '@/test/render'
@@ -8,8 +8,8 @@ import { getDb } from '../db'
 import { DEFAULT_SCHEDULING_SETTINGS } from '../seed/defaults'
 
 /**
- * Configuração de escala do restaurante — rota PREVISTA (Stages 4.6 e 4.8). Uma por
- * tenant, com concorrência otimista. Leitura: quem lê a escala; escrita: só o dono.
+ * Configuração de escala do restaurante — `GET`/`PUT /scheduling-settings` da Stage 4.8 do
+ * backend (ADR 4.8.0001). Uma por tenant, sob versão otimista; as duas rotas só do dono.
  */
 const FORBIDDEN = { status: 403, type: 'forbidden', detail: 'acesso negado' }
 const SCHEMA = { status: 422, type: 'validation_error', detail: 'requisição inválida' }
@@ -25,6 +25,11 @@ function payload(overrides: Partial<UpdateSchedulingSettingsRequest> = {}): Upda
 
 const withValidation = (patch: Record<string, unknown>) => ({ ...payload(), validation: { ...payload().validation, ...patch } })
 
+async function refusal(body: unknown) {
+  const error = await apiFailure(write(body))
+  return { status: error.status, type: error.type, code: (error.payload as { code?: string }).code }
+}
+
 beforeEach(() => {
   installMock()
   connectStoredSessionAuth()
@@ -36,8 +41,8 @@ afterEach(() => {
 })
 
 describe('GET /scheduling-settings', () => {
-  it.each(['owner', 'manager', 'hr'] as const)('%s lê a configuração — os defaults do backend (ADR 4.1.0003)', async (account) => {
-    await loginAs(account)
+  it('o dono lê os defaults do backend (ADR 4.1.0003) na versão 0 — nunca gravada', async () => {
+    await loginAs('owner')
     expect(await read()).toEqual({
       calendar: { week_start: 'monday', day_cutoff: '05:00' },
       validation: {
@@ -55,85 +60,81 @@ describe('GET /scheduling-settings', () => {
         workload_tolerance_minutes: 0,
         workload_direction: 'excess',
       },
-      notify_on_publish: false,
-      version: 1,
+      version: 0,
     })
   })
 
-  it('funcionário (não lê a escala da unidade) e admin da plataforma → 403', async () => {
-    for (const account of ['employee', 'admin'] as const) {
-      await loginAs(account)
-      expect(await apiFailure(read())).toMatchObject(FORBIDDEN)
-    }
+  it.each(['manager', 'hr', 'employee', 'admin'] as const)('%s → 403 (manage_schedule_settings é só do dono)', async (account) => {
+    await loginAs(account)
+    expect(await apiFailure(read())).toMatchObject(FORBIDDEN)
   })
 
   it('anônimo → 401', async () => {
     expect(await apiFailure(read())).toMatchObject({ status: 401, type: 'unauthorized' })
   })
 
-  it('restaurante sem configuração gravada recebe os defaults (criados na primeira leitura)', async () => {
+  it('restaurante sem configuração gravada recebe os defaults', async () => {
     delete getDb().settings[IDS.restaurant]
-    await loginAs('manager')
+    await loginAs('owner')
     expect(await read()).toEqual(DEFAULT_SCHEDULING_SETTINGS)
   })
 })
 
 describe('PUT /scheduling-settings', () => {
-  it('dono grava: devolve a configuração nova com a versão incrementada, e a leitura a confirma', async () => {
+  it('dono grava a partir da versão 0: devolve a configuração nova na versão 1, e a leitura a confirma', async () => {
     await loginAs('owner')
     const saved = await write({
       ...withValidation({ overlap: { enabled: true, mode: 'warn' }, daily_cap: { enabled: false, mode: 'block' }, min_rest_minutes: 720, workload_direction: 'both' }),
       calendar: { week_start: 'sunday', day_cutoff: '04:30' },
-      notify_on_publish: true,
     })
-    expect(saved).toMatchObject({
-      calendar: { week_start: 'sunday', day_cutoff: '04:30' },
-      notify_on_publish: true,
-      version: 2,
-    })
+    expect(saved).toMatchObject({ calendar: { week_start: 'sunday', day_cutoff: '04:30' }, version: 1 })
     expect(saved.validation).toMatchObject({
       overlap: { enabled: true, mode: 'warn' },
       daily_cap: { enabled: false, mode: 'block' },
       min_rest_minutes: 720,
       workload_direction: 'both',
     })
-    await loginAs('hr')
     expect(await read()).toEqual(saved)
   })
 
   it('gravar de novo exige a versão atual; a cada gravação a versão sobe 1', async () => {
     await loginAs('owner')
-    expect((await write(payload())).version).toBe(2)
-    expect((await write(payload({ expected_version: 2 }))).version).toBe(3)
+    expect((await write(payload())).version).toBe(1)
+    expect((await write(payload({ expected_version: 1 }))).version).toBe(2)
   })
 
-  it('versão defasada → 409 com as duas versões no corpo, e nada é gravado', async () => {
+  it('versão defasada → 409 scheduling_settings_version_conflict com as duas versões, e nada é gravado', async () => {
     await loginAs('owner')
-    await write(payload({ notify_on_publish: true }))
-    const error = await apiFailure(write(payload({ notify_on_publish: false })))
-    expect(error).toMatchObject({ status: 409, type: 'scheduling_error', detail: expect.stringMatching(/alterada por outra pessoa/) as string })
-    expect(error.payload).toMatchObject({ code: 'version_conflict', expected_version: 1, current_version: 2 })
-    expect(await read()).toMatchObject({ notify_on_publish: true, version: 2 })
+    await write(payload({ calendar: { week_start: 'friday', day_cutoff: '05:00' } }))
+    const error = await apiFailure(write(payload()))
+    expect(error).toMatchObject({ status: 409, type: 'scheduling_error' })
+    expect(error.payload).toMatchObject({ code: 'scheduling_settings_version_conflict', expected_version: 0, current_version: 1 })
+    expect(await read()).toMatchObject({ calendar: { week_start: 'friday' }, version: 1 })
   })
 
   it.each(['manager', 'hr', 'employee', 'admin'] as const)('%s não grava (403) — escrita é só do dono', async (account) => {
     await loginAs(account)
-    expect(await apiFailure(write(payload({ notify_on_publish: true })))).toMatchObject(FORBIDDEN)
+    expect(await apiFailure(write(payload()))).toMatchObject(FORBIDDEN)
     expect(getDb().settings[IDS.restaurant]).toEqual(DEFAULT_SCHEDULING_SETTINGS)
   })
 
-  it('calendário: dia da semana e corte do dia inválidos → 422 de domínio', async () => {
+  it('schema antes da autorização: corpo inválido de quem não é dono é 422, não 403', async () => {
+    await loginAs('manager')
+    expect(await apiFailure(write({}))).toMatchObject(SCHEMA)
+  })
+
+  it('calendário: corte e dia inválidos → 422 invalid_day_cutoff / invalid_weekday (o corte é conferido antes)', async () => {
     await loginAs('owner')
-    expect(await apiFailure(write({ ...payload(), calendar: { week_start: 'segunda', day_cutoff: '05:00' } }))).toMatchObject({
+    expect(await refusal({ ...payload(), calendar: { week_start: 'segunda', day_cutoff: '05:00' } })).toEqual({
       status: 422,
       type: 'scheduling_error',
-      detail: "dia da semana inválido: 'segunda'",
+      code: 'invalid_weekday',
     })
-    for (const cutoff of ['5:00', '24:00', '05:60', '05h', '']) {
-      expect(await apiFailure(write({ ...payload(), calendar: { week_start: 'monday', day_cutoff: cutoff } })), cutoff).toMatchObject({
+    for (const cutoff of ['5:00', '24:00', '05:60', '05h', '', '05:00:00']) {
+      expect(await refusal({ ...payload(), calendar: { week_start: 'segunda', day_cutoff: cutoff } }), cutoff).toEqual({
         status: 422,
         type: 'scheduling_error',
-        detail: `corte do dia inválido: '${cutoff}' (use HH:MM)`,
+        code: 'invalid_day_cutoff',
       })
     }
   })
@@ -143,29 +144,37 @@ describe('PUT /scheduling-settings', () => {
     expect((await write({ ...payload(), calendar: { week_start: 'saturday', day_cutoff: cutoff } })).calendar).toEqual({ week_start: 'saturday', day_cutoff: cutoff })
   })
 
-  it('parâmetros em minutos: inteiro e dentro do mínimo, senão 422 de domínio', async () => {
+  it('validação: modo, direção e limites fora da faixa → 422 invalid_validation_config', async () => {
     await loginAs('owner')
-    const cases: Array<[Record<string, unknown>, RegExp]> = [
-      [{ min_rest_minutes: -1 }, /descanso mínimo deve ser inteiro ≥ 0/],
-      [{ min_rest_minutes: 1.5 }, /descanso mínimo deve ser inteiro ≥ 0/],
-      [{ daily_cap_minutes: 0 }, /teto diário deve ser inteiro ≥ 1/],
-      [{ weekly_cap_minutes: 0 }, /teto semanal deve ser inteiro ≥ 1/],
-      [{ workload_tolerance_minutes: -5 }, /tolerância de carga deve ser inteiro ≥ 0/],
+    const cases: Array<Record<string, unknown>> = [
+      { min_rest_minutes: -1 },
+      { daily_cap_minutes: 0 },
+      { weekly_cap_minutes: 0 },
+      { workload_tolerance_minutes: -5 },
+      { weekly_cap_minutes: 2_147_483_648 },
+      { overlap: { enabled: true, mode: 'avisar' } },
+      { workload_direction: 'falta' },
     ]
-    for (const [patch, detail] of cases) {
-      expect(await apiFailure(write(withValidation(patch))), JSON.stringify(patch)).toMatchObject({
-        status: 422,
-        type: 'scheduling_error',
-        detail: expect.stringMatching(detail) as string,
-      })
+    for (const patch of cases) {
+      expect(await refusal(withValidation(patch)), JSON.stringify(patch)).toEqual({ status: 422, type: 'scheduling_error', code: 'invalid_validation_config' })
     }
-    expect((await write(withValidation({ min_rest_minutes: 0, workload_tolerance_minutes: 0, daily_cap_minutes: 1, weekly_cap_minutes: 1 }))).version).toBe(2)
+    expect((await write(withValidation({ min_rest_minutes: 0, workload_tolerance_minutes: 0, daily_cap_minutes: 1, weekly_cap_minutes: 1 }))).version).toBe(1)
   })
 
-  it('422 de schema: campo faltando, tipo errado, modo ou direção desconhecidos', async () => {
+  it('expected_version negativa ou acima do INTEGER → 422 invalid_schedule_request', async () => {
+    await loginAs('owner')
+    for (const expected of [-1, 2_147_483_647]) {
+      expect(await refusal(payload({ expected_version: expected })), String(expected)).toEqual({
+        status: 422,
+        type: 'scheduling_error',
+        code: 'invalid_schedule_request',
+      })
+    }
+  })
+
+  it('422 de schema: campo faltando ou a mais, tipo errado', async () => {
     await loginAs('owner')
     const base = payload()
-    const { notify_on_publish: _notify, ...withoutNotify } = base
     const { calendar: _calendar, ...withoutCalendar } = base
     const { validation: _validation, ...withoutValidation } = base
     const { expected_version: _version, ...withoutVersion } = base
@@ -173,29 +182,31 @@ describe('PUT /scheduling-settings', () => {
     const bodies: unknown[] = [
       {},
       null,
-      withoutNotify,
       withoutCalendar,
       withoutValidation,
       withoutVersion,
       { ...base, expected_version: '1' },
-      { ...base, notify_on_publish: 'sim' },
+      { ...base, expected_version: 1.5 },
       { ...base, calendar: { week_start: 'monday' } },
       { ...base, calendar: { day_cutoff: '05:00' } },
+      { ...base, calendar: { ...base.calendar, timezone: 'UTC' } },
       { ...base, validation: validationWithoutOverlap },
-      withValidation({ overlap: { enabled: true, mode: 'avisar' } }),
+      withValidation({ unavailability: { enabled: false, mode: 'warn' } }),
       withValidation({ overlap: { enabled: 'sim', mode: 'warn' } }),
+      withValidation({ overlap: { enabled: true, mode: 'warn', extra: 1 } }),
       withValidation({ overlap: 'block' }),
-      withValidation({ workload_direction: 'falta' }),
       withValidation({ min_rest_minutes: '660' }),
+      withValidation({ min_rest_minutes: 1.5 }),
     ]
     for (const body of bodies) expect(await apiFailure(write(body)), JSON.stringify(body)).toMatchObject(SCHEMA)
     expect(getDb().settings[IDS.restaurant]).toEqual(DEFAULT_SCHEDULING_SETTINGS)
   })
 
-  it('a indisponibilidade não é configurável: uma regra "unavailability" enviada é ignorada', async () => {
+  it('notify_on_publish (Stage 4.6) não é deste contrato: o corpo o tolera e nada é gravado', async () => {
     await loginAs('owner')
-    const saved = await write(withValidation({ unavailability: { enabled: false, mode: 'warn' } }))
-    expect(saved.validation).not.toHaveProperty('unavailability')
+    const saved = await write({ ...payload(), notify_on_publish: true })
+    expect(saved).not.toHaveProperty('notify_on_publish')
+    expect(getDb().settings[IDS.restaurant]).not.toHaveProperty('notify_on_publish')
   })
 
   it('a configuração é por restaurante: gravar num não altera o outro', async () => {
@@ -203,8 +214,8 @@ describe('PUT /scheduling-settings', () => {
     db.restaurants.push({ id: 'tenant-alheio', name: 'Concorrente' })
     db.settings['tenant-alheio'] = structuredClone(DEFAULT_SCHEDULING_SETTINGS)
     await loginAs('owner')
-    await write(payload({ notify_on_publish: true }))
+    await write(payload({ calendar: { week_start: 'tuesday', day_cutoff: '05:00' } }))
     expect(db.settings['tenant-alheio']).toEqual(DEFAULT_SCHEDULING_SETTINGS)
-    expect(db.settings[IDS.restaurant]?.notify_on_publish).toBe(true)
+    expect(db.settings[IDS.restaurant]?.calendar.week_start).toBe('tuesday')
   })
 })

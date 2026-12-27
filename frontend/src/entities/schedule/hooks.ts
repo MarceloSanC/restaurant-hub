@@ -2,10 +2,26 @@ import { useQueries, useQuery } from '@tanstack/react-query'
 import { isApiError } from '@/shared/api/errors'
 import type { MyShift } from '@/shared/api/schema'
 import type { IsoDate } from '@/shared/lib/datetime'
+import { useSession } from '@/entities/session'
 import { scheduleApi, scheduleKeys } from './api'
+import { DEFAULT_SETTINGS } from './model'
 
+/**
+ * A configuração de escala do restaurante. A rota é só do dono (`manage_schedule_settings`,
+ * ADR 4.8.0001 do backend): os demais papéis não a pedem — o 403 seria certo — e recebem os
+ * defaults do backend como `placeholderData` (a consulta sai de `pending` sem ir ao servidor,
+ * então quem espera o calendário para buscar outra coisa não fica preso).
+ */
 export function useSchedulingSettings() {
-  return useQuery({ queryKey: scheduleKeys.settings(), queryFn: scheduleApi.getSettings, staleTime: 5 * 60_000 })
+  const { can } = useSession()
+  const allowed = can('manage_schedule_settings')
+  return useQuery({
+    queryKey: scheduleKeys.settings(),
+    queryFn: scheduleApi.getSettings,
+    staleTime: 5 * 60_000,
+    enabled: allowed,
+    placeholderData: allowed ? undefined : DEFAULT_SETTINGS,
+  })
 }
 
 export function useSchedule(unitId: string | undefined, scheduleId: string | undefined) {
