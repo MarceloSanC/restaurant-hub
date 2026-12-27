@@ -724,7 +724,8 @@ async def _corpo_403(client: AsyncClient, ambiente: _Ambiente) -> dict[str, obje
         _fuso(unidade), json={"timezone": "UTC"}, headers=ambiente.auth(employee)
     )
     assert resposta.status_code == HTTPStatus.FORBIDDEN
-    return resposta.json()
+    corpo: dict[str, object] = resposta.json()
+    return corpo
 
 
 @pytest.mark.parametrize("cenario", ["outro-tenant", "unidade-alheia", "unidade-inexistente"])
