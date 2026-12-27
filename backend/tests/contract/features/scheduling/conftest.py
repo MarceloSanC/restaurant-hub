@@ -14,12 +14,31 @@ alto sem banco: a fixture `engine` não tem caminho de skip (ADR 2.3.0001).
 """
 
 from collections.abc import Callable, Iterator
-from datetime import time
+from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
 
 import pytest
 from sqlalchemy import Engine
 
+from restaurant_hub.features.identity.application.facade import IdentityFacade
+from restaurant_hub.features.identity.application.use_cases.find_account_by_email import (
+    FindAccountByEmailUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.get_account_role import (
+    GetAccountRoleUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.get_login_emails import (
+    GetLoginEmailsUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.provision_account import (
+    ProvisionAccountUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.revoke_all_sessions import (
+    RevokeAllSessionsUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.send_invitation import (
+    SendInvitationUseCase,
+)
 from restaurant_hub.features.identity.domain.entities.user import User
 from restaurant_hub.features.identity.domain.value_objects.email import Email
 from restaurant_hub.features.identity.domain.value_objects.identifiers import (
@@ -97,6 +116,19 @@ from restaurant_hub.features.staff.domain.value_objects.unit_enablement import U
 from restaurant_hub.features.staff.domain.value_objects.workload_profile import FixedSchedule
 from tests.conftest import truncar_tudo
 from tests.contract.features.scheduling.support import read_trail, seed_settings
+from tests.fakes.features.identity.fake_password_hasher import FakePasswordHasher
+from tests.fakes.features.identity.fake_setup_token_issuer import FakeSetupTokenIssuer
+from tests.fakes.features.identity.in_memory_password_setup_token_repository import (
+    InMemoryPasswordSetupTokenRepository,
+)
+from tests.fakes.features.identity.in_memory_restaurant_repository import (
+    InMemoryRestaurantRepository,
+)
+from tests.fakes.features.identity.in_memory_session_repository import (
+    InMemorySessionRepository,
+)
+from tests.fakes.features.identity.in_memory_unit_of_work import InMemoryUnitOfWork
+from tests.fakes.features.identity.in_memory_unit_repository import InMemoryUnitRepository
 from tests.fakes.features.identity.in_memory_user_repository import InMemoryUserRepository
 from tests.fakes.features.scheduling.in_memory_login_email_directory import (
     InMemoryLoginEmailDirectory,
@@ -108,6 +140,9 @@ from tests.fakes.features.scheduling.in_memory_schedule_repository import (
     InMemoryScheduleRepository,
 )
 from tests.fakes.features.scheduling.in_memory_staff_read import InMemoryStaffRead
+from tests.fakes.shared.fake_clock import FakeClock
+from tests.fakes.shared.fake_id_generator import FakeIdGenerator
+from tests.fakes.shared.recording_email_sender import RecordingEmailSender
 
 T1, T2 = TenantId("t1"), TenantId("t2")
 
@@ -302,8 +337,39 @@ def _diretorio_fake() -> LoginEmailDirectory:
     return fake
 
 
+def _fachada_de_identity(users: InMemoryUserRepository) -> IdentityFacade:
+    """A `IdentityFacade` com os use cases reais, sobre fakes de identity (issue #322).
+
+    Só `login_emails` é exercitada aqui; os outros use cases entram porque a fachada é
+    uma só, montada como no `composition_root`.
+    """
+    tokens = InMemoryPasswordSetupTokenRepository()
+    clock = FakeClock(datetime(2026, 12, 27, 12, 0, tzinfo=UTC))
+    return IdentityFacade(
+        provision_account=ProvisionAccountUseCase(
+            users=users,
+            restaurants=InMemoryRestaurantRepository(),
+            units=InMemoryUnitRepository(),
+            hasher=FakePasswordHasher(),
+            tokens=tokens,
+            token_issuer=FakeSetupTokenIssuer(),
+            id_generator=FakeIdGenerator(),
+            clock=clock,
+            invitation_ttl=timedelta(hours=72),
+            handover_ttl=timedelta(hours=168),
+            base_url="https://contrato.exemplo",
+            unit_of_work=InMemoryUnitOfWork(users, tokens),
+        ),
+        send_invitation=SendInvitationUseCase(RecordingEmailSender()),
+        revoke_all_sessions=RevokeAllSessionsUseCase(InMemorySessionRepository(), clock),
+        get_account_role=GetAccountRoleUseCase(users),
+        find_account_by_email=FindAccountByEmailUseCase(users),
+        get_login_emails=GetLoginEmailsUseCase(users),
+    )
+
+
 def _diretorio_real() -> LoginEmailDirectory:
-    """O adapter ligado como no `composition_root`, sobre o repositório de usuários em memória."""
+    """O adapter ligado como no `composition_root`: sobre a fachada de identity real."""
     users = InMemoryUserRepository()
     for user_id, email, tenant, papel in _CONTAS:
         users.users[UserId(user_id)] = User(
@@ -312,7 +378,7 @@ def _diretorio_real() -> LoginEmailDirectory:
             role=papel,
             tenant_id=None if tenant is None else RestaurantId(tenant),
         )
-    return LocalLoginEmailDirectory(find_account=lambda uid: users.find_by_id(UserId(uid)))
+    return LocalLoginEmailDirectory(_fachada_de_identity(users))
 
 
 @pytest.fixture(params=LOGIN_EMAIL_IMPLEMENTATIONS)

@@ -74,6 +74,11 @@ _PAR_DE_SCHEDULING_IDENTITY = (
 )
 _GATEWAY = _SCHEDULING / "adapters" / "out" / "staff" / "local_staff_read_adapter.py"
 _GUARD = _SCHEDULING / "adapters" / "out" / "identity" / "local_access_guard.py"
+# Issue #322 — o segundo adapter da mesma aresta: o diretório de e-mails de login do aviso de
+# publicação lê pela `IdentityFacade`, e não mais por um chamável sobre o repositório.
+_DIRETORIO_DE_EMAILS = (
+    _SCHEDULING / "adapters" / "out" / "identity" / "local_login_email_directory.py"
+)
 
 # O vocabulário de decisão dos vizinhos. Não basta não importar: **nomear** o
 # tipo já é conhecer como o outro BC decide, e é o começo de reimplementar a
@@ -200,8 +205,8 @@ def test_ca18_so_os_adapters_das_arestas_importam_vizinho_e_so_a_fachada() -> No
 
     `lint-imports` já cobriria isto, mas o faz sobre o grafo que o contrato descreve — e o
     contrato é editável. Aqui a asserção não passa por ele: os únicos importadores de
-    vizinho são o gateway de staff e o guard de identity, cada um importando só a fachada do
-    seu vizinho.
+    vizinho são o gateway de staff e os dois adapters de identity (o guard e o diretório de
+    e-mails de login, issue #322), cada um importando só a fachada do seu vizinho.
     """
     culpados: dict[str, list[str]] = {}
     importadores: dict[str, set[str]] = {fachada: set() for fachada in _ARESTAS.values()}
@@ -224,7 +229,10 @@ def test_ca18_so_os_adapters_das_arestas_importam_vizinho_e_so_a_fachada() -> No
     # supressão vira erro (`unmatched_ignore_imports_alerting`) — e aqui também.
     assert importadores == {
         _MODULO_DA_FACHADA: {_GATEWAY.relative_to(_SCHEDULING).as_posix()},
-        _MODULO_DA_FACHADA_DE_IDENTITY: {_GUARD.relative_to(_SCHEDULING).as_posix()},
+        _MODULO_DA_FACHADA_DE_IDENTITY: {
+            _GUARD.relative_to(_SCHEDULING).as_posix(),
+            _DIRETORIO_DE_EMAILS.relative_to(_SCHEDULING).as_posix(),
+        },
     }
 
 

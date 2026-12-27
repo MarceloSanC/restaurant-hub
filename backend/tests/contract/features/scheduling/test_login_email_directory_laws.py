@@ -1,10 +1,10 @@
 """Leis L-LE1 e L-LE2 do `LoginEmailDirectory` (Stage 4.6, ADR 4.6.0001).
 
 Parametrizada por implementação (fixture `diretorio` do `conftest.py`): o fake e o adapter
-real, este ligado como no `composition_root` (`find_by_id` do repositório de usuários) sobre o
-repositório em memória — a leitura do Postgres por id é lei do `UserRepository`, coberta pela
-suíte dele. O mundo é o mesmo: duas contas do tenant, uma de outro tenant e um
-`platform_admin` sem tenant.
+real, este ligado como no `composition_root` — sobre a `IdentityFacade` com os use cases reais
+(issue #322) — e o repositório de usuários em memória; a leitura do Postgres por id é lei do
+`UserRepository`, coberta pela suíte dele. O mundo é o mesmo: duas contas do tenant, uma de
+outro tenant e um `platform_admin` sem tenant.
 """
 
 import pytest
