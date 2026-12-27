@@ -192,7 +192,7 @@ class UpdateSchedulingSettingsCommand:
     """Gravação da configuração inteira do restaurante sobre a versão vista (ADR 4.8.0001).
 
     Sem unidade: a configuração é do tenant (ADR 4.1.0003). `expected_version` 0 é "nunca
-    gravada".
+    gravada". `notify_on_publish` liga o e-mail da publicação (Stage 4.6, ADR 4.6.0001).
     """
 
     actor: Actor = field(repr=False)
@@ -200,3 +200,4 @@ class UpdateSchedulingSettingsCommand:
     calendar: OperationalCalendar
     validation: ValidationConfig
     expected_version: int
+    notify_on_publish: bool

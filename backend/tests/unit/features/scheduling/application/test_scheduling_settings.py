@@ -109,6 +109,7 @@ def _gravar(
     calendar: OperationalCalendar | None = None,
     validation: ValidationConfig | None = None,
     expected_version: object = 0,
+    notify_on_publish: bool = False,
 ) -> SchedulingSettingsResult:
     return _update(world).execute(
         UpdateSchedulingSettingsCommand(
@@ -117,6 +118,7 @@ def _gravar(
             calendar or OperationalCalendar.default(),
             validation or ValidationConfig.default(),
             expected_version,  # type: ignore[arg-type]
+            notify_on_publish,
         )
     )
 
@@ -127,17 +129,22 @@ def _gravar(
 def test_tenant_que_nunca_gravou_le_os_defaults_na_versao_0(world: World) -> None:
     lida = _get(world).execute(GetSchedulingSettingsQuery(world.manager, T1))
     assert lida == SchedulingSettingsResult(
-        calendar=OperationalCalendar.default(), validation=ValidationConfig.default(), version=0
+        calendar=OperationalCalendar.default(),
+        validation=ValidationConfig.default(),
+        notify_on_publish=False,
+        version=0,
     )
 
 
 def test_gravar_devolve_a_versao_nova_e_a_leitura_a_ve(world: World) -> None:
-    gravada = _gravar(world, calendar=_QUARTA, validation=_TETO_CURTO)
-    assert gravada == SchedulingSettingsResult(_QUARTA, _TETO_CURTO, 1)
+    gravada = _gravar(world, calendar=_QUARTA, validation=_TETO_CURTO, notify_on_publish=True)
+    assert gravada == SchedulingSettingsResult(_QUARTA, _TETO_CURTO, True, 1)
     assert _get(world).execute(GetSchedulingSettingsQuery(world.manager, T1)) == gravada
+    # A gravação é inteira: a segunda, sem o aviso, o desliga (Stage 4.6).
     segunda = _gravar(world, expected_version=1)
     assert segunda.version == 2  # noqa: PLR2004
     assert segunda.calendar == OperationalCalendar.default()
+    assert segunda.notify_on_publish is False
 
 
 def test_versao_vencida_e_recusada_e_nada_muda(world: World) -> None:
@@ -228,7 +235,13 @@ def _semear_ana_de_seis_horas(world: World) -> None:
 
 def _publicar(world: World) -> PublishScheduleUseCase:
     return PublishScheduleUseCase(
-        world.schedules, world.config, world.staff, world.clock, world.guard
+        world.schedules,
+        world.config,
+        world.staff,
+        world.clock,
+        world.guard,
+        login_emails=world.emails,
+        email_sender=world.sender,
     )
 
 

@@ -252,7 +252,7 @@ CENARIOS: Final[dict[str, Cenario]] = {
     "update_scheduling_settings": Cenario(
         UpdateSchedulingSettingsUseCase,
         lambda a: UpdateSchedulingSettingsCommand(
-            a, T1, _NOVA_DO_CALENDARIO, ValidationConfig.default(), 1
+            a, T1, _NOVA_DO_CALENDARIO, ValidationConfig.default(), 1, False
         ),
         PERMISSION_MANAGE_SCHEDULE_SETTINGS,
         le_o_sujeito=False,
@@ -286,6 +286,8 @@ def _montar(classe: type, world: World, guard: object) -> object:
         "ids": world.ids,
         "clock": world.clock,
         "guard": guard,
+        "login_emails": world.emails,
+        "email_sender": world.sender,
     }
     parametros = list(inspect.signature(classe).parameters)
     return classe(**{nome: fakes[nome] for nome in parametros})

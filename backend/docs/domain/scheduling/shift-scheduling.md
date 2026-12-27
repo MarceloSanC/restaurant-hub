@@ -5,7 +5,7 @@ when-use: Consultar antes de escrever o concept.md de qualquer Stage do Step 4 (
 keywords: [domain, scheduling, shift-scheduling, escala, semana, dia-operacional, horario-de-corte, faixa, turno, intervalo, demanda, vaga, alocacao, excecao-de-funcao, sobre-cobertura, reconciliacao-na-leitura, desligamento, escala-vigente, publicacao, auditoria, versao, concorrencia, validacao, block, warn, aceite-consciente, sobreposicao, interjornada, teto-de-horas, carga-contratada, conta-para-a-carga, indisponibilidade, calendario, minha-escala, notificacao, imagem, fuso-horario, clt, lingua-ubiqua]
 status: accepted
 created_at: 2026-09-13
-updated_at: 2026-12-13
+updated_at: 2026-12-14
 bounded_context: scheduling
 subdomain: shift-scheduling
 references:
@@ -50,6 +50,7 @@ references:
   - ../../adr/4_2_0002-evaluator-input-and-violation-identity.md
   - ../../adr/4_3_0005-demand-accepts-only-functions-enabled-in-the-unit.md
   - ../../adr/4_4_0005-save-checks-the-neighbour-versions-the-evaluation-read.md
+  - ../../adr/4_6_0001-publication-emails-the-affected-staff-after-commit-when-the-restaurant-opts-in.md
   - ../../adr/4_8_0001-scheduling-settings-are-written-forward-only-under-a-version.md
 ---
 
@@ -761,10 +762,12 @@ funcionários afetados com e-mail cadastrado (reuso do EmailSender de 2.5)" (`ro
 - O e-mail é **efeito** da publicação, não parte do agregado ("hook de notificação" em
   `publish_schedule`, `roadmap.md` §Stage 4.6 › `arquivos_a_modificar`). O roadmap não diz o que acontece quando o envio falha.
 
-> **Lacuna para o concept da Stage 4.6:** (a) **agrupamento/debounce** — sob F1 cada alteração
-> salva é uma publicação; sem agrupador, um ajuste de duas mutações gera dois e-mails; (b)
-> **"afetados"** (todos da escala × só quem teve alocação alterada desde o último envio); (c) se
-> a **falha de envio** desfaz ou não a mutação; (d) conteúdo do e-mail e onde a flag persiste.
+> **Lacuna fechada pela Stage 4.6 ([ADR 4.6.0001](../../adr/4_6_0001-publication-emails-the-affected-staff-after-commit-when-the-restaurant-opts-in.md)):** (a) **sem
+> agrupamento/debounce** na v1 — cada publicação efetiva é um e-mail por afetado; (b) **afetado** é o
+> registro ativo cujos turnos nesta escala, como a "minha escala" os mostra, foram introduzidos,
+> mudados ou removidos pelo lote; (c) a **falha de envio** não desfaz nem recusa a publicação — o
+> e-mail sai depois do `save` e a falha vai ao log; (d) texto puro com os turnos do funcionário na
+> escala, e a flag é a coluna `scheduling_settings.notify_on_publish` (migration 0011).
 
 **Imagem/tabela (Stage 4.7).** "Imagem/tabela gerada **sob demanda** (botão gerar/imprimir) para
 divulgação manual" (`overview.md` §3 › "imagem/tabela gerada sob demanda"); da **escala vigente** do período (`roadmap.md` §Stage 4.7 › "Descrição humana", `definition_of_done`); port `ScheduleRenderer` (§Stage 4.7 › `arquivos_a_criar`, `contratos_introduzidos`); **formato e biblioteca em ADR na 4.7** (§"Lacunas conhecidas" › "Formato da imagem da escala"); envio
@@ -1143,7 +1146,7 @@ F10 (sobre-cobertura) decidida em 2026-09-26, durante o tratamento dos findings 
 | **4.4 (technical)** | localização do adapter cross-BC (§3.10.1) — *fechada pela Stage 4.4: `scheduling/adapters/out/staff/` sobre a fachada de staff, segundo par do `bc-independence` (ADR 4.4.0004)* |
 | **4.5** | nomes das permissões; salvar × editar; config tenant-wide; promoção do `AccessGuard` (§4); atualizar o comentário de `role.py` › `_ROLE_PERMISSIONS` ("nenhuma permissão sobre a escala", superado pela errata do ADR 3.4.0006) junto com o mapa de papéis — *nota 2026-11-09: o comentário foi atualizado na issue #127; a 4.5 só o confere ao estender o mapa — fechada pela Stage 4.5: nomes e mapa no ADR 4.5.0001 (o comentário de `role.py` reescrito), salvar = editar, `manage_schedule_settings` tenant-wide só do dono, sem promoção do guard (ADR 4.5.0003)* |
 | **4.5** | status e corpo da recusa `JobFunctionNotEnabledInUnitError`; como a borda sinaliza a demanda gravada antes de a função deixar de valer na unidade (§3.3; ADR 4.3.0005) — *fechada pela Stage 4.5: 409 com `job_function_id` e `function_enabled_in_unit` em toda demanda (ADR 4.5.0002; ADR 4.5.0003)* |
-| **4.6** | agrupamento/debounce; "afetados"; falha de envio; conteúdo; onde a flag persiste (§3.8) |
+| **4.6** | agrupamento/debounce; "afetados"; falha de envio; conteúdo; onde a flag persiste (§3.8) — *fechada pela Stage 4.6: sem debounce, afetado = turnos da escala mudados, falha absorvida depois do `save`, texto puro, coluna `notify_on_publish` da configuração (ADR 4.6.0001)* |
 | **4.7** | formato e biblioteca da imagem — delegado pelo roadmap §"Lacunas conhecidas" › "Formato da imagem da escala" (§3.8) |
 | **7.2 / 8.1** | contratos de leitura; "o que valia naquele dia" via auditoria (§3.10.3); grandezas "não conta" e "exceção de função" (§3.10.4) |
 | **sem Stage (roadmap)** | gates dos Steps 7/8: registros inativos invisíveis até a página de histórico de funcionários (limite (2) de F7, §3.4) |

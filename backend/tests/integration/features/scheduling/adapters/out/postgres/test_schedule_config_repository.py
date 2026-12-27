@@ -62,6 +62,7 @@ def _linha(tenant_id: str, **alteracao: object) -> dict[str, Any]:
         "weekly_cap_minutes": 2603,
         "workload_tolerance_minutes": 4,
         "workload_direction": "both",
+        "notify_on_publish": True,
         "version": 1,
     }
     for policy, regra in _REGRAS.items():
@@ -118,6 +119,7 @@ _NAO_DEFAULT = SchedulingSettings(
         workload_tolerance_minutes=4,
         workload_direction=WorkloadDirection.BOTH,
     ),
+    notify_on_publish=True,
 )
 
 

@@ -1,10 +1,12 @@
-"""Leis L-ST1…L-ST6 do `StaffReadPort` (concept 4.3 §4; CA21; L-ST6 da issue #209).
+"""Leis L-ST1…L-ST7 do `StaffReadPort` (concept 4.3 §4; CA21; L-ST6 da issue #209; L-ST7 da 4.6).
 
 Parametrizada por implementação: nesta Stage só o fake; a 4.4 acrescenta o adapter
 real ao `params` da fixture `mundo` (precedente 3.5). O mundo semeado é o mesmo para
 toda implementação: dois tenants, duas unidades, ativos, um desligado, vínculos de
 login, catálogo e habilitação de função por unidade.
 """
+
+import dataclasses
 
 import pytest
 
@@ -82,4 +84,16 @@ def test_l_st6_funcoes_da_unidade_sao_as_habilitadas_nela_e_so_elas(mundo: Staff
 
 def test_os_valores_do_registro_chegam_inteiros(mundo: StaffReadPort) -> None:
     (ana,) = mundo.list_members(_T1, _U1, frozenset({EmployeeId("ana")}))
-    assert ana == _membro("ana", _U1)
+    assert ana == dataclasses.replace(_membro("ana", _U1), user_id="user-ana")
+
+
+def test_l_st7_o_registro_leva_o_login_vinculado_ou_none(mundo: StaffReadPort) -> None:
+    """Stage 4.6 (ADR 4.6.0001): o e-mail da publicação acha o destinatário por este campo."""
+    registros = mundo.list_members(
+        _T1, _U1, frozenset({EmployeeId("ana"), EmployeeId("bia"), EmployeeId("caio")})
+    )
+    assert {m.employee_id: m.user_id for m in registros} == {
+        "ana": "user-ana",
+        "bia": None,
+        "caio": "user-caio",
+    }

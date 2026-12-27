@@ -114,7 +114,13 @@ def _evaluate(world: World) -> EvaluateScheduleUseCase:
 
 def _publish(world: World) -> PublishScheduleUseCase:
     return PublishScheduleUseCase(
-        world.schedules, world.config, world.staff, world.clock, world.guard
+        world.schedules,
+        world.config,
+        world.staff,
+        world.clock,
+        world.guard,
+        login_emails=world.emails,
+        email_sender=world.sender,
     )
 
 

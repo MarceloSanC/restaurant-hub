@@ -648,6 +648,9 @@ NON_WRITING_PORTS: dict[str, str] = {
     "UnitOfWork": "é a própria unidade de trabalho da regra 10 (UNIT_OF_WORK_PORT)",
     "AccessGuard": "autentica e autoriza (scheduling e staff, homônimos); só lê",
     "StaffReadPort": "scheduling lê staff pela fachada de leitura (list_*); não grava",
+    "LoginEmailDirectory": (
+        "scheduling lê o e-mail de login dos afetados pela publicação (Stage 4.6); não grava"
+    ),
     "Clock": "lê a hora; não grava",
     "IdGenerator": "gera o identificador em memória; não grava",
     "EmailSender": (

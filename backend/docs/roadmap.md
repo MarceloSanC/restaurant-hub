@@ -6,7 +6,7 @@ keywords: [roadmap, steps, stages, planejamento, escala, saas, restaurantes]
 status: in_progress
 created_at: 2026-07-10
 updated_at: 2026-12-14
-last_reviewed_at: 2026-12-02
+last_reviewed_at: 2026-12-14
 ---
 
 # Roadmap — restaurant-hub
@@ -144,7 +144,7 @@ graph LR
 | `4.3-scheduling-application` | Use cases da escala | application | done | `4.2-validation-policies` |
 | `4.4-scheduling-persistence` | Persistência da escala + auditoria | adapters/out/postgres | done | `4.3-scheduling-application` |
 | `4.5-scheduling-http` | API do editor e consulta de escala | adapters/inbound/http | done | `4.4-scheduling-persistence`, `3.10-login-link-management` |
-| `4.6-schedule-notifications` | Notificação de publicação por e-mail | vertical (scheduling) | draft | `4.5-scheduling-http` |
+| `4.6-schedule-notifications` | Notificação de publicação por e-mail | vertical (scheduling) | done | `4.5-scheduling-http` |
 | `4.7-schedule-image` | Imagem/tabela da escala sob demanda | vertical (scheduling) | draft | `4.5-scheduling-http` |
 | `4.8-scheduling-settings` | Edição da configuração de escala do restaurante (calendário e validação) | vertical (scheduling) | done | `4.5-scheduling-http` |
 | `5.1-autofill-domain` | Algoritmo de auto-preenchimento | domain | draft | `4.7-schedule-image` |

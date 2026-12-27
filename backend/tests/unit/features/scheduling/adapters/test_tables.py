@@ -323,7 +323,7 @@ def test_as_politicas_configuraveis_sao_os_campos_policy_rule_de_validation_conf
 
 
 def test_scheduling_settings_tem_uma_coluna_por_campo_da_configuracao() -> None:
-    """Calendário, um par por política, os limites, a direção e a versão — e nada mais."""
+    """Calendário, um par por política, os limites, a direção, a versão e o aviso — e nada mais."""
     esperadas = {
         "tenant_id",
         "week_start",
@@ -333,6 +333,7 @@ def test_scheduling_settings_tem_uma_coluna_por_campo_da_configuracao() -> None:
         *(name for name, _ in LIMIT_CHECKS),
         "workload_direction",
         "version",
+        "notify_on_publish",
     }
     assert {c.name for c in scheduling_settings.columns} == esperadas
     assert isinstance(scheduling_settings.c.version.type, Integer)

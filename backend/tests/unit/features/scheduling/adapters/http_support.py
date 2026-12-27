@@ -69,7 +69,13 @@ PROVEDORES: dict[Callable[..., Any], Callable[[World], object]] = {
         w.schedules, w.config, w.staff, w.guard
     ),
     router_module._get_publish_schedule: lambda w: PublishScheduleUseCase(
-        w.schedules, w.config, w.staff, w.clock, w.guard
+        w.schedules,
+        w.config,
+        w.staff,
+        w.clock,
+        w.guard,
+        login_emails=w.emails,
+        email_sender=w.sender,
     ),
     router_module._get_calendar: lambda w: GetCalendarUseCase(w.schedules, w.staff, w.guard),
     router_module._get_list_past_schedules: lambda w: ListPastSchedulesUseCase(

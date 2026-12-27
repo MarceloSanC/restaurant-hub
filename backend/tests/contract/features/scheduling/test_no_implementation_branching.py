@@ -54,6 +54,7 @@ _MODULOS_DE_LEI: dict[str, str] = {
     "test_schedule_repository_laws.py": "schedule_repo",
     "test_schedule_config_repository_laws.py": "config_world",
     "test_staff_read_port_laws.py": "mundo",
+    "test_login_email_directory_laws.py": "diretorio",
 }
 _PADRAO_DE_MODULO_DE_LEI = "test_*laws*.py"
 

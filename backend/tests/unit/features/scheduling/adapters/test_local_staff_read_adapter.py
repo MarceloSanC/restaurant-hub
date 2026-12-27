@@ -41,6 +41,7 @@ _ANA = StaffRecord(
     job_function_ids=frozenset({"cozinheiro", "caixa"}),
     weekly_hours=Decimal("22.33"),
     unavailabilities=(_JANELA,),
+    user_id="user-ana",
 )
 _BIA = StaffRecord(
     employee_id="bia",
@@ -100,6 +101,7 @@ def test_o_registro_vira_staff_member_campo_a_campo() -> None:
         job_function_ids=frozenset({JobFunctionId("cozinheiro"), JobFunctionId("caixa")}),
         contracted_weekly_hours=Decimal("22.33"),
         unavailabilities=(UnavailabilityWindow(start=_JANELA[0], end=_JANELA[1]),),
+        user_id="user-ana",
     )
     assert type(ana.unavailabilities[0]) is UnavailabilityWindow
     assert type(ana.contracted_weekly_hours) is Decimal
@@ -110,7 +112,12 @@ def test_sob_demanda_e_inativo_atravessam() -> None:
     adapter, fachada = _adapter()
     ids = frozenset({EmployeeId("ana"), EmployeeId("bia")})
     _, bia = adapter.list_members(TenantId("t1"), UnitId("u1"), ids)
-    assert (bia.active, bia.contracted_weekly_hours, bia.unavailabilities) == (False, None, ())
+    assert (bia.active, bia.contracted_weekly_hours, bia.unavailabilities, bia.user_id) == (
+        False,
+        None,
+        (),
+        None,
+    )
     assert fachada.chamadas == [("lote", "t1", "u1", frozenset({"ana", "bia"}))]
 
 

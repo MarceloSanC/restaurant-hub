@@ -170,11 +170,14 @@ class SchedulingSettingsResult:
     Attributes:
         calendar: o calendário operacional — o gravado, ou o default.
         validation: a configuração de validação — a gravada, ou a default.
+        notify_on_publish: publicar avisa os afetados por e-mail (Stage 4.6) — desligado
+            no default.
         version: a versão gravada; 0 quando o tenant nunca gravou (defaults).
     """
 
     calendar: OperationalCalendar
     validation: ValidationConfig
+    notify_on_publish: bool
     version: int
 
 
@@ -372,5 +375,8 @@ def to_scheduling_settings_result(
 ) -> SchedulingSettingsResult:
     """A configuração com a versão — a gravada, ou os defaults na versão 0."""
     return SchedulingSettingsResult(
-        calendar=settings.calendar, validation=settings.validation, version=version
+        calendar=settings.calendar,
+        validation=settings.validation,
+        notify_on_publish=settings.notify_on_publish,
+        version=version,
     )

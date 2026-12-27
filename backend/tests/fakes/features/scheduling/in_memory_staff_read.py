@@ -4,6 +4,7 @@ Obedece L-ST1…L-ST6 (suíte de contrato). `calls` registra cada leitura, para 
 de "nenhum port tocado antes da autorização".
 """
 
+import dataclasses
 from dataclasses import dataclass, field
 
 from restaurant_hub.features.scheduling.application.ports.out.staff_read_port import (
@@ -32,11 +33,15 @@ class InMemoryStaffRead:
     # --- semeadura (fora do port) ------------------------------------------------
 
     def add_member(self, tenant_id: str, member: StaffMember, user_id: str | None = None) -> None:
-        """Grava (ou substitui) o registro; `user_id` vincula um login."""
+        """Grava (ou substitui) o registro; `user_id` vincula um login (e sai no registro)."""
         chave = (tenant_id, member.unit_id, member.employee_id)
-        self._members[chave] = member
         if user_id is not None:
-            self._users[chave] = user_id
+            member = dataclasses.replace(member, user_id=user_id)
+        self._members[chave] = member
+        if member.user_id is not None:
+            self._users[chave] = member.user_id
+        else:
+            self._users.pop(chave, None)
 
     def remove_member(self, tenant_id: str, unit_id: str, employee_id: str) -> None:
         """Remove o registro — reproduz a remoção definitiva em staff (registro ausente)."""

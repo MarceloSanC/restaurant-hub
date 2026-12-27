@@ -162,8 +162,11 @@ def test_o_registro_sai_inteiro_e_em_primitivos(fachada: StaffReadFacade) -> Non
         job_function_ids=frozenset({"cozinheiro"}),
         weekly_hours=Decimal("22.33"),
         unavailabilities=(_FERIAS,),
+        user_id="user-ana",
     )
+    assert type(ana.user_id) is str
     assert bia.weekly_hours is None
+    assert bia.user_id is None
     for registro in (ana, bia):
         for campo in dataclasses.fields(registro):
             valor = getattr(registro, campo.name)
@@ -173,7 +176,7 @@ def test_o_registro_sai_inteiro_e_em_primitivos(fachada: StaffReadFacade) -> Non
     assert type(ana.weekly_hours) is Decimal
 
 
-def test_a_fachada_nao_recebe_ator_nem_expoe_o_login() -> None:
+def test_a_fachada_nao_recebe_ator() -> None:
     for nome in (
         "list_active_records",
         "list_records",
@@ -183,4 +186,3 @@ def test_a_fachada_nao_recebe_ator_nem_expoe_o_login() -> None:
     ):
         parametros = set(inspect.signature(getattr(StaffReadFacade, nome)).parameters)
         assert not {"actor", "ator"} & parametros, nome
-    assert "user_id" not in {campo.name for campo in dataclasses.fields(StaffRecord)}

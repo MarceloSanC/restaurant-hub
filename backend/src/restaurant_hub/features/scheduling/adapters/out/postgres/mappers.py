@@ -267,6 +267,7 @@ def row_to_settings(row: Row) -> SchedulingSettings:
             day_cutoff=DayCutoff(at=row.day_cutoff),
         ),
         validation=ValidationConfig(**validation),
+        notify_on_publish=row.notify_on_publish,
     )
 
 
@@ -281,6 +282,7 @@ def settings_to_row(settings: SchedulingSettings) -> dict[str, Any]:
         "week_start": settings.calendar.week_start.value,
         "day_cutoff": settings.calendar.day_cutoff.at,
         "workload_direction": validation.workload_direction.value,
+        "notify_on_publish": settings.notify_on_publish,
     }
     for policy in POLICY_FIELDS:
         rule: PolicyRule = getattr(validation, policy)

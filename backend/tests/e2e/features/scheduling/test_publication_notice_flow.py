@@ -1,0 +1,119 @@
+"""E2E do aviso por e-mail ao publicar a escala — o critério da Stage 4.6 (issue #307).
+
+Contra Postgres real, pela API, com o `EmailSender` de teste ligado no composition root de
+produção: com `notify_on_publish` gravado pelo dono, publicar envia e-mail ao e-mail de login
+de cada funcionário afetado; desligado, não envia. Ana (com login) é alocada; Bruno (com login)
+não tem turno mudado e não recebe.
+"""
+
+from http import HTTPStatus
+from typing import Any
+
+import pytest
+from httpx import AsyncClient, Response
+
+from tests.e2e.features.scheduling.conftest import (
+    API,
+    SEGUNDA,
+    Escala,
+    auth,
+    criar_escala,
+)
+from tests.fakes.shared.recording_email_sender import RecordingEmailSender
+
+pytestmark = pytest.mark.e2e
+
+_URL = f"{API}/scheduling-settings"
+
+
+def _ids(n: int) -> str:
+    return f"{n:08d}-0000-4000-8000-000000000000"
+
+
+def _faixa_da_ana(escala: Escala) -> list[dict[str, Any]]:
+    """Segunda 10h-16h, uma vaga de cozinheiro, com Ana alocada."""
+    return [
+        {
+            "op": "enable_band",
+            "band_id": _ids(1),
+            "start": f"{SEGUNDA}T10:00:00",
+            "end": f"{SEGUNDA}T16:00:00",
+        },
+        {
+            "op": "declare_demand",
+            "demand_id": _ids(2),
+            "band_id": _ids(1),
+            "job_function_id": escala.funcao,
+            "quantity": 1,
+        },
+        {
+            "op": "assign_employee",
+            "assignment_id": _ids(3),
+            "demand_id": _ids(2),
+            "employee_id": escala.ana_id,
+        },
+    ]
+
+
+async def _gravar_aviso(client: AsyncClient, escala: Escala, *, ligado: bool) -> None:
+    dono = auth(escala.base.owner)
+    lida = await client.get(_URL, headers=dono)
+    assert lida.status_code == HTTPStatus.OK, lida.text
+    corpo = lida.json()
+    assert corpo["notify_on_publish"] is False  # o default
+    versao = corpo.pop("version")
+    corpo["notify_on_publish"] = ligado
+    gravada = await client.put(_URL, json={**corpo, "expected_version": versao}, headers=dono)
+    assert gravada.status_code == HTTPStatus.OK, gravada.text
+    assert gravada.json()["notify_on_publish"] is ligado
+
+
+async def _publicar(
+    client: AsyncClient, escala: Escala, sid: str, ops: list[dict[str, Any]]
+) -> Response:
+    return await client.post(
+        f"{API}/units/{escala.unidade}/schedules/{sid}/publications",
+        json={"expected_version": 1, "operations": ops},
+        headers=auth(escala.base.manager),
+    )
+
+
+async def test_ligado_publicar_envia_ao_login_da_afetada(
+    client: AsyncClient, escala: Escala, caixa_de_entrada: RecordingEmailSender
+) -> None:
+    await _gravar_aviso(client, escala, ligado=True)
+    sid = await criar_escala(client, auth(escala.base.manager), escala.unidade)
+    antes = len(caixa_de_entrada.sent)
+
+    publicada = await _publicar(client, escala, sid, _faixa_da_ana(escala))
+
+    assert publicada.status_code == HTTPStatus.OK, publicada.text
+    (aviso,) = caixa_de_entrada.sent[antes:]
+    assert aviso.to == "ana@cantina.com"
+    assert aviso.subject == "Sua escala de 07/01/2030 a 13/01/2030 mudou"
+    assert "- seg 07/01, 10:00–16:00 · Cozinheiro" in aviso.body_text
+
+
+async def test_desligado_publicar_nao_envia(
+    client: AsyncClient, escala: Escala, caixa_de_entrada: RecordingEmailSender
+) -> None:
+    await _gravar_aviso(client, escala, ligado=False)
+    sid = await criar_escala(client, auth(escala.base.manager), escala.unidade)
+    antes = len(caixa_de_entrada.sent)
+
+    publicada = await _publicar(client, escala, sid, _faixa_da_ana(escala))
+
+    assert publicada.status_code == HTTPStatus.OK, publicada.text
+    assert caixa_de_entrada.sent[antes:] == ()
+
+
+async def test_sem_configuracao_gravada_publicar_nao_envia(
+    client: AsyncClient, escala: Escala, caixa_de_entrada: RecordingEmailSender
+) -> None:
+    sid = await criar_escala(client, auth(escala.base.manager), escala.unidade)
+    antes = len(caixa_de_entrada.sent)
+
+    publicada = await _publicar(client, escala, sid, _faixa_da_ana(escala))
+
+    assert publicada.status_code == HTTPStatus.OK, publicada.text
+    assert caixa_de_entrada.sent[antes:] == ()

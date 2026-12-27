@@ -403,6 +403,7 @@ def update_scheduling_settings(
             calendar=to_calendar(payload.calendar),
             validation=to_validation(payload.validation),
             expected_version=check_expected_settings_version(payload.expected_version),
+            notify_on_publish=payload.notify_on_publish,
         )
     )
     return SchedulingSettingsResponse.from_result(result)

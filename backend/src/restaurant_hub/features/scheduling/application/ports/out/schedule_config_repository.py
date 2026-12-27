@@ -33,10 +33,19 @@ from restaurant_hub.features.scheduling.domain.value_objects.validation_config i
 
 @dataclass(frozen=True)
 class SchedulingSettings:
-    """O calendário operacional e a configuração de validação do tenant."""
+    """O calendário operacional, a configuração de validação e o aviso de publicação do tenant.
+
+    Attributes:
+        calendar: o calendário operacional.
+        validation: a configuração de validação.
+        notify_on_publish: "sempre notificar alterações na escala" (Stage 4.6, ADR 4.6.0001) —
+            publicar envia e-mail aos funcionários afetados. O default é desligado, e é o
+            dos tenants que nunca gravaram (`_inputs.default_settings`).
+    """
 
     calendar: OperationalCalendar
     validation: ValidationConfig
+    notify_on_publish: bool = False
 
 
 @dataclass(frozen=True)

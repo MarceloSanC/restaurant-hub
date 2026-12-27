@@ -1,7 +1,7 @@
-"""As rotas da configuraÃ§Ã£o de escala do restaurante pela app FastAPI (Stage 4.8, ADR 4.8.0001).
+"""As rotas da configuração de escala do restaurante pela app FastAPI (Stage 4.8, ADR 4.8.0001).
 
-`GET`/`PUT /scheduling-settings` sobre os fakes: o contrato do frontend (calendÃ¡rio com
-`HH:MM`, validaÃ§Ã£o por polÃ­tica, `expected_version` e `version`), a autorizaÃ§Ã£o do
+`GET`/`PUT /scheduling-settings` sobre os fakes: o contrato do frontend (calendário com
+`HH:MM`, validação por política, `expected_version` e `version`), a autorização do
 restaurante inteiro pela borda e pelo use case, o 409 otimista e o que a borda recusa.
 """
 
@@ -44,6 +44,7 @@ _DEFAULTS: dict[str, Any] = {
         "workload_tolerance_minutes": 0,
         "workload_direction": "excess",
     },
+    "notify_on_publish": False,
 }
 
 
@@ -52,6 +53,7 @@ def _corpo(**alteracoes: object) -> dict[str, Any]:
     corpo["calendar"] = {"week_start": "wednesday", "day_cutoff": "06:30"}
     corpo["validation"]["daily_cap"] = {"enabled": False, "mode": "block"}
     corpo["validation"]["min_rest_minutes"] = 600
+    corpo["notify_on_publish"] = True
     corpo["expected_version"] = 0
     corpo.update(alteracoes)
     return corpo
@@ -98,11 +100,14 @@ async def test_put_sobre_versao_vencida_e_409_com_as_versoes(client: AsyncClient
     assert "changed_neighbour_id" not in corpo
 
 
-async def test_notify_on_publish_do_frontend_e_ignorado(client: AsyncClient) -> None:
-    """ADR 4.8.0001 Â§8: o topo Ã© permissivo; a flag Ã© da Stage 4.6 e nÃ£o Ã© gravada."""
-    resposta = await client.put(_URL, json=_corpo(notify_on_publish=True), headers=_DONO)
-    assert resposta.status_code == HTTPStatus.OK, resposta.text
-    assert "notify_on_publish" not in resposta.json()
+@pytest.mark.parametrize("ligado", [True, False])
+async def test_notify_on_publish_e_gravado_e_lido(client: AsyncClient, ligado: bool) -> None:
+    """Stage 4.6 (ADR 4.6.0001): a flag deixa de ser ignorada e viaja nos dois sentidos."""
+    gravada = await client.put(_URL, json=_corpo(notify_on_publish=ligado), headers=_DONO)
+    assert gravada.status_code == HTTPStatus.OK, gravada.text
+    assert gravada.json()["notify_on_publish"] is ligado
+    lida = await client.get(_URL, headers=_DONO)
+    assert lida.json()["notify_on_publish"] is ligado
 
 
 # --- acesso: o restaurante inteiro, pela borda e pelo use case ----------------------------------
@@ -220,6 +225,9 @@ async def test_sem_permissao_o_valor_recusado_e_403_e_nao_422(
         _com_validacao(unavailability={"enabled": False, "mode": "warn"}),
         _corpo(expected_version="1"),
         {k: v for k, v in _corpo().items() if k != "expected_version"},
+        _corpo(notify_on_publish="true"),
+        _corpo(notify_on_publish=1),
+        {k: v for k, v in _corpo().items() if k != "notify_on_publish"},
     ],
     ids=[
         "campo-a-mais-no-calendario",
@@ -229,6 +237,9 @@ async def test_sem_permissao_o_valor_recusado_e_403_e_nao_422(
         "indisponibilidade-nao-e-configuravel",
         "versao-texto",
         "sem-versao",
+        "aviso-texto",
+        "aviso-inteiro",
+        "sem-aviso",
     ],
 )
 async def test_corpo_de_forma_errada_e_422_e_nada_e_gravado(

@@ -87,8 +87,12 @@ from restaurant_hub.features.staff.domain.value_objects import identifiers as st
 from restaurant_hub.features.staff.domain.value_objects.workload_profile import FixedSchedule
 from tests.contract.features.scheduling.support import read_trail
 from tests.fakes.features.scheduling.in_memory_access_guard import InMemoryAccessGuard
+from tests.fakes.features.scheduling.in_memory_login_email_directory import (
+    InMemoryLoginEmailDirectory,
+)
 from tests.fakes.shared.fake_clock import FakeClock
 from tests.fakes.shared.fake_id_generator import FakeIdGenerator
+from tests.fakes.shared.recording_email_sender import RecordingEmailSender
 
 pytestmark = [pytest.mark.integration]
 
@@ -173,7 +177,15 @@ def test_criar_publicar_com_aceite_e_ler_sobre_os_adapters_reais(banco_limpo: En
     (excedente,) = avaliado.warnings
     assert excedente.policy is PolicyKind.OVER_COVERAGE
 
-    publicar = PublishScheduleUseCase(escalas, configuracao, staff, relogio, guard)
+    publicar = PublishScheduleUseCase(
+        escalas,
+        configuracao,
+        staff,
+        relogio,
+        guard,
+        login_emails=InMemoryLoginEmailDirectory(),
+        email_sender=RecordingEmailSender(),
+    )
     with pytest.raises(UnacknowledgedViolationsError):
         publicar.execute(PublishScheduleCommand(gerente, _T, _U, sid, 1, _lote()))
     aceite = ViolationAcknowledgement(excedente.key, excedente.observed, excedente.limit)

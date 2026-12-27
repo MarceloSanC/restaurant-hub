@@ -5,7 +5,7 @@ when-use: Reference before changing how the tenant scheduling settings are read 
 keywords: [adr, scheduling, settings, calendar, validation, optimistic-lock, tenant-wide, access-guard, transition]
 status: accepted
 created_at: 2026-12-13
-updated_at: 2026-12-13
+updated_at: 2026-12-14
 adr_id: 4.8.0001
 decision: 'GET and PUT /scheduling-settings read and write the whole tenant settings (calendar and validation) under an integer version (0 = never written, defaults served) checked optimistically; both require the tenant-wide manage_schedule_settings through a new AccessGuard.authorize_tenant; the port gains find_versioned_settings and save_settings (laws L-CF2, L-CF3) over a version column added by migration 0009; a calendar change is forward-only and the 1-6 day gap (week start) or the cutoff hour gap/overlap between the last old and the first new schedule is declared, not filled; no audit trail of the settings in v1.'
 context_stage: 4.8-scheduling-settings
@@ -96,6 +96,9 @@ write. The forces:
 8. **`notify_on_publish` is not part of this contract.** It is Stage 4.6's. The top-level request
    stays permissive like the other scheduling requests (`schemas.py` decision 2), so a client that
    sends it is not refused — and nothing is stored; the response does not carry it.
+
+   > **Superseded by [ADR 4.6.0001](4_6_0001-publication-emails-the-affected-staff-after-commit-when-the-restaurant-opts-in.md) §1 (2026-12-14):** `notify_on_publish` is now stored and carried by
+   > both routes, strict and required on the PUT.
 
 ## Alternatives considered
 

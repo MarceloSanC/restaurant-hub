@@ -317,6 +317,7 @@ class BatchOutcome:
     """O que avaliar e publicar precisam depois de aplicar o lote.
 
     `neighbours` é a versão das vizinhas que entraram na avaliação — a que o `save` confere.
+    `notify_on_publish` é a opção da configuração lida para a avaliação (Stage 4.6).
     """
 
     after: Schedule
@@ -325,6 +326,7 @@ class BatchOutcome:
     after_violations: tuple[Violation, ...]
     introduced: tuple[Violation, ...]
     neighbours: ExpectedNeighbours
+    notify_on_publish: bool = False
 
 
 def _seen(schedule: Schedule | None) -> NeighbourVersion | None:
@@ -374,4 +376,5 @@ def run_batch(
         after_violations=evaluated_after.violations,
         introduced=introduced(prior.violations, evaluated_after.violations),
         neighbours=ExpectedNeighbours(previous=_seen(previous), following=_seen(following)),
+        notify_on_publish=settings.notify_on_publish,
     )

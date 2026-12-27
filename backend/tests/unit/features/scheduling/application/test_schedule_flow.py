@@ -74,7 +74,13 @@ def test_ca22_fluxo_completo_com_aceite_casando_pelos_ids_do_cliente(world: Worl
     assert sid == ScheduleId(str(UUID(int=1)))
     avaliar = EvaluateScheduleUseCase(world.schedules, world.config, world.staff, world.guard)
     publicar = PublishScheduleUseCase(
-        world.schedules, world.config, world.staff, world.clock, world.guard
+        world.schedules,
+        world.config,
+        world.staff,
+        world.clock,
+        world.guard,
+        login_emails=world.emails,
+        email_sender=world.sender,
     )
 
     avaliado = avaliar.execute(EvaluateScheduleQuery(world.manager, T1, U1, sid, 1, _LOTE))

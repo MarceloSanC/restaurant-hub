@@ -1516,6 +1516,13 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
         "list_job_functions": _NAO_GRAVA,
         "list_unit_job_functions": _NAO_GRAVA,
     },
+    # Stage 4.6: o e-mail de login dos afetados pela publicação — só lê (ADR 4.6.0001).
+    (
+        "features/scheduling/application/ports/out/login_email_directory.py",
+        "LoginEmailDirectory",
+    ): {
+        "login_emails": _NAO_GRAVA,
+    },
     ("features/staff/application/ports/out/access_guard.py", "AccessGuard"): {
         "authenticate": _NAO_GRAVA,
         "authorize": _NAO_GRAVA,
