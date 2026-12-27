@@ -341,7 +341,7 @@ realiza-se assim:
   limpar); (5) a regra vale para **toda** leitura, presente e futura — custo por leitura,
   mitigável por consulta em lote ao `StaffReadPort` (lacuna fechada pela Stage 4.3: *o port só tem leituras em lote, ADR 4.3.0003; a 4.4 as serve*).
 - **Remoção definitiva — guarda L-E5 mantida** (`EmployeeInUseError`; "o Step 4 (alocação) é
-  quem os preenche" — `docs/stages/3.2-staff-application/concept.md` 301–308; ADR 3.2.0006 › "the FK becomes the hard half of the delete guard"): apagar só passa se **nenhuma** alocação — nem histórica — referenciar o registro.
+  quem os preenche" — `docs/stages/3.2-staff-application/concept.md` §4 › "L-E5 —"; ADR 3.2.0006 › "the FK becomes the hard half of the delete guard"): apagar só passa se **nenhuma** alocação — nem histórica — referenciar o registro.
   Mecanismo: **port de consulta reverso em staff** ("este registro é referenciado?"),
   implementado **fora de staff** por um adapter/tradutor sobre uma query de scheduling
   (`has_allocations_for(tenant, unidade, registro)`) — a forma do `AccessGuard`
@@ -856,7 +856,7 @@ A forma exata (tipos, DTO do port) é do concept da 4.3.
   query de scheduling (`has_allocations_for`) — o único crossing scheduling ← staff, na forma do
   ADR 3.4.0001; generaliza para função demandada (§3.3, §3.4).
 - **Reconciliação de órfãos** cross-BC (unidade apagada) é operação do Step 6, não constraint
-  (`docs/stages/3.3-staff-persistence/concept.md` 691–696).
+  (`docs/stages/3.3-staff-persistence/concept.md` §10 › "reconciliação de órfãos").
 
 #### 3.10.2 Identity — papéis, permissões, tenant, unidade e fuso
 
@@ -943,7 +943,7 @@ e alocações, aceitar avisos, salvar) e **própria** ("minha escala").
   escala") ganha nota datada — RH **consulta**; montar/ajustar é gerente/dono (ADR 3.4.0006 +
   4.1.0004); `workforce.md` §4 ("é NO STAFF que hr diverge do manager") ganha nota datada — a
   divergência é na **escala** (hr lê, não gerencia), como o finding da 3.6
-  (`docs/stages/3.6-staff-http/concept.md` 926–933) pedia.
+  (`docs/stages/3.6-staff-http/concept.md` §10 › "não foi reconciliado com o ADR 3.4.0006") pedia.
 
 > **Lacuna fechada pela Stage 4.5 (ADR 4.5.0001; ADR 4.5.0003; concept 4.5 §7 D-EMAIL):** nomes das permissões; se "salvar" e "editar" são a
 > mesma permissão (sob F1 tendem a ser); se a configuração exige permissão própria (tenant-wide);
@@ -1329,9 +1329,11 @@ F10 (sobre-cobertura) decidida em 2026-09-26, durante o tratamento dos findings 
 - [ADR 3.6.0001](../../adr/3_6_0001-path-addresses-the-record-not-the-authorized-scope.md) — o path
   endereça o registro. [ADR 3.6.0003](../../adr/3_6_0003-wire-representation-preserves-domain-guarantees.md)
   — forma na borda (precedente para a 4.5).
-- `docs/stages/3.1-staff-domain/concept.md` 63–65, 376–381; `docs/stages/3.2-staff-application/
-  concept.md` 301–308, 725; `docs/stages/3.3-staff-persistence/concept.md` 691–696;
-  `docs/stages/3.6-staff-http/concept.md` 926–933.
+- `docs/stages/3.1-staff-domain/concept.md` §1 › "pertence à alocação (Step 4)";
+  §7 › "Indisponibilidade sem atributo de motivo na v1";
+  `docs/stages/3.2-staff-application/concept.md` §4 › "L-E5 —"; §6 › "Remoção de funcionário referenciado
+  por outro agregado"; `docs/stages/3.3-staff-persistence/concept.md` §10 › "reconciliação de órfãos";
+  `docs/stages/3.6-staff-http/concept.md` §10 › "não foi reconciliado com o ADR 3.4.0006".
 - Código mergeado (`origin/develop` `95fba00`): `features/identity/domain/value_objects/{role,permission}.py`;
   `features/identity/domain/entities/{user,unit}.py`; `features/staff/domain/value_objects/
   {identifiers,workload_profile,shift_preference,unavailability_period}.py`;

@@ -5,7 +5,7 @@ when-use: Reference before citing the overview, an ADR or a code/config file fro
 keywords: [adr, process, docs, overview, adr-citation, code-citation, anchor, symbol, line-number, docs-check, gate, issue-154]
 status: accepted
 created_at: 2026-11-09
-updated_at: 2026-11-09
+updated_at: 2026-12-14
 adr_id: "0.0.0019"
 decision: 'Docs cite the overview by section plus label (`overview.md` §3 › "salvar = publicar"), an ADR by an optional locator plus a quoted passage (ADR 4.1.0003 (c) › "block only for physical impossibility"), and a code or config file by symbol (`employee.py` › `Employee.__post_init__`), never by line number. check_domain_citations.py now also covers the overview; the new check_adr_code_citations.py rejects line numbers after an ADR or a repo file and checks every ADR passage. Code symbols are not resolved, and third-party files, fenced blocks, ADR errata sections and technical §7 stay out.'
 context_stage: 0.0-global
@@ -145,3 +145,13 @@ Decided target by target:
   [`tests/unit/test_check_domain_citations.py`](../../tests/unit/test_check_domain_citations.py).
 - [`scripts/check_adr_code_citations.py`](../../scripts/check_adr_code_citations.py) and
   [`tests/unit/test_check_adr_code_citations.py`](../../tests/unit/test_check_adr_code_citations.py).
+
+## Supersessão parcial
+
+**2026-12-14 — o item "Other targets" da Decision 5 superado pelo ADR 0.0.0031.**
+
+- Decision 5, "Other targets: `LAYOUT.md`, Stage concepts/technicals and runbooks cited by line
+  [...] are outside issue #154's scope": os três entraram no `check_adr_code_citations.py`, com a
+  regra estreita de linha do código e sem conferir a âncora
+  ([ADR 0.0.0031](./0_0_0031-cite-layout-runbooks-and-stage-docs-without-line-numbers.md), issue
+  #174). O resto desta decisão continua em vigor.

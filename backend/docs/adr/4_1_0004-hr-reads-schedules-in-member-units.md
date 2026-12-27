@@ -49,7 +49,7 @@ Forces:
   contradiction to be resolved by a dated note in the overview **in the same PR**, not by a
   proposal.
 - `workforce.md` §4 says *"é NO STAFF que hr diverge do manager"*; ADR 3.4.0006 placed the
-  divergence on the scheduling axis instead, and the Stage 3.6 concept (finding, lines 926–933)
+  divergence on the scheduling axis instead, and the Stage 3.6 concept (finding, §10 › "não foi reconciliado com o ADR 3.4.0006")
   asked for a dated note in `workforce.md` §4 when the divergence became text.
 - The `employee` role has an empty permission set today (`role.py` › `_ROLE_PERMISSIONS`, entry `Role.EMPLOYEE`) and must gain one to see
   "my schedule" ([ADR 2.2.0002](./2_2_0002-authorization-two-axes-fail-closed.md) › "holds no permission at all") — so a
@@ -148,7 +148,7 @@ would have made the read grant a violation without this record.
 - [`overview.md`](../overview.md) — §3 › "RBAC: papéis dono, gerente, RH e funcionário", "funcionário com login consulta a própria escala" (RBAC; employee
   consults own schedule); §5 › "RH consulta a escala" (dated note added in this PR).
 - [`docs/domain/staff/workforce.md`](../domain/staff/workforce.md) §4 (dated note added in this
-  PR); `docs/stages/3.6-staff-http/concept.md` 926–933 (finding that asked for it).
+  PR); `docs/stages/3.6-staff-http/concept.md` §10 › "não foi reconciliado com o ADR 3.4.0006" (finding that asked for it).
 - [`docs/domain/scheduling/shift-scheduling.md`](../domain/scheduling/shift-scheduling.md) §3.7,
   §4, §6.
 - `src/restaurant_hub/features/identity/domain/value_objects/role.py` › `_ROLE_PERMISSIONS` (its comment; entry `Role.EMPLOYEE`);
