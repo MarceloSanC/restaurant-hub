@@ -81,10 +81,11 @@ describe('defaults (ADR 4.1.0003 do backend, catálogo C.2)', () => {
     })
   })
 
-  it('calendário: semana começa na segunda, corte às 05:00, versão 0 (nunca gravada)', () => {
+  it('calendário: semana começa na segunda, corte às 05:00, e-mail desligado, versão 0 (nunca gravada)', () => {
     expect(DEFAULT_SETTINGS).toEqual({
       calendar: { week_start: 'monday', day_cutoff: '05:00' },
       validation: DEFAULT_VALIDATION,
+      notify_on_publish: false,
       version: 0,
     })
   })
@@ -237,7 +238,7 @@ describe('hooks de leitura', () => {
     const { result } = renderHook(() => useSchedulingSettings(), { wrapper })
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(result.current.isPlaceholderData).toBe(false)
-    expect(result.current.data).toEqual({ calendar: DEFAULT_SETTINGS.calendar, validation: DEFAULT_VALIDATION, version: 0 })
+    expect(result.current.data).toEqual(DEFAULT_SETTINGS)
   })
 
   it.each(['manager', 'hr', 'employee'] as const)(
@@ -324,10 +325,10 @@ describe('scheduleApi — forma das requisições (Stages 4.5 e 4.8 reais; autof
     ['getSettings', () => scheduleApi.getSettings(), 'GET', '/api/v1/scheduling-settings', undefined],
     [
       'updateSettings',
-      () => scheduleApi.updateSettings({ calendar: DEFAULT_SETTINGS.calendar, validation: DEFAULT_VALIDATION, expected_version: 0 }),
+      () => scheduleApi.updateSettings({ calendar: DEFAULT_SETTINGS.calendar, validation: DEFAULT_VALIDATION, notify_on_publish: false, expected_version: 0 }),
       'PUT',
       '/api/v1/scheduling-settings',
-      { calendar: DEFAULT_SETTINGS.calendar, validation: DEFAULT_VALIDATION, expected_version: 0 },
+      { calendar: DEFAULT_SETTINGS.calendar, validation: DEFAULT_VALIDATION, notify_on_publish: false, expected_version: 0 },
     ],
   ] as const)('%s', async (_, call, method, url, body) => {
     const capture = captureTransport()
@@ -349,7 +350,7 @@ describe('scheduleApi — forma das requisições (Stages 4.5 e 4.8 reais; autof
     await scheduleApi.calendar('u', '2026-11-01', '2026-11-30')
     await scheduleApi.mySchedule('u', '2026-11-01', '2026-11-30')
     await scheduleApi.getSettings()
-    await scheduleApi.updateSettings({ calendar: DEFAULT_SETTINGS.calendar, validation: DEFAULT_VALIDATION, expected_version: 0 })
+    await scheduleApi.updateSettings({ calendar: DEFAULT_SETTINGS.calendar, validation: DEFAULT_VALIDATION, notify_on_publish: false, expected_version: 0 })
     expect(capture.requests).toHaveLength(9)
     capture.requests.length = 0
     const error = await apiFailure(scheduleApi.autofillPreview('u', 's', 1))

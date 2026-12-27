@@ -32,7 +32,6 @@ export const PLANNED = {
   userList: { stage: null, title: 'A listagem e a edição de usuários e acessos' },
   scheduleChanges: { stage: null, title: 'A trilha de alterações da escala (quem mudou, quando)' },
   scheduleImage: { stage: '4.7', title: 'A imagem da escala para divulgação' },
-  publishNotifications: { stage: '4.6', title: 'A notificação de publicação por e-mail' },
   autofill: { stage: '5.2', title: 'O auto-preenchimento da escala' },
   timeclock: { stage: '7.4', title: 'O ponto Control iD (previsto × realizado)' },
   timeclockSettings: { stage: '7.2', title: 'As tolerâncias do ponto' },

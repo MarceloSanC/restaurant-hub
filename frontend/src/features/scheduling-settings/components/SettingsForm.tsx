@@ -2,14 +2,11 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { RefreshCw, Save } from 'lucide-react'
 import { useId, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { errorMessage } from '@/shared/api/errors'
-import { PLANNED } from '@/shared/api/planned'
 import type { SchedulingSettings } from '@/shared/api/schema'
-import { env } from '@/shared/config/env'
-import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
-import { Callout, PreviewBadge } from '@/shared/ui/callout'
+import { Callout } from '@/shared/ui/callout'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card'
 import { SettingRow, Switch } from '@/shared/ui/controls'
 import { FormError } from '@/shared/ui/field'
@@ -89,18 +86,17 @@ export function SettingsForm({ settings }: { settings: SchedulingSettings }) {
           <CardContent className="py-0">
             <SettingRow
               htmlFor={`${uid}-notify`}
-              title={
-                <span className="flex flex-wrap items-center gap-2">
-                  Notificar a equipe por e-mail a cada publicação
-                  {env.apiMode === 'mock' ? (
-                    <PreviewBadge planned={PLANNED.publishNotifications} />
-                  ) : (
-                    <Badge variant="neutral">Stage {PLANNED.publishNotifications.stage}</Badge>
+              title="Notificar a equipe por e-mail a cada publicação"
+              description="Ao publicar uma escala, quem teve turno incluído, alterado ou retirado — e tem login — recebe um e-mail. Se o envio falhar, a publicação vale do mesmo jeito."
+              control={
+                <Controller
+                  control={form.control}
+                  name="notify_on_publish"
+                  render={({ field }) => (
+                    <Switch id={`${uid}-notify`} checked={field.value} onCheckedChange={field.onChange} />
                   )}
-                </span>
+                />
               }
-              description="Chega com a Stage 4.6 do backend. Até lá, publicar uma escala não envia e-mail."
-              control={<Switch id={`${uid}-notify`} checked={false} disabled />}
             />
           </CardContent>
         </Card>

@@ -12,7 +12,7 @@ import { DEFAULT_SCHEDULING_SETTINGS } from '../seed/defaults'
  *
  * A ordem das recusas segue a do backend: schema (422 `validation_error`, campos a mais dentro de
  * `calendar`/`validation` inclusive) → corte → dia → validação → versão → conflito (409).
- * `notify_on_publish` (Stage 4.6) não é deste contrato: o corpo o tolera e nada é gravado.
+ * `notify_on_publish` (Stage 4.6) é obrigatório e `StrictBool`; o topo do corpo tolera campo a mais.
  */
 const RULES = [
   'overlap',
@@ -103,6 +103,7 @@ export function registerSettingsHandlers(router: MockRouter): void {
     const cutoff = str(calendar, 'day_cutoff')
     const validationRaw = body.validation
     exact(validationRaw, VALIDATION_KEYS)
+    const notifyOnPublish = bool(body, 'notify_on_publish')
     const expected = strictInt(body, 'expected_version')
 
     authorize(actor, 'manage_schedule_settings')
@@ -127,6 +128,7 @@ export function registerSettingsHandlers(router: MockRouter): void {
     const next: SchedulingSettings = {
       calendar: { week_start: weekStart as Weekday, day_cutoff: cutoff },
       validation,
+      notify_on_publish: notifyOnPublish,
       version: current.version + 1,
     }
     getDb().settings[tenant] = next

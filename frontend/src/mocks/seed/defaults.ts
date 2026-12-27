@@ -21,5 +21,6 @@ export const DEFAULT_SCHEDULING_SETTINGS: SchedulingSettings = {
     workload_tolerance_minutes: 0,
     workload_direction: 'excess',
   },
+  notify_on_publish: false,
   version: 0,
 }

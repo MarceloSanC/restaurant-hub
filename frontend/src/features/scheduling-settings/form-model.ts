@@ -75,6 +75,7 @@ export const settingsSchema = z.object({
   weekly_cap: duration('weekly_cap'),
   workload_tolerance: duration('workload_tolerance'),
   workload_direction: z.enum(['excess', 'both']),
+  notify_on_publish: z.boolean(),
 })
 
 export type SettingsFormValues = z.infer<typeof settingsSchema>
@@ -99,6 +100,7 @@ export function toFormValues(settings: SchedulingSettings): SettingsFormValues {
     weekly_cap: splitMinutes(v.weekly_cap_minutes),
     workload_tolerance: splitMinutes(v.workload_tolerance_minutes),
     workload_direction: v.workload_direction,
+    notify_on_publish: settings.notify_on_publish,
   }
 }
 
@@ -114,6 +116,7 @@ export function toSettings(values: SettingsFormValues): Omit<SchedulingSettings,
       workload_tolerance_minutes: joinMinutes(values.workload_tolerance),
       workload_direction: values.workload_direction,
     },
+    notify_on_publish: values.notify_on_publish,
   }
 }
 

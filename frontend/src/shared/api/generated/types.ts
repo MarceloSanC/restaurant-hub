@@ -245,6 +245,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/restaurants/{restaurant_id}/units/{unit_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change Unit Timezone
+         * @description Altera o fuso de uma unidade já criada — ação do `owner` (issue #236).
+         *
+         *     `PATCH` sobre a unidade, endereçada como na criação: o restaurante do path é o
+         *     tenant alvo, e a unidade, filha dele. O corpo leva só o que muda (`timezone`); a
+         *     resposta é a unidade como ficou, a mesma `UnitResponse` da criação.
+         *
+         *     Exige `manage_tenant`, como `POST /restaurants/{id}/units`. A unidade vai no
+         *     pedido de autorização: owner de outro tenant, unidade de outro restaurante e
+         *     unidade inexistente recebem o mesmo 403 de corpo constante, antes do use case.
+         *     A chave só é conferida para quem passou da autorização: fora da base IANA é
+         *     422 sem gravar. (Corpo sem `timezone` é 422 do FastAPI, que valida o corpo
+         *     antes do handler — o formato não revela nada da base.)
+         */
+        patch: operations["change_unit_timezone_api_v1_restaurants__restaurant_id__units__unit_id__patch"];
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -1048,6 +1079,22 @@ export interface components {
             quantity: number;
         };
         /**
+         * ChangeUnitTimezoneRequest
+         * @description Alteração do fuso de uma unidade já criada (issue #236).
+         *
+         *     Sem `restaurant_id` nem `unit_id`: os dois vêm do path. `timezone` é
+         *     obrigatório; chave fora da base IANA é recusada pelo domínio
+         *     (`InvalidTimezoneError`, 422), como na criação.
+         */
+        ChangeUnitTimezoneRequest: {
+            /**
+             * Timezone
+             * @description Chave IANA do novo fuso da unidade (ex.: America/Manaus).
+             * @example America/Manaus
+             */
+            timezone: string;
+        };
+        /**
          * ChangeWorkloadProfileRequest
          * @description Troca do perfil de jornada.
          */
@@ -1820,6 +1867,8 @@ export interface components {
         SchedulingSettingsResponse: {
             calendar: components["schemas"]["OperationalCalendarPayload"];
             validation: components["schemas"]["ValidationConfigPayload"];
+            /** Notify On Publish */
+            notify_on_publish: boolean;
             /** Version */
             version: number;
         };
@@ -1928,7 +1977,7 @@ export interface components {
         };
         /**
          * UnitResponse
-         * @description Unidade criada.
+         * @description Unidade criada, ou como ficou depois de alterada.
          */
         UnitResponse: {
             /** Id */
@@ -1947,6 +1996,8 @@ export interface components {
         UpdateSchedulingSettingsRequest: {
             calendar: components["schemas"]["OperationalCalendarPayload"];
             validation: components["schemas"]["ValidationConfigPayload"];
+            /** Notify On Publish */
+            notify_on_publish: boolean;
             /** Expected Version */
             expected_version: number;
         };
@@ -2319,6 +2370,42 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_unit_timezone_api_v1_restaurants__restaurant_id__units__unit_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                restaurant_id: string;
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeUnitTimezoneRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

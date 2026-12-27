@@ -60,6 +60,7 @@ describe('GET /scheduling-settings', () => {
         workload_tolerance_minutes: 0,
         workload_direction: 'excess',
       },
+      notify_on_publish: false,
       version: 0,
     })
   })
@@ -178,6 +179,7 @@ describe('PUT /scheduling-settings', () => {
     const { calendar: _calendar, ...withoutCalendar } = base
     const { validation: _validation, ...withoutValidation } = base
     const { expected_version: _version, ...withoutVersion } = base
+    const { notify_on_publish: _notify, ...withoutNotify } = base
     const { overlap: _overlap, ...validationWithoutOverlap } = base.validation
     const bodies: unknown[] = [
       {},
@@ -185,6 +187,9 @@ describe('PUT /scheduling-settings', () => {
       withoutCalendar,
       withoutValidation,
       withoutVersion,
+      withoutNotify,
+      { ...base, notify_on_publish: 'true' },
+      { ...base, notify_on_publish: 1 },
       { ...base, expected_version: '1' },
       { ...base, expected_version: 1.5 },
       { ...base, calendar: { week_start: 'monday' } },
@@ -202,11 +207,12 @@ describe('PUT /scheduling-settings', () => {
     expect(getDb().settings[IDS.restaurant]).toEqual(DEFAULT_SCHEDULING_SETTINGS)
   })
 
-  it('notify_on_publish (Stage 4.6) não é deste contrato: o corpo o tolera e nada é gravado', async () => {
+  it('notify_on_publish (Stage 4.6) é gravado com a configuração; campo a mais no topo é tolerado', async () => {
     await loginAs('owner')
-    const saved = await write({ ...payload(), notify_on_publish: true })
-    expect(saved).not.toHaveProperty('notify_on_publish')
-    expect(getDb().settings[IDS.restaurant]).not.toHaveProperty('notify_on_publish')
+    const saved = await write({ ...payload(), notify_on_publish: true, extra: 1 })
+    expect(saved).toMatchObject({ notify_on_publish: true, version: 1 })
+    expect(saved).not.toHaveProperty('extra')
+    expect(getDb().settings[IDS.restaurant]?.notify_on_publish).toBe(true)
   })
 
   it('a configuração é por restaurante: gravar num não altera o outro', async () => {

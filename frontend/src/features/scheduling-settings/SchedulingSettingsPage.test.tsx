@@ -50,11 +50,10 @@ describe('SchedulingSettingsPage — dono', () => {
     expect(screen.getByLabelText(/apontar quando a pessoa ficar/i)).toHaveValue('excess')
     expect(screen.getByText('Sempre bloqueia')).toBeInTheDocument()
     expect(screen.getByText(/CLT art\. 66\)/, { selector: 'p' })).toBeInTheDocument()
-    // `notify_on_publish` é da Stage 4.6: fica à vista como previsto, desligado e fora do formulário.
+    // `notify_on_publish` (Stage 4.6): desligado nos defaults, editável pelo dono.
     expect(screen.getByRole('switch', { name: /notificar a equipe por e-mail/i })).not.toBeChecked()
-    expect(screen.getByRole('switch', { name: /notificar a equipe por e-mail/i })).toBeDisabled()
-    expect(screen.getByText(/prévia · stage 4\.6/i)).toBeInTheDocument()
-    expect(screen.queryByText(/prévia com dados de demonstração/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: /notificar a equipe por e-mail/i })).toBeEnabled()
+    expect(screen.queryByText(/prévia/i)).not.toBeInTheDocument()
     expect(screen.queryByText('Somente leitura')).not.toBeInTheDocument()
     expect(saveButton()).toBeDisabled()
   })
@@ -73,12 +72,12 @@ describe('SchedulingSettingsPage — dono', () => {
     await user.selectOptions(screen.getByLabelText(/primeiro dia da semana/i), 'sunday')
     expect(screen.getByText(/mudar o primeiro dia pode deixar dias sem escala/i)).toBeInTheDocument()
     await retype(user, screen.getByLabelText(/corte do dia/i), '04:30')
+    await user.click(screen.getByRole('switch', { name: /notificar a equipe por e-mail/i }))
     expect(screen.getByText(/mudar o corte desloca a fronteira entre os dias/i)).toBeInTheDocument()
     expect(screen.getByText('Há alterações não salvas.')).toBeInTheDocument()
     await save(user)
 
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({ expected_version: 0 }))
-    expect(update.mock.calls[0]?.[0]).not.toHaveProperty('notify_on_publish')
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ expected_version: 0, notify_on_publish: true }))
     update.mockRestore()
     const stored = await scheduleApi.getSettings()
     expect(stored.version).toBe(1)
@@ -87,6 +86,7 @@ describe('SchedulingSettingsPage — dono', () => {
     expect(stored.validation.rest_between_shifts).toEqual({ enabled: true, mode: 'block' })
     expect(stored.validation.over_coverage.enabled).toBe(false)
     expect(stored.validation.workload_direction).toBe('both')
+    expect(stored.notify_on_publish).toBe(true)
     // O formulário volta limpo, já com o que foi gravado.
     expect(restHours()).toHaveValue('12')
     expect(saveButton()).toBeDisabled()
@@ -208,11 +208,12 @@ describe('SchedulingSettingsPage — demais papéis', () => {
 })
 
 describe('SchedulingSettingsPage — modo live', () => {
-  it('a notificação por e-mail aparece como prevista (Stage 4.6), sem selo de prévia na tela', async () => {
+  it('a notificação por e-mail é real (Stage 4.6): sem selo de prévia nem de Stage', async () => {
     envState.env.apiMode = 'live'
     await render()
     expect(await screen.findByLabelText(/primeiro dia da semana/i)).toHaveValue('monday')
-    expect(screen.getByText('Stage 4.6')).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: /notificar a equipe por e-mail/i })).toBeEnabled()
+    expect(screen.queryByText(/stage 4\.6/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/^prévia/i)).not.toBeInTheDocument()
     expect(screen.queryByText('Recurso em desenvolvimento')).not.toBeInTheDocument()
   })
