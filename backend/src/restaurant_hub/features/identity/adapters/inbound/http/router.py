@@ -557,8 +557,10 @@ def change_unit_timezone(  # noqa: PLR0913 — os dois ids do path, o corpo e as
 
     Exige `manage_tenant`, como `POST /restaurants/{id}/units`. A unidade vai no
     pedido de autorização: owner de outro tenant, unidade de outro restaurante e
-    unidade inexistente recebem o mesmo 403 de corpo constante, antes de o corpo
-    ser lido. Chave fora da base IANA é 422 sem gravar.
+    unidade inexistente recebem o mesmo 403 de corpo constante, antes do use case.
+    A chave só é conferida para quem passou da autorização: fora da base IANA é
+    422 sem gravar. (Corpo sem `timezone` é 422 do FastAPI, que valida o corpo
+    antes do handler — o formato não revela nada da base.)
     """
     tenant_id = RestaurantId(restaurant_id)
     target_unit = UnitId(unit_id)
