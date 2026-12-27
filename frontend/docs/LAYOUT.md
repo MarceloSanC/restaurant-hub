@@ -61,7 +61,7 @@ mocks  →  shared
 | Data/hora ingênua (sem fuso) | `shared/lib/datetime.ts` |
 | Tipo de rota real | `shared/api/schema.ts` (alias do gerado) |
 | Tipo de rota prevista | `shared/api/planned.ts` + entrada em `PLANNED` |
-| Leitura de `import.meta.env` | só `shared/config/*` (e `import.meta.env.DEV` no `app/`) |
+| Leitura de `import.meta.env` | só `shared/config/*` (e `import.meta.env.DEV` no `app/`; a guarda do mock em `main.tsx`, #292) |
 | Token de cor/raio | `src/index.css` (`:root`, `.dark`, `@theme inline`) |
 | Item de menu | `app/navigation.ts` (derivado de permissão + módulo) |
 | Rota | `app/router.tsx` (lazy por página) |

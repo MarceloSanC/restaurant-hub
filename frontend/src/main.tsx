@@ -9,9 +9,15 @@ import { setTransport } from './shared/api/transport'
 
 async function bootstrap() {
   applyBranding()
-  if (env.apiMode === 'mock') {
-    // import() dinâmico: com VITE_USE_MOCK=false o servidor mock não é CARREGADO, mas o
-    // chunk ainda é emitido no build (a condição só se resolve em tempo de execução) — issue #4.
+  // Guarda lida de `import.meta.env` aqui, e não de `env.apiMode`: o build troca essas variáveis
+  // por literais e o bundler resolve a condição, eliminando o ramo e o chunk de `src/mocks` no
+  // build live (issue #292). Valor de `env.apiMode` vindo de outro módulo não é dobrado, e o chunk
+  // sairia órfão no `dist/`. Mesma regra de `readMode` (shared/config/env.ts): só o literal "true"
+  // liga o mock; vazio ou ausente vale mock em dev e live em produção.
+  const mockEnabled =
+    import.meta.env.VITE_USE_MOCK === 'true' ||
+    ((import.meta.env.VITE_USE_MOCK ?? '') === '' && import.meta.env.DEV)
+  if (mockEnabled) {
     const mocks = await import('./mocks')
     setTransport(mocks.createMockTransport({ scenario: mocks.resolveScenario(env.mockScenario) }))
     registerDemoAccounts(mocks.DEMO_ACCOUNTS, mocks.DEMO_PASSWORD)
