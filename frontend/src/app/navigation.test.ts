@@ -52,13 +52,23 @@ describe('buildNavigation — por papel (todos os módulos ligados, com unidade 
     ])
   })
 
-  it('admin da plataforma: só restaurantes — nada de tenant', () => {
+  it('admin da plataforma: escolher empresa e restaurantes — nada de tenant', () => {
     expect(labels(nav('platform_admin', { unitId: null, unitName: null }))).toEqual([
-      [null, ['Início']],
+      [null, ['Escolher empresa']],
       ['Plataforma', ['Restaurantes']],
       [null, ['Configurações']],
     ])
     expect(labels(nav('platform_admin'))).toEqual(labels(nav('platform_admin', { unitId: null })))
+  })
+
+  it('dono em sessão de acesso do admin: sem "minha escala" (o sujeito é o admin, sem cadastro)', () => {
+    const items = (impersonating: boolean) =>
+      buildNavigation({ role: 'owner', unitId: 'u1', unitName: 'Centro', modules: ALL_ON, impersonating })
+        .flatMap((section) => section.items)
+        .map((item) => item.label)
+    expect(items(false)).toContain('Minha escala')
+    expect(items(true)).not.toContain('Minha escala')
+    expect(items(true)).toEqual(items(false).filter((label) => label !== 'Minha escala'))
   })
 
   it('sem papel (sessão ainda não resolvida): só início e configurações', () => {
@@ -68,10 +78,11 @@ describe('buildNavigation — por papel (todos os módulos ligados, com unidade 
     ])
   })
 
-  it('todo papel tem "Início" primeiro e "Configurações" por último', () => {
+  it('todo papel tem o início (`/`) primeiro e "Configurações" por último', () => {
     for (const role of ROLES) {
       const sections = nav(role)
-      expect(sections[0]?.items[0]).toMatchObject({ to: '/', label: 'Início', end: true })
+      const label = role === 'platform_admin' ? 'Escolher empresa' : 'Início'
+      expect(sections[0]?.items[0]).toMatchObject({ to: '/', label, end: true })
       expect(sections[sections.length - 1]?.items).toEqual([expect.objectContaining({ to: '/configuracoes', label: 'Configurações' })])
     }
   })

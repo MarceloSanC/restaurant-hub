@@ -37,6 +37,8 @@ export interface MockSession {
   refresh_token: string
   refresh_expires_at: string
   revoked: boolean
+  /** Sessão de acesso do admin (issue #13): o restaurante em que ele age como dono. */
+  impersonated_tenant_id?: string
 }
 
 export interface MockSetupToken {

@@ -19,6 +19,7 @@ const SetPasswordPage = page(() => import('@/features/auth'), 'SetPasswordPage')
 // ── shell ───────────────────────────────────────────────────────────────────
 const HomePage = page(() => import('@/features/home'), 'HomePage')
 const RestaurantsPage = page(() => import('@/features/platform'), 'RestaurantsPage')
+const ChooseRestaurantPage = page(() => import('@/features/platform'), 'ChooseRestaurantPage')
 const JobFunctionsPage = page(() => import('@/features/job-functions'), 'JobFunctionsPage')
 const EmployeesPage = page(() => import('@/features/employees'), 'EmployeesPage')
 const NewEmployeePage = page(() => import('@/features/employees'), 'NewEmployeePage')
@@ -45,6 +46,15 @@ function UnitScope() {
   return <Outlet />
 }
 
+/**
+ * `/` por papel: o admin da plataforma começa escolhendo em que restaurante entrar como dono
+ * (issue #13); os papéis de tenant, no início do restaurante. Composição de duas features: mora no app.
+ */
+function HomeRoute() {
+  const { role } = useSession()
+  return role === 'platform_admin' ? <ChooseRestaurantPage /> : <HomePage />
+}
+
 function Public({ children }: { children: ReactNode }) {
   return <Suspense fallback={<div className="p-8"><PageSkeleton rows={2} /></div>}>{children}</Suspense>
 }
@@ -62,7 +72,7 @@ export const routes = [
       </RequireAuth>
     ),
     children: [
-      { index: true, element: <HomePage /> },
+      { index: true, element: <HomeRoute /> },
       { path: 'plataforma/restaurantes', element: <RestaurantsPage /> },
       { path: 'funcoes', element: <JobFunctionsPage /> },
       { path: 'minha-escala', element: <MySchedulePage /> },

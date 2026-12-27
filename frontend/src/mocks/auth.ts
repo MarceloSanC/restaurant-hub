@@ -20,13 +20,30 @@ function randomToken(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
-export function issueTokens(user: MockUser, sid: string = crypto.randomUUID()): TokenResponse {
+/**
+ * `impersonatedTenantId` emite a sessão de ACESSO do admin (issue #13): papel `owner` e tenant
+ * do restaurante nas claims, e o admin como ator (`act`, RFC 8693 §4.1). A forma das claims é
+ * a do backend #282 (ADR 0.0.0028): `sub` = o admin, papel `owner`, tenant = o restaurante, `act`.
+ * `refreshCap` limita a validade do refresh (a sessão de acesso não sobrevive à de origem).
+ */
+export function issueTokens(
+  user: MockUser,
+  sid: string = crypto.randomUUID(),
+  options: { impersonatedTenantId?: string; refreshCap?: string } = {},
+): TokenResponse {
   const now = Date.now()
   const accessExp = now + ACCESS_TTL_MS
-  const refreshExp = now + REFRESH_TTL_MS
+  // Teto do refresh (sessão de acesso): nunca passa da sessão de admin de origem (ADR 0.0.0028 §4).
+  const cap = options.refreshCap ? new Date(options.refreshCap).getTime() : Infinity
+  const refreshExp = Math.min(now + REFRESH_TTL_MS, cap)
   const header = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))
+  const tenant = options.impersonatedTenantId
   const payload = b64url(
-    JSON.stringify({ sub: user.id, role: user.role, tenant_id: user.tenant_id, sid, exp: Math.floor(accessExp / 1000) }),
+    JSON.stringify(
+      tenant
+        ? { sub: user.id, role: 'owner', tenant_id: tenant, act: { sub: user.id }, sid, exp: Math.floor(accessExp / 1000) }
+        : { sub: user.id, role: user.role, tenant_id: user.tenant_id, sid, exp: Math.floor(accessExp / 1000) },
+    ),
   )
   const refresh = randomToken()
   getDb().sessions.push({
@@ -35,6 +52,7 @@ export function issueTokens(user: MockUser, sid: string = crypto.randomUUID()): 
     refresh_token: refresh,
     refresh_expires_at: new Date(refreshExp).toISOString(),
     revoked: false,
+    ...(tenant ? { impersonated_tenant_id: tenant } : {}),
   })
   return {
     access_token: `${header}.${payload}.mock-signature`,
@@ -50,6 +68,8 @@ interface AccessClaims {
   sid?: string
   exp?: number
   tenant_id?: string | null
+  /** Ator real de uma sessão de acesso (issue #13). */
+  act?: { sub?: string }
 }
 
 /** Claims do access token da requisição, ou 401 se não houver token legível. */
@@ -65,14 +85,35 @@ function claimsOf(req: MockRequest): AccessClaims {
   }
 }
 
-/** Ator autenticado da requisição ou 401 (mesmo corpo constante do backend). */
+/**
+ * Ator autenticado da requisição ou 401 (mesmo corpo constante do backend). Numa sessão de
+ * acesso (issue #13) o ator EFETIVO é um dono daquele restaurante: as rotas de tenant
+ * autorizam como autorizariam o dono, sem saber que é o admin.
+ */
 export function actorOf(req: MockRequest): MockUser {
   const claims = claimsOf(req)
   // `exp <= agora` já é expirado (mesma fronteira do PyJWT no backend).
   if (!claims.exp || claims.exp * 1000 <= Date.now()) throw unauthorized()
   const user = getDb().users.find((u) => u.id === claims.sub)
   if (!user) throw unauthorized()
+  const tenant = claims.tenant_id
+  if (claims.act?.sub === user.id && user.role === 'platform_admin' && tenant) {
+    if (!getDb().restaurants.some((r) => r.id === tenant)) throw unauthorized()
+    return { ...user, role: 'owner', tenant_id: tenant, unit_ids: [] }
+  }
   return user
+}
+
+/** `sid` do access token da requisição (a sessão que o emitiu). */
+export function sessionIdOf(req: MockRequest): string | null {
+  return claimsOf(req).sid ?? null
+}
+
+/** O admin por trás de uma sessão de acesso, ou `null` numa sessão comum. */
+export function impersonatorOf(req: MockRequest): MockUser | null {
+  const claims = claimsOf(req)
+  if (!claims.act?.sub) return null
+  return getDb().users.find((u) => u.id === claims.act?.sub && u.role === 'platform_admin') ?? null
 }
 
 /**

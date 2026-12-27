@@ -32,8 +32,17 @@ export type MyUnitResponse = Schemas['MyUnitResponse']
 /**
  * `GET /me` (backend #258, ADR 0.0.0026): a conta do token, o restaurante e as unidades que
  * ela enxerga, em ordem de nome e id. `role` é `str` no OpenAPI; no fio são os literais de `Role`.
+ * `impersonated_by` (backend #282, ADR 0.0.0028): `null` numa sessão comum; na sessão de acesso,
+ * o admin — e então `role` é `owner`, mas `user_id`/`email` continuam os do admin.
  */
 export type MeResponse = Omit<Schemas['MeResponse'], 'role'> & { role: Role }
+/** Admin por trás de uma sessão de acesso como dono (`GET /me` › `impersonated_by`). */
+export type ImpersonatorRef = Schemas['ImpersonatorResponse']
+/** Corpo de `POST /auth/impersonation`; a resposta é um `TokenResponse`, como o login. */
+export type ImpersonationRequest = Schemas['ImpersonationRequest']
+/** Restaurante com as unidades — `GET /platform/restaurants`, só `platform_admin`. */
+export type PlatformRestaurant = Schemas['PlatformRestaurantResponse']
+export type PlatformUnit = Schemas['PlatformUnitResponse']
 
 /** Papel de acesso — literal exato do fio (`role.py` do backend). */
 export type Role = 'platform_admin' | 'owner' | 'manager' | 'hr' | 'employee'

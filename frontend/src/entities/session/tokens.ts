@@ -39,12 +39,16 @@ export function readSession(): StoredSession | null {
 }
 
 export function writeSession(tokens: TokenResponse): StoredSession {
-  const session: StoredSession = {
+  return storeSession({
     accessToken: tokens.access_token,
     refreshToken: tokens.refresh_token,
     accessExpiresAt: tokens.access_token_expires_at,
     refreshExpiresAt: tokens.refresh_token_expires_at,
-  }
+  })
+}
+
+/** Grava um par já no formato guardado (a sessão de admin que volta depois do acesso). */
+export function storeSession(session: StoredSession): StoredSession {
   writeJson(SESSION_KEY, session)
   return session
 }
@@ -87,4 +91,44 @@ export function msUntilExpiry(session: StoredSession, now = Date.now()): number 
 
 export function isRefreshExpired(session: StoredSession, now = Date.now()): boolean {
   return new Date(session.refreshExpiresAt).getTime() <= now
+}
+
+/**
+ * Acesso do admin da plataforma a um restaurante (issue #13). A sessão ATIVA continua em
+ * `SESSION_KEY` — é ela que o cliente HTTP e o refresh single-flight usam —, e a sessão de
+ * admin fica guardada AQUI, intacta, até "Sair do acesso" ou a sessão de acesso cair.
+ * Mesmo storage e mesmo raciocínio da sessão (ADR 0.0.0006): sobrevive ao reload e vale
+ * para todas as abas.
+ */
+export interface StoredImpersonation {
+  /** O par da sessão de admin, como estava quando o acesso começou. */
+  adminSession: StoredSession
+  restaurant: { id: string; name: string }
+  /** E-mail do admin, para a faixa enquanto o `GET /me` não responde. */
+  adminEmail: string | null
+}
+
+export const IMPERSONATION_KEY = `${STORAGE_PREFIX}impersonation`
+
+export function readImpersonation(): StoredImpersonation | null {
+  const value = readJson<StoredImpersonation | null>(IMPERSONATION_KEY, null)
+  if (
+    !value ||
+    typeof value.adminSession?.accessToken !== 'string' ||
+    typeof value.adminSession.refreshToken !== 'string' ||
+    typeof value.restaurant?.id !== 'string' ||
+    typeof value.restaurant.name !== 'string'
+  ) {
+    return null
+  }
+  return { ...value, adminEmail: typeof value.adminEmail === 'string' ? value.adminEmail : null }
+}
+
+export function writeImpersonation(value: StoredImpersonation): StoredImpersonation {
+  writeJson(IMPERSONATION_KEY, value)
+  return value
+}
+
+export function clearImpersonation(): void {
+  removeKey(IMPERSONATION_KEY)
 }

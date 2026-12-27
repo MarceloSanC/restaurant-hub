@@ -33,6 +33,7 @@ function meWithoutUnits(role: 'owner' | 'hr') {
     role,
     restaurant: { id: IDS.restaurant, name: 'Cantina Bella Vista' },
     units: [],
+    impersonated_by: null,
   })
 }
 

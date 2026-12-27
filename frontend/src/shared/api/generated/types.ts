@@ -76,6 +76,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/impersonation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Impersonation
+         * @description O `platform_admin` abre uma sessão que age como dono de um restaurante.
+         *
+         *     Issue #282, ADR 0.0.0028. Resposta no formato do login. O token emitido tem o
+         *     próprio admin como sujeito, papel `owner`, o restaurante escolhido como tenant e
+         *     a claim `act` (RFC 8693 §4.1): não se passa por um dono real. Sair é o
+         *     `POST /auth/logout` com o refresh desta sessão, que revoga só ela.
+         *
+         *     Exige `manage_platform`: só `platform_admin`, e nunca uma sessão de acesso (que
+         *     age como `owner`). Restaurante inexistente → 404.
+         */
+        post: operations["start_impersonation_api_v1_auth_impersonation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/restaurants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Platform Restaurants
+         * @description O diretório da plataforma: restaurantes e unidades, em ordem de nome.
+         *
+         *     Issue #282, ADR 0.0.0028. Exige `manage_platform` — os demais papéis e a sessão
+         *     de acesso como dono recebem 403.
+         */
+        get: operations["list_platform_restaurants_api_v1_platform_restaurants_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/restaurants": {
         parameters: {
             query?: never;
@@ -1318,6 +1369,27 @@ export interface components {
             detail?: components["schemas"]["ValidationError"][];
         };
         /**
+         * ImpersonationRequest
+         * @description O restaurante em que o `platform_admin` quer agir como dono (ADR 0.0.0028).
+         *
+         *     O restaurante é o **recurso** pedido, resolvido contra o banco (404 se não existe).
+         *     O ator e o papel vêm do token; o papel efetivo é fixado em `owner` no use case.
+         */
+        ImpersonationRequest: {
+            /** Restaurant Id */
+            restaurant_id: string;
+        };
+        /**
+         * ImpersonatorResponse
+         * @description O `platform_admin` que age como dono numa sessão de acesso (ADR 0.0.0028).
+         */
+        ImpersonatorResponse: {
+            /** User Id */
+            user_id: string;
+            /** Email */
+            email: string;
+        };
+        /**
          * InviteOwnerRequest
          * @description O `owner` convidado de um restaurante (ação de plataforma).
          *
@@ -1402,6 +1474,10 @@ export interface components {
          *
          *     `restaurant` é `null` para `platform_admin`, que não tem tenant; `units` vem em
          *     ordem de nome e id. Enxergar a unidade não é ter registro de funcionário nela.
+         *
+         *     `impersonated_by` é sempre presente (issue #282, ADR 0.0.0028): `null` numa sessão
+         *     normal; na sessão de acesso, o admin que age como dono — e então `role` é
+         *     `owner`, e `restaurant` e `units` são os do restaurante do acesso.
          */
         MeResponse: {
             /** User Id */
@@ -1413,6 +1489,7 @@ export interface components {
             restaurant: components["schemas"]["MyRestaurantResponse"] | null;
             /** Units */
             units: components["schemas"]["MyUnitResponse"][];
+            impersonated_by: components["schemas"]["ImpersonatorResponse"] | null;
         };
         /**
          * MyRestaurantResponse
@@ -1505,6 +1582,30 @@ export interface components {
              * @enum {string}
              */
             type: "on_demand";
+        };
+        /**
+         * PlatformRestaurantResponse
+         * @description Um restaurante do diretório da plataforma, com as unidades em ordem de nome.
+         */
+        PlatformRestaurantResponse: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Units */
+            units: components["schemas"]["PlatformUnitResponse"][];
+        };
+        /**
+         * PlatformUnitResponse
+         * @description Uma unidade no diretório da plataforma.
+         */
+        PlatformUnitResponse: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Timezone */
+            timezone: string;
         };
         /**
          * ProvisionRestaurantRequest
@@ -1988,6 +2089,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_impersonation_api_v1_auth_impersonation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImpersonationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_platform_restaurants_api_v1_platform_restaurants_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformRestaurantResponse"][];
                 };
             };
         };

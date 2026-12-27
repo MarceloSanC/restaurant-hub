@@ -124,6 +124,74 @@
     }
    }
   },
+  "/api/v1/auth/impersonation": {
+   "post": {
+    "tags": [
+     "identity"
+    ],
+    "summary": "Start Impersonation",
+    "description": "O `platform_admin` abre uma sess\u00e3o que age como dono de um restaurante.\n\nIssue #282, ADR 0.0.0028. Resposta no formato do login. O token emitido tem o\npr\u00f3prio admin como sujeito, papel `owner`, o restaurante escolhido como tenant e\na claim `act` (RFC 8693 \u00a74.1): n\u00e3o se passa por um dono real. Sair \u00e9 o\n`POST /auth/logout` com o refresh desta sess\u00e3o, que revoga s\u00f3 ela.\n\nExige `manage_platform`: s\u00f3 `platform_admin`, e nunca uma sess\u00e3o de acesso (que\nage como `owner`). Restaurante inexistente \u2192 404.",
+    "operationId": "start_impersonation_api_v1_auth_impersonation_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ImpersonationRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/restaurants": {
+   "get": {
+    "tags": [
+     "identity"
+    ],
+    "summary": "List Platform Restaurants",
+    "description": "O diret\u00f3rio da plataforma: restaurantes e unidades, em ordem de nome.\n\nIssue #282, ADR 0.0.0028. Exige `manage_platform` \u2014 os demais pap\u00e9is e a sess\u00e3o\nde acesso como dono recebem 403.",
+    "operationId": "list_platform_restaurants_api_v1_platform_restaurants_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PlatformRestaurantResponse"
+         },
+         "type": "array",
+         "title": "Response List Platform Restaurants Api V1 Platform Restaurants Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/restaurants": {
    "post": {
     "tags": [
@@ -3020,6 +3088,40 @@
     "type": "object",
     "title": "HTTPValidationError"
    },
+   "ImpersonationRequest": {
+    "properties": {
+     "restaurant_id": {
+      "type": "string",
+      "pattern": "^[^\\x00]+$",
+      "title": "Restaurant Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "restaurant_id"
+    ],
+    "title": "ImpersonationRequest",
+    "description": "O restaurante em que o `platform_admin` quer agir como dono (ADR 0.0.0028).\n\nO restaurante \u00e9 o **recurso** pedido, resolvido contra o banco (404 se n\u00e3o existe).\nO ator e o papel v\u00eam do token; o papel efetivo \u00e9 fixado em `owner` no use case."
+   },
+   "ImpersonatorResponse": {
+    "properties": {
+     "user_id": {
+      "type": "string",
+      "title": "User Id"
+     },
+     "email": {
+      "type": "string",
+      "title": "Email"
+     }
+    },
+    "type": "object",
+    "required": [
+     "user_id",
+     "email"
+    ],
+    "title": "ImpersonatorResponse",
+    "description": "O `platform_admin` que age como dono numa sess\u00e3o de acesso (ADR 0.0.0028)."
+   },
    "InviteOwnerRequest": {
     "properties": {
      "email": {
@@ -3164,6 +3266,16 @@
       },
       "type": "array",
       "title": "Units"
+     },
+     "impersonated_by": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ImpersonatorResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "type": "object",
@@ -3172,10 +3284,11 @@
      "email",
      "role",
      "restaurant",
-     "units"
+     "units",
+     "impersonated_by"
     ],
     "title": "MeResponse",
-    "description": "A conta autenticada, o restaurante e as unidades que ela enxerga (ADR 0.0.0026).\n\n`restaurant` \u00e9 `null` para `platform_admin`, que n\u00e3o tem tenant; `units` vem em\nordem de nome e id. Enxergar a unidade n\u00e3o \u00e9 ter registro de funcion\u00e1rio nela."
+    "description": "A conta autenticada, o restaurante e as unidades que ela enxerga (ADR 0.0.0026).\n\n`restaurant` \u00e9 `null` para `platform_admin`, que n\u00e3o tem tenant; `units` vem em\nordem de nome e id. Enxergar a unidade n\u00e3o \u00e9 ter registro de funcion\u00e1rio nela.\n\n`impersonated_by` \u00e9 sempre presente (issue #282, ADR 0.0.0028): `null` numa sess\u00e3o\nnormal; na sess\u00e3o de acesso, o admin que age como dono \u2014 e ent\u00e3o `role` \u00e9\n`owner`, e `restaurant` e `units` s\u00e3o os do restaurante do acesso."
    },
    "MyRestaurantResponse": {
     "properties": {
@@ -3333,6 +3446,57 @@
     ],
     "title": "OnDemandPayload",
     "description": "Jornada sob demanda no fio \u2014 `{\"type\": \"on_demand\"}`, e nada mais.\n\n\u00c9 esta variante que faz `{\"type\": \"on_demand\", \"weekly_hours\": \"40\"}` receber\n422 (CA06): sem `extra=\"forbid\"`, o campo seria ignorado em sil\u00eancio e o\ncliente ficaria com uma jornada diferente da que pediu."
+   },
+   "PlatformRestaurantResponse": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "units": {
+      "items": {
+       "$ref": "#/components/schemas/PlatformUnitResponse"
+      },
+      "type": "array",
+      "title": "Units"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "units"
+    ],
+    "title": "PlatformRestaurantResponse",
+    "description": "Um restaurante do diret\u00f3rio da plataforma, com as unidades em ordem de nome."
+   },
+   "PlatformUnitResponse": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "timezone": {
+      "type": "string",
+      "title": "Timezone"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "timezone"
+    ],
+    "title": "PlatformUnitResponse",
+    "description": "Uma unidade no diret\u00f3rio da plataforma."
    },
    "ProvisionRestaurantRequest": {
     "properties": {

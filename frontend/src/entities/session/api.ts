@@ -1,5 +1,6 @@
 import { apiFetch } from '@/shared/api/client'
 import type {
+  ImpersonationRequest,
   LoginRequest,
   RequestPasswordResetRequest,
   SetPasswordRequest,
@@ -16,6 +17,17 @@ export const authApi = {
   /** Sempre 204 — mesmo token desconhecido. O access continua válido até expirar. */
   logout: (refreshToken: string) =>
     apiFetch<void>('/auth/logout', { method: 'POST', body: { refresh_token: refreshToken }, auth: false }),
+
+  /**
+   * IMPLEMENTADO (backend #282, ADR 0.0.0028) — só `platform_admin`: abre uma sessão com
+   * poderes de dono no restaurante, na forma do login. 401 = a sessão de admin de origem já não
+   * está viva; 404 = restaurante desconhecido. A sessão de acesso expira no máximo junto com ela.
+   */
+  impersonate: (restaurantId: string) =>
+    apiFetch<TokenResponse>('/auth/impersonation', {
+      method: 'POST',
+      body: { restaurant_id: restaurantId } satisfies ImpersonationRequest,
+    }),
 
   /** Sempre 202, exista ou não a conta (não revela cadastro). */
   requestPasswordReset: (body: RequestPasswordResetRequest) =>
