@@ -13,12 +13,11 @@ import pytest
 from httpx import AsyncClient, Response
 
 from tests.e2e.features.scheduling.conftest import (
-    API,
     SEGUNDA,
     Escala,
-    auth,
     criar_escala,
 )
+from tests.e2e.features.staff.conftest import API, auth
 from tests.fakes.shared.recording_email_sender import RecordingEmailSender
 
 pytestmark = pytest.mark.e2e

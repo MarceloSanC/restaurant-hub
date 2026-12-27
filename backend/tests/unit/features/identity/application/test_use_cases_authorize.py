@@ -1243,7 +1243,7 @@ def test_o_acesso_como_dono_do_command_vai_a_todo_pedido(nome: str) -> None:
     montagem = CENARIOS[nome](autorizador)
     command = replace(montagem.command, acting_tenant_id=TENANT)  # type: ignore[type-var]
 
-    montagem.use_case.execute(command)  # type: ignore[attr-defined]
+    montagem.use_case.execute(command)
 
     assert autorizador.calls
     assert all(pedido.acting_tenant_id == TENANT for pedido in autorizador.calls)

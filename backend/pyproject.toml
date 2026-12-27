@@ -223,6 +223,7 @@ overrides = [
     { module = "tests.unit.features.staff.domain.test_employee", disable_error_code = ["arg-type"] },
     { module = "tests.unit.features.staff.domain.test_workload_profile", disable_error_code = ["comparison-overlap"] },
     { module = "tests.unit.features.staff.test_bc_independence", disable_error_code = ["arg-type"] },
+    { module = "tests.unit.shared.test_console_sender_boot_guard", disable_error_code = ["call-arg"] },
     { module = "tests.unit.shared.test_credential_no_store", disable_error_code = ["call-arg", "prop-decorator"] },
     { module = "tests.unit.shared.test_database_and_logging", disable_error_code = ["comparison-overlap"] },
     { module = "tests.unit.shared.test_settings", disable_error_code = ["call-arg"] },

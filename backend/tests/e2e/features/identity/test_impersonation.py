@@ -9,6 +9,7 @@ funcionário, e a sessão do admin, que sobrevive ao logout do acesso.
 
 from dataclasses import dataclass
 from http import HTTPStatus
+from typing import Any
 
 import pytest
 from httpx import AsyncClient
@@ -32,16 +33,16 @@ _DOMINGO = "2030-01-13"
 
 @dataclass
 class _Plataforma:
-    admin: dict
+    admin: dict[str, Any]
     rest_a: str
     rest_b: str
-    dono_a: dict
-    dono_b: dict
+    dono_a: dict[str, Any]
+    dono_b: dict[str, Any]
     unidades_a: dict[str, str]
     unidade_b: str
 
 
-async def _provisionar(client: AsyncClient, admin: dict, nome: str, email: str) -> str:
+async def _provisionar(client: AsyncClient, admin: dict[str, Any], nome: str, email: str) -> str:
     resposta = await client.post(
         f"{API}/restaurants", json=corpo_tenant(nome, email), headers=auth(admin)
     )
@@ -49,7 +50,7 @@ async def _provisionar(client: AsyncClient, admin: dict, nome: str, email: str) 
     return str(resposta.json()["id"])
 
 
-async def _unidade(client: AsyncClient, tokens: dict, restaurante: str, nome: str) -> str:
+async def _unidade(client: AsyncClient, tokens: dict[str, Any], restaurante: str, nome: str) -> str:
     resposta = await client.post(
         f"{API}/restaurants/{restaurante}/units", json={"name": nome}, headers=auth(tokens)
     )
@@ -81,7 +82,7 @@ async def plataforma(
     )
 
 
-async def _acessar(client: AsyncClient, tokens: dict, restaurante: str) -> dict:
+async def _acessar(client: AsyncClient, tokens: dict[str, Any], restaurante: str) -> dict[str, Any]:
     resposta = await client.post(
         f"{API}/auth/impersonation", json={"restaurant_id": restaurante}, headers=auth(tokens)
     )

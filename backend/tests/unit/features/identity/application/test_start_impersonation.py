@@ -7,6 +7,7 @@ A autorização em si (só `manage_platform`, primeira instrução) é fixada pe
 import logging
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 
@@ -194,7 +195,7 @@ def test_o_token_emitido_autoriza_como_dono_do_restaurante() -> None:
     assert ator.actor_tenant_id == _REST
 
 
-def _origem(mundo: _Mundo, **campos: object) -> None:
+def _origem(mundo: _Mundo, campos: dict[str, Any]) -> None:
     """Troca a sessão de origem do admin por uma variante."""
     mundo.sessions.sessions[SessionId("sess-admin")] = replace(
         mundo.sessions.sessions[SessionId("sess-admin")], **campos
@@ -210,10 +211,10 @@ def _origem(mundo: _Mundo, **campos: object) -> None:
         pytest.param({"acting_tenant_id": _REST}, id="origem-ja-e-acesso"),
     ],
 )
-def test_acesso_so_nasce_de_sessao_de_admin_viva(campos: dict[str, object]) -> None:
+def test_acesso_so_nasce_de_sessao_de_admin_viva(campos: dict[str, Any]) -> None:
     """Um access token de admin vazado não abre acesso depois do logout dele."""
     mundo = _Mundo()
-    _origem(mundo, **campos)
+    _origem(mundo, campos)
 
     with pytest.raises(InvalidAccessTokenError):
         mundo.acessar()
@@ -230,7 +231,7 @@ def test_sessao_de_origem_desconhecida_e_credencial_invalida() -> None:
 
 def test_acesso_nao_dura_mais_que_a_sessao_de_origem() -> None:
     mundo = _Mundo()
-    _origem(mundo, expires_at=_NOW + timedelta(hours=2))
+    _origem(mundo, {"expires_at": _NOW + timedelta(hours=2)})
 
     resultado = mundo.acessar()
 
