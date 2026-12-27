@@ -32,6 +32,7 @@ import pytest
 
 from restaurant_hub.features.identity.application.dtos.commands import (
     AuthorizeActionCommand,
+    ChangeUnitTimezoneCommand,
     CreateUnitCommand,
     CreateUserCommand,
     InviteOwnerCommand,
@@ -44,6 +45,9 @@ from restaurant_hub.features.identity.application.dtos.identifiers import Passwo
 from restaurant_hub.features.identity.application.dtos.session import Session
 from restaurant_hub.features.identity.application.ports.out.action_authorizer import (
     ActionAuthorizer,
+)
+from restaurant_hub.features.identity.application.use_cases.change_unit_timezone import (
+    ChangeUnitTimezoneUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.create_unit import (
     CreateUnitUseCase,
@@ -230,6 +234,18 @@ def _create_unit(autorizador: object) -> Montagem:
     )
 
 
+def _change_unit_timezone(autorizador: object) -> Montagem:
+    grafo = _grafo_de_convite()
+    return montar(
+        ChangeUnitTimezoneUseCase,
+        ChangeUnitTimezoneCommand(
+            actor_id=ATOR, restaurant_id=TENANT, unit_id=U1, timezone="America/Manaus"
+        ),
+        {"units": grafo["units"]},
+        autorizador,
+    )
+
+
 def _create_user(autorizador: object) -> Montagem:
     grafo = _grafo_de_convite()
     return montar(
@@ -315,6 +331,8 @@ CENARIOS: dict[str, Callable[[object], Montagem]] = {
     "invite_owner": _invite_owner,
     "provision_restaurant": _provision_restaurant,
     "create_unit": _create_unit,
+    # Issue #236 — o dono altera o fuso de uma unidade já criada.
+    "change_unit_timezone": _change_unit_timezone,
     "create_user": _create_user,
     "invite_user": _invite_user,
     # Issue #282 (ADR 0.0.0029) — as duas ações de plataforma do acesso como dono.
@@ -354,6 +372,9 @@ _MATRIZ_R3: dict[str, Callable[[object], list[AuthorizeActionCommand]]] = {
     "invite_owner": lambda c: [_pedido(c, Permission.MANAGE_PLATFORM, c.tenant_id)],
     "provision_restaurant": lambda c: [_pedido(c, Permission.MANAGE_PLATFORM, None)],
     "create_unit": lambda c: [_pedido(c, Permission.MANAGE_TENANT, c.restaurant_id)],
+    "change_unit_timezone": lambda c: [
+        _pedido(c, Permission.MANAGE_TENANT, c.restaurant_id, c.unit_id)
+    ],
     "create_user": _composto,
     "invite_user": _composto,
     "start_impersonation": lambda c: [_pedido(c, Permission.MANAGE_PLATFORM, None)],
@@ -479,6 +500,11 @@ _FORMA_R3: dict[str, tuple[str, str, str | None]] = {
     "provision_restaurant": ("frozenset({Permission.MANAGE_PLATFORM})", "None", None),
     "invite_owner": ("frozenset({Permission.MANAGE_PLATFORM})", "<p>.tenant_id", None),
     "create_unit": ("frozenset({Permission.MANAGE_TENANT})", "<p>.restaurant_id", None),
+    "change_unit_timezone": (
+        "frozenset({Permission.MANAGE_TENANT})",
+        "<p>.restaurant_id",
+        "(<p>.unit_id,)",
+    ),
     "create_user": (
         "required_permissions_for_role(<p>.role)",
         "<p>.tenant_id",

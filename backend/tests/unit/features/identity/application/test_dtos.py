@@ -107,7 +107,8 @@ _ENTITIES_MODULE = "restaurant_hub.features.identity.domain.entities"
 # 34 desde a issue #258, que acrescenta `GetMyAccountCommand` e `MyAccountResult`.
 # 37 desde a issue #282, que acrescenta `StartImpersonationCommand`,
 # `ListPlatformRestaurantsCommand` e `PlatformRestaurantResult`.
-_TOTAL_DE_DTOS = 37
+# 38 desde a issue #236, que acrescenta `ChangeUnitTimezoneCommand`.
+_TOTAL_DE_DTOS = 38
 
 
 def test_create_user_command_tem_unit_ids_vazio_por_padrao() -> None:
@@ -397,6 +398,8 @@ _COMMANDS_QUE_AGEM_POR_ATOR = frozenset(
     {
         "ProvisionRestaurantCommand",
         "CreateUnitCommand",
+        # Issue #236 — o dono altera o fuso de uma unidade.
+        "ChangeUnitTimezoneCommand",
         "CreateUserCommand",
         "InviteUserCommand",
         "InviteOwnerCommand",

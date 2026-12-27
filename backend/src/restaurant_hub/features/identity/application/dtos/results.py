@@ -49,7 +49,7 @@ from restaurant_hub.features.identity.domain.value_objects.unit_membership impor
 
 @dataclass(frozen=True)
 class UnitResult:
-    """Unidade criada."""
+    """Unidade criada, ou como ficou depois de alterada (issue #236)."""
 
     id: UnitId
     restaurant_id: RestaurantId
