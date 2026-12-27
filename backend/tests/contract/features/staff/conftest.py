@@ -55,6 +55,9 @@ from restaurant_hub.features.identity.application.use_cases.find_account_by_emai
 from restaurant_hub.features.identity.application.use_cases.get_account_role import (
     GetAccountRoleUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.get_login_emails import (
+    GetLoginEmailsUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.provision_account import (
     ProvisionAccountUseCase,
 )
@@ -529,6 +532,7 @@ def _gateway_real() -> GatewaySobContrato:  # noqa: PLR0915 — um arranjo por l
         revoke_all_sessions=RevokeAllSessionsUseCase(sessoes, clock),
         get_account_role=GetAccountRoleUseCase(users),
         find_account_by_email=FindAccountByEmailUseCase(users),
+        get_login_emails=GetLoginEmailsUseCase(users),
     )
     ocupantes = 0
 

@@ -42,6 +42,7 @@ from restaurant_hub.features.identity.application.dtos.results import (
     AccountSummaryResult,
     AuthenticationResult,
     AuthorizedActor,
+    LoginEmailResult,
     MyAccountResult,
     PlatformRestaurantResult,
     ProvisionedAccountResult,
@@ -76,6 +77,8 @@ _RESULT_CLASSES = (
     UnitTimezoneResult,
     MyAccountResult,
     PlatformRestaurantResult,
+    # Issue #322 — o e-mail de login, pela fachada (ADR 4.6.0001 §4).
+    LoginEmailResult,
 )
 
 # Prefixo dos módulos de entidade — o que um result nunca pode carregar.
@@ -108,7 +111,8 @@ _ENTITIES_MODULE = "restaurant_hub.features.identity.domain.entities"
 # 37 desde a issue #282, que acrescenta `StartImpersonationCommand`,
 # `ListPlatformRestaurantsCommand` e `PlatformRestaurantResult`.
 # 38 desde a issue #236, que acrescenta `ChangeUnitTimezoneCommand`.
-_TOTAL_DE_DTOS = 38
+# 40 desde a issue #322, que acrescenta `GetLoginEmailsCommand` e `LoginEmailResult`.
+_TOTAL_DE_DTOS = 40
 
 
 def test_create_user_command_tem_unit_ids_vazio_por_padrao() -> None:

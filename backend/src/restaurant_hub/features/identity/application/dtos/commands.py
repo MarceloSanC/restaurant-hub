@@ -247,6 +247,20 @@ class GetUnitTimezoneCommand:
 
 
 @dataclass(frozen=True)
+class GetLoginEmailsCommand:
+    """Consulta do e-mail de login de um lote de contas (issue #322, ADR 4.6.0001 §4).
+
+    O endereço é o tenant mais os ids: conta de outro tenant, ou sem tenant
+    (`platform_admin`), responde como inexistente, como em `GetUnitTimezoneCommand`.
+    Quem pergunta é a fachada, a serviço do aviso de publicação da escala, que
+    conhece os logins pelo vínculo do registro de staff (`StaffMember.user_id`).
+    """
+
+    tenant_id: RestaurantId
+    user_ids: frozenset[UserId]
+
+
+@dataclass(frozen=True)
 class FindAccountByEmailCommand:
     """Consulta de uma conta pelo e-mail (Stage 3.10, ADR 3.10.0002 §2).
 
