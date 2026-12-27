@@ -113,17 +113,21 @@ async def test_notify_on_publish_e_gravado_e_lido(client: AsyncClient, ligado: b
 # --- acesso: o restaurante inteiro, pela borda e pelo use case ----------------------------------
 
 
-@pytest.mark.parametrize("metodo", ["GET", "PUT"])
+@pytest.mark.parametrize(
+    ("metodo", "permissao"),
+    # Ler é de todo papel do restaurante; gravar, só do dono (issue #319).
+    [("GET", "view_schedule_settings"), ("PUT", "manage_schedule_settings")],
+)
 async def test_a_rota_autoriza_o_restaurante_e_o_use_case_autoriza_de_novo(
-    ambiente: Ambiente, client: AsyncClient, metodo: str
+    ambiente: Ambiente, client: AsyncClient, metodo: str, permissao: str
 ) -> None:
     corpo = _corpo() if metodo == "PUT" else None
     resposta = await client.request(metodo, _URL, json=corpo, headers=_DONO)
     assert resposta.status_code == HTTPStatus.OK, resposta.text
     autorizacoes = [c for c in ambiente.world.guard.calls if c.startswith("authorize")]
     assert autorizacoes == [
-        "authorize_tenant(manage_schedule_settings,None)",
-        f"authorize_tenant(manage_schedule_settings,{T1})",
+        f"authorize_tenant({permissao},None)",
+        f"authorize_tenant({permissao},{T1})",
     ]
 
 

@@ -5,7 +5,7 @@ when-use: Reference before changing what `deactivate_employee` or `delete_employ
 keywords: [adr, termination, deactivate, delete, revoke-sessions, is_active, employee-login, identity-gateway, staff, identity]
 status: accepted
 created_at: 2026-09-12
-updated_at: 2026-11-23
+updated_at: 2026-12-27
 adr_id: 3.5.0003
 decision: '`DeactivateEmployeeUseCase` (R13) gains the `IdentityGateway` and, when the record carries a `user_id`, calls `revoke_login_sessions` **before** writing `active=False`; `DeleteEmployeeUseCase` (R15) refuses a linked record (`EmployeeHasLoginError`, 409 — terminate first) and does not touch identity; the account is not deactivated (`User.is_active` does not exist and is not added), so the person can authenticate again and reaches nothing; `reactivate_employee` does nothing with identity; `is_active` is deferred with the trigger "before the first self-service permission of `employee`"'
 context_stage: 3.5-employee-login-link
@@ -242,3 +242,13 @@ o §5 pede (a capacidade de desativar conta existe? como ato separado, nunca con
 desligamento — ADR 3.8.0001 §4) passa para a issue
 [#259](https://github.com/MarceloSanC/restaurant-hub/issues/259), por decisão P delegada pelo
 sponsor à sessão da 4.5.
+
+## Nota — o desligado lê a configuração de escala do restaurante
+
+**2026-12-27 — issue #319.** O `employee` ganhou `view_schedule_settings` (tenant-wide; [ADR
+4.8.0001](./4_8_0001-scheduling-settings-are-written-forward-only-under-a-version.md) §4, nota de
+2026-12-27), a primeira permissão dele que **não** passa pelo registro ativo de staff. O corte
+estrutural do §3 não a alcança: o desligado que autentica lê a configuração de escala do
+restaurante (início da semana, corte do dia, validação, aviso de publicação) — dado do
+restaurante, não pessoal. A decisão de desativar a conta segue com a issue
+[#259](https://github.com/MarceloSanC/restaurant-hub/issues/259), que ganha este caso.

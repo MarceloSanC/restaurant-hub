@@ -17,7 +17,8 @@ o nomeia, nenhum schema o aceita.
 path. Há varredura de AST que reprova o atributo neste módulo.
 
 **A configuração do restaurante** (Stage 4.8, ADR 4.8.0001) mora fora de `/units`: o alvo é o
-restaurante inteiro, autorizado por `authorize_tenant` com `manage_schedule_settings`.
+restaurante inteiro, autorizado por `authorize_tenant`: ler com `view_schedule_settings` (todo
+papel do restaurante, issue #319), gravar com `manage_schedule_settings` (só o dono).
 
 **O ator vai em todo command e query** (ADR 4.3.0002): o use case autoriza de novo. A
 autorização daqui é defesa em profundidade — e é a que fecha o 403 antes de qualquer leitura.
@@ -36,6 +37,7 @@ from restaurant_hub.features.scheduling.adapters.inbound.http.dependencies impor
     MANAGE_SCHEDULE_SETTINGS_ACCESS,
     VIEW_OWN_SCHEDULE_ACCESS,
     VIEW_SCHEDULE_ACCESS,
+    VIEW_SCHEDULE_SETTINGS_ACCESS,
     CurrentActor,
     SchedulingAccessGuard,
     validate_day,
@@ -382,7 +384,7 @@ def get_scheduling_settings(
     use_case: Annotated[GetSchedulingSettingsUseCase, Depends(_get_get_scheduling_settings)],
 ) -> SchedulingSettingsResponse:
     """A configuração vigente com a versão — os defaults na versão 0, se nunca gravada."""
-    scope = guard.authorize_tenant(actor, MANAGE_SCHEDULE_SETTINGS_ACCESS.permission)
+    scope = guard.authorize_tenant(actor, VIEW_SCHEDULE_SETTINGS_ACCESS.permission)
     result = use_case.execute(GetSchedulingSettingsQuery(actor=actor, tenant_id=scope.tenant_id))
     return SchedulingSettingsResponse.from_result(result)
 

@@ -2,7 +2,8 @@
 
 A gravada, com a versão; ou os defaults de domínio na versão 0, quando o tenant nunca
 gravou — os mesmos que os outros use cases aplicam (`_inputs.py`). Tenant-wide: autoriza o
-restaurante inteiro, com `manage_schedule_settings` (ADR 4.8.0001 §4).
+restaurante inteiro, com `view_schedule_settings`, que todo papel do restaurante detém (ADR
+4.8.0001 §4, nota de 2026-12-27; issue #319).
 """
 
 from restaurant_hub.features.scheduling.application.dtos.queries import (
@@ -13,7 +14,7 @@ from restaurant_hub.features.scheduling.application.dtos.results import (
     to_scheduling_settings_result,
 )
 from restaurant_hub.features.scheduling.application.ports.out.access_guard import (
-    PERMISSION_MANAGE_SCHEDULE_SETTINGS,
+    PERMISSION_VIEW_SCHEDULE_SETTINGS,
     AccessGuard,
 )
 from restaurant_hub.features.scheduling.application.ports.out.schedule_config_repository import (
@@ -35,7 +36,7 @@ class GetSchedulingSettingsUseCase:
         """A configuração vigente e a versão dela (0 para os defaults)."""
         # (0) Autorização do alvo antes de tudo (ADR 4.3.0002 §3) — o restaurante inteiro.
         self._guard.authorize_tenant(
-            query.actor, PERMISSION_MANAGE_SCHEDULE_SETTINGS, tenant_id=query.tenant_id
+            query.actor, PERMISSION_VIEW_SCHEDULE_SETTINGS, tenant_id=query.tenant_id
         )
         settings, version = versioned_settings_of(self._config, query.tenant_id)
         return to_scheduling_settings_result(settings, version)

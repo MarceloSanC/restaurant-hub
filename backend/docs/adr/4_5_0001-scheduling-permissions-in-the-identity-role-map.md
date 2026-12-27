@@ -5,7 +5,7 @@ when-use: Reference before granting a scheduling permission to a role, before ad
 keywords: [adr, scheduling, identity, rbac, permission, role-map, tenant-wide, view_own_schedule, manage_schedule_settings]
 status: accepted
 created_at: 2026-11-23
-updated_at: 2026-12-02
+updated_at: 2026-12-27
 adr_id: 4.5.0001
 decision: 'Permission gains view_schedule, manage_schedule and view_own_schedule (unit-scoped) and manage_schedule_settings (tenant-wide); owner holds all four, manager the three unit-scoped, hr view_schedule and view_own_schedule, employee view_own_schedule, platform_admin none; manage_schedule covers edit, evaluate, acknowledge and publish; hr can no longer create or invite a manager, by the existing rule that a creator must hold every permission of the created role.'
 context_stage: 4.5-scheduling-http
@@ -187,3 +187,16 @@ produto nova, registrada como finding na issue #269.
 **Também revisados:** nota datada no ADR 3.4.0006 e no ADR 2.4.0003 (a isenção é exceção declarada ao
 §2 de lá); doc de domínio `docs/domain/identity/tenancy-and-access.md`; concept 4.5 §7 D-CREATE;
 comentário de `role.py`.
+
+## Nota — a leitura da configuração é de todo papel do restaurante
+
+**2026-12-27 — issue #319 (decisão do dono do produto).** O mapa ganha uma quinta permissão de
+escala, `view_schedule_settings`, **tenant-wide** (entra em `TENANT_WIDE_PERMISSIONS`), de `owner`,
+`manager`, `hr` e `employee`; `platform_admin` fica sem ela. O §Decision 5 continua valendo para
+**gravar**: `manage_schedule_settings` segue só do `owner`. Quem cria quem não muda — todo papel
+do restaurante detém a permissão nova — e `GRANTABLE_WITHOUT_HOLDING` segue `{manage_schedule}`.
+O resumo do mapa no `decision` acima ("employee view_own_schedule") fica, portanto, incompleto:
+o `employee` detém também `view_schedule_settings`. Base e alternativas:
+[ADR 4.8.0001](./4_8_0001-scheduling-settings-are-written-forward-only-under-a-version.md) §4
+(nota de supersessão parcial) e §Decision records. Nota *append-only*; o corpo acima não foi
+editado.

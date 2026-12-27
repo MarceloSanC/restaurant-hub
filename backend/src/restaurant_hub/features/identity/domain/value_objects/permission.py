@@ -19,7 +19,10 @@ que são duas (ADR 3.4.0006 §4).
 `MANAGE_SCHEDULE` (editar, avaliar, aceitar aviso e publicar — salvar é editar) e
 `VIEW_OWN_SCHEDULE` ("minha escala") são **unit-scoped**: a escala é da unidade.
 `MANAGE_SCHEDULE_SETTINGS` (a configuração de escala do restaurante, que a Stage 4.8 consome) é
-**tenant-wide**, como `MANAGE_JOB_FUNCTIONS`.
+**tenant-wide**, como `MANAGE_JOB_FUNCTIONS`. `VIEW_SCHEDULE_SETTINGS` (ler essa configuração,
+issue #319) também é **tenant-wide**: a configuração não tem unidade a nomear, e
+`VIEW_OWN_SCHEDULE`, que todo papel já detém, não serve — é unit-scoped, e uma permissão só não
+pode ser as duas coisas.
 """
 
 from enum import StrEnum
@@ -37,6 +40,7 @@ class Permission(StrEnum):
     MANAGE_SCHEDULE = "manage_schedule"
     VIEW_OWN_SCHEDULE = "view_own_schedule"
     MANAGE_SCHEDULE_SETTINGS = "manage_schedule_settings"
+    VIEW_SCHEDULE_SETTINGS = "view_schedule_settings"
 
 
 # Permissões cujo alvo é o **restaurante**, não a unidade — o critério de entrada
@@ -54,7 +58,12 @@ class Permission(StrEnum):
 #
 # `MANAGE_SCHEDULE_SETTINGS` entra pelo mesmo critério: o alvo é a configuração do
 # **restaurante** (ADR 4.5.0001 §Decision 1). As outras três de escala ficam fora — a escala
-# mora numa unidade.
+# mora numa unidade. `VIEW_SCHEDULE_SETTINGS` (issue #319) entra pelo mesmo critério: lê a
+# mesma configuração do restaurante.
 TENANT_WIDE_PERMISSIONS: frozenset[Permission] = frozenset(
-    {Permission.MANAGE_JOB_FUNCTIONS, Permission.MANAGE_SCHEDULE_SETTINGS}
+    {
+        Permission.MANAGE_JOB_FUNCTIONS,
+        Permission.MANAGE_SCHEDULE_SETTINGS,
+        Permission.VIEW_SCHEDULE_SETTINGS,
+    }
 )

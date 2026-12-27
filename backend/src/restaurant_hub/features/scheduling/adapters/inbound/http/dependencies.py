@@ -41,6 +41,7 @@ from restaurant_hub.features.scheduling.application.ports.out.access_guard impor
     PERMISSION_MANAGE_SCHEDULE_SETTINGS,
     PERMISSION_VIEW_OWN_SCHEDULE,
     PERMISSION_VIEW_SCHEDULE,
+    PERMISSION_VIEW_SCHEDULE_SETTINGS,
     AccessGuard,
     Actor,
 )
@@ -123,7 +124,11 @@ class AccessRequirement:
 VIEW_SCHEDULE_ACCESS: Final = AccessRequirement(permission=PERMISSION_VIEW_SCHEDULE)
 MANAGE_SCHEDULE_ACCESS: Final = AccessRequirement(permission=PERMISSION_MANAGE_SCHEDULE)
 VIEW_OWN_SCHEDULE_ACCESS: Final = AccessRequirement(permission=PERMISSION_VIEW_OWN_SCHEDULE)
-# Stage 4.8: a configuração do restaurante — ler e gravar, só o dono (ADR 4.8.0001 §4).
+# Stage 4.8: a configuração do restaurante (ADR 4.8.0001 §4). Gravar é só do dono; ler é de
+# todo papel do restaurante (issue #319, nota de 2026-12-27 no §4).
+VIEW_SCHEDULE_SETTINGS_ACCESS: Final = AccessRequirement(
+    permission=PERMISSION_VIEW_SCHEDULE_SETTINGS, names_unit=False
+)
 MANAGE_SCHEDULE_SETTINGS_ACCESS: Final = AccessRequirement(
     permission=PERMISSION_MANAGE_SCHEDULE_SETTINGS, names_unit=False
 )

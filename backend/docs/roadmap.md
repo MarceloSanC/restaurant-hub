@@ -289,6 +289,7 @@ Stages, e seu número fica no `issue_id` do `technical.md`.
 | [#272](https://github.com/MarceloSanC/restaurant-hub/issues/272) | Decidir a rota composta de "minha escala" entre unidades | scheduling | adapters/inbound/http + identity ou staff | open | #258 |
 | [#282](https://github.com/MarceloSanC/restaurant-hub/issues/282) | Admin da plataforma acessa um restaurante como dono | identity | application + adapters + migration | done | #258 |
 | [#288](https://github.com/MarceloSanC/restaurant-hub/issues/288) | Monorepo: backend em `backend/` e frontend em `frontend/`, com o histórico do frontend | shared | estrutura + .github + .claude + tooling | done | — |
+| [#319](https://github.com/MarceloSanC/restaurant-hub/issues/319) | Liberar a leitura da configuração da escala a todo papel do tenant | scheduling | identity domain + scheduling application + adapters/inbound/http | done | `4.8-scheduling-settings` |
 
 **Legenda de status (issue):** `open`, `blocked`, `placeholder`, `done`. Vocabulário ditado pelo
 consumidor desta tabela, [`PROMPT-issue-single-session.md`](./_arquivo/processo/PROMPT-issue-single-session.md):

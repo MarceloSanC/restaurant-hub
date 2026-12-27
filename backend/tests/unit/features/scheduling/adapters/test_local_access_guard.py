@@ -62,6 +62,7 @@ from restaurant_hub.features.scheduling.application.ports.out.access_guard impor
     PERMISSION_MANAGE_SCHEDULE_SETTINGS,
     PERMISSION_VIEW_OWN_SCHEDULE,
     PERMISSION_VIEW_SCHEDULE,
+    PERMISSION_VIEW_SCHEDULE_SETTINGS,
     AccessGuard,
 )
 from tests.fakes.features.identity.fake_token_issuer import FakeTokenIssuer
@@ -506,3 +507,34 @@ def test_cadeia_real_platform_admin_nao_grava_a_configuracao() -> None:
     ator = mundo.ator(Role.PLATFORM_ADMIN, None, None)
     with pytest.raises(PermissionDeniedError):
         mundo.guard.authorize_tenant(ator, _CONFIG)
+
+
+# Issue #319 — ler a configuração é de todo papel do restaurante, sem vínculo de unidade.
+_LER_CONFIG: Final = PERMISSION_VIEW_SCHEDULE_SETTINGS
+
+
+@pytest.mark.parametrize("tenant_pedido", [None, _TENANT], ids=["tenant-omitido", "tenant-nomeado"])
+@pytest.mark.parametrize("unidade", [_U1, None], ids=["membro", "sem-vinculo"])
+@pytest.mark.parametrize("papel", [Role.OWNER, Role.MANAGER, Role.HR, Role.EMPLOYEE])
+def test_cadeia_real_todo_papel_do_restaurante_le_a_configuracao(
+    papel: Role, unidade: str | None, tenant_pedido: str | None
+) -> None:
+    mundo = _Mundo()
+    ator = mundo.ator(papel, _TENANT, unidade)
+    escopo = mundo.guard.authorize_tenant(ator, _LER_CONFIG, tenant_id=tenant_pedido)
+    assert (escopo.tenant_id, escopo.user_id) == (_TENANT, f"{papel.value}-{_TENANT}-{unidade}")
+
+
+@pytest.mark.parametrize("papel", [Role.OWNER, Role.MANAGER, Role.HR, Role.EMPLOYEE])
+def test_cadeia_real_papel_de_outro_tenant_nao_le_a_configuracao_alheia(papel: Role) -> None:
+    mundo = _Mundo()
+    ator = mundo.ator(papel, _OUTRO_TENANT, None)
+    with pytest.raises(TenantNotVisibleError):
+        mundo.guard.authorize_tenant(ator, _LER_CONFIG, tenant_id=_TENANT)
+
+
+def test_cadeia_real_platform_admin_nao_le_a_configuracao() -> None:
+    mundo = _Mundo()
+    ator = mundo.ator(Role.PLATFORM_ADMIN, None, None)
+    with pytest.raises(PermissionDeniedError):
+        mundo.guard.authorize_tenant(ator, _LER_CONFIG)

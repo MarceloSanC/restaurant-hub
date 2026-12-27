@@ -339,7 +339,14 @@ def test_unidade_de_outro_tenant_tambem_e_recusada() -> None:
 @pytest.mark.parametrize(
     ("papel_alvo", "esperado"),
     [
-        (Role.EMPLOYEE, {Permission.MANAGE_USERS, Permission.VIEW_OWN_SCHEDULE}),
+        (
+            Role.EMPLOYEE,
+            {
+                Permission.MANAGE_USERS,
+                Permission.VIEW_OWN_SCHEDULE,
+                Permission.VIEW_SCHEDULE_SETTINGS,
+            },
+        ),
         (
             Role.MANAGER,
             {
@@ -348,6 +355,7 @@ def test_unidade_de_outro_tenant_tambem_e_recusada() -> None:
                 Permission.MANAGE_JOB_FUNCTIONS,
                 Permission.VIEW_SCHEDULE,
                 Permission.VIEW_OWN_SCHEDULE,
+                Permission.VIEW_SCHEDULE_SETTINGS,
             },
         ),
         (
@@ -358,6 +366,7 @@ def test_unidade_de_outro_tenant_tambem_e_recusada() -> None:
                 Permission.MANAGE_JOB_FUNCTIONS,
                 Permission.VIEW_SCHEDULE,
                 Permission.VIEW_OWN_SCHEDULE,
+                Permission.VIEW_SCHEDULE_SETTINGS,
             },
         ),
         (
@@ -370,6 +379,7 @@ def test_unidade_de_outro_tenant_tambem_e_recusada() -> None:
                 Permission.VIEW_SCHEDULE,
                 Permission.VIEW_OWN_SCHEDULE,
                 Permission.MANAGE_SCHEDULE_SETTINGS,
+                Permission.VIEW_SCHEDULE_SETTINGS,
             },
         ),
         (Role.PLATFORM_ADMIN, {Permission.MANAGE_USERS, Permission.MANAGE_PLATFORM}),
