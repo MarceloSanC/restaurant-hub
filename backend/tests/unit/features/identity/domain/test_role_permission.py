@@ -19,13 +19,14 @@ _RESTAURANT_ROLES = (Role.OWNER, Role.MANAGER, Role.HR, Role.EMPLOYEE)
 # As duas capacidades que o BC `staff` introduziu no vocabulário (ADR 3.4.0006 §4).
 _STAFF_PERMISSIONS = frozenset({Permission.MANAGE_STAFF, Permission.MANAGE_JOB_FUNCTIONS})
 
-# As quatro de escala (Stage 4.5, ADR 4.5.0001).
+# As de escala: as quatro da Stage 4.5 (ADR 4.5.0001) e a leitura da configuração (issue #319).
 _SCHEDULE_PERMISSIONS = frozenset(
     {
         Permission.VIEW_SCHEDULE,
         Permission.MANAGE_SCHEDULE,
         Permission.VIEW_OWN_SCHEDULE,
         Permission.MANAGE_SCHEDULE_SETTINGS,
+        Permission.VIEW_SCHEDULE_SETTINGS,
     }
 )
 
@@ -54,6 +55,7 @@ def test_permission_e_conjunto_fechado() -> None:
         "manage_schedule",
         "view_own_schedule",
         "manage_schedule_settings",
+        "view_schedule_settings",
     }
 
 
@@ -104,6 +106,7 @@ def test_mapa_de_permissoes_e_total_sobre_todos_os_papeis() -> None:
                 Permission.MANAGE_SCHEDULE,
                 Permission.VIEW_OWN_SCHEDULE,
                 Permission.MANAGE_SCHEDULE_SETTINGS,
+                Permission.VIEW_SCHEDULE_SETTINGS,
             },
         ),
         (
@@ -115,6 +118,7 @@ def test_mapa_de_permissoes_e_total_sobre_todos_os_papeis() -> None:
                 Permission.VIEW_SCHEDULE,
                 Permission.MANAGE_SCHEDULE,
                 Permission.VIEW_OWN_SCHEDULE,
+                Permission.VIEW_SCHEDULE_SETTINGS,
             },
         ),
         (
@@ -125,9 +129,10 @@ def test_mapa_de_permissoes_e_total_sobre_todos_os_papeis() -> None:
                 Permission.MANAGE_JOB_FUNCTIONS,
                 Permission.VIEW_SCHEDULE,
                 Permission.VIEW_OWN_SCHEDULE,
+                Permission.VIEW_SCHEDULE_SETTINGS,
             },
         ),
-        (Role.EMPLOYEE, {Permission.VIEW_OWN_SCHEDULE}),
+        (Role.EMPLOYEE, {Permission.VIEW_OWN_SCHEDULE, Permission.VIEW_SCHEDULE_SETTINGS}),
     ],
 )
 def test_conteudo_exato_do_mapa_por_papel(role: Role, esperado: set[Permission]) -> None:
@@ -146,13 +151,15 @@ def test_nenhum_papel_de_restaurante_gerencia_a_plataforma(role: Role) -> None:
 
 
 def test_employee_nao_tem_capacidade_de_gestao() -> None:
-    """Desde a Stage 4.5 o `employee` vê a própria escala, e só isso (ADR 4.5.0001)."""
-    assert Role.EMPLOYEE.permissions == frozenset({Permission.VIEW_OWN_SCHEDULE})
+    """O `employee` vê a própria escala (ADR 4.5.0001) e lê a configuração (issue #319), só isso."""
+    assert Role.EMPLOYEE.permissions == frozenset(
+        {Permission.VIEW_OWN_SCHEDULE, Permission.VIEW_SCHEDULE_SETTINGS}
+    )
     assert not any(p.value.startswith("manage_") for p in Role.EMPLOYEE.permissions)
 
 
 # --------------------------------------------------------------------------
-# Stage 4.5 (CA11) — as quatro permissões de escala no mapa de papéis
+# Stage 4.5 (CA11) — as permissões de escala no mapa de papéis (+ a leitura da configuração, #319)
 # --------------------------------------------------------------------------
 
 
@@ -162,10 +169,22 @@ def test_employee_nao_tem_capacidade_de_gestao() -> None:
         (Role.OWNER, set(_SCHEDULE_PERMISSIONS)),
         (
             Role.MANAGER,
-            {Permission.VIEW_SCHEDULE, Permission.MANAGE_SCHEDULE, Permission.VIEW_OWN_SCHEDULE},
+            {
+                Permission.VIEW_SCHEDULE,
+                Permission.MANAGE_SCHEDULE,
+                Permission.VIEW_OWN_SCHEDULE,
+                Permission.VIEW_SCHEDULE_SETTINGS,
+            },
         ),
-        (Role.HR, {Permission.VIEW_SCHEDULE, Permission.VIEW_OWN_SCHEDULE}),
-        (Role.EMPLOYEE, {Permission.VIEW_OWN_SCHEDULE}),
+        (
+            Role.HR,
+            {
+                Permission.VIEW_SCHEDULE,
+                Permission.VIEW_OWN_SCHEDULE,
+                Permission.VIEW_SCHEDULE_SETTINGS,
+            },
+        ),
+        (Role.EMPLOYEE, {Permission.VIEW_OWN_SCHEDULE, Permission.VIEW_SCHEDULE_SETTINGS}),
         (Role.PLATFORM_ADMIN, set()),
     ],
 )
@@ -183,6 +202,13 @@ def test_hr_nao_mexe_na_escala() -> None:
 def test_so_o_owner_detem_a_configuracao_de_escala() -> None:
     """ADR 4.5.0001 §Decision 5 — tenant-wide, só do dono."""
     assert [r for r in Role if Permission.MANAGE_SCHEDULE_SETTINGS in r.permissions] == [Role.OWNER]
+
+
+def test_todo_papel_do_restaurante_le_a_configuracao_de_escala() -> None:
+    """Issue #319 — todo papel do restaurante lê a configuração; o `platform_admin`, não."""
+    assert [r for r in Role if Permission.VIEW_SCHEDULE_SETTINGS in r.permissions] == list(
+        _RESTAURANT_ROLES
+    )
 
 
 # --------------------------------------------------------------------------
@@ -228,6 +254,7 @@ def test_tenant_wide_permissions_e_a_lista_esperada_explicita() -> None:
     assert set(TENANT_WIDE_PERMISSIONS) == {
         Permission.MANAGE_JOB_FUNCTIONS,
         Permission.MANAGE_SCHEDULE_SETTINGS,
+        Permission.VIEW_SCHEDULE_SETTINGS,
     }
 
 

@@ -58,7 +58,10 @@ class Role(StrEnum):
 # `view_own_schedule` ("minha escala") é de **todo** papel do restaurante: quem trabalha na
 # escala pode ter vínculo de login seja qual for o papel (Stage 3.10), e quem cria `employee`
 # precisa deter o que ele detém (ADR 4.5.0001 §Decision 4). `manage_schedule_settings`,
-# tenant-wide, é só do `owner` (§Decision 5).
+# tenant-wide, é só do `owner` (§Decision 5). Ler a configuração, `view_schedule_settings`
+# (tenant-wide), é de **todo** papel do restaurante (issue #319, decisão do dono do produto de
+# 2026-12-27): as telas de escala de todo papel calculam a semana por ela. Ela vale para o
+# restaurante inteiro, sem vínculo de unidade — inclusive para quem não é membro de nenhuma.
 _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.PLATFORM_ADMIN: frozenset({Permission.MANAGE_PLATFORM}),
     Role.OWNER: frozenset(
@@ -71,6 +74,7 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.MANAGE_SCHEDULE,
             Permission.VIEW_OWN_SCHEDULE,
             Permission.MANAGE_SCHEDULE_SETTINGS,
+            Permission.VIEW_SCHEDULE_SETTINGS,
         }
     ),
     Role.MANAGER: frozenset(
@@ -81,6 +85,7 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.VIEW_SCHEDULE,
             Permission.MANAGE_SCHEDULE,
             Permission.VIEW_OWN_SCHEDULE,
+            Permission.VIEW_SCHEDULE_SETTINGS,
         }
     ),
     Role.HR: frozenset(
@@ -90,7 +95,8 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.MANAGE_JOB_FUNCTIONS,
             Permission.VIEW_SCHEDULE,
             Permission.VIEW_OWN_SCHEDULE,
+            Permission.VIEW_SCHEDULE_SETTINGS,
         }
     ),
-    Role.EMPLOYEE: frozenset({Permission.VIEW_OWN_SCHEDULE}),
+    Role.EMPLOYEE: frozenset({Permission.VIEW_OWN_SCHEDULE, Permission.VIEW_SCHEDULE_SETTINGS}),
 }
