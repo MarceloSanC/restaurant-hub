@@ -72,8 +72,9 @@ def test_dois_workers_do_xdist_rodam_em_bancos_distintos(
     env |= {
         "DATABASE_URL": database_url,
         "PROBE_OUT": str(out),
-        # `tests.conftest` e `scripts.` se importam da raiz do backend, nos workers também.
-        "PYTHONPATH": str(_BACKEND),
+        # `tests.conftest` se importa da raiz do backend e `database_url_guard` de `scripts/`
+        # (o `pythonpath` do pyproject não vale aqui: a corrida filha usa um ini vazio).
+        "PYTHONPATH": os.pathsep.join([str(_BACKEND), str(_BACKEND / "scripts")]),
     }
     result = subprocess.run(
         [
