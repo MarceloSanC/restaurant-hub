@@ -78,8 +78,15 @@ def _rows(rows: str) -> list[Any]:
     return parsed
 
 
+def _legacy(subjects: frozenset[str]) -> tuple[Any, ...]:
+    """Commits sem trailer e anteriores à regra: fecham a Stage que tem o número hoje."""
+    return tuple(
+        csd.Commit(f"{i:040x}", subject, legacy=True) for i, subject in enumerate(sorted(subjects))
+    )
+
+
 def _history(subjects: frozenset[str] = _CLOSED) -> Any:  # noqa: ANN401
-    return csd.History(subjects, _WHERE)
+    return csd.History(_legacy(subjects), _WHERE)
 
 
 def _check(targets: Sequence[str], rows: str, subjects: frozenset[str]) -> list[str]:
@@ -524,7 +531,7 @@ class _History:
         self.calls.append((tuple(refs), repo, every_ref))
         if self.error is not None:
             raise self.error
-        return csd.History(self.subjects, tuple(refs))
+        return csd.History(_legacy(self.subjects), tuple(refs))
 
 
 def _repo(tmp_path: Path, rows: str = _CHAIN, folders: Sequence[str] = ()) -> Path:
@@ -732,6 +739,14 @@ def test_main_keeps_roadmap_problems_next_to_closed_dependencies(
 # --- leitura do histórico (git injetado via subprocess.run) --------------------------
 
 
+_LOG_ARGS = ["-E", "--grep=^stage .+: complete$", "--format=%H%x1f%s%x1f%b%x1e"]
+
+
+def _record(sha: str, subject: str, body: str = "") -> bytes:
+    """Um commit na saída de `git log` com o `--format` do script (campos 1f, registro 1e)."""
+    return f"{sha}\x1f{subject}\x1f{body}\x1e\n".encode()
+
+
 class _Git:
     """Substituto de `subprocess.run` para os comandos que o script usa."""
 
@@ -741,10 +756,12 @@ class _Git:
         shallow: bool = False,
         resolvable: Sequence[str] = ("origin/develop", "develop"),
         log: bytes = b"",
+        legacy_log: bytes = b"",
     ) -> None:
         self.shallow = shallow
         self.resolvable = set(resolvable)
         self.log = log
+        self.legacy_log = legacy_log
         self.calls: list[tuple[list[str], dict[str, Any]]] = []
 
     def __call__(self, cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[bytes]:  # noqa: ANN401
@@ -755,7 +772,7 @@ class _Git:
             ref = cmd[-1].removesuffix("^{commit}")
             return self._done(0 if ref in self.resolvable else 1, b"")
         if cmd[1] == "log":
-            return self._done(0, self.log)
+            return self._done(0, self.legacy_log if cmd[-1] == csd.LEGACY_CUTOFF else self.log)
         return self._done(128, b"", b"comando inesperado")
 
     @staticmethod
@@ -766,15 +783,15 @@ class _Git:
 def test_history_is_the_union_of_the_integration_branches_that_resolve(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    git = _Git(log="stage 1.1: complete\nfeat(x): acentuação  \n".encode())
+    git = _Git(log=_record("a1", "stage 1.1: complete", "Ação acentuada\n"))
     monkeypatch.setattr(csd.subprocess, "run", git)
 
     history = csd.git_history(csd.INTEGRATION_REFS, tmp_path, False)
 
-    assert history.subjects == frozenset({"stage 1.1: complete", "feat(x): acentuação"})
+    assert history.commits == (csd.Commit("a1", "stage 1.1: complete", "Ação acentuada\n"),)
     assert history.refs == ("origin/develop", "develop")
     assert all(kwargs["cwd"] == tmp_path for _, kwargs in git.calls)
-    assert git.calls[-1][0] == ["git", "log", "--format=%s", "origin/develop", "develop"]
+    assert ["git", "log", *_LOG_ARGS, "origin/develop", "develop"] in [c for c, _ in git.calls]
 
 
 def test_an_explicit_ref_that_does_not_resolve_is_an_error(
@@ -949,7 +966,7 @@ def test_git_runs_with_exact_commands_and_without_check(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """Bytes capturados e `check=False`: erro do git vira `GitError`, nunca traceback."""
-    git = _Git(log=b"stage 1.1: complete\n")
+    git = _Git(log=_record("a1", "stage 1.1: complete"))
     monkeypatch.setattr(csd.subprocess, "run", git)
 
     csd.git_history(("origin/develop",), tmp_path, True)
@@ -957,7 +974,8 @@ def test_git_runs_with_exact_commands_and_without_check(
     assert [cmd for cmd, _ in git.calls] == [
         ["git", "rev-parse", "--is-shallow-repository"],
         ["git", "rev-parse", "--verify", "--quiet", "origin/develop^{commit}"],
-        ["git", "log", "--format=%s", "origin/develop"],
+        ["git", "log", *_LOG_ARGS, "origin/develop"],
+        ["git", "rev-parse", "--verify", "--quiet", f"{csd.LEGACY_CUTOFF}^{{commit}}"],
     ]
     assert all(
         kwargs == {"cwd": tmp_path, "capture_output": True, "check": False}
@@ -975,3 +993,169 @@ def test_integration_branches_are_the_ones_the_section_7_freeze_uses() -> None:
 
     assert csd.INTEGRATION_REFS == postexec._INTEGRATION_REFS
     assert csd.INTEGRATION_REFS == ("origin/develop", "develop", "origin/main", "main")
+
+
+# --- qual Stage o commit `complete` fechou (issue #185) ------------------------------
+
+_SHA = "b" * 40
+_AUTHZ = "3.7-application-authorization"
+# A 3.7 de hoje e uma Stage que fechou como 3.7 e virou 3.8 depois do fechamento.
+_RENUMBERED = (
+    _row(_AUTHZ)
+    + _row("3.8-termination-access-scope")
+    + _row("4.3-scheduling-application", deps=f"`{_AUTHZ}`")
+)
+
+
+def _complete(body: str = "", *, sha: str = _SHA, number: str = "3.7", legacy: bool = False) -> Any:  # noqa: ANN401
+    return csd.Commit(sha, f"stage {number}: complete", body, legacy=legacy)
+
+
+def _check_commits(*commits: Any, rows: str = _RENUMBERED) -> list[str]:  # noqa: ANN401
+    verdict = csd.check_targets(
+        ["4.3-scheduling-application"], _rows(rows), csd.History(commits, _WHERE), {}
+    )
+    return list(verdict.violations)
+
+
+def test_the_trailer_says_which_stage_the_complete_commit_closed() -> None:
+    body = f"- fechamento\n\nRefs #49\nStage-Id: {_AUTHZ}\n"
+
+    assert _check_commits(_complete(body)) == []
+
+
+def test_a_complete_left_by_a_stage_renumbered_after_closing_does_not_close_the_heir() -> None:
+    """O caso da issue: o único `stage 3.7: complete` fechou a Stage que hoje é 3.8."""
+    renumbered = _complete("Refs #60\nStage-Id: 3.7-termination-access-scope\n")
+
+    assert _check_commits(renumbered) == [
+        f"4.3-scheduling-application → {_AUTHZ}: nenhum `stage 3.7: complete` mergeado em "
+        f"origin/develop fechou {_AUTHZ} — bbbbbbbb fechou `3.7-termination-access-scope` "
+        "(trailer `Stage-Id`)"
+    ]
+
+
+def test_the_trailer_wins_over_the_legacy_rule() -> None:
+    assert len(_check_commits(_complete("Stage-Id: 3.7-outra\n", legacy=True))) == 1
+
+
+def test_two_different_trailers_close_nothing() -> None:
+    body = f"Stage-Id: {_AUTHZ}\nStage-Id: 3.7-termination-access-scope\n"
+
+    (violation,) = _check_commits(_complete(body))
+
+    assert f"mais de um trailer `Stage-Id` ({_AUTHZ}, 3.7-termination-access-scope)" in violation
+
+
+def test_a_repeated_trailer_with_the_same_stage_still_closes_it() -> None:
+    assert _check_commits(_complete(f"Stage-Id: {_AUTHZ}\nStage-Id:  {_AUTHZ} \n")) == []
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "",
+        f"stage-id: {_AUTHZ}\n",  # a chave é exata
+        f"- Stage-Id: {_AUTHZ}\n",  # o trailer começa a linha
+        f"Fecha a {_AUTHZ}.\n",  # o stage_id na prosa não é trailer
+        "Stage-Id:\n",
+    ],
+)
+def test_a_complete_after_the_rule_without_the_trailer_closes_nothing(body: str) -> None:
+    (violation,) = _check_commits(_complete(body))
+
+    assert f"bbbbbbbb não tem o trailer `Stage-Id: {_AUTHZ}` no corpo" in violation
+
+
+def test_a_legacy_complete_closes_the_stage_that_holds_the_number_today() -> None:
+    assert _check_commits(_complete(legacy=True)) == []
+
+
+def test_the_legacy_complete_of_the_renumbered_stage_closes_nothing() -> None:
+    """`develop` hoje: dois `stage 3.7: complete` sem trailer; só o `2ce0d917` é da 3.7."""
+    disclaimed = next(iter(csd.RENUMBERED_AFTER_CLOSING))
+    renumbered = _complete(sha=disclaimed, legacy=True)
+    own = _complete(sha="2ce0d9172f7185b3e60b9b853b29484c23fe5f53", legacy=True)
+
+    (violation,) = _check_commits(renumbered)
+    assert "4c5ef923 fechou `3.8-termination-access-scope`, renumerada depois" in violation
+    assert _check_commits(renumbered, own) == []
+    assert _check_commits(own, renumbered) == []
+
+
+def test_every_refusal_is_reported_in_one_violation() -> None:
+    first = _complete("Stage-Id: 3.7-a\n", sha="c" * 40)
+    second = _complete("", sha="d" * 40)
+
+    (violation,) = _check_commits(first, second)
+
+    assert "cccccccc fechou `3.7-a`" in violation
+    assert "dddddddd não tem o trailer" in violation
+
+
+def test_a_complete_with_another_number_is_not_a_candidate() -> None:
+    other = _complete(f"Stage-Id: {_AUTHZ}\n", number="3.8")
+
+    assert _check_commits(other) == [
+        f"4.3-scheduling-application → {_AUTHZ}: commit `stage 3.7: complete` não está "
+        "mergeado em origin/develop"
+    ]
+
+
+def test_the_renumbered_table_names_stage_ids_by_full_sha() -> None:
+    assert csd.RENUMBERED_AFTER_CLOSING
+    for sha, stage_id in csd.RENUMBERED_AFTER_CLOSING.items():
+        assert len(sha) == 40  # noqa: PLR2004
+        assert all(ch in "0123456789abcdef" for ch in sha)
+        assert csd.stage_number(stage_id)
+    assert len(csd.LEGACY_CUTOFF) == 40  # noqa: PLR2004
+
+
+def test_history_marks_as_legacy_what_the_cutoff_reaches(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    log = _record("a1", "stage 1.1: complete") + _record(
+        "a2", "stage 4.7: complete", "Refs #1\n\nStage-Id: 4.7-x\n"
+    )
+    git = _Git(
+        resolvable=("origin/develop", csd.LEGACY_CUTOFF),
+        log=log,
+        legacy_log=_record("a1", "stage 1.1: complete"),
+    )
+    monkeypatch.setattr(csd.subprocess, "run", git)
+
+    history = csd.git_history(("origin/develop",), tmp_path, True)
+
+    assert history.commits == (
+        csd.Commit("a1", "stage 1.1: complete", "", legacy=True),
+        csd.Commit("a2", "stage 4.7: complete", "Refs #1\n\nStage-Id: 4.7-x\n", legacy=False),
+    )
+    assert history.commits[1].stage_ids == ("4.7-x",)
+    assert ["git", "log", *_LOG_ARGS, csd.LEGACY_CUTOFF] in [c for c, _ in git.calls]
+
+
+def test_without_the_cutoff_nothing_is_legacy(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Fail closed: sem o corte, commit sem trailer dá vermelho, nunca verde."""
+    git = _Git(log=_record("a1", "stage 1.1: complete"), legacy_log=_record("a1", "x"))
+    monkeypatch.setattr(csd.subprocess, "run", git)
+
+    history = csd.git_history(("origin/develop",), tmp_path, True)
+
+    assert history.commits == (csd.Commit("a1", "stage 1.1: complete", ""),)
+    assert not any(cmd[-1] == csd.LEGACY_CUTOFF for cmd, _ in git.calls if cmd[1] == "log")
+
+
+def test_main_refuses_a_dependency_closed_only_by_another_stage(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = _repo(tmp_path, rows=_RENUMBERED, folders=("4.3-scheduling-application",))
+
+    def renumbered_only(refs: Sequence[str], _repo: Path, _every: bool) -> Any:  # noqa: ANN401
+        return csd.History((_complete("Stage-Id: 3.7-termination-access-scope\n"),), tuple(refs))
+
+    assert int(csd.main(["--repo", str(repo)], read_history=renumbered_only)) == (
+        csd.EXIT_VIOLATION
+    )
+    assert "fechou `3.7-termination-access-scope`" in capsys.readouterr().err
