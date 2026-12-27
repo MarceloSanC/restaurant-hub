@@ -141,12 +141,16 @@ def database_url() -> Iterator[str]:
     sessão inteira, aqui, sem tocar o banco. Toda suíte que fala com o banco —
     integração, contrato e e2e — resolve a URL por esta fixture.
 
-    **Sob o mutmut, um banco por worker (issue #132).** Ver
-    `mutation_worker_database_url`: o worker recebe um banco só seu, criado ao
-    lado do conferido pela guarda e dropado no fim da sessão.
+    **Sob o mutmut ou o pytest-xdist, um banco por worker (issues #132 e
+    #168).** Ver `mutation_worker_database_url` e `xdist_worker_database_url`:
+    o worker recebe um banco só seu, criado ao lado do conferido pela guarda e
+    dropado no fim da sessão.
     """
     with suite_database(
-        resolve_test_database_url(), os.environ.get(MUTMUT_MUTANT_ENV, ""), os.getpid()
+        resolve_test_database_url(),
+        os.environ.get(MUTMUT_MUTANT_ENV, ""),
+        os.getpid(),
+        os.environ.get(XDIST_WORKER_ENV, ""),
     ) as url:
         yield url
 
@@ -182,10 +186,48 @@ def mutation_worker_database_url(base_url: str, mutant_under_test: str, pid: int
     return url.set(database=f"{url.database}_mutmut_{pid}").render_as_string(hide_password=False)
 
 
+# Variável que o pytest-xdist põe no ambiente de cada worker: o `worker_id` dele
+# (`gw0`, `gw1`, ...), o mesmo da fixture `worker_id`. No processo controlador e
+# na suíte sem `-n` ela não existe. A variável, e não a fixture, porque a fixture
+# só existe com o plugin carregado (`-p no:xdist` a remove).
+XDIST_WORKER_ENV = "PYTEST_XDIST_WORKER"
+
+
+def xdist_worker_database_url(base_url: str, xdist_worker: str) -> str | None:
+    """A URL do banco próprio do worker do pytest-xdist, ou None fora dele.
+
+    **O defeito (issue #168).** Com `-n`, cada worker é uma sessão de pytest
+    própria, e a fixture `engine` de cada uma recria o schema (`downgrade base` +
+    `upgrade head`) e o `banco_limpo` trunca as tabelas antes de cada teste. Num
+    banco só, um worker derruba as tabelas ou apaga as linhas de outro no meio
+    do teste: o mesmo `deadlock detected` e `relation ... does not exist` que o
+    mutmut produzia (issue #132).
+
+    **O conserto.** O worker usa `<banco>_xdist_<worker_id>`: o `worker_id` é
+    único entre os workers de uma corrida. O nome é fixo entre corridas, e o
+    `DROP ... IF EXISTS` de `fresh_database` recicla o banco que um worker morto
+    deixou.
+    """
+    if not xdist_worker:
+        return None
+    url = make_url(base_url)
+    return url.set(database=f"{url.database}_xdist_{xdist_worker}").render_as_string(
+        hide_password=False
+    )
+
+
 @contextmanager
-def suite_database(base_url: str, mutant_under_test: str, pid: int) -> Iterator[str]:
-    """O banco da sessão: o da guarda, ou o próprio do worker do mutmut (criado e dropado)."""
+def suite_database(
+    base_url: str, mutant_under_test: str, pid: int, xdist_worker: str = ""
+) -> Iterator[str]:
+    """O banco da sessão: o da guarda, ou o próprio do worker (mutmut ou xdist), criado e dropado.
+
+    O mutmut não roda sob o xdist; se os dois aparecessem juntos, o PID do mutmut
+    já basta para separar os processos e prevalece.
+    """
     worker_url = mutation_worker_database_url(base_url, mutant_under_test, pid)
+    if worker_url is None:
+        worker_url = xdist_worker_database_url(base_url, xdist_worker)
     if worker_url is None:
         yield base_url
         return

@@ -17,6 +17,13 @@
 # mesma imagem).
 DOCKER_IMAGE := restaurant_hub-app
 
+# Paralelismo da suíte nos alvos `test-gate` e `test-fast` (issue #168): o
+# pytest-xdist com um worker por CPU, cada um no seu banco
+# (`xdist_worker_database_url` em tests/conftest.py, provado por
+# tests/integration/test_xdist_worker_database.py). Corrida serial:
+# `make check PYTEST_PAR=`. O CI roda o default, pois roda `make check` literal.
+PYTEST_PAR ?= -n auto
+
 # ---------------------------------------------------------------------------
 # help — lista todos os targets disponíveis
 # ---------------------------------------------------------------------------
@@ -269,7 +276,7 @@ test:
 # ainda cobra o total, que fica acima de 90% sempre que as duas partes ficam.
 # ---------------------------------------------------------------------------
 test-gate:
-	uv run pytest tests/ --cov=src/restaurant_hub --cov=scripts --cov=../.claude/hooks --cov-report=
+	uv run pytest tests/ $(PYTEST_PAR) --cov=src/restaurant_hub --cov=scripts --cov=../.claude/hooks --cov-report=
 	uv run coverage report --include="src/*"
 	uv run coverage report --include="scripts/*,../.claude/hooks/*"
 
@@ -277,7 +284,7 @@ test-gate:
 # test-fast — pula testes marcados como slow (CI rápido / loop local)
 # ---------------------------------------------------------------------------
 test-fast:
-	uv run pytest tests/ -v -m "not slow"
+	uv run pytest tests/ $(PYTEST_PAR) -v -m "not slow"
 
 # ---------------------------------------------------------------------------
 # test-cov — testes com relatório de cobertura em HTML (gate ≥ 90% via pyproject)
