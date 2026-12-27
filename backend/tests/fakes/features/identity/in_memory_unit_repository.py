@@ -6,7 +6,12 @@ repositório de unidades — do contrário o erro vazaria a existência de unida
 quem não deveria enxergá-las.
 """
 
-from restaurant_hub.features.identity.application.errors import UnitAlreadyExistsError
+from dataclasses import replace
+
+from restaurant_hub.features.identity.application.errors import (
+    UnitAlreadyExistsError,
+    UnitNotFoundError,
+)
 from restaurant_hub.features.identity.application.ports.out.unit_repository import (
     UnitRepository,
 )
@@ -29,6 +34,14 @@ class InMemoryUnitRepository:
         if unit.id in self.units:
             raise UnitAlreadyExistsError(unit.id)
         self.units[unit.id] = unit
+
+    def update_timezone(self, unit: Unit) -> None:
+        # `UPDATE` por (restaurante, unidade): ausente ou de outro restaurante levanta
+        # e nada muda, como o `rowcount == 0` do Postgres. Grava só o fuso.
+        gravada = self.units.get(unit.id)
+        if gravada is None or gravada.restaurant_id != unit.restaurant_id:
+            raise UnitNotFoundError(unit.id)
+        self.units[unit.id] = replace(gravada, timezone=unit.timezone)
 
     def find_by_id(self, unit_id: UnitId) -> Unit | None:
         self.find_calls += 1

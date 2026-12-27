@@ -1397,6 +1397,8 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
     assert escritas == {
         "RestaurantRepository.add",
         "UnitRepository.add",
+        # Issue #236: o dono altera o fuso de uma unidade já criada.
+        "UnitRepository.update_timezone",
         "UserRepository.add",
         "UserRepository.set_password_hash",
         "SessionRepository.add",

@@ -23,6 +23,7 @@ from restaurant_hub.features.identity.adapters.out.postgres.unit_connection impo
     for_read,
     for_write,
 )
+from restaurant_hub.features.identity.application.errors import UnitNotFoundError
 from restaurant_hub.features.identity.domain.entities.unit import Unit
 from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     RestaurantId,
@@ -43,6 +44,21 @@ class PostgresUnitRepository:
                 self._add(connection, unit)
         except IntegrityError as error:
             raise translate(error, unit.id) from error
+
+    def update_timezone(self, unit: Unit) -> None:
+        """`UPDATE` do fuso por (restaurante, unidade); `rowcount == 0` é unidade ausente.
+
+        O `rowcount`, e não um `SELECT` antes, faz da checagem e da escrita a mesma
+        instrução, como em `PostgresUserRepository.set_password_hash`.
+        """
+        with for_write(self._engine) as connection:
+            result = connection.execute(
+                units.update()
+                .where(units.c.id == unit.id, units.c.restaurant_id == unit.restaurant_id)
+                .values(timezone=unit.timezone)
+            )
+            if result.rowcount == 0:
+                raise UnitNotFoundError(unit.id)
 
     def find_by_id(self, unit_id: UnitId) -> Unit | None:
         with for_read(self._engine) as connection:
