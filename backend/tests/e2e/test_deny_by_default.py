@@ -107,6 +107,19 @@ ROTAS_DO_PROPRIO_ATOR: dict[tuple[str, str], str] = {
     ),
 }
 
+# As rotas que **autorizam** com uma permissão que todo papel do restaurante detém, inclusive o
+# `employee` desta perna (issue #319). Diferem das do próprio ator: o alvo é o restaurante do
+# token, e a permissão separa os papéis do restaurante do `platform_admin`. Saem da perna do
+# 403 do `employee` e ganham duas no lugar: o `employee` recebe 200, o `platform_admin` recebe
+# 403 — a prova de que a rota ainda autoriza. Allowlist fixada por conjunto exato: entrar aqui
+# é decisão de acesso.
+ROTAS_DE_TODO_PAPEL_DO_RESTAURANTE: dict[tuple[str, str], str] = {
+    ("GET", f"{API}/scheduling-settings"): (
+        "lê a configuração de escala do restaurante do token com `view_schedule_settings`, que "
+        "todo papel do restaurante detém: as telas de escala de todos calculam a semana por ela"
+    ),
+}
+
 # Corpos escritos à mão para rotas cujo schema a síntese não cobre. A síntese é
 # por **tipo**, e o schema OpenAPI de `role` é `string` — o conjunto fechado de
 # valores vive no domínio (`Role.from_string`), fora do alcance dela.
@@ -233,7 +246,11 @@ def _nao_publicas(rotas: list[tuple[str, str]]) -> list[tuple[str, str]]:
 
 _TODAS = _rotas(_spec())
 _NAO_PUBLICAS = _nao_publicas(_TODAS)
-_QUE_AUTORIZAM = [rota for rota in _NAO_PUBLICAS if rota not in ROTAS_DO_PROPRIO_ATOR]
+_QUE_AUTORIZAM = [
+    rota
+    for rota in _NAO_PUBLICAS
+    if rota not in ROTAS_DO_PROPRIO_ATOR and rota not in ROTAS_DE_TODO_PAPEL_DO_RESTAURANTE
+]
 
 
 def _resolver(schema: dict[str, Any], spec: dict[str, Any]) -> dict[str, Any]:
@@ -450,6 +467,27 @@ def test_a_allowlist_de_rotas_do_proprio_ator_nao_tem_entrada_morta_nem_motivo_c
     assert sem_motivo == []
 
 
+def test_a_allowlist_de_rotas_de_todo_papel_do_restaurante_nao_cresceu() -> None:
+    """Rota que todo papel do restaurante alcança reprova aqui até ser deliberada (#319)."""
+    assert set(ROTAS_DE_TODO_PAPEL_DO_RESTAURANTE) == {("GET", f"{API}/scheduling-settings")}
+    assert set(ROTAS_DE_TODO_PAPEL_DO_RESTAURANTE).isdisjoint(ROTAS_PUBLICAS)
+    assert set(ROTAS_DE_TODO_PAPEL_DO_RESTAURANTE).isdisjoint(ROTAS_DO_PROPRIO_ATOR)
+
+
+def test_a_allowlist_de_rotas_de_todo_papel_nao_tem_entrada_morta_nem_motivo_curto() -> None:
+    orfas = sorted(
+        _identificador(rota) for rota in ROTAS_DE_TODO_PAPEL_DO_RESTAURANTE if rota not in _TODAS
+    )
+    sem_motivo = sorted(
+        _identificador(rota)
+        for rota, motivo in ROTAS_DE_TODO_PAPEL_DO_RESTAURANTE.items()
+        if len(motivo) < _TAMANHO_MINIMO_DO_MOTIVO
+    )
+
+    assert orfas == []
+    assert sem_motivo == []
+
+
 def test_nenhum_corpo_sob_medida_esta_morto() -> None:
     """Corpo escrito à mão para rota que já não existe volta a esconder um 422.
 
@@ -544,8 +582,10 @@ async def token_sem_permissao(
 ) -> dict[str, str]:
     """Um `employee` autenticado — o papel de menor conjunto de permissões.
 
-    Até a Stage 4.5 `Role.EMPLOYEE` mapeava para `frozenset()`; desde ela detém só
-    `view_own_schedule` (ADR 4.5.0001). Ele continua negado em toda rota: nas que
+    Até a Stage 4.5 `Role.EMPLOYEE` mapeava para `frozenset()`; desde ela detém
+    `view_own_schedule` (ADR 4.5.0001), e desde a issue #319 também
+    `view_schedule_settings`, cuja rota está em `ROTAS_DE_TODO_PAPEL_DO_RESTAURANTE`, fora
+    desta perna. Ele continua negado em toda outra rota: nas que
     exigem outra permissão, pela permissão; na de "minha escala"
     (`/units/{unit_id}/my-schedule`), pela **unidade** — o parâmetro sintetizado
     (`"x"`) não é unidade de que ele seja membro, e identity responde 403 de
@@ -648,6 +688,35 @@ async def test_rota_do_proprio_ator_responde_ao_papel_sem_permissao(
     assert resposta.status_code == HTTPStatus.OK, (
         f"{_identificador(rota)} está na allowlist das rotas do próprio ator e "
         f"respondeu {resposta.status_code} a um `employee` autenticado"
+    )
+
+
+@pytest.mark.parametrize("rota", sorted(ROTAS_DE_TODO_PAPEL_DO_RESTAURANTE), ids=_identificador)
+async def test_rota_de_todo_papel_responde_ao_employee_e_recusa_o_platform_admin(
+    client_gate: AsyncClient,
+    token_sem_permissao: dict[str, str],
+    rota: tuple[str, str],
+) -> None:
+    """As duas direções da allowlist de todo papel do restaurante (issue #319).
+
+    O `employee` recebe 200: a entrada descreve uma rota que todo papel alcança. O
+    `platform_admin`, que não detém a permissão nem tem restaurante, recebe 403: a rota segue
+    autorizando, e não só autenticando — sem esta perna, pôr na allowlist uma rota que só
+    autentica passaria calado.
+    """
+    metodo, caminho = rota
+
+    do_employee = await client_gate.request(metodo, _url(caminho), headers=token_sem_permissao)
+    admin = auth(await fazer_login(client_gate, ADMIN_EMAIL))
+    do_admin = await client_gate.request(metodo, _url(caminho), headers=admin)
+
+    assert do_employee.status_code == HTTPStatus.OK, (
+        f"{_identificador(rota)} está na allowlist de todo papel do restaurante e "
+        f"respondeu {do_employee.status_code} a um `employee` autenticado"
+    )
+    assert do_admin.status_code == HTTPStatus.FORBIDDEN, (
+        f"{_identificador(rota)} respondeu {do_admin.status_code} ao `platform_admin`: a "
+        f"rota autentica e não autoriza"
     )
 
 

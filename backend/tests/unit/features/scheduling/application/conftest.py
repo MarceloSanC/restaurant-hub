@@ -17,6 +17,7 @@ from restaurant_hub.features.scheduling.application.ports.out.access_guard impor
     PERMISSION_MANAGE_SCHEDULE_SETTINGS,
     PERMISSION_VIEW_OWN_SCHEDULE,
     PERMISSION_VIEW_SCHEDULE,
+    PERMISSION_VIEW_SCHEDULE_SETTINGS,
 )
 from restaurant_hub.features.scheduling.application.ports.out.schedule_repository import (
     ScheduleChange,
@@ -167,6 +168,7 @@ def new_world() -> World:
     guard.grant(PERMISSION_VIEW_OWN_SCHEDULE, tenant_id=T1, unit_id=U1)
     # A configuração do restaurante (Stage 4.8): o restaurante inteiro, não a unidade.
     guard.grant_tenant(PERMISSION_MANAGE_SCHEDULE_SETTINGS, tenant_id=T1)
+    guard.grant_tenant(PERMISSION_VIEW_SCHEDULE_SETTINGS, tenant_id=T1)
     staff = InMemoryStaffRead()
     staff.add_member(T1, member("ana"), user_id="user-ana")
     staff.add_member(T1, member("bia", functions=(WAITER,)))

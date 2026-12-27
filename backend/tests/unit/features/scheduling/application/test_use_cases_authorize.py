@@ -52,6 +52,7 @@ from restaurant_hub.features.scheduling.application.ports.out.access_guard impor
     PERMISSION_MANAGE_SCHEDULE_SETTINGS,
     PERMISSION_VIEW_OWN_SCHEDULE,
     PERMISSION_VIEW_SCHEDULE,
+    PERMISSION_VIEW_SCHEDULE_SETTINGS,
     AccessGuard,
     AuthorizedScope,
     AuthorizedTenantScope,
@@ -244,7 +245,7 @@ CENARIOS: Final[dict[str, Cenario]] = {
     "get_scheduling_settings": Cenario(
         GetSchedulingSettingsUseCase,
         lambda a: GetSchedulingSettingsQuery(a, T1),
-        PERMISSION_MANAGE_SCHEDULE_SETTINGS,
+        PERMISSION_VIEW_SCHEDULE_SETTINGS,
         le_o_sujeito=False,
         confere=_leu_a_configuracao_de_t1,
         restaurante=True,

@@ -69,11 +69,16 @@ PERMISSION_VIEW_SCHEDULE: Final = "view_schedule"
 PERMISSION_MANAGE_SCHEDULE: Final = "manage_schedule"
 PERMISSION_VIEW_OWN_SCHEDULE: Final = "view_own_schedule"
 # A configuração de escala do restaurante (Stage 4.8; ADR 4.5.0001 §Decision 5): tenant-wide.
+# Gravar é só do dono; ler é de todo papel do restaurante (issue #319; nota de 2026-12-27 no
+# ADR 4.8.0001 §4).
 PERMISSION_MANAGE_SCHEDULE_SETTINGS: Final = "manage_schedule_settings"
+PERMISSION_VIEW_SCHEDULE_SETTINGS: Final = "view_schedule_settings"
 
 # As permissões cujo alvo é o restaurante, as únicas que `authorize_tenant` aceita (L-SG6).
 # Espelha, para scheduling, o `TENANT_WIDE_PERMISSIONS` de identity (ADR 3.4.0008).
-TENANT_WIDE_PERMISSIONS: Final = frozenset({PERMISSION_MANAGE_SCHEDULE_SETTINGS})
+TENANT_WIDE_PERMISSIONS: Final = frozenset(
+    {PERMISSION_MANAGE_SCHEDULE_SETTINGS, PERMISSION_VIEW_SCHEDULE_SETTINGS}
+)
 
 
 @dataclass(frozen=True)

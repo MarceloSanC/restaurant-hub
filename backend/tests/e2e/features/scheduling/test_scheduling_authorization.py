@@ -10,9 +10,10 @@ A autorização da **rota** é provada pelo teste de borda com espião (CA14, un
 decisão é a de ponta a ponta — rota e use case juntos.
 
 **As duas rotas da configuração** (Stage 4.8, ADR 4.8.0001 §4) são do restaurante, não da
-unidade A: só o dono as alcança — e o dono de **outro** restaurante também, mas sobre o
-**próprio** restaurante, porque o tenant vem do token (ADR 0.0.0005). Que ele não alcança a
-configuração deste restaurante é provado em `test_scheduling_settings_flow.py`.
+unidade A: gravar é só do dono; ler é de todo papel do restaurante, membro da unidade A ou não
+(issue #319, nota de 2026-12-27 no §4). O dono de **outro** restaurante alcança as duas, mas
+sobre o **próprio** restaurante, porque o tenant vem do token (ADR 0.0.0005). Que ele não
+alcança a configuração deste restaurante é provado em `test_scheduling_settings_flow.py`.
 """
 
 from collections.abc import Awaitable, Callable
@@ -122,16 +123,18 @@ ROTAS: dict[str, tuple[Rota, HTTPStatus]] = {
 _TODAS = frozenset(ROTAS)
 _LER = frozenset({"S2 ler", "S5 calendario", "S6 anteriores"})
 _PROPRIA = frozenset({"S7 minha escala"})
-_CONFIGURACAO = frozenset({"C1 ler configuracao", "C2 gravar configuracao"})
+_LER_CONFIGURACAO = frozenset({"C1 ler configuracao"})
+_CONFIGURACAO = _LER_CONFIGURACAO | {"C2 gravar configuracao"}
 
-# A matriz da §4.4 do concept, transcrita (não derivada do mapa de papéis).
+# A matriz da §4.4 do concept, transcrita (não derivada do mapa de papéis); a leitura da
+# configuração por todo papel do restaurante, da issue #319.
 PERMITIDAS: dict[str, frozenset[str]] = {
     "dono": _TODAS,
-    "gerente membro": _TODAS - _CONFIGURACAO,
-    "gerente de outra unidade": frozenset(),
-    "rh membro": _LER | _PROPRIA,
-    "funcionario membro": _PROPRIA,
-    "funcionario de outra unidade": frozenset(),
+    "gerente membro": _TODAS - {"C2 gravar configuracao"},
+    "gerente de outra unidade": _LER_CONFIGURACAO,
+    "rh membro": _LER | _PROPRIA | _LER_CONFIGURACAO,
+    "funcionario membro": _PROPRIA | _LER_CONFIGURACAO,
+    "funcionario de outra unidade": _LER_CONFIGURACAO,
     "dono de outro restaurante": _CONFIGURACAO,  # a do próprio restaurante
     "platform_admin": frozenset(),
 }

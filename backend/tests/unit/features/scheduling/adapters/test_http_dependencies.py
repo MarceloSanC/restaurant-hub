@@ -14,6 +14,7 @@ from restaurant_hub.features.scheduling.adapters.inbound.http.dependencies impor
     MANAGE_SCHEDULE_SETTINGS_ACCESS,
     VIEW_OWN_SCHEDULE_ACCESS,
     VIEW_SCHEDULE_ACCESS,
+    VIEW_SCHEDULE_SETTINGS_ACCESS,
     authenticated_actor,
     get_access_guard,
     validate_creation_id,
@@ -105,9 +106,11 @@ def test_os_tres_requisitos_sao_as_permissoes_do_port_sobre_a_unidade() -> None:
 
 
 def test_o_requisito_da_configuracao_e_o_restaurante_inteiro() -> None:
-    """Stage 4.8 (ADR 4.8.0001 §4): tenant-wide, sem unidade a nomear."""
+    """Stage 4.8 (ADR 4.8.0001 §4): tenant-wide, sem unidade a nomear; ler é outra (#319)."""
     assert MANAGE_SCHEDULE_SETTINGS_ACCESS.permission == "manage_schedule_settings"
     assert MANAGE_SCHEDULE_SETTINGS_ACCESS.names_unit is False
+    assert VIEW_SCHEDULE_SETTINGS_ACCESS.permission == "view_schedule_settings"
+    assert VIEW_SCHEDULE_SETTINGS_ACCESS.names_unit is False
 
 
 def test_get_access_guard_falha_alto_sem_wiring() -> None:

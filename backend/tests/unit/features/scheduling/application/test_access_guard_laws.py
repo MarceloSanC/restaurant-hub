@@ -10,6 +10,7 @@ from restaurant_hub.features.scheduling.application.ports.out.access_guard impor
     PERMISSION_MANAGE_SCHEDULE_SETTINGS,
     PERMISSION_VIEW_OWN_SCHEDULE,
     PERMISSION_VIEW_SCHEDULE,
+    PERMISSION_VIEW_SCHEDULE_SETTINGS,
     TENANT_WIDE_PERMISSIONS,
 )
 from tests.fakes.features.scheduling.in_memory_access_guard import (
@@ -182,8 +183,13 @@ def _guard_do_dono() -> tuple[InMemoryAccessGuard, FakeActor]:
     return guard, dono
 
 
-def test_l_sg6_as_permissoes_tenant_wide_sao_so_a_da_configuracao() -> None:
-    assert frozenset({"manage_schedule_settings"}) == TENANT_WIDE_PERMISSIONS
+def test_l_sg6_as_permissoes_tenant_wide_sao_so_as_da_configuracao() -> None:
+    """Gravar (Stage 4.8) e ler (issue #319) a configuração; nenhuma outra."""
+    assert (
+        frozenset({"manage_schedule_settings", "view_schedule_settings"})
+        == TENANT_WIDE_PERMISSIONS
+        == frozenset({PERMISSION_MANAGE_SCHEDULE_SETTINGS, PERMISSION_VIEW_SCHEDULE_SETTINGS})
+    )
 
 
 @pytest.mark.parametrize("pedido", [_T, None], ids=["tenant-nomeado", "tenant-omitido"])
