@@ -12,7 +12,6 @@ export type EditorDialog =
   | { kind: 'assign'; demandId: string }
   | { kind: 'assignment'; assignmentId: string }
   | { kind: 'autofill' }
-  | { kind: 'past' }
 
 export interface EditorContextValue {
   unitId: string
@@ -28,12 +27,16 @@ export interface EditorContextValue {
   /** Horas por pessoa no estado resultante (minutos do servidor, somados). */
   totals: Map<string, EmployeeTotal>
   open: (dialog: EditorDialog) => void
+  /** Copia para o dia os turnos do mesmo dia da semana anterior (lote pendente). */
+  copyDay: (day: IsoDate) => void
+  /** Dia cuja cópia está em andamento, se houver. */
+  copyingDay: IsoDate | null
 }
 
 export const EditorContext = createContext<EditorContextValue | null>(null)
 
 export function useEditor(): EditorContextValue {
   const value = use(EditorContext)
-  if (!value) throw new Error('useEditor fora do ScheduleEditorPage')
+  if (!value) throw new Error('useEditor fora do ScheduleWorkspace')
   return value
 }

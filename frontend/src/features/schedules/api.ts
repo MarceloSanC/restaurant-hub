@@ -1,9 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { apiFetch } from '@/shared/api/client'
 import { PLANNED, type OperationalCalendar } from '@/shared/api/planned'
 import { operationalDayOf, startOfWeek, toNaive, type IsoDate } from '@/shared/lib/datetime'
-import { DEFAULT_SETTINGS, scheduleApi, scheduleKeys, useSchedulingSettings } from '@/entities/schedule'
+import { DEFAULT_SETTINGS, scheduleKeys, useSchedulingSettings } from '@/entities/schedule'
 
 const enc = encodeURIComponent
 
@@ -51,14 +51,6 @@ export function useInvalidateSchedules() {
       queryClient.invalidateQueries({ queryKey: ['schedule', 'mine'] }),
     ])
   }
-}
-
-export function useCreateSchedule(unitId: string) {
-  const invalidate = useInvalidateSchedules()
-  return useMutation({
-    mutationFn: (firstDay: IsoDate) => scheduleApi.create(unitId, { first_day: firstDay }),
-    onSuccess: () => invalidate(unitId),
-  })
 }
 
 export interface OperationalClock {

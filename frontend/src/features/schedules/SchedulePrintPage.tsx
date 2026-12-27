@@ -20,8 +20,8 @@ export function SchedulePrintPage() {
   const { unitId, scheduleId } = useParams()
   const { unit } = useCurrentUnit()
   const schedule = useSchedule(unitId, scheduleId)
-  const back = `/u/${unitId}/escalas/${scheduleId}`
   const data = schedule.data
+  const back = data ? `/u/${unitId}/escala?view=week&date=${data.summary.first_day}` : `/u/${unitId}/escala`
   const period = data ? formatDateRange(data.summary.first_day, data.summary.last_day) : ''
 
   return (

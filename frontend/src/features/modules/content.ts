@@ -68,16 +68,9 @@ export const MODULE_DETAILS: Record<ModuleId, ModuleDetails> = {
     ],
     links: [
       {
-        label: 'Escalas',
-        description: 'A escala vigente e as anteriores da unidade.',
-        to: (unitId) => `/u/${unitId}/escalas`,
-        needsUnit: true,
-        permission: 'view_schedule',
-      },
-      {
-        label: 'Calendário',
-        description: 'Dia, semana e mês com quem trabalha em cada turno.',
-        to: (unitId) => `/u/${unitId}/calendario`,
+        label: 'Escala',
+        description: 'Dia, semana e mês com quem trabalha em cada turno; quem monta edita a semana ali mesmo.',
+        to: (unitId) => `/u/${unitId}/escala`,
         needsUnit: true,
         permission: 'view_schedule',
       },
