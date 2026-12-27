@@ -5,7 +5,7 @@ when-use: Reference before checking whether a Stage's dependencies are closed, b
 keywords: [adr, process, pipeline, depends_on, stage_id, reserved-commit, docs-check, placeholder, prompt, integration-branch]
 status: accepted
 created_at: 2026-11-01
-updated_at: 2026-10-21
+updated_at: 2026-12-27
 adr_id: "0.0.0009"
 decision: 'The dependency pre-condition of a Stage (every Stage it depends on is done in the roadmap and its reserved `stage N.M: complete` commit is merged into an integration branch; every issue it depends on is done in the issue table) is checked by scripts/check_stage_deps.py, which takes the stage_id and derives the number itself; make docs-check runs it over every Stage folder.'
 context_stage: 0.0-global
@@ -28,6 +28,12 @@ zero-context completeness review showed that this lets a branch stacked on an un
 dependency pass — the state the project's order rules forbid (fact 4) — and the default became
 the integration branches (Alternative C records the rejected version). No version of this ADR
 reached `develop` before the revision.
+
+**Amended by issue #185 (2026-12-27).** Decision 3 read only the subject, so it could not tell
+which Stage a `stage N.M: complete` closed: `develop` has two `stage 3.7: complete`, one of them
+(`4c5ef923`) left by the Stage now numbered 3.8, which was renumbered after closing. Such a commit
+would close, with no warning, the dependency of whichever Stage inherits the number. Decision 3
+now also requires that the commit closed *this* Stage (decision 3a below).
 
 ## Context
 
@@ -96,6 +102,15 @@ Facts that weigh on the decision:
    branch — `origin/develop`, `develop`, `origin/main`, `main`, whichever resolve, the same list as
    `check_technical_postexec.py` (fact 5). Exact subject: `conceptual approved` and
    `stage 11.1: complete` never satisfy `1.1`.
+3a. **Which Stage a `complete` closed (issue #185).** The reserved commit carries the trailer
+   `Stage-Id: <stage_id>` in its body, with the stage_id at closing time (CONVENTIONS §4(b)). A
+   commit with the trailer closes only that Stage; two different values close nothing. A commit
+   without it closes the Stage that holds the number today only if it is legacy — reachable from
+   `LEGACY_CUTOFF` (`stage 4.5: complete`, the last one before the rule) — and is not listed in
+   `RENUMBERED_AFTER_CLOSING` (today only `4c5ef923`); any other commit without it closes nothing
+   and the violation names what is missing. Rejected: forbidding renumbering after closing (a
+   rule nobody checks catches the same case only when it is obeyed) and accepting the risk (the
+   failure is a silent green).
 4. **An issue dependency (`#N`) is closed when** its single row in the *Tabela de Issues* is `done` (an
    issue with more than one row is a violation, as a duplicated Stage row is) — the
    rule PROMPT-issue's pre-condition 5 already applies. An issue that is not in that table is a
