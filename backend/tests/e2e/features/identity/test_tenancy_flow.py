@@ -326,3 +326,43 @@ async def test_rota_de_owner_acrescenta_dono_a_restaurante_existente(
     assert resposta.status_code == HTTPStatus.CREATED
     assert (resposta.json()["role"], resposta.json()["tenant_id"]) == ("owner", restaurante)
     await login_do_dono(client, caixa_de_entrada, "segundo@x.com")
+
+
+# ---------------------------------------------------------------------------
+# Issue #236 — o dono altera o fuso de uma unidade já criada
+# ---------------------------------------------------------------------------
+
+
+async def test_dono_altera_o_fuso_da_propria_unidade_e_so_dela(
+    client: AsyncClient, admin_semeado: User, caixa_de_entrada: RecordingEmailSender
+) -> None:
+    """Pelo entrypoint real, sobre o Postgres: o fuso alterado é o que `GET /me`
+    lê depois; chave inválida é 422; o dono de outro tenant recebe 403."""
+    admin = await fazer_login(client, admin_semeado.email.value)
+    meu = (
+        await client.post(
+            f"{API}/restaurants", json=corpo_tenant("Meu", "dono@meu.com"), headers=auth(admin)
+        )
+    ).json()["id"]
+    await client.post(
+        f"{API}/restaurants", json=corpo_tenant("Alheio", "dono@alheio.com"), headers=auth(admin)
+    )
+    dono = await login_do_dono(client, caixa_de_entrada, "dono@meu.com")
+    intruso = await login_do_dono(client, caixa_de_entrada, "dono@alheio.com")
+    unidade = (
+        await client.post(
+            f"{API}/restaurants/{meu}/units", json={"name": "Manaus"}, headers=auth(dono)
+        )
+    ).json()["id"]
+    caminho = f"{API}/restaurants/{meu}/units/{unidade}"
+
+    invalida = await client.patch(caminho, json={"timezone": "Lua/Base"}, headers=auth(dono))
+    alheia = await client.patch(caminho, json={"timezone": "UTC"}, headers=auth(intruso))
+    alterada = await client.patch(caminho, json={"timezone": "America/Manaus"}, headers=auth(dono))
+    me = await client.get(f"{API}/me", headers=auth(dono))
+
+    assert invalida.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert alheia.status_code == HTTPStatus.FORBIDDEN
+    assert alterada.status_code == HTTPStatus.OK, alterada.text
+    assert alterada.json()["timezone"] == "America/Manaus"
+    assert [u["timezone"] for u in me.json()["units"]] == ["America/Manaus"]

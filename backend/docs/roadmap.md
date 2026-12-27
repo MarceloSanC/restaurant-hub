@@ -247,7 +247,7 @@ Stages, e seu número fica no `issue_id` do `technical.md`.
 | [#175](https://github.com/MarceloSanC/restaurant-hub/issues/175) | Falha de envio do convite de login de funcionário vai ao log com traceback e pode vazar destinatário e link | staff + identity | application + adapters/out/identity | done | #170 |
 | [#178](https://github.com/MarceloSanC/restaurant-hub/issues/178) | Stage 3.8 fechou como `stage 3.7: complete` e o `check_stage_deps` trava quem depende dela | shared | docs + tooling | done | — |
 | [#180](https://github.com/MarceloSanC/restaurant-hub/issues/180) | Marca fechada "fechada pela Stage N.M" não é conferida contra o roadmap | shared | tooling | done | #158 |
-| [#185](https://github.com/MarceloSanC/restaurant-hub/issues/185) | Dois `stage 3.7: complete` no histórico: o `check_stage_deps` não distingue qual Stage o commit reservado fechou | shared | tooling | open | — |
+| [#185](https://github.com/MarceloSanC/restaurant-hub/issues/185) | Dois `stage 3.7: complete` no histórico: o `check_stage_deps` não distingue qual Stage o commit reservado fechou | shared | tooling | done | — |
 | [#190](https://github.com/MarceloSanC/restaurant-hub/issues/190) | Subir o teto da orquestração autônoma de 3 para 6 worktrees | shared | docs + .claude | done | — |
 | [#194](https://github.com/MarceloSanC/restaurant-hub/issues/194) | Dar dono à guarda de remoção definitiva por port reverso e ao reparo do registro ausente | staff | docs (roadmap) | open | `4.4-scheduling-persistence` |
 | [#195](https://github.com/MarceloSanC/restaurant-hub/issues/195) | Atualizar os textos de "repo privado" e decidir os Required Status Checks agora que o repo é público | shared | docs + .claude + .github | open | — |
@@ -272,7 +272,7 @@ Stages, e seu número fica no `issue_id` do `technical.md`.
 | [#226](https://github.com/MarceloSanC/restaurant-hub/issues/226) | Decidir o controle otimista (`ETag`/`If-Match`) das edições de equipe (especulativa) | staff | application + adapters | open | — |
 | [#233](https://github.com/MarceloSanC/restaurant-hub/issues/233) | Fechar os pontos cegos da varredura de alcance dos use cases facade-only | identity | tests | done | #211 |
 | [#234](https://github.com/MarceloSanC/restaurant-hub/issues/234) | A fachada de provisionamento lê `PROVISIONABLE_ROLES` em vez do literal | identity | application | done | #211, `3.10-login-link-management` |
-| [#236](https://github.com/MarceloSanC/restaurant-hub/issues/236) | Alterar o fuso de uma unidade já criada | identity | domain + application + adapters | open | #198 |
+| [#236](https://github.com/MarceloSanC/restaurant-hub/issues/236) | Alterar o fuso de uma unidade já criada | identity | domain + application + adapters | done | #198 |
 | [#237](https://github.com/MarceloSanC/restaurant-hub/issues/237) | Conferir o `Verificado:` das decisões gravadas fora da forma do §5 da `evidence-resolution` | shared | tooling | open | #212 |
 | [#241](https://github.com/MarceloSanC/restaurant-hub/issues/241) | Fechar com lock por `user_id` o resíduo da corrida de fim de vínculo na unidade | staff | application + adapters/out | done | `3.10-login-link-management` |
 | [#242](https://github.com/MarceloSanC/restaurant-hub/issues/242) | Dar escrita própria ao estado ativo do registro de funcionário | staff | application + adapters/out | done | `3.10-login-link-management` |

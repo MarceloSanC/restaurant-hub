@@ -5,7 +5,7 @@ when-use: Reference before adding or reading a timezone anywhere in the system, 
 keywords: [adr, scheduling, identity, unit, timezone, iana, zoneinfo, wall-clock, port, cross-bc, dst, configuration, domain-gate]
 status: accepted
 created_at: 2026-09-13
-updated_at: 2026-11-23
+updated_at: 2026-12-27
 adr_id: 4.1.0005
 decision: The unit's timezone is owned by identity as Unit.timezone — an IANA time-zone key validated by the standard library, default America/Sao_Paulo — and scheduling (later timeclock and hub) reads it through a port; which Stage adds the column is a roadmap scope gap (candidates 4.4 or a standalone identity issue), recorded here and not decided.
 context_stage: 4.1-scheduling-domain
@@ -216,3 +216,12 @@ construtor, por onde passa a reidratação (`row_to_unit`), não consulta a base
   construtor.
 
 Nota *append-only*; o corpo acima não foi editado.
+
+## Nota — o fuso de uma unidade já criada se altera pela API
+
+**2026-12-27 — issue #236 ([ADR 0.0.0032](./0_0_0032-the-owner-changes-a-unit-timezone-through-patch.md)).**
+A frase *"Editar o fuso de uma unidade já criada não tem rota"* da primeira nota deixou de valer:
+`PATCH /restaurants/{restaurant_id}/units/{unit_id}` com `{"timezone": ...}` altera o fuso, com
+`manage_tenant`, pelo domínio (`Unit.change_timezone`, a mesma conferência de `Unit.create`) e
+pelo port `UnitRepository.update_timezone`. O efeito da troca sobre escalas já gravadas fica fora
+(faixas são horário de parede, ADR 4.4.0001). Nota *append-only*; o corpo acima não foi editado.

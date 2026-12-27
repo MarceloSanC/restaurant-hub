@@ -11,21 +11,22 @@ Igualdade por **identidade**.
 configuração da unidade, não dado de escala: scheduling, ponto e hub o leem do
 dono, identity, e convertem horário de parede em instante do lado deles.
 
-**A chave é validada na entrada, não na reidratação** (auditoria do PR #232).
-Quem cria a unidade passa por `Unit.create`, que recusa chave fora da base IANA
-com `InvalidTimezoneError`. O construtor não consulta a base. Pertencer à base
-não é propriedade do estado gravado: depende do `tzdata` e do sistema de
-arquivos do processo que lê. Um release do IANA que remova um nome (o
-`US/Pacific-New` saiu na 2020b) ou um processo com outra base mudariam o
-resultado sem nenhuma escrita. Se o construtor validasse, essa linha passaria a
-levantar no `find_by_id`, inclusive dentro do `AuthorizeActionUseCase`, antes da
-checagem de tenant. Toda rota que autoriza pela unidade responderia 422, com a
-chave no corpo, mesmo a quem é de outro tenant. A autorização não lê o fuso, e
-quem converte horário de parede em instante é o consumidor (ADR 4.1.0005
-§Decision 3), que trata a chave que não carrega no ponto de uso.
+**A chave é validada na entrada, não na reidratação** (auditoria do PR #232). Quem cria
+a unidade passa por `Unit.create`, e quem altera o fuso de uma unidade gravada passa por
+`Unit.change_timezone` (issue #236); os dois recusam chave fora da base IANA com
+`InvalidTimezoneError`, pela mesma conferência. O construtor não consulta a base.
+Pertencer à base não é propriedade do estado gravado: depende do `tzdata` e do sistema
+de arquivos do processo que lê. Um release do IANA que remova um nome (o
+`US/Pacific-New` saiu na 2020b) ou um processo com outra base mudariam o resultado sem
+nenhuma escrita. Se o construtor validasse, essa linha passaria a levantar no
+`find_by_id`, inclusive dentro do `AuthorizeActionUseCase`, antes da checagem de tenant.
+Toda rota que autoriza pela unidade responderia 422, com a chave no corpo, mesmo a quem
+é de outro tenant. A autorização não lê o fuso, e quem converte horário de parede em
+instante é o consumidor (ADR 4.1.0005 §Decision 3), que trata a chave que não carrega no
+ponto de uso.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from typing import Final
 from zoneinfo import available_timezones
@@ -59,6 +60,12 @@ def _iana_keys() -> frozenset[str]:
     return frozenset(available_timezones())
 
 
+def _assert_iana_key(timezone: str) -> None:
+    """A conferência de entrada do fuso, uma cópia só para `create` e `change_timezone`."""
+    if timezone not in _iana_keys():
+        raise InvalidTimezoneError(timezone)
+
+
 @dataclass(frozen=True, eq=False)
 class Unit:
     """Unidade de um restaurante.
@@ -87,16 +94,29 @@ class Unit:
     ) -> "Unit":
         """Unidade nova, com o fuso conferido contra a base IANA do processo.
 
-        É o caminho de quem cria (ou, no futuro, altera) a unidade. A
-        reidratação usa o construtor, que não consulta a base.
+        É o caminho de quem cria a unidade; quem altera o fuso usa
+        `change_timezone`. A reidratação usa o construtor, que não consulta a base.
 
         Raises:
             InvalidTimezoneError: `timezone` não é chave IANA conhecida.
             InvalidIdentifierError, InvalidNameError: as do construtor.
         """
-        if timezone not in _iana_keys():
-            raise InvalidTimezoneError(timezone)
+        _assert_iana_key(timezone)
         return cls(id=id, restaurant_id=restaurant_id, name=name, timezone=timezone)
+
+    def change_timezone(self, timezone: str) -> "Unit":
+        """A mesma unidade, com outro fuso conferido contra a base IANA (issue #236).
+
+        Devolve uma entidade nova (a `Unit` é imutável) com id, restaurante e nome
+        intactos. A conferência é a de `create`: uma unidade gravada com chave que
+        a base de hoje não carrega continua legível, mas não recebe chave nova fora
+        dela. Trocar pelo fuso atual não é erro.
+
+        Raises:
+            InvalidTimezoneError: `timezone` não é chave IANA conhecida.
+        """
+        _assert_iana_key(timezone)
+        return replace(self, timezone=timezone)
 
     def __post_init__(self) -> None:
         if not self.id.strip():

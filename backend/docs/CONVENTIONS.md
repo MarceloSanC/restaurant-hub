@@ -144,7 +144,8 @@ Stage (`#43` é a `3.6-staff-http`, a pasta cujo `technical.md` tem `issue_id: 4
   não colidir com o `<slug>` da Stage quando as variáveis de um prompt são substituídas.
 - **A checagem de dependência não converte à mão:** `python scripts/check_stage_deps.py
   <stage_id>` recebe o `stage_id` e confere cada dependência — `done` no roadmap e
-  `stage N.M: complete` no histórico (`--ref origin/develop` para "mergeado em develop").
+  `stage N.M: complete` com o trailer `Stage-Id` dela no histórico (`--ref origin/develop` para
+  "mergeado em develop"; o commit sem trailer anterior à regra vale, §4(b)).
   Roda também no `make docs-check`, sobre toda pasta de Stage
   ([ADR 0.0.0009](./adr/0_0_0009-stage-dependency-check-derives-the-number.md)).
 
@@ -709,6 +710,26 @@ Variantes (mesma estrutura):
 - `stage N.M: technical draft`
 - `stage N.M: technical approved`
 - `stage N.M: complete`
+
+O `stage N.M: complete` diz **qual** Stage fechou pelo trailer `Stage-Id: <stage_id>` no
+corpo, com o `stage_id` da hora do fechamento (issue #185). O número do subject pode mudar de
+dono: a `3.8-termination-access-scope` fechou como 3.7 e foi renumerada depois, e o
+`stage 3.7: complete` dela fecharia, sem aviso, a dependência de quem herdasse o 3.7. O
+`scripts/check_stage_deps.py` só aceita como fechamento de uma Stage o `complete` cujo
+trailer é o `stage_id` dela; o sem trailer só vale se for anterior à regra (até
+`stage 4.5: complete`, `6f03b6d8`) e não estiver na lista dos que fecharam Stage renumerada
+depois.
+
+```
+stage N.M: complete
+
+Refs #<num-issue>
+Stage-Id: N.M-<slug>
+```
+
+Stage renumerada **depois** do `complete` ganha um commit reservado novo com o número novo e o
+trailer com o `stage_id` novo (como o `da495dc9`, PR #182); o `complete` antigo continua no
+histórico e deixa de fechar qualquer Stage.
 
 Variantes **de regressão** (status `done → draft` em concept ou technical;
 ver §3.2). Não seguem Conventional Commits no título; texto fixo:
