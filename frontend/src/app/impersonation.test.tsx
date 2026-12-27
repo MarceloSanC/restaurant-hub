@@ -203,9 +203,9 @@ describe('sessão de acesso', () => {
   it('recarregar a página mantém o acesso, a faixa e a saída', async () => {
     const { view, adminRefresh } = await enterShopping()
     view.unmount()
-    const { user, router } = mount(`/u/${IDS.centro}/escalas`)
+    const { user, router } = mount(`/u/${IDS.centro}/escala`)
     await waitFor(() => expect(banner()).toHaveTextContent('Acessando Cantina Bella Vista como administrador'), SLOW)
-    expect(router.state.location.pathname).toBe(`/u/${IDS.centro}/escalas`)
+    expect(router.state.location.pathname).toBe(`/u/${IDS.centro}/escala`)
     await user.click(screen.getByRole('button', { name: 'Sair do acesso' }))
     expect(await findChooser()).toBeInTheDocument()
     expect(readStoredSession()?.refreshToken).toBe(adminRefresh)
