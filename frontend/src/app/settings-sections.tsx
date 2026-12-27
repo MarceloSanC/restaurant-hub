@@ -26,12 +26,14 @@ const SystemPage = page(() => import('@/features/settings'), 'SystemPage')
 
 /**
  * Seções de Configurações — compostas AQUI (app/) porque vêm de features diferentes;
- * o layout (`features/settings`) só recebe a lista e filtra pela permissão do papel.
+ * o layout (`features/settings`) só recebe a lista e filtra pela permissão do papel. "Escala e
+ * validações" aparece a quem vê a escala da unidade (dono, gerente, RH); só o dono a edita, os
+ * demais a veem em somente leitura (issue #319 do backend).
  */
 export const SETTINGS_SECTIONS: SettingsSection[] = [
   { path: 'unidades', label: 'Restaurante e unidades', icon: Building2, element: <UnitsSettingsPage />, permission: 'manage_tenant', group: 'Restaurante' },
   { path: 'usuarios', label: 'Usuários e acessos', icon: Users, element: <UsersSettingsPage />, permission: 'manage_users', group: 'Restaurante' },
-  { path: 'escala', label: 'Escala e validações', icon: CalendarCog, element: <SchedulingSettingsPage />, permission: 'manage_schedule_settings', group: 'Restaurante' },
+  { path: 'escala', label: 'Escala e validações', icon: CalendarCog, element: <SchedulingSettingsPage />, permission: 'view_schedule', group: 'Restaurante' },
   { path: 'ponto', label: 'Ponto', icon: Fingerprint, element: <TimeclockSettingsPage />, permission: 'view_timeclock', group: 'Restaurante', badge: 'Prévia' },
   { path: 'modulos', label: 'Módulos', icon: Blocks, element: <ModulesSettingsPage />, permission: 'manage_tenant', group: 'Restaurante' },
   { path: 'aparencia', label: 'Aparência', icon: Palette, element: <AppearancePage />, group: 'Pessoal' },

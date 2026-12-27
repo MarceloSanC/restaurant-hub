@@ -9,7 +9,8 @@ import { DEFAULT_SCHEDULING_SETTINGS } from '../seed/defaults'
 
 /**
  * Configuração de escala do restaurante — `GET`/`PUT /scheduling-settings` da Stage 4.8 do
- * backend (ADR 4.8.0001). Uma por tenant, sob versão otimista; as duas rotas só do dono.
+ * backend (ADR 4.8.0001). Uma por tenant, sob versão otimista; todo papel do restaurante lê
+ * (issue #319 do backend), só o dono grava.
  */
 const FORBIDDEN = { status: 403, type: 'forbidden', detail: 'acesso negado' }
 const SCHEMA = { status: 422, type: 'validation_error', detail: 'requisição inválida' }
@@ -65,8 +66,15 @@ describe('GET /scheduling-settings', () => {
     })
   })
 
-  it.each(['manager', 'hr', 'employee', 'admin'] as const)('%s → 403 (manage_schedule_settings é só do dono)', async (account) => {
+  it.each(['manager', 'hr', 'employee'] as const)('%s lê a configuração (view_schedule_settings, issue #319 do backend)', async (account) => {
+    await loginAs('owner')
+    await write(payload({ calendar: { week_start: 'sunday', day_cutoff: '04:00' } }))
     await loginAs(account)
+    expect(await read()).toMatchObject({ calendar: { week_start: 'sunday', day_cutoff: '04:00' }, version: 1 })
+  })
+
+  it('admin da plataforma → 403 (view_schedule_settings não é dele fora do acesso como dono)', async () => {
+    await loginAs('admin')
     expect(await apiFailure(read())).toMatchObject(FORBIDDEN)
   })
 

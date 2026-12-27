@@ -8,7 +8,8 @@ import { DEFAULT_SCHEDULING_SETTINGS } from '../seed/defaults'
 /**
  * Configuração de escala do restaurante — `GET`/`PUT /scheduling-settings` da Stage 4.8 do
  * backend (ADR 4.8.0001). Uma por tenant, sob versão otimista (0 = nunca gravada, servem-se os
- * defaults). As duas rotas exigem `manage_schedule_settings`, só do dono.
+ * defaults). Ler exige `view_schedule_settings` (todo papel do restaurante, issue #319 do backend;
+ * o admin só na sessão de acesso como dono); gravar exige `manage_schedule_settings`, só do dono.
  *
  * A ordem das recusas segue a do backend: schema (422 `validation_error`, campos a mais dentro de
  * `calendar`/`validation` inclusive) → corte → dia → validação → versão → conflito (409).
@@ -91,7 +92,7 @@ export function settingsOf(tenantId: string): SchedulingSettings {
 export function registerSettingsHandlers(router: MockRouter): void {
   router.get('/scheduling-settings', (req) => {
     const actor = actorOf(req)
-    authorize(actor, 'manage_schedule_settings')
+    authorize(actor, 'view_schedule_settings')
     return ok(settingsOf(tenantOf(actor)))
   })
 

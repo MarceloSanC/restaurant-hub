@@ -242,7 +242,23 @@ describe('hooks de leitura', () => {
   })
 
   it.each(['manager', 'hr', 'employee'] as const)(
-    'useSchedulingSettings: %s não chama a rota (403 do dono) e recebe os defaults sem ficar pendente',
+    'useSchedulingSettings: %s lê a configuração gravada pelo dono (view_schedule_settings, #319)',
+    async (account) => {
+      installMock()
+      await loginAs(account)
+      const stored = { ...DEFAULT_SETTINGS, calendar: { week_start: 'sunday' as const, day_cutoff: '04:00' }, version: 2 }
+      const read = vi.spyOn(scheduleApi, 'getSettings').mockResolvedValue(stored)
+      const { result } = renderHook(() => useSchedulingSettings(), { wrapper })
+      await waitFor(() => expect(result.current.isSuccess).toBe(true))
+      expect(read).toHaveBeenCalled()
+      expect(result.current.isPlaceholderData).toBe(false)
+      expect(result.current.data).toEqual(stored)
+      read.mockRestore()
+    },
+  )
+
+  it.each(['admin'] as const)(
+    'useSchedulingSettings: %s (sem view_schedule_settings) não chama a rota e recebe os defaults sem ficar pendente',
     async (account) => {
       installMock()
       await loginAs(account)

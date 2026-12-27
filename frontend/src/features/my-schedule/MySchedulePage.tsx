@@ -37,8 +37,8 @@ export function MySchedulePage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [now] = useState(() => toNaive(new Date()))
 
-  // O início da semana é configuração do restaurante; só o dono a lê — para os demais vale o
-  // default do backend (segunda, corte 05:00), que o hook entrega sem chamar a API.
+  // O início da semana e o corte do dia são configuração do restaurante, lida por todo papel; se
+  // a leitura falhar, vale o default do backend (segunda, corte 05:00).
   const settings = useSchedulingSettings()
   const calendar = settings.data?.calendar ?? DEFAULT_SETTINGS.calendar
   const today = operationalDayOf(now, calendar.day_cutoff)

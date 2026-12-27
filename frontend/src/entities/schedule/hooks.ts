@@ -7,14 +7,15 @@ import { scheduleApi, scheduleKeys } from './api'
 import { DEFAULT_SETTINGS } from './model'
 
 /**
- * A configuração de escala do restaurante. A rota é só do dono (`manage_schedule_settings`,
- * ADR 4.8.0001 do backend): os demais papéis não a pedem — o 403 seria certo — e recebem os
- * defaults do backend como `placeholderData` (a consulta sai de `pending` sem ir ao servidor,
- * então quem espera o calendário para buscar outra coisa não fica preso).
+ * A configuração de escala do restaurante. Todo papel do restaurante a lê
+ * (`view_schedule_settings`, issue #319 do backend) — é ela que diz o início da semana e o corte
+ * do dia. Quem não tem a permissão (o admin fora do acesso como dono) não a pede — o 403 seria
+ * certo — e recebe os defaults do backend como `placeholderData` (a consulta sai de `pending` sem
+ * ir ao servidor, então quem espera o calendário para buscar outra coisa não fica preso).
  */
 export function useSchedulingSettings() {
   const { can } = useSession()
-  const allowed = can('manage_schedule_settings')
+  const allowed = can('view_schedule_settings')
   return useQuery({
     queryKey: scheduleKeys.settings(),
     queryFn: scheduleApi.getSettings,

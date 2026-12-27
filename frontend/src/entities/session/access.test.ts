@@ -12,6 +12,7 @@ const ALL: Permission[] = [
   'manage_schedule',
   'view_own_schedule',
   'manage_schedule_settings',
+  'view_schedule_settings',
   'view_timeclock',
   'view_hub',
 ]
@@ -24,9 +25,19 @@ const ALL: Permission[] = [
 const MATRIX: Record<Role, Permission[]> = {
   platform_admin: ['manage_platform'],
   owner: ALL.filter((p) => p !== 'manage_platform'),
-  manager: ['manage_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'manage_schedule', 'view_own_schedule', 'view_timeclock', 'view_hub'],
-  hr: ['manage_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule', 'view_timeclock'],
-  employee: ['view_own_schedule'],
+  manager: [
+    'manage_users',
+    'manage_staff',
+    'manage_job_functions',
+    'view_schedule',
+    'manage_schedule',
+    'view_own_schedule',
+    'view_schedule_settings',
+    'view_timeclock',
+    'view_hub',
+  ],
+  hr: ['manage_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule', 'view_schedule_settings', 'view_timeclock'],
+  employee: ['view_own_schedule', 'view_schedule_settings'],
 }
 
 describe('mapa de permissões', () => {
@@ -52,11 +63,12 @@ describe('mapa de permissões', () => {
     expect(hasPermission('hr', 'view_schedule')).toBe(true)
     expect(hasPermission('hr', 'manage_schedule')).toBe(false)
     expect(ROLES.filter((r) => hasPermission(r, 'manage_schedule'))).toEqual(['owner', 'manager'])
-    expect(permissionsOf('employee')).toEqual(['view_own_schedule'])
+    expect(permissionsOf('employee')).toEqual(['view_own_schedule', 'view_schedule_settings'])
   })
 
-  it('configuração de escala é só do dono (opção mais restritiva enquanto a 4.8 não decide)', () => {
+  it('configuração de escala: só o dono grava (4.8); todo papel do restaurante lê, o admin não (#319)', () => {
     expect(ROLES.filter((r) => hasPermission(r, 'manage_schedule_settings'))).toEqual(['owner'])
+    expect(ROLES.filter((r) => hasPermission(r, 'view_schedule_settings'))).toEqual(['owner', 'manager', 'hr', 'employee'])
   })
 
   it('sem papel (anônimo) nada é permitido', () => {

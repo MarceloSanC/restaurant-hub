@@ -183,7 +183,8 @@ export interface PublishScheduleRequest extends EvaluateScheduleRequest {
 }
 
 // ── scheduling: configuração do restaurante (Stage 4.8 do backend) ─────────
-// `GET`/`PUT /scheduling-settings`, só do dono (`manage_schedule_settings`, ADR 4.8.0001). O
+// `GET /scheduling-settings` de todo papel do restaurante (`view_schedule_settings`, issue #319 do
+// backend); `PUT` só do dono (`manage_schedule_settings`, ADR 4.8.0001). O
 // OpenAPI gera dia, modo e direção como `string` (validados no domínio, não no schema); estreitamos.
 // `notify_on_publish` (Stage 4.6) liga o e-mail da publicação; obrigatório no `PUT`.
 export type PolicyRule = Omit<Schemas['PolicyRulePayload'], 'mode'> & { mode: EnforcementMode }

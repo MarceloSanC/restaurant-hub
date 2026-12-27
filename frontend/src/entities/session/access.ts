@@ -12,12 +12,13 @@ export type Permission =
   | 'manage_users'
   | 'manage_staff'
   | 'manage_job_functions'
-  // escala — mapa de papéis do backend desde a Stage 4.5 (a de configuração, tenant-wide,
-  // ainda sem rota: a 4.8 a consome)
+  // escala — mapa de papéis do backend desde a Stage 4.5; as de configuração são tenant-wide:
+  // gravar é do dono (4.8), ler é de todo papel do restaurante (issue #319 do backend)
   | 'view_schedule'
   | 'manage_schedule'
   | 'view_own_schedule'
   | 'manage_schedule_settings'
+  | 'view_schedule_settings'
   // previstas sem nome no backend (lacuna da 7.x/8.x) — nomes provisórios da SPA
   | 'view_timeclock'
   | 'view_hub'
@@ -33,6 +34,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'manage_schedule',
     'view_own_schedule',
     'manage_schedule_settings',
+    'view_schedule_settings',
     'view_timeclock',
     'view_hub',
   ],
@@ -43,12 +45,21 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'view_schedule',
     'manage_schedule',
     'view_own_schedule',
+    'view_schedule_settings',
     'view_timeclock',
     'view_hub',
   ],
   // RH = gerente em identity/staff; na escala só LÊ (ADR 4.1.0004).
-  hr: ['manage_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule', 'view_timeclock'],
-  employee: ['view_own_schedule'],
+  hr: [
+    'manage_users',
+    'manage_staff',
+    'manage_job_functions',
+    'view_schedule',
+    'view_own_schedule',
+    'view_schedule_settings',
+    'view_timeclock',
+  ],
+  employee: ['view_own_schedule', 'view_schedule_settings'],
 }
 
 export function permissionsOf(role: Role): readonly Permission[] {
@@ -91,6 +102,7 @@ const SERVER_PERMISSIONS: ReadonlySet<Permission> = new Set([
   'manage_schedule',
   'view_own_schedule',
   'manage_schedule_settings',
+  'view_schedule_settings',
 ])
 
 const TENANT_ROLES: readonly Role[] = ['owner', 'manager', 'hr', 'employee']

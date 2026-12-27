@@ -76,6 +76,7 @@ sem Chrome, SPA fora do ar). O roteiro recusa a SPA em modo demonstração; `--d
 exigência e roda contra as contas da tela de login (senha `demo1234`), útil só para testar o
 próprio roteiro — não vale como validação live.
 
-A seção "configuração da escala" confere a rota real da Stage 4.8 (`GET /scheduling-settings`): o
-dono a abre editável; gerente, RH e funcionária recebem "Acesso negado" pela URL, sem a SPA chamar a
-rota. Se a tela ainda disser "Recurso em desenvolvimento", a verificação falha.
+A seção "configuração da escala" confere a rota real da Stage 4.8 (`GET /scheduling-settings`, lida
+por todo papel do restaurante desde a issue #319 do backend): o dono a abre editável; gerente, RH e
+funcionária a abrem pela URL em somente leitura, sem o botão de salvar. Se a tela ainda disser
+"Recurso em desenvolvimento" ou "Acesso negado", a verificação falha.

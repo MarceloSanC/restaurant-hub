@@ -198,9 +198,40 @@ describe('SchedulingSettingsPage — recusas do servidor (422)', () => {
 })
 
 describe('SchedulingSettingsPage — demais papéis', () => {
-  it.each(['manager', 'hr', 'employee'] as const)('%s não lê a configuração (manage_schedule_settings é só do dono)', async (account) => {
+  it.each(['manager', 'hr', 'employee'] as const)(
+    '%s lê a configuração gravada em somente leitura (view_schedule_settings, #319)',
+    async (account) => {
+      // O dono gravou uma configuração diferente dos defaults: a tela mostra a real, não o padrão.
+      const read = vi.spyOn(scheduleApi, 'getSettings').mockResolvedValue({
+        ...DEFAULT_SETTINGS,
+        calendar: { week_start: 'sunday', day_cutoff: '04:00' },
+        notify_on_publish: true,
+        version: 3,
+      })
+      const update = vi.spyOn(scheduleApi, 'updateSettings')
+      await render(account)
+      expect(await screen.findByText('Somente leitura')).toBeInTheDocument()
+      expect(screen.getByLabelText(/primeiro dia da semana/i)).toHaveValue('sunday')
+      expect(screen.getByLabelText(/primeiro dia da semana/i)).toBeDisabled()
+      expect(screen.getByLabelText(/corte do dia/i)).toHaveValue('04:00')
+      expect(screen.getByLabelText(/corte do dia/i)).toBeDisabled()
+      expect(restHours()).toBeDisabled()
+      expect(screen.getByRole('switch', { name: 'Ativar: Sobreposição de turnos' })).toBeDisabled()
+      expect(screen.getByRole('switch', { name: /notificar a equipe por e-mail/i })).toBeChecked()
+      expect(screen.getByRole('switch', { name: /notificar a equipe por e-mail/i })).toBeDisabled()
+      expect(screen.queryByRole('button', { name: 'Salvar configuração' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Descartar alterações' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Restaurar padrões' })).not.toBeInTheDocument()
+      expect(read).toHaveBeenCalled()
+      expect(update).not.toHaveBeenCalled()
+      read.mockRestore()
+      update.mockRestore()
+    },
+  )
+
+  it('o admin da plataforma (fora do acesso como dono) recebe "Acesso negado" sem chamar a API', async () => {
     const read = vi.spyOn(scheduleApi, 'getSettings')
-    await render(account)
+    await render('admin')
     expect(await screen.findByText('Acesso negado')).toBeInTheDocument()
     expect(read).not.toHaveBeenCalled()
     read.mockRestore()
