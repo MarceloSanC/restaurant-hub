@@ -247,7 +247,8 @@ class TestCaminhoFeliz:
         command que o adapter monta não tem onde carregá-la (ADR 0.0.0018)."""
         nomes = {campo.name for campo in fields(ProvisionRestaurantCommand)}
 
-        assert nomes == {"actor_id", "name", "owner_email"}
+        # `acting_tenant_id` é o acesso como dono da sessão (ADR 0.0.0029), não senha.
+        assert nomes == {"actor_id", "name", "owner_email", "acting_tenant_id"}
 
     def test_emite_um_token_de_convite_para_o_dono(self) -> None:
         cenario = Cenario()

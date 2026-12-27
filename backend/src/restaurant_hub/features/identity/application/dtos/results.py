@@ -157,6 +157,10 @@ class MyAccountResult:
             `platform_admin`.
         units: as unidades do tenant que a conta **enxerga** (`User.can_view_unit`),
             em ordem de nome e id. Enxergar não é ter registro de funcionário.
+        impersonated_by_user_id, impersonated_by_email: o `platform_admin` que age
+            como dono nesta sessão de acesso (ADR 0.0.0029), ou `None` numa sessão
+            normal. Na sessão de acesso, `role` é `owner` e o restaurante e as
+            unidades são os do acesso.
     """
 
     user_id: UserId
@@ -164,6 +168,21 @@ class MyAccountResult:
     role: Role
     restaurant_id: RestaurantId | None
     restaurant_name: str | None
+    units: tuple[UnitResult, ...]
+    impersonated_by_user_id: UserId | None = None
+    impersonated_by_email: Email | None = None
+
+
+@dataclass(frozen=True)
+class PlatformRestaurantResult:
+    """Um restaurante do diretório da plataforma, com as suas unidades (ADR 0.0.0029).
+
+    É o que o `platform_admin` vê para escolher onde agir como dono. `units` vem em
+    ordem de nome e id.
+    """
+
+    id: RestaurantId
+    name: str
     units: tuple[UnitResult, ...]
 
 
@@ -223,11 +242,15 @@ def to_unit_result(unit: Unit) -> UnitResult:
 
 
 def to_my_account_result(
-    user: User, restaurant: Restaurant | None, units: tuple[Unit, ...]
+    user: User,
+    restaurant: Restaurant | None,
+    units: tuple[Unit, ...],
+    impersonator: User | None = None,
 ) -> MyAccountResult:
     """O único sítio de construção de `MyAccountResult` (regra 8).
 
     `units` chega já filtrada e ordenada pelo use case; aqui só se converte.
+    `impersonator` é a conta gravada do admin numa sessão de acesso (ADR 0.0.0029).
     """
     return MyAccountResult(
         user_id=user.id,
@@ -235,6 +258,22 @@ def to_my_account_result(
         role=user.role,
         restaurant_id=restaurant.id if restaurant is not None else None,
         restaurant_name=restaurant.name if restaurant is not None else None,
+        units=tuple(to_unit_result(unit) for unit in units),
+        impersonated_by_user_id=impersonator.id if impersonator is not None else None,
+        impersonated_by_email=impersonator.email if impersonator is not None else None,
+    )
+
+
+def to_platform_restaurant_result(
+    restaurant: Restaurant, units: tuple[Unit, ...]
+) -> PlatformRestaurantResult:
+    """O único sítio de construção de `PlatformRestaurantResult` (regra 8).
+
+    `units` chega já ordenada pelo use case; aqui só se converte.
+    """
+    return PlatformRestaurantResult(
+        id=restaurant.id,
+        name=restaurant.name,
         units=tuple(to_unit_result(unit) for unit in units),
     )
 

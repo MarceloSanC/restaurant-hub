@@ -287,6 +287,7 @@ Stages, e seu número fica no `issue_id` do `technical.md`.
 | [#265](https://github.com/MarceloSanC/restaurant-hub/issues/265) | O `lock-check` do CI passa com o lock defasado porque o `uv sync` o reescreve antes | shared | .github + tests | done | #244 |
 | [#269](https://github.com/MarceloSanC/restaurant-hub/issues/269) | Devolver ao RH a criação de gerente | identity | application + docs | done | `4.5-scheduling-http` |
 | [#272](https://github.com/MarceloSanC/restaurant-hub/issues/272) | Decidir a rota composta de "minha escala" entre unidades | scheduling | adapters/inbound/http + identity ou staff | open | #258 |
+| [#282](https://github.com/MarceloSanC/restaurant-hub/issues/282) | Admin da plataforma acessa um restaurante como dono | identity | application + adapters + migration | done | #258 |
 | [#288](https://github.com/MarceloSanC/restaurant-hub/issues/288) | Monorepo: backend em `backend/` e frontend em `frontend/`, com o histórico do frontend | shared | estrutura + .github + .claude + tooling | done | — |
 
 **Legenda de status (issue):** `open`, `blocked`, `placeholder`, `done`. Vocabulário ditado pelo

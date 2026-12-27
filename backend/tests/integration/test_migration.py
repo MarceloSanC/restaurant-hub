@@ -32,6 +32,10 @@ remove só o índice; o `upgrade` sobre duas linhas da mesma unidade com o mesmo
 A Stage 4.8 acrescentou a `0009_scheduling_settings_version`, sobre a `0008`: a coluna
 `version` de `scheduling_settings` (ADR 4.8.0001); a linha que já existia nasce na versão 1, e
 o default de servidor sai na mesma migration.
+
+A issue #282 acrescentou a `0010_sessions_acting_tenant`, sobre a `0009`: a coluna anulável
+`acting_tenant_id` em `sessions`, com FK para `restaurants` (ADR 0.0.0029). O `downgrade` de
+um passo remove só a coluna.
 """
 
 import logging
@@ -126,6 +130,8 @@ def test_sessions_nao_tem_coluna_para_o_valor_do_refresh_token(engine: Engine) -
         "issued_at",
         "expires_at",
         "revoked_at",
+        # Issue #282 (ADR 0.0.0029): o restaurante da sessão de acesso como dono.
+        "acting_tenant_id",
     }
 
 
@@ -563,3 +569,40 @@ def test_0009_poe_a_versao_1_na_linha_existente_e_o_downgrade_a_remove(
         with engine.begin() as conexao:
             conexao.execute(text("DELETE FROM scheduling_settings WHERE tenant_id = 't-0009'"))
         command.upgrade(config, "head")
+
+
+# ---------------------------------------------------------------------------
+# Issue #282 — `0010_sessions_acting_tenant` (ADR 0.0.0029)
+# ---------------------------------------------------------------------------
+
+
+def _fks_de_sessions(engine: Engine) -> set[str]:
+    with engine.connect() as conexao:
+        linhas = conexao.execute(
+            text(
+                "SELECT constraint_name FROM information_schema.table_constraints "
+                "WHERE table_name = 'sessions' AND constraint_type = 'FOREIGN KEY'"
+            )
+        )
+        return {linha[0] for linha in linhas}
+
+
+@pytest.mark.slow
+def test_downgrade_da_0010_remove_so_a_coluna_do_acesso_como_dono(
+    engine: Engine, database_url: str
+) -> None:
+    """Descer um passo: `sessions` volta às colunas de antes, com a FK do usuário."""
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0010").down_revision
+    assert anterior == "0009"
+
+    assert "acting_tenant_id" in _colunas_de(engine, "sessions")
+    assert "fk_sessions_acting_tenant" in _fks_de_sessions(engine)
+    try:
+        command.downgrade(config, anterior)
+        assert "acting_tenant_id" not in _colunas_de(engine, "sessions")
+        assert _fks_de_sessions(engine) == {"fk_sessions_user"}
+    finally:
+        command.upgrade(config, "head")
+
+    assert "acting_tenant_id" in _colunas_de(engine, "sessions")

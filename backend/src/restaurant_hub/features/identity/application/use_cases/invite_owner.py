@@ -117,6 +117,7 @@ class InviteOwnerUseCase:
             command.actor_id,
             frozenset({Permission.MANAGE_PLATFORM}),
             tenant_id=command.tenant_id,
+            acting_tenant_id=command.acting_tenant_id,
         )
 
         if self._users.exists_by_email(command.email):

@@ -53,6 +53,12 @@ class PostgresRestaurantRepository:
         with for_read(self._engine) as connection:
             return self._find_by_id(connection, restaurant_id)
 
+    def list_all(self) -> tuple[Restaurant, ...]:
+        # Sem `ORDER BY`: o port não promete ordem (o diretório ordena).
+        with for_read(self._engine) as connection:
+            rows = connection.execute(select(restaurants)).all()
+            return tuple(mappers.row_to_restaurant(row) for row in rows)
+
     # ---- núcleo sobre `Connection` (a mesma dentro ou fora da unidade de trabalho) ----
 
     def _add(self, connection: Connection, restaurant: Restaurant) -> None:

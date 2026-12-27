@@ -143,6 +143,7 @@ class ProvisionRestaurantUseCase:
             command.actor_id,
             frozenset({Permission.MANAGE_PLATFORM}),
             tenant_id=None,
+            acting_tenant_id=command.acting_tenant_id,
         )
 
         restaurant = Restaurant(

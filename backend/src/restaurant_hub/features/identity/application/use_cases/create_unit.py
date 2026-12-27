@@ -67,6 +67,7 @@ class CreateUnitUseCase:
             command.actor_id,
             frozenset({Permission.MANAGE_TENANT}),
             tenant_id=command.restaurant_id,
+            acting_tenant_id=command.acting_tenant_id,
         )
 
         if self._restaurants.find_by_id(command.restaurant_id) is None:

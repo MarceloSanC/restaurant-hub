@@ -193,6 +193,7 @@ def session_to_row(session: Session) -> dict[str, Any]:
         "issued_at": session.issued_at,
         "expires_at": session.expires_at,
         "revoked_at": session.revoked_at,
+        "acting_tenant_id": session.acting_tenant_id,
     }
 
 
@@ -204,6 +205,9 @@ def row_to_session(row: Row) -> Session:
         issued_at=_to_utc(row.issued_at),
         expires_at=_to_utc(row.expires_at),
         revoked_at=_to_utc(row.revoked_at) if row.revoked_at is not None else None,
+        acting_tenant_id=(
+            RestaurantId(row.acting_tenant_id) if row.acting_tenant_id is not None else None
+        ),
     )
 
 

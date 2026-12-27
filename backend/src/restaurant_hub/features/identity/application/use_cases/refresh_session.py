@@ -56,6 +56,7 @@ from restaurant_hub.features.identity.application.dtos.results import (
 from restaurant_hub.features.identity.application.dtos.session import Session
 from restaurant_hub.features.identity.application.dtos.tokens import AccessTokenClaims
 from restaurant_hub.features.identity.application.errors import (
+    InvalidAccessTokenError,
     InvalidRefreshTokenError,
     RefreshTokenReuseError,
 )
@@ -66,6 +67,9 @@ from restaurant_hub.features.identity.application.ports.out.token_issuer import 
 from restaurant_hub.features.identity.application.ports.out.unit_of_work import UnitOfWork
 from restaurant_hub.features.identity.application.ports.out.user_repository import (
     UserRepository,
+)
+from restaurant_hub.features.identity.application.use_cases._owner_access import (
+    effective_actor,
 )
 from restaurant_hub.shared.application.ports.out.clock import Clock
 from restaurant_hub.shared.application.ports.out.id_generator import IdGenerator
@@ -116,8 +120,9 @@ class RefreshSessionUseCase:
                 outra escrita o revogou durante a rotação (corrida perdida). Nos dois
                 casos todas as sessões do usuário são revogadas, e gravadas, **antes**
                 de levantar.
-            InvalidRefreshTokenError: token desconhecido, expirado, ou de um
-                usuário que não existe mais. Os três casos são deliberadamente
+            InvalidRefreshTokenError: token desconhecido, expirado, de um usuário
+                que não existe mais, ou de uma sessão de acesso como dono cuja conta
+                não é mais `platform_admin`. Os quatro casos são deliberadamente
                 indistinguíveis para o cliente.
         """
         fingerprint = self._token_issuer.fingerprint(command.refresh_token)
@@ -146,11 +151,24 @@ class RefreshSessionUseCase:
             # 404 — para quem apresenta o token, é apenas credencial inválida.
             raise InvalidRefreshTokenError()
 
+        # Sessão de acesso como dono (ADR 0.0.0029): a rotação reemite o mesmo acesso,
+        # e só enquanto a conta for `platform_admin` — senão o refresh não vale.
+        try:
+            acting = effective_actor(user, session.acting_tenant_id)
+        except InvalidAccessTokenError:
+            raise InvalidRefreshTokenError() from None
+
         # A partir daqui a rotação acontece. A emissão dos tokens é CPU, sem I/O,
         # e fica antes da unidade para não alongar o lock da linha da sessão.
         new_session_id = SessionId(str(self._id_generator.next_id()))
         access_token_expires_at = now + self._access_token_ttl
-        refresh_token_expires_at = now + self._refresh_token_ttl
+        # A sessão de acesso como dono tem teto absoluto: a rotação não a estende além
+        # da expiração com que nasceu (a da sessão de admin de origem, ADR 0.0.0029).
+        refresh_token_expires_at = (
+            session.expires_at
+            if session.acting_tenant_id is not None
+            else now + self._refresh_token_ttl
+        )
 
         issued_refresh = self._token_issuer.issue_refresh_token()
         access_token = self._token_issuer.issue_access_token(
@@ -159,10 +177,11 @@ class RefreshSessionUseCase:
                 # Recarregado do repositório, não copiado da sessão: se o papel
                 # ou o tenant do usuário mudou desde o login, o token novo já
                 # reflete o estado atual.
-                role=user.role,
-                tenant_id=user.tenant_id,
+                role=acting.role,
+                tenant_id=acting.tenant_id,
                 session_id=new_session_id,
                 expires_at=access_token_expires_at,
+                act_subject=user.id if session.acting_tenant_id is not None else None,
             )
         )
 
@@ -174,6 +193,7 @@ class RefreshSessionUseCase:
             # Renovado a partir de `now`: não há teto absoluto de vida de
             # sessão nesta Stage (`[finding]`, concept §13).
             expires_at=refresh_token_expires_at,
+            acting_tenant_id=session.acting_tenant_id,
         )
 
         # `revoke` antes de `add`, numa unidade — ver o docstring do módulo.

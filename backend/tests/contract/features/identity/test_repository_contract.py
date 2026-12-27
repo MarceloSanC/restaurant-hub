@@ -752,3 +752,38 @@ def test_set_password_hash_de_usuario_inexistente_nao_cria_linha(repos: Reposito
         repos.usuarios.set_password_hash(UserId("fantasma"), PasswordHash("hashed::x"))
 
     assert repos.usuarios.find_by_id(UserId("fantasma")) is None
+
+
+def test_listagem_de_todos_os_restaurantes(repos: Repositorios) -> None:
+    """Issue #282 (ADR 0.0.0029) — o diretório da plataforma; sem ordem prometida."""
+    assert repos.restaurantes.list_all() == ()
+    repos.restaurantes.add(Restaurant(id=RestaurantId("rest-x"), name="Xis"))
+    repos.restaurantes.add(Restaurant(id=RestaurantId("rest-y"), name="Ypsilon"))
+
+    listados = repos.restaurantes.list_all()
+
+    assert isinstance(listados, tuple)
+    assert sorted((r.id, r.name) for r in listados) == [("rest-x", "Xis"), ("rest-y", "Ypsilon")]
+
+
+def test_sessao_por_id_nao_filtra_revogada(repos: Repositorios) -> None:
+    """Issue #282 (ADR 0.0.0029) — `find_by_id`, sem filtro, como `find_by_fingerprint`."""
+    _semear_tenant(repos)
+    repos.usuarios.add(_user(), _HASH)
+    sessao = Session(
+        id=SessionId("sess-id"),
+        user_id=UserId("user-1"),
+        refresh_token_fingerprint="fp::id",
+        issued_at=_NOW,
+        expires_at=_NOW + timedelta(days=1),
+        acting_tenant_id=RestaurantId("rest-a"),
+    )
+    repos.sessoes.add(sessao)
+    repos.sessoes.revoke(sessao.id, _NOW)
+
+    lida = repos.sessoes.find_by_id(SessionId("sess-id"))
+
+    assert lida is not None
+    assert lida.revoked_at == _NOW
+    assert lida.acting_tenant_id == "rest-a"
+    assert repos.sessoes.find_by_id(SessionId("fantasma")) is None
