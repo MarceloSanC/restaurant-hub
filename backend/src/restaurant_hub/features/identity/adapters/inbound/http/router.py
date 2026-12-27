@@ -28,15 +28,18 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     GetMyAccountCommand,
     InviteOwnerCommand,
     InviteUserCommand,
+    ListPlatformRestaurantsCommand,
     ProvisionRestaurantCommand,
     RefreshSessionCommand,
     RequestPasswordResetCommand,
     RevokeSessionCommand,
     SetPasswordWithTokenCommand,
+    StartImpersonationCommand,
 )
 from restaurant_hub.features.identity.application.dtos.results import (
     AuthenticationResult,
     MyAccountResult,
+    PlatformRestaurantResult,
     ProvisionedRestaurantResult,
     UnitResult,
     UserResult,
@@ -62,6 +65,9 @@ from restaurant_hub.features.identity.application.use_cases.invite_owner import 
 from restaurant_hub.features.identity.application.use_cases.invite_user import (
     InviteUserUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.list_platform_restaurants import (
+    ListPlatformRestaurantsUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.provision_restaurant import (
     ProvisionRestaurantUseCase,
 )
@@ -77,6 +83,9 @@ from restaurant_hub.features.identity.application.use_cases.revoke_session impor
 from restaurant_hub.features.identity.application.use_cases.set_password_with_token import (
     SetPasswordWithTokenUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.start_impersonation import (
+    StartImpersonationUseCase,
+)
 from restaurant_hub.features.identity.domain.value_objects.email import Email
 from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     RestaurantId,
@@ -89,6 +98,8 @@ from .dependencies import AuthenticatedActor, IdentityGuard
 from .schemas import (
     CreateUnitRequest,
     CreateUserRequest,
+    ImpersonationRequest,
+    ImpersonatorResponse,
     InviteOwnerRequest,
     InviteUserRequest,
     LoginRequest,
@@ -96,6 +107,8 @@ from .schemas import (
     MeResponse,
     MyRestaurantResponse,
     MyUnitResponse,
+    PlatformRestaurantResponse,
+    PlatformUnitResponse,
     ProvisionedRestaurantResponse,
     ProvisionRestaurantRequest,
     RefreshRequest,
@@ -160,6 +173,14 @@ def _get_get_my_account() -> GetMyAccountUseCase:
     _not_wired("get_my_account")
 
 
+def _get_start_impersonation() -> StartImpersonationUseCase:
+    _not_wired("start_impersonation")
+
+
+def _get_list_platform_restaurants() -> ListPlatformRestaurantsUseCase:
+    _not_wired("list_platform_restaurants")
+
+
 def _get_guard() -> IdentityGuard:
     _not_wired("identity_guard")
 
@@ -216,6 +237,24 @@ def _me_response(result: MyAccountResult) -> MeResponse:
         role=result.role.value,
         restaurant=restaurant,
         units=[MyUnitResponse(id=u.id, name=u.name, timezone=u.timezone) for u in result.units],
+        impersonated_by=(
+            ImpersonatorResponse(
+                user_id=result.impersonated_by_user_id, email=result.impersonated_by_email.value
+            )
+            if result.impersonated_by_user_id is not None
+            and result.impersonated_by_email is not None
+            else None
+        ),
+    )
+
+
+def _platform_restaurant_response(result: PlatformRestaurantResult) -> PlatformRestaurantResponse:
+    return PlatformRestaurantResponse(
+        id=result.id,
+        name=result.name,
+        units=[
+            PlatformUnitResponse(id=u.id, name=u.name, timezone=u.timezone) for u in result.units
+        ],
     )
 
 
@@ -293,6 +332,57 @@ def logout(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+@router.post("/auth/impersonation", response_model=TokenResponse)
+def start_impersonation(
+    payload: ImpersonationRequest,
+    actor: Annotated[AuthenticatedActor, Depends(_authenticated_actor)],
+    guard: Annotated[IdentityGuard, Depends(_get_guard)],
+    use_case: Annotated[StartImpersonationUseCase, Depends(_get_start_impersonation)],
+) -> TokenResponse:
+    """O `platform_admin` abre uma sessão que age como dono de um restaurante.
+
+    Issue #282, ADR 0.0.0029. Resposta no formato do login. O token emitido tem o
+    próprio admin como sujeito, papel `owner`, o restaurante escolhido como tenant e
+    a claim `act` (RFC 8693 §4.1): não se passa por um dono real. Sair é o
+    `POST /auth/logout` com o refresh desta sessão, que revoga só ela.
+
+    Exige `manage_platform`: só `platform_admin`, e nunca uma sessão de acesso (que
+    age como `owner`). Restaurante inexistente → 404.
+    """
+    guard.authorize(actor, Permission.MANAGE_PLATFORM)
+
+    result = use_case.execute(
+        StartImpersonationCommand(
+            actor_id=actor.claims.subject,
+            restaurant_id=RestaurantId(payload.restaurant_id),
+            source_session_id=actor.claims.session_id,
+            acting_tenant_id=actor.acting_tenant_id,
+        )
+    )
+    return _token_response(result)
+
+
+@router.get("/platform/restaurants", response_model=list[PlatformRestaurantResponse])
+def list_platform_restaurants(
+    actor: Annotated[AuthenticatedActor, Depends(_authenticated_actor)],
+    guard: Annotated[IdentityGuard, Depends(_get_guard)],
+    use_case: Annotated[ListPlatformRestaurantsUseCase, Depends(_get_list_platform_restaurants)],
+) -> list[PlatformRestaurantResponse]:
+    """O diretório da plataforma: restaurantes e unidades, em ordem de nome.
+
+    Issue #282, ADR 0.0.0029. Exige `manage_platform` — os demais papéis e a sessão
+    de acesso como dono recebem 403.
+    """
+    guard.authorize(actor, Permission.MANAGE_PLATFORM)
+
+    results = use_case.execute(
+        ListPlatformRestaurantsCommand(
+            actor_id=actor.claims.subject, acting_tenant_id=actor.acting_tenant_id
+        )
+    )
+    return [_platform_restaurant_response(result) for result in results]
+
+
 # ---------------------------------------------------------------------------
 # Tenancy — as quatro rotas de criação, todas autenticadas
 # ---------------------------------------------------------------------------
@@ -339,6 +429,7 @@ def provision_restaurant(
             actor_id=actor.claims.subject,
             name=payload.name,
             owner_email=Email(payload.owner.email),
+            acting_tenant_id=actor.acting_tenant_id,
         )
     )
     return _provisioned_restaurant_response(result)
@@ -394,6 +485,7 @@ def create_restaurant_owner(
             actor_id=actor.claims.subject,
             email=Email(payload.email),
             tenant_id=RestaurantId(restaurant_id),
+            acting_tenant_id=actor.acting_tenant_id,
         )
     )
     return _user_response(result)
@@ -430,6 +522,7 @@ def create_unit(
             restaurant_id=tenant_id,
             name=payload.name,
             timezone=payload.timezone,
+            acting_tenant_id=actor.acting_tenant_id,
         )
     )
     return _unit_response(result)
@@ -450,7 +543,11 @@ def read_me(
     próprio ator (`tests/e2e/test_deny_by_default.py`), fora só da perna do 403.
     """
     result = use_case.execute(
-        GetMyAccountCommand(actor_id=actor.claims.subject, token_tenant_id=actor.claims.tenant_id)
+        GetMyAccountCommand(
+            actor_id=actor.claims.subject,
+            token_tenant_id=actor.claims.tenant_id,
+            acting_tenant_id=actor.acting_tenant_id,
+        )
     )
     return _me_response(result)
 
@@ -501,6 +598,7 @@ def create_user(
             role=target_role,
             tenant_id=authorized.actor_tenant_id,
             unit_ids=unit_ids,
+            acting_tenant_id=actor.acting_tenant_id,
         )
     )
     return _user_response(result)
@@ -551,6 +649,7 @@ def invite_user(
             role=target_role,
             tenant_id=authorized.actor_tenant_id,
             unit_ids=unit_ids,
+            acting_tenant_id=actor.acting_tenant_id,
         )
     )
     return _user_response(result)

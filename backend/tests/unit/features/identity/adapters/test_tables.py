@@ -96,6 +96,8 @@ def test_sessions_nao_tem_coluna_capaz_de_guardar_o_valor_do_refresh_token() -> 
         "issued_at",
         "expires_at",
         "revoked_at",
+        # Issue #282 (ADR 0.0.0029): o restaurante da sessão de acesso como dono.
+        "acting_tenant_id",
     }
 
 

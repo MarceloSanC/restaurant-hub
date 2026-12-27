@@ -1,0 +1,80 @@
+# Validação live por papel
+
+Roteiros de validação de Stage contra o **backend real** (`VITE_USE_MOCK=false`). Não entram no CI
+nem no build: exigem backend, Postgres e um Chrome instalado. Cada verificação sai como `OK`,
+`FALHOU <motivo>` ou `PULADO <motivo>`; com `--out` a saída vai também para um arquivo, que o
+technical da Stage cita.
+
+| Roteiro | Como roda | O que confere |
+|---|---|---|
+| `roles.mjs` | `npm run smoke:live -- --out <arquivo>` | por papel (admin da plataforma, dono, gerente, RH, funcionária): login pela tela, início, menu lateral (o que aparece e o que some), seletor de unidade, "Novo funcionário" na equipe, "Nova função" em funções, "Criar escala da semana" (dono e gerente sim, RH não), minha escala (o admin recebe "Acesso negado"), restaurantes da plataforma (só o admin), seções de Configurações, seção negada aberta pela URL, configuração da escala em leitura × edição, nenhum 403 da API e console sem erro |
+| `me-units.mjs` | `node scripts/live-smoke/me-units.mjs` | unidades da sessão pelo `GET /me` (Stage 2.1; variáveis no cabeçalho do arquivo) |
+
+O esperado de cada papel em `roles.mjs` sai do mapa papel → permissões do backend
+(`backend/src/restaurant_hub/features/identity/domain/value_objects/role.py`), copiado em
+`PERMISSIONS` no topo do roteiro. Mudou o mapa, mude a cópia.
+
+## Pré-requisitos
+
+1. **Backend** (em `backend/`): `.env` copiado de `.env.example` com
+   `APP_BASE_URL=http://localhost:5173` (o link de convite que o backend imprime no console passa a
+   abrir a SPA), Postgres no ar (`docker compose up -d postgres`), `make migrate` e `make run`
+   (API em `http://localhost:8000`).
+2. **SPA** (em `frontend/`): `VITE_USE_MOCK=false npm run dev` (PowerShell:
+   `$env:VITE_USE_MOCK = 'false'; npm run dev`). A SPA chama a API de `VITE_API_BASE_URL`
+   (default `http://localhost:8000`).
+3. **Chrome** instalado. O roteiro usa o `puppeteer-core` (devDependency, sem navegador embutido) e
+   procura o Chrome em `CHROME_PATH` ou nos caminhos usuais do Windows, macOS e Linux.
+
+## Contas
+
+Todas com a **mesma senha** (`LIVE_PASSWORD`). Nenhuma credencial fica no repositório.
+
+1. **Admin da plataforma.** Não há rota nem comando que o crie: é a raiz de confiança, semeada fora
+   da API (ADR 2.4.0003 e 0.0.0020 do backend). Em `backend/`, com a senha na variável:
+
+   ```bash
+   export LIVE_PASSWORD='…'   # PowerShell: $env:LIVE_PASSWORD = '…'
+   HASH=$(uv run python -c "import os; from argon2 import PasswordHasher; print(PasswordHasher().hash(os.environ['LIVE_PASSWORD']))")
+   docker compose exec -T postgres psql -U user -d restaurant_hub -c \
+     "INSERT INTO users (id, email, role, tenant_id, password_hash) VALUES (gen_random_uuid()::text, 'admin@exemplo.dev', 'platform_admin', NULL, '$HASH')"
+   ```
+
+   O hash é argon2id com os parâmetros default da `argon2-cffi`, os mesmos do backend (ADR
+   2.4.0004). Usuário e banco do `psql` são os do `docker-compose.yml` (`POSTGRES_USER`,
+   `POSTGRES_DB`); ajuste se o seu `.env` os mudar.
+2. **Dono.** Entre na SPA como admin, Restaurantes → provisionar restaurante com o dono. O backend
+   imprime no console o link de definir senha; abra-o e defina `LIVE_PASSWORD`.
+3. **Gerente e RH.** Como dono, crie uma segunda unidade (Configurações → Restaurante e unidades) e
+   os dois usuários (Configurações → Usuários e acessos), cada um numa unidade; defina a senha pelo
+   link impresso no console.
+4. **Funcionária.** Como dono ou gerente, cadastre um funcionário (Equipe → Novo funcionário) e crie
+   o login dele na aba Login; defina a senha pelo link.
+
+O módulo Escala precisa estar ligado no restaurante (o default): é ele que mostra Escalas e Minha
+escala no menu.
+
+## Variáveis
+
+| Variável | Obrigatória | Para quê |
+|---|---|---|
+| `LIVE_PASSWORD` | sim | senha comum das contas |
+| `LIVE_ADMIN`, `LIVE_OWNER`, `LIVE_MANAGER`, `LIVE_HR`, `LIVE_EMPLOYEE` | não | e-mail de cada papel; o papel sem conta sai como `PULADO` |
+| `SPA_URL` | não | default `http://localhost:5173` |
+| `CHROME_PATH` | não | caminho do Chrome, se não estiver no lugar usual |
+| `LIVE_TIMEOUT_MS` | não | espera máxima por tela, default `15000` |
+
+## Rodar
+
+```bash
+LIVE_PASSWORD=… LIVE_ADMIN=admin@… LIVE_OWNER=dono@… LIVE_MANAGER=gerente@… LIVE_HR=rh@… LIVE_EMPLOYEE=func@… \
+  npm run smoke:live -- --out docs/stages/<stage>/live-smoke-roles.log
+```
+
+Sai com `0` se nada falhou, `1` se alguma verificação falhou e `2` em erro de ambiente (sem senha,
+sem Chrome, SPA fora do ar). O roteiro recusa a SPA em modo demonstração; `--demo` inverte a
+exigência e roda contra as contas da tela de login (senha `demo1234`), útil só para testar o
+próprio roteiro — não vale como validação live.
+
+A seção "configuração da escala" sai `PULADO` enquanto a rota for prevista na SPA ("Recurso em
+desenvolvimento" no modo live).

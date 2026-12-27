@@ -36,6 +36,11 @@ from sqlalchemy.exc import OperationalError
 from restaurant_hub.shared.infrastructure.http.app import create_app
 from scripts.database_url_guard import checkout_database_url
 
+# A suíte roda como `test` (issue #171, ADR 0.0.0030): o default de `APP_ENV` é
+# `production`, que recusa o `ConsoleSender` no boot. `setdefault` deixa o teste
+# que declara outro ambiente (ou o ambiente da máquina) mandar.
+os.environ.setdefault("APP_ENV", "test")
+
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _ALEMBIC_INI = _REPO_ROOT / "migrations" / "alembic.ini"
 

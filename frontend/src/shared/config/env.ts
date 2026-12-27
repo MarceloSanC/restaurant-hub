@@ -1,7 +1,8 @@
 /**
  * Configuração de ambiente lida das variáveis `VITE_*`. Único lugar do app que lê
- * `import.meta.env` (exceção: `import.meta.env.DEV` em `app/`), para que nenhum
- * componente dependa de como o build injeta valores.
+ * `import.meta.env` (exceções: `import.meta.env.DEV` em `app/` e a guarda do `import('./mocks')`
+ * em `src/main.tsx`, que repete `readMode` para o build eliminar o chunk do mock — issue #292),
+ * para que nenhum componente dependa de como o build injeta valores.
  */
 export type ApiMode = 'live' | 'mock'
 

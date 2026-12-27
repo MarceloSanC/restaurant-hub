@@ -36,6 +36,7 @@ def _isolate_ambient_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "REFRESH_TOKEN_TTL_DAYS",
         "INVITATION_TOKEN_TTL_HOURS",
         "HANDOVER_LINK_TTL_HOURS",
+        "APP_ENV",
     ):
         monkeypatch.delenv(field, raising=False)
 

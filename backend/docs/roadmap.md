@@ -5,7 +5,7 @@ when-use: Consultar antes de iniciar nova Stage; atualizar ao fechar qualquer St
 keywords: [roadmap, steps, stages, planejamento, escala, saas, restaurantes]
 status: in_progress
 created_at: 2026-07-10
-updated_at: 2026-12-13
+updated_at: 2026-12-14
 last_reviewed_at: 2026-12-02
 ---
 
@@ -198,7 +198,7 @@ Stages, e seu número fica no `issue_id` do `technical.md`.
 | [#78](https://github.com/MarceloSanC/restaurant-hub/issues/78) | Medir sob carga o custo da dupla autorização de staff (borda + use case) | staff | ops (medição) | blocked | `6.3-ops-baseline` |
 | [#79](https://github.com/MarceloSanC/restaurant-hub/issues/79) | Citar o roadmap por âncora estável em vez de número de linha (gate no `docs-check`) | shared | docs + tooling | done | — |
 | [#81](https://github.com/MarceloSanC/restaurant-hub/issues/81) | Merge do auditor de dentro da worktree não apaga a branch remota | shared | docs + tooling | done | — |
-| [#82](https://github.com/MarceloSanC/restaurant-hub/issues/82) | Tripwire para campo de credencial em resposta que nasça sem a marca `x-credential` (especulativa; disparo: rota de reemissão do link ou primeiro frontend do Step 3) | shared | tests (e2e) | open | #61 |
+| [#82](https://github.com/MarceloSanC/restaurant-hub/issues/82) | Tripwire para campo de credencial em resposta que nasça sem a marca `x-credential` (especulativa; disparo: rota de reemissão do link ou primeiro frontend do Step 3) | shared | tests (e2e) | done | #61 |
 | [#84](https://github.com/MarceloSanC/restaurant-hub/issues/84) | Worktree nova pode herdar a porta de um Postgres órfão | shared | tooling | done | #58 |
 | [#85](https://github.com/MarceloSanC/restaurant-hub/issues/85) | `make migrate` e `make run` sem a guarda da `DATABASE_URL` da worktree | shared | tooling | done | #58 |
 | [#86](https://github.com/MarceloSanC/restaurant-hub/issues/86) | `migrations/env.py` ignora a `sqlalchemy.url` passada pelo chamador | shared | migrations + tests | done | #58 |
@@ -241,9 +241,9 @@ Stages, e seu número fica no `issue_id` do `technical.md`.
 | [#168](https://github.com/MarceloSanC/restaurant-hub/issues/168) | `pytest-xdist` com banco isolado por worker | shared | tooling + tests | open | #65 |
 | [#169](https://github.com/MarceloSanC/restaurant-hub/issues/169) | Skill `data-shape-evidence` para medir o dado no Postgres antes de decidir (+ `session-orchestration` do food-intel) | shared | docs (.claude/skills) | done | #65 |
 | [#170](https://github.com/MarceloSanC/restaurant-hub/issues/170) | Falha de envio do convite vai ao log com traceback e pode vazar destinatário e link | identity | application + adapters/inbound/http | done | #114 |
-| [#171](https://github.com/MarceloSanC/restaurant-hub/issues/171) | O piloto não pode subir com o `ConsoleSender`, que imprime o link de convite no log | shared | infrastructure + composition root | open | #114 |
+| [#171](https://github.com/MarceloSanC/restaurant-hub/issues/171) | O piloto não pode subir com o `ConsoleSender`, que imprime o link de convite no log (fail-fast do boot entregue, ADR 0.0.0030; o adapter real fica na 6.2) | shared | infrastructure + composition root | open | #114 |
 | [#172](https://github.com/MarceloSanC/restaurant-hub/issues/172) | Corrigir o convite de um dono provisionado com e-mail errado | identity | application + adapters/inbound/http | open | #114 |
-| [#174](https://github.com/MarceloSanC/restaurant-hub/issues/174) | Citações por número de linha a `LAYOUT.md`, concepts/technicals de Stage e runbooks sem gate | shared | tooling | open | #154 |
+| [#174](https://github.com/MarceloSanC/restaurant-hub/issues/174) | Citações por número de linha a `LAYOUT.md`, concepts/technicals de Stage e runbooks sem gate | shared | tooling | done | #154 |
 | [#175](https://github.com/MarceloSanC/restaurant-hub/issues/175) | Falha de envio do convite de login de funcionário vai ao log com traceback e pode vazar destinatário e link | staff + identity | application + adapters/out/identity | done | #170 |
 | [#178](https://github.com/MarceloSanC/restaurant-hub/issues/178) | Stage 3.8 fechou como `stage 3.7: complete` e o `check_stage_deps` trava quem depende dela | shared | docs + tooling | done | — |
 | [#180](https://github.com/MarceloSanC/restaurant-hub/issues/180) | Marca fechada "fechada pela Stage N.M" não é conferida contra o roadmap | shared | tooling | done | #158 |
@@ -287,6 +287,7 @@ Stages, e seu número fica no `issue_id` do `technical.md`.
 | [#265](https://github.com/MarceloSanC/restaurant-hub/issues/265) | O `lock-check` do CI passa com o lock defasado porque o `uv sync` o reescreve antes | shared | .github + tests | done | #244 |
 | [#269](https://github.com/MarceloSanC/restaurant-hub/issues/269) | Devolver ao RH a criação de gerente | identity | application + docs | done | `4.5-scheduling-http` |
 | [#272](https://github.com/MarceloSanC/restaurant-hub/issues/272) | Decidir a rota composta de "minha escala" entre unidades | scheduling | adapters/inbound/http + identity ou staff | open | #258 |
+| [#282](https://github.com/MarceloSanC/restaurant-hub/issues/282) | Admin da plataforma acessa um restaurante como dono | identity | application + adapters + migration | done | #258 |
 | [#288](https://github.com/MarceloSanC/restaurant-hub/issues/288) | Monorepo: backend em `backend/` e frontend em `frontend/`, com o histórico do frontend | shared | estrutura + .github + .claude + tooling | done | — |
 
 **Legenda de status (issue):** `open`, `blocked`, `placeholder`, `done`. Vocabulário ditado pelo

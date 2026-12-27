@@ -68,6 +68,14 @@ class PostgresSessionRepository:
             ).one_or_none()
             return mappers.row_to_session(row) if row is not None else None
 
+    def find_by_id(self, session_id: SessionId) -> Session | None:
+        """Devolve a sessão **sem filtrar**, como `find_by_fingerprint`."""
+        with for_read(self._engine) as connection:
+            row = connection.execute(
+                select(sessions).where(sessions.c.id == session_id)
+            ).one_or_none()
+            return mappers.row_to_session(row) if row is not None else None
+
     def revoke(self, session_id: SessionId, revoked_at: datetime) -> bool:
         """Revoga uma sessão. `True` só se esta chamada revogou (`rowcount == 1`)."""
         with for_write(self._engine) as connection:

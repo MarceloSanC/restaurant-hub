@@ -1,0 +1,383 @@
+#!/usr/bin/env node
+/**
+ * Roteiro de validação LIVE por papel (issue #293): o que a tela mostra ou esconde para o admin da
+ * plataforma, o dono, o gerente, o RH e a funcionária, nas rotas reais de hoje (login, início,
+ * equipe, funções, escalas, minha escala, configurações).
+ *
+ * O esperado de cada papel é DERIVADO do mapa papel → permissões do backend
+ * (`backend/src/restaurant_hub/features/identity/domain/value_objects/role.py`), espelhado em
+ * `src/entities/session/access.ts` com as duas provisórias da SPA (`view_timeclock`, `view_hub`).
+ * Mudou o mapa lá, muda `PERMISSIONS` aqui.
+ *
+ * Não depende de dado específico: a unidade em foco sai do próprio menu lateral, e cada conta entra
+ * num contexto de navegador novo (sem storage herdado). Não entra no CI nem no build.
+ * Pré-requisitos, criação das contas e variáveis: `scripts/live-smoke/README.md`.
+ *
+ * Uso:
+ *   npm run smoke:live -- --out live-smoke.log       (SPA com VITE_USE_MOCK=false)
+ *   npm run smoke:live -- --demo --out demo.log      (contra o modo demonstração, só para testar o roteiro)
+ *
+ * Exit codes: 0 nenhuma verificação falhou · 1 alguma falhou · 2 erro de ambiente
+ */
+import { existsSync, writeFileSync } from 'node:fs'
+import { parseArgs } from 'node:util'
+import puppeteer from 'puppeteer-core'
+
+const { values: args } = parseArgs({
+  options: {
+    out: { type: 'string' },
+    demo: { type: 'boolean', default: false },
+    help: { type: 'boolean', short: 'h', default: false },
+  },
+})
+if (args.help) {
+  console.log('uso: npm run smoke:live -- [--out <arquivo>] [--demo]   (variáveis: scripts/live-smoke/README.md)')
+  process.exit(0)
+}
+
+const SPA = (process.env.SPA_URL ?? 'http://localhost:5173').replace(/\/$/, '')
+const PASSWORD = process.env.LIVE_PASSWORD
+const TIMEOUT = Number(process.env.LIVE_TIMEOUT_MS ?? 15000)
+
+/** Espelho do mapa do backend (role.py) + as provisórias da SPA (access.ts). */
+const PERMISSIONS = {
+  platform_admin: ['manage_platform'],
+  owner: [
+    'manage_tenant', 'manage_users', 'manage_staff', 'manage_job_functions', 'view_schedule',
+    'manage_schedule', 'view_own_schedule', 'manage_schedule_settings', 'view_timeclock', 'view_hub',
+  ],
+  manager: [
+    'manage_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'manage_schedule',
+    'view_own_schedule', 'view_timeclock', 'view_hub',
+  ],
+  hr: ['manage_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule', 'view_timeclock'],
+  employee: ['view_own_schedule'],
+}
+
+const ACCOUNTS = [
+  { role: 'platform_admin', label: 'admin', env: 'LIVE_ADMIN' },
+  { role: 'owner', label: 'dono', env: 'LIVE_OWNER' },
+  { role: 'manager', label: 'gerente', env: 'LIVE_MANAGER' },
+  { role: 'hr', label: 'RH', env: 'LIVE_HR' },
+  { role: 'employee', label: 'funcionária', env: 'LIVE_EMPLOYEE' },
+].map((a) => ({ ...a, email: process.env[a.env] }))
+
+/**
+ * Itens do menu lateral que o roteiro confere (`src/app/navigation.ts`), reconhecidos pelo path
+ * do link — o rótulo pode mudar sem quebrar o roteiro. Os de escala dependem também do módulo
+ * "Escala" ligado no restaurante (o default).
+ */
+const NAV_ITEMS = [
+  { name: 'Restaurantes', path: /^\/plataforma\/restaurantes$/, shown: (role, can) => can('manage_platform') },
+  { name: 'Equipe', path: /^\/u\/[^/]+\/equipe$/, shown: (role, can) => tenantUnitRole(role) && can('manage_staff') },
+  { name: 'Escalas', path: /^\/u\/[^/]+\/escalas$/, shown: (role, can) => tenantUnitRole(role) && can('view_schedule') },
+  { name: 'Calendário', path: /^\/u\/[^/]+\/calendario$/, shown: (role, can) => tenantUnitRole(role) && can('view_schedule') },
+  { name: 'Minha escala', path: /^\/minha-escala$/, shown: (role, can) => role !== 'platform_admin' && can('view_own_schedule') },
+  { name: 'Funções', path: /^\/funcoes$/, shown: (role, can) => role !== 'platform_admin' && can('manage_job_functions') },
+  { name: 'Configurações', path: /^\/configuracoes$/, shown: () => true },
+]
+/** Seções de Configurações e a permissão que as mostra (`src/app/settings-sections.tsx`). */
+const SETTINGS_SECTIONS = [
+  { label: 'Restaurante e unidades', path: 'unidades', permission: 'manage_tenant' },
+  { label: 'Usuários e acessos', path: 'usuarios', permission: 'manage_users' },
+  { label: 'Escala e validações', path: 'escala', permission: 'view_schedule' },
+  { label: 'Ponto', path: 'ponto', permission: 'view_timeclock' },
+  { label: 'Módulos', path: 'modulos', permission: 'manage_tenant' },
+  { label: 'Aparência', path: 'aparencia' },
+  { label: 'Minha conta', path: 'conta' },
+  { label: 'Sistema e API', path: 'sistema' },
+]
+
+function tenantUnitRole(role) {
+  return role !== 'platform_admin' && role !== 'employee'
+}
+
+const CHROME_CANDIDATES = [
+  process.env.CHROME_PATH,
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome',
+  '/usr/bin/google-chrome-stable',
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+].filter(Boolean)
+
+// ── saída ──────────────────────────────────────────────────────────────────
+const lines = []
+const tally = { OK: 0, FALHOU: 0, PULADO: 0 }
+function emit(status, label, check, detail = '') {
+  tally[status] += 1
+  const line = `${status.padEnd(7)} ${label.padEnd(12)} ${check}${detail ? ` — ${detail}` : ''}`
+  lines.push(line)
+  console.log(line)
+}
+const report = (ok, label, check, detail = '') => emit(ok ? 'OK' : 'FALHOU', label, check, ok ? '' : detail)
+const reportInfo = (ok, label, check, detail) => emit(ok ? 'OK' : 'FALHOU', label, check, detail)
+
+function writeLog(extra = []) {
+  if (!args.out) return
+  writeFileSync(args.out, [...lines, ...extra, ''].join('\n'))
+}
+function fatal(message) {
+  const line = `ERRO    ${message}`
+  lines.push(line)
+  console.error(line)
+  writeLog()
+  process.exit(2)
+}
+
+// ── ambiente ───────────────────────────────────────────────────────────────
+const header = `live-smoke roles — SPA ${SPA} · modo esperado: ${args.demo ? 'demonstração' : 'live'} · ${new Date().toISOString()}`
+lines.push(header)
+console.log(header)
+if (!PASSWORD) fatal('falta LIVE_PASSWORD (senha comum das contas; ver scripts/live-smoke/README.md)')
+const chromePath = CHROME_CANDIDATES.find((p) => existsSync(p))
+if (!chromePath) fatal('Chrome não encontrado; informe CHROME_PATH')
+const spaUp = await fetch(SPA).catch(() => null)
+if (!spaUp?.ok) fatal(`a SPA não respondeu em ${SPA} (rode \`npm run dev\` com VITE_USE_MOCK=false)`)
+
+// ── navegador ──────────────────────────────────────────────────────────────
+const browser = await puppeteer.launch({
+  executablePath: chromePath,
+  headless: true,
+  defaultViewport: { width: 1360, height: 900 },
+  args: ['--no-first-run', '--no-default-browser-check'],
+})
+
+/** Texto visível normalizado de `main` (ou do body, antes do shell existir). */
+const mainText = (page) =>
+  page.evaluate(() => (document.querySelector('main') ?? document.body).innerText.replace(/\s+/g, ' '))
+const h1Text = (page) => page.evaluate(() => document.querySelector('main h1')?.textContent?.trim() ?? null)
+
+/** Espera o título da página e o fim dos carregamentos (`PageSkeleton` tem aria-busy). */
+async function waitPage(page, title) {
+  await page.waitForFunction(
+    (t) => {
+      const main = document.querySelector('main')
+      if (!main) return false
+      const h1 = main.querySelector('h1')?.textContent?.trim()
+      return (t === null || h1 === t) && !main.querySelector('[aria-busy="true"]')
+    },
+    { timeout: TIMEOUT },
+    title,
+  )
+  // Uma volta a mais para as queries dependentes (ex.: botões que esperam `isSuccess`).
+  await new Promise((resolve) => setTimeout(resolve, 400))
+}
+
+async function hasButton(page, name) {
+  return page.evaluate(
+    (n) => [...document.querySelectorAll('main button, main a')].some((el) => el.textContent.trim() === n || el.getAttribute('aria-label') === n),
+    name,
+  )
+}
+
+async function visit(page, path, title) {
+  await page.goto(`${SPA}${path}`, { waitUntil: 'domcontentloaded' })
+  await waitPage(page, title)
+}
+
+// ── roteiro por papel ──────────────────────────────────────────────────────
+async function runAccount(account) {
+  const { role, label, email } = account
+  const can = (p) => PERMISSIONS[role].includes(p)
+  const context = await browser.createBrowserContext()
+  const page = await context.newPage()
+  const consoleErrors = []
+  const apiResponses = []
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') consoleErrors.push(msg.text())
+  })
+  page.on('pageerror', (error) => consoleErrors.push(error.message))
+  page.on('response', (response) => {
+    if (response.url().includes('/api/v1/')) apiResponses.push({ url: response.url(), status: response.status() })
+  })
+
+  // Cada passo isolado: uma falha vira FALHOU e o roteiro segue para o próximo.
+  const step = async (check, fn) => {
+    try {
+      await fn()
+    } catch (error) {
+      const where = await page.evaluate(() => location.pathname).catch(() => '?')
+      report(false, label, check, `${error.message.split('\n')[0]} (em ${where})`)
+    }
+  }
+
+  try {
+    // 1. Login pela tela.
+    let loggedIn = false
+    await step('entra pela tela de login', async () => {
+      await page.goto(`${SPA}/login`, { waitUntil: 'domcontentloaded' })
+      await page.waitForSelector('#email', { timeout: TIMEOUT })
+      const demoPanel = await page.$('#demo-title')
+      if (Boolean(demoPanel) !== args.demo) {
+        throw new Error(
+          args.demo
+            ? 'a SPA não está em modo demonstração (sem contas demo na tela de login)'
+            : 'a SPA está em modo demonstração (VITE_USE_MOCK=true); suba com VITE_USE_MOCK=false ou passe --demo',
+        )
+      }
+      await page.type('#email', email)
+      await page.type('#password', PASSWORD)
+      await page.click('form button[type="submit"]')
+      await page.waitForFunction(() => !location.pathname.startsWith('/login') && document.querySelector('main h1'), {
+        timeout: TIMEOUT,
+      }).catch(async () => {
+        const alert = await page.evaluate(() => document.querySelector('[role="alert"]')?.textContent?.trim())
+        throw new Error(alert ? `login recusado: ${alert}` : 'não saiu da tela de login')
+      })
+      loggedIn = true
+      report(true, label, 'entra pela tela de login')
+    })
+    if (!loggedIn) return
+
+    // 2. Início.
+    await step('início carrega', async () => {
+      await waitPage(page, 'Início')
+      const text = await mainText(page)
+      report(!/Acesso negado|Não foi possível carregar/.test(text), label, 'início carrega', `início mostra erro: ${text.slice(0, 120)}`)
+    })
+
+    // 3. Menu lateral e seletor de unidade.
+    let navHrefs = []
+    await step('menu lateral', async () => {
+      navHrefs = await page.$$eval('nav[aria-label="Navegação principal"] a', (as) => as.map((a) => new URL(a.href).pathname))
+      const wrong = []
+      for (const item of NAV_ITEMS) {
+        const expected = item.shown(role, can)
+        const actual = navHrefs.some((h) => item.path.test(h))
+        if (expected !== actual) wrong.push(`${item.name} ${actual ? 'aparece' : 'falta'}`)
+      }
+      const shown = NAV_ITEMS.filter((i) => i.shown(role, can)).map((i) => i.name)
+      reportInfo(wrong.length === 0, label, 'menu lateral mostra só o que o papel usa', wrong.length ? wrong.join(', ') : `[${shown.join(', ')}]`)
+    })
+    await step('seletor de unidade', async () => {
+      const present = Boolean(await page.$('button[aria-label="Trocar de unidade"]'))
+      const expected = tenantUnitRole(role)
+      report(present === expected, label, `seletor de unidade ${expected ? 'presente' : 'ausente'}`, present ? 'apareceu' : 'não apareceu')
+    })
+    const navPath = (re) => navHrefs.find((h) => re.test(h))
+
+    // 4. Equipe (só quem tem manage_staff vê o link; a unidade vem dele).
+    if (can('manage_staff') && tenantUnitRole(role)) {
+      await step('equipe', async () => {
+        const path = navPath(/^\/u\/[^/]+\/equipe$/)
+        if (!path) throw new Error('sem link de Equipe no menu para descobrir a unidade')
+        await visit(page, path, 'Equipe')
+        report(await hasButton(page, 'Novo funcionário'), label, 'equipe: "Novo funcionário" presente', 'botão ausente')
+      })
+    }
+
+    // 5. Funções.
+    if (role !== 'platform_admin' && can('manage_job_functions')) {
+      await step('funções', async () => {
+        await visit(page, '/funcoes', 'Funções')
+        report(await hasButton(page, 'Nova função'), label, 'funções: "Nova função" presente', 'botão ausente')
+      })
+    }
+
+    // 6. Escalas: criar só com manage_schedule (o RH lê e não cria).
+    if (can('view_schedule') && tenantUnitRole(role)) {
+      await step('escalas', async () => {
+        const path = navPath(/^\/u\/[^/]+\/escalas$/)
+        if (!path) throw new Error('sem link de Escalas no menu (módulo Escala desligado?)')
+        await visit(page, path, 'Escalas')
+        const text = await mainText(page)
+        if (/Acesso negado|Não foi possível carregar/.test(text)) throw new Error(`escalas com erro: ${text.slice(0, 120)}`)
+        const present = await hasButton(page, 'Criar escala da semana')
+        const expected = can('manage_schedule')
+        report(present === expected, label, `escalas: "Criar escala da semana" ${expected ? 'presente' : 'ausente'}`, present ? 'apareceu' : 'não apareceu')
+      })
+    }
+
+    // 7. Minha escala: o admin da plataforma não tem escala própria.
+    await step('minha escala', async () => {
+      await visit(page, '/minha-escala', 'Minha escala')
+      const text = await mainText(page)
+      const denied = text.includes('Acesso negado')
+      const expected = role !== 'platform_admin' && can('view_own_schedule')
+      if (expected) {
+        report(!denied && !text.includes('Não foi possível carregar'), label, 'minha escala carrega', text.slice(0, 160))
+      } else {
+        report(denied, label, 'minha escala: "Acesso negado"', 'não negou')
+      }
+    })
+
+    // 8. Restaurantes da plataforma: só o admin.
+    await step('restaurantes', async () => {
+      await visit(page, '/plataforma/restaurantes', 'Restaurantes')
+      const restricted = (await mainText(page)).includes('Área restrita')
+      const expected = can('manage_platform')
+      report(restricted !== expected, label, `restaurantes: ${expected ? 'acessível' : '"Área restrita"'}`, restricted ? 'mostrou Área restrita' : 'não restringiu')
+    })
+
+    // 9. Configurações: as seções que o papel vê.
+    await step('configurações', async () => {
+      await visit(page, '/configuracoes', null)
+      const shown = await page.$$eval('nav[aria-label="Seções de configuração"] a', (as) =>
+        as.map((a) => a.querySelector('span')?.textContent?.trim() ?? a.textContent.trim()),
+      )
+      const expected = SETTINGS_SECTIONS.filter((s) => !s.permission || can(s.permission)).map((s) => s.label)
+      const missing = expected.filter((l) => !shown.includes(l))
+      const extra = shown.filter((l) => !expected.includes(l))
+      const ok = missing.length === 0 && extra.length === 0
+      reportInfo(ok, label, 'configurações mostram só as seções do papel', ok ? `[${shown.join(', ')}]` : [missing.length && `faltam ${missing.join(', ')}`, extra.length && `sobram ${extra.join(', ')}`].filter(Boolean).join('; '))
+    })
+
+    // 10. Seção negada aberta pela URL: a tela recusa, não só esconde o link.
+    const denied = role === 'owner' ? null : SETTINGS_SECTIONS.find((s) => s.permission && !can(s.permission) && ['unidades', 'usuarios'].includes(s.path))
+    if (denied) {
+      await step('configurações pela URL', async () => {
+        await visit(page, `/configuracoes/${denied.path}`, null)
+        const text = await mainText(page)
+        report(text.includes('Acesso negado'), label, `configurações › ${denied.label} pela URL: "Acesso negado"`, 'não negou')
+      })
+    }
+
+    // 11. Configuração da escala: só o dono edita; os demais leem ("Somente leitura").
+    if (can('view_schedule')) {
+      await step('configuração da escala', async () => {
+        await visit(page, '/configuracoes/escala', null)
+        const text = await mainText(page)
+        if (text.includes('Recurso em desenvolvimento')) {
+          emit('PULADO', label, 'configuração da escala: leitura × edição', 'rota ainda prevista nesta SPA ("Recurso em desenvolvimento")')
+          return
+        }
+        if (/Acesso negado|Não foi possível carregar/.test(text)) throw new Error(`configuração da escala com erro: ${text.slice(0, 120)}`)
+        const readOnly = text.includes('Somente leitura')
+        const expected = !can('manage_schedule_settings')
+        report(readOnly === expected, label, `configuração da escala: ${expected ? '"Somente leitura"' : 'editável'}`, readOnly ? 'mostrou Somente leitura' : 'não mostrou Somente leitura')
+      })
+    }
+
+    // 12. Sessão inteira: nenhum 403 da API e console limpo.
+    const forbidden = apiResponses.filter((r) => r.status === 403)
+    reportInfo(
+      forbidden.length === 0,
+      label,
+      'nenhuma resposta 403 da API na sessão',
+      forbidden.length ? forbidden.map((r) => new URL(r.url).pathname).join(', ') : `${apiResponses.length} resposta(s) da API${args.demo ? ' (o modo demonstração não usa HTTP)' : ''}`,
+    )
+    report(consoleErrors.length === 0, label, 'console sem erro', consoleErrors.slice(0, 3).join(' | '))
+  } finally {
+    await context.close()
+  }
+}
+
+try {
+  for (const account of ACCOUNTS) {
+    if (!account.email) {
+      emit('PULADO', account.label, `papel ${account.role}`, `${account.env} não definida`)
+      continue
+    }
+    await runAccount(account)
+  }
+} finally {
+  await browser.close()
+}
+
+const summary = `${tally.OK} OK · ${tally.FALHOU} FALHOU · ${tally.PULADO} PULADO`
+console.log(summary)
+writeLog([summary])
+process.exit(tally.FALHOU ? 1 : 0)
