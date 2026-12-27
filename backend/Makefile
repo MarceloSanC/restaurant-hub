@@ -180,10 +180,18 @@ fmt-check:
 # `make check`. Os scripts de nome com hífen (`worktree-new.py`) não são módulos
 # importáveis, mas o mypy os acha pela varredura do diretório. O
 # `tests/unit/test_ci_workflow.py` cobra que o alvo alcance todo `.py` versionado
-# fora de `tests/` (exceto os fakes) e `migrations/`.
+# fora de `migrations/`.
+#
+# Inclui tests/ inteiro (desde a issue #216): fora do gate, um erro de tipo num
+# teste (fixture com tipo errado, assert sobre atributo que não existe) passava
+# verde. Medição ao entrar: 445 erros em 93 dos módulos de teste. Eles ficaram
+# nomeados em `[tool.mypy] overrides` no pyproject, cada um desligando só os
+# códigos de erro que acusava; módulo novo de teste entra tipado. Os testes
+# importam `database_url_guard` pelo nome de topo (`pythonpath` do pytest): pelo
+# nome `scripts.database_url_guard`, o mypy acharia o arquivo duas vezes.
 # ---------------------------------------------------------------------------
 typecheck:
-	uv run mypy src/ tests/fakes/ scripts/ ../.claude/hooks/
+	uv run mypy src/ tests/ scripts/ ../.claude/hooks/
 
 # ---------------------------------------------------------------------------
 # layout-check — valida as regras de arquitetura que NÃO são arestas de import

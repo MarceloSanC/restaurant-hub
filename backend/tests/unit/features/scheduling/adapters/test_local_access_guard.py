@@ -517,7 +517,7 @@ _LER_CONFIG: Final = PERMISSION_VIEW_SCHEDULE_SETTINGS
 @pytest.mark.parametrize("unidade", [_U1, None], ids=["membro", "sem-vinculo"])
 @pytest.mark.parametrize("papel", [Role.OWNER, Role.MANAGER, Role.HR, Role.EMPLOYEE])
 def test_cadeia_real_todo_papel_do_restaurante_le_a_configuracao(
-    papel: Role, unidade: str | None, tenant_pedido: str | None
+    papel: Role, unidade: UnitId | None, tenant_pedido: str | None
 ) -> None:
     mundo = _Mundo()
     ator = mundo.ator(papel, _TENANT, unidade)

@@ -166,7 +166,7 @@ Exit code: **1**.
 git restore src/restaurant_hub/__init__.py
 ```
 
-> Since issue #91 `make typecheck` runs `mypy src/ tests/fakes/ scripts/ .claude/hooks/`, so the same patch appended to a script (e.g. `scripts/clean.py`) fails the gate as well — measured: `uv run mypy src/ tests/fakes/ scripts/ .claude/hooks/` → `scripts\clean.py` (the appended function): `error: Function is missing a type annotation  [no-untyped-def]`, exit **1**. `tests/unit/test_ci_workflow.py` keeps every versioned `.py` outside `tests/` (except `tests/fakes/`) and `migrations/` inside the target.
+> Since issue #91 `make typecheck` runs `mypy src/ tests/fakes/ scripts/ .claude/hooks/`, so the same patch appended to a script (e.g. `scripts/clean.py`) fails the gate as well — measured: `uv run mypy src/ tests/fakes/ scripts/ .claude/hooks/` → `scripts\clean.py` (the appended function): `error: Function is missing a type annotation  [no-untyped-def]`, exit **1**. Since issue #216 the target also covers all of `tests/` (`mypy src/ tests/ scripts/ ../.claude/hooks/`), with the pre-existing test debt named per module in `[tool.mypy] overrides`; `tests/unit/test_ci_workflow.py` keeps every versioned `.py` outside `migrations/` inside the target.
 
 ---
 

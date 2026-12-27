@@ -356,11 +356,11 @@ def test_ruff_configuration_does_not_skip_versioned_python() -> None:
 # `scripts/` ficou fora do `mypy --strict` até a #91, acumulando 23 erros.
 # ---------------------------------------------------------------------------
 
-# Versionado em Python e fora do `mypy --strict`, por decisão: os testes (exceto
-# os fakes, que implementam os ports por tipagem estrutural) e as migrations,
-# geradas pelo Alembic. Entrada nova aqui é decisão, editando o teste.
-_TYPECHECK_EXEMPT = ("tests/", "migrations/")
-_TYPECHECK_REQUIRED_INSIDE_EXEMPT = ("tests/fakes/",)
+# Versionado em Python e fora do `mypy --strict`, por decisão: as migrations,
+# geradas pelo Alembic. Os testes entraram na issue #216 (antes, só os fakes);
+# a dívida que já existia está nomeada módulo a módulo em `[tool.mypy] overrides`.
+# Entrada nova aqui é decisão, editando o teste.
+_TYPECHECK_EXEMPT = ("migrations/",)
 
 # `uv run mypy`: os tokens antes dos caminhos.
 _MYPY_PREFIX_LEN = 3
@@ -372,12 +372,12 @@ def _typechecked(path: str, roots: list[str]) -> bool:
 
 @pytest.mark.unit
 def test_typecheck_covers_every_versioned_python_outside_the_exemptions() -> None:
-    """O `make typecheck` alcança todo `.py` versionado fora de `tests/` e `migrations/`.
+    """O `make typecheck` alcança todo `.py` versionado fora de `migrations/`.
 
     A cobrança é sobre o que está versionado, não sobre uma lista fixa: um
     diretório novo com Python (ou um script novo fora de `scripts/`) reprova aqui
-    até entrar no alvo. Os fakes de `tests/fakes/` são cobrados mesmo dentro da
-    exceção (Stage 2.2).
+    até entrar no alvo. Os testes são cobrados desde a issue #216; antes, só os
+    fakes de `tests/fakes/` (Stage 2.2).
     """
     assert "typecheck" in _check_prerequisites(), (
         "o `make check` não roda o `typecheck`: o CI roda `make check` literalmente"
@@ -398,11 +398,7 @@ def test_typecheck_covers_every_versioned_python_outside_the_exemptions() -> Non
     unchecked = sorted(
         path
         for path in files
-        if not _typechecked(path, roots)
-        and (
-            not path.startswith(_TYPECHECK_EXEMPT)
-            or path.startswith(_TYPECHECK_REQUIRED_INSIDE_EXEMPT)
-        )
+        if not _typechecked(path, roots) and not path.startswith(_TYPECHECK_EXEMPT)
     )
     assert unchecked == [], (
         f"o `make typecheck` ({shlex.join(command)}) não alcança {unchecked}: erro de "
@@ -434,6 +430,16 @@ def test_mypy_configuration_does_not_skip_what_typecheck_names() -> None:
         f"`[[tool.mypy.overrides]]` com `ignore_errors` em {silenced}: o mypy lê esses "
         f"módulos e não reporta erro nenhum, o que equivale a excluí-los"
     )
+    relaxed_outside_tests = sorted(
+        str(override.get("module"))
+        for override in mypy.get("overrides", [])
+        if not str(override.get("module")).startswith("tests.")
+    )
+    assert relaxed_outside_tests == [], (
+        f"`[tool.mypy] overrides` em {relaxed_outside_tests}: a dívida de tipo nomeada "
+        f"na issue #216 é só dos testes; código de `src/`, `scripts/` e dos hooks não "
+        f"desliga código de erro"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -451,6 +457,11 @@ _COVERAGE_PARTS = (
     frozenset({"scripts/*", "../.claude/hooks/*"}),
 )
 _MAIN_GUARD = 'if __name__ == "__main__":'
+
+
+# Versionado em Python e fora da medição de cobertura: os testes, que são quem
+# mede, e as migrations.
+_COVERAGE_EXEMPT = ("tests/", "migrations/")
 
 
 def _coverage_config() -> dict[str, Any]:
@@ -477,7 +488,7 @@ def test_test_gate_measures_every_versioned_python_outside_the_exemptions() -> N
     unmeasured = sorted(
         path
         for path in _versioned_python_files()
-        if not path.startswith(_TYPECHECK_EXEMPT) and not path.startswith(tuple(roots))
+        if not path.startswith(_COVERAGE_EXEMPT) and not path.startswith(tuple(roots))
     )
     assert unmeasured == [], (
         f"o `make test-gate` ({shlex.join(pytest_command)}) não mede {unmeasured}: um "
@@ -724,7 +735,7 @@ def test_each_stack_job_runs_inside_its_stack(
 
 
 @pytest.mark.unit
-def test_stack_jobs_run_on_every_event(workflow: dict[str, Any]) -> None:
+def test_stack_jobs_run_on_every_event(workflow: dict[Any, Any]) -> None:
     """Os jobs das duas stacks rodam sempre: nem filtro de `paths`, nem `if:` no job.
 
     Job pulado nunca reporta status, e um required check que nunca reporta deixa o

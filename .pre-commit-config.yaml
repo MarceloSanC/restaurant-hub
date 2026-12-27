@@ -60,10 +60,10 @@ repos:
       # dos pacotes tipados).
       - id: mypy
         name: mypy (make typecheck)
-        entry: uv run --directory backend mypy src/ tests/fakes/ scripts/ ../.claude/hooks/
+        entry: uv run --directory backend mypy src/ tests/ scripts/ ../.claude/hooks/
         language: system
         pass_filenames: false
-        files: ^(backend/(src/|tests/fakes/|scripts/|pyproject\.toml$|uv\.lock$)|\.claude/hooks/)
+        files: ^(backend/(src/|tests/|scripts/|pyproject\.toml$|uv\.lock$)|\.claude/hooks/)
 
   - repo: local
     hooks:
