@@ -5,7 +5,7 @@ when-use: Consultar antes de iniciar nova Stage; atualizar ao fechar qualquer St
 keywords: [roadmap, steps, stages, planejamento, escala, saas, restaurantes]
 status: in_progress
 created_at: 2026-07-10
-updated_at: 2026-12-14
+updated_at: 2026-12-27
 last_reviewed_at: 2026-12-14
 ---
 
@@ -238,7 +238,7 @@ Stages, e seu número fica no `issue_id` do `technical.md`.
 | [#165](https://github.com/MarceloSanC/restaurant-hub/issues/165) | Hook `publish_guard` trava push e merge fora dos gates | shared | tooling (.claude/hooks) | open | #65, #164 |
 | [#166](https://github.com/MarceloSanC/restaurant-hub/issues/166) | Issue Forms, hook `issue_guard` e roadmap sem Tabela de Issues | shared | tooling + docs + .github | open | #65 |
 | [#167](https://github.com/MarceloSanC/restaurant-hub/issues/167) | Harness de arquitetura com gates AST, skill e revisor | shared | tooling + .claude | open | #65 |
-| [#168](https://github.com/MarceloSanC/restaurant-hub/issues/168) | `pytest-xdist` com banco isolado por worker | shared | tooling + tests | open | #65 |
+| [#168](https://github.com/MarceloSanC/restaurant-hub/issues/168) | `pytest-xdist` com banco isolado por worker | shared | tooling + tests | done | #65 |
 | [#169](https://github.com/MarceloSanC/restaurant-hub/issues/169) | Skill `data-shape-evidence` para medir o dado no Postgres antes de decidir (+ `session-orchestration` do food-intel) | shared | docs (.claude/skills) | done | #65 |
 | [#170](https://github.com/MarceloSanC/restaurant-hub/issues/170) | Falha de envio do convite vai ao log com traceback e pode vazar destinatário e link | identity | application + adapters/inbound/http | done | #114 |
 | [#171](https://github.com/MarceloSanC/restaurant-hub/issues/171) | O piloto não pode subir com o `ConsoleSender`, que imprime o link de convite no log (fail-fast do boot entregue, ADR 0.0.0030; o adapter real fica na 6.2) | shared | infrastructure + composition root | open | #114 |
