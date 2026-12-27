@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/shared/api/errors'
 import { renderPage, type TestAccount } from '@/test/render'
 import { DEFAULT_SETTINGS, scheduleApi } from '@/entities/schedule'
-import { isVersionConflict, joinMinutes, settingsSchema, splitMinutes, toFormValues, toSettings } from './form-model'
+import { isVersionConflict, joinMinutes, settingsRefusal, settingsSchema, splitMinutes, toFormValues, toSettings } from './form-model'
 import { SchedulingSettingsPage } from './SchedulingSettingsPage'
 
 // `env` mutável: cada teste escolhe o modo.
@@ -50,13 +50,17 @@ describe('SchedulingSettingsPage — dono', () => {
     expect(screen.getByLabelText(/apontar quando a pessoa ficar/i)).toHaveValue('excess')
     expect(screen.getByText('Sempre bloqueia')).toBeInTheDocument()
     expect(screen.getByText(/CLT art\. 66\)/, { selector: 'p' })).toBeInTheDocument()
+    // `notify_on_publish` é da Stage 4.6: fica à vista como previsto, desligado e fora do formulário.
     expect(screen.getByRole('switch', { name: /notificar a equipe por e-mail/i })).not.toBeChecked()
+    expect(screen.getByRole('switch', { name: /notificar a equipe por e-mail/i })).toBeDisabled()
     expect(screen.getByText(/prévia · stage 4\.6/i)).toBeInTheDocument()
-    expect(screen.getByText(/prévia com dados de demonstração/i)).toBeInTheDocument()
+    expect(screen.queryByText(/prévia com dados de demonstração/i)).not.toBeInTheDocument()
+    expect(screen.queryByText('Somente leitura')).not.toBeInTheDocument()
     expect(saveButton()).toBeDisabled()
   })
 
-  it('salva limites em minutos inteiros, modo, calendário e notificação', async () => {
+  it('o primeiro salvamento parte da versão 0 e grava limites em minutos inteiros, modo e calendário', async () => {
+    const update = vi.spyOn(scheduleApi, 'updateSettings')
     await render()
     const user = userEvent.setup()
     await screen.findByLabelText(/primeiro dia da semana/i)
@@ -70,18 +74,19 @@ describe('SchedulingSettingsPage — dono', () => {
     expect(screen.getByText(/mudar o primeiro dia pode deixar dias sem escala/i)).toBeInTheDocument()
     await retype(user, screen.getByLabelText(/corte do dia/i), '04:30')
     expect(screen.getByText(/mudar o corte desloca a fronteira entre os dias/i)).toBeInTheDocument()
-    await user.click(screen.getByRole('switch', { name: /notificar a equipe por e-mail/i }))
     expect(screen.getByText('Há alterações não salvas.')).toBeInTheDocument()
     await save(user)
 
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ expected_version: 0 }))
+    expect(update.mock.calls[0]?.[0]).not.toHaveProperty('notify_on_publish')
+    update.mockRestore()
     const stored = await scheduleApi.getSettings()
-    expect(stored.version).toBe(2)
+    expect(stored.version).toBe(1)
     expect(stored.calendar).toEqual({ week_start: 'sunday', day_cutoff: '04:30' })
     expect(stored.validation.min_rest_minutes).toBe(750)
     expect(stored.validation.rest_between_shifts).toEqual({ enabled: true, mode: 'block' })
     expect(stored.validation.over_coverage.enabled).toBe(false)
     expect(stored.validation.workload_direction).toBe('both')
-    expect(stored.notify_on_publish).toBe(true)
     // O formulário volta limpo, já com o que foi gravado.
     expect(restHours()).toHaveValue('12')
     expect(saveButton()).toBeDisabled()
@@ -101,7 +106,7 @@ describe('SchedulingSettingsPage — dono', () => {
     expect(screen.getByText('O máximo é 168h.')).toBeInTheDocument()
     expect(screen.getByText(/horas: use um número inteiro/i)).toBeInTheDocument()
     expect(screen.getByText(/há campos inválidos/i)).toBeInTheDocument()
-    expect((await scheduleApi.getSettings()).version).toBe(1)
+    expect((await scheduleApi.getSettings()).version).toBe(0)
   })
 
   it('restaura os padrões das validações sem mexer no calendário, e descarta alterações', async () => {
@@ -129,13 +134,17 @@ describe('SchedulingSettingsPage — dono', () => {
     expect(stored.calendar.week_start).toBe('wednesday')
   })
 
-  it('pede para recarregar quando outra pessoa salvou antes (409 version_conflict)', async () => {
+  it('pede para recarregar quando outra pessoa salvou antes (409 scheduling_settings_version_conflict)', async () => {
     await render()
     const user = userEvent.setup()
     await screen.findByLabelText(/primeiro dia da semana/i)
-    // Outra sessão grava a versão 2 enquanto esta tela ainda tem a 1.
+    // Outra sessão grava a versão 1 enquanto esta tela ainda tem a 0.
     const current = await scheduleApi.getSettings()
-    await scheduleApi.updateSettings({ ...toSettings(toFormValues(current)), notify_on_publish: true, expected_version: 1 })
+    await scheduleApi.updateSettings({
+      ...toSettings(toFormValues(current)),
+      calendar: { week_start: 'friday', day_cutoff: '05:00' },
+      expected_version: 0,
+    })
 
     await retype(user, restHours(), '9')
     await user.click(saveButton())
@@ -144,44 +153,68 @@ describe('SchedulingSettingsPage — dono', () => {
     expect((await scheduleApi.getSettings()).validation.min_rest_minutes).toBe(660)
 
     await user.click(screen.getByRole('button', { name: 'Recarregar configuração' }))
-    await waitFor(() => expect(screen.getByRole('switch', { name: /notificar a equipe por e-mail/i })).toBeChecked())
+    await waitFor(() => expect(screen.getByLabelText(/primeiro dia da semana/i)).toHaveValue('friday'))
     expect(restHours()).toHaveValue('11')
     expect(screen.queryByText(/a configuração mudou enquanto você editava/i)).not.toBeInTheDocument()
   })
 })
 
-describe('SchedulingSettingsPage — demais papéis', () => {
-  it.each(['manager', 'hr'] as const)('%s vê a configuração em modo de leitura', async (account) => {
-    await render(account)
-    expect(await screen.findByText('Somente leitura')).toBeInTheDocument()
-    expect(restHours()).toHaveValue('11')
-    expect(restHours()).toBeDisabled()
-    expect(screen.getByLabelText(/primeiro dia da semana/i)).toBeDisabled()
-    expect(screen.getByRole('switch', { name: 'Ativar: Sobreposição de turnos' })).toBeDisabled()
-    expect(screen.getByLabelText('Ao violar: Sobreposição de turnos')).toBeDisabled()
-    expect(screen.queryByRole('button', { name: 'Salvar configuração' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Restaurar padrões' })).not.toBeInTheDocument()
+describe('SchedulingSettingsPage — recusas do servidor (422)', () => {
+  const refuse = (code: string) => new ApiError({ status: 422, type: 'scheduling_error', payload: { detail: 'x', type: 'scheduling_error', code } })
+
+  async function submitRefused(code: string) {
+    const update = vi.spyOn(scheduleApi, 'updateSettings').mockRejectedValue(refuse(code))
+    await render()
+    const user = userEvent.setup()
+    await screen.findByLabelText(/primeiro dia da semana/i)
+    await retype(user, restHours(), '12')
+    await user.click(saveButton())
+    return update
+  }
+
+  it('invalid_day_cutoff marca o campo do corte', async () => {
+    const update = await submitRefused('invalid_day_cutoff')
+    expect(await screen.findByText(/o servidor recusou o horário de corte/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/corte do dia/i)).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText(/revise o campo destacado/i)).toBeInTheDocument()
+    update.mockRestore()
   })
 
-  it('funcionário não lê a configuração', async () => {
-    await render('employee')
-    expect(await screen.findByText('Acesso negado')).toBeInTheDocument()
+  it('invalid_weekday marca o primeiro dia da semana', async () => {
+    const update = await submitRefused('invalid_weekday')
+    expect(await screen.findByText(/o servidor recusou o primeiro dia da semana/i)).toBeInTheDocument()
+    update.mockRestore()
+  })
+
+  it.each([
+    ['invalid_validation_config', /recusou algum limite ou modo das validações/i],
+    ['invalid_schedule_request', /recusou a versão desta configuração/i],
+  ])('%s vira mensagem no formulário', async (code, message) => {
+    const update = await submitRefused(code)
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    expect((await scheduleApi.getSettings()).version).toBe(0)
+    update.mockRestore()
   })
 })
 
-describe('SchedulingSettingsPage — modo live (Stage 4.8 ainda não entregue)', () => {
-  it('mostra o recurso como em desenvolvimento e os padrões em vigor, só para consulta', async () => {
+describe('SchedulingSettingsPage — demais papéis', () => {
+  it.each(['manager', 'hr', 'employee'] as const)('%s não lê a configuração (manage_schedule_settings é só do dono)', async (account) => {
+    const read = vi.spyOn(scheduleApi, 'getSettings')
+    await render(account)
+    expect(await screen.findByText('Acesso negado')).toBeInTheDocument()
+    expect(read).not.toHaveBeenCalled()
+    read.mockRestore()
+  })
+})
+
+describe('SchedulingSettingsPage — modo live', () => {
+  it('a notificação por e-mail aparece como prevista (Stage 4.6), sem selo de prévia na tela', async () => {
     envState.env.apiMode = 'live'
     await render()
-    expect(await screen.findByText('Recurso em desenvolvimento')).toBeInTheDocument()
-    expect(screen.getByText(/stage 4\.8/i, { selector: 'strong' })).toBeInTheDocument()
-    expect(screen.getByText(/regras em vigor hoje: os padrões do sistema/i)).toBeInTheDocument()
-    expect(restHours()).toHaveValue('11')
-    expect(restHours()).toBeDisabled()
-    expect(screen.queryByRole('button', { name: 'Salvar configuração' })).not.toBeInTheDocument()
-    expect(screen.queryByText(/prévia com dados de demonstração/i)).not.toBeInTheDocument()
-    expect(screen.queryByText(/^prévia/i)).not.toBeInTheDocument()
+    expect(await screen.findByLabelText(/primeiro dia da semana/i)).toHaveValue('monday')
     expect(screen.getByText('Stage 4.6')).toBeInTheDocument()
+    expect(screen.queryByText(/^prévia/i)).not.toBeInTheDocument()
+    expect(screen.queryByText('Recurso em desenvolvimento')).not.toBeInTheDocument()
   })
 })
 
@@ -204,10 +237,22 @@ describe('form-model', () => {
 
   it('reconhece só o 409 de versão como conflito de edição', () => {
     const conflict = (payload: unknown) => new ApiError({ status: 409, type: 'scheduling_error', payload })
-    expect(isVersionConflict(conflict({ code: 'version_conflict' }))).toBe(true)
+    expect(isVersionConflict(conflict({ code: 'scheduling_settings_version_conflict' }))).toBe(true)
+    expect(isVersionConflict(conflict({ code: 'schedule_version_conflict' }))).toBe(false)
     expect(isVersionConflict(conflict({ code: 'period_taken' }))).toBe(false)
     expect(isVersionConflict(conflict('texto'))).toBe(false)
     expect(isVersionConflict(new ApiError({ status: 500, type: 'internal_error' }))).toBe(false)
     expect(isVersionConflict(new Error('x'))).toBe(false)
+  })
+
+  it('só o 422 com código conhecido vira recusa do formulário', () => {
+    const err = (status: number, payload: unknown) => new ApiError({ status, type: 'scheduling_error', payload })
+    expect(settingsRefusal(err(422, { code: 'invalid_day_cutoff' }))?.field).toBe('day_cutoff')
+    expect(settingsRefusal(err(422, { code: 'invalid_weekday' }))?.field).toBe('week_start')
+    expect(settingsRefusal(err(422, { code: 'invalid_validation_config' }))?.field).toBeUndefined()
+    expect(settingsRefusal(err(422, { code: 'outro' }))).toBeNull()
+    expect(settingsRefusal(err(422, 'texto'))).toBeNull()
+    expect(settingsRefusal(err(409, { code: 'invalid_day_cutoff' }))).toBeNull()
+    expect(settingsRefusal(new Error('x'))).toBeNull()
   })
 })

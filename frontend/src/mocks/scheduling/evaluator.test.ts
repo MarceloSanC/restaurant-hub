@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ValidationConfig } from '@/shared/api/planned'
-import type { Acknowledgement, PolicyKind, Violation } from '@/shared/api/schema'
+import type { Acknowledgement, PolicyKind, ValidationConfig, Violation } from '@/shared/api/schema'
 import { combine } from '@/shared/lib/datetime'
 import type { MockSchedule } from '../db'
 import { covers, evaluate, introduced, keyOf, splitAcknowledged } from './evaluator'

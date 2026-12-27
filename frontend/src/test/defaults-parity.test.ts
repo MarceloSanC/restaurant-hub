@@ -7,10 +7,12 @@ import { DEFAULT_SCHEDULING_SETTINGS } from '@/mocks/seed/defaults'
  * escala existem em dois lugares. Este teste é o que impede os dois de divergirem.
  */
 describe('defaults da configuração de escala', () => {
-  it('a entity e a semente do mock declaram o mesmo calendário e as mesmas validações', () => {
+  it('a entity e a semente do mock declaram o mesmo calendário, as mesmas validações e a versão 0', () => {
     expect(DEFAULT_SCHEDULING_SETTINGS.calendar).toEqual(DEFAULT_SETTINGS.calendar)
     expect(DEFAULT_SCHEDULING_SETTINGS.validation).toEqual(DEFAULT_SETTINGS.validation)
-    expect(DEFAULT_SCHEDULING_SETTINGS.notify_on_publish).toBe(DEFAULT_SETTINGS.notify_on_publish)
+    // Versão 0 nos dois: o backend serve os defaults como "nunca gravada" (ADR 4.8.0001).
+    expect(DEFAULT_SCHEDULING_SETTINGS.version).toBe(0)
+    expect(DEFAULT_SETTINGS.version).toBe(0)
   })
 
   it('os defaults são os do backend (ADR 4.1.0003): 11 h de descanso, 10 h/dia, 44 h/semana', () => {

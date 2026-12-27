@@ -35,10 +35,10 @@ tem dono lá na issue #272 (rota composta de "minha escala").
 
 | # | Pedido | Por que | O que a SPA faz hoje |
 |---|---|---|---|
-| 15 | **Calendário fotografado na resposta da escala** (`week_start`, `day_cutoff` em `ScheduleResponse`) | A escala mantém o calendário em que nasceu; o formulário de turno precisa do corte DAQUELA escala para prever o dia operacional | usa o calendário do restaurante — hoje o default (segunda, 05:00), porque a leitura da configuração é da 4.8; o servidor continua decidindo o dia |
+| 15 | **Calendário fotografado na resposta da escala** (`week_start`, `day_cutoff` em `ScheduleResponse`) | A escala mantém o calendário em que nasceu; o formulário de turno precisa do corte DAQUELA escala para prever o dia operacional | usa o calendário do restaurante — o gravado para o dono, o default (segunda, 05:00) para os demais papéis (ver #18); o servidor continua decidindo o dia |
 | 16 | **Leitura da trilha de alterações** da escala (autor, instante, versão) | A trilha é gravada (ADR 4.3.0004 do backend), mas não há use case de leitura (a 4.5 a declarou fora do escopo) | rota só do mock (`GET …/schedules/{id}/changes`, `PLANNED.scheduleChanges`); no modo live o bloco "última alteração" não aparece |
 | 17 | **"Minha escala" dizer se o login está vinculado** a algum cadastro | Resposta vazia não distingue "sem turnos no período" de "login sem cadastro"; com a rota por unidade, também não diz em quais unidades o login tem cadastro (o `GET /me` diz onde o login **enxerga**, não onde tem cadastro — ADR 0.0.0026 do backend) | infere pelo papel; compõe uma chamada por unidade do `GET /me` (backend #272 cobre a rota composta) |
-| 18 | **Ler a configuração de escala** (calendário) com `view_schedule` ou `view_own_schedule` | Sem ela a SPA não sabe o início de semana nem o corte do restaurante e calcula "hoje" e a semana pelo default | `GET /scheduling-settings` previsto (4.8); recua ao default do backend |
+| 18 | **Ler a configuração de escala** (calendário) com `view_schedule` ou `view_own_schedule` | Sem ela a SPA não sabe o início de semana nem o corte do restaurante e calcula "hoje" e a semana pelo default a 4.8 entregou `GET /scheduling-settings` só para o dono (ADR 4.8.0001 do backend); gerente, RH e funcionária não a pedem e calculam pelo default do backend |
 
 ## Atendidos
 
@@ -60,7 +60,7 @@ forma, o diff do `openapi.snapshot.json` mostra o que ajustar.
 
 | Stage do backend | Recurso | Rotas assumidas |
 |---|---|---|
-| 4.6 + 4.8 | configuração de escala | `GET/PUT /scheduling-settings` (calendário, validações, `notify_on_publish`, versão) |
+| 4.6 | notificação de publicação | `notify_on_publish` na configuração de escala (a 4.8 já entregou `GET/PUT /scheduling-settings` sem ele) |
 | 4.7 | imagem da escala | a SPA já imprime pelo navegador; falta a imagem gerada no servidor |
 | 5.2 | auto-preenchimento | `POST /units/{u}/schedules/{id}/autofill-preview` |
 | 7.x | ponto | `POST /units/{u}/time-records/sync`, `GET /units/{u}/attendance`, `GET/PUT /timeclock-settings` |
@@ -69,8 +69,6 @@ forma, o diff do `openapi.snapshot.json` mostra o que ajustar.
 
 ## Pontos em que a SPA depende de uma decisão do backend ainda aberta
 
-- **Quem lê a configuração de escala** (4.8; a SPA assume `view_schedule`, ver #18). Quem a edita foi
-  decidido na 4.5: `manage_schedule_settings`, só o dono.
 - **Literais de status do ponto** (assumidos `on_time | late | absent | unscheduled | early_leave | pending`).
 
 Decididos pela 4.5 e já seguidos pela SPA: discriminador `op`; faixas 404/409/422 com `code` (bloqueio e

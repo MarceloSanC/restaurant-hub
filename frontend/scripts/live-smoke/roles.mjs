@@ -80,7 +80,7 @@ const NAV_ITEMS = [
 const SETTINGS_SECTIONS = [
   { label: 'Restaurante e unidades', path: 'unidades', permission: 'manage_tenant' },
   { label: 'Usuários e acessos', path: 'usuarios', permission: 'manage_users' },
-  { label: 'Escala e validações', path: 'escala', permission: 'view_schedule' },
+  { label: 'Escala e validações', path: 'escala', permission: 'manage_schedule_settings' },
   { label: 'Ponto', path: 'ponto', permission: 'view_timeclock' },
   { label: 'Módulos', path: 'modulos', permission: 'manage_tenant' },
   { label: 'Aparência', path: 'aparencia' },
@@ -335,19 +335,23 @@ async function runAccount(account) {
       })
     }
 
-    // 11. Configuração da escala: só o dono edita; os demais leem ("Somente leitura").
-    if (can('view_schedule')) {
+    // 11. Configuração da escala (GET/PUT /scheduling-settings, Stage 4.8): só o dono lê e grava
+    // (ADR 4.8.0001); os demais papéis do restaurante, pela URL, recebem "Acesso negado" sem a SPA
+    // chamar a rota (o passo 12 pega o 403 se ela chamar).
+    if (role !== 'platform_admin') {
       await step('configuração da escala', async () => {
         await visit(page, '/configuracoes/escala', null)
         const text = await mainText(page)
-        if (text.includes('Recurso em desenvolvimento')) {
-          emit('PULADO', label, 'configuração da escala: leitura × edição', 'rota ainda prevista nesta SPA ("Recurso em desenvolvimento")')
+        if (text.includes('Recurso em desenvolvimento')) throw new Error('a rota aparece como prevista; a SPA não está ligada à Stage 4.8')
+        if (!can('manage_schedule_settings')) {
+          report(text.includes('Acesso negado'), label, 'configuração da escala pela URL: "Acesso negado"', 'não negou')
           return
         }
         if (/Acesso negado|Não foi possível carregar/.test(text)) throw new Error(`configuração da escala com erro: ${text.slice(0, 120)}`)
-        const readOnly = text.includes('Somente leitura')
-        const expected = !can('manage_schedule_settings')
-        report(readOnly === expected, label, `configuração da escala: ${expected ? '"Somente leitura"' : 'editável'}`, readOnly ? 'mostrou Somente leitura' : 'não mostrou Somente leitura')
+        const loaded = text.includes('Calendário operacional') && text.includes('Validações da escala')
+        report(loaded, label, 'configuração da escala carrega da rota real', text.slice(0, 160))
+        const editable = await hasButton(page, 'Salvar configuração')
+        report(editable, label, 'configuração da escala: editável ("Salvar configuração")', 'sem o botão de salvar')
       })
     }
 

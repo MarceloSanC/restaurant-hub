@@ -1,5 +1,5 @@
-import type { AccountStatus, OperationalCalendar, SchedulingSettings, TimeclockSettings } from '@/shared/api/planned'
-import type { Employee, Role, ScheduleSummary, TimeRange } from '@/shared/api/schema'
+import type { AccountStatus, TimeclockSettings } from '@/shared/api/planned'
+import type { Employee, OperationalCalendar, Role, ScheduleSummary, SchedulingSettings, TimeRange } from '@/shared/api/schema'
 import type { IsoDate, NaiveDateTime } from '@/shared/lib/datetime'
 import { readJson, removeKey, STORAGE_PREFIX, writeJson } from '@/shared/lib/storage'
 

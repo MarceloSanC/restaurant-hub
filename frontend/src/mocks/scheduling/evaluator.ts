@@ -1,10 +1,10 @@
-import type { ValidationConfig } from '@/shared/api/planned'
 import {
   type Acknowledgement,
   type EnforcementMode,
   POLICIES_KEYED_BY_ASSIGNMENT,
   POLICY_KINDS,
   type PolicyKind,
+  type ValidationConfig,
   type Violation,
 } from '@/shared/api/schema'
 import type { IsoDate, NaiveDateTime } from '@/shared/lib/datetime'

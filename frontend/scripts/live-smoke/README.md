@@ -7,7 +7,7 @@ technical da Stage cita.
 
 | Roteiro | Como roda | O que confere |
 |---|---|---|
-| `roles.mjs` | `npm run smoke:live -- --out <arquivo>` | por papel (admin da plataforma, dono, gerente, RH, funcionária): login pela tela, início, menu lateral (o que aparece e o que some), seletor de unidade, "Novo funcionário" na equipe, "Nova função" em funções, "Criar escala da semana" (dono e gerente sim, RH não), minha escala (o admin recebe "Acesso negado"), restaurantes da plataforma (só o admin), seções de Configurações, seção negada aberta pela URL, configuração da escala em leitura × edição, nenhum 403 da API e console sem erro |
+| `roles.mjs` | `npm run smoke:live -- --out <arquivo>` | por papel (admin da plataforma, dono, gerente, RH, funcionária): login pela tela, início, menu lateral (o que aparece e o que some), seletor de unidade, "Novo funcionário" na equipe, "Nova função" em funções, "Criar escala da semana" (dono e gerente sim, RH não), minha escala (o admin recebe "Acesso negado"), restaurantes da plataforma (só o admin), seções de Configurações, seção negada aberta pela URL, configuração da escala (dono edita; os demais, "Acesso negado"), nenhum 403 da API e console sem erro |
 | `me-units.mjs` | `node scripts/live-smoke/me-units.mjs` | unidades da sessão pelo `GET /me` (Stage 2.1; variáveis no cabeçalho do arquivo) |
 
 O esperado de cada papel em `roles.mjs` sai do mapa papel → permissões do backend
@@ -76,5 +76,6 @@ sem Chrome, SPA fora do ar). O roteiro recusa a SPA em modo demonstração; `--d
 exigência e roda contra as contas da tela de login (senha `demo1234`), útil só para testar o
 próprio roteiro — não vale como validação live.
 
-A seção "configuração da escala" sai `PULADO` enquanto a rota for prevista na SPA ("Recurso em
-desenvolvimento" no modo live).
+A seção "configuração da escala" confere a rota real da Stage 4.8 (`GET /scheduling-settings`): o
+dono a abre editável; gerente, RH e funcionária recebem "Acesso negado" pela URL, sem a SPA chamar a
+rota. Se a tela ainda disser "Recurso em desenvolvimento", a verificação falha.

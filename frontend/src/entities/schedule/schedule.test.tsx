@@ -81,11 +81,10 @@ describe('defaults (ADR 4.1.0003 do backend, catálogo C.2)', () => {
     })
   })
 
-  it('calendário: semana começa na segunda, corte às 05:00, sem notificação', () => {
+  it('calendário: semana começa na segunda, corte às 05:00, versão 0 (nunca gravada)', () => {
     expect(DEFAULT_SETTINGS).toEqual({
       calendar: { week_start: 'monday', day_cutoff: '05:00' },
       validation: DEFAULT_VALIDATION,
-      notify_on_publish: false,
       version: 0,
     })
   })
@@ -232,13 +231,29 @@ describe('violationKey / violationId (chave de aceite do servidor, ADR 4.2.0002)
 })
 
 describe('hooks de leitura', () => {
-  it('useSchedulingSettings lê a configuração do restaurante no mock', async () => {
+  it('useSchedulingSettings: o dono lê a configuração do restaurante no mock', async () => {
     installMock()
-    await loginAs('manager')
+    await loginAs('owner')
     const { result } = renderHook(() => useSchedulingSettings(), { wrapper })
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(result.current.data).toMatchObject({ calendar: DEFAULT_SETTINGS.calendar, validation: DEFAULT_VALIDATION, notify_on_publish: false })
+    expect(result.current.isPlaceholderData).toBe(false)
+    expect(result.current.data).toEqual({ calendar: DEFAULT_SETTINGS.calendar, validation: DEFAULT_VALIDATION, version: 0 })
   })
+
+  it.each(['manager', 'hr', 'employee'] as const)(
+    'useSchedulingSettings: %s não chama a rota (403 do dono) e recebe os defaults sem ficar pendente',
+    async (account) => {
+      installMock()
+      await loginAs(account)
+      const read = vi.spyOn(scheduleApi, 'getSettings')
+      const { result } = renderHook(() => useSchedulingSettings(), { wrapper })
+      expect(result.current.isPending).toBe(false)
+      expect(result.current.isPlaceholderData).toBe(true)
+      expect(result.current.data).toEqual(DEFAULT_SETTINGS)
+      expect(read).not.toHaveBeenCalled()
+      read.mockRestore()
+    },
+  )
 
   it('useSchedule / useCalendar / usePastSchedules ficam desligados sem unidade (ou sem escala)', () => {
     const capture = captureTransport()
@@ -270,7 +285,7 @@ describe('hooks de leitura', () => {
   })
 })
 
-describe('scheduleApi — forma das requisições (Stage 4.5 real; autofill e configuração previstos)', () => {
+describe('scheduleApi — forma das requisições (Stages 4.5 e 4.8 reais; autofill previsto)', () => {
   const op = { op: 'unassign_employee', assignment_id: 'a1' } as const
 
   it.each([
@@ -309,10 +324,10 @@ describe('scheduleApi — forma das requisições (Stage 4.5 real; autofill e co
     ['getSettings', () => scheduleApi.getSettings(), 'GET', '/api/v1/scheduling-settings', undefined],
     [
       'updateSettings',
-      () => scheduleApi.updateSettings({ ...DEFAULT_SETTINGS, expected_version: 1 }),
+      () => scheduleApi.updateSettings({ calendar: DEFAULT_SETTINGS.calendar, validation: DEFAULT_VALIDATION, expected_version: 0 }),
       'PUT',
       '/api/v1/scheduling-settings',
-      { ...DEFAULT_SETTINGS, expected_version: 1 },
+      { calendar: DEFAULT_SETTINGS.calendar, validation: DEFAULT_VALIDATION, expected_version: 0 },
     ],
   ] as const)('%s', async (_, call, method, url, body) => {
     const capture = captureTransport()
@@ -323,7 +338,7 @@ describe('scheduleApi — forma das requisições (Stage 4.5 real; autofill e co
     capture.restore()
   })
 
-  it('modo live: as 7 rotas da 4.5 vão à rede; autofill e configuração seguem previstos, com a Stage', async () => {
+  it('modo live: as 7 rotas da 4.5 e as 2 da 4.8 vão à rede; o autofill segue previsto, com a Stage', async () => {
     envState.apiMode = 'live'
     const capture = captureTransport(() => ({ status: 200, body: {} }))
     await scheduleApi.create('u', { first_day: '2026-11-16' })
@@ -333,18 +348,13 @@ describe('scheduleApi — forma das requisições (Stage 4.5 real; autofill e co
     await scheduleApi.publish('u', 's', { expected_version: 1, operations: [], acknowledgements: [] })
     await scheduleApi.calendar('u', '2026-11-01', '2026-11-30')
     await scheduleApi.mySchedule('u', '2026-11-01', '2026-11-30')
-    expect(capture.requests).toHaveLength(7)
+    await scheduleApi.getSettings()
+    await scheduleApi.updateSettings({ calendar: DEFAULT_SETTINGS.calendar, validation: DEFAULT_VALIDATION, expected_version: 0 })
+    expect(capture.requests).toHaveLength(9)
     capture.requests.length = 0
-    const calls: Array<[() => Promise<unknown>, string]> = [
-      [() => scheduleApi.autofillPreview('u', 's', 1), '5.2'],
-      [() => scheduleApi.getSettings(), '4.8'],
-      [() => scheduleApi.updateSettings({ ...DEFAULT_SETTINGS, expected_version: 1 }), '4.8'],
-    ]
-    for (const [call, stage] of calls) {
-      const error = await apiFailure(call())
-      expect(error.isNotAvailable).toBe(true)
-      expect(error.planned?.stage).toBe(stage)
-    }
+    const error = await apiFailure(scheduleApi.autofillPreview('u', 's', 1))
+    expect(error.isNotAvailable).toBe(true)
+    expect(error.planned?.stage).toBe('5.2')
     expect(capture.requests).toHaveLength(0)
     capture.restore()
   })

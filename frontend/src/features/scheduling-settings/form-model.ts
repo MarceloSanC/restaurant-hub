@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { isApiError } from '@/shared/api/errors'
-import type { SchedulingSettings } from '@/shared/api/planned'
+import type { SchedulingSettings } from '@/shared/api/schema'
 import { WEEKDAYS } from '@/shared/lib/datetime'
 import { formatMinutes } from '@/shared/lib/format'
 
@@ -75,7 +75,6 @@ export const settingsSchema = z.object({
   weekly_cap: duration('weekly_cap'),
   workload_tolerance: duration('workload_tolerance'),
   workload_direction: z.enum(['excess', 'both']),
-  notify_on_publish: z.boolean(),
 })
 
 export type SettingsFormValues = z.infer<typeof settingsSchema>
@@ -100,7 +99,6 @@ export function toFormValues(settings: SchedulingSettings): SettingsFormValues {
     weekly_cap: splitMinutes(v.weekly_cap_minutes),
     workload_tolerance: splitMinutes(v.workload_tolerance_minutes),
     workload_direction: v.workload_direction,
-    notify_on_publish: settings.notify_on_publish,
   }
 }
 
@@ -116,13 +114,45 @@ export function toSettings(values: SettingsFormValues): Omit<SchedulingSettings,
       workload_tolerance_minutes: joinMinutes(values.workload_tolerance),
       workload_direction: values.workload_direction,
     },
-    notify_on_publish: values.notify_on_publish,
   }
+}
+
+function codeOf(error: unknown): unknown {
+  if (!isApiError(error)) return undefined
+  const payload = error.payload
+  return typeof payload === 'object' && payload !== null ? (payload as { code?: unknown }).code : undefined
 }
 
 /** 409 de concorrência otimista: outra pessoa gravou a configuração depois que esta tela a leu. */
 export function isVersionConflict(error: unknown): boolean {
-  if (!isApiError(error) || !error.isConflict) return false
-  const payload = error.payload
-  return typeof payload === 'object' && payload !== null && (payload as { code?: unknown }).code === 'version_conflict'
+  return isApiError(error) && error.isConflict && codeOf(error) === 'scheduling_settings_version_conflict'
+}
+
+/** Campo do formulário que recebe a recusa do servidor, quando ela aponta um. */
+export type RefusedField = 'week_start' | 'day_cutoff'
+
+export interface SettingsRefusal {
+  field?: RefusedField
+  message: string
+}
+
+/**
+ * Recusa de domínio do `PUT` (422 `scheduling_error`, por `code`) → mensagem do formulário. O
+ * cliente já valida o mesmo antes de enviar; chegar aqui é divergência de regra entre as pontas,
+ * então a mensagem diz o que revisar sem repetir o texto técnico do servidor. Outro erro: `null`.
+ */
+export function settingsRefusal(error: unknown): SettingsRefusal | null {
+  if (!isApiError(error) || error.status !== 422) return null
+  switch (codeOf(error)) {
+    case 'invalid_day_cutoff':
+      return { field: 'day_cutoff', message: 'O servidor recusou o horário de corte. Use HH:MM, de 00:00 a 23:59.' }
+    case 'invalid_weekday':
+      return { field: 'week_start', message: 'O servidor recusou o primeiro dia da semana. Escolha um dia da lista.' }
+    case 'invalid_validation_config':
+      return { message: 'O servidor recusou algum limite ou modo das validações. Revise os valores e salve de novo.' }
+    case 'invalid_schedule_request':
+      return { message: 'O servidor recusou a versão desta configuração. Recarregue a página e refaça as alterações.' }
+    default:
+      return null
+  }
 }

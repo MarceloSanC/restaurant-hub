@@ -787,7 +787,7 @@ describe('paridade com o backend — ordem de avaliação e rotação', () => {
     const current = await apiFetch<{ version: number; calendar: unknown; validation: unknown }>('/scheduling-settings')
     await apiFetch('/scheduling-settings', {
       method: 'PUT',
-      body: { calendar: { week_start: 'sunday', day_cutoff: '03:00' }, validation: current.validation, notify_on_publish: true, expected_version: current.version },
+      body: { calendar: { week_start: 'sunday', day_cutoff: '03:00' }, validation: current.validation, expected_version: current.version },
     })
     await loginAs('admin')
     await post('/restaurants', { name: 'Trattoria Nova', owner: { email: 'dona@trattoria.dev' } })
@@ -796,8 +796,7 @@ describe('paridade com o backend — ordem de avaliação e rotação', () => {
     writeStoredSession(toStoredSession(await login('dona@trattoria.dev', 'senha-da-dona-1')))
     expect(await apiFetch('/scheduling-settings')).toMatchObject({
       calendar: { week_start: 'monday', day_cutoff: '05:00' },
-      notify_on_publish: false,
-      version: 1,
+      version: 0,
     })
   })
 

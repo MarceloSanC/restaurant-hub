@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { apiFetch, configureAuth } from '@/shared/api/client'
 import { isApiError } from '@/shared/api/errors'
-import type { AutofillPreview, SchedulingSettings } from '@/shared/api/planned'
+import type { AutofillPreview } from '@/shared/api/planned'
+import type { SchedulingSettings } from '@/shared/api/schema'
 import type {
   CalendarResult,
   EvaluationResult,
