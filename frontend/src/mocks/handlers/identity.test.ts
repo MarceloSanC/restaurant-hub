@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiFetch, configureAuth } from '@/shared/api/client'
-import type { RestaurantSummary, UserSummary } from '@/shared/api/planned'
-import type { MeResponse, PlatformRestaurant, ProvisionedRestaurantResponse, Role, TokenResponse, UnitResponse, UserResponse } from '@/shared/api/schema'
+import type { RestaurantSummary } from '@/shared/api/planned'
+import type { MeResponse, PlatformRestaurant, ProvisionedRestaurantResponse, Role, TokenResponse, UnitResponse, UserResponse, UserSummary } from '@/shared/api/schema'
 import { fetchTransport, setTransport } from '@/shared/api/transport'
 import { apiFailure, connectStoredSessionAuth, loginTokens, toStoredSession, writeStoredSession } from '@/test/helpers'
 import { IDS, installMock, loginAs, TEST_ACCOUNTS, type TestAccount } from '@/test/render'
@@ -333,10 +333,12 @@ describe('rotas protegidas — autenticação', () => {
     ['POST', '/users'],
     ['POST', '/users/invitations'],
     ['GET', '/users'],
+    ['PATCH', '/users/qualquer'],
+    ['PATCH', '/restaurants/r/units/u'],
     ['GET', '/restaurants'],
   ] as const)('%s %s sem credencial → 401, mesmo com corpo inválido', async (method, path) => {
     anonymous()
-    expect(await apiFailure(apiFetch(path, { method, body: method === 'POST' ? { lixo: true } : undefined }))).toMatchObject(UNAUTHORIZED)
+    expect(await apiFailure(apiFetch(path, { method, body: method === 'GET' ? undefined : { lixo: true } }))).toMatchObject(UNAUTHORIZED)
   })
 
   it('access expirado (15 min) → 401', async () => {
@@ -914,7 +916,7 @@ describe('GET /me (REAL — backend #258, ADR 0.0.0026)', () => {
   })
 })
 
-describe('lacunas servidas só no mock (previstas): listagens e edição de acesso', () => {
+describe('lacunas servidas só no mock (previstas): listagem de restaurantes e correção de e-mail', () => {
   it('GET /restaurants: só o admin; traz donos (com status) e contagem de unidades', async () => {
     await loginAs('admin')
     expect(await apiFetch<RestaurantSummary[]>('/restaurants')).toEqual([
@@ -947,24 +949,37 @@ describe('lacunas servidas só no mock (previstas): listagens e edição de aces
     await loginAs('owner')
     expect(await apiFailure(patch(path, { email: 'a@x.dev' }))).toMatchObject(FORBIDDEN)
   })
+})
 
-  it('PATCH /units/{id} (lacuna, só no mock): dono edita nome e fuso; valida os dois', async () => {
+describe('PATCH /restaurants/{r}/units/{u} (real — backend #236, ADR 0.0.0032)', () => {
+  const path = `/restaurants/${IDS.restaurant}/units/${IDS.centro}`
+
+  it('dono troca o fuso e recebe a unidade; o nome não muda por aqui', async () => {
     await loginAs('owner')
-    const path = `/units/${IDS.centro}`
-    expect(await patch<UnitResponse>(path, { name: 'Matriz', timezone: 'America/Manaus' })).toEqual({
-      id: IDS.centro,
-      restaurant_id: IDS.restaurant,
-      name: 'Matriz',
-      timezone: 'America/Manaus',
-    })
-    expect(await patch<UnitResponse>(path, {})).toMatchObject({ name: 'Matriz', timezone: 'America/Manaus' })
-    expect(await apiFailure(patch(path, { name: '  ' }))).toMatchObject({ status: 422, type: 'identity_error', detail: 'nome de unidade não pode ser vazio' })
-    expect(await apiFailure(patch(path, { timezone: 'Marte/Olympus' }))).toMatchObject({ status: 422, type: 'identity_error' })
-    expect(await apiFailure(patch('/units/nao-existe', { name: 'X' }))).toMatchObject(FORBIDDEN)
-    await loginAs('manager')
-    expect(await apiFailure(patch(path, { name: 'X' }))).toMatchObject(FORBIDDEN)
+    const expected = { id: IDS.centro, restaurant_id: IDS.restaurant, name: 'Centro', timezone: 'America/Manaus' }
+    expect(await patch<UnitResponse>(path, { timezone: 'America/Manaus', name: 'Matriz' })).toEqual(expected)
+    expect((await apiFetch<MeResponse>('/me')).units.find((u) => u.id === IDS.centro)).toEqual({ id: IDS.centro, name: 'Centro', timezone: 'America/Manaus' })
   })
 
+  it('sem timezone → 422 de schema; fora da base IANA → 422 de domínio', async () => {
+    await loginAs('owner')
+    expect(await apiFailure(patch(path, { name: 'Matriz' }))).toMatchObject(SCHEMA)
+    expect(await apiFailure(patch(path, { timezone: 'Marte/Olympus' }))).toMatchObject({ status: 422, type: 'identity_error' })
+  })
+
+  it('unidade inexistente, restaurante alheio e papel sem manage_tenant → o mesmo 403', async () => {
+    const body = { timezone: 'America/Manaus' }
+    await loginAs('owner')
+    expect(await apiFailure(patch(`/restaurants/${IDS.restaurant}/units/nao-existe`, body))).toMatchObject(FORBIDDEN)
+    expect(await apiFailure(patch(`/restaurants/outro/units/${IDS.centro}`, body))).toMatchObject(FORBIDDEN)
+    for (const account of ['manager', 'hr', 'employee', 'admin'] as const) {
+      await loginAs(account)
+      expect(await apiFailure(patch(path, body)), account).toMatchObject(FORBIDDEN)
+    }
+  })
+})
+
+describe('GET /users e PATCH /users/{id} (reais — backend #328, ADR 0.0.0035)', () => {
   it('GET /users: dono vê o tenant inteiro; gerente só quem divide unidade com ele; ordenado por e-mail', async () => {
     await loginAs('owner')
     const all = await apiFetch<UserSummary[]>('/users')
@@ -975,8 +990,14 @@ describe('lacunas servidas só no mock (previstas): listagens e edição de aces
       'novo.gerente@bellavista.dev',
       'rh@bellavista.dev',
     ])
-    expect(all.find((u) => u.email === 'novo.gerente@bellavista.dev')).toMatchObject({ status: 'pending', employee_ids: [] })
-    expect(all.find((u) => u.email === 'ana@bellavista.dev')?.employee_ids).toHaveLength(1)
+    expect(all.find((u) => u.email === 'novo.gerente@bellavista.dev')).toEqual({
+      id: IDS.users.pending,
+      email: 'novo.gerente@bellavista.dev',
+      role: 'manager',
+      tenant_id: IDS.restaurant,
+      unit_ids: expect.any(Array),
+      status: 'pending',
+    })
 
     await loginAs('manager')
     expect((await apiFetch<UserSummary[]>('/users')).map((u) => u.email)).toEqual(['ana@bellavista.dev', 'gerente@bellavista.dev', 'rh@bellavista.dev'])
@@ -987,40 +1008,77 @@ describe('lacunas servidas só no mock (previstas): listagens e edição de aces
     }
   })
 
-  it('PATCH /users/{id}: dono muda papel e unidades; ninguém altera o próprio acesso; gerente não promove a dono', async () => {
+  it('dono muda papel e unidades; promover a dono mantém as unidades gravadas, e [] esvazia', async () => {
     await loginAs('owner')
-    const updated = await patch<UserSummary>(`/users/${IDS.users.manager}`, { role: 'hr', unit_ids: [IDS.centro, IDS.shopping] })
-    expect(updated).toMatchObject({ role: 'hr', unit_ids: [IDS.centro, IDS.shopping] })
-    expect(await patch<UserSummary>(`/users/${IDS.users.manager}`, { role: 'owner' })).toMatchObject({ role: 'owner', unit_ids: [] })
-    expect(await apiFailure(patch(`/users/${IDS.users.owner}`, { role: 'manager' }))).toMatchObject({ status: 409, type: 'identity_error' })
-    expect(await apiFailure(patch('/users/nao-existe', { role: 'hr' }))).toMatchObject({ status: 404, type: 'identity_error' })
-    expect(await apiFailure(patch(`/users/${IDS.users.hr}`, { role: 'chef' }))).toMatchObject({ status: 422, type: 'identity_error' })
-
-    await loginAs('hr')
-    expect(await apiFailure(patch(`/users/${IDS.users.employee}`, { role: 'owner' }))).toMatchObject(FORBIDDEN)
-    expect(await apiFailure(patch(`/users/${IDS.users.employee}`, { unit_ids: [] }))).toMatchObject(FORBIDDEN)
-    expect(await patch<UserSummary>(`/users/${IDS.users.employee}`, { unit_ids: [IDS.shopping] })).toMatchObject({ unit_ids: [IDS.shopping] })
+    const path = `/users/${IDS.users.manager}`
+    expect(await patch<UserSummary>(path, { role: 'hr', unit_ids: [IDS.centro, IDS.shopping, IDS.centro] })).toMatchObject({
+      role: 'hr',
+      unit_ids: [IDS.centro, IDS.shopping],
+      status: 'active',
+    })
+    expect(await patch<UserSummary>(path, { role: 'owner', unit_ids: null })).toMatchObject({ role: 'owner', unit_ids: [IDS.centro, IDS.shopping] })
+    expect(await patch<UserSummary>(path, { unit_ids: [] })).toMatchObject({ role: 'owner', unit_ids: [] })
   })
 
-  it('desativar revoga as sessões e bloqueia o login; reativar devolve o acesso', async () => {
-    const target = await loginTokens('employee')
+  it('schema → permissão → papel → própria conta (409) → conta alheia ou inexistente (403)', async () => {
     await loginAs('owner')
-    expect(await post<UserSummary>(`/users/${IDS.users.employee}/deactivation`)).toMatchObject({ status: 'disabled' })
-    expect(await apiFailure(refresh(target.refresh_token))).toMatchObject(UNAUTHORIZED)
-    expect(await apiFailure(login(TEST_ACCOUNTS.employee, PASSWORD))).toMatchObject(UNAUTHORIZED)
-    expect(await apiFailure(post(`/users/${IDS.users.owner}/deactivation`))).toMatchObject({ status: 409 })
-    expect(await apiFailure(post('/users/nao-existe/deactivation'))).toMatchObject({ status: 404 })
-
-    expect(await post<UserSummary>(`/users/${IDS.users.employee}/reactivation`)).toMatchObject({ status: 'active' })
-    await expect(login(TEST_ACCOUNTS.employee, PASSWORD)).resolves.toMatchObject({ token_type: 'bearer' })
-    // Conta que nunca definiu senha volta a "pendente", não a "ativa".
-    await post(`/users/${IDS.users.pending}/deactivation`)
-    expect(await post<UserSummary>(`/users/${IDS.users.pending}/reactivation`)).toMatchObject({ status: 'pending' })
-    expect(await apiFailure(post('/users/nao-existe/reactivation'))).toMatchObject({ status: 404 })
-
+    const path = `/users/${IDS.users.hr}`
+    expect(await apiFailure(patch(path, {}))).toMatchObject(SCHEMA)
+    expect(await apiFailure(patch(path, { role: null, unit_ids: null }))).toMatchObject(SCHEMA)
+    expect(await apiFailure(patch(path, { unit_ids: 'centro' }))).toMatchObject(SCHEMA)
+    expect(await apiFailure(patch(path, { role: 'chef' }))).toMatchObject({ status: 422, type: 'identity_error' })
+    expect(await apiFailure(patch(path, { role: 'platform_admin' }))).toMatchObject(FORBIDDEN)
+    expect(await apiFailure(patch(path, { unit_ids: ['nao-existe'] }))).toMatchObject(FORBIDDEN)
+    expect(await apiFailure(patch(`/users/${IDS.users.owner}`, { unit_ids: [] }))).toMatchObject({ status: 409, type: 'identity_error' })
+    expect(await apiFailure(patch('/users/nao-existe', { role: 'hr' }))).toMatchObject(FORBIDDEN)
+    getDb().users.push({ id: 'alheia', email: 'x@y.dev', role: 'hr', tenant_id: 'outro', unit_ids: [], password: 'p', status: 'active' })
+    expect(await apiFailure(patch('/users/alheia', { role: 'employee' }))).toMatchObject(FORBIDDEN)
     await loginAs('employee')
-    expect(await apiFailure(post(`/users/${IDS.users.hr}/deactivation`))).toMatchObject(FORBIDDEN)
-    expect(await apiFailure(post(`/users/${IDS.users.hr}/reactivation`))).toMatchObject(FORBIDDEN)
+    expect(await apiFailure(patch(path, { role: 'employee' }))).toMatchObject(FORBIDDEN)
+  })
+
+  it('gerente e RH: nem dono, nem conta com unidade fora do seu alcance, nem conta sem unidade', async () => {
+    await loginAs('hr')
+    const ana = `/users/${IDS.users.employee}`
+    expect(await apiFailure(patch(ana, { role: 'owner' }))).toMatchObject(FORBIDDEN)
+    expect(await apiFailure(patch(ana, { unit_ids: [] }))).toMatchObject(FORBIDDEN)
+    expect(await apiFailure(patch(`/users/${IDS.users.owner}`, { role: 'hr', unit_ids: [IDS.centro] }))).toMatchObject(FORBIDDEN)
+    expect(await patch<UserSummary>(ana, { unit_ids: [IDS.shopping] })).toMatchObject({ unit_ids: [IDS.shopping] })
+
+    await loginAs('manager')
+    expect(await apiFailure(patch(`/users/${IDS.users.hr}`, { unit_ids: [IDS.centro] }))).toMatchObject(FORBIDDEN)
+    getDb().users.find((u) => u.id === IDS.users.employee)!.unit_ids = []
+    expect(await apiFailure(patch(ana, { unit_ids: [IDS.centro] }))).toMatchObject(FORBIDDEN)
+  })
+
+  it('o último dono com conta ativa não é rebaixado (409); convite pendente não conta', async () => {
+    const db = getDb()
+    db.users.push({ id: 'socia', email: 'socia@x.dev', role: 'owner', tenant_id: IDS.restaurant, unit_ids: [], password: null, status: 'pending' })
+    // O admin da plataforma agindo como dono é quem alcança o único dono.
+    await loginAs('admin')
+    writeStoredSession(toStoredSession(await post<TokenResponse>('/auth/impersonation', { restaurant_id: IDS.restaurant })))
+    const path = `/users/${IDS.users.owner}`
+    expect(await apiFailure(patch(path, { role: 'manager' }))).toMatchObject({
+      status: 409,
+      type: 'identity_error',
+      detail: 'o restaurante ficaria sem dono com conta ativa',
+    })
+    db.users.find((u) => u.id === 'socia')!.status = 'active'
+    expect(await patch<UserSummary>(path, { role: 'manager' })).toMatchObject({ role: 'manager' })
+  })
+
+  it('acesso que diminui derruba as sessões; acesso que só cresce as mantém', async () => {
+    let target = await loginTokens('employee')
+    await loginAs('owner')
+    const path = `/users/${IDS.users.employee}`
+    await patch(path, { role: 'manager', unit_ids: [IDS.centro, IDS.shopping] })
+    target = await refresh(target.refresh_token)
+    await patch(path, { unit_ids: [IDS.shopping] })
+    expect(await apiFailure(refresh(target.refresh_token))).toMatchObject(UNAUTHORIZED)
+
+    target = await loginTokens('employee')
+    await patch(path, { role: 'hr' })
+    expect(await apiFailure(refresh(target.refresh_token))).toMatchObject(UNAUTHORIZED)
   })
 })
 

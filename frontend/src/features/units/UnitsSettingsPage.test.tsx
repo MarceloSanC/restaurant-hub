@@ -2,19 +2,25 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getTransport, setTransport } from '@/shared/api/transport'
+import { DESKTOP_QUERY } from '@/shared/lib/useMediaQuery'
 import { IDS, renderPage, type TestAccount } from '@/test/render'
 import { timezoneLabel, timezoneOptions } from './timezones'
 import { UnitsSettingsPage } from './UnitsSettingsPage'
 
-// `env` mutável: cada teste escolhe o modo (o mock real continua servindo as rotas REAIS).
+// Modo LIVE no arquivo inteiro: rota ainda marcada como prevista falharia aqui com "em
+// desenvolvimento" (o cliente não chamaria o transporte); o mock com o contrato real responde.
 const envState = vi.hoisted(() => ({
-  env: { apiBaseUrl: 'http://localhost:8000', apiMode: 'mock' as 'mock' | 'live', mockScenario: undefined },
+  env: { apiBaseUrl: 'http://localhost:8000', apiMode: 'live', mockScenario: undefined },
 }))
 vi.mock('@/shared/config/env', () => envState)
 
-beforeEach(() => {
-  envState.env.apiMode = 'mock'
-})
+/** Computador (tabela) ou celular (cartões); o default de cada teste é o computador. */
+function setDesktop(desktop: boolean): void {
+  vi.mocked(window.matchMedia).mockImplementation(
+    (query: string) => ({ matches: desktop && query === DESKTOP_QUERY, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as MediaQueryList,
+  )
+}
+beforeEach(() => setDesktop(true))
 
 const render = (as: TestAccount = 'owner') =>
   renderPage(<UnitsSettingsPage />, { route: '/configuracoes/unidades', path: '/configuracoes/unidades', as })
@@ -26,7 +32,7 @@ async function createUnit(user: ReturnType<typeof userEvent.setup>, name: string
   await user.click(within(dialog).getByRole('button', { name: 'Criar unidade' }))
 }
 
-describe('UnitsSettingsPage (modo demonstração)', () => {
+describe('UnitsSettingsPage', () => {
   it('mostra o restaurante e as unidades com o fuso', async () => {
     await render()
     expect(await screen.findByText('Cantina Bella Vista')).toBeInTheDocument()
@@ -35,7 +41,7 @@ describe('UnitsSettingsPage (modo demonstração)', () => {
     expect(within(row).getByText(/horário de brasília/i)).toBeInTheDocument()
     expect(screen.getByText('Centro')).toBeInTheDocument()
     expect(screen.getByText(/horários de parede da unidade/i)).toBeInTheDocument()
-    expect(screen.queryByText(/a api ainda não lista as unidades/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/prévia|ainda não disponível|em desenvolvimento/i)).not.toBeInTheDocument()
   })
 
   it('cria uma unidade e ela aparece na lista', async () => {
@@ -84,47 +90,56 @@ describe('UnitsSettingsPage (modo demonstração)', () => {
     expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent(/não tem permissão/i)
   })
 
-  it('renomeia a unidade e troca o fuso (rota prevista)', async () => {
+  it('troca só o fuso da unidade; renomear não é oferecido', async () => {
     await render()
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Editar Centro' }))
+    const requests: Array<{ url: string; body: unknown }> = []
+    const real = getTransport()
+    setTransport(async (request) => {
+      if (request.method === 'PATCH') requests.push({ url: request.url, body: request.body })
+      return real(request)
+    })
+    await user.click(await screen.findByRole('button', { name: 'Trocar fuso de Centro' }))
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText('Prévia')).toBeInTheDocument()
-    const name = within(dialog).getByLabelText(/nome da unidade/i)
-    await user.clear(name)
-    await user.type(name, 'Centro Histórico')
+    expect(within(dialog).queryByRole('textbox')).not.toBeInTheDocument()
+    expect(within(dialog).getByLabelText(/fuso horário/i)).toHaveValue('America/Sao_Paulo')
     await user.selectOptions(within(dialog).getByLabelText(/fuso horário/i), 'America/Manaus')
-    await user.click(within(dialog).getByRole('button', { name: 'Salvar unidade' }))
-    const row = (await screen.findByText('Centro Histórico')).closest('tr') as HTMLElement
-    expect(within(row).getByText(/manaus/i)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar fuso' }))
+    await waitFor(() => expect(within(screen.getByText('Centro').closest('tr') as HTMLElement).getByText(/manaus/i)).toBeInTheDocument())
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(requests).toEqual([{ url: `/api/v1/restaurants/${IDS.restaurant}/units/${IDS.centro}`, body: { timezone: 'America/Manaus' } }])
+  })
+
+  it('mostra a recusa do fuso dentro do diálogo (422) e descarta a escolha ao fechar', async () => {
+    await render()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Trocar fuso de Centro' }))
+    const real = getTransport()
+    setTransport(async (request) =>
+      request.method === 'PATCH' ? { status: 422, body: { detail: 'fuso horário inválido', type: 'identity_error' } } : real(request),
+    )
+    const dialog = await screen.findByRole('dialog')
+    await user.selectOptions(within(dialog).getByLabelText(/fuso horário/i), 'America/Manaus')
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar fuso' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/fuso horário inválido/i)
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+    await user.click(await screen.findByRole('button', { name: 'Trocar fuso de Centro' }))
+    expect(within(await screen.findByRole('dialog')).getByLabelText(/fuso horário/i)).toHaveValue('America/Sao_Paulo')
+  })
+
+  it('no celular vira lista de cartões, com o fuso e a mesma ação', async () => {
+    setDesktop(false)
+    await render()
+    const card = (await screen.findByText('Shopping Norte')).closest('li') as HTMLElement
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(within(card).getByText(/horário de brasília/i)).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Trocar fuso de Shopping Norte' })).toBeInTheDocument()
   })
 
   it.each(['manager', 'hr', 'employee'] as const)('nega o acesso ao papel %s', async (account) => {
     await render(account)
     expect(await screen.findByText('Acesso negado')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Nova unidade' })).not.toBeInTheDocument()
-  })
-})
-
-describe('UnitsSettingsPage (modo live — unidades do GET /me)', () => {
-  beforeEach(() => {
-    envState.env.apiMode = 'live'
-  })
-
-  it('lista as unidades do restaurante pela API e cria pela rota real; edição segue prevista', async () => {
-    await render()
-    const user = userEvent.setup()
-    expect(await screen.findByText('Cantina Bella Vista')).toBeInTheDocument()
-    expect(screen.getByText('Centro')).toBeInTheDocument()
-    expect(screen.getByText('Shopping Norte')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Adicionar unidade existente' })).not.toBeInTheDocument()
-    expect(screen.queryByText(/neste navegador/i)).not.toBeInTheDocument()
-    expect(screen.getByText(/renomear unidade e ajustar o fuso: ainda não disponível/i)).toBeInTheDocument()
-
-    await createUnit(user, 'Praia')
-    expect(await screen.findByText('Praia')).toBeInTheDocument()
-    // Edição é rota prevista: não é oferecida no modo live.
-    expect(screen.queryByRole('button', { name: 'Editar Praia' })).not.toBeInTheDocument()
   })
 })
 

@@ -1,22 +1,28 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { UserSummary } from '@/shared/api/planned'
+import type { UserSummary } from '@/shared/api/schema'
 import { getTransport, setTransport, type TransportRequest, type TransportResponse } from '@/shared/api/transport'
+import { DESKTOP_QUERY } from '@/shared/lib/useMediaQuery'
 import { renderPage, type TestAccount } from '@/test/render'
-import { describeUnits, lockReason } from './access'
+import { accessChange, describeUnits, lockReason } from './access'
 import { buildNewUserSchema, resolveUnitIds } from './schemas'
 import { UsersSettingsPage } from './UsersSettingsPage'
 
-// `env` mutável: cada teste escolhe o modo (o mock real continua servindo as rotas REAIS).
+// Modo LIVE no arquivo inteiro: rota ainda marcada como prevista falharia aqui com "em
+// desenvolvimento" (o cliente não chamaria o transporte); o mock com o contrato real responde.
 const envState = vi.hoisted(() => ({
-  env: { apiBaseUrl: 'http://localhost:8000', apiMode: 'mock' as 'mock' | 'live', mockScenario: undefined },
+  env: { apiBaseUrl: 'http://localhost:8000', apiMode: 'live', mockScenario: undefined },
 }))
 vi.mock('@/shared/config/env', () => envState)
 
-beforeEach(() => {
-  envState.env.apiMode = 'mock'
-})
+/** Computador (tabela) ou celular (cartões); o default de cada teste é o computador. */
+function setDesktop(desktop: boolean): void {
+  vi.mocked(window.matchMedia).mockImplementation(
+    (query: string) => ({ matches: desktop && query === DESKTOP_QUERY, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as MediaQueryList,
+  )
+}
+beforeEach(() => setDesktop(true))
 
 type User = ReturnType<typeof userEvent.setup>
 
@@ -42,7 +48,7 @@ async function openNewUser(user: User): Promise<HTMLElement> {
 
 const STRONG_PASSWORD = 'cavalo correto bateria'
 
-describe('UsersSettingsPage (modo demonstração)', () => {
+describe('UsersSettingsPage', () => {
   it('lista usuários com papel, unidades pelo nome e situação', async () => {
     await render()
     await screen.findByText('gerente@bellavista.dev')
@@ -52,7 +58,7 @@ describe('UsersSettingsPage (modo demonstração)', () => {
     expect(within(rowOf('dono@bellavista.dev')).getByText('Todas as unidades')).toBeInTheDocument()
     expect(within(rowOf('novo.gerente@bellavista.dev')).getByText('Convite pendente')).toBeInTheDocument()
     expect(within(rowOf('ana@bellavista.dev')).getByText('Ativo')).toBeInTheDocument()
-    expect(screen.getByText(/prévia com dados de demonstração/i)).toBeInTheDocument()
+    expect(screen.queryByText(/prévia|em desenvolvimento/i)).not.toBeInTheDocument()
   })
 
   it('não deixa o usuário alterar o próprio acesso', async () => {
@@ -234,63 +240,104 @@ describe('UsersSettingsPage (modo demonstração)', () => {
     expect(within(rowOf('ana@bellavista.dev')).getByText('Centro, Shopping Norte')).toBeInTheDocument()
   })
 
-  it('desativa e reativa uma conta com confirmação', async () => {
+  it('manda só o que mudou, e nada quando nada mudou', async () => {
     await render()
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Desativar ana@bellavista.dev' }))
-    let confirm = await screen.findByRole('alertdialog')
-    expect(within(confirm).getByText(/as sessões abertas são encerradas/i)).toBeInTheDocument()
-    await user.click(within(confirm).getByRole('button', { name: 'Desativar conta' }))
-    await waitFor(() => expect(within(rowOf('ana@bellavista.dev')).getByText('Desativado')).toBeInTheDocument())
+    const bodies: unknown[] = []
+    const real = getTransport()
+    setTransport(async (request) => {
+      if (request.method === 'PATCH') bodies.push(request.body)
+      return real(request)
+    })
+    const openAna = async () => {
+      await user.click(await screen.findByRole('button', { name: 'Editar acesso de ana@bellavista.dev' }))
+      return screen.findByRole('dialog')
+    }
+    let dialog = await openAna()
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar acesso' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(bodies).toEqual([])
 
-    await user.click(screen.getByRole('button', { name: 'Reativar ana@bellavista.dev' }))
-    confirm = await screen.findByRole('alertdialog')
-    await user.click(within(confirm).getByRole('button', { name: 'Reativar conta' }))
-    await waitFor(() => expect(within(rowOf('ana@bellavista.dev')).getByText('Ativo')).toBeInTheDocument())
+    dialog = await openAna()
+    await user.selectOptions(within(dialog).getByLabelText(/papel/i), 'hr')
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar acesso' }))
+    await waitFor(() => expect(within(rowOf('ana@bellavista.dev')).getByText('RH')).toBeInTheDocument())
+    expect(bodies).toEqual([{ role: 'hr' }])
+  })
+
+  it('gerente edita outra pessoa das suas unidades só com os papéis que concede', async () => {
+    await render('manager')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Editar acesso de ana@bellavista.dev' }))
+    const dialog = await screen.findByRole('dialog')
+    const roles = within(within(dialog).getByLabelText(/papel/i)).getAllByRole('option').map((o) => o.textContent)
+    expect(roles).toEqual(['Selecione o papel', 'Gerente', 'RH', 'Funcionário'])
+    expect(within(dialog).getAllByRole('checkbox')).toHaveLength(1)
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Centro' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar acesso' }))
+    expect(await within(dialog).findByText(/escolha ao menos uma unidade/i)).toBeInTheDocument()
+  })
+
+  it('explica a recusa do último dono (409) e a de concessão (403) dentro do diálogo', async () => {
+    await render()
+    const user = userEvent.setup()
+    const inviteDialog = await openNewUser(user)
+    await user.type(within(inviteDialog).getByLabelText(/^e-mail/i), 'socia@bellavista.dev')
+    await user.selectOptions(within(inviteDialog).getByLabelText(/papel/i), 'owner')
+    await user.click(within(inviteDialog).getByRole('button', { name: 'Enviar convite' }))
+    await user.click(await screen.findByRole('button', { name: 'Editar acesso de socia@bellavista.dev' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Editar acesso' })
+    await user.selectOptions(within(dialog).getByLabelText(/papel/i), 'hr')
+
+    let refusal: TransportResponse = { status: 409, body: { detail: 'o restaurante ficaria sem dono com conta ativa', type: 'identity_error' } }
+    const real = getTransport()
+    setTransport(async (request) => (request.method === 'PATCH' ? refusal : real(request)))
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar acesso' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/único dono com conta ativa.*convide outro dono/i)
+    refusal = { status: 403, body: { detail: 'acesso negado', type: 'forbidden' } }
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar acesso' }))
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent(/papéis que detém, nas unidades em que atua/i))
+  })
+
+  it('no celular vira lista de cartões, com a mesma ação e o mesmo bloqueio', async () => {
+    setDesktop(false)
+    await render('manager')
+    const card = (await screen.findByText('ana@bellavista.dev')).closest('li') as HTMLElement
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(within(card).getByText('Funcionário · Centro')).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Editar acesso de ana@bellavista.dev' })).toBeInTheDocument()
+    const own = screen.getByText('gerente@bellavista.dev').closest('li') as HTMLElement
+    expect(within(own).getByText('Você não altera o próprio acesso')).toBeInTheDocument()
+    expect(within(own).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('não oferece desativar conta: a API ainda não tem a rota (issue #259)', async () => {
+    await render()
+    await screen.findByText('ana@bellavista.dev')
+    expect(screen.queryByRole('button', { name: /desativar/i })).not.toBeInTheDocument()
+  })
+
+  it('mostra o erro da listagem com a opção de tentar de novo', async () => {
+    await render()
+    await screen.findByText('ana@bellavista.dev')
+    const user = userEvent.setup()
+    const real = getTransport()
+    setTransport(async (request) => (request.method === 'GET' && request.url.endsWith('/users') ? { status: 500, body: null } : real(request)))
+    const dialog = await openNewUser(user)
+    await user.type(within(dialog).getByLabelText(/^e-mail/i), 'nova@bellavista.dev')
+    await user.selectOptions(within(dialog).getByLabelText(/papel/i), 'owner')
+    await user.click(within(dialog).getByRole('button', { name: 'Enviar convite' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(await screen.findByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument()
+    setTransport(real)
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+    expect(await screen.findByText('nova@bellavista.dev')).toBeInTheDocument()
   })
 
   it('nega o acesso a quem não gerencia usuários', async () => {
     await render('employee')
     expect(await screen.findByText('Acesso negado')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Novo usuário' })).not.toBeInTheDocument()
-  })
-})
-
-describe('UsersSettingsPage (modo live — sem listagem de usuários)', () => {
-  beforeEach(() => {
-    envState.env.apiMode = 'live'
-  })
-
-  it('mostra a listagem como em desenvolvimento e mantém o convite real', async () => {
-    await render()
-    const user = userEvent.setup()
-    expect(await screen.findByText('Recurso em desenvolvimento')).toBeInTheDocument()
-    expect(screen.getByText(/convidar e criar usuário funcionam normalmente/i)).toBeInTheDocument()
-    expect(screen.queryByText(/prévia com dados de demonstração/i)).not.toBeInTheDocument()
-    expect(screen.queryByText(/^prévia/i)).not.toBeInTheDocument()
-
-    const dialog = await openNewUser(user)
-    // As unidades vêm do `GET /me`: o dono escolhe entre as do restaurante, sem digitar id.
-    expect(within(dialog).queryByLabelText(/outras unidades, pelo identificador/i)).not.toBeInTheDocument()
-    await user.type(within(dialog).getByLabelText(/^e-mail/i), 'chefe@bellavista.dev')
-    await user.selectOptions(within(dialog).getByLabelText(/papel/i), 'manager')
-    expect(within(dialog).getByText(/sem unidade, esta pessoa não enxerga nada/i)).toBeInTheDocument()
-    await user.click(within(dialog).getByRole('checkbox', { name: 'Centro' }))
-    expect(within(dialog).queryByText(/sem unidade, esta pessoa não enxerga nada/i)).not.toBeInTheDocument()
-    await user.click(within(dialog).getByRole('button', { name: 'Enviar convite' }))
-
-    const created = (await screen.findByText('chefe@bellavista.dev')).closest('li') as HTMLElement
-    expect(within(created).getByText(/gerente · 1 unidade/i)).toBeInTheDocument()
-    expect(within(created).getByText('Convite enviado')).toBeInTheDocument()
-  })
-
-  it('gerente só vê para conceder as unidades em que atua (GET /me)', async () => {
-    await render('manager')
-    const user = userEvent.setup()
-    const dialog = await openNewUser(user)
-    await user.selectOptions(within(dialog).getByLabelText(/papel/i), 'employee')
-    expect(within(dialog).getAllByRole('checkbox')).toHaveLength(1)
-    expect(within(dialog).getByRole('checkbox', { name: 'Centro' })).toBeInTheDocument()
   })
 })
 
@@ -303,7 +350,6 @@ describe('regras de acesso (puras)', () => {
     tenant_id: 'r',
     unit_ids: ['u1'],
     status: 'active',
-    employee_ids: [],
     ...over,
   })
 
@@ -328,5 +374,15 @@ describe('regras de acesso (puras)', () => {
     expect(lockReason(target({ role: 'owner', unit_ids: [] }), { id: 'me', role: 'manager' }, units)).toMatch(/só o dono altera este papel/i)
     expect(lockReason(target({ unit_ids: ['u1', 'zz'] }), { id: 'me', role: 'hr' }, units)).toMatch(/fora do seu acesso/)
     expect(lockReason(target({ unit_ids: ['u1', 'zz'] }), { id: 'me', role: 'owner' }, units)).toBeNull()
+    expect(lockReason(target({ unit_ids: [] }), { id: 'me', role: 'manager' }, units)).toMatch(/não tem unidade/)
+    expect(lockReason(target({ unit_ids: [] }), { id: 'me', role: 'owner' }, units)).toBeNull()
+  })
+
+  it('o corpo da edição leva só o que mudou (a ordem das unidades não conta)', () => {
+    const user = target({ role: 'manager', unit_ids: ['u1', 'u2'] })
+    expect(accessChange(user, { role: 'manager', unitIds: ['u2', 'u1'] })).toBeNull()
+    expect(accessChange(user, { role: 'hr', unitIds: ['u1', 'u2'] })).toEqual({ role: 'hr' })
+    expect(accessChange(user, { role: 'manager', unitIds: ['u1', 'u3'] })).toEqual({ unit_ids: ['u1', 'u3'] })
+    expect(accessChange(user, { role: 'owner', unitIds: [] })).toEqual({ role: 'owner', unit_ids: [] })
   })
 })

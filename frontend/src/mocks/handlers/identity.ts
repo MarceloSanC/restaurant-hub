@@ -1,5 +1,5 @@
-import type { RestaurantSummary, UserSummary } from '@/shared/api/planned'
-import type { MeResponse, PlatformRestaurant, Role, UnitResponse } from '@/shared/api/schema'
+import type { RestaurantSummary } from '@/shared/api/planned'
+import type { MeResponse, PlatformRestaurant, Role, UnitResponse, UserSummary } from '@/shared/api/schema'
 import {
   actorOf,
   authorize,
@@ -12,6 +12,7 @@ import {
   toUserResponse,
   visibleUnitIds,
   requiredToGrant,
+  permissionsLost,
 } from '../auth'
 import { getDb, resetDb, type MockUser } from '../db'
 import {
@@ -20,9 +21,11 @@ import {
   conflict,
   created,
   forbidden,
+  invalidRequest,
   noContent,
   notFound,
   ok,
+  optStr,
   str,
   strList,
   unauthorized,
@@ -33,7 +36,7 @@ import { DEFAULT_SCHEDULING_SETTINGS } from '../seed/defaults'
 
 /**
  * identity — rotas REAIS (A.3 e `GET /me`) com a mesma semântica do backend, mais as
- * lacunas (listagens, edição de acesso) que a SPA consome no modo mock.
+ * lacunas (listagem de restaurantes, correção do e-mail do dono) que a SPA consome no modo mock.
  *
  * As rotas reais seguem a ORDEM de avaliação do backend (`router.py` de identity):
  * autenticar (401) → schema do corpo (422 constante) → papel (422) → autorizar (403) →
@@ -133,13 +136,13 @@ function newUser(email: string, role: Role, tenantId: string, unitIds: string[],
 }
 
 function summary(user: MockUser): UserSummary {
-  return {
-    ...toUserResponse(user),
-    status: user.status,
-    employee_ids: getDb()
-      .employees.filter((e) => e.user_id === user.id)
-      .map((e) => e.id),
-  }
+  return { ...toUserResponse(user), role: user.role, status: user.status }
+}
+
+/** Espelho de `User.loses_access`: perder permissão ou unidade (trocar de unidade é perda). */
+function losesAccess(user: MockUser, role: Role, unitIds: string[]): boolean {
+  if (permissionsLost(user.role, role)) return true
+  return role !== 'owner' && user.unit_ids.some((id) => !unitIds.includes(id))
 }
 
 export function registerIdentityHandlers(router: MockRouter): void {
@@ -150,7 +153,7 @@ export function registerIdentityHandlers(router: MockRouter): void {
     const password = str(body, 'password')
     const email = normalizeEmail(rawEmail)
     const user = getDb().users.find((u) => u.email === email)
-    if (!user || user.password === null || user.password !== password || user.status === 'disabled') throw unauthorized()
+    if (!user || user.password === null || user.password !== password) throw unauthorized()
     return ok(issueTokens(user))
   })
 
@@ -355,36 +358,32 @@ export function registerIdentityHandlers(router: MockRouter): void {
     return created({ id: unit.id, restaurant_id: unit.restaurant_id, name: unit.name, timezone: unit.timezone })
   })
 
-  router.patch('/units/:unitId', (req) => {
+  // REAL (backend #236, ADR 0.0.0032): só o fuso. Restaurante alheio, unidade alheia e unidade
+  // inexistente são o mesmo 403; a chave IANA só é conferida depois da autorização (422).
+  router.patch('/restaurants/:restaurantId/units/:unitId', (req) => {
     const actor = actorOf(req)
-    if (!can(actor, 'manage_tenant')) throw forbidden()
+    const timezone = str(asObject(req.body), 'timezone')
+    if (actor.tenant_id !== req.params.restaurantId) throw forbidden()
     authorize(actor, 'manage_tenant', req.params.unitId)
-    const body = asObject(req.body)
     const unit = getDb().units.find((u) => u.id === req.params.unitId)
     if (!unit) throw forbidden()
-    if (typeof body.name === 'string') {
-      if (body.name.trim() === '') throw unprocessable('identity_error', 'nome de unidade não pode ser vazio')
-      unit.name = body.name
-    }
-    if (typeof body.timezone === 'string') {
-      if (!isIanaZone(body.timezone)) {
-        throw unprocessable('identity_error', `fuso horário inválido: '${body.timezone}' não é chave IANA conhecida`)
-      }
-      unit.timezone = body.timezone
-    }
+    if (!isIanaZone(timezone)) throw unprocessable('identity_error', `fuso horário inválido: '${timezone}' não é chave IANA conhecida`)
+    unit.timezone = timezone
     return ok({ ...unit })
   })
 
   // ── usuários ──────────────────────────────────────────────────────────────
+  // REAL (backend #328): o dono vê todas as contas; gerente e RH, a própria e as que dividem
+  // unidade com eles. Ordem de e-mail por ponto de código, como o `sorted` do Python.
   router.get('/users', (req) => {
     const actor = actorOf(req)
-    if (!can(actor, 'manage_users')) throw forbidden()
+    authorize(actor, 'view_users')
     const tenant = tenantOf(actor)
     const visible = new Set(visibleUnitIds(actor))
     const users = getDb()
       .users.filter((u) => u.tenant_id === tenant)
-      .filter((u) => actor.role === 'owner' || u.unit_ids.some((id) => visible.has(id)))
-      .sort((a, b) => a.email.localeCompare(b.email))
+      .filter((u) => actor.role === 'owner' || u.id === actor.id || u.unit_ids.some((id) => visible.has(id)))
+      .sort((a, b) => byCodePoint(a.email, b.email))
     return ok(users.map(summary))
   })
 
@@ -417,43 +416,37 @@ export function registerIdentityHandlers(router: MockRouter): void {
     return created(toUserResponse(user))
   })
 
-  // LACUNA: editar papel/unidades.
+  // REAL (backend #328, ADR 0.0.0035). Ordem do backend: schema → `view_users` → papel (422) →
+  // a própria conta (409) → conta visível (403) → poder criar a conta como ESTÁ e como FICARIA
+  // (403) → último dono com conta ativa (409). Conta alheia e inexistente são o mesmo 403.
   router.patch('/users/:userId', (req) => {
     const actor = actorOf(req)
-    const target = getDb().users.find((u) => u.id === req.params.userId && u.tenant_id === actor.tenant_id)
-    if (!target) throw notFound('identity_error', `usuário não encontrado: '${req.params.userId}'`)
-    if (target.id === actor.id) throw conflict('identity_error', 'você não pode alterar o próprio acesso')
     const body = asObject(req.body)
-    const role = body.role === undefined ? target.role : parseRole(str(body, 'role'))
-    const unitIds = body.unit_ids === undefined ? target.unit_ids : strList(body, 'unit_ids')
-    authorizeGrant(actor, target.role, target.unit_ids.length ? target.unit_ids : unitIds)
-    authorizeGrant(actor, role, unitIds)
-    target.role = role
-    target.unit_ids = role === 'owner' ? [] : [...new Set(unitIds)]
-    return ok(summary(target))
-  })
-
-  // LACUNA: desativar / reativar conta.
-  router.post('/users/:userId/deactivation', (req) => {
-    const actor = actorOf(req)
+    const rawRole = optStr(body, 'role')
+    const rawUnitIds = body.unit_ids == null ? undefined : strList(body, 'unit_ids')
+    if (rawRole === undefined && rawUnitIds === undefined) throw invalidRequest()
+    authorize(actor, 'view_users')
+    const tenant = tenantOf(actor)
+    const newRole = rawRole === undefined ? undefined : parseRole(rawRole)
+    if (req.params.userId === actor.id) throw conflict('identity_error', 'você não pode alterar o próprio acesso')
     const db = getDb()
-    const target = db.users.find((u) => u.id === req.params.userId && u.tenant_id === actor.tenant_id)
-    if (!target) throw notFound('identity_error', `usuário não encontrado: '${req.params.userId}'`)
-    if (target.id === actor.id) throw conflict('identity_error', 'você não pode desativar a própria conta')
-    authorizeGrant(actor, target.role, target.unit_ids.length ? target.unit_ids : visibleUnitIds(actor).slice(0, 1))
-    target.status = 'disabled'
-    db.sessions.forEach((s) => {
-      if (s.user_id === target.id) s.revoked = true
-    })
-    return ok(summary(target))
-  })
-
-  router.post('/users/:userId/reactivation', (req) => {
-    const actor = actorOf(req)
-    const target = getDb().users.find((u) => u.id === req.params.userId && u.tenant_id === actor.tenant_id)
-    if (!target) throw notFound('identity_error', `usuário não encontrado: '${req.params.userId}'`)
-    authorizeGrant(actor, target.role, target.unit_ids.length ? target.unit_ids : visibleUnitIds(actor).slice(0, 1))
-    target.status = target.password === null ? 'pending' : 'active'
+    const target = db.users.find((u) => u.id === req.params.userId && u.tenant_id === tenant)
+    if (!target) throw forbidden()
+    authorizeGrant(actor, target.role, target.unit_ids)
+    const role = newRole ?? target.role
+    const unitIds = [...new Set(rawUnitIds ?? target.unit_ids)]
+    authorizeGrant(actor, role, unitIds)
+    if (target.role === 'owner' && role !== 'owner') {
+      const others = db.users.some((u) => u.tenant_id === tenant && u.role === 'owner' && u.id !== target.id && u.status === 'active')
+      if (!others) throw conflict('identity_error', 'o restaurante ficaria sem dono com conta ativa')
+    }
+    if (losesAccess(target, role, unitIds)) {
+      db.sessions.forEach((s) => {
+        if (s.user_id === target.id) s.revoked = true
+      })
+    }
+    target.role = role
+    target.unit_ids = unitIds
     return ok(summary(target))
   })
 

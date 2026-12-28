@@ -344,10 +344,10 @@ describe('apiFetch — rotas previstas (ADR 0.0.0004)', () => {
   it('modo live: lança not_available SEM chamar o transporte', async () => {
     envState.apiMode = 'live'
     const transport = install({ status: 200, body: {} })
-    const error = await failure(apiFetch('/users', { planned: PLANNED.userList }))
+    const error = await failure(apiFetch('/restaurants', { planned: PLANNED.restaurantList }))
     expect(transport).not.toHaveBeenCalled()
-    expect(error).toMatchObject({ status: 501, type: 'not_available', isNotAvailable: true, planned: PLANNED.userList })
-    expect(error.message).toContain(plannedObject(PLANNED.userList))
+    expect(error).toMatchObject({ status: 501, type: 'not_available', isNotAvailable: true, planned: PLANNED.restaurantList })
+    expect(error.message).toContain(plannedObject(PLANNED.restaurantList))
   })
 
   it('modo live: a mensagem cita a Stage quando há uma', async () => {
@@ -366,7 +366,7 @@ describe('apiFetch — rotas previstas (ADR 0.0.0004)', () => {
 
   it('modo mock: a rota prevista é servida pelo transporte', async () => {
     const transport = install({ status: 200, body: { user: {} } })
-    await expect(apiFetch('/users', { planned: PLANNED.userList })).resolves.toEqual({ user: {} })
+    await expect(apiFetch('/restaurants', { planned: PLANNED.restaurantList })).resolves.toEqual({ user: {} })
     expect(transport).toHaveBeenCalledTimes(1)
   })
 

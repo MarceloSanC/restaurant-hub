@@ -22,11 +22,8 @@ export const createUnitSchema = z.object({
 })
 export type CreateUnitValues = z.infer<typeof createUnitSchema>
 
-export const editUnitSchema = z.object({
-  name: unitNameField,
-  timezone: z.string().min(1, 'Escolha o fuso horário.'),
-})
-export type EditUnitValues = z.infer<typeof editUnitSchema>
+export const changeTimezoneSchema = createUnitSchema.pick({ timezone: true })
+export type ChangeTimezoneValues = z.infer<typeof changeTimezoneSchema>
 
 /** Ids são strings opacas (UUID gerado pelo servidor): só exigimos que não haja espaço. */
 export const existingUnitSchema = z.object({

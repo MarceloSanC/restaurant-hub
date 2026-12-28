@@ -1,4 +1,5 @@
-import type { AccountStatus, RestaurantSummary } from '@/shared/api/planned'
+import type { RestaurantSummary } from '@/shared/api/planned'
+import type { AccountStatus } from '@/shared/api/schema'
 import { plural } from '@/shared/lib/format'
 import { Badge, type BadgeVariant } from '@/shared/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
@@ -10,7 +11,6 @@ import { InviteOwnerDialog } from './InviteOwnerDialog'
 const OWNER_STATUS: Record<AccountStatus, { label: string; variant: BadgeVariant }> = {
   active: { label: 'Ativo', variant: 'positive' },
   pending: { label: 'Convite pendente', variant: 'warning' },
-  disabled: { label: 'Desativado', variant: 'neutral' },
 }
 
 /** Listagem da plataforma (rota PREVISTA): restaurante, donos com o estado da conta e nº de unidades. */

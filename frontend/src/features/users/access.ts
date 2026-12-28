@@ -1,5 +1,4 @@
-import type { UserSummary } from '@/shared/api/planned'
-import type { Role, MyUnitResponse } from '@/shared/api/schema'
+import type { Role, MyUnitResponse, UpdateUserAccessRequest, UserSummary } from '@/shared/api/schema'
 import { grantableRoles } from '@/entities/session'
 
 /** Nomes das unidades do usuário; as que o ator não enxerga viram uma contagem. */
@@ -13,15 +12,29 @@ export function describeUnits(user: Pick<UserSummary, 'role' | 'unit_ids'>, unit
 }
 
 /**
- * Por que o ator NÃO pode alterar este usuário (ou `null` se pode). Espelha o servidor:
- * ninguém altera o próprio acesso, nem um papel que não detém, nem alguém com unidade
- * fora do seu alcance (salvar derrubaria esse vínculo sem o ator ver).
+ * Por que o ator NÃO pode alterar este usuário (ou `null` se pode). Espelha o servidor (ADR
+ * 0.0.0035 do backend): ninguém altera o próprio acesso, e quem edita precisa poder criar a
+ * conta como ela está — papel que ele concede e só unidades que ele enxerga, ao menos uma.
  */
 export function lockReason(user: UserSummary, actor: { id: string; role: Role }, units: MyUnitResponse[]): string | null {
   if (user.id === actor.id) return 'Você não altera o próprio acesso'
-  if (!grantableRoles(actor.role).includes(user.role as Role)) return 'Só o dono altera este papel'
-  if (actor.role !== 'owner' && user.unit_ids.some((id) => !units.some((u) => u.id === id))) {
-    return 'Só o dono altera: há unidades fora do seu acesso'
+  if (!grantableRoles(actor.role).includes(user.role)) return 'Só o dono altera este papel'
+  if (actor.role !== 'owner') {
+    if (user.unit_ids.length === 0) return 'Só o dono altera: a conta não tem unidade'
+    if (user.unit_ids.some((id) => !units.some((u) => u.id === id))) return 'Só o dono altera: há unidades fora do seu acesso'
   }
   return null
+}
+
+/**
+ * Corpo do `PATCH /users/{id}` só com o que mudou, ou `null` se nada mudou (corpo vazio é
+ * 422). Omitir o que ficou igual evita desfazer a edição que outra pessoa salvou no meio-tempo.
+ */
+export function accessChange(user: UserSummary, next: { role: Role; unitIds: string[] }): UpdateUserAccessRequest | null {
+  const sameUnits = next.unitIds.length === user.unit_ids.length && next.unitIds.every((id) => user.unit_ids.includes(id))
+  if (next.role === user.role && sameUnits) return null
+  return {
+    ...(next.role !== user.role && { role: next.role }),
+    ...(!sameUnits && { unit_ids: next.unitIds }),
+  }
 }

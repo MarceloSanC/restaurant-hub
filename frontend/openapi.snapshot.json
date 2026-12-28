@@ -5,6 +5,37 @@
   "version": "0.1.0"
  },
  "paths": {
+  "/health": {
+   "get": {
+    "tags": [
+     "health"
+    ],
+    "summary": "Sa\u00fade da aplica\u00e7\u00e3o",
+    "operationId": "get_health_health_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HealthResponse"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Service Unavailable",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HealthResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/auth/login": {
    "post": {
     "tags": [
@@ -425,6 +456,30 @@
    }
   },
   "/api/v1/users": {
+   "get": {
+    "tags": [
+     "identity"
+    ],
+    "summary": "List Users",
+    "description": "As contas do restaurante do **ator**, em ordem de e-mail (issue #328).\n\nExige `view_users` (dono, gerente e RH). O dono recebe todas; gerente e RH, a\npr\u00f3pria e as que t\u00eam v\u00ednculo com alguma unidade sua. Nenhum campo de senha, hash,\ntoken ou link. Sem par\u00e2metros e sem pagina\u00e7\u00e3o (ADR 0.0.0035).",
+    "operationId": "list_users_api_v1_users_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/UserSummaryResponse"
+         },
+         "type": "array",
+         "title": "Response List Users Api V1 Users Get"
+        }
+       }
+      }
+     }
+    }
+   },
    "post": {
     "tags": [
      "identity"
@@ -449,6 +504,60 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/UserResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/users/{user_id}": {
+   "patch": {
+    "tags": [
+     "identity"
+    ],
+    "summary": "Update User Access",
+    "description": "Muda o papel e as unidades de uma conta do restaurante do **ator** (issue #328).\n\nA borda confere `view_users`, que n\u00e3o depende da conta alvo; o requisito inteiro \u2014 o\nde criar a conta como ela est\u00e1 **e** como ela ficaria \u2014 \u00e9 do use case, que a l\u00ea na\nvez do restaurante (ADR 0.0.0035).\n\n- 403 de corpo constante: papel ou unidade que o ator n\u00e3o poderia conceder, conta de\n  outro restaurante e conta inexistente, sem distin\u00e7\u00e3o.\n- 409: a pr\u00f3pria conta, ou a mudan\u00e7a que deixaria o restaurante sem dono com conta\n  ativa.\n\nSe o acesso diminui, as sess\u00f5es da conta caem.",
+    "operationId": "update_user_access_api_v1_users__user_id__patch",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[^\\x00]+$",
+       "title": "User Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UpdateUserAccessRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserSummaryResponse"
         }
        }
       }
@@ -2252,6 +2361,15 @@
  },
  "components": {
   "schemas": {
+   "AccountStatus": {
+    "type": "string",
+    "enum": [
+     "pending",
+     "active"
+    ],
+    "title": "AccountStatus",
+    "description": "`PENDING`: convidada, ainda sem senha definida, mesmo que o convite tenha vencido.\n\nConta desativada n\u00e3o existe (issue #259)."
+   },
    "AcknowledgementPayload": {
     "properties": {
      "key": {
@@ -3229,6 +3347,24 @@
     },
     "type": "object",
     "title": "HTTPValidationError"
+   },
+   "HealthResponse": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "ok",
+       "unavailable"
+      ],
+      "title": "Status"
+     }
+    },
+    "type": "object",
+    "required": [
+     "status"
+    ],
+    "title": "HealthResponse",
+    "description": "Estado da aplica\u00e7\u00e3o, sem detalhe interno."
    },
    "ImpersonationRequest": {
     "properties": {
@@ -4216,6 +4352,39 @@
     "title": "UpdateSchedulingSettingsRequest",
     "description": "`PUT /scheduling-settings` \u2014 a configura\u00e7\u00e3o inteira sobre a vers\u00e3o vista (0: nunca)."
    },
+   "UpdateUserAccessRequest": {
+    "properties": {
+     "role": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Role"
+     },
+     "unit_ids": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string",
+         "pattern": "^[^\\x00]+$"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit Ids"
+     }
+    },
+    "type": "object",
+    "title": "UpdateUserAccessRequest",
+    "description": "Edi\u00e7\u00e3o do papel e das unidades de uma conta (issue #328).\n\nS\u00f3 o que muda: campo ausente ou `null` mant\u00e9m o gravado, e o corpo precisa trazer ao\nmenos um dos dois. `unit_ids` **substitui** a lista inteira. Sem `tenant_id` (nota 3\ndo m\u00f3dulo), sem e-mail e sem senha: nenhum dos tr\u00eas muda por aqui."
+   },
    "UserResponse": {
     "properties": {
      "id": {
@@ -4259,6 +4428,54 @@
     ],
     "title": "UserResponse",
     "description": "Usu\u00e1rio criado.\n\nCarrega `tenant_id` porque o cliente precisa saber em que tenant a conta\nnasceu \u2014 mas o valor \u00e9 o que o servidor **decidiu**, n\u00e3o o que o request\npediu."
+   },
+   "UserSummaryResponse": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "role": {
+      "type": "string",
+      "title": "Role"
+     },
+     "tenant_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tenant Id"
+     },
+     "unit_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Unit Ids"
+     },
+     "status": {
+      "$ref": "#/components/schemas/AccountStatus"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "email",
+     "role",
+     "tenant_id",
+     "unit_ids",
+     "status"
+    ],
+    "title": "UserSummaryResponse",
+    "description": "Uma conta do restaurante na listagem, ou como ficou depois de editada (issue #328).\n\n`status`: `pending` para quem foi convidado e ainda n\u00e3o definiu a senha, `active`\npara os demais. `unit_ids` traz todos os v\u00ednculos da conta, inclusive os de unidade\nque quem pede n\u00e3o enxerga \u2014 conta com v\u00ednculo assim s\u00f3 o dono edita (ADR 0.0.0035)."
    },
    "ValidationConfigPayload": {
     "properties": {

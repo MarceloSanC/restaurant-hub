@@ -7,7 +7,7 @@ technical da Stage cita.
 
 | Roteiro | Como roda | O que confere |
 |---|---|---|
-| `roles.mjs` | `npm run smoke:live -- --out <arquivo>` | por papel (admin da plataforma, dono, gerente, RH, funcionária): login pela tela, início, menu lateral (o que aparece e o que some), seletor de unidade, "Novo funcionário" na equipe, "Nova função" em funções, "Criar escala da semana" (dono e gerente sim, RH não), minha escala (o admin recebe "Acesso negado"), restaurantes da plataforma (só o admin), seções de Configurações, seção negada aberta pela URL, configuração da escala (dono edita; os demais, "Acesso negado"), nenhum 403 da API e console sem erro |
+| `roles.mjs` | `npm run smoke:live -- --out <arquivo>` | por papel (admin da plataforma, dono, gerente, RH, funcionária): login pela tela, início, menu lateral (o que aparece e o que some), seletor de unidade, "Novo funcionário" na equipe, "Nova função" em funções, "Adicionar turno" na escala (dono e gerente sim, RH não), minha escala (o admin recebe "Acesso negado"), restaurantes da plataforma (só o admin), seções de Configurações, seção negada aberta pela URL, usuários (lista da rota real, a própria conta sem edição), unidades (dono troca o fuso), configuração da escala (dono edita; gerente, RH e funcionária em somente leitura), nenhum 403 da API e console sem erro |
 | `me-units.mjs` | `node scripts/live-smoke/me-units.mjs` | unidades da sessão pelo `GET /me` (Stage 2.1; variáveis no cabeçalho do arquivo) |
 
 O esperado de cada papel em `roles.mjs` sai do mapa papel → permissões do backend
@@ -51,7 +51,7 @@ Todas com a **mesma senha** (`LIVE_PASSWORD`). Nenhuma credencial fica no reposi
 4. **Funcionária.** Como dono ou gerente, cadastre um funcionário (Equipe → Novo funcionário) e crie
    o login dele na aba Login; defina a senha pelo link.
 
-O módulo Escala precisa estar ligado no restaurante (o default): é ele que mostra Escalas e Minha
+O módulo Escala precisa estar ligado no restaurante (o default): é ele que mostra Escala e Minha
 escala no menu.
 
 ## Variáveis

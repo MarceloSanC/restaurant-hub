@@ -10,6 +10,8 @@ export type Permission =
   | 'manage_platform'
   | 'manage_tenant'
   | 'manage_users'
+  // listar as contas (issue #328 do backend): acompanha `manage_users`
+  | 'view_users'
   | 'manage_staff'
   | 'manage_job_functions'
   // escala — mapa de papéis do backend desde a Stage 4.5; as de configuração são tenant-wide:
@@ -28,6 +30,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   owner: [
     'manage_tenant',
     'manage_users',
+    'view_users',
     'manage_staff',
     'manage_job_functions',
     'view_schedule',
@@ -40,6 +43,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   ],
   manager: [
     'manage_users',
+    'view_users',
     'manage_staff',
     'manage_job_functions',
     'view_schedule',
@@ -52,6 +56,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   // RH = gerente em identity/staff; na escala só LÊ (ADR 4.1.0004).
   hr: [
     'manage_users',
+    'view_users',
     'manage_staff',
     'manage_job_functions',
     'view_schedule',
@@ -96,6 +101,7 @@ const SERVER_PERMISSIONS: ReadonlySet<Permission> = new Set([
   'manage_platform',
   'manage_tenant',
   'manage_users',
+  'view_users',
   'manage_staff',
   'manage_job_functions',
   'view_schedule',

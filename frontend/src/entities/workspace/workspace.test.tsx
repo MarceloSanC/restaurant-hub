@@ -8,7 +8,7 @@ import { fetchTransport, setTransport } from '@/shared/api/transport'
 const envState = vi.hoisted(() => ({ apiBaseUrl: 'http://api.test', apiMode: 'mock' as 'mock' | 'live', mockScenario: undefined }))
 vi.mock('@/shared/config/env', () => ({ env: envState }))
 
-import { apiFailure, captureTransport, spyOnTransport } from '@/test/helpers'
+import { captureTransport, spyOnTransport } from '@/test/helpers'
 import { IDS, installMock, loginAs, Providers, type TestAccount } from '@/test/render'
 import { DEFAULT_TIMEZONE, workspaceApi, workspaceKeys } from './api'
 import { lastUnit, rememberUnit, useCurrentUnit, useWorkspace } from './useWorkspace'
@@ -191,19 +191,22 @@ describe('workspaceApi / workspaceKeys', () => {
       url: '/api/v1/restaurants/r%201%2Fx/units',
       body: { name: 'Centro', timezone: 'America/Sao_Paulo' },
     })
-    await workspaceApi.updateUnit('u/1', { name: 'Matriz', timezone: 'America/Manaus' })
-    expect(capture.last()).toMatchObject({ method: 'PATCH', url: '/api/v1/units/u%2F1', body: { name: 'Matriz', timezone: 'America/Manaus' } })
+    await workspaceApi.changeUnitTimezone('r 1/x', 'u/1', { timezone: 'America/Manaus' })
+    expect(capture.last()).toMatchObject({
+      method: 'PATCH',
+      url: '/api/v1/restaurants/r%201%2Fx/units/u%2F1',
+      body: { timezone: 'America/Manaus' },
+    })
     capture.restore()
   })
 
-  it('modo live: updateUnit é PREVISTA (not_available, sem rede); me e createUnit são reais', async () => {
+  it('modo live: me, createUnit e changeUnitTimezone são reais (vão à rede)', async () => {
     envState.apiMode = 'live'
     const capture = captureTransport(() => ({ status: 201, body: { id: 'u', restaurant_id: 'r', name: 'Centro', timezone: 'America/Sao_Paulo' } }))
-    expect((await apiFailure(workspaceApi.updateUnit('u', { name: 'x' }))).planned?.stage).toBeNull()
-    expect(capture.requests).toHaveLength(0)
     await expect(workspaceApi.createUnit('r', { name: 'Centro', timezone: 'America/Sao_Paulo' })).resolves.toMatchObject({ id: 'u' })
+    await workspaceApi.changeUnitTimezone('r', 'u', { timezone: 'America/Manaus' })
     await workspaceApi.me()
-    expect(capture.requests.map((r) => r.url)).toEqual(['/api/v1/restaurants/r/units', '/api/v1/me'])
+    expect(capture.requests.map((r) => r.url)).toEqual(['/api/v1/restaurants/r/units', '/api/v1/restaurants/r/units/u', '/api/v1/me'])
     capture.restore()
   })
 
