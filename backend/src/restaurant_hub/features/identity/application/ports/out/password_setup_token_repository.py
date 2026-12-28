@@ -42,8 +42,14 @@ cada regra existe por um motivo concreto:
 5. **Nada reescreve um `consumed_at` já gravado.** `consume` e
    `invalidate_all_for_user` só tocam linhas com `consumed_at IS NULL` — o
    instante do primeiro consumo é o dado que a forense de um token vazado precisa.
+6. **O convite em aberto é o que marca a conta pendente** (issue #328, ADR 0.0.0035).
+   Convite (`INVITATION`) com `consumed_at` nulo existe exatamente enquanto a conta
+   nunca definiu senha: ele nasce com a conta, a redenção de qualquer token o
+   consome, e um pedido de redefinição não o toca (regra 3). Por isso `purge_expired`
+   o preserva mesmo expirado — apagá-lo faria a conta pendente passar por ativa.
 """
 
+from collections.abc import Collection
 from datetime import datetime
 from typing import Protocol
 
@@ -108,8 +114,19 @@ class PasswordSetupTokenRepository(Protocol):
         """
         ...
 
+    def list_users_with_open_invitation(self, user_ids: Collection[UserId]) -> frozenset[UserId]:
+        """Quais das contas pedidas têm convite não consumido — as **pendentes** (regra 6).
+
+        Convite expirado conta: a conta segue sem senha. Redefinição não conta. Conta
+        desconhecida, ou criada já com senha, fica de fora do resultado.
+        """
+        ...
+
     def purge_expired(self, before: datetime) -> int:
         """Remove os tokens já expirados em `before`. Devolve quantos removeu.
+
+        **Preserva o convite não consumido**, mesmo expirado (regra 6): ele é o que
+        diz que a conta está pendente. Sai no expurgo seguinte à definição da senha.
 
         O predicado é `expires_at <= before`, **inclusive** — a mesma fronteira de
         `is_usable`, que é half-open. Um `<` aqui deixaria para trás exatamente o

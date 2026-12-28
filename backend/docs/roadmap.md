@@ -388,6 +388,7 @@ Stages, e seu número fica no `issue_id` do `technical.md`.
 | [#288](https://github.com/MarceloSanC/restaurant-hub/issues/288) | Monorepo: backend em `backend/` e frontend em `frontend/`, com o histórico do frontend | shared | estrutura + .github + .claude + tooling | done | — |
 | [#319](https://github.com/MarceloSanC/restaurant-hub/issues/319) | Liberar a leitura da configuração da escala a todo papel do tenant | scheduling | identity domain + scheduling application + adapters/inbound/http | done | `4.8-scheduling-settings` |
 | [#322](https://github.com/MarceloSanC/restaurant-hub/issues/322) | O aviso de publicação lê o e-mail de login pela `IdentityFacade` | scheduling + identity | application + adapters/out | done | `4.6-schedule-notifications`, #284 |
+| [#328](https://github.com/MarceloSanC/restaurant-hub/issues/328) | Listar usuários do restaurante e editar papel e unidades | identity | domain + application + adapters | done | #269, #282, #319 |
 
 **Legenda de status (issue):** `open`, `blocked`, `placeholder`, `done`. Vocabulário ditado pelo
 consumidor desta tabela, [`PROMPT-issue-single-session.md`](./_arquivo/processo/PROMPT-issue-single-session.md):

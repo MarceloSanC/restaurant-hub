@@ -6,7 +6,7 @@ sabe com qual implementação está falando. O ponto de cada parametrização:
 - **L1 por método de escrita.** A atomicidade não é propriedade da unidade
   sozinha: é da unidade **e** de cada repositório pedir a conexão dela. Um método
   esquecido escapa da unidade em silêncio; por isso a lei é exercida método a
-  método, os doze.
+  método, todos os dos ports.
 - **L3 com erro originado no banco.** Um injetor em Python que levanta antes de
   delegar nunca aborta a transação do Postgres — e é justamente o aborto que o
   savepoint por chamada existe para conter. O teste usa uma violação real de
@@ -93,11 +93,16 @@ def _sessao(n: str, *, expirada: bool = False, user: str = "user-1") -> Session:
     )
 
 
-def _token(n: str, *, expirado: bool = False) -> PasswordSetupToken:
+def _token(
+    n: str,
+    *,
+    expirado: bool = False,
+    purpose: SetupTokenPurpose = SetupTokenPurpose.INVITATION,
+) -> PasswordSetupToken:
     return PasswordSetupToken(
         id=SetupTokenId(f"tok-{n}"),
         user_id=UserId("user-1"),
-        purpose=SetupTokenPurpose.INVITATION,
+        purpose=purpose,
         token_fingerprint=f"tfp::{n}",
         issued_at=_AGORA - 2 * _DIA,
         expires_at=_AGORA - _DIA if expirado else _AGORA + _DIA,
@@ -118,18 +123,23 @@ def _semear(repos: Repositorios) -> None:
     repos.sessoes.add(_sessao("1"))
     repos.sessoes.add(_sessao("x", expirada=True))
     repos.tokens_de_setup.add(_token("1"))
-    repos.tokens_de_setup.add(_token("x", expirado=True))
+    # Redefinição, e não convite: o convite em aberto o expurgo preserva (issue #328).
+    repos.tokens_de_setup.add(_token("x", expirado=True, purpose=SetupTokenPurpose.PASSWORD_RESET))
 
 
 def _retrato(repos: Repositorios) -> tuple[object, ...]:
     """Tudo o que as escritas da tabela abaixo podem mudar, lido pelos próprios ports."""
     credenciais = repos.usuarios.find_credentials_by_email(Email("um@x.com"))
     unit_a1 = repos.unidades.find_by_id(UnitId("unit-a1"))
+    user_1 = repos.usuarios.find_by_id(UserId("user-1"))
     return (
         repos.restaurantes.find_by_id(RestaurantId("rest-b")),
         # O fuso, não a entidade: `Unit` compara por identidade.
         unit_a1.timezone if unit_a1 is not None else None,
         repos.unidades.find_by_id(UnitId("unit-a2")),
+        # O papel, não a entidade: `User` também compara por identidade.
+        user_1.role if user_1 is not None else None,
+        repos.usuarios.list_memberships(UserId("user-1")),
         repos.usuarios.find_by_id(UserId("user-2")),
         repos.usuarios.list_memberships(UserId("user-2")),
         credenciais.password_hash if credenciais is not None else None,
@@ -151,7 +161,17 @@ def _vincular_user_2(repos: Repositorios) -> None:
     repos.usuarios.add(user_2, _HASH, [user_2.link_to_unit(unidade)])
 
 
-# Os treze métodos de escrita dos cinco ports. Um método novo de escrita num port de
+def _editar_acesso_do_user_1(repos: Repositorios) -> None:
+    """Issue #328 — o dono vira gerente da `unit-a1`: papel e vínculo numa chamada."""
+    unidade = repos.unidades.find_by_id(UnitId("unit-a1"))
+    usuario = repos.usuarios.find_by_id(UserId("user-1"))
+    assert unidade is not None
+    assert usuario is not None
+    gerente = usuario.change_role(Role.MANAGER)
+    repos.usuarios.update_access(gerente, [gerente.link_to_unit(unidade)])
+
+
+# Os quatorze métodos de escrita dos cinco ports. Um método novo de escrita num port de
 # identity precisa entrar aqui — é o que mantém a L1 total, e o teste de totalidade
 # do fim do módulo reprova enquanto ele não entra.
 _ESCRITAS: dict[str, Callable[[Repositorios], object]] = {
@@ -166,6 +186,7 @@ _ESCRITAS: dict[str, Callable[[Repositorios], object]] = {
     "usuarios.set_password_hash": lambda r: r.usuarios.set_password_hash(
         UserId("user-1"), PasswordHash("hashed::dois")
     ),
+    "usuarios.update_access": _editar_acesso_do_user_1,
     "sessoes.add": lambda r: r.sessoes.add(_sessao("2")),
     "sessoes.revoke": lambda r: r.sessoes.revoke(SessionId("sess-1"), _AGORA),
     "sessoes.revoke_all_for_user": lambda r: r.sessoes.revoke_all_for_user(
@@ -214,7 +235,7 @@ def test_l1_escrita_mantida_quando_a_unidade_sai_normalmente(
     assert _retrato(repos) != antes
 
 
-def test_l1_as_doze_escritas_juntas_somem_juntas(repos: Repositorios) -> None:
+def test_l1_todas_as_escritas_juntas_somem_juntas(repos: Repositorios) -> None:
     _semear(repos)
     antes = _retrato(repos)
 
@@ -297,6 +318,12 @@ def _token_1_consumido(repos: Repositorios) -> bool:
     return token is not None and token.consumed_at is not None
 
 
+def _convite_do_user_1_em_aberto(repos: Repositorios) -> bool:
+    return UserId("user-1") in repos.tokens_de_setup.list_users_with_open_invitation(
+        [UserId("user-1")]
+    )
+
+
 _LEITURAS: dict[str, _Leitura] = {
     "restaurantes.find_by_id": _Leitura(
         _ESCRITAS["restaurantes.add"],
@@ -325,6 +352,21 @@ _LEITURAS: dict[str, _Leitura] = {
     ),
     "usuarios.list_memberships": _Leitura(
         _vincular_user_2, lambda r: len(r.usuarios.list_memberships(UserId("user-2"))) == 1
+    ),
+    # Issue #328 (ADR 0.0.0035) — as leituras da listagem de contas.
+    "usuarios.list_by_tenant": _Leitura(
+        _vincular_user_2,
+        lambda r: "user-2" in {u.id for u in r.usuarios.list_by_tenant(RestaurantId("rest-a"))},
+    ),
+    "usuarios.list_memberships_by_tenant": _Leitura(
+        _vincular_user_2,
+        lambda r: (
+            "user-2"
+            in {m.user_id for m in r.usuarios.list_memberships_by_tenant(RestaurantId("rest-a"))}
+        ),
+    ),
+    "tokens.list_users_with_open_invitation": _Leitura(
+        _ESCRITAS["tokens.consume"], lambda r: not _convite_do_user_1_em_aberto(r)
     ),
     "sessoes.find_by_fingerprint": _Leitura(
         _ESCRITAS["sessoes.revoke"],
@@ -444,6 +486,11 @@ _PORT_DO_PREFIXO: dict[str, type] = {
 }
 
 
+# Issue #328 — a trava não grava nem lê estado: a fila que ela abre tem teste próprio, contra
+# o Postgres, em `test_update_user_access_concorrente.py`.
+_NEM_ESCRITA_NEM_LEITURA = frozenset({"usuarios.lock_access_changes"})
+
+
 def _ports_de_repositorio_de_identity() -> set[type]:
     """Os `Protocol` de `ports/out/*_repository.py` de identity — derivado do pacote."""
     pasta = pathlib.Path(ports_out_de_identity.__file__).parent
@@ -484,4 +531,5 @@ def test_as_tabelas_de_l1_e_l4_cobrem_todo_metodo_dos_ports_de_repositorio() -> 
         for metodo in _metodos_publicos(port)
     }
     assert set(_ESCRITAS).isdisjoint(_LEITURAS)
-    assert set(_ESCRITAS) | set(_LEITURAS) == metodos
+    assert _NEM_ESCRITA_NEM_LEITURA.isdisjoint(set(_ESCRITAS) | set(_LEITURAS))
+    assert set(_ESCRITAS) | set(_LEITURAS) | _NEM_ESCRITA_NEM_LEITURA == metodos

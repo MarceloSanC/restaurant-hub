@@ -148,6 +148,35 @@ class UnitNotVisibleError(IdentityError):
         super().__init__(f"usuário {user_id!r} não enxerga a unidade {unit_id!r}")
 
 
+class UserNotVisibleError(IdentityError):
+    """A conta alvo não é do restaurante do ator, ou não existe (issue #328).
+
+    Os dois casos são a mesma recusa, como em `UnitNotVisibleError`: distinguir
+    "não existe" de "é de outro restaurante" diria quais ids existem.
+    """
+
+    def __init__(self, actor_id: str, user_id: str) -> None:
+        super().__init__(f"usuário {actor_id!r} não enxerga a conta {user_id!r}")
+
+
+class OwnAccessChangeError(IdentityError):
+    """O ator tentou mudar o próprio papel ou as próprias unidades (issue #328)."""
+
+    def __init__(self) -> None:
+        super().__init__("você não pode alterar o próprio acesso")
+
+
+class LastOwnerError(IdentityError):
+    """A mudança deixaria o restaurante sem dono com conta ativa (issue #328).
+
+    Dono com convite pendente não conta: ele ainda não consegue entrar, e o convite
+    pode ter ido para um e-mail errado.
+    """
+
+    def __init__(self) -> None:
+        super().__init__("o restaurante ficaria sem dono com conta ativa")
+
+
 class RestaurantAlreadyExistsError(IdentityApplicationError):
     """Restaurante com o mesmo id já gravado.
 

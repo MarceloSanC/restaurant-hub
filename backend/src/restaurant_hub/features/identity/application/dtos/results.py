@@ -28,9 +28,11 @@ chamadores, que é exatamente onde ela não deve morar.
 como para os outros, contado pelo sítio da classe.
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from restaurant_hub.features.identity.application.dtos.account_status import AccountStatus
 from restaurant_hub.features.identity.application.dtos.tokens import IssuedRefreshToken
 from restaurant_hub.features.identity.domain.entities.restaurant import Restaurant
 from restaurant_hub.features.identity.domain.entities.unit import Unit
@@ -66,6 +68,23 @@ class UserResult:
     role: Role
     tenant_id: RestaurantId | None
     unit_ids: tuple[UnitId, ...]
+
+
+@dataclass(frozen=True)
+class UserSummaryResult:
+    """Uma conta do restaurante: quem é, o que alcança e em que situação está (issue #328).
+
+    `unit_ids` são **todos** os vínculos da conta, em ordem de id, inclusive os de
+    unidade que o ator não enxerga: omiti-los faria uma edição derrubar vínculo sem
+    ninguém ver (ADR 0.0.0035).
+    """
+
+    id: UserId
+    email: Email
+    role: Role
+    tenant_id: RestaurantId | None
+    unit_ids: tuple[UnitId, ...]
+    status: AccountStatus
 
 
 @dataclass(frozen=True)
@@ -235,7 +254,7 @@ def to_user_result(user: User, memberships: tuple[UnitMembership, ...]) -> UserR
 
     Recebe os vínculos **efetivamente gravados**, e não os pedidos: é o que o
     docstring da classe promete, e a ordem em que eles chegam é observável na
-    resposta (`_link_units` deduplica preservando-a).
+    resposta (`link_units` deduplica preservando-a).
     """
     return UserResult(
         id=user.id,
@@ -243,6 +262,20 @@ def to_user_result(user: User, memberships: tuple[UnitMembership, ...]) -> UserR
         role=user.role,
         tenant_id=user.tenant_id,
         unit_ids=tuple(membership.unit_id for membership in memberships),
+    )
+
+
+def to_user_summary_result(
+    user: User, memberships: Iterable[UnitMembership], status: AccountStatus
+) -> UserSummaryResult:
+    """O único sítio de construção de `UserSummaryResult` (regra 8)."""
+    return UserSummaryResult(
+        id=user.id,
+        email=user.email,
+        role=user.role,
+        tenant_id=user.tenant_id,
+        unit_ids=tuple(sorted(membership.unit_id for membership in memberships)),
+        status=status,
     )
 
 

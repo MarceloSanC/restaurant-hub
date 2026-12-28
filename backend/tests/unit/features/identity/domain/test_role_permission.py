@@ -56,6 +56,7 @@ def test_permission_e_conjunto_fechado() -> None:
         "view_own_schedule",
         "manage_schedule_settings",
         "view_schedule_settings",
+        "view_users",
     }
 
 
@@ -107,6 +108,7 @@ def test_mapa_de_permissoes_e_total_sobre_todos_os_papeis() -> None:
                 Permission.VIEW_OWN_SCHEDULE,
                 Permission.MANAGE_SCHEDULE_SETTINGS,
                 Permission.VIEW_SCHEDULE_SETTINGS,
+                Permission.VIEW_USERS,
             },
         ),
         (
@@ -119,6 +121,7 @@ def test_mapa_de_permissoes_e_total_sobre_todos_os_papeis() -> None:
                 Permission.MANAGE_SCHEDULE,
                 Permission.VIEW_OWN_SCHEDULE,
                 Permission.VIEW_SCHEDULE_SETTINGS,
+                Permission.VIEW_USERS,
             },
         ),
         (
@@ -130,6 +133,7 @@ def test_mapa_de_permissoes_e_total_sobre_todos_os_papeis() -> None:
                 Permission.VIEW_SCHEDULE,
                 Permission.VIEW_OWN_SCHEDULE,
                 Permission.VIEW_SCHEDULE_SETTINGS,
+                Permission.VIEW_USERS,
             },
         ),
         (Role.EMPLOYEE, {Permission.VIEW_OWN_SCHEDULE, Permission.VIEW_SCHEDULE_SETTINGS}),
@@ -204,6 +208,14 @@ def test_so_o_owner_detem_a_configuracao_de_escala() -> None:
     assert [r for r in Role if Permission.MANAGE_SCHEDULE_SETTINGS in r.permissions] == [Role.OWNER]
 
 
+def test_so_quem_gerencia_contas_as_lista() -> None:
+    """Issue #328 (ADR 0.0.0035) — quem convida vê quem já aceitou; o `employee`, não."""
+    assert {r for r in Role if Permission.VIEW_USERS in r.permissions} == {
+        r for r in Role if Permission.MANAGE_USERS in r.permissions
+    }
+    assert Permission.VIEW_USERS not in Role.EMPLOYEE.permissions
+
+
 def test_todo_papel_do_restaurante_le_a_configuracao_de_escala() -> None:
     """Issue #319 — todo papel do restaurante lê a configuração; o `platform_admin`, não."""
     assert [r for r in Role if Permission.VIEW_SCHEDULE_SETTINGS in r.permissions] == list(
@@ -255,6 +267,7 @@ def test_tenant_wide_permissions_e_a_lista_esperada_explicita() -> None:
         Permission.MANAGE_JOB_FUNCTIONS,
         Permission.MANAGE_SCHEDULE_SETTINGS,
         Permission.VIEW_SCHEDULE_SETTINGS,
+        Permission.VIEW_USERS,
     }
 
 

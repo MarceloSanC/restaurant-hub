@@ -222,10 +222,20 @@ class TestAddEPurge:
         """Mesma fronteira half-open de `is_usable`: em `expires_at == before`
         o token já expirou, logo tem de ser expurgável."""
         repo = InMemoryPasswordSetupTokenRepository()
-        repo.add(_token(expires_at=_AGORA))
+        repo.add(_token(expires_at=_AGORA, purpose=SetupTokenPurpose.PASSWORD_RESET))
 
         assert repo.purge_expired(_AGORA) == 1
         assert repo.tokens == {}
+
+    def test_purge_preserva_o_convite_em_aberto_e_leva_o_consumido(self) -> None:
+        """Issue #328 — o convite vencido e não consumido é o que marca a conta pendente."""
+        repo = InMemoryPasswordSetupTokenRepository()
+        repo.add(_token("aberto", fingerprint="a", expires_at=_AGORA))
+        repo.add(_token("usado", fingerprint="b", expires_at=_AGORA))
+        repo.consume(SetupTokenId("usado"), _AGORA)
+
+        assert repo.purge_expired(_AGORA) == 1
+        assert set(repo.tokens) == {"aberto"}
 
     def test_purge_preserva_token_ainda_valido(self) -> None:
         repo = InMemoryPasswordSetupTokenRepository()

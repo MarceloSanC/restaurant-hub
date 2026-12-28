@@ -38,9 +38,10 @@ para um erro de domínio o transformaria num 4xx plausível, escondendo o que s�
 pode ser bug ou colisão de gerador.
 """
 
+from collections.abc import Collection
 from datetime import datetime
 
-from sqlalchemy import Engine, delete, select, update
+from sqlalchemy import Engine, delete, or_, select, update
 
 from restaurant_hub.features.identity.adapters.out.postgres import mappers
 from restaurant_hub.features.identity.adapters.out.postgres.tables import (
@@ -124,10 +125,31 @@ class PostgresPasswordSetupTokenRepository:
             )
         return int(result.rowcount)
 
+    def list_users_with_open_invitation(self, user_ids: Collection[UserId]) -> frozenset[UserId]:
+        """As contas pendentes entre as pedidas (regra 6 do port)."""
+        with for_read(self._engine) as connection:
+            found = connection.execute(
+                select(password_setup_tokens.c.user_id).where(
+                    password_setup_tokens.c.user_id.in_(user_ids),
+                    password_setup_tokens.c.purpose == SetupTokenPurpose.INVITATION.value,
+                    password_setup_tokens.c.consumed_at.is_(None),
+                )
+            ).scalars()
+            return frozenset(UserId(user_id) for user_id in found)
+
     def purge_expired(self, before: datetime) -> int:
-        """Remove os tokens já expirados. `<=` porque `is_usable` é half-open."""
+        """Remove os tokens já expirados. `<=` porque `is_usable` é half-open.
+
+        O convite não consumido fica, mesmo expirado: marca a conta pendente (regra 6).
+        """
         with for_write(self._engine) as connection:
             result = connection.execute(
-                delete(password_setup_tokens).where(password_setup_tokens.c.expires_at <= before)
+                delete(password_setup_tokens).where(
+                    password_setup_tokens.c.expires_at <= before,
+                    or_(
+                        password_setup_tokens.c.consumed_at.is_not(None),
+                        password_setup_tokens.c.purpose != SetupTokenPurpose.INVITATION.value,
+                    ),
+                )
             )
         return int(result.rowcount)

@@ -5,7 +5,7 @@ when-use: Reference before adding or changing an identity use case that creates,
 keywords: [adr, identity, authorization, application, fail-closed, defense-in-depth, second-driver, platform-admin, escalation, transversal, issue-115]
 status: accepted
 created_at: 2026-11-09
-updated_at: 2026-12-27
+updated_at: 2026-12-28
 adr_id: "0.0.0020"
 decision: 'Identity adopts the ADR 3.7.0001 shape for the four use cases that act on behalf of an authenticated actor (ProvisionRestaurant, CreateUnit, CreateUser, InviteUser): the actor travels in the command, and the use case declares its own access requirement and runs it through AuthorizeActionUseCase before any other statement, while the HTTP boundary keeps authorizing as defense in depth. The ten other identity use cases are out by kind (credential-as-authority, the decision itself, facade-only) and the inventory says why. Implementation is Stage 2.7-identity-application-authorization. With a third bounded context following it, the rule "every use case that acts for an actor authorizes its own target" is transversal (ADR 4.3.0002 §5 trigger): each bounded context keeps its own port shape.'
 context_stage: 0.0-global
@@ -367,3 +367,15 @@ de avisar). É só leitura e endereçado pelo tenant: conta de outro restaurante
 e catorze exclusões nomeadas; a exclusão e o alcance estão em `test_use_cases_authorize.py` e no
 contrato `identity-facade-only-reach` do `.importlinter`. Nota *append-only*; o corpo acima não foi
 editado.
+
+## Nota — `ListUsersUseCase` e `UpdateUserAccessUseCase` entram como afetados
+
+**2026-12-28 — issue #328 ([ADR 0.0.0035](./0_0_0035-listing-accounts-and-editing-role-and-units.md)).**
+Listar as contas do restaurante (`GET /users`) e editar papel e unidades de uma
+(`PATCH /users/{user_id}`) agem por um ator e **autorizam o próprio alvo** como primeira instrução,
+com `view_users` no restaurante do command. Na edição, essa primeira instrução é a parte do requisito
+que não depende da conta alvo: o resto (criar a conta como está e como ficaria) só se conhece depois
+de lê-la, e é pedido ao mesmo autorizador dentro da unidade de trabalho, antes de qualquer escrita.
+Os dois entram em `CENARIOS`, `_MATRIZ_R3` e `_FORMA_R3` de `test_use_cases_authorize.py`. O
+inventário passa a vinte e quatro use cases na pasta, dez afetados e catorze exclusões nomeadas. Nota
+*append-only*; o corpo acima não foi editado.

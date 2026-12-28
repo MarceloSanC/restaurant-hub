@@ -235,7 +235,7 @@ def authorize_requirement(  # noqa: PLR0913
       ordem decide qual erro sai quando o ator falha em mais de uma checagem, e
       uma ordem de iteração de `frozenset` deixaria a precedência intermitente.
     - **Sem deduplicar as unidades.** A deduplicação é do use case, depois
-      (`_link_units`); aqui cada unidade pedida é autorizada como veio.
+      (`_unit_links.link_units`); aqui cada unidade pedida é autorizada como veio.
     - **Sem unidade, um pedido com `unit_id=None` por permissão** — e um ator
       escopado por unidade é negado por `UnitScopeRequiredError`: omitir a unidade
       não é caminho de escalada (ADR 2.2.0002).

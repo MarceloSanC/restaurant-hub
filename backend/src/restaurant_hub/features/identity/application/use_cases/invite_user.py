@@ -38,7 +38,6 @@ criado não tem token anterior, e um segundo convite ao mesmo e-mail nunca chega
 aqui (a checagem de unicidade o barra antes).
 """
 
-from collections.abc import Sequence
 from datetime import timedelta
 
 from restaurant_hub.features.identity.application.dtos.commands import InviteUserCommand
@@ -47,7 +46,6 @@ from restaurant_hub.features.identity.application.dtos.setup_tokens import Setup
 from restaurant_hub.features.identity.application.errors import (
     EmailAlreadyRegisteredError,
     RestaurantNotFoundError,
-    UnitNotFoundError,
 )
 from restaurant_hub.features.identity.application.ports.out.action_authorizer import (
     ActionAuthorizer,
@@ -77,6 +75,7 @@ from restaurant_hub.features.identity.application.use_cases._invitation import (
     invitation_message,
     issue_setup_token,
 )
+from restaurant_hub.features.identity.application.use_cases._unit_links import link_units
 from restaurant_hub.features.identity.application.use_cases.authorize_action import (
     authorize_requirement,
 )
@@ -85,13 +84,9 @@ from restaurant_hub.features.identity.domain.exceptions.errors import (
     PlatformAdminMembershipError,
 )
 from restaurant_hub.features.identity.domain.value_objects.identifiers import (
-    UnitId,
     UserId,
 )
 from restaurant_hub.features.identity.domain.value_objects.role import Role
-from restaurant_hub.features.identity.domain.value_objects.unit_membership import (
-    UnitMembership,
-)
 from restaurant_hub.shared.application.ports.out.clock import Clock
 from restaurant_hub.shared.application.ports.out.email_sender import EmailSender
 from restaurant_hub.shared.application.ports.out.id_generator import IdGenerator
@@ -176,7 +171,7 @@ class InviteUserUseCase:
             role=command.role,
             tenant_id=command.tenant_id,
         )
-        memberships = self._link_units(user, command.unit_ids)
+        memberships = link_units(user, command.unit_ids, self._units)
 
         # O hash inutilizável, e não `dummy_hash()` — ADR 2.5.0004. O dummy é
         # derivado de um literal deste repositório; gravá-lo aqui faria a senha
@@ -203,25 +198,6 @@ class InviteUserUseCase:
         self._send_invitation_email(user.id, command.email.value, invitation.link)
 
         return to_user_result(user, memberships)
-
-    def _link_units(
-        self,
-        user: User,
-        unit_ids: Sequence[UnitId],
-    ) -> tuple[UnitMembership, ...]:
-        """Resolve e vincula as unidades, deduplicando ids repetidos.
-
-        `dict.fromkeys` deduplica **preservando a ordem** — `set` não preserva, e
-        a ordem dos vínculos é observável no result. O isolamento de tenant não é
-        reimplementado: `User.link_to_unit` já levanta `CrossTenantError`.
-        """
-        memberships: list[UnitMembership] = []
-        for unit_id in dict.fromkeys(unit_ids):
-            unit = self._units.find_by_id(unit_id)
-            if unit is None:
-                raise UnitNotFoundError(unit_id)
-            memberships.append(user.link_to_unit(unit))
-        return tuple(memberships)
 
     def _send_invitation_email(self, user_id: UserId, recipient: str, link: str) -> None:
         """Compõe e envia a mensagem.

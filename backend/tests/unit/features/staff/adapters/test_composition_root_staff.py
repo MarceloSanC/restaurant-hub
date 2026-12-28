@@ -370,7 +370,7 @@ _TOTAL_DE_OVERRIDES_DE_STAFF = 22
 _TOTAL_DE_ROTAS_DE_STAFF = 22
 # 11 desde a issue #258: `GET /me` (ADR 0.0.0026); 13 desde a #282 (ADR 0.0.0029);
 # 14 desde a #236 (o `PATCH` do fuso da unidade).
-_TOTAL_DE_ROTAS_DE_IDENTITY = 14
+_TOTAL_DE_ROTAS_DE_IDENTITY = 16
 _PACOTE_HTTP_IDENTITY = "restaurant_hub.features.identity.adapters.inbound.http"
 _PACOTE_HTTP_STAFF = "restaurant_hub.features.staff.adapters.inbound.http"
 # Stage 4.5 — o terceiro router da app; a partição identity/staff subtrai também os pares dele.
@@ -398,6 +398,9 @@ _ROTAS_DE_IDENTITY: frozenset[tuple[str, str]] = frozenset(
         # Issue #236 — o dono altera o fuso de uma unidade já criada.
         ("PATCH", "/api/v1/restaurants/{restaurant_id}/units/{unit_id}"),
         ("POST", "/api/v1/users"),
+        # Issue #328 (ADR 0.0.0035) — listar as contas e editar papel e unidades.
+        ("GET", "/api/v1/users"),
+        ("PATCH", "/api/v1/users/{user_id}"),
         ("POST", "/api/v1/users/invitations"),
         ("GET", "/api/v1/me"),
     }

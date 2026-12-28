@@ -22,7 +22,10 @@ from restaurant_hub.features.identity.application.dtos.credentials import UserCr
 from restaurant_hub.features.identity.application.dtos.identifiers import PasswordHash
 from restaurant_hub.features.identity.domain.entities.user import User
 from restaurant_hub.features.identity.domain.value_objects.email import Email
-from restaurant_hub.features.identity.domain.value_objects.identifiers import UserId
+from restaurant_hub.features.identity.domain.value_objects.identifiers import (
+    RestaurantId,
+    UserId,
+)
 from restaurant_hub.features.identity.domain.value_objects.unit_membership import (
     UnitMembership,
 )
@@ -98,4 +101,47 @@ class UserRepository(Protocol):
 
     def list_memberships(self, user_id: UserId) -> tuple[UnitMembership, ...]:
         """Vínculos de unidade associados ao usuário."""
+        ...
+
+    def list_by_tenant(self, tenant_id: RestaurantId) -> tuple[User, ...]:
+        """Todas as contas do restaurante, e nenhuma de outro (issue #328, ADR 0.0.0035).
+
+        **Sem ordem prometida e sem filtro de visibilidade**, como
+        `UnitRepository.list_by_restaurant`: quem lista ordena e aplica
+        `User.can_view_account`. Restaurante desconhecido devolve `()`. A credencial
+        não vem junto.
+        """
+        ...
+
+    def list_memberships_by_tenant(self, tenant_id: RestaurantId) -> tuple[UnitMembership, ...]:
+        """Os vínculos de todas as contas do restaurante, numa leitura só (issue #328).
+
+        Existe para a listagem não fazer uma leitura por conta. Sem ordem prometida.
+        """
+        ...
+
+    def lock_access_changes(self, tenant_id: RestaurantId) -> None:
+        """Põe em fila as edições de acesso do restaurante (issue #328, ADR 0.0.0035).
+
+        Chamado como primeira instrução de uma unidade de trabalho, espera a edição em
+        curso do **mesmo** restaurante terminar e segura a vez até o fim da unidade. O
+        que for lido depois é o estado que a edição anterior deixou — é o que faz "não
+        sobra dono" valer com dois pedidos simultâneos. Outro restaurante não espera, e
+        criar conta também não.
+
+        Fora de uma unidade não protege nada: a vez dura só a própria chamada.
+        """
+        ...
+
+    def update_access(self, user: User, memberships: Sequence[UnitMembership]) -> None:
+        """Grava o papel da conta e **substitui** os vínculos dela (issue #328).
+
+        **É `UPDATE`, não upsert, e o endereço é (restaurante, conta):** conta
+        inexistente ou de outro restaurante levanta `UserNotFoundError`, e nada é
+        gravado. Papel e vínculos vão juntos ou não vão. E-mail, credencial e
+        restaurante não mudam por aqui, qualquer que seja o valor na entidade.
+
+        Não revoga sessão: decidir isso é de quem orquestra, como em
+        `set_password_hash`.
+        """
         ...

@@ -19,7 +19,7 @@ FastAPI, que seguiria outro caminho e outro formato de corpo.
 
 from typing import Annotated, Never
 
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, Depends, Path, Request, Response, status
 
 from restaurant_hub.features.identity.application.dtos.commands import (
     AuthenticateUserCommand,
@@ -30,12 +30,14 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     InviteOwnerCommand,
     InviteUserCommand,
     ListPlatformRestaurantsCommand,
+    ListUsersCommand,
     ProvisionRestaurantCommand,
     RefreshSessionCommand,
     RequestPasswordResetCommand,
     RevokeSessionCommand,
     SetPasswordWithTokenCommand,
     StartImpersonationCommand,
+    UpdateUserAccessCommand,
 )
 from restaurant_hub.features.identity.application.dtos.results import (
     AuthenticationResult,
@@ -44,6 +46,7 @@ from restaurant_hub.features.identity.application.dtos.results import (
     ProvisionedRestaurantResult,
     UnitResult,
     UserResult,
+    UserSummaryResult,
 )
 from restaurant_hub.features.identity.application.ports.out.action_authorizer import (
     required_permissions_for_role,
@@ -72,6 +75,9 @@ from restaurant_hub.features.identity.application.use_cases.invite_user import (
 from restaurant_hub.features.identity.application.use_cases.list_platform_restaurants import (
     ListPlatformRestaurantsUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.list_users import (
+    ListUsersUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.provision_restaurant import (
     ProvisionRestaurantUseCase,
 )
@@ -90,10 +96,14 @@ from restaurant_hub.features.identity.application.use_cases.set_password_with_to
 from restaurant_hub.features.identity.application.use_cases.start_impersonation import (
     StartImpersonationUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.update_user_access import (
+    UpdateUserAccessUseCase,
+)
 from restaurant_hub.features.identity.domain.value_objects.email import Email
 from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     RestaurantId,
     UnitId,
+    UserId,
 )
 from restaurant_hub.features.identity.domain.value_objects.permission import Permission
 from restaurant_hub.features.identity.domain.value_objects.role import Role
@@ -121,7 +131,9 @@ from .schemas import (
     SetPasswordRequest,
     TokenResponse,
     UnitResponse,
+    UpdateUserAccessRequest,
     UserResponse,
+    UserSummaryResponse,
 )
 
 router = APIRouter(tags=["identity"])
@@ -160,6 +172,14 @@ def _get_change_unit_timezone() -> ChangeUnitTimezoneUseCase:
 
 def _get_create_user() -> CreateUserUseCase:
     _not_wired("create_user")
+
+
+def _get_list_users() -> ListUsersUseCase:
+    _not_wired("list_users")
+
+
+def _get_update_user_access() -> UpdateUserAccessUseCase:
+    _not_wired("update_user_access")
 
 
 def _get_invite_user() -> InviteUserUseCase:
@@ -231,6 +251,17 @@ def _user_response(result: UserResult) -> UserResponse:
         role=result.role.value,
         tenant_id=result.tenant_id,
         unit_ids=list(result.unit_ids),
+    )
+
+
+def _user_summary_response(result: UserSummaryResult) -> UserSummaryResponse:
+    return UserSummaryResponse(
+        id=result.id,
+        email=result.email.value,
+        role=result.role.value,
+        tenant_id=result.tenant_id,
+        unit_ids=list(result.unit_ids),
+        status=result.status,
     )
 
 
@@ -652,6 +683,70 @@ def create_user(
         )
     )
     return _user_response(result)
+
+
+@router.get("/users", response_model=list[UserSummaryResponse])
+def list_users(
+    actor: Annotated[AuthenticatedActor, Depends(_authenticated_actor)],
+    guard: Annotated[IdentityGuard, Depends(_get_guard)],
+    use_case: Annotated[ListUsersUseCase, Depends(_get_list_users)],
+) -> list[UserSummaryResponse]:
+    """As contas do restaurante do **ator**, em ordem de e-mail (issue #328).
+
+    Exige `view_users` (dono, gerente e RH). O dono recebe todas; gerente e RH, a
+    própria e as que têm vínculo com alguma unidade sua. Nenhum campo de senha, hash,
+    token ou link. Sem parâmetros e sem paginação (ADR 0.0.0035).
+    """
+    guard.authorize(actor, Permission.VIEW_USERS, tenant_id=actor.claims.tenant_id)
+
+    results = use_case.execute(
+        ListUsersCommand(
+            actor_id=actor.claims.subject,
+            tenant_id=actor.claims.tenant_id,
+            acting_tenant_id=actor.acting_tenant_id,
+        )
+    )
+    return [_user_summary_response(result) for result in results]
+
+
+@router.patch("/users/{user_id}", response_model=UserSummaryResponse)
+def update_user_access(
+    user_id: Annotated[str, Path(pattern=r"^[^\x00]+$")],
+    payload: UpdateUserAccessRequest,
+    actor: Annotated[AuthenticatedActor, Depends(_authenticated_actor)],
+    guard: Annotated[IdentityGuard, Depends(_get_guard)],
+    use_case: Annotated[UpdateUserAccessUseCase, Depends(_get_update_user_access)],
+) -> UserSummaryResponse:
+    """Muda o papel e as unidades de uma conta do restaurante do **ator** (issue #328).
+
+    A borda confere `view_users`, que não depende da conta alvo; o requisito inteiro — o
+    de criar a conta como ela está **e** como ela ficaria — é do use case, que a lê na
+    vez do restaurante (ADR 0.0.0035).
+
+    - 403 de corpo constante: papel ou unidade que o ator não poderia conceder, conta de
+      outro restaurante e conta inexistente, sem distinção.
+    - 409: a própria conta, ou a mudança que deixaria o restaurante sem dono com conta
+      ativa.
+
+    Se o acesso diminui, as sessões da conta caem.
+    """
+    guard.authorize(actor, Permission.VIEW_USERS, tenant_id=actor.claims.tenant_id)
+
+    result = use_case.execute(
+        UpdateUserAccessCommand(
+            actor_id=actor.claims.subject,
+            tenant_id=actor.claims.tenant_id,
+            user_id=UserId(user_id),
+            role=Role.from_string(payload.role) if payload.role is not None else None,
+            unit_ids=(
+                tuple(UnitId(unit_id) for unit_id in payload.unit_ids)
+                if payload.unit_ids is not None
+                else None
+            ),
+            acting_tenant_id=actor.acting_tenant_id,
+        )
+    )
+    return _user_summary_response(result)
 
 
 # ---------------------------------------------------------------------------
