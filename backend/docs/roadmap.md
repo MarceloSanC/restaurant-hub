@@ -229,7 +229,7 @@ graph LR
 | `8.1-hub-read-models` | Read models do hub | application | draft | `7.5-timeclock-http`, `5.2-autofill-delivery` |
 | `8.2-hub-http` | API dos painéis + Unidade Geral | adapters/inbound/http | draft | `8.1-hub-read-models` |
 | `9.1-catalog-products` | Produtos vendidos do restaurante | vertical (catalog) | done | `2.7-identity-application-authorization` |
-| `9.2-inventory-ledger` | Insumos, lançamentos, contagem e saldo por unidade | vertical (inventory) | draft | `2.7-identity-application-authorization` |
+| `9.2-inventory-ledger` | Insumos, lançamentos, contagem e saldo por unidade | vertical (inventory) | done | `2.7-identity-application-authorization` |
 | `9.3-nfe-xml-reader` | Leitura do XML da NF-e | application (port) + adapters/out/nfe | draft | — |
 | `9.4-invoice-receiving` | Entrada de estoque pela nota de compra | vertical (inventory) | draft | `9.2-inventory-ledger`, `9.3-nfe-xml-reader` |
 | `9.5-recipes` | Ficha técnica dos produtos | vertical (inventory) + catalog (fachada) | draft | `9.1-catalog-products`, `9.2-inventory-ledger` |
@@ -486,7 +486,7 @@ Eyemobile e, para validar, a chave da 10.6).
 | `12.2-delivery-http` | Persistência e rotas de entregadores e entregas por unidade | — |
 | `12.3-delivery-runs` | Saída: um entregador, várias entregas na ordem escolhida, com link do Google Maps por parada | cálculo automático da melhor rota |
 | `12.4-courier-link` | Página sem login, por link da saída, em que o entregador vê as paradas e marca entregue ou não entregue; o link vence com a saída | rastreamento por GPS |
-| `12.5-delivery-orders-from-pos` | Trazer do Eyemobile os pedidos de entrega, inclusive os do iFood que ele recebe | integração direta com o iFood |
+| `12.5-delivery-orders-from-pos` | Trazer do Eyemobile os pedidos de entrega própria | entrega feita por aplicativo (iFood), que continua no aplicativo; integração direta com o iFood |
 
 **Já dá para construir sem resposta nem acesso externo:** 12.1 a 12.3. **Espera:** 12.4 e 12.5
 (respostas do Step) e, para validar a 12.5, a chave da 10.6.
@@ -531,16 +531,16 @@ número da migration e cada sessão faz rebase antes do PR. A 9.2 e a 9.3 tocam 
 | Nota de compra | o gerente sobe o XML | nova Stage de busca na Receita, com certificado digital |
 | Ficha técnica | só insumos, sem preparo intermediário | a 9.5 cresce antes de ser aberta |
 | Aviso de reposição | lista na tela e e-mail opcional | muda só a 9.7 |
-| Acesso ao Eyemobile | arquivo primeiro, API quando houver chave | sem API, 10.2 a 10.6, 11.5 e 12.5 saem |
+| Acesso ao Eyemobile | arquivo primeiro, API quando houver chave (**decidido pelo dono em 2026-12-28**) | sem API, 10.2 a 10.6, 11.5 e 12.5 saem |
 | Quem vê o faturamento | dono, e gerente nas unidades dele | muda só a permissão da 10.1 |
-| Pedido em mesa | tela nossa, com envio ao Eyemobile | usar o do Eyemobile retira o Step 11 |
+| Pedido em mesa | tela nossa, com envio ao Eyemobile (**decidido pelo dono em 2026-12-28**) | usar o do Eyemobile retira o Step 11 |
 | Pedido falso pelo QR code | o atendente abre a mesa | muda 11.1 e 11.4 |
 | Pagamento na mesa | no caixa ou na maquininha, como hoje | nova Stage de pagamento |
-| Quem entrega | entregadores do próprio restaurante | só iFood retira o Step 12 |
+| Quem entrega | entregadores do próprio restaurante e aplicativo; o módulo cuida só das entregas próprias (**decidido pelo dono em 2026-12-28**) | só iFood retira o Step 12 |
 | Origem das entregas | digitadas, depois vindas do Eyemobile | sem Eyemobile, a 12.5 sai |
 | Entregador | link no celular, sem login | muda só a 12.4 |
 | Preço do SaaS | valor único por unidade, teste de 14 dias | muda a 13.1 |
-| Meios de cobrança | um provedor com cartão, Pix e boleto | muda a 13.3 |
+| Meios de cobrança | um provedor com cartão, Pix e boleto (**decidido pelo dono em 2026-12-28**; a conta no provedor é dele) | muda a 13.3 |
 | Atraso | aviso por 7 dias, depois só consulta | muda a 13.4 |
 
 Padrões que não viraram pergunta, por serem reversíveis: dono e gerente mexem em estoque, cardápio e
@@ -606,6 +606,7 @@ esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que em
 | 2026-12-12 | Seção "Detalhamento por Step" arquivada em `docs/_arquivo/roadmap-detalhamento-por-step.md` (de 186 KB para 51 KB); ficam as tabelas de Steps, Stages e Issues | Braço econômico do harness trazido do food-intel — issue #279, ADR 0.0.0027 |
 | 2026-12-28 | Steps 9–13 decompostos em 29 Stages em `draft` (9.1 → 13.6), com escopo, ondas de paralelismo e premissas; seis bounded contexts declarados e ADR 0.0.0034 (dono de cada dado). ASSUM-2 respondida em parte: a API do Eyemobile é pública e documentada, falta a chave do restaurante | Decomposição pedida na issue #330 |
 | 2026-12-28 | Stage `9.1-catalog-products` concluída (`done`): BC `catalog` com produto (nome, grupo, ativo, código no PDV), rotas de cadastro, edição e lista, fachada de leitura e permissão `manage_products` (ADRs 9.1.0001 e 9.1.0002, migration `0013`). Step 9 passa a `in_progress` | Execução da Stage 9.1 — issue #340 |
+| 2026-12-28 | Stage `9.2-inventory-ledger` concluída (`done`): cria o BC `inventory` com insumos, livro de lançamentos só de acréscimo, contagem, estorno e saldo por unidade; doc de domínio `inventory/stock-ledger.md`, ADRs 9.2.0001 e 9.2.0002 | Execução da Stage 9.2 — issue #341 |
 
 ## Próxima revisão de roadmap
 

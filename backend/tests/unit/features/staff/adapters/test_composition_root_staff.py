@@ -378,6 +378,7 @@ _PACOTE_HTTP_STAFF = "restaurant_hub.features.staff.adapters.inbound.http"
 _PACOTE_HTTP_SCHEDULING = "restaurant_hub.features.scheduling.adapters.inbound.http"
 # Stage 9.1 — o router de catalog, subtraído do mesmo jeito.
 _PACOTE_HTTP_CATALOG = "restaurant_hub.features.catalog.adapters.inbound.http"
+_PACOTE_HTTP_INVENTORY = "restaurant_hub.features.inventory.adapters.inbound.http"
 _PREFIXO_DA_API = "/api/v1"
 
 # O inventário de identity, **literal**, como o cliente o alcança. Transcrito e
@@ -545,7 +546,7 @@ def test_ca30_o_wiring_registra_os_dois_routers_e_os_dois_registradores() -> Non
     """
     wiring = build_http_wiring(_dependencias())
 
-    # Scheduling (Stage 4.5) e catalog (Stage 9.1) entram depois dos dois.
+    # Depois dos dois entram scheduling (4.5), catalog (9.1), inventory (9.2) e os seguintes.
     assert wiring.routers[:2] == (identity_router, staff_router)
     assert len(wiring.routers) == 4  # noqa: PLR2004
 
@@ -630,7 +631,11 @@ def test_ca30_todas_as_rotas_de_staff_ficam_montadas_sob_o_prefixo() -> None:
     de_staff = montadas & _pares_do_router(_PACOTE_HTTP_STAFF)
 
     assert len(de_staff) == _TOTAL_DE_ROTAS_DE_STAFF
-    de_outros = _pares_do_router(_PACOTE_HTTP_SCHEDULING) | _pares_do_router(_PACOTE_HTTP_CATALOG)
+    de_outros = (
+        _pares_do_router(_PACOTE_HTTP_SCHEDULING)
+        | _pares_do_router(_PACOTE_HTTP_CATALOG)
+        | _pares_do_router(_PACOTE_HTTP_INVENTORY)
+    )
     assert montadas - de_staff - de_outros == _ROTAS_DE_IDENTITY
     assert all(path.startswith(_PREFIXO_DA_API) for _, path in montadas)
 
@@ -661,6 +666,7 @@ def test_ca30_o_inventario_de_identity_nao_regrediu() -> None:
         - _pares_do_router(_PACOTE_HTTP_STAFF)
         - _pares_do_router(_PACOTE_HTTP_SCHEDULING)
         - _pares_do_router(_PACOTE_HTTP_CATALOG)
+        - _pares_do_router(_PACOTE_HTTP_INVENTORY)
     )
 
     assert de_identity == _ROTAS_DE_IDENTITY

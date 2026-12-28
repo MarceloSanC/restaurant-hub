@@ -1,0 +1,85 @@
+"""O ambiente dos use cases de inventory sobre os fakes."""
+
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Any
+
+from restaurant_hub.features.inventory.application.ports.out.access_guard import (
+    PERMISSION_MANAGE_STOCK,
+    PERMISSION_MANAGE_TENANT,
+)
+from restaurant_hub.features.inventory.application.use_cases.create_ingredient import (
+    CreateIngredientUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.delete_ingredient import (
+    DeleteIngredientUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.list_stock import ListStockUseCase
+from restaurant_hub.features.inventory.application.use_cases.list_stock_entries import (
+    ListStockEntriesUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.record_count import (
+    RecordCountUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.record_loss import RecordLossUseCase
+from restaurant_hub.features.inventory.application.use_cases.record_receipt import (
+    RecordReceiptUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.rename_ingredient import (
+    RenameIngredientUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.reverse_entry import (
+    ReverseEntryUseCase,
+)
+from restaurant_hub.features.inventory.domain.entities.ingredient import Ingredient
+from restaurant_hub.features.inventory.domain.value_objects.identifiers import (
+    IngredientId,
+    TenantId,
+    UnitId,
+)
+from restaurant_hub.features.inventory.domain.value_objects.measure import Measure
+from tests.fakes.features.inventory.in_memory_access_guard import InMemoryAccessGuard
+from tests.fakes.features.inventory.in_memory_ingredient_repository import (
+    InMemoryIngredientRepository,
+)
+from tests.fakes.features.inventory.in_memory_stock_entry_repository import (
+    InMemoryStockEntryRepository,
+)
+from tests.fakes.shared.fake_clock import FakeClock
+from tests.fakes.shared.fake_id_generator import FakeIdGenerator
+
+T1, U1, I1 = TenantId("t1"), UnitId("u1"), IngredientId("i1")
+NOW = datetime(2026, 12, 28, 9, tzinfo=UTC)
+
+
+@dataclass
+class World:
+    """Os fakes, com o tomate em kg cadastrado e o gerente autorizado na unidade `u1`."""
+
+    guard: InMemoryAccessGuard = field(default_factory=InMemoryAccessGuard)
+    ingredients: InMemoryIngredientRepository = field(default_factory=InMemoryIngredientRepository)
+    clock: FakeClock = field(default_factory=lambda: FakeClock(NOW))
+    ids: FakeIdGenerator = field(default_factory=FakeIdGenerator)
+    actor: Any = None
+
+    def __post_init__(self) -> None:
+        self.entries = InMemoryStockEntryRepository(self.ingredients)
+        self.actor = self.guard.issue("ana", T1)
+        self.guard.grant(PERMISSION_MANAGE_STOCK, tenant_id=T1, unit_id=U1)
+        self.guard.grant_tenant(PERMISSION_MANAGE_TENANT, tenant_id=T1)
+        self.ingredients.add(Ingredient(I1, T1, "Tomate", Measure.KILOGRAM))
+
+    def use_cases(self) -> dict[str, Any]:
+        """Todos os use cases do BC, pelo nome do módulo."""
+        ing, ent, clock, guard = self.ingredients, self.entries, self.clock, self.guard
+        return {
+            "create_ingredient": CreateIngredientUseCase(ing, self.ids, guard),
+            "delete_ingredient": DeleteIngredientUseCase(ing, guard),
+            "list_stock": ListStockUseCase(ing, ent, guard),
+            "list_stock_entries": ListStockEntriesUseCase(ing, ent, guard),
+            "record_count": RecordCountUseCase(ing, ent, clock, guard),
+            "record_loss": RecordLossUseCase(ing, ent, clock, guard),
+            "record_receipt": RecordReceiptUseCase(ing, ent, clock, guard),
+            "rename_ingredient": RenameIngredientUseCase(ing, guard),
+            "reverse_entry": ReverseEntryUseCase(ing, ent, clock, guard),
+        }

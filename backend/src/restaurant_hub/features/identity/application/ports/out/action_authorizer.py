@@ -63,11 +63,15 @@ class ActionAuthorizer(Protocol):
 # de 2026-12-02 cobre só `manage_schedule`, e a pergunta está aberta ao sponsor. É tenant-wide
 # e entra mesmo assim, por nome: a conta que o `hr` cria edita produtos do restaurante; não
 # alcança conta, escala de outra unidade nem configuração.
+#
+# **`manage_stock` (Stage 9.2, ADR 9.2.0002 §3)** entra pelo mesmo motivo; é por unidade, como
+# `manage_schedule`. Fora `manage_products`, permissão tenant-wide continua fora.
 GRANTABLE_WITHOUT_HOLDING: frozenset[Permission] = frozenset(
     {
         Permission.MANAGE_SCHEDULE,
         Permission.DEACTIVATE_USERS,
         Permission.MANAGE_PRODUCTS,
+        Permission.MANAGE_STOCK,
     }
 )
 

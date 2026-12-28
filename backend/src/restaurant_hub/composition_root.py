@@ -180,6 +180,56 @@ from restaurant_hub.features.identity.application.use_cases.update_user_access i
     UpdateUserAccessUseCase,
 )
 
+# --- inventory (Stage 9.2) — adapters, o guard e os use cases, num bloco próprio
+from restaurant_hub.features.inventory.adapters.inbound.http import (
+    dependencies as inventory_dependencies_module,
+)
+from restaurant_hub.features.inventory.adapters.inbound.http import (
+    error_handlers as inventory_error_handlers_module,
+)
+from restaurant_hub.features.inventory.adapters.inbound.http import (
+    router as inventory_router_module,
+)
+from restaurant_hub.features.inventory.adapters.out.identity.local_access_guard import (
+    LocalAccessGuard as InventoryLocalAccessGuard,
+)
+from restaurant_hub.features.inventory.adapters.out.postgres.ingredient_repository import (
+    PostgresIngredientRepository,
+)
+from restaurant_hub.features.inventory.adapters.out.postgres.stock_entry_repository import (
+    PostgresStockEntryRepository,
+)
+from restaurant_hub.features.inventory.application.ports.out.access_guard import (
+    AccessGuard as InventoryAccessGuard,
+)
+from restaurant_hub.features.inventory.application.use_cases.create_ingredient import (
+    CreateIngredientUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.delete_ingredient import (
+    DeleteIngredientUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.list_stock import (
+    ListStockUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.list_stock_entries import (
+    ListStockEntriesUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.record_count import (
+    RecordCountUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.record_loss import (
+    RecordLossUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.record_receipt import (
+    RecordReceiptUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.rename_ingredient import (
+    RenameIngredientUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.reverse_entry import (
+    ReverseEntryUseCase,
+)
+
 # --- scheduling (Stages 4.4 e 4.5) — adapters, o guard e os sete use cases, num bloco próprio
 from restaurant_hub.features.scheduling.adapters.inbound.http import (
     dependencies as scheduling_dependencies_module,
@@ -469,6 +519,19 @@ class ApplicationDependencies:
     # Anotado com o **port**, como os guards de staff e de scheduling.
     catalog_access_guard: CatalogAccessGuard
 
+    # --- inventory (Stage 9.2) -----------------------------------------------
+    inventory_create_ingredient: CreateIngredientUseCase
+    inventory_delete_ingredient: DeleteIngredientUseCase
+    inventory_list_stock: ListStockUseCase
+    inventory_list_stock_entries: ListStockEntriesUseCase
+    inventory_record_count: RecordCountUseCase
+    inventory_record_loss: RecordLossUseCase
+    inventory_record_receipt: RecordReceiptUseCase
+    inventory_rename_ingredient: RenameIngredientUseCase
+    inventory_reverse_entry: ReverseEntryUseCase
+    # Anotado com o port, como o guard dos outros BCs: é o consumido pela borda.
+    inventory_access_guard: InventoryAccessGuard
+
     # --- operação (issue #329) -----------------------------------------------
     # A sonda do `GET /health`, com `Engine` próprio (ADR 0.0.0033).
     database_health_check: DatabaseHealthCheck
@@ -646,6 +709,15 @@ def wire_dependencies(
     # montada aqui: nenhum BC a consome ainda (o primeiro é a ficha técnica, Stage 9.5).
     catalog_products = PostgresProductRepository(engine)
     catalog_access_guard = CatalogLocalAccessGuard(
+        access=IdentityAccessFacade(authorize_action=authorize_action),
+        authenticate_request=guard.authenticate_principal,
+    )
+
+    # Inventory (Stage 9.2): os dois repositórios sobre o **mesmo** `Engine`, e o `AccessGuard`
+    # sobre o **mesmo** `AuthorizeActionUseCase` e o **mesmo** `IdentityGuard` dos outros BCs.
+    inventory_ingredients = PostgresIngredientRepository(engine)
+    inventory_entries = PostgresStockEntryRepository(engine)
+    inventory_access_guard = InventoryLocalAccessGuard(
         access=IdentityAccessFacade(authorize_action=authorize_action),
         authenticate_request=guard.authenticate_principal,
     )
@@ -939,6 +1011,54 @@ def wire_dependencies(
             products=catalog_products, guard=catalog_access_guard
         ),
         catalog_access_guard=catalog_access_guard,
+        inventory_create_ingredient=CreateIngredientUseCase(
+            ingredients=inventory_ingredients,
+            ids=id_generator,
+            guard=inventory_access_guard,
+        ),
+        inventory_delete_ingredient=DeleteIngredientUseCase(
+            ingredients=inventory_ingredients,
+            guard=inventory_access_guard,
+        ),
+        inventory_list_stock=ListStockUseCase(
+            ingredients=inventory_ingredients,
+            entries=inventory_entries,
+            guard=inventory_access_guard,
+        ),
+        inventory_list_stock_entries=ListStockEntriesUseCase(
+            ingredients=inventory_ingredients,
+            entries=inventory_entries,
+            guard=inventory_access_guard,
+        ),
+        inventory_record_count=RecordCountUseCase(
+            ingredients=inventory_ingredients,
+            entries=inventory_entries,
+            clock=clock,
+            guard=inventory_access_guard,
+        ),
+        inventory_record_loss=RecordLossUseCase(
+            ingredients=inventory_ingredients,
+            entries=inventory_entries,
+            clock=clock,
+            guard=inventory_access_guard,
+        ),
+        inventory_record_receipt=RecordReceiptUseCase(
+            ingredients=inventory_ingredients,
+            entries=inventory_entries,
+            clock=clock,
+            guard=inventory_access_guard,
+        ),
+        inventory_rename_ingredient=RenameIngredientUseCase(
+            ingredients=inventory_ingredients,
+            guard=inventory_access_guard,
+        ),
+        inventory_reverse_entry=ReverseEntryUseCase(
+            ingredients=inventory_ingredients,
+            entries=inventory_entries,
+            clock=clock,
+            guard=inventory_access_guard,
+        ),
+        inventory_access_guard=inventory_access_guard,
         database_health_check=DatabaseHealthCheck(cfg.database_url),
     )
 
@@ -1068,18 +1188,44 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         }
     )
 
+    # Inventory (Stage 9.2): o guard e os use cases, um a um.
+    overrides.update(
+        {
+            inventory_dependencies_module.get_access_guard: lambda: deps.inventory_access_guard,
+            inventory_router_module._get_create_ingredient: lambda: (
+                deps.inventory_create_ingredient
+            ),
+            inventory_router_module._get_delete_ingredient: lambda: (
+                deps.inventory_delete_ingredient
+            ),
+            inventory_router_module._get_list_stock: lambda: deps.inventory_list_stock,
+            inventory_router_module._get_list_stock_entries: lambda: (
+                deps.inventory_list_stock_entries
+            ),
+            inventory_router_module._get_record_count: lambda: deps.inventory_record_count,
+            inventory_router_module._get_record_loss: lambda: deps.inventory_record_loss,
+            inventory_router_module._get_record_receipt: lambda: deps.inventory_record_receipt,
+            inventory_router_module._get_rename_ingredient: lambda: (
+                deps.inventory_rename_ingredient
+            ),
+            inventory_router_module._get_reverse_entry: lambda: deps.inventory_reverse_entry,
+        }
+    )
+
     return HttpWiring(
         routers=(
             router_module.router,
             staff_router_module.router,
             scheduling_router_module.router,
             catalog_router_module.router,
+            inventory_router_module.router,
         ),
         register_error_handlers=(
             error_handlers_module.register_identity_error_handlers,
             staff_error_handlers_module.register_staff_error_handlers,
             scheduling_error_handlers_module.register_scheduling_error_handlers,
             catalog_error_handlers_module.register_catalog_error_handlers,
+            inventory_error_handlers_module.register_inventory_error_handlers,
         ),
         dependency_overrides=overrides,
     )

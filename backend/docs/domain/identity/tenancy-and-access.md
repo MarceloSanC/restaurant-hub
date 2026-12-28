@@ -335,11 +335,11 @@ adapter de entrada de identity, que publica o `AccessPrincipal` da fachada (idem
 papel `P` exige do ator `manage_users` **mais todas as permissões de `P`**, derivado do mapa de
 papéis, uma autorização por permissão e **uma por unidade pedida**
 ([ADR 2.4.0003](../../adr/2_4_0003-authorization-composition-at-boundary.md) §2, §3; concept 2.5
-§5 regra 12). **Uma exceção nomeada:** `manage_schedule` se concede sem deter
-(`GRANTABLE_WITHOUT_HOLDING`; decisão do sponsor de 2026-12-02, issue #269, nota do
+§5 regra 12). **Exceções nomeadas:** `manage_schedule` e, desde a Stage 9.2, `manage_stock` se
+concedem sem deter (`GRANTABLE_WITHOUT_HOLDING`; decisão do sponsor de 2026-12-02, issue #269, nota do
 [ADR 4.5.0001](../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md)) — o RH não
-mexe na escala, mas cria quem mexe. Desde a Stage 9.1, `manage_products` também é isenta, em
-caráter provisório: a decisão do sponsor não a cobre e a pergunta está aberta
+mexe na escala nem no estoque, mas cria quem mexe. Desde a Stage 9.1, `manage_products` também é
+isenta, em caráter provisório: a decisão do sponsor não a cobre e a pergunta está aberta
 ([ADR 9.1.0002](../../adr/9_1_0002-manage-products-for-owner-and-manager.md)). Daí: o dono cria
 qualquer papel de restaurante; gerente e RH
 criam gerente, RH e funcionário, mas não dono; ninguém cria `platform_admin` por essa rota. A edição de acesso usa a mesma regra (§3.5). **Não é propriedade

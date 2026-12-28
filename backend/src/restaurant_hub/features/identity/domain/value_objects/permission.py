@@ -32,6 +32,9 @@ unit-scoped (ADR 0.0.0035).
 `DEACTIVATE_USERS` (desativar e reativar conta, issue #259) é **unit-scoped**: quem é escopado
 por unidade só desativa conta cujas unidades são todas suas. Quais papéis cada um alcança é de
 `Role.can_deactivate` (ADR 0.0.0036).
+
+`MANAGE_STOCK` (estoque de insumos, Stage 9.2, ADR 9.2.0002) é **unit-scoped**: o saldo é da
+unidade.
 """
 
 from enum import StrEnum
@@ -53,6 +56,7 @@ class Permission(StrEnum):
     VIEW_USERS = "view_users"
     DEACTIVATE_USERS = "deactivate_users"
     MANAGE_PRODUCTS = "manage_products"
+    MANAGE_STOCK = "manage_stock"
 
 
 # Permissões cujo alvo é o **restaurante**, não a unidade — o critério de entrada

@@ -82,6 +82,9 @@ class Role(StrEnum):
 # `manage_products` (Stage 9.1, tenant-wide) é ler e editar os produtos vendidos: dono e
 # gerente. `hr` e `employee` não têm acesso (ADR 9.1.0002); o `hr` segue criando `manager`
 # pela mesma isenção, aqui provisória.
+#
+# `manage_stock` (estoque de insumos, Stage 9.2) é do dono e do gerente, nas unidades deles; RH e
+# funcionário não têm acesso (ADR 9.2.0002).
 _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.PLATFORM_ADMIN: frozenset({Permission.MANAGE_PLATFORM}),
     Role.OWNER: frozenset(
@@ -98,6 +101,7 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.VIEW_USERS,
             Permission.DEACTIVATE_USERS,
             Permission.MANAGE_PRODUCTS,
+            Permission.MANAGE_STOCK,
         }
     ),
     Role.MANAGER: frozenset(
@@ -111,6 +115,7 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.VIEW_SCHEDULE_SETTINGS,
             Permission.VIEW_USERS,
             Permission.MANAGE_PRODUCTS,
+            Permission.MANAGE_STOCK,
         }
     ),
     Role.HR: frozenset(

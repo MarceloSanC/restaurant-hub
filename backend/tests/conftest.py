@@ -85,6 +85,9 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     "scheduling_settings",
     # Stage 9.1 — BC catalog.
     "products",
+    # Stage 9.2 — BC inventory: o livro antes do insumo, que ele referencia com `RESTRICT`.
+    "stock_entries",
+    "ingredients",
 )
 
 

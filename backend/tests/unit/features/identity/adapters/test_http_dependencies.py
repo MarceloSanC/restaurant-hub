@@ -412,7 +412,7 @@ def test_conjunto_de_permissoes_exigidas_por_papel_alvo(
 
 
 def test_a_isencao_da_regra_e_a_lista_explicita_decidida() -> None:
-    """Só o que `GRANTABLE_WITHOUT_HOLDING` nomeia se concede sem deter (#269, #259, Stage 9.1).
+    """Só o que `GRANTABLE_WITHOUT_HOLDING` nomeia se concede sem deter (#269, #259, 9.1 e 9.2).
 
     Lista esperada **explícita**, de propósito (precedente: `TENANT_WIDE_PERMISSIONS`, ADR
     3.4.0008 §5): pôr um membro novo na isenção é decisão revisada, não diff de uma palavra.
@@ -420,7 +420,12 @@ def test_a_isencao_da_regra_e_a_lista_explicita_decidida() -> None:
     exige decisão nova do sponsor (ADR 4.5.0001 §Decision 5).
     """
     esperada = frozenset(
-        {Permission.MANAGE_SCHEDULE, Permission.DEACTIVATE_USERS, Permission.MANAGE_PRODUCTS}
+        {
+            Permission.MANAGE_SCHEDULE,
+            Permission.DEACTIVATE_USERS,
+            Permission.MANAGE_PRODUCTS,
+            Permission.MANAGE_STOCK,
+        }
     )
     assert esperada == GRANTABLE_WITHOUT_HOLDING
 

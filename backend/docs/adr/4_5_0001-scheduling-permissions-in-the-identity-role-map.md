@@ -217,3 +217,12 @@ extensão foi aplicada por ser reversível e **espera resposta do sponsor**. É 
 isenta, por nome. Base e consequência:
 [ADR 9.1.0002](./9_1_0002-manage-products-for-owner-and-manager.md). Nota *append-only*; o corpo
 acima não foi editado.
+
+## Nota — a isenção ganha `manage_stock`
+
+**2026-12-28 — Stage 9.2 (issue #341).** O `manager` passou a deter `manage_stock`, que o `hr` não
+detém, e a lista `GRANTABLE_WITHOUT_HOLDING` passou a `{manage_schedule, manage_stock}` para manter a
+decisão da issue #269: o `hr` segue criando `manager`. A frase "segue `{manage_schedule}`" da nota
+anterior vale até esta data. Base e alternativas:
+[ADR 9.2.0002](./9_2_0002-one-unit-permission-covers-stock-and-renaming-is-the-owners.md) §3. Nota
+*append-only*; o corpo acima não foi editado.
