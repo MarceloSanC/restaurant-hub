@@ -42,7 +42,7 @@ de auditoria. As pastas de `docs/stages/` são histórico das Stages feitas até
 | Se a tarefa… | Leia |
 |---|---|
 | cria arquivo, módulo ou import novo | `docs/LAYOUT.md` (a seção que importa) |
-| toca regra de domínio de identity, staff, scheduling ou inventory | `docs/domain/<bc>/` (a seção que importa) |
+| toca regra de domínio de identity, staff, scheduling, inventory ou delivery | `docs/domain/<bc>/` (a seção que importa) |
 | mexe numa decisão registrada | o ADR dela: `grep -l "bounded_context: <bc>" docs/adr/*.md` e abra só os que tratam do assunto |
 | depende de outra Stage | a pasta dela em `docs/stages/` (só a parte que restringe esta) |
 | precisa do porquê do produto | `docs/overview.md` (a seção que importa) |
