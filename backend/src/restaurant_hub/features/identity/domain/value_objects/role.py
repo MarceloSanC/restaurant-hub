@@ -43,17 +43,17 @@ class Role(StrEnum):
 #
 # `manager` e `hr` coincidem nas permissões de identity e de staff — **dentro do BC
 # `staff` eles são equivalentes**: as mesmas duas permissões de equipe, com o mesmo alcance
-# (as unidades de que são membros) — e **divergem na escala**. O eixo real da divergência é
-# **família de operação**, não alcance: RH mexe no cadastro do funcionário; mexer na escala é
-# do gerente e do dono (ADR 3.4.0006 §1 e §2).
+# (as unidades de que são membros) — e **divergem na escala e nos produtos vendidos**.
+# O eixo real da divergência é **família de operação**, não alcance: RH mexe no cadastro do
+# funcionário; mexer na escala é do gerente e do dono (ADR 3.4.0006 §1 e §2).
 #
 # **Restrição vinculante (ADR 3.4.0006 §3, superado em parte pelos ADRs 4.1.0004 e
 # 4.5.0001):** `hr` **não recebe permissão de escrita sobre a escala** (`manage_schedule`);
 # `hr` **lê** a escala das unidades de que é membro e vê a própria. Nisso consiste a
-# divergência hr/manager — arquivo lido por quem estende o mapa. Na criação de usuário ela
-# não pesa: `hr` cria e convida `manager`, porque `manage_schedule` é a única permissão que
-# se concede sem deter (`GRANTABLE_WITHOUT_HOLDING`, no port `action_authorizer`; issue
-# #269, decisão do sponsor de 2026-12-02).
+# divergência hr/manager na escala — arquivo lido por quem estende o mapa. Na criação de usuário ela
+# não pesa: `hr` cria e convida `manager`, porque `manage_schedule` se concede sem deter
+# (`GRANTABLE_WITHOUT_HOLDING`, no port `action_authorizer`; issue #269, decisão do sponsor
+# de 2026-12-02).
 #
 # `view_own_schedule` ("minha escala") é de **todo** papel do restaurante: quem trabalha na
 # escala pode ter vínculo de login seja qual for o papel (Stage 3.10), e quem cria `employee`
@@ -66,6 +66,10 @@ class Role(StrEnum):
 # `view_users` (listar as contas, issue #328) acompanha `manage_users`: quem convida vê quem já
 # aceitou. É tenant-wide, e quem é escopado por unidade recebe só as contas das suas unidades
 # (`User.can_view_account`, ADR 0.0.0035).
+#
+# `manage_products` (Stage 9.1, tenant-wide) é ler e editar os produtos vendidos: dono e
+# gerente. `hr` e `employee` não têm acesso (ADR 9.1.0002); o `hr` segue criando `manager`
+# pela mesma isenção, aqui provisória.
 _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.PLATFORM_ADMIN: frozenset({Permission.MANAGE_PLATFORM}),
     Role.OWNER: frozenset(
@@ -80,6 +84,7 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.MANAGE_SCHEDULE_SETTINGS,
             Permission.VIEW_SCHEDULE_SETTINGS,
             Permission.VIEW_USERS,
+            Permission.MANAGE_PRODUCTS,
         }
     ),
     Role.MANAGER: frozenset(
@@ -92,6 +97,7 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.VIEW_OWN_SCHEDULE,
             Permission.VIEW_SCHEDULE_SETTINGS,
             Permission.VIEW_USERS,
+            Permission.MANAGE_PRODUCTS,
         }
     ),
     Role.HR: frozenset(

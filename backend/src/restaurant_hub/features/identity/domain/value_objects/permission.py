@@ -47,6 +47,7 @@ class Permission(StrEnum):
     MANAGE_SCHEDULE_SETTINGS = "manage_schedule_settings"
     VIEW_SCHEDULE_SETTINGS = "view_schedule_settings"
     VIEW_USERS = "view_users"
+    MANAGE_PRODUCTS = "manage_products"
 
 
 # Permissões cujo alvo é o **restaurante**, não a unidade — o critério de entrada
@@ -67,11 +68,14 @@ class Permission(StrEnum):
 # mora numa unidade. `VIEW_SCHEDULE_SETTINGS` (issue #319) entra pelo mesmo critério: lê a
 # mesma configuração do restaurante. `VIEW_USERS` (issue #328) entra porque a listagem de contas
 # é do restaurante; ela só **lê**, e a visibilidade filtra o que volta (ADR 0.0.0035).
+# `MANAGE_PRODUCTS` (Stage 9.1) entra porque o produto vendido é do restaurante, não da unidade
+# (ADR 9.1.0002).
 TENANT_WIDE_PERMISSIONS: frozenset[Permission] = frozenset(
     {
         Permission.MANAGE_JOB_FUNCTIONS,
         Permission.MANAGE_SCHEDULE_SETTINGS,
         Permission.VIEW_SCHEDULE_SETTINGS,
         Permission.VIEW_USERS,
+        Permission.MANAGE_PRODUCTS,
     }
 )
