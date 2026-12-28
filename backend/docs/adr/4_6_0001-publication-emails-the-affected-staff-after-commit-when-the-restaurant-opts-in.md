@@ -5,7 +5,7 @@ when-use: Reference before changing who is "affected" by a publication, the cont
 keywords: [adr, scheduling, notification, email, email-sender, publish, settings, after-commit, staff, identity]
 status: accepted
 created_at: 2026-12-14
-updated_at: 2026-12-27
+updated_at: 2026-12-28
 adr_id: 4.6.0001
 decision: 'notify_on_publish is a NOT NULL boolean column of scheduling_settings (migration 0011, existing rows off, default off) carried whole by GET/PUT /scheduling-settings (strict, required on PUT); when it is on, PublishScheduleUseCase, after the save, sends one EmailMessage through the shared EmailSender to the login e-mail of every active employee whose shifts in that schedule, as "my schedule" shows them, were introduced, changed or removed by the batch; the e-mail is resolved through StaffMember.user_id (staff facade now exposes it) and a new read-only port LoginEmailDirectory served by an adapter that receives UserRepository.find_by_id from the composition root; every failure of the lookup or of a send is logged without address and absorbed; no debounce.'
 context_stage: 4.6-schedule-notifications
@@ -128,3 +128,11 @@ adapter importa só `identity.application.facade`, pelo par já nomeado no `bc-i
 regra 10 e a absorção da falha (§3) não mudam. O e-mail continua sem nome de unidade e de
 restaurante; essa leitura fica para quando o produto pedir. Nota *append-only*; o corpo acima não
 foi editado.
+
+## Nota — §5: o e-mail ganha o link da "Minha escala"
+
+**2026-12-28 — Stage 4.7, issue #325.** O corpo passa a terminar com
+`{APP_BASE_URL}/minha-escala?semana={primeiro dia da escala}`, montado dentro do mesmo bloco que §3
+absorve; continua texto puro. O porquê do destino está no
+[ADR 4.7.0001](./4_7_0001-printable-schedule-is-the-frontend-html-page-and-the-email-links-to-my-schedule.md).
+Nota *append-only*; o corpo acima não foi editado.

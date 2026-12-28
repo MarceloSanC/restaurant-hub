@@ -774,6 +774,12 @@ divulgação manual" (`overview.md` §3 › "imagem/tabela gerada sob demanda");
 automático é non-goal (§Stage 4.7 › `non_goals`); sem registros inativos (§3.4). Sob a CLT art. 67 p.u., a escala
 vigente/impressa é o "quadro sujeito à fiscalização" (premissa, ver H3).
 
+> **Nota 2026-12-28 — Stage 4.7 (ADR 4.7.0001).** Decisão do dono do produto: a "imagem" é a **folha
+> HTML imprimível** que o frontend já tinha, em A4 deitado, impressa ou salva como PDF pelo
+> navegador; não há port `ScheduleRenderer` nem rota de imagem. O e-mail da 4.6 passa a terminar com
+> o link da **"Minha escala"** na semana publicada, porque a folha mostra a unidade inteira e exige
+> `view_schedule`, que o papel funcionário não tem.
+
 ### 3.9 Tempo: fuso da unidade, wall-clock, instantes de auditoria
 
 - **Fuso horário configurável por unidade** (`overview.md` §6 › "Fuso horário configurável por unidade"): **chave IANA** (`Area/Location`,
@@ -1152,7 +1158,7 @@ F10 (sobre-cobertura) decidida em 2026-09-26, durante o tratamento dos findings 
 | **4.5** | nomes das permissões; salvar × editar; config tenant-wide; promoção do `AccessGuard` (§4); atualizar o comentário de `role.py` › `_ROLE_PERMISSIONS` ("nenhuma permissão sobre a escala", superado pela errata do ADR 3.4.0006) junto com o mapa de papéis — *nota 2026-11-09: o comentário foi atualizado na issue #127; a 4.5 só o confere ao estender o mapa — fechada pela Stage 4.5: nomes e mapa no ADR 4.5.0001 (o comentário de `role.py` reescrito), salvar = editar, `manage_schedule_settings` tenant-wide só do dono, sem promoção do guard (ADR 4.5.0003)* |
 | **4.5** | status e corpo da recusa `JobFunctionNotEnabledInUnitError`; como a borda sinaliza a demanda gravada antes de a função deixar de valer na unidade (§3.3; ADR 4.3.0005) — *fechada pela Stage 4.5: 409 com `job_function_id` e `function_enabled_in_unit` em toda demanda (ADR 4.5.0002; ADR 4.5.0003)* |
 | **4.6** | agrupamento/debounce; "afetados"; falha de envio; conteúdo; onde a flag persiste (§3.8) — *fechada pela Stage 4.6: sem debounce, afetado = turnos da escala mudados, falha absorvida depois do `save`, texto puro, coluna `notify_on_publish` da configuração (ADR 4.6.0001)* |
-| **4.7** | formato e biblioteca da imagem — delegado pelo roadmap §"Lacunas conhecidas" › "Formato da imagem da escala" (§3.8) |
+| **4.7** | formato e biblioteca da imagem — delegado pelo roadmap §"Lacunas conhecidas" › "Formato da imagem da escala" (§3.8) — *fechada pela Stage 4.7: HTML imprimível do frontend (ADR 4.7.0001)* |
 | **7.2 / 8.1** | contratos de leitura; "o que valia naquele dia" via auditoria (§3.10.3); grandezas "não conta" e "exceção de função" (§3.10.4) |
 | **sem Stage (roadmap)** | gates dos Steps 7/8: registros inativos invisíveis até a página de histórico de funcionários (limite (2) de F7, §3.4) |
 | **sem Stage (roadmap)** | mapa período nomeado → faixas (proposta: 5.1) (§3.2) |

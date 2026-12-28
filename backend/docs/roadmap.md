@@ -5,8 +5,8 @@ when-use: Consultar antes de iniciar nova Stage; atualizar ao fechar qualquer St
 keywords: [roadmap, steps, stages, planejamento, escala, saas, restaurantes]
 status: in_progress
 created_at: 2026-07-10
-updated_at: 2026-12-27
-last_reviewed_at: 2026-12-14
+updated_at: 2026-12-28
+last_reviewed_at: 2026-12-28
 ---
 
 # Roadmap — restaurant-hub
@@ -145,7 +145,7 @@ graph LR
 | `4.4-scheduling-persistence` | Persistência da escala + auditoria | adapters/out/postgres | done | `4.3-scheduling-application` |
 | `4.5-scheduling-http` | API do editor e consulta de escala | adapters/inbound/http | done | `4.4-scheduling-persistence`, `3.10-login-link-management` |
 | `4.6-schedule-notifications` | Notificação de publicação por e-mail | vertical (scheduling) | done | `4.5-scheduling-http` |
-| `4.7-schedule-image` | Imagem/tabela da escala sob demanda | vertical (scheduling) | draft | `4.5-scheduling-http` |
+| `4.7-schedule-image` | Imagem/tabela da escala sob demanda | vertical (scheduling) | done | `4.5-scheduling-http` |
 | `4.8-scheduling-settings` | Edição da configuração de escala do restaurante (calendário e validação) | vertical (scheduling) | done | `4.5-scheduling-http` |
 | `5.1-autofill-domain` | Algoritmo de auto-preenchimento | domain | draft | `4.7-schedule-image` |
 | `5.2-autofill-delivery` | Preview e aplicação do auto-fill | vertical (scheduling) | draft | `5.1-autofill-domain` |
@@ -324,7 +324,7 @@ bounded_context: hub
 - **Frontend:** este roadmap cobre o backend; o repo `restaurant-hub-frontend` terá roadmap próprio espelhando os Steps 1–8 (telas de login/equipe/editor de escala/calendário/hub). Overview §7. Um Step de produto só fecha com o front correspondente entregue.
 - **Steps 9–13** sem Stages — informação insuficiente (tabela acima). Overview §3 (módulos subsequentes).
 - **Heurística exata do auto-fill** (pesos de justiça, tratamento de empates) será fixada no concept/ADR da 5.1 — Overview §3 dá os requisitos, não o algoritmo.
-- **Formato da imagem da escala** (PNG server-side × HTML imprimível) — ADR na 4.7.
+- **Formato da imagem da escala** — fechada na 4.7: HTML imprimível do frontend ([ADR 4.7.0001](./adr/4_7_0001-printable-schedule-is-the-frontend-html-page-and-the-email-links-to-my-schedule.md)).
 - **Retenção/LGPD de dados de ponto** — revisar na 7.2 (dado sensível de jornada).
 
 ## Premissas adotadas no Roadmap
