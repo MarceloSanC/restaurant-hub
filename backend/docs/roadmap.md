@@ -5,7 +5,7 @@ when-use: Consultar antes de iniciar nova Stage; atualizar ao fechar qualquer St
 keywords: [roadmap, steps, stages, planejamento, escala, saas, restaurantes]
 status: in_progress
 created_at: 2026-07-10
-updated_at: 2026-12-27
+updated_at: 2026-12-28
 last_reviewed_at: 2026-12-14
 ---
 
@@ -83,7 +83,7 @@ graph LR
   S25 --> S31
   S35 --> S26
   S31 --> S41
-  S47 --> S51
+  S45 --> S51
   S45 --> S61
   S12 --> S71
   S45 --> S72
@@ -103,7 +103,7 @@ graph LR
 | 2 | Restaurante e acesso | Restaurante (tenant) e unidades existem no sistema; pessoas entram com papel certo (dono/gerente/RH/funcionário + admin plataforma) | in_progress | 2.1 → 2.7 |
 | 3 | Equipe da unidade | Gerente cadastra funções customizadas e funcionários com jornada (fixa/sob demanda), preferências e indisponibilidades | in_progress | 3.1 → 3.11 |
 | 4 | Escala manual publicável | Gerente monta, valida e publica a escala; funcionário consulta; planilha/papel aposentados | in_progress | 4.1 → 4.8 |
-| 5 | Auto-preenchimento | Escala se monta sozinha respeitando regras e justiça distributiva; gerente só ajusta | not_started | 5.1 → 5.2 |
+| 5 | Auto-preenchimento | Escala se monta sozinha respeitando regras e justiça distributiva; gerente só ajusta | in_progress | 5.1 → 5.2 |
 | 6 | Implantação piloto | Sistema no ar para o restaurante piloto usar no dia a dia | not_started | 6.1 → 6.3 |
 | 7 | Ponto (Control iD) | Previsto × realizado visível sem conferência manual | not_started | 7.1 → 7.4 |
 | 8 | Hub v1 | Diretores analisam a operação (cobertura, cumprimento, extras) por unidade e na Unidade Geral | not_started | 8.1 → 8.2 |
@@ -147,7 +147,7 @@ graph LR
 | `4.6-schedule-notifications` | Notificação de publicação por e-mail | vertical (scheduling) | done | `4.5-scheduling-http` |
 | `4.7-schedule-image` | Imagem/tabela da escala sob demanda | vertical (scheduling) | draft | `4.5-scheduling-http` |
 | `4.8-scheduling-settings` | Edição da configuração de escala do restaurante (calendário e validação) | vertical (scheduling) | done | `4.5-scheduling-http` |
-| `5.1-autofill-domain` | Algoritmo de auto-preenchimento | domain | draft | `4.7-schedule-image` |
+| `5.1-autofill-domain` | Algoritmo de auto-preenchimento | domain | done | `4.5-scheduling-http` |
 | `5.2-autofill-delivery` | Preview e aplicação do auto-fill | vertical (scheduling) | draft | `5.1-autofill-domain` |
 | `6.1-hosting-study` | Estudo de hospedagem (ADR) | bootstrap | draft | `4.5-scheduling-http` |
 | `6.2-deploy-pipeline` | CD para development/production | bootstrap | draft | `6.1-hosting-study` |
@@ -323,7 +323,7 @@ bounded_context: hub
 
 - **Frontend:** este roadmap cobre o backend; o repo `restaurant-hub-frontend` terá roadmap próprio espelhando os Steps 1–8 (telas de login/equipe/editor de escala/calendário/hub). Overview §7. Um Step de produto só fecha com o front correspondente entregue.
 - **Steps 9–13** sem Stages — informação insuficiente (tabela acima). Overview §3 (módulos subsequentes).
-- **Heurística exata do auto-fill** (pesos de justiça, tratamento de empates) será fixada no concept/ADR da 5.1 — Overview §3 dá os requisitos, não o algoritmo.
+- **Heurística exata do auto-fill** (pesos de justiça, tratamento de empates) — fixada no [ADR 5.1.0001](./adr/5_1_0001-greedy-autofill-judged-by-the-validation-policies.md); Overview §3 dá os requisitos.
 - **Formato da imagem da escala** (PNG server-side × HTML imprimível) — ADR na 4.7.
 - **Retenção/LGPD de dados de ponto** — revisar na 7.2 (dado sensível de jornada).
 
