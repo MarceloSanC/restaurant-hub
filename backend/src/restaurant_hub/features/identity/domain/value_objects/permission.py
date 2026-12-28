@@ -28,6 +28,9 @@ pode ser as duas coisas.
 tem acesso aqui", sem unidade a nomear. Quais contas aparecem para quem é escopado por unidade é
 do eixo B (`User.can_view_account`). Editar o acesso de uma conta segue `MANAGE_USERS`, que é
 unit-scoped (ADR 0.0.0035).
+
+`MANAGE_STOCK` (estoque de insumos, Stage 9.2, ADR 9.2.0002) é **unit-scoped**: o saldo é da
+unidade.
 """
 
 from enum import StrEnum
@@ -47,6 +50,7 @@ class Permission(StrEnum):
     MANAGE_SCHEDULE_SETTINGS = "manage_schedule_settings"
     VIEW_SCHEDULE_SETTINGS = "view_schedule_settings"
     VIEW_USERS = "view_users"
+    MANAGE_STOCK = "manage_stock"
 
 
 # Permissões cujo alvo é o **restaurante**, não a unidade — o critério de entrada

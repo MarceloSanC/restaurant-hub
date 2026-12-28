@@ -52,7 +52,13 @@ class ActionAuthorizer(Protocol):
 # ou o e-mail (no convite), então o `hr` pode montar uma conta `manager` nas unidades de
 # que é membro. O `hr` em si segue sem `manage_schedule`; o risco é o que a Alternativa B
 # do ADR 4.5.0001 descrevia, e a decisão do sponsor de 2026-12-02 o assume (issue #269).
-GRANTABLE_WITHOUT_HOLDING: frozenset[Permission] = frozenset({Permission.MANAGE_SCHEDULE})
+#
+# `manage_stock` entrou na Stage 9.2 (ADR 9.2.0002 §3) para manter essa mesma decisão: o
+# `manager` passou a detê-la, o `hr` não, e sem a isenção o `hr` perderia de novo a criação de
+# `manager`. É por unidade, como `manage_schedule`; permissão tenant-wide continua fora.
+GRANTABLE_WITHOUT_HOLDING: frozenset[Permission] = frozenset(
+    {Permission.MANAGE_SCHEDULE, Permission.MANAGE_STOCK}
+)
 
 
 def required_permissions_for_role(target_role: Role) -> frozenset[Permission]:

@@ -410,14 +410,17 @@ def test_conjunto_de_permissoes_exigidas_por_papel_alvo(
 
 
 def test_a_isencao_da_regra_e_a_lista_explicita_decidida() -> None:
-    """Issue #269 — só `manage_schedule` se concede sem deter.
+    """Só `manage_schedule` (issue #269) e `manage_stock` (ADR 9.2.0002) se concedem sem deter.
 
     Lista esperada **explícita**, de propósito (precedente: `TENANT_WIDE_PERMISSIONS`, ADR
     3.4.0008 §5): pôr um membro novo na isenção é decisão revisada, não diff de uma palavra.
     Em especial, `manage_schedule_settings` (tenant-wide, só do `owner`) fica fora — alargá-la
     exige decisão nova do sponsor (ADR 4.5.0001 §Decision 5).
     """
-    assert frozenset({Permission.MANAGE_SCHEDULE}) == GRANTABLE_WITHOUT_HOLDING
+    assert (
+        frozenset({Permission.MANAGE_SCHEDULE, Permission.MANAGE_STOCK})
+        == GRANTABLE_WITHOUT_HOLDING
+    )
 
 
 def test_a_isencao_nao_se_estende_ao_que_a_regra_protege() -> None:

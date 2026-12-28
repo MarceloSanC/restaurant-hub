@@ -66,6 +66,9 @@ class Role(StrEnum):
 # `view_users` (listar as contas, issue #328) acompanha `manage_users`: quem convida vê quem já
 # aceitou. É tenant-wide, e quem é escopado por unidade recebe só as contas das suas unidades
 # (`User.can_view_account`, ADR 0.0.0035).
+#
+# `manage_stock` (estoque de insumos, Stage 9.2) é do dono e do gerente, nas unidades deles; RH e
+# funcionário não têm acesso (ADR 9.2.0002).
 _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.PLATFORM_ADMIN: frozenset({Permission.MANAGE_PLATFORM}),
     Role.OWNER: frozenset(
@@ -80,6 +83,7 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.MANAGE_SCHEDULE_SETTINGS,
             Permission.VIEW_SCHEDULE_SETTINGS,
             Permission.VIEW_USERS,
+            Permission.MANAGE_STOCK,
         }
     ),
     Role.MANAGER: frozenset(
@@ -92,6 +96,7 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.VIEW_OWN_SCHEDULE,
             Permission.VIEW_SCHEDULE_SETTINGS,
             Permission.VIEW_USERS,
+            Permission.MANAGE_STOCK,
         }
     ),
     Role.HR: frozenset(
