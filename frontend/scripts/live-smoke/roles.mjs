@@ -43,16 +43,16 @@ const TIMEOUT = Number(process.env.LIVE_TIMEOUT_MS ?? 15000)
 const PERMISSIONS = {
   platform_admin: ['manage_platform'],
   owner: [
-    'manage_tenant', 'manage_users', 'manage_staff', 'manage_job_functions', 'view_schedule',
+    'manage_tenant', 'manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule',
     'manage_schedule', 'view_own_schedule', 'manage_schedule_settings', 'view_schedule_settings',
     'view_timeclock', 'view_hub',
   ],
   manager: [
-    'manage_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'manage_schedule',
+    'manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'manage_schedule',
     'view_own_schedule', 'view_schedule_settings', 'view_timeclock', 'view_hub',
   ],
   hr: [
-    'manage_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule',
+    'manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule',
     'view_schedule_settings', 'view_timeclock',
   ],
   employee: ['view_own_schedule', 'view_schedule_settings'],
@@ -74,8 +74,7 @@ const ACCOUNTS = [
 const NAV_ITEMS = [
   { name: 'Restaurantes', path: /^\/plataforma\/restaurantes$/, shown: (role, can) => can('manage_platform') },
   { name: 'Equipe', path: /^\/u\/[^/]+\/equipe$/, shown: (role, can) => tenantUnitRole(role) && can('manage_staff') },
-  { name: 'Escalas', path: /^\/u\/[^/]+\/escalas$/, shown: (role, can) => tenantUnitRole(role) && can('view_schedule') },
-  { name: 'Calendário', path: /^\/u\/[^/]+\/calendario$/, shown: (role, can) => tenantUnitRole(role) && can('view_schedule') },
+  { name: 'Escala', path: /^\/u\/[^/]+\/escala$/, shown: (role, can) => tenantUnitRole(role) && can('view_schedule') },
   { name: 'Minha escala', path: /^\/minha-escala$/, shown: (role, can) => role !== 'platform_admin' && can('view_own_schedule') },
   { name: 'Funções', path: /^\/funcoes$/, shown: (role, can) => role !== 'platform_admin' && can('manage_job_functions') },
   { name: 'Configurações', path: /^\/configuracoes$/, shown: () => true },
@@ -152,6 +151,13 @@ const browser = await puppeteer.launch({
 /** Texto visível normalizado de `main` (ou do body, antes do shell existir). */
 const mainText = (page) =>
   page.evaluate(() => (document.querySelector('main') ?? document.body).innerText.replace(/\s+/g, ' '))
+/** Texto da seção de Configurações aberta, sem o menu de seções (que tem selos de outras telas). */
+const settingsText = (page) =>
+  page.evaluate(() => {
+    const main = document.querySelector('main').cloneNode(true)
+    main.querySelector('nav[aria-label="Seções de configuração"]')?.remove()
+    return main.textContent.replace(/\s+/g, ' ')
+  })
 const h1Text = (page) => page.evaluate(() => document.querySelector('main h1')?.textContent?.trim() ?? null)
 
 /** Espera o título da página e o fim dos carregamentos (`PageSkeleton` tem aria-busy). */
@@ -238,7 +244,8 @@ async function runAccount(account) {
 
     // 2. Início.
     await step('início carrega', async () => {
-      await waitPage(page, 'Início')
+      // O admin da plataforma começa escolhendo a empresa (issue #13).
+      await waitPage(page, role === 'platform_admin' ? 'Escolher empresa' : 'Início')
       const text = await mainText(page)
       report(!/Acesso negado|Não foi possível carregar/.test(text), label, 'início carrega', `início mostra erro: ${text.slice(0, 120)}`)
     })
@@ -281,17 +288,17 @@ async function runAccount(account) {
       })
     }
 
-    // 6. Escalas: criar só com manage_schedule (o RH lê e não cria).
+    // 6. Escala (tela única, Stage 4.1): montar só com manage_schedule (o RH lê e não monta).
     if (can('view_schedule') && tenantUnitRole(role)) {
-      await step('escalas', async () => {
-        const path = navPath(/^\/u\/[^/]+\/escalas$/)
-        if (!path) throw new Error('sem link de Escalas no menu (módulo Escala desligado?)')
-        await visit(page, path, 'Escalas')
+      await step('escala', async () => {
+        const path = navPath(/^\/u\/[^/]+\/escala$/)
+        if (!path) throw new Error('sem link de Escala no menu (módulo Escala desligado?)')
+        await visit(page, path, 'Escala')
         const text = await mainText(page)
-        if (/Acesso negado|Não foi possível carregar/.test(text)) throw new Error(`escalas com erro: ${text.slice(0, 120)}`)
-        const present = await hasButton(page, 'Criar escala da semana')
+        if (/Acesso negado|Não foi possível carregar/.test(text)) throw new Error(`escala com erro: ${text.slice(0, 120)}`)
+        const present = await hasButton(page, 'Adicionar turno')
         const expected = can('manage_schedule')
-        report(present === expected, label, `escalas: "Criar escala da semana" ${expected ? 'presente' : 'ausente'}`, present ? 'apareceu' : 'não apareceu')
+        report(present === expected, label, `escala: "Adicionar turno" ${expected ? 'presente' : 'ausente'}`, present ? 'apareceu' : 'não apareceu')
       })
     }
 
@@ -339,9 +346,35 @@ async function runAccount(account) {
       })
     }
 
-    // 11. Configuração da escala (GET/PUT /scheduling-settings, Stage 4.8 + issue #319 do backend):
+    // 11. Usuários (GET /users, issue #328 do backend): a lista vem da rota real e a própria conta
+    // aparece sem o botão de editar.
+    if (can('view_users')) {
+      await step('usuários', async () => {
+        await visit(page, '/configuracoes/usuarios', null)
+        const text = await settingsText(page)
+        const live = !/Prévia|em desenvolvimento|Acesso negado|Não foi possível carregar/.test(text)
+        report(live && (await hasButton(page, 'Novo usuário')), label, 'usuários: lista da rota real, sem selo de prévia', text.slice(0, 160))
+        const own = await page.evaluate((e) => {
+          const row = [...document.querySelectorAll('main tr')].find((tr) => tr.textContent.includes(e))
+          return row ? { text: row.textContent, editable: Boolean(row.querySelector('button')) } : null
+        }, email.trim().toLowerCase())
+        report(own !== null && own.text.includes('Você') && !own.editable, label, 'usuários: a própria conta aparece e não é editável', own ? own.text : 'a própria conta não está na lista')
+      })
+    }
+
+    // 12. Unidades: só o dono; troca de fuso oferecida (issue #236 do backend), renomear não.
+    if (can('manage_tenant')) {
+      await step('unidades', async () => {
+        await visit(page, '/configuracoes/unidades', null)
+        const text = await settingsText(page)
+        const live = !/Prévia|em desenvolvimento|ainda não disponível|Não foi possível carregar/.test(text)
+        report(live && text.includes('Trocar fuso'), label, 'unidades: "Trocar fuso" presente, sem selo de prévia', text.slice(0, 160))
+      })
+    }
+
+    // 13. Configuração da escala (GET/PUT /scheduling-settings, Stage 4.8 + issue #319 do backend):
     // todo papel do restaurante lê (`view_schedule_settings`) e só o dono grava. O dono a abre
-    // editável; gerente, RH e funcionária, em somente leitura, sem o botão de salvar (o passo 12
+    // editável; gerente, RH e funcionária, em somente leitura, sem o botão de salvar (o passo 14
     // pega o 403 se a SPA pedir o que o papel não alcança).
     if (role !== 'platform_admin') {
       await step('configuração da escala', async () => {
@@ -361,7 +394,7 @@ async function runAccount(account) {
       })
     }
 
-    // 12. Sessão inteira: nenhum 403 da API e console limpo.
+    // 14. Sessão inteira: nenhum 403 da API e console limpo.
     const forbidden = apiResponses.filter((r) => r.status === 403)
     reportInfo(
       forbidden.length === 0,
