@@ -810,6 +810,8 @@ def wire_dependencies(
             # serve o gateway de staff (issue #322; até ali, um chamável sobre `users`).
             login_emails=LocalLoginEmailDirectory(identity_facade),
             email_sender=sender,
+            # Stage 4.7 (ADR 4.7.0001): o link do aviso, na mesma base dos convites.
+            base_url=cfg.app_base_url,
         ),
         scheduling_get_calendar=GetCalendarUseCase(
             schedules=scheduling_schedules,

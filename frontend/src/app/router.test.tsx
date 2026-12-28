@@ -98,6 +98,13 @@ describe('rotas do shell', () => {
     expect(await findHeading('Página não encontrada')).toBeInTheDocument()
   })
 
+  it('/minha-escala?semana= (o path fixo do link do e-mail de publicação) abre para o funcionário', async () => {
+    const router = await renderApp('/minha-escala?semana=2026-11-02', 'employee')
+    expect(await findHeading('Minha escala')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: /^02\/11/ }, SLOW)).toBeInTheDocument()
+    expect(pathOf(router)).toBe('/minha-escala?semana=2026-11-02')
+  })
+
   it('/u/:unitId (índice) redireciona para a equipe da unidade', async () => {
     const router = await renderApp(`/u/${IDS.shopping}`, 'owner')
     await settle(() => expect(router.state.location.pathname).toBe(`/u/${IDS.shopping}/equipe`))

@@ -340,6 +340,7 @@ def test_base_url_do_link_vem_da_configuracao() -> None:
         deps.staff_identity_gateway._facade._provision_account._base_url
         == "https://app.exemplo.com"
     )
+    assert deps.scheduling_publish_schedule._base_url == "https://app.exemplo.com"
 
 
 def test_duas_chamadas_devolvem_grafos_independentes() -> None:

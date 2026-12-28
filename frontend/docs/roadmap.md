@@ -25,7 +25,7 @@ explica o escopo; não há contrato para construir tela.
 | 1 | Fundação do repositório | done | done (Stage 1.1) | — |
 | 2 | Restaurante e acesso | in_progress | **live**: login, redefinição e definição de senha, provisionar restaurante + dono, convidar dono, criar unidade (com fuso), criar/convidar usuário (papéis concedíveis do mapa real), conta e unidades da sessão pelo `GET /me` (Stage 2.1) · **prévia**: listagens de usuários e restaurantes, edição de acesso, edição de unidade | lacunas #3–#5 e #12 de `backend-requests.md` |
 | 3 | Equipe da unidade | backend: 3.10 e 3.11 entregues | **live** (Stage 3.1): funções por unidade (criar, habilitar, renomear/apagar com alcance), funcionários (cadastro, jornada, preferência, indisponibilidades, desligar/recontratar, copiar, apagar, criar login), vínculo de login (vincular, trocar, desvincular) | lacunas #10–#11 |
-| 4 | Escala manual publicável | in_progress (4.5, 4.6 e 4.8 entregues; 4.7 a fazer) | **live** (Stages 3.1 e 4.1): tela única de Escala (dia/semana/mês) editável no cartão do dia, com avaliação ao vivo e aceite de avisos, rascunho por semana no navegador, copiar a semana anterior, publicar, impressão, minha escala (por unidade); configuração de calendário, validações e e-mail de publicação, editável pelo dono e em somente leitura para gerente e RH, com a semana de todo papel calculada pela configuração real (4.8 e 4.6, issues #316 e #319) · **prévia**: imagem (4.7) | Stages 4.6–4.8 do backend; #194 do backend antes do piloto |
+| 4 | Escala manual publicável | in_progress (4.5 a 4.8 entregues; fechar o Step é do roadmap do backend) | **live** (Stages 3.1 e 4.1): tela única de Escala (dia/semana/mês) editável no cartão do dia, com avaliação ao vivo e aceite de avisos, rascunho por semana no navegador, copiar a semana anterior, publicar, impressão em A4 (a entrega da 4.7, issue #325), minha escala (por unidade; destino do link do e-mail de publicação); configuração de calendário, validações e e-mail de publicação, editável pelo dono e em somente leitura para gerente e RH, com a semana de todo papel calculada pela configuração real (4.8 e 4.6, issues #316 e #319) | #194 do backend antes do piloto |
 | 5 | Auto-preenchimento | not_started | **prévia**: proposta + aplicar no lote do editor | Stages 5.1–5.2 |
 | 6 | Implantação piloto | not_started | build estático pronto; falta hospedagem, CSP e `APP_BASE_URL` | Stage do front de deploy (a abrir junto com a 6.2) |
 | 7 | Ponto (Control iD) | not_started | **prévia**: sincronizar, previsto × realizado, tolerâncias | Stages 7.1–7.4 |
@@ -76,7 +76,6 @@ Cada uma é disparada por um evento do backend ou do piloto — não têm data.
 | Gatilho | Stage do frontend | O que muda |
 |---|---|---|
 | Backend entrega listagens de usuários / restaurantes | `2.x-…` | listas de usuários e restaurantes passam a `live` (o `GET /me` já foi consumido pela 2.1) |
-| Backend fecha a 4.6 / 4.7 / 4.8 | `4.y-…` | configuração e notificação `live`; imagem gerada no servidor |
 | Stage 6.2 do backend | `6.x-frontend-deploy` | hospedagem do build, CSP, `VITE_API_BASE_URL`/`APP_BASE_URL`, CORS restrito |
 | Feedback do piloto | Stages de UX | o critério de sucesso do produto é o feedback dos usuários (overview §4) |
 | Primeiro uso em produção | `1.x-e2e-browser` | testes de ponta a ponta em navegador real (Playwright) contra o backend |

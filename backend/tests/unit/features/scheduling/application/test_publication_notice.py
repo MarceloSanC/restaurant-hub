@@ -1,4 +1,4 @@
-"""Aviso por e-mail ao publicar a escala (Stage 4.6, ADR 4.6.0001), sobre os fakes.
+"""Aviso por e-mail ao publicar a escala (Stage 4.6, ADR 4.6.0001; link, 4.7), sobre os fakes.
 
 Critério da issue #307: com `notify_on_publish` ligado, publicar envia e-mail aos afetados;
 desligado, não envia. "Afetado" é o registro cujos turnos nesta escala mudaram (introduzidos,
@@ -33,6 +33,7 @@ from restaurant_hub.features.scheduling.application.use_cases import (
 from restaurant_hub.features.scheduling.application.use_cases._inputs import StaffView
 from restaurant_hub.features.scheduling.application.use_cases._publication_notice import (
     affected_employees,
+    my_schedule_link,
     publication_notices,
 )
 from restaurant_hub.features.scheduling.application.use_cases.publish_schedule import (
@@ -79,6 +80,10 @@ _COZ, _ATE = ShiftDemandId("d-coz"), ShiftDemandId("d-ate")
 _A_ANA, _A_BIA = AssignmentId("a-ana"), AssignmentId("a-bia")
 _ANA, _BIA = EmployeeId("ana"), EmployeeId("bia")
 _EMAIL_ANA = "ana@example.com"
+_BASE_URL = "https://app.exemplo.com"
+# "Minha escala" na semana da escala, e não a folha de impressão: o papel funcionário não tem
+# `view_schedule` (ADR 4.7.0001).
+_LINK = "https://app.exemplo.com/minha-escala?semana=2026-11-02"
 
 # Segunda 10h-16h: uma vaga de cozinheiro (Ana) e uma de atendente (Bia, sem login).
 _BASE: tuple[ScheduleOperation, ...] = (
@@ -99,6 +104,7 @@ def _publish(world: World) -> PublishScheduleUseCase:
         world.guard,
         login_emails=world.emails,
         email_sender=world.sender,
+        base_url=_BASE_URL,
     )
 
 
@@ -159,6 +165,9 @@ def test_ligado_publicar_envia_ao_afetado_com_login(mundo: World) -> None:
         "\n"
         "Seus turnos nesta escala:\n"
         "- seg 02/11, 10:00–16:00 · Cozinheiro\n"
+        "\n"
+        "Veja a sua escala:\n"
+        f"{_LINK}\n"
     )
     # Bia também foi afetada, mas não tem login: o diretório só é consultado por Ana.
     assert mundo.emails.calls == [(T1, frozenset({"user-ana"}))]
@@ -192,7 +201,14 @@ def test_mudanca_que_ana_ve_a_afeta(mundo: World, ops: tuple[ScheduleOperation, 
 def test_alocacao_removida_avisa_que_nao_ha_mais_turnos(mundo: World) -> None:
     _publicar(_publicada(mundo), (UnassignEmployee(_A_ANA),))
     (mensagem,) = mundo.sender.sent
-    assert mensagem.body_text.endswith("Você não tem mais turnos nesta escala.\n")
+    assert mensagem.body_text.endswith(
+        f"Você não tem mais turnos nesta escala.\n\nVeja a sua escala:\n{_LINK}\n"
+    )
+
+
+@pytest.mark.parametrize("base", ["https://app.exemplo.com", "https://app.exemplo.com/"])
+def test_link_da_minha_escala_nao_duplica_a_barra(base: str) -> None:
+    assert my_schedule_link(base, MONDAY) == _LINK
 
 
 @pytest.mark.parametrize(
@@ -231,7 +247,7 @@ def test_registro_desligado_nao_e_destinatario() -> None:
         members={_ANA: ana}, function_names={COOK: "Cozinheiro"}, unit_function_ids=frozenset()
     )
     assert affected_employees(antes, depois) == {_ANA}
-    assert publication_notices(antes, depois, visao, {"user-ana": _EMAIL_ANA}) == ()
+    assert publication_notices(antes, depois, visao, {"user-ana": _EMAIL_ANA}, _BASE_URL) == ()
 
 
 def _aplicar(antes: Schedule) -> Schedule:
@@ -289,7 +305,9 @@ def test_faixa_da_madrugada_mostra_o_dia_civil_do_inicio() -> None:
     visao = StaffView(
         members={_ANA: ana}, function_names={COOK: "Cozinheiro"}, unit_function_ids=frozenset()
     )
-    ((_, mensagem),) = publication_notices(antes, depois, visao, {"user-ana": _EMAIL_ANA})
+    ((_, mensagem),) = publication_notices(
+        antes, depois, visao, {"user-ana": _EMAIL_ANA}, _BASE_URL
+    )
     assert "- ter 03/11, 01:00–04:00 · Cozinheiro\n" in mensagem.body_text
 
 

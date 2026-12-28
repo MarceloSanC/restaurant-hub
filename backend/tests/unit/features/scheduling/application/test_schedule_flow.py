@@ -81,6 +81,7 @@ def test_ca22_fluxo_completo_com_aceite_casando_pelos_ids_do_cliente(world: Worl
         world.guard,
         login_emails=world.emails,
         email_sender=world.sender,
+        base_url="https://app.exemplo.com",
     )
 
     avaliado = avaliar.execute(EvaluateScheduleQuery(world.manager, T1, U1, sid, 1, _LOTE))

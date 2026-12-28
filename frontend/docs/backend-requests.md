@@ -4,7 +4,7 @@ description: O que o frontend precisa e o backend ainda não expõe nem tem Stag
 when-use: Ao planejar Stages do backend; ao abrir issue no restaurant-hub; ao remover uma ponte local do frontend
 status: in_progress
 created_at: 2026-11-09
-updated_at: 2026-12-13
+updated_at: 2026-12-28
 ---
 
 # Pedidos ao backend
@@ -46,6 +46,7 @@ Fechados na Stage 3.1 do frontend (backend `211d02be`), na Stage 2.1 (backend `2
 | Stage do backend | Recurso | Rota real | Diferença para o previsto |
 |---|---|---|---|
 | issue #319 (pedido #18) | leitura da configuração da escala por todo papel | `GET /scheduling-settings` com `view_schedule_settings` (dono, gerente, RH, funcionário; tenant-wide); `PUT` segue com `manage_schedule_settings` | permissão nova, não `view_schedule`/`view_own_schedule`; o admin só lê no acesso como dono. A SPA calcula a semana e o dia operacional pela configuração real em todo papel e mostra Configurações › Escala em somente leitura a gerente e RH |
+| 4.7 | imagem da escala | nenhuma: a folha de impressão da SPA é a entrega | sem imagem gerada no servidor (ADR 4.7.0001 do backend); o e-mail de publicação passa a levar o link `/minha-escala?semana=` |
 | 4.6 | notificação de publicação | `notify_on_publish` em `GET`/`PUT /scheduling-settings` | obrigatório no `PUT` (`StrictBool`); desligado nos defaults. Ligado no formulário do dono pela issue #319 do frontend |
 | issue #258 (pedidos #1 e #2) | conta e unidades da sessão | `GET /me` → `{user_id, email, role, restaurant \| null, units: [{id, name, timezone}]}` | conta achatada (sem `user`, `tenant_id`, `unit_ids`); unidade sem `restaurant_id`; dono recebe todas do restaurante, escopados os vínculos, admin nenhuma; ordem nome+id; 403 se o tenant do token diverge. Consumido na Stage 2.1: o diretório local de unidades saiu |
 | 3.10 | vínculo de login | `POST`/`PUT`/`DELETE /units/{u}/employees/{e}/login-link` | caminho `login-link`; `POST` vincula, `PUT` troca; conta elegível só se alcança a unidade (o mesmo 404 para todo o resto) |
@@ -61,7 +62,6 @@ forma, o diff do `openapi.snapshot.json` mostra o que ajustar.
 
 | Stage do backend | Recurso | Rotas assumidas |
 |---|---|---|
-| 4.7 | imagem da escala | a SPA já imprime pelo navegador; falta a imagem gerada no servidor |
 | 5.2 | auto-preenchimento | `POST /units/{u}/schedules/{id}/autofill-preview` |
 | 7.x | ponto | `POST /units/{u}/time-records/sync`, `GET /units/{u}/attendance`, `GET/PUT /timeclock-settings` |
 | 8.2 | hub | `GET /hub/overview?unit_id=<id>|general` |

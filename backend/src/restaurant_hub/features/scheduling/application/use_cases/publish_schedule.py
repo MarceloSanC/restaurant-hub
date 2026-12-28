@@ -58,7 +58,7 @@ from restaurant_hub.shared.application.ports.out.email_sender import EmailSender
 class PublishScheduleUseCase:
     """Publica o lote, recusando ou pedindo aceite só do que ele introduz."""
 
-    def __init__(  # noqa: PLR0913 — os quatro ports da 4.3, o guard e os dois do aviso (4.6)
+    def __init__(  # noqa: PLR0913 — os quatro ports da 4.3, o guard e os do aviso (4.6, 4.7)
         self,
         schedules: ScheduleRepository,
         config: ScheduleConfigRepository,
@@ -68,6 +68,7 @@ class PublishScheduleUseCase:
         *,
         login_emails: LoginEmailDirectory,
         email_sender: EmailSender,
+        base_url: str,
     ) -> None:
         self._schedules = schedules
         self._config = config
@@ -76,6 +77,7 @@ class PublishScheduleUseCase:
         self._guard = guard
         self._login_emails = login_emails
         self._email_sender = email_sender
+        self._base_url = base_url
 
     def execute(self, command: PublishScheduleCommand) -> ScheduleResult:
         """Publica e devolve a escala vigente.
@@ -124,7 +126,12 @@ class PublishScheduleUseCase:
             if batch.notify_on_publish:
                 # Depois do `save`: o aviso é efeito da publicação gravada (ADR 2.6.0002 §3).
                 notify_affected(
-                    self._login_emails, self._email_sender, loaded, batch.after, batch.view
+                    self._login_emails,
+                    self._email_sender,
+                    loaded,
+                    batch.after,
+                    batch.view,
+                    self._base_url,
                 )
         return to_schedule_result(
             batch.after,

@@ -78,6 +78,7 @@ export const routes = [
       { index: true, element: <HomeRoute /> },
       { path: 'plataforma/restaurantes', element: <RestaurantsPage /> },
       { path: 'funcoes', element: <JobFunctionsPage /> },
+      // Path FIXO: é o link do e-mail de publicação (`{APP_BASE_URL}/minha-escala?semana=`).
       { path: 'minha-escala', element: <MySchedulePage /> },
       { path: 'hub', element: <HubPage /> },
       { path: 'modulos', element: <ModulesOverviewPage /> },
