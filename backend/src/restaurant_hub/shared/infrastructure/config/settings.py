@@ -11,9 +11,42 @@ Uso em qualquer módulo:
 """
 
 from functools import lru_cache
-from typing import Literal
+from typing import Annotated, Literal
+from urllib.parse import urlsplit
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+# Os valores de `APP_ENV` em que valem os defaults e adapters de desenvolvimento
+# (ADRs 0.0.0030 e 0.0.0033). Lista de permitidos: ambiente novo nasce restrito.
+LOCAL_ENVIRONMENTS = frozenset({"development", "test"})
+
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+
+
+def _normalize_origin(raw: str) -> str:
+    """A origem como o navegador a manda no cabeçalho `Origin`.
+
+    O CORS compara por igualdade de texto: uma barra no fim, um caminho ou um
+    curinga parcial nunca casariam, e a SPA pararia sem erro no servidor.
+    """
+    if raw == "*":
+        return raw
+    parts = urlsplit(raw)
+    port = parts.port
+    if (
+        parts.scheme not in _DEFAULT_PORTS
+        or not parts.hostname
+        or "*" in parts.hostname
+        or "@" in parts.netloc
+        or parts.path not in ("", "/")
+        or parts.query
+        or parts.fragment
+    ):
+        raise ValueError(f"origem inválida: {raw!r}; use esquema://host[:porta]")
+    host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
+    suffix = "" if port in (None, _DEFAULT_PORTS[parts.scheme]) else f":{port}"
+    return f"{parts.scheme}://{host}{suffix}"
 
 
 class Settings(BaseSettings):
@@ -58,6 +91,25 @@ class Settings(BaseSettings):
     host: str = "0.0.0.0"
     port: int = 8000
 
+    # Origens que podem chamar a API pelo navegador (issue #329, ADR 0.0.0033), no
+    # ambiente separadas por vírgula. O default é a prévia local do Vite, e fora
+    # de development/test o boot o recusa (`deployment_guard.py`). Vazio: nenhuma
+    # origem cruzada, para a SPA servida na mesma origem da API.
+    cors_allowed_origins: Annotated[tuple[str, ...], NoDecode] = (
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    )
+
+    @field_validator("cors_allowed_origins", mode="before")
+    @classmethod
+    def _parse_origins(cls, value: object) -> object:
+        """Aceita o texto do ambiente e normaliza cada origem."""
+        if isinstance(value, str):
+            value = value.split(",")
+        if not isinstance(value, (list, tuple)):
+            return value
+        return tuple(_normalize_origin(item.strip()) for item in value if item.strip())
+
     # ---------------------------------------------------------------------------
     # Segurança / tokens (Stage 2.4 — ADR 2.4.0004)
     # ---------------------------------------------------------------------------
@@ -101,8 +153,10 @@ class Settings(BaseSettings):
     # Convite e definição de senha (Stage 2.5)
     # ---------------------------------------------------------------------------
     # Base do link que vai no e-mail. É a URL da aplicação **web**, não da API:
-    # quem clica é uma pessoa, e o destino é a tela de definir senha.
-    app_base_url: str = "http://localhost:8000"
+    # quem clica é uma pessoa, e o destino é a tela de definir senha. O default é
+    # a prévia local do Vite; fora de development/test, o boot exige https
+    # (`deployment_guard.py`).
+    app_base_url: str = "http://localhost:5173"
 
     # Não há `email_from` aqui, e a ausência é deliberada. O `ConsoleSender` não
     # tem remetente (escreve local) e `EmailMessage` não tem campo para ele — a

@@ -29,6 +29,11 @@ coverage.xml
 .env.local
 .env.*.local
 
+# Backup do Postgres: dado pessoal, nunca na imagem
+backups/
+*.dump
+*.dump.partial
+
 # Outros artefatos locais
 *.log
 tree.txt

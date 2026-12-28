@@ -37,6 +37,8 @@ def _isolate_ambient_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "INVITATION_TOKEN_TTL_HOURS",
         "HANDOVER_LINK_TTL_HOURS",
         "APP_ENV",
+        "CORS_ALLOWED_ORIGINS",
+        "APP_BASE_URL",
     ):
         monkeypatch.delenv(field, raising=False)
 
@@ -137,3 +139,46 @@ def test_get_settings_e_singleton_cacheado() -> None:
         assert isinstance(first, Settings)
     finally:
         get_settings.cache_clear()
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (
+            " https://App.example.com/ , http://localhost:5173,",
+            ("https://app.example.com", "http://localhost:5173"),
+        ),
+        (
+            "https://app.example.com:443,http://[::1]:80",
+            ("https://app.example.com", "http://[::1]"),
+        ),
+        ("*", ("*",)),
+        ("", ()),
+    ],
+)
+def test_origens_do_cors_saem_na_forma_do_cabecalho_origin(
+    monkeypatch: pytest.MonkeyPatch, raw: str, expected: tuple[str, ...]
+) -> None:
+    """O CORS compara por igualdade: a barra ou a maiúscula a mais bloquearia a SPA."""
+    monkeypatch.setenv("CORS_ALLOWED_ORIGINS", raw)
+
+    assert Settings(_env_file=None).cors_allowed_origins == expected
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "app.example.com",
+        "https://app.example.com/login",
+        "https://*.example.com",
+        "https://user@app.example.com",
+        "ftp://app.example.com",
+        "https://app.example.com:porta",
+        "null",
+    ],
+)
+def test_origem_que_nunca_casaria_e_recusada(monkeypatch: pytest.MonkeyPatch, raw: str) -> None:
+    monkeypatch.setenv("CORS_ALLOWED_ORIGINS", raw)
+
+    with pytest.raises(ValueError, match="cors_allowed_origins"):
+        Settings(_env_file=None)

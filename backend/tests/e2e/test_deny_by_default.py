@@ -94,6 +94,10 @@ ROTAS_PUBLICAS: dict[tuple[str, str], str] = {
         "a autoridade é o token de setup entregue fora de banda, por e-mail "
         "(ADR 2.5.0002); é assim que um convidado define a primeira senha"
     ),
+    ("GET", "/health"): (
+        "quem chama é o monitor de uptime, sem credencial; o corpo só diz `ok` ou "
+        "`unavailable` (ADR 0.0.0033)"
+    ),
 }
 
 # As rotas que exigem credencial mas **não** autorizam: o único alvo é o próprio ator
@@ -404,8 +408,9 @@ def test_a_allowlist_de_rotas_publicas_nao_cresceu() -> None:
     aqui, a dispensa custa **duas** edições, e a segunda tem este docstring ao
     lado.
 
-    As cinco de hoje são as de autenticação, e todas pela mesma razão de fundo:
-    quem as chama, por definição, ainda não tem — ou já não tem — credencial.
+    Cinco são as de autenticação, e todas pela mesma razão de fundo: quem as
+    chama, por definição, ainda não tem — ou já não tem — credencial. A sexta é o
+    `/health`, chamado por monitor e não por pessoa.
 
     `_CORPOS_SOB_MEDIDA` **não** ganha asserção equivalente, de propósito: ela é
     dado de teste, não dispensa. Um corpo mal escrito ali não afrouxa nada — a
@@ -418,6 +423,7 @@ def test_a_allowlist_de_rotas_publicas_nao_cresceu() -> None:
         ("POST", f"{API}/auth/logout"),
         ("POST", f"{API}/auth/password-reset-requests"),
         ("POST", f"{API}/auth/password"),
+        ("GET", "/health"),
     }
 
 

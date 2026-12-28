@@ -27,11 +27,9 @@ import sys
 from typing import TextIO
 
 from restaurant_hub.shared.application.ports.out.email_sender import EmailMessage
+from restaurant_hub.shared.infrastructure.config.settings import LOCAL_ENVIRONMENTS
 
 _SEPARATOR = "-" * 72
-
-# Onde imprimir o corpo é recurso, e não vazamento (issue #171).
-_ALLOWED_ENVIRONMENTS = frozenset({"development", "test"})
 
 
 class ConsoleSender:
@@ -49,7 +47,7 @@ class ConsoleSender:
         recusa mora aqui, no adapter cujo risco ela decide, e não no composition
         root, que só monta o grafo.
         """
-        if app_env not in _ALLOWED_ENVIRONMENTS:
+        if app_env not in LOCAL_ENVIRONMENTS:
             raise RuntimeError(
                 f"APP_ENV={app_env}: a app recusa subir com o ConsoleSender, que escreve "
                 "no log o corpo dos e-mails (links de convite e de redefinição de senha). "

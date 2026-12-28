@@ -293,6 +293,7 @@ from restaurant_hub.shared.application.ports.out.email_sender import EmailSender
 from restaurant_hub.shared.infrastructure.clock.system_clock import SystemClock
 from restaurant_hub.shared.infrastructure.config.settings import Settings, get_settings
 from restaurant_hub.shared.infrastructure.database.connection import build_engine
+from restaurant_hub.shared.infrastructure.database.health_check import DatabaseHealthCheck
 from restaurant_hub.shared.infrastructure.email.console_sender import ConsoleSender
 from restaurant_hub.shared.infrastructure.uuid_generator.uuid4_generator import (
     Uuid4Generator,
@@ -414,6 +415,10 @@ class ApplicationDependencies:
     scheduling_update_scheduling_settings: UpdateSchedulingSettingsUseCase
     # Anotado com o **port**, como `staff_access_guard`: é o consumido pela borda.
     scheduling_access_guard: SchedulingAccessGuard
+
+    # --- operação (issue #329) -----------------------------------------------
+    # A sonda do `GET /health`, com `Engine` próprio (ADR 0.0.0033).
+    database_health_check: DatabaseHealthCheck
 
 
 @dataclass
@@ -833,6 +838,7 @@ def wire_dependencies(
             config=scheduling_settings, guard=scheduling_access_guard
         ),
         scheduling_access_guard=scheduling_access_guard,
+        database_health_check=DatabaseHealthCheck(cfg.database_url),
     )
 
 
