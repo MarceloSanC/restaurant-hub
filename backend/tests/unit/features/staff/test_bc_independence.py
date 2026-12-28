@@ -55,6 +55,8 @@ _MODULO_IDENTITY = "restaurant_hub.features.identity"
 # segunda, o **quarto** BC entraria em silêncio.
 _MODULO_SCHEDULING = "restaurant_hub.features.scheduling"
 _MODULO_STAFF = "restaurant_hub.features.staff"
+# Stage 7.2: o quarto BC, sem aresta com os outros.
+_MODULO_TIMECLOCK = "restaurant_hub.features.timeclock"
 
 # A única aresta (ADR 3.5.0001 §3): **qual** pacote de staff pode importar
 # identity, **qual** módulo de identity ele pode importar, e o par tal como o
@@ -270,7 +272,9 @@ def test_ca13_o_contrato_continua_sendo_independencia_entre_os_bcs() -> None:
     modulos = contrato["modules"].split()
 
     assert contrato["type"] == "independence"
-    assert sorted(modulos) == sorted([_MODULO_IDENTITY, _MODULO_SCHEDULING, _MODULO_STAFF])
+    assert sorted(modulos) == sorted(
+        [_MODULO_IDENTITY, _MODULO_SCHEDULING, _MODULO_STAFF, _MODULO_TIMECLOCK]
+    )
 
 
 def test_ca13_o_contrato_cobre_todos_os_bcs_que_existem_na_pasta_features() -> None:
