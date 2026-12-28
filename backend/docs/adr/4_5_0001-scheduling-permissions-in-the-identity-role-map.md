@@ -200,3 +200,13 @@ o `employee` detém também `view_schedule_settings`. Base e alternativas:
 [ADR 4.8.0001](./4_8_0001-scheduling-settings-are-written-forward-only-under-a-version.md) §4
 (nota de supersessão parcial) e §Decision records. Nota *append-only*; o corpo acima não foi
 editado.
+
+## Nota — a isenção ganha `manage_products`
+
+**2026-12-28 — Stage 9.1 (issue #340), provisória.** `GRANTABLE_WITHOUT_HOLDING` passa a
+`{manage_schedule, manage_products}`: o `manager` detém a permissão nova e o `hr` não, e sem a
+isenção o `hr` deixaria de criar `manager`. A decisão de 2026-12-02 cobre só `manage_schedule`; a
+extensão foi aplicada por ser reversível e **espera resposta do sponsor**. É a primeira tenant-wide
+isenta, por nome. Base e consequência:
+[ADR 9.1.0002](./9_1_0002-manage-products-for-owner-and-manager.md). Nota *append-only*; o corpo
+acima não foi editado.

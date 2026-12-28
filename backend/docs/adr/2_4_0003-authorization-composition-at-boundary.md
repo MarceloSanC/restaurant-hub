@@ -281,3 +281,9 @@ escala das unidades de que ele é membro. A tabela de consequências do §2 volt
 como está (`manager` / `hr` criam `manager`, `hr`, `employee`). Forma e alternativas: nota de
 2026-12-02 do [ADR 4.5.0001](./4_5_0001-scheduling-permissions-in-the-identity-role-map.md). Nota
 *append-only*; o corpo acima não foi editado.
+
+**2026-12-28 — a exceção ao §2 ganha `manage_products` (Stage 9.1, issue #340), provisória.** O "só
+para ela" da nota acima deixa de valer: para `manage_schedule` e `manage_products`, "quem cria detém
+o que concede" não vale. A tabela de consequências do §2 não muda. Espera resposta do sponsor. Base:
+[ADR 9.1.0002](./9_1_0002-manage-products-for-owner-and-manager.md). Nota *append-only*; o corpo
+acima não foi editado.

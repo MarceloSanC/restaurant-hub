@@ -53,6 +53,7 @@ references:
   - ../../adr/4_1_0004-hr-reads-schedules-in-member-units.md
   - ../../adr/4_1_0005-unit-timezone-owned-by-identity.md
   - ../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md
+  - ../../adr/9_1_0002-manage-products-for-owner-and-manager.md
 ---
 
 # Domínio identity/tenancy-and-access — restaurante, acesso e credenciais
@@ -119,7 +120,7 @@ alcança**:
 | **Vínculo** (membership) | Ligação mínima usuário↔unidade, sem papel por unidade ([ADR 2.1.0001](../../adr/2_1_0001-identity-aggregates-and-membership.md) §Decision). É o que dá visibilidade de unidade aos papéis escopados. |
 | **Visibilidade** | Quais unidades um usuário enxerga (eixo B). Ortogonal às permissões ([ADR 2.1.0001](../../adr/2_1_0001-identity-aggregates-and-membership.md) §Decision). |
 | **Bypass de unidade** | `owner` e `platform_admin` enxergam todo o seu escopo sem vínculo; `manager`, `hr` e `employee` só as unidades vinculadas (concept 2.1 §5 regra 4). |
-| **Permissão tenant-wide** | Permissão cujo alvo é o restaurante, não a unidade; dispensa nomear unidade. Conjunto enumerado: `manage_job_functions`, `manage_schedule_settings`, `view_schedule_settings` e `view_users` ([ADR 3.4.0008](../../adr/3_4_0008-tenant-wide-permissions-exempt-from-unit-scope.md) §1). |
+| **Permissão tenant-wide** | Permissão cujo alvo é o restaurante, não a unidade; dispensa nomear unidade. Conjunto enumerado: `manage_job_functions`, `manage_schedule_settings`, `view_schedule_settings`, `view_users` e `manage_products` ([ADR 3.4.0008](../../adr/3_4_0008-tenant-wide-permissions-exempt-from-unit-scope.md) §1). |
 | **Admin de plataforma** | `platform_admin`: gerencia acessos e tenants (`overview.md` §3), vive **fora de qualquer tenant** ([ADR 2.1.0002](../../adr/2_1_0002-platform-admin-without-tenant.md)). |
 | **Provisionar** | Criar o restaurante com o seu primeiro dono (ato de plataforma — [ADR 0.0.0014](../../adr/0_0_0014-restaurant-provisioning-creates-its-owner-in-one-unit.md)); por extensão, criar a conta pendente de um funcionário ([ADR 3.5.0002](../../adr/3_5_0002-pending-account-and-setup-link-as-in-hand-credential.md) §3). |
 | **Sessão** | Registro revogável de um login, guardado pela impressão (fingerprint) do refresh token, nunca pelo valor ([ADR 2.2.0001](../../adr/2_2_0001-revocable-refresh-session-port.md) §Decision). |
@@ -203,13 +204,17 @@ alcança**:
 `_ROLE_PERMISSIONS`, em 2026-12-28; as permissões de escala estão no
 [ADR 4.5.0001](../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md)):
 
-| Papel | `manage_platform` | `manage_tenant` | `manage_users` | `view_users` | `manage_staff` | `manage_job_functions` |
-|---|---|---|---|---|---|---|
-| `platform_admin` | ✔ | | | | | |
-| `owner` | | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `manager` | | | ✔ | ✔ | ✔ | ✔ |
-| `hr` | | | ✔ | ✔ | ✔ | ✔ |
-| `employee` | | | | | | |
+| Papel | `manage_platform` | `manage_tenant` | `manage_users` | `view_users` | `manage_staff` | `manage_job_functions` | `manage_products` |
+|---|---|---|---|---|---|---|---|
+| `platform_admin` | ✔ | | | | | | |
+| `owner` | | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `manager` | | | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `hr` | | | ✔ | ✔ | ✔ | ✔ | |
+| `employee` | | | | | | | |
+
+- **Produtos vendidos são do dono e do gerente.** `manage_products` (Stage 9.1) é ler e editar o
+  cadastro do restaurante; RH e funcionário não têm acesso
+  ([ADR 9.1.0002](../../adr/9_1_0002-manage-products-for-owner-and-manager.md)).
 
 - **`manager` e `hr` coincidem em identity e em staff.** A divergência entre eles é de **família de
   operação** e mora na escala: o RH mexe no cadastro e **lê** a escala das unidades de que é
@@ -327,7 +332,10 @@ papéis, uma autorização por permissão e **uma por unidade pedida**
 §5 regra 12). **Uma exceção nomeada:** `manage_schedule` se concede sem deter
 (`GRANTABLE_WITHOUT_HOLDING`; decisão do sponsor de 2026-12-02, issue #269, nota do
 [ADR 4.5.0001](../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md)) — o RH não
-mexe na escala, mas cria quem mexe. Daí: o dono cria qualquer papel de restaurante; gerente e RH
+mexe na escala, mas cria quem mexe. Desde a Stage 9.1, `manage_products` também é isenta, em
+caráter provisório: a decisão do sponsor não a cobre e a pergunta está aberta
+([ADR 9.1.0002](../../adr/9_1_0002-manage-products-for-owner-and-manager.md)). Daí: o dono cria
+qualquer papel de restaurante; gerente e RH
 criam gerente, RH e funcionário, mas não dono; ninguém cria `platform_admin` por essa rota. A edição de acesso usa a mesma regra (§3.5). **Não é propriedade
 universal do sistema**: vale para essas rotas (ADR 2.4.0003 §2).
 
@@ -587,7 +595,7 @@ id nem papel do dono) — fechar isso exigiria rever a unicidade global (idem, �
 | **admin de plataforma** | Sem tenant, sem vínculo. Só `manage_platform`: provisiona restaurante com dono e acrescenta dono a restaurante existente. Enxerga qualquer unidade (bypass), mas não detém permissão de restaurante. Não é criável pela API ([ADR 2.1.0002](../../adr/2_1_0002-platform-admin-without-tenant.md); [ADR 0.0.0014](../../adr/0_0_0014-restaurant-provisioning-creates-its-owner-in-one-unit.md); [ADR 2.4.0003](../../adr/2_4_0003-authorization-composition-at-boundary.md) §2b). |
 | **dono (owner)** | Todas as unidades do tenant, sem vínculo. Cria unidades (`manage_tenant`) e usuários de qualquer papel de restaurante, inclusive outro dono (§3.4). Lista todas as contas e edita o acesso de qualquer uma, menos a própria (§3.5). |
 | **gerente (manager)** | Só as unidades de que é membro. Cria e convida gerente, RH e funcionário nessas unidades; não cria dono ([ADR 2.4.0003](../../adr/2_4_0003-authorization-composition-at-boundary.md) §2). Lista as contas dessas unidades e edita as que poderia criar (§3.5). |
-| **RH (hr)** | Idêntico ao gerente em identity; diverge só na escala ([ADR 3.4.0006](../../adr/3_4_0006-staff-rbac-two-permissions-and-hr-parity.md); [ADR 4.1.0004](../../adr/4_1_0004-hr-reads-schedules-in-member-units.md)). |
+| **RH (hr)** | Idêntico ao gerente em identity; diverge na escala e nos produtos vendidos ([ADR 3.4.0006](../../adr/3_4_0006-staff-rbac-two-permissions-and-hr-parity.md); [ADR 4.1.0004](../../adr/4_1_0004-hr-reads-schedules-in-member-units.md)). |
 | **funcionário (employee)** | Só as unidades de que é membro; permissões vazias — autentica e não alcança nada na v1. A primeira permissão de autoatendimento é "minha escala" (Step 4) ([ADR 3.5.0003](../../adr/3_5_0003-termination-revokes-sessions-account-remains.md) §3, §5). |
 
 ---
