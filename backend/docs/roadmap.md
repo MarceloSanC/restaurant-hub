@@ -73,8 +73,9 @@ graph LR
   end
   subgraph Step7[Step 7 — Ponto Control iD]
     S71[7.1-controlid-spike] --> S72[7.2-timeclock-domain]
-    S72 --> S73[7.3-controlid-adapter]
-    S73 --> S74[7.4-timeclock-delivery]
+    S71 --> S73[7.3-controlid-adapter]
+    S72 --> S74[7.4-timeclock-delivery]
+    S74 --> S75[7.5-timeclock-http]
   end
   subgraph Step8[Step 8 — Hub v1]
     S81[8.1-hub-read-models] --> S82[8.2-hub-http]
@@ -149,7 +150,7 @@ graph LR
   S45 --> S61
   S12 --> S71
   S45 --> S72
-  S74 --> S81
+  S75 --> S81
   S52 --> S81
   S43 --> S39
   S37 --> S27
@@ -172,8 +173,8 @@ graph LR
 | 3 | Equipe da unidade | Gerente cadastra funções customizadas e funcionários com jornada (fixa/sob demanda), preferências e indisponibilidades | in_progress | 3.1 → 3.11 |
 | 4 | Escala manual publicável | Gerente monta, valida e publica a escala; funcionário consulta; planilha/papel aposentados | in_progress | 4.1 → 4.8 |
 | 5 | Auto-preenchimento | Escala se monta sozinha respeitando regras e justiça distributiva; gerente só ajusta | in_progress | 5.1 → 5.2 |
-| 6 | Implantação piloto | Sistema no ar para o restaurante piloto usar no dia a dia | not_started | 6.1 → 6.3 |
-| 7 | Ponto (Control iD) | Previsto × realizado visível sem conferência manual | not_started | 7.1 → 7.4 |
+| 6 | Implantação piloto | Sistema no ar para o restaurante piloto usar no dia a dia | in_progress | 6.1 → 6.3 |
+| 7 | Ponto (Control iD) | Previsto × realizado visível sem conferência manual | in_progress | 7.1 → 7.5 |
 | 8 | Hub v1 | Diretores analisam a operação (cobertura, cumprimento, extras) por unidade e na Unidade Geral | not_started | 8.1 → 8.2 |
 | 9 | Estoque de insumos | Entrada por NF, baixa por fechamento × ficha técnica, alertas de reposição | not_started | 9.1 → 9.7 |
 | 10 | Integração Eyemobile | Fechamento de caixa entra sozinho no sistema | not_started | 10.1 → 10.6 |
@@ -217,14 +218,15 @@ graph LR
 | `4.8-scheduling-settings` | Edição da configuração de escala do restaurante (calendário e validação) | vertical (scheduling) | done | `4.5-scheduling-http` |
 | `5.1-autofill-domain` | Algoritmo de auto-preenchimento | domain | done | `4.5-scheduling-http` |
 | `5.2-autofill-delivery` | Preview e aplicação do auto-fill | vertical (scheduling) | draft | `5.1-autofill-domain` |
-| `6.1-hosting-study` | Estudo de hospedagem (ADR) | bootstrap | draft | `4.5-scheduling-http` |
-| `6.2-deploy-pipeline` | CD para development/production | bootstrap | draft | `6.1-hosting-study` |
+| `6.1-hosting-study` | Estudo de hospedagem (ADR) | bootstrap | in_progress | `4.5-scheduling-http` |
+| `6.2-deploy-pipeline` | CD para development/production (adiada em 2026-12-28 pelo dono: por enquanto tudo roda local) | bootstrap | draft | `6.1-hosting-study` |
 | `6.3-ops-baseline` | Backup, healthcheck e runbook (entregue a parte sem hospedagem, #329; falta o que depende da 6.2: backup diário agendado e fora do provedor, monitor de uptime e o ensaio de restore registrado no runbook) | shared/infrastructure | in_progress | `6.2-deploy-pipeline` |
 | `7.1-controlid-spike` | Spike API Control iD (ASSUM-1) | bootstrap | done | `1.2-ci` |
 | `7.2-timeclock-domain` | Domínio de ponto e conciliação | domain | draft | `7.1-controlid-spike`, `4.5-scheduling-http` |
-| `7.3-controlid-adapter` | Adapter Control iD | adapters/out/controlid | draft | `7.2-timeclock-domain` |
-| `7.4-timeclock-delivery` | Relatório previsto × realizado | vertical (timeclock) | draft | `7.3-controlid-adapter` |
-| `8.1-hub-read-models` | Read models do hub | application | draft | `7.4-timeclock-delivery`, `5.2-autofill-delivery` |
+| `7.3-controlid-adapter` | Adapter Control iD (leitura do AFD pela nuvem do RHiD) | adapters/out/controlid | draft | `7.1-controlid-spike` |
+| `7.4-timeclock-delivery` | Use cases e persistência do previsto × realizado | application + adapters/out/postgres | draft | `7.2-timeclock-domain` |
+| `7.5-timeclock-http` | API de ponto: sincronizar, previsto × realizado, tolerâncias | adapters/inbound/http | draft | `7.4-timeclock-delivery` |
+| `8.1-hub-read-models` | Read models do hub | application | draft | `7.5-timeclock-http`, `5.2-autofill-delivery` |
 | `8.2-hub-http` | API dos painéis + Unidade Geral | adapters/inbound/http | draft | `8.1-hub-read-models` |
 | `9.1-catalog-products` | Produtos vendidos do restaurante | vertical (catalog) | draft | `2.7-identity-application-authorization` |
 | `9.2-inventory-ledger` | Insumos, lançamentos, contagem e saldo por unidade | vertical (inventory) | draft | `2.7-identity-application-authorization` |
