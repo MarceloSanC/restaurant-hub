@@ -1440,6 +1440,13 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         "IngredientRepository.delete",
         "StockEntryRepository.record",
         "StockEntryRepository.record_reversal",
+        # Stage 11.1: mesas, atendimentos e pedidos.
+        "DiningTableRepository.add",
+        "DiningTableRepository.change",
+        "TableServiceRepository.open",
+        "TableServiceRepository.close",
+        "OrderRepository.place",
+        "OrderRepository.update_status",
     }
     assert check_layout.is_write("IdentityGateway", "provision_employee_login", portas)
     assert check_layout.is_write("IdentityGateway", "revoke_login_sessions", portas)
@@ -1534,6 +1541,17 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     ("features/catalog/application/ports/out/access_guard.py", "AccessGuard"): {
         "authenticate": _NAO_GRAVA,
         "authorize_tenant": _NAO_GRAVA,
+    },
+    # Stage 11.1.
+    ("features/ordering/application/ports/out/access_guard.py", "AccessGuard"): {
+        "authenticate": _NAO_GRAVA,
+        "authorize": _NAO_GRAVA,
+    },
+    ("features/ordering/application/ports/out/menu.py", "Menu"): {
+        "entries_for": _NAO_GRAVA,
+    },
+    ("features/ordering/application/ports/out/table_code_generator.py", "TableCodeGenerator"): {
+        "next_code": _NAO_GRAVA,
     },
     ("features/scheduling/application/ports/out/staff_read_port.py", "StaffReadPort"): {
         "list_active_members": _NAO_GRAVA,

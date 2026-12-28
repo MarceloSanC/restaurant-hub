@@ -1,0 +1,123 @@
+"""O ambiente dos use cases de ordering sobre os fakes."""
+
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Any
+
+from restaurant_hub.features.ordering.application.dtos.commands import OrderLine
+from restaurant_hub.features.ordering.application.ports.out.access_guard import (
+    PERMISSION_MANAGE_TABLES,
+    PERMISSION_OPERATE_ORDERING,
+)
+from restaurant_hub.features.ordering.application.use_cases.change_order_status import (
+    ChangeOrderStatusUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.close_table_service import (
+    CloseTableServiceUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.create_table import CreateTableUseCase
+from restaurant_hub.features.ordering.application.use_cases.get_table_service import (
+    GetTableServiceUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.list_kitchen_queue import (
+    ListKitchenQueueUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.list_tables import ListTablesUseCase
+from restaurant_hub.features.ordering.application.use_cases.open_table_service import (
+    OpenTableServiceUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.place_order import PlaceOrderUseCase
+from restaurant_hub.features.ordering.application.use_cases.rotate_table_code import (
+    RotateTableCodeUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.update_table import UpdateTableUseCase
+from restaurant_hub.features.ordering.domain.entities.dining_table import DiningTable
+from restaurant_hub.features.ordering.domain.entities.table_service import TableService
+from restaurant_hub.features.ordering.domain.value_objects.identifiers import (
+    DiningTableId,
+    OrderId,
+    ProductId,
+    TableServiceId,
+    TenantId,
+    UnitId,
+)
+from restaurant_hub.features.ordering.domain.value_objects.order_author import OrderAuthor
+from restaurant_hub.features.ordering.domain.value_objects.order_item import OrderItem
+from restaurant_hub.features.ordering.domain.value_objects.price import Price
+from restaurant_hub.features.ordering.domain.value_objects.table_code import TableCode
+from tests.fakes.features.ordering.fake_table_code_generator import FakeTableCodeGenerator
+from tests.fakes.features.ordering.in_memory_access_guard import InMemoryAccessGuard
+from tests.fakes.features.ordering.in_memory_dining_table_repository import (
+    InMemoryDiningTableRepository,
+)
+from tests.fakes.features.ordering.in_memory_menu import InMemoryMenu
+from tests.fakes.features.ordering.in_memory_order_repository import InMemoryOrderRepository
+from tests.fakes.features.ordering.in_memory_store import InMemoryStore
+from tests.fakes.features.ordering.in_memory_table_service_repository import (
+    InMemoryTableServiceRepository,
+)
+from tests.fakes.shared.fake_clock import FakeClock
+from tests.fakes.shared.fake_id_generator import FakeIdGenerator
+
+T1, U1 = TenantId("t1"), UnitId("u1")
+# A mesa livre, a ocupada (com o atendimento e um pedido recebido) e a desativada.
+FREE, BUSY, OFF = DiningTableId("m1"), DiningTableId("m2"), DiningTableId("m3")
+S1, O1 = TableServiceId("s1"), OrderId("o1")
+NOW = datetime(2026, 12, 28, 20, tzinfo=UTC)
+
+
+def line(
+    product: str = "p1", name: str = "Moqueca", price: str = "89.90", quantity: int = 1
+) -> OrderLine:
+    return OrderLine(ProductId(product), name, Decimal(price), quantity)
+
+
+@dataclass
+class World:
+    """Os fakes, com três mesas na unidade `u1` e a `ana` autorizada nela."""
+
+    guard: InMemoryAccessGuard = field(default_factory=InMemoryAccessGuard)
+    store: InMemoryStore = field(default_factory=InMemoryStore)
+    menu: InMemoryMenu = field(default_factory=InMemoryMenu)
+    codes: FakeTableCodeGenerator = field(default_factory=FakeTableCodeGenerator)
+    clock: FakeClock = field(default_factory=lambda: FakeClock(NOW))
+    ids: FakeIdGenerator = field(default_factory=FakeIdGenerator)
+    actor: Any = None
+
+    def __post_init__(self) -> None:
+        self.tables = InMemoryDiningTableRepository(self.store)
+        self.services = InMemoryTableServiceRepository(self.store)
+        self.orders = InMemoryOrderRepository(self.store)
+        self.actor = self.guard.issue("ana", T1)
+        self.guard.grant(PERMISSION_OPERATE_ORDERING, tenant_id=T1, unit_id=U1)
+        self.guard.grant(PERMISSION_MANAGE_TABLES, tenant_id=T1, unit_id=U1)
+        for table_id, name in ((FREE, "1"), (BUSY, "2"), (OFF, "3")):
+            code = TableCode(f"seed-{table_id}-".ljust(22, "x"))
+            self.tables.add(DiningTable(table_id, T1, U1, name, code, active=table_id != OFF))
+        service = TableService(S1, T1, U1, BUSY, "bia", NOW)
+        self.store.services[S1] = service
+        water = OrderItem(ProductId("p9"), "Água", Price(Decimal("5.00")), 2)
+        self.store.orders[O1] = service.place_order(
+            O1, author=OrderAuthor.table(), items=(water,), at=NOW
+        )
+
+    def use_cases(self) -> dict[str, Any]:
+        """Todos os use cases do BC, pelo nome do módulo."""
+        guard, tables, services, orders = self.guard, self.tables, self.services, self.orders
+        return {
+            "change_order_status": ChangeOrderStatusUseCase(orders, self.clock, guard),
+            "close_table_service": CloseTableServiceUseCase(services, self.clock, guard),
+            "create_table": CreateTableUseCase(tables, self.codes, self.ids, guard),
+            "get_table_service": GetTableServiceUseCase(services, tables, orders, guard),
+            "list_kitchen_queue": ListKitchenQueueUseCase(orders, tables, guard),
+            "list_tables": ListTablesUseCase(tables, services, guard),
+            "open_table_service": OpenTableServiceUseCase(services, self.ids, self.clock, guard),
+            "place_order": PlaceOrderUseCase(orders, self.menu, self.ids, self.clock, guard),
+            "rotate_table_code": RotateTableCodeUseCase(tables, self.codes, guard),
+            "update_table": UpdateTableUseCase(tables, guard),
+        }
+
+    def run(self, name: str, command: object) -> Any:  # noqa: ANN401 — cada um devolve o seu
+        """Executa o use case de nome `name`."""
+        return self.use_cases()[name].execute(command)
