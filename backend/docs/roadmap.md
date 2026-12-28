@@ -152,7 +152,7 @@ graph LR
 | `6.1-hosting-study` | Estudo de hospedagem (ADR) | bootstrap | draft | `4.5-scheduling-http` |
 | `6.2-deploy-pipeline` | CD para development/production | bootstrap | draft | `6.1-hosting-study` |
 | `6.3-ops-baseline` | Backup, healthcheck e runbook | shared/infrastructure | draft | `6.2-deploy-pipeline` |
-| `7.1-controlid-spike` | Spike API Control iD (ASSUM-1) | bootstrap | draft | `1.2-ci` |
+| `7.1-controlid-spike` | Spike API Control iD (ASSUM-1) | bootstrap | done | `1.2-ci` |
 | `7.2-timeclock-domain` | Domínio de ponto e conciliação | domain | draft | `7.1-controlid-spike`, `4.5-scheduling-http` |
 | `7.3-controlid-adapter` | Adapter Control iD | adapters/out/controlid | draft | `7.2-timeclock-domain` |
 | `7.4-timeclock-delivery` | Relatório previsto × realizado | vertical (timeclock) | draft | `7.3-controlid-adapter` |
