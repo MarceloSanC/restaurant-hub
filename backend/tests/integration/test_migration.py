@@ -40,6 +40,8 @@ um passo remove só a coluna.
 A Stage 4.6 acrescentou a `0011_scheduling_settings_notify_on_publish`, sobre a `0010`: a
 coluna `notify_on_publish` (ADR 4.6.0001); a linha que já existia nasce desligada, e o default
 de servidor sai na mesma migration.
+
+A Stage 9.2 acrescentou a `0014_inventory`: as duas tabelas do BC inventory (ADR 9.2.0001).
 """
 
 import logging
@@ -83,6 +85,9 @@ _TABELAS_DE_SCHEDULING = {
     "schedule_changes",
     "scheduling_settings",
 }
+
+# Stage 9.2 — as duas do BC inventory, criadas pela `0014_inventory`.
+_TABELAS_DE_INVENTORY = {"ingredients", "stock_entries"}
 
 
 def _tabelas(engine: Engine) -> set[str]:
@@ -200,14 +205,16 @@ def test_downgrade_remove_o_que_o_upgrade_criou(engine: Engine, database_url: st
     try:
         command.downgrade(config, "base")
         restantes = _tabelas(engine) & (
-            _TABELAS_ESPERADAS | _TABELAS_DE_STAFF | _TABELAS_DE_SCHEDULING
+            _TABELAS_ESPERADAS | _TABELAS_DE_STAFF | _TABELAS_DE_SCHEDULING | _TABELAS_DE_INVENTORY
         )
         assert restantes == set(), f"downgrade deixou tabelas para trás: {sorted(restantes)}"
     finally:
         command.upgrade(config, "head")
 
     # E o upgrade de volta reconstrói tudo — o par é reversível, não só destrutivo.
-    assert _tabelas(engine) >= _TABELAS_ESPERADAS | _TABELAS_DE_STAFF | _TABELAS_DE_SCHEDULING
+    assert _tabelas(engine) >= (
+        _TABELAS_ESPERADAS | _TABELAS_DE_STAFF | _TABELAS_DE_SCHEDULING | _TABELAS_DE_INVENTORY
+    )
 
 
 def _colunas_de_employees(engine: Engine) -> set[str]:
@@ -670,3 +677,27 @@ def test_0011_desliga_o_aviso_na_linha_existente_e_o_downgrade_o_remove(
         with engine.begin() as conexao:
             conexao.execute(text("DELETE FROM scheduling_settings WHERE tenant_id = 't-0011'"))
         command.upgrade(config, "head")
+
+
+# ---------------------------------------------------------------------------
+# Stage 9.2 — `0014_inventory` (ADR 9.2.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_downgrade_da_0014_remove_so_as_tabelas_de_inventory(
+    engine: Engine, database_url: str
+) -> None:
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0014").down_revision
+    assert isinstance(anterior, str)
+
+    assert _tabelas(engine) >= _TABELAS_DE_INVENTORY
+    try:
+        command.downgrade(config, anterior)
+        restantes = _tabelas(engine)
+        assert restantes & _TABELAS_DE_INVENTORY == set()
+        assert restantes >= _TABELAS_ESPERADAS | _TABELAS_DE_STAFF | _TABELAS_DE_SCHEDULING
+    finally:
+        command.upgrade(config, "head")
+    assert _tabelas(engine) >= _TABELAS_DE_INVENTORY

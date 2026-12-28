@@ -54,6 +54,8 @@ _MODULO_IDENTITY = "restaurant_hub.features.identity"
 # `test_ca13_...` são um par: sem a primeira, um contrato vazio passaria; sem a
 # segunda, o **quarto** BC entraria em silêncio.
 _MODULO_SCHEDULING = "restaurant_hub.features.scheduling"
+# Stage 9.2 (4º BC).
+_MODULO_INVENTORY = "restaurant_hub.features.inventory"
 _MODULO_STAFF = "restaurant_hub.features.staff"
 
 # A única aresta (ADR 3.5.0001 §3): **qual** pacote de staff pode importar
@@ -76,6 +78,11 @@ _PAR_DE_SCHEDULING = (
 # identity. A forma dele é cobrada no teste de scheduling, como a do segundo.
 _PAR_DE_SCHEDULING_IDENTITY = (
     "restaurant_hub.features.scheduling.adapters.out.identity.* -> "
+    "restaurant_hub.features.identity.application.facade"
+)
+# Stage 9.2 (ADR 9.2.0002): o `AccessGuard` de inventory sobre a fachada de identity.
+_PAR_DE_INVENTORY_IDENTITY = (
+    "restaurant_hub.features.inventory.adapters.out.identity.* -> "
     "restaurant_hub.features.identity.application.facade"
 )
 _GATEWAY = _STAFF / "adapters" / "out" / "identity" / "local_identity_gateway.py"
@@ -242,12 +249,18 @@ def test_ca13_o_contrato_bc_independence_tem_exatamente_os_pares_das_fachadas() 
     contrato = _contrato_bc_independence()
 
     pares = [linha.strip() for linha in contrato["ignore_imports"].splitlines() if linha.strip()]
-    assert pares == [_PAR_UNICO, _PAR_DE_SCHEDULING, _PAR_DE_SCHEDULING_IDENTITY], (
+    assert pares == [
+        _PAR_UNICO,
+        _PAR_DE_SCHEDULING,
+        _PAR_DE_SCHEDULING_IDENTITY,
+        _PAR_DE_INVENTORY_IDENTITY,
+    ], (
         f"o contrato `bc-independence` tem outra lista de supressões: {pares}. "
         "As arestas entre os BCs são `staff.adapters.out.identity.* -> "
         "identity.application.facade` (ADR 3.5.0001 §3) e `scheduling.adapters.out."
         "staff.* -> staff.application.facade` (ADR 4.4.0004) e `scheduling.adapters.out."
-        "identity.* -> identity.application.facade` (ADR 4.5.0003); outra entra por "
+        "identity.* -> identity.application.facade` (ADR 4.5.0003) e `inventory.adapters.out."
+        "identity.* -> identity.application.facade` (ADR 9.2.0002); outra entra por "
         "decisão, editando estas constantes e o `.importlinter` no mesmo commit."
     )
     assert contrato["unmatched_ignore_imports_alerting"] == "error"
@@ -270,7 +283,9 @@ def test_ca13_o_contrato_continua_sendo_independencia_entre_os_bcs() -> None:
     modulos = contrato["modules"].split()
 
     assert contrato["type"] == "independence"
-    assert sorted(modulos) == sorted([_MODULO_IDENTITY, _MODULO_SCHEDULING, _MODULO_STAFF])
+    assert sorted(modulos) == sorted(
+        [_MODULO_IDENTITY, _MODULO_INVENTORY, _MODULO_SCHEDULING, _MODULO_STAFF]
+    )
 
 
 def test_ca13_o_contrato_cobre_todos_os_bcs_que_existem_na_pasta_features() -> None:
