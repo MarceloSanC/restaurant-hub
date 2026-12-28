@@ -139,6 +139,7 @@ def _retrato(repos: Repositorios) -> tuple[object, ...]:
         repos.unidades.find_by_id(UnitId("unit-a2")),
         # O papel, não a entidade: `User` também compara por identidade.
         user_1.role if user_1 is not None else None,
+        user_1.is_active if user_1 is not None else None,
         repos.usuarios.list_memberships(UserId("user-1")),
         repos.usuarios.find_by_id(UserId("user-2")),
         repos.usuarios.list_memberships(UserId("user-2")),
@@ -171,7 +172,13 @@ def _editar_acesso_do_user_1(repos: Repositorios) -> None:
     repos.usuarios.update_access(gerente, [gerente.link_to_unit(unidade)])
 
 
-# Os quatorze métodos de escrita dos cinco ports. Um método novo de escrita num port de
+def _desativar_user_1(repos: Repositorios) -> None:
+    usuario = repos.usuarios.find_by_id(UserId("user-1"))
+    assert usuario is not None
+    repos.usuarios.update_active(usuario.deactivate())
+
+
+# Os quinze métodos de escrita dos cinco ports. Um método novo de escrita num port de
 # identity precisa entrar aqui — é o que mantém a L1 total, e o teste de totalidade
 # do fim do módulo reprova enquanto ele não entra.
 _ESCRITAS: dict[str, Callable[[Repositorios], object]] = {
@@ -187,6 +194,8 @@ _ESCRITAS: dict[str, Callable[[Repositorios], object]] = {
         UserId("user-1"), PasswordHash("hashed::dois")
     ),
     "usuarios.update_access": _editar_acesso_do_user_1,
+    # Issue #259 (ADR 0.0.0036).
+    "usuarios.update_active": _desativar_user_1,
     "sessoes.add": lambda r: r.sessoes.add(_sessao("2")),
     "sessoes.revoke": lambda r: r.sessoes.revoke(SessionId("sess-1"), _AGORA),
     "sessoes.revoke_all_for_user": lambda r: r.sessoes.revoke_all_for_user(

@@ -5,7 +5,7 @@ when-use: Reference before changing what `deactivate_employee` or `delete_employ
 keywords: [adr, termination, deactivate, delete, revoke-sessions, is_active, employee-login, identity-gateway, staff, identity]
 status: accepted
 created_at: 2026-09-12
-updated_at: 2026-12-27
+updated_at: 2026-12-28
 adr_id: 3.5.0003
 decision: '`DeactivateEmployeeUseCase` (R13) gains the `IdentityGateway` and, when the record carries a `user_id`, calls `revoke_login_sessions` **before** writing `active=False`; `DeleteEmployeeUseCase` (R15) refuses a linked record (`EmployeeHasLoginError`, 409 — terminate first) and does not touch identity; the account is not deactivated (`User.is_active` does not exist and is not added), so the person can authenticate again and reaches nothing; `reactivate_employee` does nothing with identity; `is_active` is deferred with the trigger "before the first self-service permission of `employee`"'
 context_stage: 3.5-employee-login-link
@@ -252,3 +252,12 @@ estrutural do §3 não a alcança: o desligado que autentica lê a configuraçã
 restaurante (início da semana, corte do dia, validação, aviso de publicação) — dado do
 restaurante, não pessoal. A decisão de desativar a conta segue com a issue
 [#259](https://github.com/MarceloSanC/restaurant-hub/issues/259), que ganha este caso.
+
+## Nota — o §5 está fechado: a conta pode ser desativada
+
+**2026-12-28 — issue #259 ([ADR 0.0.0036](./0_0_0036-account-deactivation-is-a-flag-every-access-path-reads.md)).**
+Por decisão do dono do produto, dono e RH desativam e reativam contas, e `User.is_active` passa a
+existir: o adiamento do §5 acaba aqui. Continua em vigor que o desligamento **não** desativa a conta
+(ADR 3.8.0001 §4): são dois atos, e nenhum chama o outro. O desligado que ainda autentica e lê a
+configuração de escala (nota de 2026-12-27) deixa de entrar quando alguém desativa a conta dele.
+Nota *append-only*; o corpo acima não foi editado.

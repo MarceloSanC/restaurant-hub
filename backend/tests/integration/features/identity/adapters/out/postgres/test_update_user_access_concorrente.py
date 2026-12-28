@@ -9,6 +9,9 @@ Três propriedades que o fake não prova:
 - **a fila não trava o resto** — criar usuário ou unidade no mesmo restaurante, que trava a
   mesma linha pela FK, não espera a edição;
 - **tudo ou nada** — papel, vínculos e revogação de sessões somem juntos.
+
+A desativação de conta (issue #259, ADR 0.0.0036) entra na **mesma** fila: desativar um dono
+enquanto outro é desativado ou rebaixado é a mesma corrida, e some ou fica com as sessões.
 """
 
 import threading
@@ -38,6 +41,7 @@ from restaurant_hub.features.identity.adapters.out.postgres.user_repository impo
     PostgresUserRepository,
 )
 from restaurant_hub.features.identity.application.dtos.commands import (
+    ChangeAccountStatusCommand,
     UpdateUserAccessCommand,
 )
 from restaurant_hub.features.identity.application.dtos.identifiers import (
@@ -46,11 +50,15 @@ from restaurant_hub.features.identity.application.dtos.identifiers import (
 )
 from restaurant_hub.features.identity.application.dtos.session import Session
 from restaurant_hub.features.identity.application.errors import (
+    InvalidAccessTokenError,
     LastOwnerError,
     PermissionDeniedError,
 )
 from restaurant_hub.features.identity.application.use_cases.authorize_action import (
     AuthorizeActionUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.change_account_status import (
+    ChangeAccountStatusUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.update_user_access import (
     UpdateUserAccessUseCase,
@@ -95,6 +103,13 @@ class _QueSeguramAUnidade(PostgresUserRepository):
 
     def update_access(self, user: User, memberships: Sequence[UnitMembership]) -> None:
         super().update_access(user, memberships)
+        self._segurar()
+
+    def update_active(self, user: User) -> None:
+        super().update_active(user)
+        self._segurar()
+
+    def _segurar(self) -> None:
         self.gravou.set()
         assert self.liberar.wait(_ESPERA)
 
@@ -114,6 +129,10 @@ class _QueSeguramSemFila(_QueSeguramAUnidade):
 class _QueFalhamDepoisDeGravar(PostgresUserRepository):
     def update_access(self, user: User, memberships: Sequence[UnitMembership]) -> None:
         super().update_access(user, memberships)
+        raise _FalhaInjetada
+
+    def update_active(self, user: User) -> None:
+        super().update_active(user)
         raise _FalhaInjetada
 
 
@@ -138,6 +157,30 @@ def _rebaixar(alvo: UserId, *, ator: UserId = _ADMIN) -> UpdateUserAccessCommand
         user_id=alvo,
         role=Role.EMPLOYEE,
         unit_ids=(_UNIDADE,),
+        acting_tenant_id=_REST if ator == _ADMIN else None,
+    )
+
+
+def _situacao(
+    engine: Engine, users: PostgresUserRepository | None = None
+) -> ChangeAccountStatusUseCase:
+    usuarios = users if users is not None else PostgresUserRepository(engine)
+    return ChangeAccountStatusUseCase(
+        users=usuarios,
+        sessions=PostgresSessionRepository(engine),
+        tokens=PostgresPasswordSetupTokenRepository(engine),
+        clock=FakeClock(_AGORA),
+        unit_of_work=PostgresUnitOfWork(engine),
+        authorizer=AuthorizeActionUseCase(users=usuarios, units=PostgresUnitRepository(engine)),
+    )
+
+
+def _desativar(alvo: UserId, *, ator: UserId = _ADMIN) -> ChangeAccountStatusCommand:
+    return ChangeAccountStatusCommand(
+        actor_id=ator,
+        tenant_id=_REST,
+        user_id=alvo,
+        active=False,
         acting_tenant_id=_REST if ator == _ADMIN else None,
     )
 
@@ -170,8 +213,11 @@ def com_dois_donos(banco_limpo: Engine) -> Engine:
 
 
 def _donos(engine: Engine) -> set[str]:
+    """Os donos que conseguem entrar."""
     return {
-        u.id for u in PostgresUserRepository(engine).list_by_tenant(_REST) if u.role is Role.OWNER
+        u.id
+        for u in PostgresUserRepository(engine).list_by_tenant(_REST)
+        if u.role is Role.OWNER and u.is_active
     }
 
 
@@ -252,6 +298,86 @@ class TestDoisRebaixamentosSimultaneos:
 
         assert erros == []
         assert _donos(com_dois_donos) == set()
+
+
+class TestDesativacaoSimultanea:
+    """Issue #259 — a primeira desativa o dono 1; a segunda tenta tirar o dono 2."""
+
+    @pytest.mark.parametrize(
+        ("segunda_acao", "recusa"),
+        [
+            pytest.param(
+                lambda e: _situacao(e).execute(_desativar(_DONOS[1])),
+                LastOwnerError,
+                id="desativar-o-outro",
+            ),
+            pytest.param(
+                lambda e: _editar(e).execute(_rebaixar(_DONOS[1])),
+                LastOwnerError,
+                id="rebaixar-o-outro",
+            ),
+            pytest.param(
+                lambda e: _situacao(e).execute(_desativar(_DONOS[1], ator=_DONOS[0])),
+                InvalidAccessTokenError,
+                id="o-desativado-desativa-o-outro",
+            ),
+        ],
+    )
+    def test_a_segunda_espera_e_decide_sobre_o_que_a_primeira_gravou(
+        self,
+        com_dois_donos: Engine,
+        segunda_acao: Callable[[Engine], object],
+        recusa: type[Exception],
+    ) -> None:
+        segurador = _QueSeguramAUnidade(com_dois_donos)
+        primeira, erros_da_primeira = _em_thread(
+            lambda: _situacao(com_dois_donos, segurador).execute(_desativar(_DONOS[0]))
+        )
+        segunda, erros_da_segunda = _em_thread(lambda: segunda_acao(com_dois_donos))
+
+        primeira.start()
+        try:
+            assert segurador.gravou.wait(_ESPERA)
+            segunda.start()
+            _esperar_bloqueio(com_dois_donos)
+        finally:
+            segurador.liberar.set()
+        primeira.join(_ESPERA)
+        segunda.join(_ESPERA)
+
+        assert erros_da_primeira == []
+        assert [type(e) for e in erros_da_segunda] == [recusa]
+        assert _donos(com_dois_donos) == {_DONOS[1]}
+
+    def test_controle_sem_a_fila_o_restaurante_fica_sem_dono(self, com_dois_donos: Engine) -> None:
+        segurador = _QueSeguramSemFila(com_dois_donos)
+        primeira, erros = _em_thread(
+            lambda: _situacao(com_dois_donos, segurador).execute(_desativar(_DONOS[0]))
+        )
+
+        primeira.start()
+        try:
+            assert segurador.gravou.wait(_ESPERA)
+            _situacao(com_dois_donos, _SemFila(com_dois_donos)).execute(_desativar(_DONOS[1]))
+        finally:
+            segurador.liberar.set()
+        primeira.join(_ESPERA)
+
+        assert erros == []
+        assert _donos(com_dois_donos) == set()
+
+    def test_falha_depois_de_gravar_desfaz_a_situacao_e_a_revogacao(
+        self, com_dois_donos: Engine
+    ) -> None:
+        with pytest.raises(_FalhaInjetada):
+            _situacao(com_dois_donos, _QueFalhamDepoisDeGravar(com_dois_donos)).execute(
+                _desativar(_DONOS[0])
+            )
+
+        sessao = PostgresSessionRepository(com_dois_donos).find_by_fingerprint(f"fp::{_DONOS[0]}")
+        assert _donos(com_dois_donos) == set(_DONOS)
+        assert sessao is not None
+        assert sessao.revoked_at is None
 
 
 def test_a_fila_nao_trava_quem_grava_pela_fk_do_restaurante(com_dois_donos: Engine) -> None:

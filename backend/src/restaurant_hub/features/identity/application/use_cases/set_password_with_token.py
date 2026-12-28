@@ -38,7 +38,9 @@ expirado, já consumido ou de usuário apagado levantam `InvalidSetupTokenError`
 A conversão do `UserNotFoundError` (regra 16) é a menos evidente e a mais
 importante: sem ela, o mapa de status responderia **404 com corpo falante** a um
 token cujo dono foi removido, e o atacante distinguiria "esta string era um token
-de verdade" de "chutei" — numa rota pública.
+de verdade" de "chutei" — numa rota pública. A conta **desativada** (issue #259, ADR
+0.0.0036) entra na mesma exceção, e a recusa **não consome** o token: se a conta for
+reativada dentro do prazo, o convite dela ainda serve.
 
 A invalidação em massa aqui é **sem escopo de propósito**, ao contrário da que
 acontece na emissão: nada do usuário pode sobreviver à troca de senha, inclusive
@@ -100,8 +102,8 @@ class SetPasswordWithTokenUseCase:
         de sessão.
 
         Raises:
-            InvalidSetupTokenError: token desconhecido, expirado, já consumido ou
-                de usuário inexistente — **uma** exceção para as quatro causas.
+            InvalidSetupTokenError: token desconhecido, expirado, já consumido, de
+                usuário inexistente ou de conta desativada — **uma** exceção para todas.
         """
         now = self._clock.now()
 
@@ -109,6 +111,10 @@ class SetPasswordWithTokenUseCase:
         if token is None or not token.is_usable(now):
             # `is_usable` é a checagem barata que evita ir ao banco à toa. Não é
             # a trava: quem decide a corrida é o `consume` abaixo.
+            raise InvalidSetupTokenError()
+
+        account = self._users.find_by_id(token.user_id)
+        if account is not None and not account.is_active:
             raise InvalidSetupTokenError()
 
         # Antes da unidade — ver a nota 2 do módulo (R5).

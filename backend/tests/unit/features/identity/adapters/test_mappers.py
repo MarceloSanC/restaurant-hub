@@ -121,6 +121,23 @@ def test_usuario_faz_round_trip_e_o_hash_viaja_ao_lado() -> None:
     assert de_volta.tenant_id == "rest-1"
 
 
+@pytest.mark.parametrize("is_active", [True, False])
+def test_a_situacao_da_conta_faz_round_trip(is_active: bool) -> None:
+    """Issue #259 — perdê-la na leitura devolveria o acesso de uma conta desativada."""
+    user = User(
+        id=UserId("user-1"),
+        email=Email("ana@x.com"),
+        role=Role.EMPLOYEE,
+        tenant_id=RestaurantId("rest-1"),
+        is_active=is_active,
+    )
+
+    linha = mappers.user_to_row(user, _HASH)
+
+    assert linha["is_active"] is is_active
+    assert mappers.row_to_user(_linha(**linha)).is_active is is_active
+
+
 def test_platform_admin_faz_round_trip_com_tenant_nulo() -> None:
     admin = User(
         id=UserId("admin-1"),
@@ -204,6 +221,7 @@ def test_linha_com_platform_admin_e_tenant_levanta_ao_ler() -> None:
                 role="platform_admin",
                 tenant_id="rest-1",
                 password_hash=_HASH,
+                is_active=True,
             )
         )
 
@@ -217,6 +235,7 @@ def test_linha_de_papel_de_restaurante_sem_tenant_levanta_ao_ler() -> None:
                 role="owner",
                 tenant_id=None,
                 password_hash=_HASH,
+                is_active=True,
             )
         )
 
@@ -231,6 +250,7 @@ def test_linha_com_papel_desconhecido_levanta_antes_de_construir_o_usuario() -> 
                 role="wizard",
                 tenant_id="rest-1",
                 password_hash=_HASH,
+                is_active=True,
             )
         )
 
@@ -244,6 +264,7 @@ def test_linha_com_id_vazio_levanta_ao_ler() -> None:
                 role="owner",
                 tenant_id="rest-1",
                 password_hash=_HASH,
+                is_active=True,
             )
         )
 
@@ -263,6 +284,7 @@ def test_precedencia_papel_invalido_vence_tenant_inconsistente() -> None:
                 role="wizard",
                 tenant_id=None,
                 password_hash=_HASH,
+                is_active=True,
             )
         )
 
@@ -285,6 +307,7 @@ def test_precedencia_papel_invalido_vence_email_malformado() -> None:
                 role="wizard",
                 tenant_id="rest-1",
                 password_hash=_HASH,
+                is_active=True,
             )
         )
 
@@ -313,6 +336,7 @@ def test_precedencia_id_vazio_vence_iff_de_platform_admin() -> None:
                 role="platform_admin",
                 tenant_id="rest-1",
                 password_hash=_HASH,
+                is_active=True,
             )
         )
 

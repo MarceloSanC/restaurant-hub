@@ -489,3 +489,16 @@ def test_rotacao_de_sessao_de_acesso_nao_estende_a_expiracao() -> None:
     # Uma sessão normal iria a `agora + TTL`; a de acesso fica na expiração original.
     assert resultado.refresh_token_expires_at == _NOW + _REFRESH_TTL
     assert resultado.access_token_expires_at == _NOW + timedelta(days=1) + _ACCESS_TTL
+
+
+def test_conta_desativada_nao_renova_nem_com_sessao_viva() -> None:
+    """Issue #259 (ADR 0.0.0036) — a sessão que um login simultâneo gravou depois da
+    desativação. É credencial inválida, não reuso, e nada é emitido nem rotacionado."""
+    fixture = _Fixture().com_usuario()
+    sessao = fixture.com_sessao()
+    fixture.users.update_active(fixture.user.deactivate())
+
+    with pytest.raises(InvalidRefreshTokenError):
+        _rotacionar(fixture)
+
+    assert fixture.sessions.sessions == {sessao.id: sessao}

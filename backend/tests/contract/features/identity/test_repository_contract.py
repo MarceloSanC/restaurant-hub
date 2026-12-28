@@ -891,6 +891,55 @@ def test_update_access_de_conta_fora_do_tenant_nao_grava_nada(repos: Repositorio
     assert len(repos.usuarios.list_memberships(UserId("ger-b"))) == 1
 
 
+def test_update_active_muda_so_a_situacao_e_toda_leitura_a_traz(repos: Repositorios) -> None:
+    """Issue #259 — papel, hash, vínculos e as outras contas ficam, na ida e na volta."""
+    _dois_tenants_com_vinculos(repos)
+    gerente = repos.usuarios.find_by_id(UserId("ger-a"))
+    assert gerente is not None
+    assert gerente.is_active
+
+    # O papel divergente prova que só a situação é gravada.
+    for conta in (gerente.change_role(Role.OWNER).deactivate(), gerente.reactivate()):
+        repos.usuarios.update_active(conta)
+
+        lido = repos.usuarios.find_by_id(UserId("ger-a"))
+        credenciais = repos.usuarios.find_credentials_by_email(Email("ger-a@x.com"))
+        do_tenant = repos.usuarios.list_by_tenant(RestaurantId("rest-a"))
+        assert lido is not None
+        assert credenciais is not None
+        assert lido.is_active is credenciais.user.is_active is conta.is_active
+        assert {c.id: c.is_active for c in do_tenant} == {
+            "dono-a": True,
+            "ger-a": conta.is_active,
+        }
+        assert (lido.role, credenciais.password_hash) == (Role.MANAGER, _HASH)
+        assert len(repos.usuarios.list_memberships(UserId("ger-a"))) == 1
+
+
+def test_conta_criada_desativada_e_lida_desativada(repos: Repositorios) -> None:
+    _semear_tenant(repos)
+    repos.usuarios.add(_user("user-1", "ana@x.com").deactivate(), _HASH)
+
+    lido = repos.usuarios.find_by_id(UserId("user-1"))
+    assert lido is not None
+    assert not lido.is_active
+
+
+def test_update_active_de_conta_fora_do_tenant_nao_grava_nada(repos: Repositorios) -> None:
+    """Issue #259 — o tenant está no `WHERE`, como em `update_access`."""
+    _dois_tenants_com_vinculos(repos)
+    for impostor in (
+        _user("ger-b", "ger-b@x.com", "rest-a", Role.MANAGER),
+        _user("fantasma", "fantasma@x.com", "rest-a", Role.MANAGER),
+    ):
+        with pytest.raises(UserNotFoundError):
+            repos.usuarios.update_active(impostor.deactivate())
+
+    intacto = repos.usuarios.find_by_id(UserId("ger-b"))
+    assert intacto is not None
+    assert intacto.is_active
+
+
 def test_purge_de_setup_token_preserva_valido(repos: Repositorios) -> None:
     _com_usuario(repos)
     repos.tokens_de_setup.add(_setup_token(expires_at=_NOW + timedelta(seconds=1)))

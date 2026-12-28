@@ -8,7 +8,8 @@ entidade (`User.can_view_account`), como a de unidade em `GET /me`.
 `view_users`, tenant-wide: a listagem não tem unidade a nomear, e o que cada um vê é o
 filtro que vem depois (ADR 0.0.0035).
 
-**Pendente é quem tem convite em aberto** (regra 6 de `PasswordSetupTokenRepository`).
+**Pendente é quem tem convite em aberto** (regra 6 de `PasswordSetupTokenRepository`);
+conta desativada aparece como tal, com ou sem convite (`to_user_summary_result`).
 
 Três leituras, qualquer que seja o tamanho da equipe, e nenhuma carrega credencial. Sem
 paginação: a medição está no ADR 0.0.0035.
@@ -16,7 +17,6 @@ paginação: a medição está no ADR 0.0.0035.
 
 from collections import defaultdict
 
-from restaurant_hub.features.identity.application.dtos.account_status import AccountStatus
 from restaurant_hub.features.identity.application.dtos.commands import ListUsersCommand
 from restaurant_hub.features.identity.application.dtos.results import (
     UserSummaryResult,
@@ -101,7 +101,7 @@ class ListUsersUseCase:
             to_user_summary_result(
                 account,
                 memberships[account.id],
-                AccountStatus.PENDING if account.id in pending else AccountStatus.ACTIVE,
+                has_open_invitation=account.id in pending,
             )
             for account in visible
         )

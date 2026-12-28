@@ -160,7 +160,8 @@ class UserNotVisibleError(IdentityError):
 
 
 class OwnAccessChangeError(IdentityError):
-    """O ator tentou mudar o próprio papel ou as próprias unidades (issue #328)."""
+    """O ator tentou mudar o próprio papel, as próprias unidades (issue #328) ou desativar a
+    própria conta (issue #259)."""
 
     def __init__(self) -> None:
         super().__init__("você não pode alterar o próprio acesso")
@@ -170,7 +171,7 @@ class LastOwnerError(IdentityError):
     """A mudança deixaria o restaurante sem dono com conta ativa (issue #328).
 
     Dono com convite pendente não conta: ele ainda não consegue entrar, e o convite
-    pode ter ido para um e-mail errado.
+    pode ter ido para um e-mail errado. Dono desativado também não (issue #259).
     """
 
     def __init__(self) -> None:

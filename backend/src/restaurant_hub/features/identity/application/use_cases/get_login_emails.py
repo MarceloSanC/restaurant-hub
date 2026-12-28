@@ -18,6 +18,10 @@ e-mail de uma conta alheia não aprende nem que ela existe — o mesmo endereço
 o vínculo de staff pode apontar para uma conta que o consumidor não precisa
 distinguir da ausente.
 
+**Conta desativada é omitida** (issue #259, ADR 0.0.0036): o aviso de escala não vai para
+quem não entra mais. O vínculo dela com o registro de funcionário continua em staff, e a
+reativação devolve o aviso.
+
 Não autoriza e não recebe ator: só a fachada o chama, e é exclusão nomeada do
 inventário do ADR 0.0.0020. Quem chama pela fachada responde pela autorização do
 seu lado, antes de perguntar — em scheduling, `PublishScheduleUseCase` autoriza a
@@ -32,13 +36,13 @@ from restaurant_hub.features.identity.application.ports.out.user_repository impo
 
 
 class GetLoginEmailsUseCase:
-    """Devolve o e-mail de login das contas pedidas que são do tenant."""
+    """Devolve o e-mail de login das contas pedidas que são do tenant e estão ativas."""
 
     def __init__(self, users: UserRepository) -> None:
         self._users = users
 
     def execute(self, command: GetLoginEmailsCommand) -> tuple[LoginEmailResult, ...]:
-        """Uma entrada por conta pedida do tenant, na ordem dos ids.
+        """Uma entrada por conta ativa pedida do tenant, na ordem dos ids.
 
         Raises:
             Exception: a falha do repositório sobe como é — omiti-la faria o
@@ -47,6 +51,6 @@ class GetLoginEmailsUseCase:
         emails: list[LoginEmailResult] = []
         for user_id in sorted(command.user_ids):
             user = self._users.find_by_id(user_id)
-            if user is not None and user.tenant_id == command.tenant_id:
+            if user is not None and user.is_active and user.tenant_id == command.tenant_id:
                 emails.append(LoginEmailResult(user_id=user.id, email=user.email))
         return tuple(emails)

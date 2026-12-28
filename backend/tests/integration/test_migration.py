@@ -40,6 +40,10 @@ um passo remove só a coluna.
 A Stage 4.6 acrescentou a `0011_scheduling_settings_notify_on_publish`, sobre a `0010`: a
 coluna `notify_on_publish` (ADR 4.6.0001); a linha que já existia nasce desligada, e o default
 de servidor sai na mesma migration.
+
+A issue #259 acrescentou a `0012_users_is_active`, sobre a `0011`: a coluna `is_active` em
+`users` (ADR 0.0.0036); a conta que já existia nasce ativa, e o default de servidor fica. O
+`downgrade` de um passo remove só a coluna.
 """
 
 import logging
@@ -669,4 +673,41 @@ def test_0011_desliga_o_aviso_na_linha_existente_e_o_downgrade_o_remove(
     finally:
         with engine.begin() as conexao:
             conexao.execute(text("DELETE FROM scheduling_settings WHERE tenant_id = 't-0011'"))
+        command.upgrade(config, "head")
+
+
+# ---------------------------------------------------------------------------
+# Issue #259 — `0012_users_is_active` (ADR 0.0.0036)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_0012_a_conta_existente_nasce_ativa_e_o_downgrade_remove_so_a_coluna(
+    engine: Engine, database_url: str
+) -> None:
+    """Conta que nascesse desativada na migração deixaria todo mundo do lado de fora."""
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0012").down_revision
+    assert anterior == "0011", anterior
+    depois = _colunas_de(engine, "users")
+    assert "is_active" in depois
+    try:
+        command.downgrade(config, anterior)
+        assert _colunas_de(engine, "users") == depois - {"is_active"}
+        with engine.begin() as conexao:
+            conexao.execute(
+                text(
+                    "INSERT INTO users (id, email, role, tenant_id, password_hash) "
+                    "VALUES ('u-0012', 'u-0012@x.com', 'platform_admin', NULL, 'h')"
+                )
+            )
+        command.upgrade(config, "head")
+        with engine.connect() as conexao:
+            ativa = conexao.execute(
+                text("SELECT is_active FROM users WHERE id = 'u-0012'")
+            ).scalar_one()
+        assert ativa is True
+    finally:
+        with engine.begin() as conexao:
+            conexao.execute(text("DELETE FROM users WHERE id = 'u-0012'"))
         command.upgrade(config, "head")

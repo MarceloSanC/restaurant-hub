@@ -232,3 +232,13 @@ def test_acesso_como_dono_de_conta_que_nao_e_admin_e_credencial_invalida() -> No
 
     with pytest.raises(InvalidAccessTokenError):
         _ler_acesso(mundo, dono, _A)
+
+
+def test_conta_desativada_e_credencial_invalida() -> None:
+    """Issue #259 (ADR 0.0.0036) — o access token ainda não venceu, e já não vale."""
+    mundo = _Mundo()
+    ana = mundo.usuario("ana", Role.EMPLOYEE, unidades=("u-1",))
+    mundo.users.update_active(mundo.users.users[ana].deactivate())
+
+    with pytest.raises(InvalidAccessTokenError):
+        mundo.ler(ana)

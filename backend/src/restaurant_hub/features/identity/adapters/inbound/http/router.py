@@ -23,6 +23,7 @@ from fastapi import APIRouter, Depends, Path, Request, Response, status
 
 from restaurant_hub.features.identity.application.dtos.commands import (
     AuthenticateUserCommand,
+    ChangeAccountStatusCommand,
     ChangeUnitTimezoneCommand,
     CreateUnitCommand,
     CreateUserCommand,
@@ -53,6 +54,9 @@ from restaurant_hub.features.identity.application.ports.out.action_authorizer im
 )
 from restaurant_hub.features.identity.application.use_cases.authenticate_user import (
     AuthenticateUserUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.change_account_status import (
+    ChangeAccountStatusUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.change_unit_timezone import (
     ChangeUnitTimezoneUseCase,
@@ -180,6 +184,10 @@ def _get_list_users() -> ListUsersUseCase:
 
 def _get_update_user_access() -> UpdateUserAccessUseCase:
     _not_wired("update_user_access")
+
+
+def _get_change_account_status() -> ChangeAccountStatusUseCase:
+    _not_wired("change_account_status")
 
 
 def _get_invite_user() -> InviteUserUseCase:
@@ -743,6 +751,64 @@ def update_user_access(
                 if payload.unit_ids is not None
                 else None
             ),
+            acting_tenant_id=actor.acting_tenant_id,
+        )
+    )
+    return _user_summary_response(result)
+
+
+@router.post("/users/{user_id}/deactivation", response_model=UserSummaryResponse)
+def deactivate_account(
+    user_id: Annotated[str, Path(pattern=r"^[^\x00]+$")],
+    actor: Annotated[AuthenticatedActor, Depends(_authenticated_actor)],
+    guard: Annotated[IdentityGuard, Depends(_get_guard)],
+    use_case: Annotated[ChangeAccountStatusUseCase, Depends(_get_change_account_status)],
+) -> UserSummaryResponse:
+    """Desativa uma conta do restaurante do **ator**; as sessões dela caem (issue #259).
+
+    Dono e RH; o RH alcança gerente e funcionário cujas unidades são todas suas. Não desliga
+    o funcionário (`POST …/termination`, em staff), nem o desligamento chama esta rota. A
+    borda confere `view_users`; o resto depende da conta e é do use case (ADR 0.0.0036).
+
+    - 403 de corpo constante: papel ou unidade fora do alcance do ator, conta de outro
+      restaurante e conta inexistente, sem distinção.
+    - 409: a própria conta, ou a do último dono que consegue entrar.
+
+    Conta já desativada responde 200 e nada muda.
+    """
+    return _change_account_status(user_id, actor, guard, use_case, active=False)
+
+
+@router.post("/users/{user_id}/reactivation", response_model=UserSummaryResponse)
+def reactivate_account(
+    user_id: Annotated[str, Path(pattern=r"^[^\x00]+$")],
+    actor: Annotated[AuthenticatedActor, Depends(_authenticated_actor)],
+    guard: Annotated[IdentityGuard, Depends(_get_guard)],
+    use_case: Annotated[ChangeAccountStatusUseCase, Depends(_get_change_account_status)],
+) -> UserSummaryResponse:
+    """Devolve à conta o papel, as unidades e a senha que ela tinha (issue #259).
+
+    Mesmas recusas da desativação. A pessoa entra de novo: nenhuma sessão antiga volta.
+    """
+    return _change_account_status(user_id, actor, guard, use_case, active=True)
+
+
+def _change_account_status(
+    user_id: str,
+    actor: AuthenticatedActor,
+    guard: IdentityGuard,
+    use_case: ChangeAccountStatusUseCase,
+    *,
+    active: bool,
+) -> UserSummaryResponse:
+    guard.authorize(actor, Permission.VIEW_USERS, tenant_id=actor.claims.tenant_id)
+
+    result = use_case.execute(
+        ChangeAccountStatusCommand(
+            actor_id=actor.claims.subject,
+            tenant_id=actor.claims.tenant_id,
+            user_id=UserId(user_id),
+            active=active,
             acting_tenant_id=actor.acting_tenant_id,
         )
     )

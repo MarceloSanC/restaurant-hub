@@ -269,9 +269,10 @@ class UserResponse(BaseModel):
 class UserSummaryResponse(UserResponse):
     """Uma conta do restaurante na listagem, ou como ficou depois de editada (issue #328).
 
-    `status`: `pending` para quem foi convidado e ainda não definiu a senha, `active`
-    para os demais. `unit_ids` traz todos os vínculos da conta, inclusive os de unidade
-    que quem pede não enxerga — conta com vínculo assim só o dono edita (ADR 0.0.0035).
+    `status`: `disabled` para a conta desativada (issue #259), `pending` para quem foi
+    convidado e ainda não definiu a senha, `active` para os demais. `unit_ids` traz todos os
+    vínculos da conta, inclusive os de unidade que quem pede não enxerga — conta com vínculo
+    assim só o dono edita (ADR 0.0.0035).
     """
 
     status: AccountStatus

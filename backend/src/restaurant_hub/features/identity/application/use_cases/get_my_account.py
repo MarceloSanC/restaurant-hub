@@ -67,8 +67,9 @@ class GetMyAccountUseCase:
         """Lê a conta do sujeito do token.
 
         Raises:
-            InvalidAccessTokenError: o sujeito do token não existe mais, ou o token
-                age como dono e a conta não é mais `platform_admin` (401).
+            InvalidAccessTokenError: o sujeito do token não existe mais ou está
+                desativado, ou o token age como dono e a conta não é mais
+                `platform_admin` (401).
             TenantNotVisibleError: o tenant do token não é o da conta gravada (403).
         """
         stored = self._users.find_by_id(command.actor_id)

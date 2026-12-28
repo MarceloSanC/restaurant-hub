@@ -209,6 +209,11 @@ _COM_UNIDADE: dict[str, tuple[Callable[[ApplicationDependencies], object], set[s
         lambda d: d.identity_update_user_access,
         {"_users", "_units", "_sessions", "_tokens"},
     ),
+    # Issue #259 (ADR 0.0.0036) — situação e sessões de uma conta.
+    "change_account_status": (
+        lambda d: d.identity_change_account_status,
+        {"_users", "_sessions", "_tokens"},
+    ),
 }
 _REPOSITORIOS_POSTGRES = (
     PostgresRestaurantRepository,
@@ -464,6 +469,8 @@ _QUE_AUTORIZAM = (
     # Issue #328 (ADR 0.0.0035) — listar as contas e editar o acesso de uma.
     "identity_list_users",
     "identity_update_user_access",
+    # Issue #259 (ADR 0.0.0036) — desativar e reativar conta.
+    "identity_change_account_status",
 )
 
 

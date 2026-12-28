@@ -6,6 +6,8 @@ defeitos que passariam por qualquer teste de caminho feliz e virariam falha de
 isolamento em produção.
 """
 
+from dataclasses import replace
+
 import pytest
 
 from restaurant_hub.features.identity.application.dtos.commands import (
@@ -811,3 +813,37 @@ def test_sem_acesso_o_admin_continua_sem_permissao_de_restaurante() -> None:
 
     with pytest.raises(PermissionDeniedError):
         fixture.use_case.execute(_command("adm", Permission.MANAGE_STAFF, unit=_UNIT_A1))
+
+
+# --------------------------------------------------------------------------
+# Issue #259 (ADR 0.0.0036) — conta desativada não age
+# --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("role", [Role.OWNER, Role.MANAGER, Role.HR, Role.EMPLOYEE])
+def test_ator_desativado_e_credencial_invalida(role: Role) -> None:
+    """401 e não 403: é o que tira o valor do access token ainda não vencido, em todo BC —
+    staff e scheduling decidem por este mesmo use case. `view_own_schedule` é a permissão que
+    todo papel detém: sem a regra, os quatro passariam."""
+    fixture = _Fixture()
+    ator = fixture.add_user("a", role, _TENANT_A, (_UNIT_A1,))
+    pedido = _command("a", Permission.VIEW_OWN_SCHEDULE)
+    fixture.use_case.execute(pedido)
+
+    fixture.users.update_active(ator.deactivate())
+
+    with pytest.raises(InvalidAccessTokenError):
+        fixture.use_case.execute(pedido)
+
+
+def test_admin_desativado_nao_age_nem_como_dono() -> None:
+    fixture = _Fixture()
+    admin = fixture.add_user("adm", Role.PLATFORM_ADMIN, None)
+    como_dono = replace(_command("adm"), acting_tenant_id=_TENANT_A)
+    fixture.use_case.execute(como_dono)
+
+    fixture.users.update_active(admin.deactivate())
+
+    for pedido in (como_dono, _command("adm", Permission.MANAGE_PLATFORM, tenant=None, unit=None)):
+        with pytest.raises(InvalidAccessTokenError):
+            fixture.use_case.execute(pedido)

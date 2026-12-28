@@ -32,6 +32,7 @@ import pytest
 
 from restaurant_hub.features.identity.application.dtos.commands import (
     AuthorizeActionCommand,
+    ChangeAccountStatusCommand,
     ChangeUnitTimezoneCommand,
     CreateUnitCommand,
     CreateUserCommand,
@@ -47,6 +48,9 @@ from restaurant_hub.features.identity.application.dtos.identifiers import Passwo
 from restaurant_hub.features.identity.application.dtos.session import Session
 from restaurant_hub.features.identity.application.ports.out.action_authorizer import (
     ActionAuthorizer,
+)
+from restaurant_hub.features.identity.application.use_cases.change_account_status import (
+    ChangeAccountStatusUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.change_unit_timezone import (
     ChangeUnitTimezoneUseCase,
@@ -389,6 +393,16 @@ def _update_user_access(autorizador: object) -> Montagem:
     )
 
 
+def _change_account_status(autorizador: object) -> Montagem:
+    grafo = _grafo_de_contas()
+    return montar(
+        ChangeAccountStatusUseCase,
+        ChangeAccountStatusCommand(actor_id=ATOR, tenant_id=TENANT, user_id=ALVO, active=False),
+        {k: porta for k, porta in grafo.items() if k != "units"},
+        autorizador,
+    )
+
+
 # módulo de `use_cases/` → montagem. Cresce por Task; a totalidade contra a pasta
 # nasce na Task 06, quando os cinco estão aqui.
 CENARIOS: dict[str, Callable[[object], Montagem]] = {
@@ -405,6 +419,8 @@ CENARIOS: dict[str, Callable[[object], Montagem]] = {
     # Issue #328 (ADR 0.0.0035) — listar as contas e editar o acesso de uma.
     "list_users": _list_users,
     "update_user_access": _update_user_access,
+    # Issue #259 (ADR 0.0.0036) — desativar e reativar conta.
+    "change_account_status": _change_account_status,
 }
 
 
@@ -424,10 +440,12 @@ def _composto(command: object) -> list[AuthorizeActionCommand]:
     """R3 de `create_user`/`invite_user`: `{manage_users} | role.permissions`, em
     `sorted`, por fora; as unidades do command, na ordem e sem deduplicar, por dentro.
 
-    Menos `manage_schedule`, que se concede sem deter (issue #269) — transcrito aqui
-    como literal, sem importar a isenção do port, para continuar a terceira voz."""
+    Menos `manage_schedule` (issue #269) e `deactivate_users` (issue #259), que se concedem
+    sem deter — transcritos aqui como literais, sem importar a isenção do port, para
+    continuar a terceira voz."""
     permissoes = sorted(
-        ({Permission.MANAGE_USERS} | command.role.permissions) - {Permission.MANAGE_SCHEDULE}
+        ({Permission.MANAGE_USERS} | command.role.permissions)
+        - {Permission.MANAGE_SCHEDULE, Permission.DEACTIVATE_USERS}
     )
     return [_pedido(command, p, command.tenant_id, u) for p in permissoes for u in command.unit_ids]
 
@@ -462,6 +480,11 @@ _MATRIZ_R3: dict[str, Callable[[object], list[AuthorizeActionCommand]]] = {
     "list_platform_restaurants": lambda c: [_pedido(c, Permission.MANAGE_PLATFORM, None)],
     "list_users": lambda c: [_pedido(c, Permission.VIEW_USERS, c.tenant_id)],
     "update_user_access": _edicao_de_acesso,
+    # Issue #259 — `view_users` antes de tudo e, lida a conta, a permissão nas unidades dela.
+    "change_account_status": lambda c: [
+        _pedido(c, Permission.VIEW_USERS, c.tenant_id),
+        _pedido(c, Permission.DEACTIVATE_USERS, c.tenant_id, U1),
+    ],
 }
 
 
@@ -608,6 +631,7 @@ _FORMA_R3: dict[str, tuple[str, str, str | None]] = {
     # Issue #328 — o requisito que depende da conta alvo vem depois, com ela lida.
     "list_users": ("frozenset({Permission.VIEW_USERS})", "<p>.tenant_id", None),
     "update_user_access": ("frozenset({Permission.VIEW_USERS})", "<p>.tenant_id", None),
+    "change_account_status": ("frozenset({Permission.VIEW_USERS})", "<p>.tenant_id", None),
 }
 
 

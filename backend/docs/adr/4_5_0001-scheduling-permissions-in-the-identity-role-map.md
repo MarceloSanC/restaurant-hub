@@ -5,7 +5,7 @@ when-use: Reference before granting a scheduling permission to a role, before ad
 keywords: [adr, scheduling, identity, rbac, permission, role-map, tenant-wide, view_own_schedule, manage_schedule_settings]
 status: accepted
 created_at: 2026-11-23
-updated_at: 2026-12-27
+updated_at: 2026-12-28
 adr_id: 4.5.0001
 decision: 'Permission gains view_schedule, manage_schedule and view_own_schedule (unit-scoped) and manage_schedule_settings (tenant-wide); owner holds all four, manager the three unit-scoped, hr view_schedule and view_own_schedule, employee view_own_schedule, platform_admin none; manage_schedule covers edit, evaluate, acknowledge and publish; hr can no longer create or invite a manager, by the existing rule that a creator must hold every permission of the created role.'
 context_stage: 4.5-scheduling-http
@@ -200,3 +200,10 @@ o `employee` detém também `view_schedule_settings`. Base e alternativas:
 [ADR 4.8.0001](./4_8_0001-scheduling-settings-are-written-forward-only-under-a-version.md) §4
 (nota de supersessão parcial) e §Decision records. Nota *append-only*; o corpo acima não foi
 editado.
+
+## Nota — a isenção nomeada ganha `deactivate_users`
+
+**2026-12-28 — issue #259 ([ADR 0.0.0036](./0_0_0036-account-deactivation-is-a-flag-every-access-path-reads.md) §3).** Onde as
+notas acima dizem `GRANTABLE_WITHOUT_HOLDING = {manage_schedule}`, leia-se
+`{manage_schedule, deactivate_users}`. As permissões de escala e a matriz de quem cria quem não
+mudam.

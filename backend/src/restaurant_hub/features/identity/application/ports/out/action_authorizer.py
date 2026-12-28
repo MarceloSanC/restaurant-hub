@@ -34,7 +34,7 @@ class ActionAuthorizer(Protocol):
         ...
 
 
-# Permissões que quem cria um usuário pode conceder **sem detê-las** — a única exceção a
+# Permissões que quem cria um usuário pode conceder **sem detê-las** — as únicas exceções a
 # "não se concede o que não se detém" (issue #269; ADR 4.5.0001 §Decision 6, revisão de
 # 2026-12-02). Decisão do sponsor: o `hr` volta a criar e convidar `manager` sem ganhar
 # `manage_schedule` — mexer na escala segue só do gerente e do dono (ADR 3.4.0006 §1).
@@ -52,7 +52,14 @@ class ActionAuthorizer(Protocol):
 # ou o e-mail (no convite), então o `hr` pode montar uma conta `manager` nas unidades de
 # que é membro. O `hr` em si segue sem `manage_schedule`; o risco é o que a Alternativa B
 # do ADR 4.5.0001 descrevia, e a decisão do sponsor de 2026-12-02 o assume (issue #269).
-GRANTABLE_WITHOUT_HOLDING: frozenset[Permission] = frozenset({Permission.MANAGE_SCHEDULE})
+#
+# **`deactivate_users` entrou pela issue #259 (ADR 0.0.0036) para a matriz não mudar.** O `hr` a
+# detém e o `manager` não (decisão do dono do produto de 2026-12-28); sem a isenção, o `manager`
+# deixaria de criar e editar `hr`. O que se gasta: um `manager` pode montar uma conta `hr`, que
+# desativa `manager` e `employee` das unidades dele — contas que ele já pode rebaixar.
+GRANTABLE_WITHOUT_HOLDING: frozenset[Permission] = frozenset(
+    {Permission.MANAGE_SCHEDULE, Permission.DEACTIVATE_USERS}
+)
 
 
 def required_permissions_for_role(target_role: Role) -> frozenset[Permission]:
