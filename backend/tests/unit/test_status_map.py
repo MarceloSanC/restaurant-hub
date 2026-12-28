@@ -52,6 +52,7 @@ _FEATURES = _SRC / "features"
 # sozinha, ela concordaria com uma varredura quebrada que devolvesse vazio;
 # escrita à mão, ela envelhece. As duas juntas resolvem.
 _BOUNDED_CONTEXTS = (
+    "billing",
     "catalog",
     "identity",
     "inventory",
@@ -78,7 +79,9 @@ _BOUNDED_CONTEXTS = (
 # Medido em 2026-12-28 (Stage 7.2): timeclock 6, todas de domínio.
 # Medido em 2026-12-28 (Stage 9.1): catalog 9 — 5 de domínio e 4 de aplicação.
 # Medido em 2026-12-28 (Stage 9.2): inventory 13 — 8 de domínio e 5 de aplicação.
+# Medido em 2026-12-28 (Stage 13.1): billing 7, todas de domínio.
 _TOTAIS_MINIMOS = {
+    "billing": 7,
     "catalog": 9,
     "identity": 28,
     "inventory": 13,

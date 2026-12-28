@@ -404,6 +404,50 @@ forbidden_modules =
     argon2
     jwt
 
+# Ativados na Stage 13.1 (BC billing): a pureza de domain e de application, como nos BCs
+# anteriores.
+[importlinter:contract:billing-domain-purity]
+name = features.billing.domain nao importa camadas externas nem frameworks (LAYOUT §3 Domain)
+type = forbidden
+source_modules =
+    restaurant_hub.features.billing.domain
+forbidden_modules =
+    restaurant_hub.features.billing.application
+    restaurant_hub.features.billing.adapters
+    restaurant_hub.shared.application
+    restaurant_hub.shared.infrastructure
+    fastapi
+    starlette
+    uvicorn
+    sqlalchemy
+    alembic
+    psycopg
+    pydantic
+    pydantic_settings
+    httpx
+    argon2
+    jwt
+
+[importlinter:contract:billing-application-purity]
+name = features.billing.application nao importa adapters nem frameworks (LAYOUT §3 Application)
+type = forbidden
+source_modules =
+    restaurant_hub.features.billing.application
+forbidden_modules =
+    restaurant_hub.features.billing.adapters
+    restaurant_hub.shared.infrastructure
+    fastapi
+    starlette
+    uvicorn
+    sqlalchemy
+    alembic
+    psycopg
+    pydantic
+    pydantic_settings
+    httpx
+    argon2
+    jwt
+
 # Ativado na Stage 3.1, quando o 2º BC (staff) passou a existir — contrato de
 # independência entre bounded contexts planejado no cabeçalho deste arquivo
 # desde a 1.1. BCs se comunicam por ports (identificadores atravessam a
@@ -450,6 +494,7 @@ modules =
     restaurant_hub.features.staff
     restaurant_hub.features.timeclock
     restaurant_hub.features.catalog
+    restaurant_hub.features.billing
 ignore_imports =
     restaurant_hub.features.staff.adapters.out.identity.* -> restaurant_hub.features.identity.application.facade
     restaurant_hub.features.scheduling.adapters.out.staff.* -> restaurant_hub.features.staff.application.facade

@@ -60,6 +60,8 @@ _MODULO_STAFF = "restaurant_hub.features.staff"
 # Stage 7.2: o quarto BC, sem aresta com os outros.
 _MODULO_TIMECLOCK = "restaurant_hub.features.timeclock"
 _MODULO_CATALOG = "restaurant_hub.features.catalog"
+# Stage 13.1.
+_MODULO_BILLING = "restaurant_hub.features.billing"
 
 # A única aresta (ADR 3.5.0001 §3): **qual** pacote de staff pode importar
 # identity, **qual** módulo de identity ele pode importar, e o par tal como o
@@ -294,6 +296,7 @@ def test_ca13_o_contrato_continua_sendo_independencia_entre_os_bcs() -> None:
     assert contrato["type"] == "independence"
     assert sorted(modulos) == sorted(
         [
+            _MODULO_BILLING,
             _MODULO_CATALOG,
             _MODULO_IDENTITY,
             _MODULO_INVENTORY,
