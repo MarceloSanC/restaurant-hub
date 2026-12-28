@@ -5,7 +5,7 @@ when-use: Consultar antes de escrever o concept.md de qualquer Stage que toque o
 keywords: [domain, identity, tenancy, tenant, restaurante, unidade, usuario, conta, rbac, papel, permissao, membership, vinculo, visibilidade, bypass, tenant-wide, autorizacao, fail-closed, provisionamento, platform-admin, sessao, refresh, rotacao, reuso, logout, fachada-de-acesso, convite, conta-pendente, token-de-setup, definicao-de-senha, redefinicao, enumeracao, unidade-de-trabalho, fachada, lingua-ubiqua]
 status: accepted
 created_at: 2026-11-02
-updated_at: 2026-12-13
+updated_at: 2026-12-28
 bounded_context: identity
 subdomain: tenancy-and-access
 references:
@@ -18,6 +18,7 @@ references:
   - ../../adr/0_0_0018-restaurant-owner-is-provisioned-by-invitation.md
   - ../../adr/0_0_0020-identity-use-cases-authorize-their-own-target.md
   - ../../adr/0_0_0029-platform-admin-acts-as-owner-in-a-restaurant.md
+  - ../../adr/0_0_0035-listing-accounts-and-editing-role-and-units.md
   - ../../adr/2_1_0001-identity-aggregates-and-membership.md
   - ../../adr/2_1_0002-platform-admin-without-tenant.md
   - ../../adr/2_2_0001-revocable-refresh-session-port.md
@@ -118,7 +119,7 @@ alcança**:
 | **Vínculo** (membership) | Ligação mínima usuário↔unidade, sem papel por unidade ([ADR 2.1.0001](../../adr/2_1_0001-identity-aggregates-and-membership.md) §Decision). É o que dá visibilidade de unidade aos papéis escopados. |
 | **Visibilidade** | Quais unidades um usuário enxerga (eixo B). Ortogonal às permissões ([ADR 2.1.0001](../../adr/2_1_0001-identity-aggregates-and-membership.md) §Decision). |
 | **Bypass de unidade** | `owner` e `platform_admin` enxergam todo o seu escopo sem vínculo; `manager`, `hr` e `employee` só as unidades vinculadas (concept 2.1 §5 regra 4). |
-| **Permissão tenant-wide** | Permissão cujo alvo é o restaurante, não a unidade; dispensa nomear unidade. Conjunto enumerado, hoje só `manage_job_functions` ([ADR 3.4.0008](../../adr/3_4_0008-tenant-wide-permissions-exempt-from-unit-scope.md) §1). |
+| **Permissão tenant-wide** | Permissão cujo alvo é o restaurante, não a unidade; dispensa nomear unidade. Conjunto enumerado: `manage_job_functions`, `manage_schedule_settings`, `view_schedule_settings` e `view_users` ([ADR 3.4.0008](../../adr/3_4_0008-tenant-wide-permissions-exempt-from-unit-scope.md) §1). |
 | **Admin de plataforma** | `platform_admin`: gerencia acessos e tenants (`overview.md` §3), vive **fora de qualquer tenant** ([ADR 2.1.0002](../../adr/2_1_0002-platform-admin-without-tenant.md)). |
 | **Provisionar** | Criar o restaurante com o seu primeiro dono (ato de plataforma — [ADR 0.0.0014](../../adr/0_0_0014-restaurant-provisioning-creates-its-owner-in-one-unit.md)); por extensão, criar a conta pendente de um funcionário ([ADR 3.5.0002](../../adr/3_5_0002-pending-account-and-setup-link-as-in-hand-credential.md) §3). |
 | **Sessão** | Registro revogável de um login, guardado pela impressão (fingerprint) do refresh token, nunca pelo valor ([ADR 2.2.0001](../../adr/2_2_0001-revocable-refresh-session-port.md) §Decision). |
@@ -193,17 +194,22 @@ alcança**:
   scheduling estende com três famílias unit-scoped — ler, gerenciar, própria
   ([ADR 4.1.0004](../../adr/4_1_0004-hr-reads-schedules-in-member-units.md) §Decision), ainda não
   presentes no mapa de identity (§5).
+- **Quem convida vê quem existe.** `view_users` (issue #328) é a leitura das contas do restaurante:
+  dono, gerente e RH, os mesmos que detêm `manage_users`. É tenant-wide, porque a listagem não
+  nomeia unidade; o que cada um recebe é a visibilidade de conta de §3.3
+  ([ADR 0.0.0035](../../adr/0_0_0035-listing-accounts-and-editing-role-and-units.md) §1–§2).
 
 **Matriz vigente** (`src/restaurant_hub/features/identity/domain/value_objects/role.py`,
-`_ROLE_PERMISSIONS`, em `develop` em 2026-11-02):
+`_ROLE_PERMISSIONS`, em 2026-12-28; as permissões de escala estão no
+[ADR 4.5.0001](../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md)):
 
-| Papel | `manage_platform` | `manage_tenant` | `manage_users` | `manage_staff` | `manage_job_functions` |
-|---|---|---|---|---|---|
-| `platform_admin` | ✔ | | | | |
-| `owner` | | ✔ | ✔ | ✔ | ✔ |
-| `manager` | | | ✔ | ✔ | ✔ |
-| `hr` | | | ✔ | ✔ | ✔ |
-| `employee` | | | | | |
+| Papel | `manage_platform` | `manage_tenant` | `manage_users` | `view_users` | `manage_staff` | `manage_job_functions` |
+|---|---|---|---|---|---|---|
+| `platform_admin` | ✔ | | | | | |
+| `owner` | | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `manager` | | | ✔ | ✔ | ✔ | ✔ |
+| `hr` | | | ✔ | ✔ | ✔ | ✔ |
+| `employee` | | | | | | |
 
 - **`manager` e `hr` coincidem em identity e em staff.** A divergência entre eles é de **família de
   operação** e mora na escala: o RH mexe no cadastro e **lê** a escala das unidades de que é
@@ -239,9 +245,15 @@ alcança**:
   §5 regra 13).
 - **Vínculo é relação, não multiconjunto**: unidades repetidas no pedido viram um vínculo só
   (concept 2.2 §5 regra 15).
-- **O vínculo nasce com a conta.** Na v1 os vínculos de um usuário são fixados quando ele é criado
-  (`POST /users`, convite, login de funcionário); não existe operação de acrescentar, retirar ou
-  trocar vínculo depois (lacuna, §5).
+- **O vínculo nasce com a conta e pode ser editado depois.** `POST /users`, convite e login de
+  funcionário fixam os primeiros vínculos; a edição de acesso (§3.5) **substitui a lista inteira**
+  ([ADR 0.0.0035](../../adr/0_0_0035-listing-accounts-and-editing-role-and-units.md) §3). Tirar a unidade de uma conta não mexe no registro de
+  funcionário ligado a ela.
+- **Quem enxerga qual conta** (`User.can_view_account`, [ADR 0.0.0035](../../adr/0_0_0035-listing-accounts-and-editing-role-and-units.md) §2): o dono,
+  todas as do restaurante; gerente e RH, a própria e as que têm vínculo com alguma unidade sua;
+  conta de outro restaurante, ninguém. A conta visível vem com **todos** os seus vínculos, inclusive
+  os de unidade que quem pede não enxerga: escondê-los faria a edição derrubar vínculo sem ninguém
+  ver.
 
 ### 3.4 Autorização
 
@@ -279,15 +291,16 @@ próprio ([ADR 2.4.0003](../../adr/2_4_0003-authorization-composition-at-boundar
 **Todo use case que age em nome de um ator autoriza o próprio alvo** — regra transversal, válida
 em staff, scheduling e identity
 ([ADR 0.0.0020](../../adr/0_0_0020-identity-use-cases-authorize-their-own-target.md) §Decision 5).
-Em identity são cinco: provisionar restaurante, convidar dono pela plataforma, criar unidade,
-criar usuário e convidar usuário. O ator viaja no command, e a primeira instrução de cada um declara
+Em identity eram cinco quando a regra entrou (provisionar restaurante, convidar dono pela plataforma,
+criar unidade, criar usuário e convidar usuário); o inventário atual, com listar contas e editar
+acesso, está nas notas do ADR 0.0.0020. O ator viaja no command, e a primeira instrução de cada um declara
 o requisito — o mesmo que a borda declara — à mesma autorização
 ([ADR 2.7.0001](../../adr/2_7_0001-identity-authorizes-through-a-narrow-port.md) §Decision 3). A
 borda continua autorizando antes (defesa em profundidade). Ficam fora, por exclusão **nomeada**: os
 use cases cuja autoridade é uma credencial (login, refresh, logout, pedido de redefinição, definição
 de senha), a própria decisão de acesso e os quatro que só a fachada chama — esses, quem chama a
 fachada autoriza. Um use case novo entra numa das duas listas ou a suíte reprova. **"Não se concede
-o que não se detém" vale para quem chama direto esses cinco use cases**, não só pela API: nenhum
+o que não se detém" vale para quem chama direto os use cases que criam conta ou editam acesso**, não só pela API: nenhum
 papel detém ao mesmo tempo `manage_users` e `manage_platform`, então por eles ninguém cria um
 `platform_admin`, e um `owner` de outro tenant é negado no passo de tenant. A fachada de
 provisionamento, que não autoriza, só aceita o papel `employee` (ADR 2.7.0001 §Decision 5), e o use
@@ -315,7 +328,7 @@ papéis, uma autorização por permissão e **uma por unidade pedida**
 (`GRANTABLE_WITHOUT_HOLDING`; decisão do sponsor de 2026-12-02, issue #269, nota do
 [ADR 4.5.0001](../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md)) — o RH não
 mexe na escala, mas cria quem mexe. Daí: o dono cria qualquer papel de restaurante; gerente e RH
-criam gerente, RH e funcionário, mas não dono; ninguém cria `platform_admin` por essa rota. **Não é propriedade
+criam gerente, RH e funcionário, mas não dono; ninguém cria `platform_admin` por essa rota. A edição de acesso usa a mesma regra (§3.5). **Não é propriedade
 universal do sistema**: vale para essas rotas (ADR 2.4.0003 §2).
 
 **De onde vem o tenant** ([ADR 0.0.0005](../../adr/0_0_0005-tenant-comes-from-the-token-unless-it-is-the-resource.md)
@@ -385,6 +398,20 @@ id nem papel do dono) — fechar isso exigiria rever a unicidade global (idem, �
   que supera em parte o
   [ADR 0.0.0014](../../adr/0_0_0014-restaurant-provisioning-creates-its-owner-in-one-unit.md) §5).
 
+**Edição de acesso** (`PATCH /users/{user_id}`, issue #328, [ADR 0.0.0035](../../adr/0_0_0035-listing-accounts-and-editing-role-and-units.md)):
+
+- **A regra é a da criação, dos dois lados.** Quem edita precisa poder criar a conta como ela **está**
+  e como ela **ficaria**: gerente e RH editam gerente, RH e funcionário cujas unidades são todas
+  suas; não tocam no dono, nem em conta com unidade alheia ou sem unidade (idem, §3).
+- **Ninguém edita o próprio acesso** — nem para menos.
+- **O restaurante não fica sem dono com conta ativa.** Dono só convidado não conta. Um dono nunca é
+  o último a rebaixar outro (ele mesmo continua dono); a regra alcança o admin agindo como dono e
+  as edições simultâneas, que entram em fila por restaurante (idem, §4).
+- **Acesso que diminui derruba as sessões da conta**, na mesma unidade de trabalho; perder permissão
+  ou unidade é diminuir, inclusive trocar uma unidade por outra. A decisão de acesso relê a conta a
+  cada pedido, então o acesso novo vale na requisição seguinte (idem, §5).
+- **Conta de outro restaurante e conta inexistente** são a mesma recusa de corpo constante.
+
 ### 3.6 Login, sessão e janela de revogação
 
 **Regras canônicas:**
@@ -441,6 +468,9 @@ id nem papel do dono) — fechar isso exigiria rever a unicidade global (idem, �
   pendente. Tentar logar nela é indistinguível de senha errada
   ([ADR 2.5.0004](../../adr/2_5_0004-unusable-hash-for-pending-accounts.md) §Decision; concept 2.5
   §5 regra 9).
+- **Pendente é quem tem convite em aberto**: token de convite não consumido, mesmo vencido. É o que a
+  listagem de contas mostra, e por isso o expurgo de tokens preserva o convite não consumido
+  ([ADR 0.0.0035](../../adr/0_0_0035-listing-accounts-and-editing-role-and-units.md) §2).
 - **O token de setup é dedicado, persistido só por impressão e de uso único**; o uso único é uma
   transição atômica condicional: o segundo uso perde
   ([ADR 2.5.0002](../../adr/2_5_0002-dedicated-single-use-setup-token.md) §1–§3). Cada token tem um
@@ -555,8 +585,8 @@ id nem papel do dono) — fechar isso exigiria rever a unicidade global (idem, �
 | Papel | Em identity |
 |---|---|
 | **admin de plataforma** | Sem tenant, sem vínculo. Só `manage_platform`: provisiona restaurante com dono e acrescenta dono a restaurante existente. Enxerga qualquer unidade (bypass), mas não detém permissão de restaurante. Não é criável pela API ([ADR 2.1.0002](../../adr/2_1_0002-platform-admin-without-tenant.md); [ADR 0.0.0014](../../adr/0_0_0014-restaurant-provisioning-creates-its-owner-in-one-unit.md); [ADR 2.4.0003](../../adr/2_4_0003-authorization-composition-at-boundary.md) §2b). |
-| **dono (owner)** | Todas as unidades do tenant, sem vínculo. Cria unidades (`manage_tenant`) e usuários de qualquer papel de restaurante, inclusive outro dono (§3.4). |
-| **gerente (manager)** | Só as unidades de que é membro. Cria e convida gerente, RH e funcionário nessas unidades; não cria dono ([ADR 2.4.0003](../../adr/2_4_0003-authorization-composition-at-boundary.md) §2). |
+| **dono (owner)** | Todas as unidades do tenant, sem vínculo. Cria unidades (`manage_tenant`) e usuários de qualquer papel de restaurante, inclusive outro dono (§3.4). Lista todas as contas e edita o acesso de qualquer uma, menos a própria (§3.5). |
+| **gerente (manager)** | Só as unidades de que é membro. Cria e convida gerente, RH e funcionário nessas unidades; não cria dono ([ADR 2.4.0003](../../adr/2_4_0003-authorization-composition-at-boundary.md) §2). Lista as contas dessas unidades e edita as que poderia criar (§3.5). |
 | **RH (hr)** | Idêntico ao gerente em identity; diverge só na escala ([ADR 3.4.0006](../../adr/3_4_0006-staff-rbac-two-permissions-and-hr-parity.md); [ADR 4.1.0004](../../adr/4_1_0004-hr-reads-schedules-in-member-units.md)). |
 | **funcionário (employee)** | Só as unidades de que é membro; permissões vazias — autentica e não alcança nada na v1. A primeira permissão de autoatendimento é "minha escala" (Step 4) ([ADR 3.5.0003](../../adr/3_5_0003-termination-revokes-sessions-account-remains.md) §3, §5). |
 
@@ -572,8 +602,8 @@ sua âncora de origem.
   passa ([ADR 0.0.0020](../../adr/0_0_0020-identity-use-cases-authorize-their-own-target.md)
   §Consequences). Ator de sistema ou delegado — issue #75; e o seed do primeiro `platform_admin`,
   que não tem ator que o autorize, fica para a Stage que o criar.
-- **Gestão de vínculo depois da criação** — acrescentar, retirar ou trocar unidade de um usuário,
-  e vincular login existente a registro de staff (o gerente ou dono que também trabalha na escala)
+- **Vincular login existente a registro de staff** (editar as unidades de um usuário entrou pela
+  issue #328, §3.5) — o gerente ou dono que também trabalha na escala
   — issue #107; a regra de fim de vínculo a aplicar é a do
   [ADR 3.8.0001](../../adr/3_8_0001-termination-revokes-only-access-the-record-grants.md) §5.
 - **Usuário de papel escopado sem vínculo** — nada exige que gerente, RH ou funcionário nasça com
@@ -603,7 +633,8 @@ sua âncora de origem.
   ([ADR 2.6.0002](../../adr/2_6_0002-unit-of-work-scope-identity-only-no-cross-bc-transaction.md)
   §2; issue #107).
 - **Trilha de auditoria das alterações de acesso** — o `overview.md` §3 ("RBAC") a lista no escopo
-  da fundação; nenhum ADR ou Stage de identity a modelou.
+  da fundação; nenhum ADR ou Stage de identity a modelou. A edição de acesso deixa uma linha de log
+  (ids e papéis, sem e-mail), que não é trilha consultável.
 - **Agendamento do expurgo de sessões** e **recusa no boot de segredo de desenvolvimento** —
   escalados para o deploy (Step 6)
   ([ADR 2.3.0004](../../adr/2_3_0004-session-retention-and-purge.md) §Decision;
@@ -708,6 +739,8 @@ reescreve ADR nem concept — a disposição de cada um está no próprio item):
 - [ADR 0.0.0016](../../adr/0_0_0016-staff-access-guard-is-an-adapter-over-an-identity-access-facade.md) —
   fachada de acesso (`IdentityAccessFacade`), `authorize_at_boundary` e o `AccessGuard` de staff
   como adapter fora do composition root (§3.4, §3.9).
+- [ADR 0.0.0035](../../adr/0_0_0035-listing-accounts-and-editing-role-and-units.md) — listar as contas, situação da conta e
+  edição de papel e unidades (§3.2, §3.3, §3.5, §3.7).
 - [ADR 2.1.0001](../../adr/2_1_0001-identity-aggregates-and-membership.md) — três agregados,
   vínculo mínimo, dois eixos (§3.1–§3.3).
 - [ADR 2.1.0002](../../adr/2_1_0002-platform-admin-without-tenant.md) — `platform_admin` sem
