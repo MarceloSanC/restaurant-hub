@@ -68,6 +68,7 @@ from restaurant_hub.features.scheduling.application.dtos.commands import (
 )
 from restaurant_hub.features.scheduling.application.dtos.results import (
     AssignmentResult,
+    AutofillPreviewResult,
     BandResult,
     CalendarResult,
     DemandResult,
@@ -77,11 +78,16 @@ from restaurant_hub.features.scheduling.application.dtos.results import (
     ScheduleResult,
     ScheduleSummaryResult,
     SchedulingSettingsResult,
+    StaffLoadResult,
 )
 from restaurant_hub.features.scheduling.application.errors import InvalidScheduleRequestError
 from restaurant_hub.features.scheduling.domain.exceptions.errors import (
     InvalidDayCutoffError,
     InvalidValidationConfigError,
+)
+from restaurant_hub.features.scheduling.domain.value_objects.autofill_proposal import (
+    CandidateImpediment,
+    UncoveredDemand,
 )
 from restaurant_hub.features.scheduling.domain.value_objects.demand_quantity import (
     DemandQuantity,
@@ -282,6 +288,12 @@ class EvaluateScheduleRequest(BaseModel):
 
     expected_version: StrictInt
     operations: list[OperationPayload] = Field(max_length=MAX_BATCH)
+
+
+class PreviewAutofillRequest(BaseModel):
+    """S8 — a versão da escala que o editor viu; a proposta é sobre a escala gravada."""
+
+    expected_version: StrictInt
 
 
 class PublishScheduleRequest(BaseModel):
@@ -767,6 +779,104 @@ class EvaluationResponse(BaseModel):
             schedule=ScheduleResponse.from_result(result.schedule),
             blocking=[ViolationResponse.from_violation(v) for v in result.blocking],
             warnings=[ViolationResponse.from_violation(v) for v in result.warnings],
+        )
+
+
+class ProposedAssignmentResponse(BaseModel):
+    """Uma alocação proposta, na forma da operação `assign_employee`: volta como veio no S4."""
+
+    op: Literal["assign_employee"]
+    assignment_id: str
+    demand_id: str
+    employee_id: str
+    counts_toward_workload: bool
+
+    @classmethod
+    def from_operation(cls, operation: AssignEmployee) -> "ProposedAssignmentResponse":
+        return cls(
+            op="assign_employee",
+            assignment_id=operation.assignment_id,
+            demand_id=operation.demand_id,
+            employee_id=operation.employee_id,
+            counts_toward_workload=operation.counts_toward_workload,
+        )
+
+
+class ImpedimentResponse(BaseModel):
+    """Por que um registro ativo com a função não cobre a vaga, em códigos.
+
+    `policies` traz os mesmos códigos de `ViolationResponse.policy`; vazia só quando
+    `already_in_band` (o registro já ocupa outra vaga da mesma faixa).
+    """
+
+    employee_id: str
+    already_in_band: bool
+    policies: list[str]
+
+    @classmethod
+    def from_impediment(cls, impediment: CandidateImpediment) -> "ImpedimentResponse":
+        return cls(
+            employee_id=impediment.employee_id,
+            already_in_band=impediment.already_in_band,
+            policies=[policy.value for policy in impediment.policies],
+        )
+
+
+class UnfilledDemandResponse(BaseModel):
+    """Uma demanda que a proposta não completa.
+
+    `reason`: `no_active_holder` (ninguém ativo na unidade exerce a função) ou
+    `holders_impeded` (quem exerce não pode; o porquê de cada um está em `impediments`).
+    """
+
+    demand_id: str
+    missing: int
+    reason: str
+    impediments: list[ImpedimentResponse]
+
+    @classmethod
+    def from_uncovered(cls, uncovered: UncoveredDemand) -> "UnfilledDemandResponse":
+        return cls(
+            demand_id=uncovered.demand_id,
+            missing=uncovered.missing,
+            reason=uncovered.reason.value,
+            impediments=[ImpedimentResponse.from_impediment(i) for i in uncovered.impediments],
+        )
+
+
+class StaffLoadResponse(BaseModel):
+    """A semana de um registro ativo com a proposta aplicada."""
+
+    employee_id: str
+    display_name: str
+    proposed_minutes: int
+    contracted_minutes: int | None
+    weekend_shifts: int
+
+    @classmethod
+    def from_result(cls, result: StaffLoadResult) -> "StaffLoadResponse":
+        return cls(
+            employee_id=result.employee_id,
+            display_name=result.display_name,
+            proposed_minutes=result.proposed_minutes,
+            contracted_minutes=result.contracted_minutes,
+            weekend_shifts=result.weekend_shifts,
+        )
+
+
+class AutofillPreviewResponse(BaseModel):
+    """A proposta de auto-preenchimento (Stage 5.2, ADR 5.2.0001)."""
+
+    operations: list[ProposedAssignmentResponse]
+    unfilled: list[UnfilledDemandResponse]
+    fairness: list[StaffLoadResponse]
+
+    @classmethod
+    def from_result(cls, result: AutofillPreviewResult) -> "AutofillPreviewResponse":
+        return cls(
+            operations=[ProposedAssignmentResponse.from_operation(o) for o in result.operations],
+            unfilled=[UnfilledDemandResponse.from_uncovered(u) for u in result.uncovered],
+            fairness=[StaffLoadResponse.from_result(load) for load in result.loads],
         )
 
 

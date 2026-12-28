@@ -26,10 +26,15 @@ _WEEKEND_POINTS = 1
 _OVERNIGHT_POINTS = 1
 
 
+def is_weekend(operational_day: date) -> bool:
+    """Se o dia operacional é sábado ou domingo."""
+    return Weekday.from_date(operational_day) in _WEEKEND
+
+
 def burden_points(operational_day: date, time_range: TimeRange, periods: DayPartMap) -> int:
     """Quantos pontos de turno ruim a faixa vale; 0 = turno comum."""
     points = 0
-    if Weekday.from_date(operational_day) in _WEEKEND:
+    if is_weekend(operational_day):
         points += _WEEKEND_POINTS
     if DayPart.OVERNIGHT in periods.minutes_by_part(time_range):
         points += _OVERNIGHT_POINTS

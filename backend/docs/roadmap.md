@@ -217,7 +217,7 @@ graph LR
 | `4.7-schedule-image` | Imagem/tabela da escala sob demanda | vertical (scheduling) | done | `4.5-scheduling-http` |
 | `4.8-scheduling-settings` | Edição da configuração de escala do restaurante (calendário e validação) | vertical (scheduling) | done | `4.5-scheduling-http` |
 | `5.1-autofill-domain` | Algoritmo de auto-preenchimento | domain | done | `4.5-scheduling-http` |
-| `5.2-autofill-delivery` | Preview e aplicação do auto-fill | vertical (scheduling) | draft | `5.1-autofill-domain` |
+| `5.2-autofill-delivery` | Preview e aplicação do auto-fill | vertical (scheduling) | done | `5.1-autofill-domain` |
 | `6.1-hosting-study` | Estudo de hospedagem (ADR) | bootstrap | in_progress | `4.5-scheduling-http` |
 | `6.2-deploy-pipeline` | CD para development/production (adiada em 2026-12-28 pelo dono: por enquanto tudo roda local) | bootstrap | draft | `6.1-hosting-study` |
 | `6.3-ops-baseline` | Backup, healthcheck e runbook (entregue a parte sem hospedagem, #329; falta o que depende da 6.2: backup diário agendado e fora do provedor, monitor de uptime e o ensaio de restore registrado no runbook) | shared/infrastructure | in_progress | `6.2-deploy-pipeline` |

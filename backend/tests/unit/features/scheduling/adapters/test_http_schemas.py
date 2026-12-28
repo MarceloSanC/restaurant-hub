@@ -19,6 +19,8 @@ from restaurant_hub.features.scheduling.adapters.inbound.http.schemas import (
     MAX_BATCH,
     MAX_QUANTITY,
     AcknowledgementPayload,
+    AssignEmployeeOperation,
+    AutofillPreviewResponse,
     EvaluateScheduleRequest,
     OperationPayload,
     PublishScheduleRequest,
@@ -41,12 +43,20 @@ from restaurant_hub.features.scheduling.application.dtos.commands import (
     UnassignEmployee,
     WithdrawDemand,
 )
-from restaurant_hub.features.scheduling.application.dtos.results import DemandResult
+from restaurant_hub.features.scheduling.application.dtos.results import (
+    AutofillPreviewResult,
+    DemandResult,
+)
 from restaurant_hub.features.scheduling.application.errors import InvalidScheduleRequestError
 from restaurant_hub.features.scheduling.domain.exceptions.errors import (
     InvalidDemandQuantityError,
     InvalidIdentifierError,
     InvalidTimeRangeError,
+)
+from restaurant_hub.features.scheduling.domain.value_objects.autofill_proposal import (
+    CandidateImpediment,
+    UncoveredDemand,
+    UncoveredReason,
 )
 from restaurant_hub.features.scheduling.domain.value_objects.identifiers import (
     AssignmentId,
@@ -513,3 +523,46 @@ def test_a_demanda_orfa_sai_false_na_resposta() -> None:
             )
         )
         assert resposta.function_enabled_in_unit is valor
+
+
+# --- a prévia do auto-preenchimento (Stage 5.2) -------------------------------------------
+
+
+def test_a_previa_leva_o_motivo_e_os_impedimentos_em_codigos() -> None:
+    impedidos = (
+        CandidateImpediment(EmployeeId("ana"), already_in_band=True, policies=()),
+        CandidateImpediment(
+            EmployeeId("bia"),
+            already_in_band=False,
+            policies=(PolicyKind.REST_BETWEEN_SHIFTS, PolicyKind.WORKLOAD),
+        ),
+    )
+    descoberta = UncoveredDemand(ShiftDemandId("d1"), 2, UncoveredReason.HOLDERS_IMPEDED, impedidos)
+    resposta = AutofillPreviewResponse.from_result(AutofillPreviewResult((), (descoberta,), ()))
+    assert resposta.model_dump(mode="json")["unfilled"] == [
+        {
+            "demand_id": "d1",
+            "missing": 2,
+            "reason": "holders_impeded",
+            "impediments": [
+                {"employee_id": "ana", "already_in_band": True, "policies": []},
+                {
+                    "employee_id": "bia",
+                    "already_in_band": False,
+                    "policies": ["rest_between_shifts", "workload"],
+                },
+            ],
+        }
+    ]
+
+
+def test_a_operacao_proposta_tem_os_campos_da_operacao_do_lote() -> None:
+    """O cliente a devolve como veio, e a operação recusa campo a mais (`extra="forbid"`)."""
+    proposta = schemas.ProposedAssignmentResponse.from_operation(
+        AssignEmployee(AssignmentId("a1"), ShiftDemandId("d1"), EmployeeId("ana"))
+    )
+    devolvida = AssignEmployeeOperation.model_validate(proposta.model_dump())
+    assert set(proposta.model_dump()) == set(AssignEmployeeOperation.model_fields)
+    assert to_operation(devolvida) == AssignEmployee(
+        AssignmentId("a1"), ShiftDemandId("d1"), EmployeeId("ana")
+    )

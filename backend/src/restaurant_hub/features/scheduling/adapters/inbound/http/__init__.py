@@ -7,7 +7,8 @@ Espelha em forma o pacote homônimo de staff (Stage 3.6), e o espelho é deliber
 - `error_handlers.py` — o mapa exceção → status HTTP de scheduling (ADR 4.5.0002).
 - `dependencies.py` — os validadores de identificador, dia e instante, o requisito de acesso
   por rota e o provedor de ator.
-- `router.py` — as sete rotas (concept 4.5 §4.1).
+- `router.py` — as sete rotas da escala (concept 4.5 §4.1), as duas da configuração (Stage 4.8)
+  e a da prévia do auto-preenchimento (Stage 5.2).
 
 **Este pacote não decide autorização.** Ele declara qual permissão cada rota exige e qual é
 a unidade alvo, e delega ao port `AccessGuard` (ADR 4.3.0002, ADR 4.5.0003); o use case

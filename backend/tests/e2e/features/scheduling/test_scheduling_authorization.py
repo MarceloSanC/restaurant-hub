@@ -1,6 +1,6 @@
 """Matriz e2e papel x rota de scheduling — CA2 da Stage 4.5, contra Postgres real.
 
-Oito atores contra as sete rotas, na unidade A do cenário: permitido onde o mapa de papéis
+Oito atores contra as oito rotas da escala, na unidade A do cenário: permitido onde o mapa de papéis
 da Stage 4.5 concede (ADR 4.5.0001; concept §4.4), 403 de identity com o corpo **constante**
 no resto. O dono e o gerente membro gerenciam; o RH membro lê e vê a própria; o funcionário
 membro só vê a própria; o gerente e o funcionário de **outra** unidade, o dono de **outro**
@@ -96,6 +96,14 @@ async def _s7(client: AsyncClient, escala: Escala, sid: str, h: dict[str, str]) 
     )
 
 
+async def _s8(client: AsyncClient, escala: Escala, sid: str, h: dict[str, str]) -> Response:
+    return await client.post(
+        f"{API}/units/{escala.unidade}/schedules/{sid}/autofill-preview",
+        json={"expected_version": 1},
+        headers=h,
+    )
+
+
 async def _c1(client: AsyncClient, escala: Escala, sid: str, h: dict[str, str]) -> Response:
     return await client.get(f"{API}/scheduling-settings", headers=h)
 
@@ -116,6 +124,7 @@ ROTAS: dict[str, tuple[Rota, HTTPStatus]] = {
     "S5 calendario": (_s5, HTTPStatus.OK),
     "S6 anteriores": (_s6, HTTPStatus.OK),
     "S7 minha escala": (_s7, HTTPStatus.OK),
+    "S8 previa do auto-preenchimento": (_s8, HTTPStatus.OK),
     "C1 ler configuracao": (_c1, HTTPStatus.OK),
     "C2 gravar configuracao": (_c2, HTTPStatus.OK),
 }
@@ -198,6 +207,10 @@ _ENDERECOS: dict[str, tuple[str, str]] = {
     "S5 calendario": ("GET", "/units/{unit_id}/calendar"),
     "S6 anteriores": ("GET", "/units/{unit_id}/schedules"),
     "S7 minha escala": ("GET", "/units/{unit_id}/my-schedule"),
+    "S8 previa do auto-preenchimento": (
+        "POST",
+        "/units/{unit_id}/schedules/{schedule_id}/autofill-preview",
+    ),
     "C1 ler configuracao": ("GET", "/scheduling-settings"),
     "C2 gravar configuracao": ("PUT", "/scheduling-settings"),
 }

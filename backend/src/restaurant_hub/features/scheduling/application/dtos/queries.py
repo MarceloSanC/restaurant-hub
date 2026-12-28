@@ -31,6 +31,17 @@ class EvaluateScheduleQuery:
 
 
 @dataclass(frozen=True)
+class PreviewAutofillQuery:
+    """Proposta de auto-preenchimento sobre a versão que o editor viu, sem gravar (Stage 5.2)."""
+
+    actor: Actor = field(repr=False)
+    tenant_id: TenantId
+    unit_id: UnitId
+    schedule_id: ScheduleId
+    expected_version: int
+
+
+@dataclass(frozen=True)
 class GetScheduleQuery:
     """A escala vigente com as violações atuais."""
 

@@ -7,8 +7,8 @@ contrato `bc-independence` do `.importlinter`. Qualquer outro import de staff, a
 outro módulo de scheduling, reprova `lint-imports` e `test_bc_independence.py`.
 
 O que o adapter faz é **tradução de vocabulário**: os primitivos da fachada viram os tipos
-de scheduling (`StaffMember`, `JobFunctionEntry`, `UnavailabilityWindow`, os ids próprios do
-BC). Não nomeia o vocabulário de decisão de staff — nem entidade, nem perfil de jornada.
+de scheduling (`StaffMember`, `JobFunctionEntry`, `UnavailabilityWindow`, `DayPart`, os ids
+próprios do BC). Não nomeia o vocabulário de decisão de staff — nem entidade, nem perfil de jornada.
 
 Não autoriza: o use case de scheduling já autorizou a leitura com permissão de scheduling
 (ADR 4.3.0003), e a fachada não autoriza. Não traduz exceção: nenhuma das leituras tem
@@ -19,6 +19,7 @@ from restaurant_hub.features.scheduling.application.ports.out.staff_read_port im
     JobFunctionEntry,
     StaffMember,
 )
+from restaurant_hub.features.scheduling.domain.value_objects.day_part import DayPart
 from restaurant_hub.features.scheduling.domain.value_objects.employee_facts import (
     UnavailabilityWindow,
 )
@@ -43,6 +44,11 @@ def _member(record: StaffRecord) -> StaffMember:
             UnavailabilityWindow(start=start, end=end) for start, end in record.unavailabilities
         ),
         user_id=record.user_id,
+        shift_preference=(
+            frozenset(DayPart(period) for period in record.shift_preference)
+            if record.shift_preference is not None
+            else None
+        ),
     )
 
 
