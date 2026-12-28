@@ -1542,6 +1542,14 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
         # Leitura (L-IG6, Stage 3.10): fica fora de `GATEWAY_WRITE_METHODS`.
         "find_login_by_email": _NAO_GRAVA,
     },
+    # Stage 7.3: as marcações do relógio de ponto — nada é gravado na fonte (ADR 7.1.0001).
+    (
+        "features/timeclock/application/ports/out/time_record_source.py",
+        "TimeRecordSource",
+    ): {
+        "fetch_after": _NAO_GRAVA,
+        "list_people": _NAO_GRAVA,
+    },
     ("shared/application/ports/out/clock.py", "Clock"): {"now": _NAO_GRAVA},
     # E-mail depois do commit: fora da contagem por propósito (ADR 2.6.0002 §3).
     ("shared/application/ports/out/email_sender.py", "EmailSender"): {"send": _NAO_GRAVA},
