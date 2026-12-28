@@ -76,6 +76,7 @@ PROVEDORES: dict[Callable[..., Any], Callable[[World], object]] = {
         w.guard,
         login_emails=w.emails,
         email_sender=w.sender,
+        base_url="https://app.exemplo.com",
     ),
     router_module._get_calendar: lambda w: GetCalendarUseCase(w.schedules, w.staff, w.guard),
     router_module._get_list_past_schedules: lambda w: ListPastSchedulesUseCase(

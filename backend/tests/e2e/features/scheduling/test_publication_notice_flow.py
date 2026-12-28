@@ -91,6 +91,8 @@ async def test_ligado_publicar_envia_ao_login_da_afetada(
     assert aviso.to == "ana@cantina.com"
     assert aviso.subject == "Sua escala de 07/01/2030 a 13/01/2030 mudou"
     assert "- seg 07/01, 10:00–16:00 · Cozinheiro" in aviso.body_text
+    # `app_base_url` default; a tela que o papel funcionário abre (ADR 4.7.0001).
+    assert aviso.body_text.endswith("http://localhost:8000/minha-escala?semana=2030-01-07\n")
 
 
 async def test_desligado_publicar_nao_envia(

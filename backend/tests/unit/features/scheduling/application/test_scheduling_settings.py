@@ -242,6 +242,7 @@ def _publicar(world: World) -> PublishScheduleUseCase:
         world.guard,
         login_emails=world.emails,
         email_sender=world.sender,
+        base_url="https://app.exemplo.com",
     )
 
 

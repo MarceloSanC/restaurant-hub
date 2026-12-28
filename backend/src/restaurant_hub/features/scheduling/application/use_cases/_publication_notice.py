@@ -1,4 +1,4 @@
-"""Aviso por e-mail da publicação da escala — Stage 4.6, ADR 4.6.0001.
+"""Aviso por e-mail da publicação da escala — Stage 4.6, ADR 4.6.0001; link, ADR 4.7.0001.
 
 Módulo privado (fora da varredura de use cases por começar com `_`); quem o chama é o
 `execute` do publish, **depois** do `save` — o e-mail é efeito da publicação gravada, não
@@ -11,6 +11,8 @@ parte dela (ADR 2.6.0002 §3: um rollback não desenvia e-mail).
   o funcionário não vê (quantidade da demanda, contagem de jornada) não afeta ninguém.
 - **Destinatário** é o afetado **ativo** com login vinculado e conta do tenant
   (`LoginEmailDirectory`); sem login, sem e-mail (doc de domínio §3.8).
+- **Link** (`my_schedule_link`): "Minha escala" na semana publicada, a tela que todo papel do
+  restaurante abre; a folha de impressão exige `view_schedule`, que o funcionário não tem.
 - **Falha absorvida** (`notify_affected`): a leitura dos e-mails ou um envio que falha não
   desfaz nem recusa a publicação, que já foi gravada; vai ao log sem o endereço nem a
   mensagem da exceção (precedente `request_password_reset`), e os demais envios seguem.
@@ -85,12 +87,26 @@ def affected_employees(before: Schedule, after: Schedule) -> frozenset[EmployeeI
     )
 
 
+def my_schedule_link(base_url: str, first_day: date) -> str:
+    """A "Minha escala" da SPA na semana de `first_day`.
+
+    O path e o parâmetro são rota do frontend (`frontend/src/app/router.tsx`): mudar um lado
+    sem o outro quebra o link dos e-mails já enviados. `rstrip('/')` como em `setup_link`.
+    """
+    return f"{base_url.rstrip('/')}/minha-escala?semana={first_day.isoformat()}"
+
+
 def _format_day(day: date) -> str:
     return f"{_WEEKDAYS[day.weekday()]} {day:%d/%m}"
 
 
-def _message(
-    to: str, name: str, schedule: Schedule, shifts: frozenset[_Shift], view: StaffView
+def _message(  # noqa: PLR0913 — o destinatário, a escala e o que a mensagem mostra dela
+    to: str,
+    name: str,
+    schedule: Schedule,
+    shifts: frozenset[_Shift],
+    view: StaffView,
+    base_url: str,
 ) -> EmailMessage:
     period = schedule.period
     first, last = f"{period.first_day:%d/%m/%Y}", f"{period.last_day:%d/%m/%Y}"
@@ -112,6 +128,7 @@ def _message(
             )
     else:
         lines.append("Você não tem mais turnos nesta escala.")
+    lines += ["", "Veja a sua escala:", my_schedule_link(base_url, period.first_day)]
     return EmailMessage(
         to=to,
         subject=f"Sua escala de {first} a {last} mudou",
@@ -125,7 +142,11 @@ def _failure(exc: Exception) -> str:
 
 
 def publication_notices(
-    before: Schedule, after: Schedule, view: StaffView, emails: Mapping[str, str]
+    before: Schedule,
+    after: Schedule,
+    view: StaffView,
+    emails: Mapping[str, str],
+    base_url: str,
 ) -> tuple[tuple[EmployeeId, EmailMessage], ...]:
     """Uma mensagem por afetado ativo cujo login tem e-mail, em ordem de `employee_id`."""
     current = _shifts_by_employee(after)
@@ -138,12 +159,17 @@ def publication_notices(
         if to is None:
             continue
         own = current.get(employee, frozenset())
-        notices.append((employee, _message(to, member.display_name, after, own, view)))
+        message = _message(to, member.display_name, after, own, view, base_url)
+        notices.append((employee, message))
     return tuple(notices)
 
 
 def _notices(
-    directory: LoginEmailDirectory, before: Schedule, after: Schedule, view: StaffView
+    directory: LoginEmailDirectory,
+    before: Schedule,
+    after: Schedule,
+    view: StaffView,
+    base_url: str,
 ) -> tuple[tuple[EmployeeId, EmailMessage], ...]:
     user_ids = frozenset(
         member.user_id
@@ -155,15 +181,16 @@ def _notices(
     if not user_ids:
         return ()
     emails = directory.login_emails(after.tenant_id, user_ids)
-    return publication_notices(before, after, view, emails)
+    return publication_notices(before, after, view, emails, base_url)
 
 
-def notify_affected(
+def notify_affected(  # noqa: PLR0913 — os dois ports, o antes e o depois, os nomes e a base do link
     directory: LoginEmailDirectory,
     sender: EmailSender,
     before: Schedule,
     after: Schedule,
     view: StaffView,
+    base_url: str,
 ) -> None:
     """Envia o aviso a cada afetado com e-mail. **Nunca levanta** (ADR 4.6.0001 §3).
 
@@ -172,7 +199,7 @@ def notify_affected(
     demais sigam.
     """
     try:
-        notices = _notices(directory, before, after, view)
+        notices = _notices(directory, before, after, view, base_url)
     except Exception as exc:  # a publicação já foi gravada; só registra
         _log.error(
             "aviso da publicação não enviado (falha absorvida): schedule_id=%s erro=%s",

@@ -185,6 +185,7 @@ def test_criar_publicar_com_aceite_e_ler_sobre_os_adapters_reais(banco_limpo: En
         guard,
         login_emails=InMemoryLoginEmailDirectory(),
         email_sender=RecordingEmailSender(),
+        base_url="https://app.exemplo.com",
     )
     with pytest.raises(UnacknowledgedViolationsError):
         publicar.execute(PublishScheduleCommand(gerente, _T, _U, sid, 1, _lote()))
