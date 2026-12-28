@@ -20,7 +20,7 @@ Igualdade por **identidade**.
 """
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from restaurant_hub.features.identity.domain.entities.unit import Unit
 from restaurant_hub.features.identity.domain.exceptions.errors import (
@@ -33,6 +33,7 @@ from restaurant_hub.features.identity.domain.exceptions.errors import (
 from restaurant_hub.features.identity.domain.value_objects.email import Email
 from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     RestaurantId,
+    UnitId,
     UserId,
 )
 from restaurant_hub.features.identity.domain.value_objects.permission import Permission
@@ -110,6 +111,52 @@ class User:
             membership.user_id == self.id and membership.unit_id == unit.id
             for membership in memberships
         )
+
+    def can_view_account(
+        self,
+        account: "User",
+        own_memberships: Iterable[UnitMembership],
+        account_memberships: Iterable[UnitMembership],
+    ) -> bool:
+        """True se este usuário vê a **conta** `account` na listagem do restaurante (issue #328).
+
+        O dono vê todas as contas do seu tenant; quem é escopado por unidade, a própria conta
+        e as que têm vínculo com alguma unidade sua. Conta de outro tenant, ou sem tenant,
+        ninguém vê. Como em `can_view_unit`, cada vínculo é casado com o seu dono: um
+        repositório permissivo não concede visibilidade.
+        """
+        if self.tenant_id is None or self.tenant_id != account.tenant_id:
+            return False
+        if self.bypasses_unit_scope() or self.id == account.id:
+            return True
+        return not self._own_unit_ids(own_memberships).isdisjoint(
+            account._own_unit_ids(account_memberships)
+        )
+
+    def change_role(self, role: Role) -> "User":
+        """A mesma conta com outro papel, revalidada (`platform_admin` não cabe num tenant)."""
+        return replace(self, role=role)
+
+    def loses_access(
+        self,
+        changed: "User",
+        memberships: Iterable[UnitMembership],
+        changed_memberships: Iterable[UnitMembership],
+    ) -> bool:
+        """True se `changed` (esta conta depois da mudança) alcança **menos** que antes.
+
+        Perde acesso quem perde uma permissão (eixo A) ou uma unidade (eixo B). Trocar uma
+        unidade por outra é perda, mesmo com a contagem igual. Deixar de ser dono já é perda
+        de permissão, então o alcance dele (todas as unidades) não precisa de caso próprio.
+        """
+        if self.role.permissions - changed.role.permissions:
+            return True
+        if changed.bypasses_unit_scope():
+            return False
+        return bool(self._own_unit_ids(memberships) - changed._own_unit_ids(changed_memberships))
+
+    def _own_unit_ids(self, memberships: Iterable[UnitMembership]) -> frozenset[UnitId]:
+        return frozenset(m.unit_id for m in memberships if m.user_id == self.id)
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, User):

@@ -356,6 +356,7 @@ def test_unidade_de_outro_tenant_tambem_e_recusada() -> None:
                 Permission.VIEW_SCHEDULE,
                 Permission.VIEW_OWN_SCHEDULE,
                 Permission.VIEW_SCHEDULE_SETTINGS,
+                Permission.VIEW_USERS,
             },
         ),
         (
@@ -367,6 +368,7 @@ def test_unidade_de_outro_tenant_tambem_e_recusada() -> None:
                 Permission.VIEW_SCHEDULE,
                 Permission.VIEW_OWN_SCHEDULE,
                 Permission.VIEW_SCHEDULE_SETTINGS,
+                Permission.VIEW_USERS,
             },
         ),
         (
@@ -380,6 +382,7 @@ def test_unidade_de_outro_tenant_tambem_e_recusada() -> None:
                 Permission.VIEW_OWN_SCHEDULE,
                 Permission.MANAGE_SCHEDULE_SETTINGS,
                 Permission.VIEW_SCHEDULE_SETTINGS,
+                Permission.VIEW_USERS,
             },
         ),
         (Role.PLATFORM_ADMIN, {Permission.MANAGE_USERS, Permission.MANAGE_PLATFORM}),
