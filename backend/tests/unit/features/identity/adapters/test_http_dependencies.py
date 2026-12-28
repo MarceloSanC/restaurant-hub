@@ -405,27 +405,31 @@ def test_conjunto_de_permissoes_exigidas_por_papel_alvo(
 
     Desde a issue #269, `manage_schedule` fica fora do conjunto de `manager` e `owner`: é a
     isenção nomeada `GRANTABLE_WITHOUT_HOLDING`. Desde a #259, `deactivate_users` também, no de
-    `hr` e `owner`: sem ela o `manager` deixaria de criar `hr` (matriz abaixo).
+    `hr` e `owner`: sem ela o `manager` deixaria de criar `hr` (matriz abaixo). Desde a Stage
+    9.1, `manage_products`, no de `manager` e `owner`.
     """
     assert required_permissions_for_role(papel_alvo) == esperado
 
 
 def test_a_isencao_da_regra_e_a_lista_explicita_decidida() -> None:
-    """Só `manage_schedule` (issue #269) e `deactivate_users` (issue #259) se concedem sem deter.
+    """Só o que `GRANTABLE_WITHOUT_HOLDING` nomeia se concede sem deter (#269, #259, Stage 9.1).
 
     Lista esperada **explícita**, de propósito (precedente: `TENANT_WIDE_PERMISSIONS`, ADR
     3.4.0008 §5): pôr um membro novo na isenção é decisão revisada, não diff de uma palavra.
     Em especial, `manage_schedule_settings` (tenant-wide, só do `owner`) fica fora — alargá-la
     exige decisão nova do sponsor (ADR 4.5.0001 §Decision 5).
     """
-    assert (
-        frozenset({Permission.MANAGE_SCHEDULE, Permission.DEACTIVATE_USERS})
-        == GRANTABLE_WITHOUT_HOLDING
+    esperada = frozenset(
+        {Permission.MANAGE_SCHEDULE, Permission.DEACTIVATE_USERS, Permission.MANAGE_PRODUCTS}
     )
+    assert esperada == GRANTABLE_WITHOUT_HOLDING
 
 
 def test_a_isencao_nao_se_estende_ao_que_a_regra_protege() -> None:
     """A isenção não toca o que fecha escalada de identity nem permissão tenant-wide.
+
+    A única tenant-wide isenta é `manage_products`, por nome e provisória (ADR 9.1.0002): sem
+    ela, o `hr` perderia de novo a criação de `manager` que a issue #269 devolveu.
 
     Redundante com a lista explícita hoje; existe para que quem amplie a lista leia, no
     teste que reprova, **por que** estes membros não podem entrar.
@@ -436,7 +440,8 @@ def test_a_isencao_nao_se_estende_ao_que_a_regra_protege() -> None:
         Permission.MANAGE_USERS,
         Permission.MANAGE_STAFF,
     }
-    assert not GRANTABLE_WITHOUT_HOLDING & (protegidas | TENANT_WIDE_PERMISSIONS)
+    tenant_wide = TENANT_WIDE_PERMISSIONS - {Permission.MANAGE_PRODUCTS}
+    assert not GRANTABLE_WITHOUT_HOLDING & (protegidas | tenant_wide)
 
 
 # O requisito da rota R17 de staff (concept 3.5 §5.3): `manage_staff` e `manage_users`.

@@ -51,7 +51,7 @@ _FEATURES = _SRC / "features"
 # cobra contra a pasta — o par de `test_composition_root_staff.py`. Derivada
 # sozinha, ela concordaria com uma varredura quebrada que devolvesse vazio;
 # escrita à mão, ela envelhece. As duas juntas resolvem.
-_BOUNDED_CONTEXTS = ("identity", "scheduling", "staff", "timeclock")
+_BOUNDED_CONTEXTS = ("catalog", "identity", "scheduling", "staff", "timeclock")
 
 # Piso de contagem por BC — tripwire contra a enumeração encolher em silêncio.
 # `__subclasses__()` só enxerga o que foi importado, então um módulo de erro novo
@@ -69,7 +69,8 @@ _BOUNDED_CONTEXTS = ("identity", "scheduling", "staff", "timeclock")
 # Medido em 2026-11-23 (Stage 4.5, auditoria de testes): scheduling 35 — mais
 # `JobFunctionNotEnabledInUnitError` (issue #209, ADR 4.3.0005).
 # Medido em 2026-12-28 (Stage 7.2): timeclock 6, todas de domínio.
-_TOTAIS_MINIMOS = {"identity": 28, "scheduling": 35, "staff": 18, "timeclock": 6}
+# Medido em 2026-12-28 (Stage 9.1): catalog 9 — 5 de domínio e 4 de aplicação.
+_TOTAIS_MINIMOS = {"catalog": 9, "identity": 28, "scheduling": 35, "staff": 18, "timeclock": 6}
 
 # Os módulos de erro que um BC pode ter. É o import deles que popula
 # `__subclasses__`, então a lista não é documentação: é o que faz a varredura ver

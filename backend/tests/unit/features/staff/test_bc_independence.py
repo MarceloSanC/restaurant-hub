@@ -57,6 +57,7 @@ _MODULO_SCHEDULING = "restaurant_hub.features.scheduling"
 _MODULO_STAFF = "restaurant_hub.features.staff"
 # Stage 7.2: o quarto BC, sem aresta com os outros.
 _MODULO_TIMECLOCK = "restaurant_hub.features.timeclock"
+_MODULO_CATALOG = "restaurant_hub.features.catalog"
 
 # A única aresta (ADR 3.5.0001 §3): **qual** pacote de staff pode importar
 # identity, **qual** módulo de identity ele pode importar, e o par tal como o
@@ -78,6 +79,11 @@ _PAR_DE_SCHEDULING = (
 # identity. A forma dele é cobrada no teste de scheduling, como a do segundo.
 _PAR_DE_SCHEDULING_IDENTITY = (
     "restaurant_hub.features.scheduling.adapters.out.identity.* -> "
+    "restaurant_hub.features.identity.application.facade"
+)
+# Stage 9.1: o par do `AccessGuard` de catalog; a forma dele é cobrada no teste de catalog.
+_PAR_DE_CATALOG = (
+    "restaurant_hub.features.catalog.adapters.out.identity.* -> "
     "restaurant_hub.features.identity.application.facade"
 )
 _GATEWAY = _STAFF / "adapters" / "out" / "identity" / "local_identity_gateway.py"
@@ -244,7 +250,12 @@ def test_ca13_o_contrato_bc_independence_tem_exatamente_os_pares_das_fachadas() 
     contrato = _contrato_bc_independence()
 
     pares = [linha.strip() for linha in contrato["ignore_imports"].splitlines() if linha.strip()]
-    assert pares == [_PAR_UNICO, _PAR_DE_SCHEDULING, _PAR_DE_SCHEDULING_IDENTITY], (
+    assert pares == [
+        _PAR_UNICO,
+        _PAR_DE_SCHEDULING,
+        _PAR_DE_SCHEDULING_IDENTITY,
+        _PAR_DE_CATALOG,
+    ], (
         f"o contrato `bc-independence` tem outra lista de supressões: {pares}. "
         "As arestas entre os BCs são `staff.adapters.out.identity.* -> "
         "identity.application.facade` (ADR 3.5.0001 §3) e `scheduling.adapters.out."
@@ -273,7 +284,13 @@ def test_ca13_o_contrato_continua_sendo_independencia_entre_os_bcs() -> None:
 
     assert contrato["type"] == "independence"
     assert sorted(modulos) == sorted(
-        [_MODULO_IDENTITY, _MODULO_SCHEDULING, _MODULO_STAFF, _MODULO_TIMECLOCK]
+        [
+            _MODULO_CATALOG,
+            _MODULO_IDENTITY,
+            _MODULO_SCHEDULING,
+            _MODULO_STAFF,
+            _MODULO_TIMECLOCK,
+        ]
     )
 
 

@@ -207,3 +207,13 @@ editado.
 notas acima dizem `GRANTABLE_WITHOUT_HOLDING = {manage_schedule}`, leia-se
 `{manage_schedule, deactivate_users}`. As permissões de escala e a matriz de quem cria quem não
 mudam.
+
+## Nota — a isenção ganha `manage_products`
+
+**2026-12-28 — Stage 9.1 (issue #340), provisória.** `GRANTABLE_WITHOUT_HOLDING` passa a
+`{manage_schedule, manage_products}`: o `manager` detém a permissão nova e o `hr` não, e sem a
+isenção o `hr` deixaria de criar `manager`. A decisão de 2026-12-02 cobre só `manage_schedule`; a
+extensão foi aplicada por ser reversível e **espera resposta do sponsor**. É a primeira tenant-wide
+isenta, por nome. Base e consequência:
+[ADR 9.1.0002](./9_1_0002-manage-products-for-owner-and-manager.md). Nota *append-only*; o corpo
+acima não foi editado.

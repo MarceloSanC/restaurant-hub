@@ -44,6 +44,9 @@ de servidor sai na mesma migration.
 A issue #259 acrescentou a `0012_users_is_active`, sobre a `0011`: a coluna `is_active` em
 `users` (ADR 0.0.0036); a conta que já existia nasce ativa, e o default de servidor fica. O
 `downgrade` de um passo remove só a coluna.
+
+A Stage 9.1 acrescentou a `0013_catalog_products`: a tabela `products`, a primeira do BC catalog
+(ADR 9.1.0001). O `downgrade` de um passo remove só ela.
 """
 
 import logging
@@ -711,3 +714,24 @@ def test_0012_a_conta_existente_nasce_ativa_e_o_downgrade_remove_so_a_coluna(
         with engine.begin() as conexao:
             conexao.execute(text("DELETE FROM users WHERE id = 'u-0012'"))
         command.upgrade(config, "head")
+
+
+# ---------------------------------------------------------------------------
+# Stage 9.1 — `0013_catalog_products` (ADR 9.1.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_0013_cria_products_e_o_downgrade_remove_so_ela(engine: Engine, database_url: str) -> None:
+    """A revisão anterior sai do script: quem integra as branches da onda a reencadeia."""
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0013").down_revision
+    assert isinstance(anterior, str), anterior
+    antes = _tabelas(engine)
+    assert "products" in antes
+    try:
+        command.downgrade(config, anterior)
+        assert antes - _tabelas(engine) == {"products"}
+    finally:
+        command.upgrade(config, "head")
+    assert _tabelas(engine) == antes

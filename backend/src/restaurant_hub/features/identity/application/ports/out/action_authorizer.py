@@ -57,8 +57,18 @@ class ActionAuthorizer(Protocol):
 # detém e o `manager` não (decisão do dono do produto de 2026-12-28); sem a isenção, o `manager`
 # deixaria de criar e editar `hr`. O que se gasta: um `manager` pode montar uma conta `hr`, que
 # desativa `manager` e `employee` das unidades dele — contas que ele já pode rebaixar.
+#
+# **`manage_products` (Stage 9.1, ADR 9.1.0002)** entra pelo mesmo motivo: o `manager` a detém
+# e o `hr` não, e sem a isenção o `hr` deixaria de criar `manager`. **Provisória:** a decisão
+# de 2026-12-02 cobre só `manage_schedule`, e a pergunta está aberta ao sponsor. É tenant-wide
+# e entra mesmo assim, por nome: a conta que o `hr` cria edita produtos do restaurante; não
+# alcança conta, escala de outra unidade nem configuração.
 GRANTABLE_WITHOUT_HOLDING: frozenset[Permission] = frozenset(
-    {Permission.MANAGE_SCHEDULE, Permission.DEACTIVATE_USERS}
+    {
+        Permission.MANAGE_SCHEDULE,
+        Permission.DEACTIVATE_USERS,
+        Permission.MANAGE_PRODUCTS,
+    }
 )
 
 

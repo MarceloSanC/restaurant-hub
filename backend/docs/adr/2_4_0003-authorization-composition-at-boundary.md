@@ -288,3 +288,9 @@ nova e o `manager` não; sem a isenção, o `manager` deixaria de criar e editar
 consequências do §2 mudaria sem que ninguém o decidisse. A garantia gasta: o `manager` cria uma conta
 `hr` que desativa `manager` e `employee` das unidades dele. Nota *append-only*; o corpo acima não foi
 editado.
+
+**2026-12-28 — a exceção ao §2 ganha também `manage_products` (Stage 9.1, issue #340), provisória.**
+Para `manage_schedule`, `deactivate_users` e `manage_products`, "quem cria detém o que concede" não
+vale. A tabela de consequências do §2 não muda. Espera resposta do sponsor. Base:
+[ADR 9.1.0002](./9_1_0002-manage-products-for-owner-and-manager.md). Nota *append-only*; o corpo
+acima não foi editado.

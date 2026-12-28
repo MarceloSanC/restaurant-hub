@@ -193,3 +193,10 @@ mudou foi a regra de criação: `manage_schedule` é a única permissão que se 
 [ADR 4.5.0001](./4_5_0001-scheduling-permissions-in-the-identity-role-map.md), que declara também
 a consequência: o `hr` escolhe a senha ou o e-mail da conta `manager` que cria). Nota
 *append-only*; o corpo acima não foi editado.
+
+## Nota — a divergência entre `hr` e `manager` chega aos produtos vendidos
+
+**2026-12-28 — Stage 9.1 (issue #340).** O `manager` detém `manage_products` e o `hr` não; dentro de
+staff os dois seguem equivalentes. `manage_schedule` deixa de ser a única permissão que se concede
+sem deter ([ADR 9.1.0002](./9_1_0002-manage-products-for-owner-and-manager.md)). Nota
+*append-only*; o corpo acima não foi editado.

@@ -58,6 +58,7 @@ def test_permission_e_conjunto_fechado() -> None:
         "view_schedule_settings",
         "view_users",
         "deactivate_users",
+        "manage_products",
     }
 
 
@@ -111,6 +112,7 @@ def test_mapa_de_permissoes_e_total_sobre_todos_os_papeis() -> None:
                 Permission.VIEW_SCHEDULE_SETTINGS,
                 Permission.VIEW_USERS,
                 Permission.DEACTIVATE_USERS,
+                Permission.MANAGE_PRODUCTS,
             },
         ),
         (
@@ -124,6 +126,7 @@ def test_mapa_de_permissoes_e_total_sobre_todos_os_papeis() -> None:
                 Permission.VIEW_OWN_SCHEDULE,
                 Permission.VIEW_SCHEDULE_SETTINGS,
                 Permission.VIEW_USERS,
+                Permission.MANAGE_PRODUCTS,
             },
         ),
         (
@@ -238,6 +241,14 @@ def test_so_dono_e_rh_desativam_conta_e_cada_um_alcanca_os_seus_papeis() -> None
     assert Permission.DEACTIVATE_USERS not in TENANT_WIDE_PERMISSIONS
 
 
+def test_so_dono_e_gerente_mexem_nos_produtos() -> None:
+    """Stage 9.1 (ADR 9.1.0002) — RH, funcionário e `platform_admin` ficam sem acesso."""
+    assert [r for r in Role if Permission.MANAGE_PRODUCTS in r.permissions] == [
+        Role.OWNER,
+        Role.MANAGER,
+    ]
+
+
 def test_todo_papel_do_restaurante_le_a_configuracao_de_escala() -> None:
     """Issue #319 — todo papel do restaurante lê a configuração; o `platform_admin`, não."""
     assert [r for r in Role if Permission.VIEW_SCHEDULE_SETTINGS in r.permissions] == list(
@@ -290,6 +301,7 @@ def test_tenant_wide_permissions_e_a_lista_esperada_explicita() -> None:
         Permission.MANAGE_SCHEDULE_SETTINGS,
         Permission.VIEW_SCHEDULE_SETTINGS,
         Permission.VIEW_USERS,
+        Permission.MANAGE_PRODUCTS,
     }
 
 

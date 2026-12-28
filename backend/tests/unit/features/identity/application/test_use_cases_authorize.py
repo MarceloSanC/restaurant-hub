@@ -440,12 +440,12 @@ def _composto(command: object) -> list[AuthorizeActionCommand]:
     """R3 de `create_user`/`invite_user`: `{manage_users} | role.permissions`, em
     `sorted`, por fora; as unidades do command, na ordem e sem deduplicar, por dentro.
 
-    Menos `manage_schedule` (issue #269) e `deactivate_users` (issue #259), que se concedem
-    sem deter — transcritos aqui como literais, sem importar a isenção do port, para
-    continuar a terceira voz."""
+    Menos `manage_schedule` (issue #269), `deactivate_users` (issue #259) e `manage_products`
+    (ADR 9.1.0002), que se concedem sem deter — transcritos aqui como literais, sem importar a
+    isenção do port, para continuar a terceira voz."""
     permissoes = sorted(
         ({Permission.MANAGE_USERS} | command.role.permissions)
-        - {Permission.MANAGE_SCHEDULE, Permission.DEACTIVATE_USERS}
+        - {Permission.MANAGE_SCHEDULE, Permission.DEACTIVATE_USERS, Permission.MANAGE_PRODUCTS}
     )
     return [_pedido(command, p, command.tenant_id, u) for p in permissoes for u in command.unit_ids]
 
