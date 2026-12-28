@@ -35,6 +35,9 @@ por unidade só desativa conta cujas unidades são todas suas. Quais papéis cad
 
 `MANAGE_STOCK` (estoque de insumos, Stage 9.2, ADR 9.2.0002) é **unit-scoped**: o saldo é da
 unidade.
+
+`OPERATE_MENU` (cardápio, Stage 11.3, ADR 11.3.0002) é **unit-scoped**: ver o cardápio da unidade
+e marcar nela o que esgotou.
 """
 
 from enum import StrEnum
@@ -57,6 +60,7 @@ class Permission(StrEnum):
     DEACTIVATE_USERS = "deactivate_users"
     MANAGE_PRODUCTS = "manage_products"
     MANAGE_STOCK = "manage_stock"
+    OPERATE_MENU = "operate_menu"
 
 
 # Permissões cujo alvo é o **restaurante**, não a unidade — o critério de entrada

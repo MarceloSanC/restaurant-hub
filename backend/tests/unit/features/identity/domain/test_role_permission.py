@@ -60,6 +60,7 @@ def test_permission_e_conjunto_fechado() -> None:
         "deactivate_users",
         "manage_products",
         "manage_stock",
+        "operate_menu",
     }
 
 
@@ -115,6 +116,7 @@ def test_mapa_de_permissoes_e_total_sobre_todos_os_papeis() -> None:
                 Permission.DEACTIVATE_USERS,
                 Permission.MANAGE_PRODUCTS,
                 Permission.MANAGE_STOCK,
+                Permission.OPERATE_MENU,
             },
         ),
         (
@@ -130,6 +132,7 @@ def test_mapa_de_permissoes_e_total_sobre_todos_os_papeis() -> None:
                 Permission.VIEW_USERS,
                 Permission.MANAGE_PRODUCTS,
                 Permission.MANAGE_STOCK,
+                Permission.OPERATE_MENU,
             },
         ),
         (
@@ -143,9 +146,17 @@ def test_mapa_de_permissoes_e_total_sobre_todos_os_papeis() -> None:
                 Permission.VIEW_SCHEDULE_SETTINGS,
                 Permission.VIEW_USERS,
                 Permission.DEACTIVATE_USERS,
+                Permission.OPERATE_MENU,
             },
         ),
-        (Role.EMPLOYEE, {Permission.VIEW_OWN_SCHEDULE, Permission.VIEW_SCHEDULE_SETTINGS}),
+        (
+            Role.EMPLOYEE,
+            {
+                Permission.VIEW_OWN_SCHEDULE,
+                Permission.VIEW_SCHEDULE_SETTINGS,
+                Permission.OPERATE_MENU,
+            },
+        ),
     ],
 )
 def test_conteudo_exato_do_mapa_por_papel(role: Role, esperado: set[Permission]) -> None:
@@ -164,9 +175,14 @@ def test_nenhum_papel_de_restaurante_gerencia_a_plataforma(role: Role) -> None:
 
 
 def test_employee_nao_tem_capacidade_de_gestao() -> None:
-    """O `employee` vê a própria escala (ADR 4.5.0001) e lê a configuração (issue #319), só isso."""
+    """O `employee` vê a própria escala (ADR 4.5.0001), lê a configuração (issue #319) e marca o
+    que esgotou no cardápio (ADR 11.3.0002), só isso."""
     assert Role.EMPLOYEE.permissions == frozenset(
-        {Permission.VIEW_OWN_SCHEDULE, Permission.VIEW_SCHEDULE_SETTINGS}
+        {
+            Permission.VIEW_OWN_SCHEDULE,
+            Permission.VIEW_SCHEDULE_SETTINGS,
+            Permission.OPERATE_MENU,
+        }
     )
     assert not any(p.value.startswith("manage_") for p in Role.EMPLOYEE.permissions)
 
@@ -259,6 +275,12 @@ def test_estoque_e_do_dono_e_do_gerente_e_por_unidade() -> None:
         Role.MANAGER,
     ]
     assert Permission.MANAGE_STOCK not in TENANT_WIDE_PERMISSIONS
+
+
+def test_todo_papel_do_restaurante_opera_o_cardapio_da_sua_unidade() -> None:
+    """ADR 11.3.0002 — por unidade: quem não é membro não marca esgotado nela."""
+    assert [r for r in Role if Permission.OPERATE_MENU in r.permissions] == list(_RESTAURANT_ROLES)
+    assert Permission.OPERATE_MENU not in TENANT_WIDE_PERMISSIONS
 
 
 def test_todo_papel_do_restaurante_le_a_configuracao_de_escala() -> None:

@@ -85,6 +85,10 @@ class Role(StrEnum):
 #
 # `manage_stock` (estoque de insumos, Stage 9.2) é do dono e do gerente, nas unidades deles; RH e
 # funcionário não têm acesso (ADR 9.2.0002).
+#
+# `operate_menu` (Stage 11.3) é de **todo** papel do restaurante, nas unidades de que é membro:
+# quem está no salão ou na cozinha é quem vê o prato acabar. Preço e ordem do cardápio seguem em
+# `manage_products` (ADR 11.3.0002).
 _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.PLATFORM_ADMIN: frozenset({Permission.MANAGE_PLATFORM}),
     Role.OWNER: frozenset(
@@ -102,6 +106,7 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.DEACTIVATE_USERS,
             Permission.MANAGE_PRODUCTS,
             Permission.MANAGE_STOCK,
+            Permission.OPERATE_MENU,
         }
     ),
     Role.MANAGER: frozenset(
@@ -116,6 +121,7 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.VIEW_USERS,
             Permission.MANAGE_PRODUCTS,
             Permission.MANAGE_STOCK,
+            Permission.OPERATE_MENU,
         }
     ),
     Role.HR: frozenset(
@@ -128,9 +134,16 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.VIEW_SCHEDULE_SETTINGS,
             Permission.VIEW_USERS,
             Permission.DEACTIVATE_USERS,
+            Permission.OPERATE_MENU,
         }
     ),
-    Role.EMPLOYEE: frozenset({Permission.VIEW_OWN_SCHEDULE, Permission.VIEW_SCHEDULE_SETTINGS}),
+    Role.EMPLOYEE: frozenset(
+        {
+            Permission.VIEW_OWN_SCHEDULE,
+            Permission.VIEW_SCHEDULE_SETTINGS,
+            Permission.OPERATE_MENU,
+        }
+    ),
 }
 
 # De que papéis cada papel desativa e reativa a conta (issue #259, ADR 0.0.0036). O `hr` alcança
