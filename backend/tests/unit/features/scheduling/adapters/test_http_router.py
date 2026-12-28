@@ -1,4 +1,4 @@
-"""As sete rotas da escala pela app FastAPI, sobre os fakes (Stage 4.5).
+"""As oito rotas da escala pela app FastAPI, sobre os fakes (Stage 4.5; a prévia, 5.2).
 
 As duas da configuração do restaurante (Stage 4.8), fora de `/units`, têm suíte própria:
 `test_http_scheduling_settings.py`; a totalidade de `router.routes` é cobrada aqui.
@@ -15,6 +15,7 @@ import inspect
 from collections.abc import AsyncIterator
 from http import HTTPStatus
 from typing import Any
+from uuid import UUID
 
 import pytest
 from fastapi.routing import APIRoute
@@ -30,6 +31,7 @@ from restaurant_hub.features.scheduling.application.ports.out.access_guard impor
 from restaurant_hub.features.scheduling.application.ports.out.staff_read_port import (
     JobFunctionEntry,
 )
+from restaurant_hub.features.scheduling.domain.value_objects.identifiers import JobFunctionId
 from tests.unit.features.scheduling.adapters.http_support import API, Ambiente, bearer
 from tests.unit.features.scheduling.application.conftest import COOK, T1
 
@@ -40,6 +42,7 @@ _GERENTE = bearer("user-ger")
 _ANA = bearer("user-ana")
 _FAIXA = "11111111-1111-4111-8111-111111111111"
 _DEMANDA = "22222222-2222-4222-8222-222222222222"
+_DEMANDA_2 = "55555555-5555-4555-8555-555555555555"
 _ALOCACAO = "33333333-3333-4333-8333-333333333333"
 _ALOCACAO_2 = "44444444-4444-4444-8444-444444444444"
 
@@ -88,6 +91,12 @@ INVOCACOES: dict[tuple[str, str], dict[str, Any]] = {
     },
     ("POST", "/units/{unit_id}/schedules/{schedule_id}/evaluations"): {
         "body": {"expected_version": 1, "operations": _LOTE_DA_ANA},
+        "query": {},
+        "permissao": PERMISSION_MANAGE_SCHEDULE,
+        "sucesso": HTTPStatus.OK,
+    },
+    ("POST", "/units/{unit_id}/schedules/{schedule_id}/autofill-preview"): {
+        "body": {"expected_version": 1},
         "query": {},
         "permissao": PERMISSION_MANAGE_SCHEDULE,
         "sucesso": HTTPStatus.OK,
@@ -175,7 +184,7 @@ def test_cada_rota_do_router_tem_invocacao_declarada() -> None:
 
 def test_cada_rota_usa_um_provedor_de_use_case_distinto() -> None:
     provedores = [nome for nome, valor in vars(router_module).items() if nome.startswith("_get_")]
-    assert len(INVOCACOES) == 7  # noqa: PLR2004
+    assert len(INVOCACOES) == 8  # noqa: PLR2004
     assert len(provedores) == len(INVOCACOES) + len(ROTAS_DA_CONFIGURACAO)
 
 
@@ -222,6 +231,94 @@ async def test_s3_avalia_sem_gravar_e_s4_publica(client: AsyncClient) -> None:
     (demanda,) = faixa["demands"]
     assert demanda["function_enabled_in_unit"] is True
     assert [a["employee_id"] for a in demanda["assignments"]] == ["ana"]
+
+
+async def test_s8_propoe_sem_gravar_e_a_proposta_volta_como_veio_no_s4(
+    ambiente: Ambiente, client: AsyncClient
+) -> None:
+    """Uma vaga que a Ana cobre e uma de barman, função que ninguém ativo exerce."""
+    ambiente.world.staff.add_job_function(T1, JobFunctionEntry(JobFunctionId("barman"), "Barman"))
+    sid = await _criar(client)
+    url = f"{API}/units/{_U}/schedules/{sid}"
+    vagas = [
+        *_LOTE_DA_ANA[:2],
+        {**_LOTE_DA_ANA[1], "demand_id": _DEMANDA_2, "job_function_id": "barman", "quantity": 2},
+    ]
+    montada = await client.post(
+        f"{url}/publications", json={"expected_version": 1, "operations": vagas}, headers=_GERENTE
+    )
+    versao = montada.json()["summary"]["version"]
+
+    resposta = await client.post(
+        f"{url}/autofill-preview", json={"expected_version": versao}, headers=_GERENTE
+    )
+
+    assert resposta.status_code == HTTPStatus.OK, resposta.text
+    previa = resposta.json()
+    (operacao,) = previa["operations"]
+    assert str(UUID(operacao["assignment_id"])) == operacao["assignment_id"]
+    assert operacao == {
+        "op": "assign_employee",
+        "assignment_id": operacao["assignment_id"],
+        "demand_id": _DEMANDA,
+        "employee_id": "ana",
+        "counts_toward_workload": True,
+    }
+    assert previa["unfilled"] == [
+        {
+            "demand_id": _DEMANDA_2,
+            "missing": 2,
+            "reason": "no_active_holder",
+            "impediments": [],
+        }
+    ]
+    assert previa["fairness"] == [
+        {
+            "employee_id": "ana",
+            "display_name": "Ana",
+            "proposed_minutes": 360,
+            "contracted_minutes": None,
+            "weekend_shifts": 0,
+        },
+        {
+            "employee_id": "bia",
+            "display_name": "Bia",
+            "proposed_minutes": 0,
+            "contracted_minutes": None,
+            "weekend_shifts": 0,
+        },
+    ]
+    lida = await client.get(url, headers=_GERENTE)
+    assert lida.json() == montada.json()  # propor não grava
+
+    aplicada = await client.post(
+        f"{url}/publications",
+        json={"expected_version": versao, "operations": previa["operations"]},
+        headers=_GERENTE,
+    )
+    assert aplicada.status_code == HTTPStatus.OK, aplicada.text
+    assert aplicada.json()["summary"]["version"] == versao + 1
+
+
+async def test_s8_recusas_da_escala_a_versao_e_o_endereco(client: AsyncClient) -> None:
+    sid = await _criar(client)
+    velha = await client.post(
+        f"{API}/units/{_U}/schedules/{sid}/autofill-preview",
+        json={"expected_version": 7},
+        headers=_GERENTE,
+    )
+    assert (velha.status_code, velha.json()["code"]) == (409, "schedule_version_conflict")
+    ausente = await client.post(
+        f"{API}/units/{_U}/schedules/s-x/autofill-preview",
+        json={"expected_version": 1},
+        headers=_GERENTE,
+    )
+    assert (ausente.status_code, ausente.json()["code"]) == (404, "schedule_not_found")
+    sem_versao = await client.post(
+        f"{API}/units/{_U}/schedules/{sid}/autofill-preview", json={}, headers=_GERENTE
+    )
+    assert sem_versao.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert sem_versao.json() == _CORPO_DE_VALIDACAO
 
 
 async def test_s4_sem_aceite_pede_aceite_e_com_aceite_publica(client: AsyncClient) -> None:

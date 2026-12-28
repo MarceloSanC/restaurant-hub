@@ -44,11 +44,13 @@ from restaurant_hub.features.scheduling.adapters.inbound.http.dependencies impor
     validate_identifier,
 )
 from restaurant_hub.features.scheduling.adapters.inbound.http.schemas import (
+    AutofillPreviewResponse,
     CalendarResponse,
     CreateScheduleRequest,
     EvaluateScheduleRequest,
     EvaluationResponse,
     MyScheduleResponse,
+    PreviewAutofillRequest,
     PublishScheduleRequest,
     ScheduleResponse,
     ScheduleSummaryResponse,
@@ -74,6 +76,7 @@ from restaurant_hub.features.scheduling.application.dtos.queries import (
     GetScheduleQuery,
     GetSchedulingSettingsQuery,
     ListPastSchedulesQuery,
+    PreviewAutofillQuery,
 )
 from restaurant_hub.features.scheduling.application.use_cases.create_schedule import (
     CreateScheduleUseCase,
@@ -95,6 +98,9 @@ from restaurant_hub.features.scheduling.application.use_cases.get_scheduling_set
 )
 from restaurant_hub.features.scheduling.application.use_cases.list_past_schedules import (
     ListPastSchedulesUseCase,
+)
+from restaurant_hub.features.scheduling.application.use_cases.preview_autofill import (
+    PreviewAutofillUseCase,
 )
 from restaurant_hub.features.scheduling.application.use_cases.publish_schedule import (
     PublishScheduleUseCase,
@@ -154,6 +160,10 @@ def _get_get_scheduling_settings() -> GetSchedulingSettingsUseCase:
 
 def _get_update_scheduling_settings() -> UpdateSchedulingSettingsUseCase:
     _not_wired("scheduling_update_scheduling_settings")
+
+
+def _get_preview_autofill() -> PreviewAutofillUseCase:
+    _not_wired("scheduling_preview_autofill")
 
 
 # ---------------------------------------------------------------------------
@@ -370,6 +380,39 @@ def get_my_schedule(  # noqa: PLR0913 — endereço + recorte (2) + ator, guard 
         )
     )
     return MyScheduleResponse.from_result(result)
+
+
+# ---------------------------------------------------------------------------
+# S8 — a prévia do auto-preenchimento (Stage 5.2, ADR 5.2.0001)
+# ---------------------------------------------------------------------------
+
+
+@router.post(
+    "/units/{unit_id}/schedules/{schedule_id}/autofill-preview",
+    response_model=AutofillPreviewResponse,
+)
+def preview_autofill(  # noqa: PLR0913 — endereço (2) + corpo + ator, guard e use case
+    unit_id: str,
+    schedule_id: str,
+    payload: PreviewAutofillRequest,
+    actor: CurrentActor,
+    guard: SchedulingAccessGuard,
+    use_case: Annotated[PreviewAutofillUseCase, Depends(_get_preview_autofill)],
+) -> AutofillPreviewResponse:
+    """Propõe alocações para as vagas abertas — **200**: nada é gravado; aplicar é o S4."""
+    unit = validate_identifier(unit_id, entity=_UNIT)
+    schedule = validate_identifier(schedule_id, entity=_SCHEDULE)
+    scope = guard.authorize(actor, MANAGE_SCHEDULE_ACCESS.permission, unit_id=unit)
+    result = use_case.execute(
+        PreviewAutofillQuery(
+            actor=actor,
+            tenant_id=scope.tenant_id,
+            unit_id=UnitId(unit),
+            schedule_id=ScheduleId(schedule),
+            expected_version=payload.expected_version,
+        )
+    )
+    return AutofillPreviewResponse.from_result(result)
 
 
 # ---------------------------------------------------------------------------

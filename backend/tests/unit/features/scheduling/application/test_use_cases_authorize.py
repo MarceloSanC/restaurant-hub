@@ -45,6 +45,7 @@ from restaurant_hub.features.scheduling.application.dtos.queries import (
     GetScheduleQuery,
     GetSchedulingSettingsQuery,
     ListPastSchedulesQuery,
+    PreviewAutofillQuery,
 )
 from restaurant_hub.features.scheduling.application.ports.out import access_guard
 from restaurant_hub.features.scheduling.application.ports.out.access_guard import (
@@ -81,6 +82,9 @@ from restaurant_hub.features.scheduling.application.use_cases.get_scheduling_set
 from restaurant_hub.features.scheduling.application.use_cases.list_past_schedules import (
     ListPastSchedulesUseCase,
 )
+from restaurant_hub.features.scheduling.application.use_cases.preview_autofill import (
+    PreviewAutofillUseCase,
+)
 from restaurant_hub.features.scheduling.application.use_cases.publish_schedule import (
     PublishScheduleUseCase,
 )
@@ -94,6 +98,9 @@ from restaurant_hub.features.scheduling.domain.entities import (
 )
 from restaurant_hub.features.scheduling.domain.entities import (
     schedule as schedule_module,
+)
+from restaurant_hub.features.scheduling.domain.services.autofill.greedy_fairness_strategy import (
+    GreedyFairnessStrategy,
 )
 from restaurant_hub.features.scheduling.domain.value_objects.demand_quantity import (
     DemandQuantity,
@@ -170,6 +177,10 @@ def _turnos_da_ana(world: World, resultado: object) -> None:
     assert [t.assignment_id for t in getattr(resultado, "shifts")] == ["a-ana"]  # noqa: B009
 
 
+def _previa_com_o_quadro_de_u1(world: World, resultado: object) -> None:
+    assert [c.employee_id for c in getattr(resultado, "loads")] == ["ana", "bia"]  # noqa: B009
+
+
 _LOTE = (ChangeDemandQuantity(ShiftDemandId("d1"), DemandQuantity(2)),)
 
 # A configuração semeada em t1 (≠ default) e a que a gravação escreve.
@@ -206,6 +217,13 @@ CENARIOS: Final[dict[str, Cenario]] = {
         PERMISSION_MANAGE_SCHEDULE,
         le_o_sujeito=False,
         confere=_avaliou_s1,
+    ),
+    "preview_autofill": Cenario(
+        PreviewAutofillUseCase,
+        lambda a: PreviewAutofillQuery(a, T1, U1, ScheduleId("s1"), 1),
+        PERMISSION_MANAGE_SCHEDULE,
+        le_o_sujeito=False,
+        confere=_previa_com_o_quadro_de_u1,
     ),
     "publish_schedule": Cenario(
         PublishScheduleUseCase,
@@ -286,6 +304,7 @@ def _montar(classe: type, world: World, guard: object) -> object:
         "staff": world.staff,
         "ids": world.ids,
         "clock": world.clock,
+        "strategy": GreedyFairnessStrategy(),
         "guard": guard,
         "login_emails": world.emails,
         "email_sender": world.sender,

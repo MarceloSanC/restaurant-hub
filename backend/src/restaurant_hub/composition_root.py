@@ -200,11 +200,17 @@ from restaurant_hub.features.scheduling.application.use_cases.get_scheduling_set
 from restaurant_hub.features.scheduling.application.use_cases.list_past_schedules import (
     ListPastSchedulesUseCase,
 )
+from restaurant_hub.features.scheduling.application.use_cases.preview_autofill import (
+    PreviewAutofillUseCase,
+)
 from restaurant_hub.features.scheduling.application.use_cases.publish_schedule import (
     PublishScheduleUseCase,
 )
 from restaurant_hub.features.scheduling.application.use_cases.update_scheduling_settings import (
     UpdateSchedulingSettingsUseCase,
+)
+from restaurant_hub.features.scheduling.domain.services.autofill.greedy_fairness_strategy import (
+    GreedyFairnessStrategy,
 )
 from restaurant_hub.features.staff.adapters.inbound.http import (
     dependencies as staff_dependencies_module,
@@ -421,6 +427,8 @@ class ApplicationDependencies:
     # Stage 4.8: a configuração de escala do restaurante (ADR 4.8.0001).
     scheduling_get_scheduling_settings: GetSchedulingSettingsUseCase
     scheduling_update_scheduling_settings: UpdateSchedulingSettingsUseCase
+    # Stage 5.2: a prévia do auto-preenchimento.
+    scheduling_preview_autofill: PreviewAutofillUseCase
     # Anotado com o **port**, como `staff_access_guard`: é o consumido pela borda.
     scheduling_access_guard: SchedulingAccessGuard
 
@@ -857,6 +865,15 @@ def wire_dependencies(
         scheduling_update_scheduling_settings=UpdateSchedulingSettingsUseCase(
             config=scheduling_settings, guard=scheduling_access_guard
         ),
+        scheduling_preview_autofill=PreviewAutofillUseCase(
+            schedules=scheduling_schedules,
+            config=scheduling_settings,
+            staff=scheduling_staff_read,
+            ids=id_generator,
+            # A heurística da v1 (ADR 5.1.0001); um solver entraria aqui.
+            strategy=GreedyFairnessStrategy(),
+            guard=scheduling_access_guard,
+        ),
         scheduling_access_guard=scheduling_access_guard,
         database_health_check=DatabaseHealthCheck(cfg.database_url),
     )
@@ -944,8 +961,8 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         }
     )
 
-    # As dez entradas de scheduling: o guard e os sete use cases da Stage 4.5, e os dois da
-    # configuração do restaurante (Stage 4.8), uma a uma.
+    # As onze entradas de scheduling: o guard e os sete use cases da Stage 4.5, os dois da
+    # configuração do restaurante (Stage 4.8) e a prévia do auto-preenchimento (Stage 5.2).
     overrides.update(
         {
             scheduling_dependencies_module.get_access_guard: (lambda: deps.scheduling_access_guard),
@@ -969,6 +986,9 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             ),
             scheduling_router_module._get_update_scheduling_settings: (
                 lambda: deps.scheduling_update_scheduling_settings
+            ),
+            scheduling_router_module._get_preview_autofill: (
+                lambda: deps.scheduling_preview_autofill
             ),
         }
     )

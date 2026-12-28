@@ -42,11 +42,17 @@ from restaurant_hub.features.scheduling.application.use_cases.get_scheduling_set
 from restaurant_hub.features.scheduling.application.use_cases.list_past_schedules import (
     ListPastSchedulesUseCase,
 )
+from restaurant_hub.features.scheduling.application.use_cases.preview_autofill import (
+    PreviewAutofillUseCase,
+)
 from restaurant_hub.features.scheduling.application.use_cases.publish_schedule import (
     PublishScheduleUseCase,
 )
 from restaurant_hub.features.scheduling.application.use_cases.update_scheduling_settings import (
     UpdateSchedulingSettingsUseCase,
+)
+from restaurant_hub.features.scheduling.domain.services.autofill.greedy_fairness_strategy import (
+    GreedyFairnessStrategy,
 )
 from restaurant_hub.shared.infrastructure.http.error_handlers import register_error_handlers
 from tests.fakes.features.scheduling.in_memory_access_guard import (
@@ -83,6 +89,9 @@ PROVEDORES: dict[Callable[..., Any], Callable[[World], object]] = {
         w.schedules, w.guard
     ),
     router_module._get_my_schedule: lambda w: GetMyScheduleUseCase(w.schedules, w.staff, w.guard),
+    router_module._get_preview_autofill: lambda w: PreviewAutofillUseCase(
+        w.schedules, w.config, w.staff, w.ids, GreedyFairnessStrategy(), w.guard
+    ),
     router_module._get_get_scheduling_settings: lambda w: GetSchedulingSettingsUseCase(
         w.config, w.guard
     ),

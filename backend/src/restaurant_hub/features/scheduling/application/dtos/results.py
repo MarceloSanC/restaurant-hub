@@ -24,7 +24,9 @@ demanda com um valor constante.
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
+from decimal import ROUND_HALF_UP, Decimal
 
+from restaurant_hub.features.scheduling.application.dtos.commands import AssignEmployee
 from restaurant_hub.features.scheduling.application.ports.out.schedule_config_repository import (
     SchedulingSettings,
 )
@@ -35,6 +37,15 @@ from restaurant_hub.features.scheduling.domain.entities.assignment import Assign
 from restaurant_hub.features.scheduling.domain.entities.schedule import Schedule
 from restaurant_hub.features.scheduling.domain.entities.shift_band import ShiftBand
 from restaurant_hub.features.scheduling.domain.entities.shift_demand import ShiftDemand
+from restaurant_hub.features.scheduling.domain.services.autofill.fairness_score import (
+    is_weekend,
+)
+from restaurant_hub.features.scheduling.domain.services.validation.context import (
+    EvaluationContext,
+)
+from restaurant_hub.features.scheduling.domain.value_objects.autofill_proposal import (
+    UncoveredDemand,
+)
 from restaurant_hub.features.scheduling.domain.value_objects.identifiers import (
     AssignmentId,
     EmployeeId,
@@ -57,6 +68,8 @@ from restaurant_hub.features.scheduling.domain.value_objects.violation import Vi
 StaffIndex = Mapping[EmployeeId, StaffMember]
 FunctionNames = Mapping[JobFunctionId, str]
 EnabledFunctions = frozenset[JobFunctionId]
+
+_MINUTES_PER_HOUR = 60
 
 
 @dataclass(frozen=True)
@@ -123,6 +136,41 @@ class EvaluationResult:
     schedule: ScheduleResult
     blocking: tuple[Violation, ...]
     warnings: tuple[Violation, ...]
+
+
+@dataclass(frozen=True)
+class StaffLoadResult:
+    """A semana de um registro ativo **com** a proposta aplicada (Stage 5.2).
+
+    Attributes:
+        employee_id: o registro.
+        display_name: o nome atual.
+        proposed_minutes: minutos na escala, já com a proposta. Na jornada fixa, só os que
+            contam para a carga; no sob demanda, todos.
+        contracted_minutes: a carga semanal em minutos inteiros; `None` = sob demanda.
+        weekend_shifts: turnos em dia operacional de sábado ou domingo.
+    """
+
+    employee_id: EmployeeId
+    display_name: str
+    proposed_minutes: int
+    contracted_minutes: int | None
+    weekend_shifts: int
+
+
+@dataclass(frozen=True)
+class AutofillPreviewResult:
+    """A proposta de auto-preenchimento, pronta para publicar (ADR 5.2.0001).
+
+    Attributes:
+        operations: as alocações propostas, na forma em que o publicar as recebe.
+        uncovered: as demandas que seguem com vaga, com o motivo em códigos.
+        loads: um por registro ativo da unidade, por (nome, id).
+    """
+
+    operations: tuple[AssignEmployee, ...]
+    uncovered: tuple[UncoveredDemand, ...]
+    loads: tuple[StaffLoadResult, ...]
 
 
 @dataclass(frozen=True)
@@ -301,6 +349,46 @@ def to_evaluation_result(
 ) -> EvaluationResult:
     """A avaliação: a escala resultante e as introduzidas por modo."""
     return EvaluationResult(schedule=schedule, blocking=blocking, warnings=warnings)
+
+
+def _contracted_minutes(hours: Decimal | None) -> int | None:
+    if hours is None:
+        return None
+    # A carga de staff é fracionária (22,33h): arredonda só aqui, no que a tela mostra.
+    return int((hours * _MINUTES_PER_HOUR).to_integral_value(rounding=ROUND_HALF_UP))
+
+
+def _to_staff_load_result(member: StaffMember, filled: EvaluationContext) -> StaffLoadResult:
+    shifts = [view for view in filled.allocations if view.employee_id == member.employee_id]
+    return StaffLoadResult(
+        employee_id=member.employee_id,
+        display_name=member.display_name,
+        proposed_minutes=sum(
+            view.worked_minutes
+            for view in shifts
+            if view.counts_toward_workload or member.contracted_weekly_hours is None
+        ),
+        contracted_minutes=_contracted_minutes(member.contracted_weekly_hours),
+        weekend_shifts=sum(1 for view in shifts if is_weekend(view.operational_day)),
+    )
+
+
+def to_autofill_preview_result(
+    operations: tuple[AssignEmployee, ...],
+    uncovered: tuple[UncoveredDemand, ...],
+    filled: EvaluationContext,
+    staff: StaffIndex,
+) -> AutofillPreviewResult:
+    """A prévia; `filled` é a escala com a proposta aplicada, de onde sai a carga."""
+    active = (member for member in staff.values() if member.active)
+    return AutofillPreviewResult(
+        operations=operations,
+        uncovered=uncovered,
+        loads=tuple(
+            _to_staff_load_result(member, filled)
+            for member in sorted(active, key=lambda m: (m.display_name, m.employee_id))
+        ),
+    )
 
 
 def to_calendar_result(  # noqa: PLR0913 — recorte (2) + escalas + índices (2) + funções
