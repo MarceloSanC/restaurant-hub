@@ -66,6 +66,7 @@ Escala em planilha/papel. O piloto já opera com **Control ID** (ponto por recon
 
 ### Premissas
 - **ASSUM-1**: o Control ID do piloto é acessível por API na nuvem (Control iD Cloud / RHiD) no plano contratado. Validar antes da stage de integração.
+  > **Nota (2026-12-28, Stage 7.1):** confirmado em parte, só pela documentação pública. A API de nuvem do RHiD existe e entrega as marcações no formato oficial (AFD); o iDCloud é o transporte entre o relógio e o RHiD, não uma API de marcações para nós. Falta confirmar com o piloto a assinatura e o acesso ([`attendance.md` §8](./domain/timeclock/attendance.md); [ADR 7.1.0001](./adr/7_1_0001-time-records-come-from-the-afd-through-a-vendor-neutral-port.md)).
 - **ASSUM-2**: o Eyemobile expõe API/exportação dos dados de fechamento de caixa. Validar antes do módulo de estoque.
 - **ASSUM-3**: free tier de e-mail transacional (Resend 3k/mês, Brevo 300/dia ou SendGrid 100/dia) cobre o volume de notificações do piloto.
 - **ASSUM-4**: o piloto opera 1 unidade hoje (multi-unidade modelado desde já, exercitado quando existir a 2ª).
