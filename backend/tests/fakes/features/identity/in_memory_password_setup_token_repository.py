@@ -16,6 +16,7 @@ caminho que o fake de sessões usa.
 """
 
 import dataclasses
+from collections.abc import Collection
 from datetime import datetime
 
 from restaurant_hub.features.identity.application.dtos.identifiers import SetupTokenId
@@ -90,11 +91,24 @@ class InMemoryPasswordSetupTokenRepository:
             invalidados += 1
         return invalidados
 
+    def list_users_with_open_invitation(self, user_ids: Collection[UserId]) -> frozenset[UserId]:
+        return frozenset(
+            token.user_id
+            for token in self.tokens.values()
+            if token.user_id in user_ids
+            and token.purpose is SetupTokenPurpose.INVITATION
+            and token.consumed_at is None
+        )
+
     def purge_expired(self, before: datetime) -> int:
         # `<=` e não `<`: `is_usable` é half-open, então em `expires_at == before`
         # o token já expirou e tem de ser expurgável.
         expirados = [
-            token_id for token_id, token in self.tokens.items() if token.expires_at <= before
+            token_id
+            for token_id, token in self.tokens.items()
+            if token.expires_at <= before
+            # O convite não consumido fica: marca a conta pendente — regra 6 do port.
+            and (token.purpose is not SetupTokenPurpose.INVITATION or token.consumed_at is not None)
         ]
         for token_id in expirados:
             del self.tokens[token_id]

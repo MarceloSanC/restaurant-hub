@@ -35,6 +35,7 @@ from restaurant_hub.features.identity.adapters.out.postgres.integrity_errors imp
     translate,
 )
 from restaurant_hub.features.identity.adapters.out.postgres.tables import (
+    restaurants,
     unit_memberships,
     users,
 )
@@ -47,7 +48,10 @@ from restaurant_hub.features.identity.application.dtos.identifiers import Passwo
 from restaurant_hub.features.identity.application.errors import UserNotFoundError
 from restaurant_hub.features.identity.domain.entities.user import User
 from restaurant_hub.features.identity.domain.value_objects.email import Email
-from restaurant_hub.features.identity.domain.value_objects.identifiers import UserId
+from restaurant_hub.features.identity.domain.value_objects.identifiers import (
+    RestaurantId,
+    UserId,
+)
 from restaurant_hub.features.identity.domain.value_objects.unit_membership import (
     UnitMembership,
 )
@@ -113,6 +117,55 @@ class PostgresUserRepository:
             ).all()
             return tuple(mappers.row_to_membership(row) for row in rows)
 
+    def list_by_tenant(self, tenant_id: RestaurantId) -> tuple[User, ...]:
+        # Sem `ORDER BY` (o port não promete ordem), sem `password_hash` e sem índice em
+        # `tenant_id`: a medição está no ADR 0.0.0035.
+        with for_read(self._engine) as connection:
+            rows = connection.execute(
+                select(users.c.id, users.c.email, users.c.role, users.c.tenant_id).where(
+                    users.c.tenant_id == tenant_id
+                )
+            ).all()
+            return tuple(mappers.row_to_user(row) for row in rows)
+
+    def list_memberships_by_tenant(self, tenant_id: RestaurantId) -> tuple[UnitMembership, ...]:
+        with for_read(self._engine) as connection:
+            rows = connection.execute(
+                select(unit_memberships).where(unit_memberships.c.tenant_id == tenant_id)
+            ).all()
+            return tuple(mappers.row_to_membership(row) for row in rows)
+
+    def lock_access_changes(self, tenant_id: RestaurantId) -> None:
+        """`FOR NO KEY UPDATE` na linha do restaurante, solto no fim da transação.
+
+        `NO KEY`, e não `FOR UPDATE`: gravar usuário, unidade ou sessão do restaurante
+        trava a mesma linha em `KEY SHARE`, pela FK, e não precisa esperar aqui.
+        """
+        with for_write(self._engine) as connection:
+            connection.execute(
+                select(restaurants.c.id)
+                .where(restaurants.c.id == tenant_id)
+                .with_for_update(key_share=True)
+            )
+
+    def update_access(self, user: User, memberships: Sequence[UnitMembership]) -> None:
+        """Papel e vínculos numa transação; `rowcount == 0` é conta fora do restaurante."""
+        try:
+            with for_write(self._engine) as connection:
+                result = connection.execute(
+                    users.update()
+                    .where(users.c.id == user.id, users.c.tenant_id == user.tenant_id)
+                    .values(role=user.role.value)
+                )
+                if result.rowcount == 0:
+                    raise UserNotFoundError(user.id)
+                connection.execute(
+                    unit_memberships.delete().where(unit_memberships.c.user_id == user.id)
+                )
+                self._add_memberships(connection, user, memberships)
+        except IntegrityError as error:
+            raise translate(error, user.id) from error
+
     # ---- núcleo sobre `Connection` (a mesma dentro ou fora da unidade de trabalho) ----
 
     def _add(
@@ -123,6 +176,11 @@ class PostgresUserRepository:
         memberships: Sequence[UnitMembership],
     ) -> None:
         connection.execute(users.insert().values(**mappers.user_to_row(user, password_hash)))
+        self._add_memberships(connection, user, memberships)
+
+    def _add_memberships(
+        self, connection: Connection, user: User, memberships: Sequence[UnitMembership]
+    ) -> None:
         membership_list = list(memberships)
         if not membership_list:
             return
