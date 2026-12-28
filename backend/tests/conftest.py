@@ -83,6 +83,8 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     "schedule_bands",
     "schedules",
     "scheduling_settings",
+    # Stage 9.1 — BC catalog.
+    "products",
 )
 
 

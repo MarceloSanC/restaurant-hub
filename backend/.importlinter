@@ -271,6 +271,50 @@ forbidden_modules =
     argon2
     jwt
 
+# Ativados na Stage 9.1 (1º código do BC catalog). Espelham os de scheduling, com as mesmas
+# ausências deliberadas (LAYOUT §3 Domain e Application).
+[importlinter:contract:catalog-domain-purity]
+name = features.catalog.domain nao importa camadas externas nem frameworks (LAYOUT §3 Domain)
+type = forbidden
+source_modules =
+    restaurant_hub.features.catalog.domain
+forbidden_modules =
+    restaurant_hub.features.catalog.application
+    restaurant_hub.features.catalog.adapters
+    restaurant_hub.shared.application
+    restaurant_hub.shared.infrastructure
+    fastapi
+    starlette
+    uvicorn
+    sqlalchemy
+    alembic
+    psycopg
+    pydantic
+    pydantic_settings
+    httpx
+    argon2
+    jwt
+
+[importlinter:contract:catalog-application-purity]
+name = features.catalog.application nao importa adapters nem frameworks (LAYOUT §3 Application)
+type = forbidden
+source_modules =
+    restaurant_hub.features.catalog.application
+forbidden_modules =
+    restaurant_hub.features.catalog.adapters
+    restaurant_hub.shared.infrastructure
+    fastapi
+    starlette
+    uvicorn
+    sqlalchemy
+    alembic
+    psycopg
+    pydantic
+    pydantic_settings
+    httpx
+    argon2
+    jwt
+
 # Ativado na Stage 3.1, quando o 2º BC (staff) passou a existir — contrato de
 # independência entre bounded contexts planejado no cabeçalho deste arquivo
 # desde a 1.1. BCs se comunicam por ports (identificadores atravessam a
@@ -303,17 +347,21 @@ forbidden_modules =
 # `LocalStaffReadAdapter` (`scheduling/adapters/out/staff/`), que importa só a
 # `StaffReadFacade` de `staff.application.facade`. Os dois `test_bc_independence.py`
 # (staff e scheduling) asserem a lista EXATA dos dois pares.
+#
+# Stage 9.1: entra o BC catalog, com o par dele para a fachada de acesso de identity.
 [importlinter:contract:bc-independence]
-name = bounded contexts identity, scheduling e staff sao independentes (LAYOUT §1)
+name = bounded contexts de features/ sao independentes (LAYOUT §1)
 type = independence
 modules =
     restaurant_hub.features.identity
     restaurant_hub.features.scheduling
     restaurant_hub.features.staff
+    restaurant_hub.features.catalog
 ignore_imports =
     restaurant_hub.features.staff.adapters.out.identity.* -> restaurant_hub.features.identity.application.facade
     restaurant_hub.features.scheduling.adapters.out.staff.* -> restaurant_hub.features.staff.application.facade
     restaurant_hub.features.scheduling.adapters.out.identity.* -> restaurant_hub.features.identity.application.facade
+    restaurant_hub.features.catalog.adapters.out.identity.* -> restaurant_hub.features.identity.application.facade
 unmatched_ignore_imports_alerting = error
 
 # Issue #246 — o ALCANCE dos use cases facade-only de identity. Eles não autorizam:

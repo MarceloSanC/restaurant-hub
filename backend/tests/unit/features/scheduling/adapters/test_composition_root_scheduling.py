@@ -252,8 +252,9 @@ def test_cada_override_devolve_o_objeto_do_conteiner() -> None:
 
 def test_o_wiring_registra_o_router_e_o_registrador_de_scheduling() -> None:
     wiring = build_http_wiring(_dependencias())
-    assert wiring.routers[-1] is scheduling_router_module.router
-    assert wiring.register_error_handlers[-1].__name__ == "register_scheduling_error_handlers"
+    assert scheduling_router_module.router in wiring.routers
+    registradores = {registrar.__name__ for registrar in wiring.register_error_handlers}
+    assert "register_scheduling_error_handlers" in registradores
 
 
 # ---------------------------------------------------------------------------

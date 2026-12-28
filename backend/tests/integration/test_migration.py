@@ -40,6 +40,9 @@ um passo remove só a coluna.
 A Stage 4.6 acrescentou a `0011_scheduling_settings_notify_on_publish`, sobre a `0010`: a
 coluna `notify_on_publish` (ADR 4.6.0001); a linha que já existia nasce desligada, e o default
 de servidor sai na mesma migration.
+
+A Stage 9.1 acrescentou a `0013_catalog_products`: a tabela `products`, a primeira do BC catalog
+(ADR 9.1.0001). O `downgrade` de um passo remove só ela.
 """
 
 import logging
@@ -670,3 +673,24 @@ def test_0011_desliga_o_aviso_na_linha_existente_e_o_downgrade_o_remove(
         with engine.begin() as conexao:
             conexao.execute(text("DELETE FROM scheduling_settings WHERE tenant_id = 't-0011'"))
         command.upgrade(config, "head")
+
+
+# ---------------------------------------------------------------------------
+# Stage 9.1 — `0013_catalog_products` (ADR 9.1.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_0013_cria_products_e_o_downgrade_remove_so_ela(engine: Engine, database_url: str) -> None:
+    """A revisão anterior sai do script: quem integra as branches da onda a reencadeia."""
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0013").down_revision
+    assert isinstance(anterior, str), anterior
+    antes = _tabelas(engine)
+    assert "products" in antes
+    try:
+        command.downgrade(config, anterior)
+        assert antes - _tabelas(engine) == {"products"}
+    finally:
+        command.upgrade(config, "head")
+    assert _tabelas(engine) == antes

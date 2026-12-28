@@ -646,7 +646,7 @@ NON_WRITING_PORTS: dict[str, str] = {
         "assina, decodifica e gera tokens em memória; quem grava a sessão é o SessionRepository"
     ),
     "UnitOfWork": "é a própria unidade de trabalho da regra 10 (UNIT_OF_WORK_PORT)",
-    "AccessGuard": "autentica e autoriza (scheduling e staff, homônimos); só lê",
+    "AccessGuard": "autentica e autoriza (catalog, scheduling e staff, homônimos); só lê",
     "StaffReadPort": "scheduling lê staff pela fachada de leitura (list_*); não grava",
     "LoginEmailDirectory": (
         "scheduling lê o e-mail de login dos afetados pela publicação (Stage 4.6); não grava"

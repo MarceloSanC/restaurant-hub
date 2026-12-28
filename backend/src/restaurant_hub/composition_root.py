@@ -43,6 +43,32 @@ from typing import Any
 
 from fastapi import APIRouter, FastAPI
 
+# --- catalog (Stage 9.1) — adapters, o guard e os três use cases, num bloco próprio
+from restaurant_hub.features.catalog.adapters.inbound.http import (
+    dependencies as catalog_dependencies_module,
+)
+from restaurant_hub.features.catalog.adapters.inbound.http import (
+    error_handlers as catalog_error_handlers_module,
+)
+from restaurant_hub.features.catalog.adapters.inbound.http import (
+    router as catalog_router_module,
+)
+from restaurant_hub.features.catalog.adapters.out.identity.local_access_guard import (
+    LocalAccessGuard as CatalogLocalAccessGuard,
+)
+from restaurant_hub.features.catalog.adapters.out.postgres.product_repository import (
+    PostgresProductRepository,
+)
+from restaurant_hub.features.catalog.application.ports.out.access_guard import (
+    AccessGuard as CatalogAccessGuard,
+)
+from restaurant_hub.features.catalog.application.use_cases.create_product import (
+    CreateProductUseCase,
+)
+from restaurant_hub.features.catalog.application.use_cases.list_products import ListProductsUseCase
+from restaurant_hub.features.catalog.application.use_cases.update_product import (
+    UpdateProductUseCase,
+)
 from restaurant_hub.features.identity.adapters.inbound.http import (
     dependencies as dependencies_module,
 )
@@ -424,6 +450,13 @@ class ApplicationDependencies:
     # Anotado com o **port**, como `staff_access_guard`: é o consumido pela borda.
     scheduling_access_guard: SchedulingAccessGuard
 
+    # --- catalog (Stage 9.1) -------------------------------------------------
+    catalog_create_product: CreateProductUseCase
+    catalog_list_products: ListProductsUseCase
+    catalog_update_product: UpdateProductUseCase
+    # Anotado com o **port**, como os guards de staff e de scheduling.
+    catalog_access_guard: CatalogAccessGuard
+
     # --- operação (issue #329) -----------------------------------------------
     # A sonda do `GET /health`, com `Engine` próprio (ADR 0.0.0033).
     database_health_check: DatabaseHealthCheck
@@ -592,6 +625,15 @@ def wire_dependencies(
     # montada sobre o **mesmo** `AuthorizeActionUseCase`, e autenticando pelo **mesmo**
     # `IdentityGuard` das rotas de identity e de staff — uma decisão de acesso, não três.
     scheduling_access_guard = SchedulingLocalAccessGuard(
+        access=IdentityAccessFacade(authorize_action=authorize_action),
+        authenticate_request=guard.authenticate_principal,
+    )
+
+    # Catalog (Stage 9.1): o repositório sobre o **mesmo** `Engine`, e o `AccessGuard` sobre a
+    # mesma decisão de acesso e a mesma autenticação dos outros BCs. A `CatalogReadFacade` não é
+    # montada aqui: nenhum BC a consome ainda (o primeiro é a ficha técnica, Stage 9.5).
+    catalog_products = PostgresProductRepository(engine)
+    catalog_access_guard = CatalogLocalAccessGuard(
         access=IdentityAccessFacade(authorize_action=authorize_action),
         authenticate_request=guard.authenticate_principal,
     )
@@ -858,12 +900,22 @@ def wire_dependencies(
             config=scheduling_settings, guard=scheduling_access_guard
         ),
         scheduling_access_guard=scheduling_access_guard,
+        catalog_create_product=CreateProductUseCase(
+            products=catalog_products, guard=catalog_access_guard, id_generator=id_generator
+        ),
+        catalog_list_products=ListProductsUseCase(
+            products=catalog_products, guard=catalog_access_guard
+        ),
+        catalog_update_product=UpdateProductUseCase(
+            products=catalog_products, guard=catalog_access_guard
+        ),
+        catalog_access_guard=catalog_access_guard,
         database_health_check=DatabaseHealthCheck(cfg.database_url),
     )
 
 
 def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
-    """Carrega os adapters HTTP dos três BCs e monta o que `create_app()` registra.
+    """Carrega os adapters HTTP dos bounded contexts e monta o que `create_app()` registra.
 
     **É aqui que as 17 rotas de staff passam a existir na aplicação.** Até esta
     Stage o BC era surdo-mudo: os use cases e o `staff_access_guard` estavam
@@ -973,16 +1025,28 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         }
     )
 
+    # As quatro entradas de catalog (Stage 9.1): o guard e os três use cases.
+    overrides.update(
+        {
+            catalog_dependencies_module.get_access_guard: lambda: deps.catalog_access_guard,
+            catalog_router_module._get_create_product: lambda: deps.catalog_create_product,
+            catalog_router_module._get_list_products: lambda: deps.catalog_list_products,
+            catalog_router_module._get_update_product: lambda: deps.catalog_update_product,
+        }
+    )
+
     return HttpWiring(
         routers=(
             router_module.router,
             staff_router_module.router,
             scheduling_router_module.router,
+            catalog_router_module.router,
         ),
         register_error_handlers=(
             error_handlers_module.register_identity_error_handlers,
             staff_error_handlers_module.register_staff_error_handlers,
             scheduling_error_handlers_module.register_scheduling_error_handlers,
+            catalog_error_handlers_module.register_catalog_error_handlers,
         ),
         dependency_overrides=overrides,
     )
