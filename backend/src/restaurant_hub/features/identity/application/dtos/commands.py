@@ -153,6 +153,24 @@ class UpdateUserAccessCommand:
 
 
 @dataclass(frozen=True)
+class ChangeAccountStatusCommand:
+    """Desativar ou reativar uma conta (issue #259, ADR 0.0.0036).
+
+    Attributes:
+        actor_id: quem pede — o ator que o use case autoriza.
+        tenant_id: o restaurante do ator, vindo do token; a conta alvo tem de ser dele.
+        user_id: a conta alvo.
+        active: `False` desativa, `True` reativa.
+    """
+
+    actor_id: UserId
+    tenant_id: RestaurantId | None
+    user_id: UserId
+    active: bool
+    acting_tenant_id: RestaurantId | None = None
+
+
+@dataclass(frozen=True)
 class AuthenticateUserCommand:
     """Tentativa de login por e-mail e senha."""
 

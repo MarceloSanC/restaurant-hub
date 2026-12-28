@@ -117,7 +117,8 @@ _ENTITIES_MODULE = "restaurant_hub.features.identity.domain.entities"
 # 40 desde a issue #322, que acrescenta `GetLoginEmailsCommand` e `LoginEmailResult`.
 # 43 desde a issue #328, que acrescenta `ListUsersCommand`, `UpdateUserAccessCommand` e
 # `UserSummaryResult`.
-_TOTAL_DE_DTOS = 43
+# 44 desde a issue #259, que acrescenta `ChangeAccountStatusCommand`.
+_TOTAL_DE_DTOS = 44
 
 
 def test_create_user_command_tem_unit_ids_vazio_por_padrao() -> None:
@@ -418,6 +419,8 @@ _COMMANDS_QUE_AGEM_POR_ATOR = frozenset(
         # Issue #328 (ADR 0.0.0035) — listar as contas e editar o acesso de uma.
         "ListUsersCommand",
         "UpdateUserAccessCommand",
+        # Issue #259 (ADR 0.0.0036) — desativar e reativar conta.
+        "ChangeAccountStatusCommand",
     }
 )
 

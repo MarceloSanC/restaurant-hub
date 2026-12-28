@@ -404,20 +404,24 @@ def test_conjunto_de_permissoes_exigidas_por_papel_alvo(
     `test_matriz_de_quem_cria_quem_nao_regride`.
 
     Desde a issue #269, `manage_schedule` fica fora do conjunto de `manager` e `owner`: é a
-    isenção nomeada `GRANTABLE_WITHOUT_HOLDING`.
+    isenção nomeada `GRANTABLE_WITHOUT_HOLDING`. Desde a #259, `deactivate_users` também, no de
+    `hr` e `owner`: sem ela o `manager` deixaria de criar `hr` (matriz abaixo).
     """
     assert required_permissions_for_role(papel_alvo) == esperado
 
 
 def test_a_isencao_da_regra_e_a_lista_explicita_decidida() -> None:
-    """Issue #269 — só `manage_schedule` se concede sem deter.
+    """Só `manage_schedule` (issue #269) e `deactivate_users` (issue #259) se concedem sem deter.
 
     Lista esperada **explícita**, de propósito (precedente: `TENANT_WIDE_PERMISSIONS`, ADR
     3.4.0008 §5): pôr um membro novo na isenção é decisão revisada, não diff de uma palavra.
     Em especial, `manage_schedule_settings` (tenant-wide, só do `owner`) fica fora — alargá-la
     exige decisão nova do sponsor (ADR 4.5.0001 §Decision 5).
     """
-    assert frozenset({Permission.MANAGE_SCHEDULE}) == GRANTABLE_WITHOUT_HOLDING
+    assert (
+        frozenset({Permission.MANAGE_SCHEDULE, Permission.DEACTIVATE_USERS})
+        == GRANTABLE_WITHOUT_HOLDING
+    )
 
 
 def test_a_isencao_nao_se_estende_ao_que_a_regra_protege() -> None:

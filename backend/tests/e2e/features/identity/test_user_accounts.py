@@ -1,4 +1,6 @@
-"""Listar as contas e editar papel e unidades, pela API real (issue #328, ADR 0.0.0035).
+"""Listar as contas, editar papel e unidades, desativar e reativar, pela API real.
+
+Issues #328 (ADR 0.0.0035) e #259 (ADR 0.0.0036).
 
 O grafo de produção contra o Postgres da worktree: o convite pendente que vira conta
 ativa, o que cada papel vê e edita, as recusas de corpo constante entre restaurantes, e a
@@ -16,11 +18,13 @@ from restaurant_hub.features.identity.domain.entities.user import User
 from tests.e2e.features.identity.conftest import (
     ADMIN_EMAIL,
     API,
+    SENHA_PADRAO,
     ativar_conta,
     auth,
     corpo_tenant,
     fazer_login,
     login_do_dono,
+    token_do_convite,
 )
 from tests.fakes.shared.recording_email_sender import RecordingEmailSender
 
@@ -268,5 +272,162 @@ async def test_id_de_conta_com_byte_nul_responde_422(
     client: AsyncClient, cenario: _Cenario
 ) -> None:
     resposta = await _editar(client, cenario.dono, "a%00b", role="employee")
+
+    assert resposta.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+# ---------------------------------------------------------------------------
+# Issue #259 — desativar e reativar (ADR 0.0.0036)
+# ---------------------------------------------------------------------------
+
+
+async def _situacao(
+    client: AsyncClient, tokens: dict[str, Any], user_id: str, acao: str
+) -> Response:
+    """`acao` é `deactivation` ou `reactivation`."""
+    return await client.post(f"{API}/users/{user_id}/{acao}", headers=auth(tokens))
+
+
+async def _login_cru(client: AsyncClient, email: str, senha: str) -> Response:
+    return await client.post(f"{API}/auth/login", json={"email": email, "password": senha})
+
+
+async def test_a_conta_desativada_perde_o_acesso_na_hora_e_a_reativada_o_recupera(
+    client: AsyncClient, cenario: _Cenario
+) -> None:
+    gerente = await fazer_login(client, "gerente@x.com")
+    gerente_id = cenario.ids["gerente@x.com"]
+
+    resposta = await _situacao(client, cenario.dono, gerente_id, "deactivation")
+
+    assert resposta.status_code == HTTPStatus.OK, resposta.text
+    assert set(resposta.json()) == _CAMPOS
+    assert (resposta.json()["status"], resposta.json()["unit_ids"]) == (
+        "disabled",
+        [cenario.centro],
+    )
+    situacoes = {c["email"]: c["status"] for c in await _listar(client, cenario.dono)}
+    assert situacoes["gerente@x.com"] == "disabled"
+
+    # O access token ainda não venceu, e já não vale — nem para ler a própria conta.
+    for rota in ("/me", "/users", f"/units/{cenario.centro}/employees"):
+        com_token_vivo = await client.get(f"{API}{rota}", headers=auth(gerente))
+        assert com_token_vivo.status_code == HTTPStatus.UNAUTHORIZED, rota
+    renovacao = await client.post(
+        f"{API}/auth/refresh", json={"refresh_token": gerente["refresh_token"]}
+    )
+    assert renovacao.status_code == HTTPStatus.UNAUTHORIZED
+
+    reativada = await _situacao(client, cenario.dono, gerente_id, "reactivation")
+    assert (reativada.status_code, reativada.json()["status"]) == (HTTPStatus.OK, "active")
+    # A sessão antiga continua morta; a senha é a mesma.
+    renovacao = await client.post(
+        f"{API}/auth/refresh", json={"refresh_token": gerente["refresh_token"]}
+    )
+    assert renovacao.status_code == HTTPStatus.UNAUTHORIZED
+    await fazer_login(client, "gerente@x.com")
+
+
+async def test_a_resposta_publica_nao_revela_a_conta_desativada(
+    client: AsyncClient, cenario: _Cenario
+) -> None:
+    """Login, redefinição de senha e convite: o mesmo status e o mesmo corpo de quem não
+    tem conta (ou de um token que nunca existiu), e nenhum e-mail."""
+    convite = token_do_convite(cenario.caixa, "func@x.com")
+    for email in ("gerente@x.com", "func@x.com"):
+        desativada = await _situacao(client, cenario.dono, cenario.ids[email], "deactivation")
+        assert desativada.status_code == HTTPStatus.OK, desativada.text
+    enviados = len(cenario.caixa.sent)
+
+    def visto(resposta: Response) -> tuple[int, bytes]:
+        return resposta.status_code, resposta.content
+
+    logins = [
+        await _login_cru(client, "gerente@x.com", SENHA_PADRAO),
+        await _login_cru(client, "ninguem@x.com", SENHA_PADRAO),
+    ]
+    resets = [
+        await client.post(f"{API}/auth/password-reset-requests", json={"email": email})
+        for email in ("gerente@x.com", "ninguem@x.com")
+    ]
+    convites = [
+        await client.post(f"{API}/auth/password", json={"token": t, "password": SENHA_PADRAO})
+        for t in (convite, "token-que-nunca-existiu")
+    ]
+
+    assert logins[0].status_code == HTTPStatus.UNAUTHORIZED
+    assert visto(logins[0]) == visto(logins[1])
+    assert resets[0].status_code == HTTPStatus.ACCEPTED
+    assert visto(resets[0]) == visto(resets[1])
+    assert convites[0].is_client_error
+    assert visto(convites[0]) == visto(convites[1])
+    assert len(cenario.caixa.sent) == enviados
+
+    # Reativada, a convidada volta a pendente e o mesmo convite serve.
+    reativada = await _situacao(client, cenario.dono, cenario.ids["func@x.com"], "reactivation")
+    assert reativada.json()["status"] == "pending"
+    await ativar_conta(client, cenario.caixa, "func@x.com")
+    await fazer_login(client, "func@x.com")
+
+
+async def test_o_rh_desativa_gerente_e_funcionario_e_toda_recusa_tem_o_mesmo_corpo(
+    client: AsyncClient, cenario: _Cenario
+) -> None:
+    for email in ("rh@x.com", "outro-rh@x.com"):
+        cenario.ids[email] = await _convidar(client, cenario.dono, email, "hr", [cenario.centro])
+    da_praia = await _convidar(client, cenario.dono, "praia@x.com", "employee", [cenario.praia])
+    await ativar_conta(client, cenario.caixa, "rh@x.com")
+    rh = await fazer_login(client, "rh@x.com")
+    gerente = await fazer_login(client, "gerente@x.com")
+    func, gerente_id = cenario.ids["func@x.com"], cenario.ids["gerente@x.com"]
+
+    recusas = [
+        await _situacao(client, ator, alvo, acao)
+        for acao in ("deactivation", "reactivation")
+        for ator, alvo in (
+            (rh, cenario.ids["dono-a@x.com"]),
+            (rh, cenario.ids["outro-rh@x.com"]),
+            (rh, da_praia),
+            (rh, cenario.ids["dono-b@x.com"]),
+            (gerente, func),
+            (cenario.dono, cenario.ids["dono-b@x.com"]),
+            (cenario.dono, "conta-que-nao-existe"),
+        )
+    ]
+    assert {r.status_code for r in recusas} == {HTTPStatus.FORBIDDEN}
+    assert len({r.content for r in recusas}) == 1
+    assert "disabled" not in {c["status"] for c in await _listar(client, cenario.dono)}
+
+    for alvo in (func, gerente_id):
+        assert (await _situacao(client, rh, alvo, "deactivation")).json()["status"] == "disabled"
+    assert (await _situacao(client, rh, gerente_id, "reactivation")).json()["status"] == "active"
+
+
+async def test_a_propria_conta_e_a_do_unico_dono_respondem_409(
+    client: AsyncClient, cenario: _Cenario
+) -> None:
+    acesso = await client.post(
+        f"{API}/auth/impersonation",
+        json={"restaurant_id": cenario.rest_a},
+        headers=auth(cenario.admin),
+    )
+    como_dono = dict(acesso.json())
+    dono_a = cenario.ids["dono-a@x.com"]
+
+    propria = await _situacao(client, cenario.dono, dono_a, "deactivation")
+    ultimo = await _situacao(client, como_dono, dono_a, "deactivation")
+
+    assert (propria.status_code, ultimo.status_code) == (HTTPStatus.CONFLICT, HTTPStatus.CONFLICT)
+    assert propria.json() != ultimo.json()
+    # O admin como dono desativa quem o dono desativaria (ADR 0.0.0029).
+    outro = await _situacao(client, como_dono, cenario.ids["gerente@x.com"], "deactivation")
+    assert (outro.status_code, outro.json()["status"]) == (HTTPStatus.OK, "disabled")
+
+
+@pytest.mark.parametrize("acao", ["deactivation", "reactivation"])
+async def test_mudar_a_situacao_com_byte_nul_no_id_responde_422(
+    client: AsyncClient, cenario: _Cenario, acao: str
+) -> None:
+    resposta = await _situacao(client, cenario.dono, "a%00b", acao)
 
     assert resposta.status_code == HTTPStatus.UNPROCESSABLE_ENTITY

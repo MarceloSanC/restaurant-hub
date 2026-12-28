@@ -87,6 +87,9 @@ from restaurant_hub.features.identity.application.use_cases.authenticate_user im
 from restaurant_hub.features.identity.application.use_cases.authorize_action import (
     AuthorizeActionUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.change_account_status import (
+    ChangeAccountStatusUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.change_unit_timezone import (
     ChangeUnitTimezoneUseCase,
 )
@@ -329,6 +332,7 @@ class ApplicationDependencies:
     identity_create_user: CreateUserUseCase
     identity_list_users: ListUsersUseCase
     identity_update_user_access: UpdateUserAccessUseCase
+    identity_change_account_status: ChangeAccountStatusUseCase
     identity_invite_user: InviteUserUseCase
     identity_invite_owner: InviteOwnerUseCase
     identity_request_password_reset: RequestPasswordResetUseCase
@@ -680,6 +684,14 @@ def wire_dependencies(
             unit_of_work=identity_unit_of_work,
             authorizer=authorize_action,
         ),
+        identity_change_account_status=ChangeAccountStatusUseCase(
+            users=users,
+            sessions=sessions,
+            tokens=setup_tokens,
+            clock=clock,
+            unit_of_work=identity_unit_of_work,
+            authorizer=authorize_action,
+        ),
         identity_invite_user=InviteUserUseCase(
             users=users,
             restaurants=restaurants,
@@ -884,6 +896,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         router_module._get_create_user: lambda: deps.identity_create_user,
         router_module._get_list_users: lambda: deps.identity_list_users,
         router_module._get_update_user_access: lambda: deps.identity_update_user_access,
+        router_module._get_change_account_status: lambda: deps.identity_change_account_status,
         router_module._get_get_my_account: lambda: deps.identity_get_my_account,
         router_module._get_start_impersonation: lambda: deps.identity_start_impersonation,
         router_module._get_list_platform_restaurants: (

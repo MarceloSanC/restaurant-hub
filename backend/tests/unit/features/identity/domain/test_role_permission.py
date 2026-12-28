@@ -57,6 +57,7 @@ def test_permission_e_conjunto_fechado() -> None:
         "manage_schedule_settings",
         "view_schedule_settings",
         "view_users",
+        "deactivate_users",
     }
 
 
@@ -109,6 +110,7 @@ def test_mapa_de_permissoes_e_total_sobre_todos_os_papeis() -> None:
                 Permission.MANAGE_SCHEDULE_SETTINGS,
                 Permission.VIEW_SCHEDULE_SETTINGS,
                 Permission.VIEW_USERS,
+                Permission.DEACTIVATE_USERS,
             },
         ),
         (
@@ -134,6 +136,7 @@ def test_mapa_de_permissoes_e_total_sobre_todos_os_papeis() -> None:
                 Permission.VIEW_OWN_SCHEDULE,
                 Permission.VIEW_SCHEDULE_SETTINGS,
                 Permission.VIEW_USERS,
+                Permission.DEACTIVATE_USERS,
             },
         ),
         (Role.EMPLOYEE, {Permission.VIEW_OWN_SCHEDULE, Permission.VIEW_SCHEDULE_SETTINGS}),
@@ -214,6 +217,25 @@ def test_so_quem_gerencia_contas_as_lista() -> None:
         r for r in Role if Permission.MANAGE_USERS in r.permissions
     }
     assert Permission.VIEW_USERS not in Role.EMPLOYEE.permissions
+
+
+def test_so_dono_e_rh_desativam_conta_e_cada_um_alcanca_os_seus_papeis() -> None:
+    """Issue #259 (ADR 0.0.0036), decisão do dono do produto de 2026-12-28 — a matriz inteira:
+    o RH alcança gerente e funcionário; o gerente, ninguém."""
+    alcance = {ator: {alvo for alvo in Role if ator.can_deactivate(alvo)} for ator in Role}
+
+    assert alcance == {
+        Role.PLATFORM_ADMIN: set(),
+        Role.OWNER: {Role.OWNER, Role.MANAGER, Role.HR, Role.EMPLOYEE},
+        Role.MANAGER: set(),
+        Role.HR: {Role.MANAGER, Role.EMPLOYEE},
+        Role.EMPLOYEE: set(),
+    }
+    # As duas metades concordam: quem alcança alguém é quem detém a permissão.
+    assert {r for r in Role if alcance[r]} == {
+        r for r in Role if Permission.DEACTIVATE_USERS in r.permissions
+    }
+    assert Permission.DEACTIVATE_USERS not in TENANT_WIDE_PERMISSIONS
 
 
 def test_todo_papel_do_restaurante_le_a_configuracao_de_escala() -> None:
