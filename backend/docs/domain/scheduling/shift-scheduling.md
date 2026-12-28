@@ -5,7 +5,7 @@ when-use: Consultar antes de escrever o concept.md de qualquer Stage do Step 4 (
 keywords: [domain, scheduling, shift-scheduling, escala, semana, dia-operacional, horario-de-corte, faixa, turno, intervalo, demanda, vaga, alocacao, excecao-de-funcao, sobre-cobertura, reconciliacao-na-leitura, desligamento, escala-vigente, publicacao, auditoria, versao, concorrencia, validacao, block, warn, aceite-consciente, sobreposicao, interjornada, teto-de-horas, carga-contratada, conta-para-a-carga, indisponibilidade, calendario, minha-escala, notificacao, imagem, fuso-horario, clt, lingua-ubiqua]
 status: accepted
 created_at: 2026-09-13
-updated_at: 2026-12-27
+updated_at: 2026-12-28
 bounded_context: scheduling
 subdomain: shift-scheduling
 references:
@@ -52,6 +52,7 @@ references:
   - ../../adr/4_4_0005-save-checks-the-neighbour-versions-the-evaluation-read.md
   - ../../adr/4_6_0001-publication-emails-the-affected-staff-after-commit-when-the-restaurant-opts-in.md
   - ../../adr/4_8_0001-scheduling-settings-are-written-forward-only-under-a-version.md
+  - ../../adr/5_1_0001-greedy-autofill-judged-by-the-validation-policies.md
 ---
 
 # Domínio scheduling/shift-scheduling — escala manual publicável
@@ -230,7 +231,7 @@ concreta **pertence a scheduling**; staff só conhece os **períodos nomeados** 
   remuneração, não turno operacional). Nenhuma política 4.2 depende dele; o único consumidor
   ratificado é o Step 5.
 
-> **Lacuna de escopo do roadmap (registrada; a mestra decide a Stage dona):** nenhum bloco 4.x
+> **Lacuna fechada pela Stage 5.1 (ADR 5.1.0001 §5: `DayPartMap`, com default único; ainda sem edição por restaurante):** nenhum bloco 4.x
 > (`roadmap.md` §Stage 4.1 a §Stage 4.7) lista o mapa período nomeado → faixas, embora `workforce.md` §3.5 o
 > delegue ao "scheduling (Step 4)". Proposta: dona = a que primeiro o consumir (5.1).
 
@@ -774,6 +775,12 @@ divulgação manual" (`overview.md` §3 › "imagem/tabela gerada sob demanda");
 automático é non-goal (§Stage 4.7 › `non_goals`); sem registros inativos (§3.4). Sob a CLT art. 67 p.u., a escala
 vigente/impressa é o "quadro sujeito à fiscalização" (premissa, ver H3).
 
+> **Nota 2026-12-28 — Stage 4.7 (ADR 4.7.0001).** Decisão do dono do produto: a "imagem" é a **folha
+> HTML imprimível** que o frontend já tinha, em A4 deitado, impressa ou salva como PDF pelo
+> navegador; não há port `ScheduleRenderer` nem rota de imagem. O e-mail da 4.6 passa a terminar com
+> o link da **"Minha escala"** na semana publicada, porque a folha mostra a unidade inteira e exige
+> `view_schedule`, que o papel funcionário não tem.
+
 ### 3.9 Tempo: fuso da unidade, wall-clock, instantes de auditoria
 
 - **Fuso horário configurável por unidade** (`overview.md` §6 › "Fuso horário configurável por unidade"): **chave IANA** (`Area/Location`,
@@ -909,7 +916,7 @@ Step 8).
 Entidades da 4.1 e políticas da 4.2 ("proposta nasce sem violações block", `roadmap.md` §Stage 5.1 › `contratos_consumidos`); a
 **preferência de turno** e o **mapa período → faixas** são insumos do Step 5 (ADR 3.1.0004 › "The period → concrete time-range mapping stays in scheduling",
 "The preference is a soft signal for the auto-fill"). O auto-fill casa **só por função** — nunca cria exceção de função (§3.6.7) — e
-preenche até `N`: **não sobre-cobre** (§3.6.8). A tensão
+preenche até `N`: **não sobre-cobre** (§3.6.8). A heurística, a justiça e o desempate estão no [ADR 5.1.0001](../../adr/5_1_0001-greedy-autofill-judged-by-the-validation-policies.md). A tensão
 "rascunho de edição" × F1 está em §3.5.
 
 ---
@@ -994,7 +1001,7 @@ Registradas para que o modelo v1 não as bloqueie; **nenhuma entra sem revisão 
 - **Feriados por unidade** (nacionais por lei federal; locais até 4 — Decreto 10.854/2021 art.
   153 p.u.; CLT art. 70) — nenhuma política v1 depende; lista não pesquisada; dona = a Stage que
   introduzir feriado como conceito.
-- **Mapa período nomeado → faixas** — consumidor Step 5 (§3.2). **DST** (PEP 495 `fold`) — só
+- **Edição por restaurante do mapa período nomeado → faixas** (o default é do ADR 5.1.0001 — §3.2). **DST** (PEP 495 `fold`) — só
   fora do Brasil. **Habilitação de função por unidade** (issue #41). **Setor** (`overview.md` §9).
   **Papel-por-unidade** (ADR 2.1.0001).
 
@@ -1152,10 +1159,10 @@ F10 (sobre-cobertura) decidida em 2026-09-26, durante o tratamento dos findings 
 | **4.5** | nomes das permissões; salvar × editar; config tenant-wide; promoção do `AccessGuard` (§4); atualizar o comentário de `role.py` › `_ROLE_PERMISSIONS` ("nenhuma permissão sobre a escala", superado pela errata do ADR 3.4.0006) junto com o mapa de papéis — *nota 2026-11-09: o comentário foi atualizado na issue #127; a 4.5 só o confere ao estender o mapa — fechada pela Stage 4.5: nomes e mapa no ADR 4.5.0001 (o comentário de `role.py` reescrito), salvar = editar, `manage_schedule_settings` tenant-wide só do dono, sem promoção do guard (ADR 4.5.0003)* |
 | **4.5** | status e corpo da recusa `JobFunctionNotEnabledInUnitError`; como a borda sinaliza a demanda gravada antes de a função deixar de valer na unidade (§3.3; ADR 4.3.0005) — *fechada pela Stage 4.5: 409 com `job_function_id` e `function_enabled_in_unit` em toda demanda (ADR 4.5.0002; ADR 4.5.0003)* |
 | **4.6** | agrupamento/debounce; "afetados"; falha de envio; conteúdo; onde a flag persiste (§3.8) — *fechada pela Stage 4.6: sem debounce, afetado = turnos da escala mudados, falha absorvida depois do `save`, texto puro, coluna `notify_on_publish` da configuração (ADR 4.6.0001)* |
-| **4.7** | formato e biblioteca da imagem — delegado pelo roadmap §"Lacunas conhecidas" › "Formato da imagem da escala" (§3.8) |
+| **4.7** | formato e biblioteca da imagem — delegado pelo roadmap §"Lacunas conhecidas" › "Formato da imagem da escala" (§3.8) — *fechada pela Stage 4.7: HTML imprimível do frontend (ADR 4.7.0001)* |
 | **7.2 / 8.1** | contratos de leitura; "o que valia naquele dia" via auditoria (§3.10.3); grandezas "não conta" e "exceção de função" (§3.10.4) |
 | **sem Stage (roadmap)** | gates dos Steps 7/8: registros inativos invisíveis até a página de histórico de funcionários (limite (2) de F7, §3.4) |
-| **sem Stage (roadmap)** | mapa período nomeado → faixas (proposta: 5.1) (§3.2) |
+| **5.1** | mapa período nomeado → faixas (§3.2) — *fechada pela Stage 5.1: `DayPartMap`, com default único (ADR 5.1.0001)* |
 | **issue #198** (identity) | em que Stage entra `Unit.timezone` (4.4 × issue de identity) (§3.9) — *a 4.4 não a trouxe (concept 4.4 §7 D-TZ): reendereçada à issue #198, de identity, que cria a coluna `units.timezone`, o atributo `Unit.timezone` e a leitura pela fachada de identity; o port de leitura em scheduling nasce com o primeiro consumidor* |
 | **sem Stage (roadmap)** | roadmap 5.2 "rascunho de edição" / non-goal "aplicar+publicar" × F1 — gate do Step 5 (§3.5) |
 | **sem Stage (roadmap)** | feriados por unidade (§5) |

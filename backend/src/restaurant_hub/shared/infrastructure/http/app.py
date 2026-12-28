@@ -25,8 +25,12 @@ from restaurant_hub.composition_root import (
     wire_dependencies,
 )
 from restaurant_hub.shared.application.ports.out.email_sender import EmailSender
+from restaurant_hub.shared.infrastructure.config.deployment_guard import (
+    refuse_local_configuration,
+)
 from restaurant_hub.shared.infrastructure.config.settings import Settings, get_settings
 from restaurant_hub.shared.infrastructure.http.error_handlers import register_error_handlers
+from restaurant_hub.shared.infrastructure.http.health import build_health_router
 from restaurant_hub.shared.infrastructure.http.middlewares import register_middlewares
 from restaurant_hub.shared.infrastructure.logging.config import configure_logging
 
@@ -46,7 +50,8 @@ def create_app(
     3. Registra middlewares (CORS, etc.)
     4. Registra os error handlers genéricos (DomainError → 422, validação → 422)
     5. Faz o wiring das dependências via composition_root
-    6. Registra router, handlers de feature e dependency_overrides
+    6. Recusa configuração de desenvolvimento fora dele (ADR 0.0.0033)
+    7. Registra o `/health`, router, handlers de feature e dependency_overrides
 
     **O logging é configurado aqui, e não em `main.py`** (issue #6): a regra 5 de
     `scripts/check_layout.py` fixa que o entrypoint conhece a factory e mais nada. E
@@ -87,10 +92,12 @@ def create_app(
         redoc_url="/redoc",
     )
 
-    register_middlewares(app)
+    register_middlewares(app, cors_allowed_origins=cfg.cors_allowed_origins)
     register_error_handlers(app)
 
     deps = wire_dependencies(cfg, email_sender=email_sender)
+    refuse_local_configuration(cfg)
+    app.include_router(build_health_router(deps.database_health_check.is_reachable))
     _register_feature_routers(app, deps)
 
     return app

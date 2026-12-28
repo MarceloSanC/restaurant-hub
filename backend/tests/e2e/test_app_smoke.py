@@ -69,10 +69,37 @@ async def test_domain_error_vira_422(probe_client: AsyncClient) -> None:
     assert "sonda" in body["detail"]
 
 
-async def test_middleware_cors_responde_a_origin(probe_client: AsyncClient) -> None:
-    # Sem o CORSMiddleware registrado, a resposta não carrega o header —
-    # este teste mata a mutação "remover add_middleware" em middlewares.py.
-    response = await probe_client.get("/docs", headers={"Origin": "http://example.com"})
-    assert response.status_code == HTTPStatus.OK
-    # allow_origins=["*"] + allow_credentials=True => starlette espelha a origin
-    assert response.headers.get("access-control-allow-origin") == "http://example.com"
+def _preflight(origin: str) -> dict[str, str]:
+    """O que o navegador manda antes de um `PATCH` com token e corpo JSON."""
+    return {
+        "Origin": origin,
+        "Access-Control-Request-Method": "PATCH",
+        "Access-Control-Request-Headers": "authorization,content-type",
+    }
+
+
+async def test_cors_libera_a_previa_local(probe_client: AsyncClient) -> None:
+    """O default de desenvolvimento e teste: a SPA do Vite chama a API de outra porta."""
+    origin = "http://localhost:5173"
+
+    simple = await probe_client.get("/docs", headers={"Origin": origin})
+    preflight = await probe_client.options("/docs", headers=_preflight(origin))
+
+    assert simple.headers["access-control-allow-origin"] == origin
+    assert preflight.status_code == HTTPStatus.OK
+    assert preflight.headers["access-control-allow-origin"] == origin
+    assert "PATCH" in preflight.headers["access-control-allow-methods"]
+    assert "authorization" in preflight.headers["access-control-allow-headers"].lower()
+
+
+async def test_cors_nao_libera_origem_fora_da_configuracao(probe_client: AsyncClient) -> None:
+    """Nem espelha a origem, nem manda o cabeçalho de credenciais (issue #329)."""
+    origin = "http://example.com"
+
+    simple = await probe_client.get("/docs", headers={"Origin": origin})
+    preflight = await probe_client.options("/docs", headers=_preflight(origin))
+
+    for response in (simple, preflight):
+        assert "access-control-allow-origin" not in response.headers
+        assert "access-control-allow-credentials" not in response.headers
+    assert preflight.status_code == HTTPStatus.BAD_REQUEST

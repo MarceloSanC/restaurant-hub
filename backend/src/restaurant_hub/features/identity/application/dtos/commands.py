@@ -120,6 +120,39 @@ class CreateUserCommand:
 
 
 @dataclass(frozen=True)
+class ListUsersCommand:
+    """As contas do restaurante do ator (issue #328, ADR 0.0.0035).
+
+    `tenant_id` vem do token, nunca do pedido (ADR 0.0.0005).
+    """
+
+    actor_id: UserId
+    tenant_id: RestaurantId | None
+    acting_tenant_id: RestaurantId | None = None
+
+
+@dataclass(frozen=True)
+class UpdateUserAccessCommand:
+    """Edição do papel e das unidades de uma conta (issue #328, ADR 0.0.0035).
+
+    Attributes:
+        actor_id: quem edita — o ator que o use case autoriza.
+        tenant_id: o restaurante do ator, vindo do token; a conta alvo tem de ser dele.
+        user_id: a conta alvo.
+        role: o papel novo; `None` mantém o gravado.
+        unit_ids: **todas** as unidades da conta depois da edição (substitui, não
+            acrescenta); `None` mantém as gravadas, `()` tira todas.
+    """
+
+    actor_id: UserId
+    tenant_id: RestaurantId | None
+    user_id: UserId
+    role: Role | None = None
+    unit_ids: Sequence[UnitId] | None = None
+    acting_tenant_id: RestaurantId | None = None
+
+
+@dataclass(frozen=True)
 class AuthenticateUserCommand:
     """Tentativa de login por e-mail e senha."""
 

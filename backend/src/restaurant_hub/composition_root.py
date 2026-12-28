@@ -117,6 +117,9 @@ from restaurant_hub.features.identity.application.use_cases.invite_user import (
 from restaurant_hub.features.identity.application.use_cases.list_platform_restaurants import (
     ListPlatformRestaurantsUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.list_users import (
+    ListUsersUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.provision_account import (
     ProvisionAccountUseCase,
 )
@@ -143,6 +146,9 @@ from restaurant_hub.features.identity.application.use_cases.set_password_with_to
 )
 from restaurant_hub.features.identity.application.use_cases.start_impersonation import (
     StartImpersonationUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.update_user_access import (
+    UpdateUserAccessUseCase,
 )
 
 # --- scheduling (Stages 4.4 e 4.5) — adapters, o guard e os sete use cases, num bloco próprio
@@ -293,6 +299,7 @@ from restaurant_hub.shared.application.ports.out.email_sender import EmailSender
 from restaurant_hub.shared.infrastructure.clock.system_clock import SystemClock
 from restaurant_hub.shared.infrastructure.config.settings import Settings, get_settings
 from restaurant_hub.shared.infrastructure.database.connection import build_engine
+from restaurant_hub.shared.infrastructure.database.health_check import DatabaseHealthCheck
 from restaurant_hub.shared.infrastructure.email.console_sender import ConsoleSender
 from restaurant_hub.shared.infrastructure.uuid_generator.uuid4_generator import (
     Uuid4Generator,
@@ -320,6 +327,8 @@ class ApplicationDependencies:
     identity_start_impersonation: StartImpersonationUseCase
     identity_list_platform_restaurants: ListPlatformRestaurantsUseCase
     identity_create_user: CreateUserUseCase
+    identity_list_users: ListUsersUseCase
+    identity_update_user_access: UpdateUserAccessUseCase
     identity_invite_user: InviteUserUseCase
     identity_invite_owner: InviteOwnerUseCase
     identity_request_password_reset: RequestPasswordResetUseCase
@@ -414,6 +423,10 @@ class ApplicationDependencies:
     scheduling_update_scheduling_settings: UpdateSchedulingSettingsUseCase
     # Anotado com o **port**, como `staff_access_guard`: é o consumido pela borda.
     scheduling_access_guard: SchedulingAccessGuard
+
+    # --- operação (issue #329) -----------------------------------------------
+    # A sonda do `GET /health`, com `Engine` próprio (ADR 0.0.0033).
+    database_health_check: DatabaseHealthCheck
 
 
 @dataclass
@@ -655,6 +668,18 @@ def wire_dependencies(
             id_generator=id_generator,
             authorizer=authorize_action,
         ),
+        identity_list_users=ListUsersUseCase(
+            users=users, tokens=setup_tokens, authorizer=authorize_action
+        ),
+        identity_update_user_access=UpdateUserAccessUseCase(
+            users=users,
+            units=units,
+            sessions=sessions,
+            tokens=setup_tokens,
+            clock=clock,
+            unit_of_work=identity_unit_of_work,
+            authorizer=authorize_action,
+        ),
         identity_invite_user=InviteUserUseCase(
             users=users,
             restaurants=restaurants,
@@ -810,6 +835,8 @@ def wire_dependencies(
             # serve o gateway de staff (issue #322; até ali, um chamável sobre `users`).
             login_emails=LocalLoginEmailDirectory(identity_facade),
             email_sender=sender,
+            # Stage 4.7 (ADR 4.7.0001): o link do aviso, na mesma base dos convites.
+            base_url=cfg.app_base_url,
         ),
         scheduling_get_calendar=GetCalendarUseCase(
             schedules=scheduling_schedules,
@@ -831,6 +858,7 @@ def wire_dependencies(
             config=scheduling_settings, guard=scheduling_access_guard
         ),
         scheduling_access_guard=scheduling_access_guard,
+        database_health_check=DatabaseHealthCheck(cfg.database_url),
     )
 
 
@@ -854,6 +882,8 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         router_module._get_create_unit: lambda: deps.identity_create_unit,
         router_module._get_change_unit_timezone: lambda: deps.identity_change_unit_timezone,
         router_module._get_create_user: lambda: deps.identity_create_user,
+        router_module._get_list_users: lambda: deps.identity_list_users,
+        router_module._get_update_user_access: lambda: deps.identity_update_user_access,
         router_module._get_get_my_account: lambda: deps.identity_get_my_account,
         router_module._get_start_impersonation: lambda: deps.identity_start_impersonation,
         router_module._get_list_platform_restaurants: (

@@ -5,7 +5,7 @@ when-use: Consultar no início de qualquer nova sessão de detalhamento ou plane
 keywords: [overview, briefing, restaurantes, escala, saas, hub, multi-tenant]
 status: done
 created_at: 2026-07-10
-updated_at: 2026-11-16
+updated_at: 2026-12-28
 project_name: restaurant-hub
 stakeholders:
   - Sponsor / Desenvolvedor / Admin da plataforma: Marcelo (Whaka)
@@ -66,7 +66,9 @@ Escala em planilha/papel. O piloto já opera com **Control ID** (ponto por recon
 
 ### Premissas
 - **ASSUM-1**: o Control ID do piloto é acessível por API na nuvem (Control iD Cloud / RHiD) no plano contratado. Validar antes da stage de integração.
+  > **Nota (2026-12-28, Stage 7.1):** confirmado em parte, só pela documentação pública. A API de nuvem do RHiD existe e entrega as marcações no formato oficial (AFD); o iDCloud é o transporte entre o relógio e o RHiD, não uma API de marcações para nós. Falta confirmar com o piloto a assinatura e o acesso ([`attendance.md` §8](./domain/timeclock/attendance.md); [ADR 7.1.0001](./adr/7_1_0001-time-records-come-from-the-afd-through-a-vendor-neutral-port.md)).
 - **ASSUM-2**: o Eyemobile expõe API/exportação dos dados de fechamento de caixa. Validar antes do módulo de estoque.
+  > **Nota (2026-12-28, issue #330):** confirmada na documentação, falta confirmar na conta do piloto. A API pública (v1.10.0) lista vendas com itens, quantidades, pagamentos e cancelamentos, turnos de caixa, produtos e pedidos, e aceita pedido novo. As chaves saem pelo suporte do Eyemobile, e a tabela de planos marca "API pública e customizações" só no Premium e no Enterprise. Não há documentação pública da exportação em planilha. A validação com a conta real é a Stage 10.6.
 - **ASSUM-3**: free tier de e-mail transacional (Resend 3k/mês, Brevo 300/dia ou SendGrid 100/dia) cobre o volume de notificações do piloto.
 - **ASSUM-4**: o piloto opera 1 unidade hoje (multi-unidade modelado desde já, exercitado quando existir a 2ª).
 - **ASSUM-5**: quadro do piloto em porte pequeno/médio (dezenas de funcionários, não centenas).
@@ -170,7 +172,15 @@ Termos escolhidos por pesquisa de mercado (jul/2026) priorizando o vocabulário 
 - Pipeline/template: `whaka-dev-project-template` — `RUNBOOK-INIT-PROJECT.md` (Fases 1–2 conduzidas em sessão Claude Code, 2026-07-09/10).
 - Padrões do frontend: `C:\Users\Marcelo\Documents\Code\erp-intel-frontend` (docs/ + stack de referência).
 - Control iD (ponto na nuvem — Control iD Cloud / RHiD): https://www.controlid.com.br/
-- Getnet Eyemobile: PDV em operação no piloto (documentação de API a levantar — ASSUM-2).
+- Getnet Eyemobile: PDV em operação no piloto (ASSUM-2). Acessos em 28 dez. 2026:
+  - EYEMOBILE. **Eyemobile API**, versão 1.10.0 (arquivo de 22 abr. 2025). https://docs.eyemobile.com.br. Autenticação: "Entre em contato com o suporte Eyemobile e solicite um usuário de API para o ambiente de testes e produção." Vendas: `GET /transactions` (filtros `start`, `end`, `point_id`, `cancelled`), com `transaction_items` (`product`, `quantity`, `total`). Turno: `shift.date`, "data em que turno foi aberto". Pedidos: `GET` e `POST /orders`, com `provider` 0 = Eyemobile e 1 = iFood. Webhook só para `transaction` e `customer`.
+  - EYEMOBILE. **Planos**. https://www.eyemobile.com.br/planos/. A linha "API pública e customizações" está marcada em Premium e Enterprise; "Cardápio digital" (pedido "pelo QR Code na mesa"), em Escalar, Premium e Enterprise; "KDS e central de pedidos" e "Integração com iFood", em todos.
+- Nota fiscal de compra (sustenta a entrada por XML — Stages 9.3 e 9.4). Acessos em 28 dez. 2026:
+  - CONFAZ. **Ajuste SINIEF 07/05**, cláusula sétima, § 7º, I: "Deverá, obrigatoriamente, ser encaminhado ou disponibilizado download do arquivo da NF-e e seu respectivo Protocolo de Autorização de Uso: I - ao destinatário da mercadoria, pelo emitente da NF-e, imediatamente após o recebimento da autorização de uso da NF-e". https://www.confaz.fazenda.gov.br/legislacao/ajustes/2005/AJ007_05
+  - PROJETO NOTA FISCAL ELETRÔNICA. **Nota Técnica 2014.002, v1.40** (NFeDistribuicaoDFe), lida em cópia de terceiro (o portal da NF-e não respondeu ao acesso automático): a busca automática exige certificado digital da empresa, os documentos ficam "por até 90 dias" e, sem manifestação do destinatário, "será retornado apenas o resumo da NF-e". https://www.reformatributaria.com/wp-content/uploads/2026/07/NT2014.002_v1.40-WsNFeDistribuicaoDFe-CNPJ-alfa.pdf
+- Cobrança recorrente (sustenta as opções da Stage 13.3). Acessos em 28 dez. 2026:
+  - BANCO CENTRAL DO BRASIL. **Guia de implementação do Pix Automático**, versão 1.3, §12: recebimento "exclusivamente para usuários recebedores detentores de CNPJ"; a oferta é "facultativa na ponta recebedora"; "É vedada cobrança de tarifa do usuário pagador"; e o banco do pagador pessoa jurídica pode pedir dispensa de oferecê-lo. https://www.bcb.gov.br/content/estabilidadefinanceira/pix/automatico/guia_pix_automatico.pdf
+  - ASAAS. **Diferença entre Pix Automático e Assinaturas**: assinatura com "Boleto, Pix ou cartão de crédito"; débito automático só no cartão ou no Pix Automático. https://docs.asaas.com/docs/diferen%C3%A7a-entre-pix-autom%C3%A1tico-e-assinaturas-1. Há ambiente de testes "sem movimentar valores reais" (https://docs.asaas.com/docs/sandbox).
 - Pesquisa de terminologia: [Factorial HR](https://factorialhr.com.br/blog/escala-restaurante/), [Shifton](https://shifton.com/features/shift-schedule/), [Goomer](https://goomer.com.br/blog/contratar-garcom-freelancer), [EPOC](https://epoc.com.br/blog/garcom-freelancer/), [GastronoMundo](https://www.gastronomundo.com/brigada-de-cozinha/), [Saipos](https://saipos.com/sistema/restaurante/brigada-de-cozinha), [tio.digital](https://blog.tio.digital/contrato-intermitente-para-bares-e-restaurantes/), [Fecomercio](https://www.fecomercio.com.br/noticia/atente-se-as-regras-de-remuneracao-e-convocacao-do-trabalhador-intermitente).
 - Segurança e multi-tenancy da borda HTTP (fontes primárias — onde o identificador de tenant é endereçado, autorização no boundary; consumidas por **ADR 0.0.0005**, que as cita por inteiro com autor/título/URL e é onde se lê o argumento, não só a lista; verificadas em 2026-08-18): Hardy, *The Confused Deputy* (ACM SIGOPS OSR 22(4), 1988) · OWASP API1:2023 BOLA · OWASP ASVS 4.0.3 V4.1.1/V4.1.2 · Azure Architecture Center, *Identity in a multitenant solution* · AWS Well-Architected SaaS Lens, *Preventing cross-tenant access* · Auth0, *Work with Organization tokens*. **Registradas aqui como ponteiro, não como cópia** — a lista canônica de cada fonte vive no `## References` do ADR (o passo 1 da barra de fontes trata os dois como âncora), e duplicar URLs em dois lugares é como as duas listas divergem.
 - Legislação trabalhista (fonte primária — fronteira terminológica sob demanda × intermitente; consumida por `docs/domain/staff/workforce.md`; verificada no Planalto em 2026-07-23):

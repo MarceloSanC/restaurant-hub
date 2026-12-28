@@ -38,7 +38,8 @@ _NOMES_PROIBIDOS_EM_RESPOSTA = (
 # 7 desde a issue #258: `MeResponse` e as duas partes dela (ADR 0.0.0026).
 # 10 desde a issue #282: `ImpersonatorResponse` e o diretório da plataforma
 # (`PlatformRestaurantResponse`, `PlatformUnitResponse`) — ADR 0.0.0029.
-_TOTAL_DE_SCHEMAS_DE_RESPOSTA = 10
+# 11 desde a issue #328: `UserSummaryResponse` (ADR 0.0.0035).
+_TOTAL_DE_SCHEMAS_DE_RESPOSTA = 11
 
 
 def _schemas_do_modulo() -> list[type[BaseModel]]:
@@ -121,6 +122,20 @@ def test_create_user_request_nao_aceita_tenant_id() -> None:
     tenants.
     """
     assert "tenant_id" not in schemas.CreateUserRequest.model_fields
+
+
+def test_a_edicao_de_acesso_so_tem_papel_e_unidades() -> None:
+    """Issue #328 — conjunto exato: tenant, e-mail ou senha que entrasse aqui viraria
+    edição de conta alheia ou troca de credencial por uma rota que não as confere."""
+    assert set(schemas.UpdateUserAccessRequest.model_fields) == {"role", "unit_ids"}
+    assert set(schemas.UserSummaryResponse.model_fields) == {
+        "id",
+        "email",
+        "role",
+        "tenant_id",
+        "unit_ids",
+        "status",
+    }
 
 
 def test_dono_convidado_so_tem_o_email() -> None:

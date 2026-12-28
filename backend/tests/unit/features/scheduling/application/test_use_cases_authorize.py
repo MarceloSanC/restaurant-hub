@@ -289,6 +289,7 @@ def _montar(classe: type, world: World, guard: object) -> object:
         "guard": guard,
         "login_emails": world.emails,
         "email_sender": world.sender,
+        "base_url": "https://app.exemplo.com",
     }
     parametros = list(inspect.signature(classe).parameters)
     return classe(**{nome: fakes[nome] for nome in parametros})

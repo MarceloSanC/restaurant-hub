@@ -26,14 +26,11 @@ O hash é gerado por último: se qualquer validação falhar, não se paga o cus
 KDF à toa.
 """
 
-from collections.abc import Sequence
-
 from restaurant_hub.features.identity.application.dtos.commands import CreateUserCommand
 from restaurant_hub.features.identity.application.dtos.results import UserResult, to_user_result
 from restaurant_hub.features.identity.application.errors import (
     EmailAlreadyRegisteredError,
     RestaurantNotFoundError,
-    UnitNotFoundError,
 )
 from restaurant_hub.features.identity.application.ports.out.action_authorizer import (
     ActionAuthorizer,
@@ -51,6 +48,7 @@ from restaurant_hub.features.identity.application.ports.out.unit_repository impo
 from restaurant_hub.features.identity.application.ports.out.user_repository import (
     UserRepository,
 )
+from restaurant_hub.features.identity.application.use_cases._unit_links import link_units
 from restaurant_hub.features.identity.application.use_cases.authorize_action import (
     authorize_requirement,
 )
@@ -59,13 +57,9 @@ from restaurant_hub.features.identity.domain.exceptions.errors import (
     PlatformAdminMembershipError,
 )
 from restaurant_hub.features.identity.domain.value_objects.identifiers import (
-    UnitId,
     UserId,
 )
 from restaurant_hub.features.identity.domain.value_objects.role import Role
-from restaurant_hub.features.identity.domain.value_objects.unit_membership import (
-    UnitMembership,
-)
 from restaurant_hub.shared.application.ports.out.id_generator import IdGenerator
 
 
@@ -136,32 +130,8 @@ class CreateUserUseCase:
             tenant_id=command.tenant_id,
         )
 
-        memberships = self._link_units(user, command.unit_ids)
+        memberships = link_units(user, command.unit_ids, self._units)
         password_hash = self._hasher.hash(command.plain_password)
         self._users.add(user, password_hash, memberships)
 
         return to_user_result(user, memberships)
-
-    def _link_units(
-        self,
-        user: User,
-        unit_ids: Sequence[UnitId],
-    ) -> tuple[UnitMembership, ...]:
-        """Resolve e vincula as unidades, deduplicando ids repetidos.
-
-        Vínculo é relação, não multiconjunto: `unit_ids` repetido geraria dois
-        `UnitMembership` idênticos e, na 2.3, conflito de chave primária.
-        `dict.fromkeys` deduplica **preservando a ordem** — `set` não preserva, e
-        a ordem dos vínculos é observável no result.
-
-        O isolamento de tenant não é reimplementado aqui: `User.link_to_unit`
-        já levanta `CrossTenantError`, e duplicar a regra criaria duas fontes de
-        verdade que podem divergir.
-        """
-        memberships: list[UnitMembership] = []
-        for unit_id in dict.fromkeys(unit_ids):
-            unit = self._units.find_by_id(unit_id)
-            if unit is None:
-                raise UnitNotFoundError(unit_id)
-            memberships.append(user.link_to_unit(unit))
-        return tuple(memberships)

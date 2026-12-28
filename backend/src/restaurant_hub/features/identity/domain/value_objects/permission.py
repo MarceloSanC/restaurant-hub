@@ -23,6 +23,11 @@ que são duas (ADR 3.4.0006 §4).
 issue #319) também é **tenant-wide**: a configuração não tem unidade a nomear, e
 `VIEW_OWN_SCHEDULE`, que todo papel já detém, não serve — é unit-scoped, e uma permissão só não
 pode ser as duas coisas.
+
+`VIEW_USERS` (listar as contas do restaurante, issue #328) é **tenant-wide**: a pergunta é "quem
+tem acesso aqui", sem unidade a nomear. Quais contas aparecem para quem é escopado por unidade é
+do eixo B (`User.can_view_account`). Editar o acesso de uma conta segue `MANAGE_USERS`, que é
+unit-scoped (ADR 0.0.0035).
 """
 
 from enum import StrEnum
@@ -41,6 +46,7 @@ class Permission(StrEnum):
     VIEW_OWN_SCHEDULE = "view_own_schedule"
     MANAGE_SCHEDULE_SETTINGS = "manage_schedule_settings"
     VIEW_SCHEDULE_SETTINGS = "view_schedule_settings"
+    VIEW_USERS = "view_users"
 
 
 # Permissões cujo alvo é o **restaurante**, não a unidade — o critério de entrada
@@ -59,11 +65,13 @@ class Permission(StrEnum):
 # `MANAGE_SCHEDULE_SETTINGS` entra pelo mesmo critério: o alvo é a configuração do
 # **restaurante** (ADR 4.5.0001 §Decision 1). As outras três de escala ficam fora — a escala
 # mora numa unidade. `VIEW_SCHEDULE_SETTINGS` (issue #319) entra pelo mesmo critério: lê a
-# mesma configuração do restaurante.
+# mesma configuração do restaurante. `VIEW_USERS` (issue #328) entra porque a listagem de contas
+# é do restaurante; ela só **lê**, e a visibilidade filtra o que volta (ADR 0.0.0035).
 TENANT_WIDE_PERMISSIONS: frozenset[Permission] = frozenset(
     {
         Permission.MANAGE_JOB_FUNCTIONS,
         Permission.MANAGE_SCHEDULE_SETTINGS,
         Permission.VIEW_SCHEDULE_SETTINGS,
+        Permission.VIEW_USERS,
     }
 )

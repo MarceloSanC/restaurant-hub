@@ -45,11 +45,9 @@ unidades antes de tocar no `UnitRepository`, senão a diferença entre
 existem). Com o conjunto aceito de hoje o ramo de `platform_admin` é
 inalcançável; ele fica, como os ramos iguais de `create_user`/`invite_user`
 ficaram na Stage 2.7 (concept 2.7 D6), para que alargar o conjunto não desfaça a
-ordem. `_link_units` é a terceira cópia da mesma mecânica — declarada no concept
-3.5 §10; extrair agora acoplaria três fluxos que ainda podem divergir.
+ordem.
 """
 
-from collections.abc import Sequence
 from datetime import timedelta
 
 from restaurant_hub.features.identity.application.dtos.commands import (
@@ -64,7 +62,6 @@ from restaurant_hub.features.identity.application.errors import (
     EmailAlreadyRegisteredError,
     RestaurantNotFoundError,
     RoleNotProvisionableError,
-    UnitNotFoundError,
 )
 from restaurant_hub.features.identity.application.ports.out.password_hasher import (
     PasswordHasher,
@@ -88,18 +85,15 @@ from restaurant_hub.features.identity.application.ports.out.user_repository impo
 from restaurant_hub.features.identity.application.use_cases._invitation import (
     issue_setup_token,
 )
+from restaurant_hub.features.identity.application.use_cases._unit_links import link_units
 from restaurant_hub.features.identity.domain.entities.user import User
 from restaurant_hub.features.identity.domain.exceptions.errors import (
     PlatformAdminMembershipError,
 )
 from restaurant_hub.features.identity.domain.value_objects.identifiers import (
-    UnitId,
     UserId,
 )
 from restaurant_hub.features.identity.domain.value_objects.role import Role
-from restaurant_hub.features.identity.domain.value_objects.unit_membership import (
-    UnitMembership,
-)
 from restaurant_hub.shared.application.ports.out.clock import Clock
 from restaurant_hub.shared.application.ports.out.id_generator import IdGenerator
 
@@ -177,7 +171,7 @@ class ProvisionAccountUseCase:
             role=command.role,
             tenant_id=command.tenant_id,
         )
-        memberships = self._link_units(user, command.unit_ids)
+        memberships = link_units(user, command.unit_ids, self._units)
 
         # O hash inutilizável, e não `dummy_hash()` — ADR 2.5.0004. O dummy é
         # derivado de um literal deste repositório; gravá-lo aqui faria a senha
@@ -209,22 +203,3 @@ class ProvisionAccountUseCase:
             user=to_user_result(user, memberships),
             setup_link=invitation.link,
         )
-
-    def _link_units(
-        self,
-        user: User,
-        unit_ids: Sequence[UnitId],
-    ) -> tuple[UnitMembership, ...]:
-        """Resolve e vincula as unidades, deduplicando ids repetidos.
-
-        `dict.fromkeys` deduplica **preservando a ordem** — `set` não preserva, e
-        a ordem dos vínculos é observável no result. O isolamento de tenant não é
-        reimplementado: `User.link_to_unit` já levanta `CrossTenantError`.
-        """
-        memberships: list[UnitMembership] = []
-        for unit_id in dict.fromkeys(unit_ids):
-            unit = self._units.find_by_id(unit_id)
-            if unit is None:
-                raise UnitNotFoundError(unit_id)
-            memberships.append(user.link_to_unit(unit))
-        return tuple(memberships)

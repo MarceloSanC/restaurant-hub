@@ -123,6 +123,7 @@ def _publicar(world: World, sid: ScheduleId) -> None:
         world.guard,
         login_emails=world.emails,
         email_sender=world.sender,
+        base_url="https://app.exemplo.com",
     ).execute(PublishScheduleCommand(world.manager, T1, U1, sid, gravada.version, _LOTES[sid], ()))
 
 

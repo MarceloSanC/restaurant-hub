@@ -360,7 +360,7 @@ def test_invalidate_nao_reescreve_consumo_ja_gravado(cenario: Engine) -> None:
 def test_purge_e_inclusivo_na_fronteira(cenario: Engine) -> None:
     """`is_usable` é half-open, então `expires_at == before` já expirou."""
     repo = PostgresPasswordSetupTokenRepository(cenario)
-    repo.add(_token(expires_at=_AGORA))
+    repo.add(_token(expires_at=_AGORA, purpose=SetupTokenPurpose.PASSWORD_RESET))
 
     assert repo.purge_expired(_AGORA) == 1
     assert repo.find_by_fingerprint("fp-tok-1") is None

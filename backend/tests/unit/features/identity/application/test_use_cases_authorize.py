@@ -38,8 +38,10 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     InviteOwnerCommand,
     InviteUserCommand,
     ListPlatformRestaurantsCommand,
+    ListUsersCommand,
     ProvisionRestaurantCommand,
     StartImpersonationCommand,
+    UpdateUserAccessCommand,
 )
 from restaurant_hub.features.identity.application.dtos.identifiers import PasswordHash, SessionId
 from restaurant_hub.features.identity.application.dtos.session import Session
@@ -64,11 +66,17 @@ from restaurant_hub.features.identity.application.use_cases.invite_user import (
 from restaurant_hub.features.identity.application.use_cases.list_platform_restaurants import (
     ListPlatformRestaurantsUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.list_users import (
+    ListUsersUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.provision_restaurant import (
     ProvisionRestaurantUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.start_impersonation import (
     StartImpersonationUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.update_user_access import (
+    UpdateUserAccessUseCase,
 )
 from restaurant_hub.features.identity.domain.entities.restaurant import Restaurant
 from restaurant_hub.features.identity.domain.entities.unit import Unit
@@ -325,6 +333,62 @@ def _list_platform_restaurants(autorizador: object) -> Montagem:
     )
 
 
+ALVO = UserId("conta-alvo")
+
+
+def _grafo_de_contas() -> dict[str, object]:
+    """O ator e a conta alvo, gerente da unidade 1.
+
+    O ator é o admin da plataforma, sem restaurante próprio: é o único que pode chegar com
+    `acting_tenant_id` (ADR 0.0.0029), e o autorizador de mentira concede do mesmo jeito.
+    """
+    users = InMemoryUserRepository()
+    units = InMemoryUnitRepository()
+    for unidade in (U1, U2):
+        units.add(Unit(id=unidade, restaurant_id=TENANT, name=f"Unidade {unidade}"))
+    users.add(
+        User(id=ATOR, email=Email("adm@x.com"), role=Role.PLATFORM_ADMIN, tenant_id=None),
+        PasswordHash("h"),
+    )
+    alvo = User(id=ALVO, email=Email("alvo@x.com"), role=Role.MANAGER, tenant_id=TENANT)
+    users.add(alvo, PasswordHash("h"), [alvo.link_to_unit(units.units[U1])])
+    sessoes = InMemorySessionRepository()
+    tokens = InMemoryPasswordSetupTokenRepository()
+    return {
+        "users": users,
+        "units": units,
+        "sessions": sessoes,
+        "tokens": tokens,
+        "clock": FakeClock(_AGORA),
+        "unit_of_work": InMemoryUnitOfWork(users, sessoes, tokens),
+    }
+
+
+def _list_users(autorizador: object) -> Montagem:
+    grafo = _grafo_de_contas()
+    return montar(
+        ListUsersUseCase,
+        ListUsersCommand(actor_id=ATOR, tenant_id=TENANT),
+        {k: grafo[k] for k in ("users", "tokens")},
+        autorizador,
+    )
+
+
+def _update_user_access(autorizador: object) -> Montagem:
+    return montar(
+        UpdateUserAccessUseCase,
+        UpdateUserAccessCommand(
+            actor_id=ATOR,
+            tenant_id=TENANT,
+            user_id=ALVO,
+            role=Role.EMPLOYEE,
+            unit_ids=UNIDADES_PEDIDAS,
+        ),
+        _grafo_de_contas(),
+        autorizador,
+    )
+
+
 # módulo de `use_cases/` → montagem. Cresce por Task; a totalidade contra a pasta
 # nasce na Task 06, quando os cinco estão aqui.
 CENARIOS: dict[str, Callable[[object], Montagem]] = {
@@ -338,6 +402,9 @@ CENARIOS: dict[str, Callable[[object], Montagem]] = {
     # Issue #282 (ADR 0.0.0029) — as duas ações de plataforma do acesso como dono.
     "start_impersonation": _start_impersonation,
     "list_platform_restaurants": _list_platform_restaurants,
+    # Issue #328 (ADR 0.0.0035) — listar as contas e editar o acesso de uma.
+    "list_users": _list_users,
+    "update_user_access": _update_user_access,
 }
 
 
@@ -365,6 +432,20 @@ def _composto(command: object) -> list[AuthorizeActionCommand]:
     return [_pedido(command, p, command.tenant_id, u) for p in permissoes for u in command.unit_ids]
 
 
+def _edicao_de_acesso(command: object) -> list[AuthorizeActionCommand]:
+    """Issue #328 (ADR 0.0.0035): `view_users` antes de tudo e, já conhecida a conta, o
+    requisito de criá-la **como está** (gerente da unidade 1, em `_grafo_de_contas`) e
+    **como ficaria** (o papel e as unidades do command, aqui **sem repetição**: o pedido é
+    feito com a fila do restaurante presa)."""
+    como_esta = replace(command, role=Role.MANAGER, unit_ids=(U1,))  # type: ignore[type-var]
+    como_ficaria = replace(command, unit_ids=(U2, U1))  # type: ignore[type-var]
+    return [
+        _pedido(command, Permission.VIEW_USERS, command.tenant_id),
+        *_composto(como_esta),
+        *_composto(como_ficaria),
+    ]
+
+
 # Transcrição literal do concept 2.7 R3, campo a campo do command. Não importa
 # `required_permissions_for_role` nem `authorize_requirement`: se a regra e o código
 # errarem juntos, esta tabela é a terceira voz.
@@ -379,6 +460,8 @@ _MATRIZ_R3: dict[str, Callable[[object], list[AuthorizeActionCommand]]] = {
     "invite_user": _composto,
     "start_impersonation": lambda c: [_pedido(c, Permission.MANAGE_PLATFORM, None)],
     "list_platform_restaurants": lambda c: [_pedido(c, Permission.MANAGE_PLATFORM, None)],
+    "list_users": lambda c: [_pedido(c, Permission.VIEW_USERS, c.tenant_id)],
+    "update_user_access": _edicao_de_acesso,
 }
 
 
@@ -424,7 +507,10 @@ def test_o_requisito_e_exatamente_o_de_r3(nome: str) -> None:
 # Os dois de plataforma da issue #282 não devolvem tenant: o acesso como dono devolve
 # tokens, e o diretório, todos os restaurantes. Os testes próprios de cada um conferem
 # que o restaurante do resultado é o do command, não o do escopo.
-_SEM_TENANT_NO_RESULT = frozenset({"start_impersonation", "list_platform_restaurants"})
+# A listagem de contas devolve uma tupla; o tenant dela é de `test_list_users.py`.
+_SEM_TENANT_NO_RESULT = frozenset(
+    {"start_impersonation", "list_platform_restaurants", "list_users"}
+)
 
 
 @pytest.mark.parametrize("nome", sorted(set(CENARIOS) - _SEM_TENANT_NO_RESULT))
@@ -519,6 +605,9 @@ _FORMA_R3: dict[str, tuple[str, str, str | None]] = {
     ),
     "start_impersonation": ("frozenset({Permission.MANAGE_PLATFORM})", "None", None),
     "list_platform_restaurants": ("frozenset({Permission.MANAGE_PLATFORM})", "None", None),
+    # Issue #328 — o requisito que depende da conta alvo vem depois, com ela lida.
+    "list_users": ("frozenset({Permission.VIEW_USERS})", "<p>.tenant_id", None),
+    "update_user_access": ("frozenset({Permission.VIEW_USERS})", "<p>.tenant_id", None),
 }
 
 

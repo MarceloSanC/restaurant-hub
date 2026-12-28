@@ -26,7 +26,11 @@ from restaurant_hub.features.identity.application.ports.out.user_repository impo
 )
 from restaurant_hub.features.identity.domain.entities.user import User
 from restaurant_hub.features.identity.domain.value_objects.email import Email
-from restaurant_hub.features.identity.domain.value_objects.identifiers import UnitId, UserId
+from restaurant_hub.features.identity.domain.value_objects.identifiers import (
+    RestaurantId,
+    UnitId,
+    UserId,
+)
 from restaurant_hub.features.identity.domain.value_objects.unit_membership import (
     UnitMembership,
 )
@@ -113,6 +117,29 @@ class InMemoryUserRepository:
         if self.leak_foreign_memberships:
             return tuple(self.memberships)
         return tuple(m for m in self.memberships if m.user_id == user_id)
+
+    def list_by_tenant(self, tenant_id: RestaurantId) -> tuple[User, ...]:
+        return tuple(u for u in self.users.values() if u.tenant_id == tenant_id)
+
+    def list_memberships_by_tenant(self, tenant_id: RestaurantId) -> tuple[UnitMembership, ...]:
+        do_tenant = {u.id for u in self.list_by_tenant(tenant_id)}
+        return tuple(m for m in self.memberships if m.user_id in do_tenant)
+
+    def lock_access_changes(self, tenant_id: RestaurantId) -> None:
+        # Sem transação nem concorrência em memória: a fila só existe no Postgres, e o
+        # teste de corrida é de integração.
+        return
+
+    def update_access(self, user: User, memberships: Sequence[UnitMembership]) -> None:
+        gravado = self.users.get(user.id)
+        if gravado is None or gravado.tenant_id != user.tenant_id:
+            raise UserNotFoundError(user.id)
+        novos = list(memberships)
+        if len(set(novos)) != len(novos):
+            raise UnitMembershipAlreadyExistsError(user.id)
+        # Só o papel: e-mail e tenant ficam os gravados, como no `UPDATE` do Postgres.
+        self.users[user.id] = gravado.change_role(user.role)
+        self.memberships[:] = [m for m in self.memberships if m.user_id != user.id] + novos
 
     # ---- ganchos de teste (não fazem parte do port) ----
 

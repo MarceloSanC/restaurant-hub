@@ -50,6 +50,7 @@ from restaurant_hub.features.identity.application.dtos.results import (
     UnitResult,
     UnitTimezoneResult,
     UserResult,
+    UserSummaryResult,
 )
 from restaurant_hub.features.identity.application.dtos.tokens import AccessTokenClaims
 from restaurant_hub.features.identity.application.use_cases._owner_access import acting_tenant_of
@@ -79,6 +80,8 @@ _RESULT_CLASSES = (
     PlatformRestaurantResult,
     # Issue #322 — o e-mail de login, pela fachada (ADR 4.6.0001 §4).
     LoginEmailResult,
+    # Issue #328 — a conta na listagem do restaurante (ADR 0.0.0035).
+    UserSummaryResult,
 )
 
 # Prefixo dos módulos de entidade — o que um result nunca pode carregar.
@@ -112,7 +115,9 @@ _ENTITIES_MODULE = "restaurant_hub.features.identity.domain.entities"
 # `ListPlatformRestaurantsCommand` e `PlatformRestaurantResult`.
 # 38 desde a issue #236, que acrescenta `ChangeUnitTimezoneCommand`.
 # 40 desde a issue #322, que acrescenta `GetLoginEmailsCommand` e `LoginEmailResult`.
-_TOTAL_DE_DTOS = 40
+# 43 desde a issue #328, que acrescenta `ListUsersCommand`, `UpdateUserAccessCommand` e
+# `UserSummaryResult`.
+_TOTAL_DE_DTOS = 43
 
 
 def test_create_user_command_tem_unit_ids_vazio_por_padrao() -> None:
@@ -410,6 +415,9 @@ _COMMANDS_QUE_AGEM_POR_ATOR = frozenset(
         # Issue #282 (ADR 0.0.0029) — as duas ações de plataforma do acesso como dono.
         "StartImpersonationCommand",
         "ListPlatformRestaurantsCommand",
+        # Issue #328 (ADR 0.0.0035) — listar as contas e editar o acesso de uma.
+        "ListUsersCommand",
+        "UpdateUserAccessCommand",
     }
 )
 

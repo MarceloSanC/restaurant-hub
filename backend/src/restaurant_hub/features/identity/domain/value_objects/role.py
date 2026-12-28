@@ -62,6 +62,10 @@ class Role(StrEnum):
 # (tenant-wide), é de **todo** papel do restaurante (issue #319, decisão do dono do produto de
 # 2026-12-27): as telas de escala de todo papel calculam a semana por ela. Ela vale para o
 # restaurante inteiro, sem vínculo de unidade — inclusive para quem não é membro de nenhuma.
+#
+# `view_users` (listar as contas, issue #328) acompanha `manage_users`: quem convida vê quem já
+# aceitou. É tenant-wide, e quem é escopado por unidade recebe só as contas das suas unidades
+# (`User.can_view_account`, ADR 0.0.0035).
 _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.PLATFORM_ADMIN: frozenset({Permission.MANAGE_PLATFORM}),
     Role.OWNER: frozenset(
@@ -75,6 +79,7 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.VIEW_OWN_SCHEDULE,
             Permission.MANAGE_SCHEDULE_SETTINGS,
             Permission.VIEW_SCHEDULE_SETTINGS,
+            Permission.VIEW_USERS,
         }
     ),
     Role.MANAGER: frozenset(
@@ -86,6 +91,7 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.MANAGE_SCHEDULE,
             Permission.VIEW_OWN_SCHEDULE,
             Permission.VIEW_SCHEDULE_SETTINGS,
+            Permission.VIEW_USERS,
         }
     ),
     Role.HR: frozenset(
@@ -96,6 +102,7 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.VIEW_SCHEDULE,
             Permission.VIEW_OWN_SCHEDULE,
             Permission.VIEW_SCHEDULE_SETTINGS,
+            Permission.VIEW_USERS,
         }
     ),
     Role.EMPLOYEE: frozenset({Permission.VIEW_OWN_SCHEDULE, Permission.VIEW_SCHEDULE_SETTINGS}),

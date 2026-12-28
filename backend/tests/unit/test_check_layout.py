@@ -1401,6 +1401,10 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         "UnitRepository.update_timezone",
         "UserRepository.add",
         "UserRepository.set_password_hash",
+        # Issue #328 (ADR 0.0.0035): papel e vínculos de uma conta, na fila do restaurante.
+        # A trava não grava, mas só vale dentro da unidade de trabalho.
+        "UserRepository.lock_access_changes",
+        "UserRepository.update_access",
         "SessionRepository.add",
         "SessionRepository.revoke",
         "SessionRepository.revoke_all_for_user",

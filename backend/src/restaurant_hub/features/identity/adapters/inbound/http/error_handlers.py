@@ -43,6 +43,8 @@ from restaurant_hub.features.identity.application.errors import (
     InvalidRefreshTokenError,
     InvalidSetupTokenError,
     InvitationNotSentError,
+    LastOwnerError,
+    OwnAccessChangeError,
     PermissionDeniedError,
     RefreshTokenReuseError,
     RestaurantAlreadyExistsError,
@@ -59,6 +61,7 @@ from restaurant_hub.features.identity.application.errors import (
     UnitScopeRequiredError,
     UserAlreadyExistsError,
     UserNotFoundError,
+    UserNotVisibleError,
 )
 from restaurant_hub.features.identity.domain.exceptions.errors import (
     CrossTenantError,
@@ -141,6 +144,8 @@ IDENTITY_ERROR_STATUS: Final[dict[type[IdentityFailure], int]] = {
     TenantNotVisibleError: HTTP_FORBIDDEN,
     UnitScopeRequiredError: HTTP_FORBIDDEN,
     UnitNotVisibleError: HTTP_FORBIDDEN,
+    # Issue #328 — a conta alvo é de outro restaurante ou não existe: a mesma recusa.
+    UserNotVisibleError: HTTP_FORBIDDEN,
     # 404 — alvo inexistente. Note que `UserNotFoundError` e `UnitNotFoundError`
     # vindos do GUARD não chegam aqui: o guard os converte antes, para 401 e 403
     # respectivamente, fechando dois vazamentos de informação (concept §6).
@@ -154,6 +159,10 @@ IDENTITY_ERROR_STATUS: Final[dict[type[IdentityFailure], int]] = {
     UserAlreadyExistsError: HTTP_CONFLICT,
     UnitMembershipAlreadyExistsError: HTTP_CONFLICT,
     SessionAlreadyExistsError: HTTP_CONFLICT,
+    # Issue #328 — a edição de acesso contra quem pede e contra o estado do restaurante.
+    # Só chega aqui quem já passou da autorização; a mensagem não nomeia ninguém.
+    OwnAccessChangeError: HTTP_CONFLICT,
+    LastOwnerError: HTTP_CONFLICT,
     # 422 — invariante de domínio violada pelo conteúdo enviado.
     InvalidEmailError: HTTP_UNPROCESSABLE,
     InvalidRoleError: HTTP_UNPROCESSABLE,

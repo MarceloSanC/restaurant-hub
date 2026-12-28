@@ -190,6 +190,22 @@
 
 /* Impressão da escala (botão "Imprimir"): só o conteúdo marcado, sem o shell. */
 @media print {
+  /* Papel é branco: a impressão usa as cores do tema claro mesmo com a tela no escuro, e a borda
+     escurece para a grade da tabela sair legível em impressora comum. */
+  :root,
+  .dark {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.22 0.015 60);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.22 0.015 60);
+    --muted-foreground: oklch(0.4 0.015 60);
+    --border: oklch(0.75 0.005 75);
+  }
+
+  html.dark {
+    color-scheme: light;
+  }
+
   body {
     background: white;
     color: black;
@@ -202,6 +218,18 @@
   [data-print-root] {
     padding: 0 !important;
   }
+
+  /* A folha da escala tem 9 colunas: sai em A4 deitado, com margem que toda impressora alcança.
+     Página nomeada para não deitar as outras impressões (o link de acesso do funcionário);
+     no `body` porque, só na folha, o resto do shell abriria uma página em pé no fim. */
+  body:has([data-print-page='schedule']) {
+    page: schedule;
+  }
+}
+
+@page schedule {
+  size: A4 landscape;
+  margin: 10mm;
 }
 
 @media (prefers-reduced-motion: reduce) {

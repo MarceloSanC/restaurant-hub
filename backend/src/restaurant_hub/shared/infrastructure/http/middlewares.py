@@ -6,6 +6,8 @@ A ordem de registro importa: middlewares são executados de baixo para cima
 (o último registrado é o primeiro a processar a requisição).
 """
 
+from collections.abc import Sequence
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -14,21 +16,21 @@ from restaurant_hub.shared.infrastructure.http.credential_no_store import (
 )
 
 
-def register_middlewares(app: FastAPI) -> None:
+def register_middlewares(app: FastAPI, *, cors_allowed_origins: Sequence[str]) -> None:
     """Registra todos os middlewares na aplicação FastAPI.
 
     Configuração atual:
-    - CORS: permite todas as origens (ajuste para produção com lista explícita)
+    - CORS: só as origens de `CORS_ALLOWED_ORIGINS` (issue #329, ADR 0.0.0033).
+      Sem `allow_credentials`: o token viaja no cabeçalho `Authorization`, que não
+      depende dele; quem passar a usar cookie precisa ligá-lo.
     - Sem cache para resposta com credencial: `Cache-Control: no-store` e
       `Pragma: no-cache` em toda rota cujo schema de resposta marca um campo como
       credencial (`credential_no_store.py`, issue #61). A ordem em relação ao CORS
       não importa: os dois só acrescentam cabeçalhos, e nenhum lê os do outro.
     """
-    # CORS — em produção, substitua allow_origins=["*"] pela lista de domínios reais
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],  # FIXME: restringir em produção
-        allow_credentials=True,
+        allow_origins=cors_allowed_origins,
         allow_methods=["*"],
         allow_headers=["*"],
     )

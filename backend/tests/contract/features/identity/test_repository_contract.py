@@ -777,10 +777,118 @@ def test_invalidate_nao_reescreve_consumo_gravado(repos: Repositorios) -> None:
 def test_purge_de_setup_token_e_inclusivo_na_fronteira(repos: Repositorios) -> None:
     """`is_usable` é half-open, então em `expires_at == before` já expirou."""
     _com_usuario(repos)
-    repos.tokens_de_setup.add(_setup_token(expires_at=_NOW))
+    repos.tokens_de_setup.add(
+        _setup_token(expires_at=_NOW, purpose=SetupTokenPurpose.PASSWORD_RESET)
+    )
 
     assert repos.tokens_de_setup.purge_expired(_NOW) == 1
     assert repos.tokens_de_setup.find_by_fingerprint("sfp::abc") is None
+
+
+def test_purge_preserva_o_convite_em_aberto_e_leva_o_consumido(repos: Repositorios) -> None:
+    """Issue #328 — o convite vencido e não consumido é o que marca a conta pendente."""
+    _com_usuario(repos)
+    repos.tokens_de_setup.add(_setup_token("aberto", fingerprint="sfp::a", expires_at=_NOW))
+    repos.tokens_de_setup.add(
+        _setup_token("usado", fingerprint="sfp::b", expires_at=_NOW, consumed_at=_NOW)
+    )
+
+    assert repos.tokens_de_setup.purge_expired(_NOW) == 1
+    assert repos.tokens_de_setup.find_by_fingerprint("sfp::a") is not None
+    assert repos.tokens_de_setup.find_by_fingerprint("sfp::b") is None
+
+
+def test_contas_com_convite_em_aberto(repos: Repositorios) -> None:
+    """Issue #328 — só convite, só não consumido (mesmo vencido), só entre as pedidas."""
+    _semear_tenant(repos)
+    for n in ("aberto", "vencido", "consumido", "reset", "sem-token", "nao-pedida"):
+        repos.usuarios.add(_user(n, f"{n}@x.com"), _HASH)
+    antes = _NOW - timedelta(days=1)
+    for token in (
+        _setup_token("t1", user_id="aberto", fingerprint="f1"),
+        _setup_token("t2", user_id="vencido", fingerprint="f2", expires_at=antes),
+        _setup_token("t3", user_id="consumido", fingerprint="f3", consumed_at=_NOW),
+        _setup_token(
+            "t4", user_id="reset", fingerprint="f4", purpose=SetupTokenPurpose.PASSWORD_RESET
+        ),
+        _setup_token("t5", user_id="nao-pedida", fingerprint="f5"),
+    ):
+        repos.tokens_de_setup.add(token)
+    pedidas = [UserId(n) for n in ("aberto", "vencido", "consumido", "reset", "sem-token")]
+
+    assert repos.tokens_de_setup.list_users_with_open_invitation(pedidas) == {"aberto", "vencido"}
+    assert repos.tokens_de_setup.list_users_with_open_invitation([]) == frozenset()
+
+
+def _dois_tenants_com_vinculos(repos: Repositorios) -> None:
+    _semear_tenant(repos)
+    _semear_tenant(repos, "rest-b", "unit-b1")
+    repos.unidades.add(Unit(id=UnitId("unit-a2"), restaurant_id=RestaurantId("rest-a"), name="P"))
+    unidades = {u: repos.unidades.find_by_id(UnitId(u)) for u in ("unit-a1", "unit-a2", "unit-b1")}
+    for user_id, tenant, vinculos in (
+        ("dono-a", "rest-a", ()),
+        ("ger-a", "rest-a", ("unit-a1",)),
+        ("ger-b", "rest-b", ("unit-b1",)),
+    ):
+        user = _user(user_id, f"{user_id}@x.com", tenant, Role.MANAGER)
+        links = [user.link_to_unit(u) for n in vinculos if (u := unidades[n]) is not None]
+        repos.usuarios.add(user, _HASH, links)
+    repos.usuarios.add(_user("adm", "adm@x.com", None, Role.PLATFORM_ADMIN), _HASH)
+
+
+def test_contas_e_vinculos_do_tenant_nao_trazem_os_de_outro(repos: Repositorios) -> None:
+    """Issue #328 — o filtro de tenant é do repositório, nos dois métodos."""
+    _dois_tenants_com_vinculos(repos)
+
+    contas = repos.usuarios.list_by_tenant(RestaurantId("rest-a"))
+    vinculos = repos.usuarios.list_memberships_by_tenant(RestaurantId("rest-a"))
+
+    assert {(c.id, c.email.value, c.role, c.tenant_id) for c in contas} == {
+        ("dono-a", "dono-a@x.com", Role.MANAGER, "rest-a"),
+        ("ger-a", "ger-a@x.com", Role.MANAGER, "rest-a"),
+    }
+    assert {(v.user_id, v.unit_id) for v in vinculos} == {("ger-a", "unit-a1")}
+    assert repos.usuarios.list_by_tenant(RestaurantId("nao-existe")) == ()
+
+
+def test_update_access_troca_papel_e_vinculos_e_so_da_conta(repos: Repositorios) -> None:
+    """Issue #328 — a lista substitui a anterior; hash, e-mail e as outras contas ficam."""
+    _dois_tenants_com_vinculos(repos)
+    praia = repos.unidades.find_by_id(UnitId("unit-a2"))
+    gerente = repos.usuarios.find_by_id(UserId("ger-a"))
+    assert praia is not None
+    assert gerente is not None
+    novo = gerente.change_role(Role.HR)
+
+    repos.usuarios.update_access(novo, [novo.link_to_unit(praia)])
+
+    lido = repos.usuarios.find_by_id(UserId("ger-a"))
+    credenciais = repos.usuarios.find_credentials_by_email(Email("ger-a@x.com"))
+    assert lido is not None
+    assert credenciais is not None
+    assert (lido.role, lido.email.value) == (Role.HR, "ger-a@x.com")
+    assert credenciais.password_hash == _HASH
+    assert [m.unit_id for m in repos.usuarios.list_memberships(UserId("ger-a"))] == ["unit-a2"]
+    assert len(repos.usuarios.list_memberships(UserId("ger-b"))) == 1
+
+    repos.usuarios.update_access(novo, [])
+    assert repos.usuarios.list_memberships(UserId("ger-a")) == ()
+
+
+def test_update_access_de_conta_fora_do_tenant_nao_grava_nada(repos: Repositorios) -> None:
+    """Issue #328 — o tenant está no `WHERE`: a conta de outro restaurante não é tocada."""
+    _dois_tenants_com_vinculos(repos)
+    for impostor in (
+        _user("ger-b", "ger-b@x.com", "rest-a", Role.OWNER),
+        _user("fantasma", "fantasma@x.com", "rest-a", Role.OWNER),
+    ):
+        with pytest.raises(UserNotFoundError):
+            repos.usuarios.update_access(impostor, [])
+
+    intacto = repos.usuarios.find_by_id(UserId("ger-b"))
+    assert intacto is not None
+    assert intacto.role is Role.MANAGER
+    assert len(repos.usuarios.list_memberships(UserId("ger-b"))) == 1
 
 
 def test_purge_de_setup_token_preserva_valido(repos: Repositorios) -> None:

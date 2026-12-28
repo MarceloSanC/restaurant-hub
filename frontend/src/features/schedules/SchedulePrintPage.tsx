@@ -1,6 +1,5 @@
 import { ArrowLeft, Printer } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
-import { PLANNED } from '@/shared/api/planned'
 import { formatDateRange, formatDayShort, formatMinutes } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/button'
 import { Callout } from '@/shared/ui/callout'
@@ -14,7 +13,8 @@ import { bandsOfDay, coverageOf, daysOf, employeeWeeks } from './lib/schedule-vi
 /**
  * Folha de impressão da escala: funcionários × dias, com horário e função. Tudo fora da
  * folha leva `data-print-hide` (o CSS de impressão esconde o shell e os controles).
- * Desligados não aparecem — a leitura do servidor já os reconcilia.
+ * Desligados não aparecem — a leitura do servidor já os reconcilia. É a entrega da Stage 4.7
+ * do backend (ADR 4.7.0001 de lá): a "imagem" da escala é esta folha, em papel ou PDF.
  */
 export function SchedulePrintPage() {
   const { unitId, scheduleId } = useParams()
@@ -47,9 +47,8 @@ export function SchedulePrintPage() {
             ) : undefined
           }
         />
-        <Callout tone="info" title="Imagem para divulgar">
-          {PLANNED.scheduleImage.title} (para enviar no grupo da equipe) será gerada pelo servidor na Stage{' '}
-          {PLANNED.scheduleImage.stage} do backend. Por enquanto, imprima ou salve como PDF pelo navegador.
+        <Callout tone="info" title="Para enviar no grupo da equipe">
+          Clique em Imprimir e escolha “Salvar como PDF” como destino. A folha sai em A4 deitado.
         </Callout>
       </div>
 
@@ -87,7 +86,11 @@ function PrintSheet({
 }) {
   const weeks = employeeWeeks(bands)
   return (
-    <section aria-label="Folha de impressão" className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 print:border-0 print:p-0">
+    <section
+      aria-label="Folha de impressão"
+      data-print-page="schedule"
+      className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 print:rounded-none print:border-0 print:p-0"
+    >
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-semibold text-foreground">Escala — {unitName}</h2>
         <p className="tabular text-sm text-muted-foreground">
@@ -114,19 +117,23 @@ function PrintSheet({
           <tbody>
             {weeks.map((week) => (
               <tr key={week.employee_id} className="break-inside-avoid">
-                <th scope="row" className="border border-border px-2 py-1.5 text-left font-medium whitespace-nowrap">
+                <th scope="row" className="border border-border px-2 py-1.5 text-left font-medium whitespace-nowrap print:whitespace-normal">
                   {week.display_name}
                 </th>
-                {days.map((day) => (
-                  <td key={day} className="border border-border px-2 py-1.5 align-top">
-                    {(week.byDay.get(day) ?? []).map((shift) => (
-                      <div key={shift.assignment_id} className="flex flex-col">
-                        <span className="tabular font-medium whitespace-nowrap">{shift.time}</span>
-                        <span className="text-muted-foreground">{shift.functionName}</span>
-                      </div>
-                    ))}
-                  </td>
-                ))}
+                {days.map((day) => {
+                  const shifts = week.byDay.get(day) ?? []
+                  return (
+                    <td key={day} className="border border-border px-2 py-1.5 align-top">
+                      {shifts.length === 0 && <span className="text-muted-foreground">Folga</span>}
+                      {shifts.map((shift) => (
+                        <div key={shift.assignment_id} className="flex flex-col">
+                          <span className="tabular font-medium whitespace-nowrap">{shift.time}</span>
+                          <span className="text-muted-foreground">{shift.functionName}</span>
+                        </div>
+                      ))}
+                    </td>
+                  )
+                })}
                 <td className="tabular border border-border px-2 py-1.5 text-right whitespace-nowrap">{formatMinutes(week.minutes)}</td>
               </tr>
             ))}
