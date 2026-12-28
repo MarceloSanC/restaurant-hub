@@ -4,7 +4,7 @@ import { UserPlus } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { errorMessage, isApiError } from '@/shared/api/errors'
-import type { Role, MyUnitResponse, UserResponse } from '@/shared/api/schema'
+import type { Role, MyUnitResponse } from '@/shared/api/schema'
 import { Button } from '@/shared/ui/button'
 import { Callout } from '@/shared/ui/callout'
 import { RadioGroup, RadioItem } from '@/shared/ui/controls'
@@ -43,15 +43,7 @@ const MODES: Array<{ value: NewUserMode; label: string; hint: string }> = [
  * Novo usuário — os dois fluxos REAIS do backend num formulário só: convite por e-mail
  * (`POST /users/invitations`) e criação com senha (`POST /users`).
  */
-export function NewUserDialog({
-  actorRole,
-  units,
-  onCreated,
-}: {
-  actorRole: Role
-  units: MyUnitResponse[]
-  onCreated: (user: UserResponse, mode: NewUserMode) => void
-}) {
+export function NewUserDialog({ actorRole, units }: { actorRole: Role; units: MyUnitResponse[] }) {
   const uid = useId()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -83,7 +75,6 @@ export function NewUserDialog({
     setServerError(null)
     try {
       const user = await mutation.mutateAsync(values)
-      onCreated(user, mode)
       await queryClient.invalidateQueries({ queryKey: usersKeys.all })
       toast.success(
         mode === 'invite'

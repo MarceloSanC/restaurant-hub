@@ -12,9 +12,9 @@
 import type { IsoDate, NaiveDateTime } from '@/shared/lib/datetime'
 import type { PlannedRef } from './errors'
 import type {
+  AccountStatus,
   EmployeeResponse,
   JobFunctionResponse,
-  Role,
   ScheduleOperation,
   UnitResponse,
   UserResponse,
@@ -28,8 +28,6 @@ import type {
 export const PLANNED = {
   restaurantList: { stage: null, title: 'A listagem de restaurantes da plataforma' },
   ownerEmailFix: { stage: null, title: 'A correção do e-mail de um dono com convite pendente (issue #172)' },
-  unitEdit: { stage: null, title: 'A edição da unidade (nome e fuso horário)' },
-  userList: { stage: null, title: 'A listagem e a edição de usuários e acessos' },
   scheduleChanges: { stage: null, title: 'A trilha de alterações da escala (quem mudou, quando)' },
   autofill: { stage: '5.2', title: 'O auto-preenchimento da escala' },
   timeclock: { stage: '7.4', title: 'O ponto Control iD (previsto × realizado)' },
@@ -45,24 +43,6 @@ export type PlannedKey = keyof typeof PLANNED
 export interface RestaurantRef {
   id: string
   name: string
-}
-
-export interface UpdateUnitRequest {
-  name?: string
-  timezone?: string
-}
-
-export type AccountStatus = 'pending' | 'active' | 'disabled'
-
-export interface UserSummary extends UserResponse {
-  status: AccountStatus
-  /** Registro de funcionário vinculado, quando houver. */
-  employee_ids: string[]
-}
-
-export interface UpdateUserAccessRequest {
-  role?: Role
-  unit_ids?: string[]
 }
 
 export interface RestaurantSummary extends RestaurantRef {

@@ -1,9 +1,7 @@
 import { Store } from 'lucide-react'
 import { ApiError } from '@/shared/api/errors'
-import { PLANNED } from '@/shared/api/planned'
 import type { MyUnitResponse } from '@/shared/api/schema'
-import { env } from '@/shared/config/env'
-import { Callout } from '@/shared/ui/callout'
+import { DESKTOP_QUERY, useMediaQuery } from '@/shared/lib/useMediaQuery'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card'
 import { useDocumentTitle } from '@/shared/ui/page'
 import { PageSkeleton } from '@/shared/ui/skeleton'
@@ -11,9 +9,9 @@ import { EmptyState, ErrorState } from '@/shared/ui/states'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { useSession } from '@/entities/session'
 import { useWorkspace } from '@/entities/workspace'
+import { ChangeTimezoneDialog } from './components/ChangeTimezoneDialog'
 import { CopyId } from './components/CopyId'
 import { CreateUnitDialog } from './components/CreateUnitDialog'
-import { EditUnitDialog } from './components/EditUnitDialog'
 import { timezoneLabel } from './timezones'
 
 const FORBIDDEN = new ApiError({ status: 403, type: 'forbidden' })
@@ -21,8 +19,8 @@ const FORBIDDEN = new ApiError({ status: 403, type: 'forbidden' })
 /**
  * Configurações → Restaurante e unidades (`manage_tenant`: só o dono).
  *
- * Criar unidade é REAL. A listagem é a do `GET /me` (para o dono, todas as unidades do
- * restaurante). Renomear e trocar o fuso continuam previstos (lacuna sem Stage).
+ * A listagem é a do `GET /me` (para o dono, todas as unidades do restaurante). Criar e trocar o
+ * fuso têm rota; renomear não existe na API (pedido #12 de `docs/backend-requests.md`).
  */
 export function UnitsSettingsPage() {
   useDocumentTitle('Restaurante e unidades')
@@ -34,8 +32,6 @@ export function UnitsSettingsPage() {
   if (workspace.isError) return <ErrorState error={workspace.error} onRetry={() => void workspace.refetch()} />
 
   const { restaurant, units } = workspace.data
-  // Edição (nome/fuso) é rota PREVISTA: no modo live ela aparece como "em desenvolvimento".
-  const editAvailable = env.apiMode === 'mock'
 
   return (
     <div className="flex flex-col gap-6">
@@ -71,19 +67,13 @@ export function UnitsSettingsPage() {
             <CreateUnitDialog restaurantId={tenantId} />
           </div>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+        <CardContent>
           {units.length === 0 ? (
             <EmptyState icon={Store} title="Nenhuma unidade ainda">
               Crie a primeira unidade em “Nova unidade” para cadastrar a equipe e montar a escala.
             </EmptyState>
           ) : (
-            <UnitsTable units={units} editAvailable={editAvailable} />
-          )}
-          {!editAvailable && (
-            <Callout tone="info" title="Renomear unidade e ajustar o fuso: ainda não disponível">
-              {PLANNED.unitEdit.title} ainda não existe na API (lacuna registrada para o backend). O fuso é escolhido ao criar
-              a unidade; os horários da escala são horários de parede dela, gravados e exibidos como digitados.
-            </Callout>
+            <UnitsList restaurantId={tenantId} units={units} />
           )}
         </CardContent>
       </Card>
@@ -91,13 +81,41 @@ export function UnitsSettingsPage() {
   )
 }
 
-function UnitsTable({ units, editAvailable }: { units: MyUnitResponse[]; editAvailable: boolean }) {
+interface UnitsListProps {
+  restaurantId: string
+  units: MyUnitResponse[]
+}
+
+/** Tabela no computador, cartões no celular (a ação não fica escondida na rolagem). */
+function UnitsList(props: UnitsListProps) {
+  const isDesktop = useMediaQuery(DESKTOP_QUERY)
+  return isDesktop ? <UnitsTable {...props} /> : <UnitCards {...props} />
+}
+
+function UnitCards({ restaurantId, units }: UnitsListProps) {
+  return (
+    <ul aria-label="Unidades" className="flex flex-col divide-y divide-border">
+      {units.map((unit) => (
+        <li key={unit.id} className="flex flex-col gap-3 py-4 last:pb-0">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="font-medium wrap-anywhere text-foreground">{unit.name}</span>
+            <CopyId id={unit.id} label={`Copiar identificador de ${unit.name}`} />
+            <span className="text-sm text-muted-foreground">{timezoneLabel(unit.timezone)}</span>
+          </div>
+          <ChangeTimezoneDialog restaurantId={restaurantId} unit={unit} size="default" />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function UnitsTable({ restaurantId, units }: UnitsListProps) {
   return (
     <Table>
       <TableHeader>
         <TableRow>
           <TableHead>Unidade</TableHead>
-          {editAvailable && <TableHead>Fuso horário</TableHead>}
+          <TableHead>Fuso horário</TableHead>
           <TableHead>
             <span className="sr-only">Ações</span>
           </TableHead>
@@ -112,10 +130,10 @@ function UnitsTable({ units, editAvailable }: { units: MyUnitResponse[]; editAva
                 <CopyId id={unit.id} label={`Copiar identificador de ${unit.name}`} />
               </div>
             </TableCell>
-            {editAvailable && <TableCell>{timezoneLabel(unit.timezone)}</TableCell>}
+            <TableCell>{timezoneLabel(unit.timezone)}</TableCell>
             <TableCell>
-              <div className="flex justify-end gap-2">
-                {editAvailable && <EditUnitDialog unit={unit} />}
+              <div className="flex justify-end">
+                <ChangeTimezoneDialog restaurantId={restaurantId} unit={unit} />
               </div>
             </TableCell>
           </TableRow>

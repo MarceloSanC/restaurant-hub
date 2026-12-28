@@ -74,7 +74,7 @@ describe('ErrorState', () => {
 
 describe('NotAvailableState', () => {
   it('lacuna sem Stage', () => {
-    render(<NotAvailableState planned={PLANNED.userList} />)
+    render(<NotAvailableState planned={PLANNED.restaurantList} />)
     expect(screen.getByRole('status')).toHaveTextContent(/o pedido está registrado como lacuna da API/)
     expect(screen.getByRole('status')).toHaveTextContent('VITE_USE_MOCK=true')
   })
@@ -137,7 +137,7 @@ describe('PreviewNotice / PreviewBadge', () => {
   })
 
   it('modo mock: lacuna sem Stage', () => {
-    render(<PreviewNotice planned={PLANNED.userList} />)
+    render(<PreviewNotice planned={PLANNED.restaurantList} />)
     expect(screen.getByRole('note')).toHaveTextContent('(lacuna registrada para o backend)')
   })
 
@@ -150,7 +150,7 @@ describe('PreviewNotice / PreviewBadge', () => {
   it('PreviewBadge mostra a Stage quando há e "Lacuna da API" no title quando não', () => {
     const { rerender } = render(<PreviewBadge planned={PLANNED.hub} />)
     expect(screen.getByText('Prévia · Stage 8.2')).toHaveAttribute('title', 'Depende da Stage 8.2 do backend')
-    rerender(<PreviewBadge planned={PLANNED.userList} />)
+    rerender(<PreviewBadge planned={PLANNED.restaurantList} />)
     expect(screen.getByText('Prévia')).toHaveAttribute('title', 'Lacuna da API')
   })
 })

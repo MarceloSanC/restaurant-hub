@@ -129,6 +129,7 @@ type Perm =
   | 'manage_platform'
   | 'manage_tenant'
   | 'manage_users'
+  | 'view_users'
   | 'manage_staff'
   | 'manage_job_functions'
   | 'view_schedule'
@@ -142,6 +143,7 @@ const PERMS: Record<Role, Perm[]> = {
   owner: [
     'manage_tenant',
     'manage_users',
+    'view_users',
     'manage_staff',
     'manage_job_functions',
     'view_schedule',
@@ -152,6 +154,7 @@ const PERMS: Record<Role, Perm[]> = {
   ],
   manager: [
     'manage_users',
+    'view_users',
     'manage_staff',
     'manage_job_functions',
     'view_schedule',
@@ -159,7 +162,7 @@ const PERMS: Record<Role, Perm[]> = {
     'view_own_schedule',
     'view_schedule_settings',
   ],
-  hr: ['manage_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule', 'view_schedule_settings'],
+  hr: ['manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule', 'view_schedule_settings'],
   employee: ['view_own_schedule', 'view_schedule_settings'],
 }
 
@@ -175,6 +178,11 @@ const GRANTABLE_WITHOUT_HOLDING: ReadonlySet<Perm> = new Set<Perm>(['manage_sche
  */
 export function requiredToGrant(role: Role): readonly Perm[] {
   return PERMS[role].filter((perm) => !GRANTABLE_WITHOUT_HOLDING.has(perm))
+}
+
+/** `true` se trocar o papel `from` por `to` tira alguma permissão. */
+export function permissionsLost(from: Role, to: Role): boolean {
+  return PERMS[from].some((perm) => !PERMS[to].includes(perm))
 }
 
 export function can(user: MockUser, perm: Perm): boolean {
