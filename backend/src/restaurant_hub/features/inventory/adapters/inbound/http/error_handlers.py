@@ -1,8 +1,8 @@
 """Mapa exceção → status HTTP do BC inventory (ADR 3.9.0001), com as faixas de staff.
 
-404: o recurso endereçado não existe. 409: conflito com o que está gravado. 422: o pedido
-viola uma regra por si só. **401 e 403 não aparecem**: são de identity, com corpo constante
-(L-IG1).
+404: o recurso endereçado não existe. 409: conflito com o que está gravado. 413: o arquivo da
+nota é grande demais. 422: o pedido viola uma regra por si só. **401 e 403 não aparecem**: são de
+identity, com corpo constante (L-IG1).
 
 O corpo é o de scheduling (ADR 4.5.0002): `{"detail", "type": "inventory_error", "code"}`, em
 que `code` é o nome da classe em snake_case sem `Error`, e é por ele que o cliente decide.
@@ -20,7 +20,10 @@ from restaurant_hub.features.inventory.application.errors import (
     IngredientNotFoundError,
     InvalidStockRequestError,
     InventoryApplicationError,
+    InvoiceNotAcceptedError,
+    InvoiceTooLargeError,
     StockEntryNotFoundError,
+    UnreadableInvoiceError,
 )
 from restaurant_hub.features.inventory.domain.exceptions.errors import (
     EntryAlreadyReversedError,
@@ -29,6 +32,7 @@ from restaurant_hub.features.inventory.domain.exceptions.errors import (
     InvalidEntryNoteError,
     InvalidIdentifierError,
     InvalidIngredientNameError,
+    InvalidInvoiceError,
     InvalidQuantityError,
     InvalidStockEntryError,
     InventoryError,
@@ -38,6 +42,7 @@ type InventoryFailure = InventoryError | InventoryApplicationError
 
 HTTP_NOT_FOUND: Final = 404
 HTTP_CONFLICT: Final = 409
+HTTP_CONTENT_TOO_LARGE: Final = 413
 HTTP_UNPROCESSABLE: Final = 422
 
 INVENTORY_ERROR_TYPE: Final = "inventory_error"
@@ -57,6 +62,11 @@ INVENTORY_ERROR_STATUS: Final[dict[type[InventoryFailure], int]] = {
     InvalidStockRequestError: HTTP_UNPROCESSABLE,
     # Entrada por totalidade: o lançamento é montado pelo domínio, não pelo cliente.
     InvalidStockEntryError: HTTP_UNPROCESSABLE,
+    # Nota de compra (Stages 9.3 e 9.4).
+    InvoiceTooLargeError: HTTP_CONTENT_TOO_LARGE,
+    UnreadableInvoiceError: HTTP_UNPROCESSABLE,
+    InvoiceNotAcceptedError: HTTP_UNPROCESSABLE,
+    InvalidInvoiceError: HTTP_UNPROCESSABLE,
 }
 
 _CAMEL_BOUNDARY: Final = re.compile(r"(?<!^)(?=[A-Z])")

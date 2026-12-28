@@ -68,3 +68,13 @@ class EntryPrecedesCountError(InventoryError):
             f"o lançamento {number} é anterior a uma contagem, que já corrigiu o saldo; "
             "se o saldo está errado, conte de novo"
         )
+
+
+# --- nota de compra (Stages 9.3 e 9.4) -------------------------------------------------------
+
+
+class InvalidInvoiceError(InventoryError):
+    """Dado da nota de compra fora do que a NF-e admite."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"nota de compra inválida: {reason}")

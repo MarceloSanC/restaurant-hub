@@ -383,6 +383,7 @@ forbidden_modules =
     httpx
     argon2
     jwt
+    defusedxml
 
 [importlinter:contract:inventory-application-purity]
 name = features.inventory.application nao importa adapters nem frameworks (LAYOUT §3 Application)
@@ -403,6 +404,7 @@ forbidden_modules =
     httpx
     argon2
     jwt
+    defusedxml
 
 # Ativado na Stage 3.1, quando o 2º BC (staff) passou a existir — contrato de
 # independência entre bounded contexts planejado no cabeçalho deste arquivo

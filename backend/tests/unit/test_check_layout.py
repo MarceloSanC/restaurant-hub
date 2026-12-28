@@ -1570,6 +1570,10 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
         "fetch_after": _NAO_GRAVA,
         "list_people": _NAO_GRAVA,
     },
+    # Stage 9.3: o XML da nota de compra, lido em memória.
+    ("features/inventory/application/ports/out/invoice_reader.py", "InvoiceReader"): {
+        "read": _NAO_GRAVA,
+    },
     ("shared/application/ports/out/clock.py", "Clock"): {"now": _NAO_GRAVA},
     # E-mail depois do commit: fora da contagem por propósito (ADR 2.6.0002 §3).
     ("shared/application/ports/out/email_sender.py", "EmailSender"): {"send": _NAO_GRAVA},

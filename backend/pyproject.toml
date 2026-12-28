@@ -44,6 +44,9 @@ dependencies = [
     # Sem marcador de plataforma: o mesmo conjunto de chaves em todo ambiente,
     # inclusive numa imagem sem `/usr/share/zoneinfo`.
     "tzdata>=2024.1",
+    # defusedxml: leitura do XML da NF-e, que chega de fora (ADR 9.3.0001). É a que a doc do
+    # Python e o OWASP indicam para XML não confiável; pura, sobre o `expat` do CPython.
+    "defusedxml>=0.7.1",
 ]
 
 [project.optional-dependencies]

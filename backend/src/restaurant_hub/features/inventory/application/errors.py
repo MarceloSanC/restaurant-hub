@@ -46,3 +46,27 @@ class IngredientInUseError(InventoryError):
 
     def __init__(self, ingredient_id: str) -> None:
         super().__init__(f"insumo com lançamentos não pode ser apagado: {ingredient_id!r}")
+
+
+# --- nota de compra (Stages 9.3 e 9.4) -------------------------------------------------------
+
+
+class InvoiceTooLargeError(InventoryApplicationError):
+    """O arquivo passa do tamanho que uma nota pode ter; nada dele foi lido."""
+
+    def __init__(self, limit: int) -> None:
+        super().__init__(f"o arquivo da nota passa de {limit} bytes")
+
+
+class UnreadableInvoiceError(InventoryApplicationError):
+    """O arquivo não é o XML de uma NF-e autorizada, ou traz construção proibida."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"não foi possível ler a nota: {reason}")
+
+
+class InvoiceNotAcceptedError(InventoryApplicationError):
+    """NF-e legível que não é compra de mercadoria com valor fiscal."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"a nota não dá entrada no estoque: {reason}")

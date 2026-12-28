@@ -28,6 +28,7 @@ _FAIXAS = {
         "entry_already_reversed",
         "entry_precedes_count",
     },
+    413: {"invoice_too_large"},
     422: {
         "invalid_identifier",
         "invalid_ingredient_name",
@@ -35,6 +36,9 @@ _FAIXAS = {
         "invalid_entry_note",
         "invalid_stock_request",
         "invalid_stock_entry",
+        "unreadable_invoice",
+        "invoice_not_accepted",
+        "invalid_invoice",
     },
 }
 
