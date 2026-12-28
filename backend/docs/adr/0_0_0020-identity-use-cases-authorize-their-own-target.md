@@ -353,3 +353,17 @@ com a unidade do command no pedido (`unit_ids=(command.unit_id,)`), para que o p
 faixa 403 de corpo constante. Entra em `CENARIOS`, `_MATRIZ_R3` e `_FORMA_R3` de
 `test_use_cases_authorize.py`. O inventário passa a vinte e um use cases na pasta, oito afetados e
 treze exclusões nomeadas. Nota *append-only*; o corpo acima não foi editado.
+
+## Nota — `GetLoginEmailsUseCase` entra no inventário como facade-only
+
+**2026-12-27 — issue #322 ([ADR 4.6.0001](./4_6_0001-publication-emails-the-affected-staff-after-commit-when-the-restaurant-opts-in.md) §4).**
+Um use case novo de identity, classificado contra §Inventory: `GetLoginEmailsUseCase`, a leitura
+do e-mail de login de um lote de contas, tem como único chamador `IdentityFacade.login_emails`,
+consumida pelo diretório de e-mails de login de scheduling (o aviso de publicação da escala, Stage
+4.6). Fica **fora**, facade-only, pela mesma razão das anteriores: a fachada não autoriza, e quem a
+chama responde pela autorização do seu lado (`PublishScheduleUseCase` autoriza a publicação antes
+de avisar). É só leitura e endereçado pelo tenant: conta de outro restaurante, ou sem restaurante,
+é omitida como a desconhecida. O inventário passa a vinte e dois use cases na pasta, oito afetados
+e catorze exclusões nomeadas; a exclusão e o alcance estão em `test_use_cases_authorize.py` e no
+contrato `identity-facade-only-reach` do `.importlinter`. Nota *append-only*; o corpo acima não foi
+editado.

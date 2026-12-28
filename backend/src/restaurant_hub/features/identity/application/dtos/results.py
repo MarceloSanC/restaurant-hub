@@ -129,6 +129,18 @@ class UnitTimezoneResult:
 
 
 @dataclass(frozen=True)
+class LoginEmailResult:
+    """O e-mail de login de uma conta do tenant pedido (issue #322, ADR 4.6.0001 §4).
+
+    Carrega o `Email`, não o texto: a conversão para primitivo é da fachada, como
+    em `AccountRoleResult`. É endereço de contato, não credencial.
+    """
+
+    user_id: UserId
+    email: Email
+
+
+@dataclass(frozen=True)
 class AccountSummaryResult:
     """Quem é uma conta, para quem vai vinculá-la (Stage 3.10, ADR 3.10.0002 §2).
 

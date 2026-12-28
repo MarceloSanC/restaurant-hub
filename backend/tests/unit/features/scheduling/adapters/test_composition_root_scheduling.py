@@ -27,7 +27,10 @@ from restaurant_hub.composition_root import (
     build_http_wiring,
     wire_dependencies,
 )
-from restaurant_hub.features.identity.application.facade import IdentityAccessFacade
+from restaurant_hub.features.identity.application.facade import (
+    IdentityAccessFacade,
+    IdentityFacade,
+)
 from restaurant_hub.features.scheduling.adapters.inbound.http import (
     dependencies as scheduling_dependencies,
 )
@@ -36,6 +39,9 @@ from restaurant_hub.features.scheduling.adapters.inbound.http import (
 )
 from restaurant_hub.features.scheduling.adapters.out.identity.local_access_guard import (
     LocalAccessGuard,
+)
+from restaurant_hub.features.scheduling.adapters.out.identity.local_login_email_directory import (
+    LocalLoginEmailDirectory,
 )
 from restaurant_hub.features.scheduling.adapters.out.postgres.schedule_config_repository import (
     PostgresScheduleConfigRepository,
@@ -172,6 +178,23 @@ def test_o_guard_decide_sobre_o_mesmo_authorize_action_e_autentica_pelo_mesmo_id
     autenticar = guard._authenticate_request
     assert getattr(autenticar, "__self__", None) is deps.identity_guard
     assert getattr(autenticar, "__func__", None) is type(deps.identity_guard).authenticate_principal
+
+
+def test_o_aviso_le_os_emails_pela_mesma_fachada_de_identity_do_gateway_de_staff() -> None:
+    """Issue #322 — o diretório de e-mails sobre a `IdentityFacade`, não sobre o repositório.
+
+    A **mesma** instância que serve o gateway de staff (um grafo, não dois), e a leitura
+    por baixo dela sobre o **mesmo** `users` que cria as contas: um segundo repositório
+    responderia "sem login" ao funcionário recém-provisionado, e o aviso não sairia.
+    """
+    deps = _dependencias()
+    diretorio = deps.scheduling_publish_schedule._login_emails
+    assert isinstance(diretorio, LocalLoginEmailDirectory)
+    fachada = diretorio._identity
+    assert isinstance(fachada, IdentityFacade)
+    gateway = deps.staff_identity_gateway
+    assert fachada is getattr(gateway, "_facade", None)
+    assert fachada._get_login_emails._users is deps.identity_invite_user._users
 
 
 def test_duas_chamadas_devolvem_grafos_independentes() -> None:

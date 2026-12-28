@@ -470,6 +470,7 @@ _EXCLUSOES: dict[str, str] = {
     "get_account_role": "só a fachada o chama; o consumidor autoriza (ADR 3.5.0001 §1)",
     "get_unit_timezone": "só a fachada o chama; o consumidor autoriza (issue #198, ADR 4.1.0005)",
     "find_account_by_email": "só a fachada o chama; o consumidor autoriza (ADR 3.10.0002 §2)",
+    "get_login_emails": "só a fachada o chama; o consumidor autoriza (issue #322, ADR 4.6.0001 §4)",
     "get_my_account": (
         "o token verificado é a autoridade; o único alvo é o próprio ator (ADR 0.0.0026 §4)"
     ),
@@ -485,6 +486,7 @@ _FACADE_ONLY = frozenset(
         "get_account_role",
         "get_unit_timezone",
         "find_account_by_email",
+        "get_login_emails",
     }
 )
 _IMPORTADORES_PERMITIDOS = frozenset(

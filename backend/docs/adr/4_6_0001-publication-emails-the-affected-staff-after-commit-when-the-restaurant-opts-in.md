@@ -5,7 +5,7 @@ when-use: Reference before changing who is "affected" by a publication, the cont
 keywords: [adr, scheduling, notification, email, email-sender, publish, settings, after-commit, staff, identity]
 status: accepted
 created_at: 2026-12-14
-updated_at: 2026-12-14
+updated_at: 2026-12-27
 adr_id: 4.6.0001
 decision: 'notify_on_publish is a NOT NULL boolean column of scheduling_settings (migration 0011, existing rows off, default off) carried whole by GET/PUT /scheduling-settings (strict, required on PUT); when it is on, PublishScheduleUseCase, after the save, sends one EmailMessage through the shared EmailSender to the login e-mail of every active employee whose shifts in that schedule, as "my schedule" shows them, were introduced, changed or removed by the batch; the e-mail is resolved through StaffMember.user_id (staff facade now exposes it) and a new read-only port LoginEmailDirectory served by an adapter that receives UserRepository.find_by_id from the composition root; every failure of the lookup or of a send is logged without address and absorbed; no debounce.'
 context_stage: 4.6-schedule-notifications
@@ -111,3 +111,20 @@ boolean on the response and on the PUT.
 - `features/scheduling/application/use_cases/_publication_notice.py`,
   `features/scheduling/application/ports/out/login_email_directory.py`,
   `features/scheduling/adapters/out/identity/local_login_email_directory.py`.
+
+## Nota — §4: o e-mail de login passa a ser lido pela `IdentityFacade`
+
+**2026-12-27 — issue #322.** O follow-up que §4 nomeia, feito como ele previu: `IdentityFacade`
+ganha a leitura `login_emails(tenant_id, user_ids) -> {user_id: e-mail}`, sobre o use case
+facade-only `GetLoginEmailsUseCase` (nota de mesma data no
+[ADR 0.0.0020](./0_0_0020-identity-use-cases-authorize-their-own-target.md)). O filtro de tenant
+(L-LE1) e o lote (L-LE2) passam a ser cumpridos por identity, dono da conta: conta desconhecida,
+de outro restaurante ou sem restaurante fica fora do mapa. `LocalLoginEmailDirectory` recebe a
+fachada no construtor e só repassa; o `composition_root` liga a **mesma** instância da fachada que
+serve o gateway de staff e deixa de montar o chamável sobre `users.find_by_id`. Com isso a
+consequência *"Scheduling's adapter depends on the shape of identity's `User`"* deixa de valer: o
+adapter importa só `identity.application.facade`, pelo par já nomeado no `bc-independence` (ADR
+4.5.0003), e não lê a entidade. O port `LoginEmailDirectory`, as suas leis, a classificação na
+regra 10 e a absorção da falha (§3) não mudam. O e-mail continua sem nome de unidade e de
+restaurante; essa leitura fica para quando o produto pedir. Nota *append-only*; o corpo acima não
+foi editado.

@@ -24,6 +24,7 @@ from restaurant_hub.features.identity.application import facade as modulo_facade
 from restaurant_hub.features.identity.application.dtos.commands import (
     FindAccountByEmailCommand,
     GetAccountRoleCommand,
+    GetLoginEmailsCommand,
     GetUnitTimezoneCommand,
     ProvisionAccountCommand,
     RevokeAllSessionsCommand,
@@ -33,6 +34,7 @@ from restaurant_hub.features.identity.application.dtos.identifiers import Passwo
 from restaurant_hub.features.identity.application.dtos.results import (
     AccountRoleResult,
     AccountSummaryResult,
+    LoginEmailResult,
     ProvisionedAccountResult,
     UnitTimezoneResult,
     UserResult,
@@ -58,6 +60,9 @@ from restaurant_hub.features.identity.application.use_cases.find_account_by_emai
 )
 from restaurant_hub.features.identity.application.use_cases.get_account_role import (
     GetAccountRoleUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.get_login_emails import (
+    GetLoginEmailsUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.get_unit_timezone import (
     GetUnitTimezoneUseCase,
@@ -196,21 +201,43 @@ class _EspiaoDeConta(FindAccountByEmailUseCase):
         return self._devolve
 
 
-def _fachada_espia(
+class _EspiaoDeEmails(GetLoginEmailsUseCase):
+    def __init__(
+        self, *, devolve: tuple[LoginEmailResult, ...] = (), levanta: Exception | None = None
+    ) -> None:
+        self.commands: list[GetLoginEmailsCommand] = []
+        self._devolve = devolve
+        self._levanta = levanta
+
+    def execute(self, command: GetLoginEmailsCommand) -> tuple[LoginEmailResult, ...]:
+        self.commands.append(command)
+        if self._levanta is not None:
+            raise self._levanta
+        return self._devolve
+
+
+def _fachada_espia(  # noqa: PLR0913 — um espião opcional por use case da fachada
     *,
     provision: _EspiaoDeProvisionamento | None = None,
     send: _EspiaoDeEnvio | None = None,
     revoke: _EspiaoDeRevogacao | None = None,
     role: _EspiaoDePapel | None = None,
     account: _EspiaoDeConta | None = None,
+    emails: _EspiaoDeEmails | None = None,
 ) -> tuple[IdentityFacade, _EspiaoDeProvisionamento, _EspiaoDeEnvio, _EspiaoDeRevogacao]:
-    """Os espiões do papel e da conta não voltam na tupla: quem os quer passa o seu."""
+    """Os espiões de leitura não voltam na tupla: quem os quer passa o seu."""
     provision = provision or _EspiaoDeProvisionamento()
     send = send or _EspiaoDeEnvio()
     revoke = revoke or _EspiaoDeRevogacao()
     role = role or _EspiaoDePapel()
     account = account or _EspiaoDeConta()
-    return IdentityFacade(provision, send, revoke, role, account), provision, send, revoke
+    emails = emails or _EspiaoDeEmails()
+    return (
+        IdentityFacade(provision, send, revoke, role, account, emails),
+        provision,
+        send,
+        revoke,
+    )
 
 
 def _provisionar(  # noqa: PLR0913 — os cinco argumentos nomeados da fachada, com defaults
@@ -311,6 +338,32 @@ class TestConversaoDePrimitivos:
         fachada, _, _, _ = _fachada_espia(role=_EspiaoDePapel(devolve=None))
 
         assert fachada.account_role("nunca-existiu") is None
+
+    def test_login_emails_converte_os_primitivos_e_devolve_o_texto_do_email(self) -> None:
+        """Issue #322: o tenant e os ids entram em VO; o e-mail sai em texto."""
+        espiao = _EspiaoDeEmails(
+            devolve=(
+                LoginEmailResult(user_id=UserId("user-1"), email=Email("Ana@Cantina.com")),
+                LoginEmailResult(user_id=UserId("user-2"), email=Email("bia@cantina.com")),
+            )
+        )
+        fachada, _, _, _ = _fachada_espia(emails=espiao)
+
+        emails = fachada.login_emails(tenant_id="rest-a", user_ids=["user-2", "user-1", "user-2"])
+
+        assert emails == {"user-1": "ana@cantina.com", "user-2": "bia@cantina.com"}
+        assert all(type(chave) is str and type(valor) is str for chave, valor in emails.items())
+        assert espiao.commands == [
+            GetLoginEmailsCommand(
+                tenant_id=RestaurantId("rest-a"),
+                user_ids=frozenset({UserId("user-1"), UserId("user-2")}),
+            )
+        ]
+
+    def test_login_emails_sem_contas_e_mapa_vazio(self) -> None:
+        fachada, _, _, _ = _fachada_espia(emails=_EspiaoDeEmails(devolve=()))
+
+        assert fachada.login_emails(tenant_id="rest-a", user_ids=frozenset({"user-x"})) == {}
 
     def test_find_account_by_email_converte_para_primitivos(self) -> None:
         """Stage 3.10: o resultado sai em texto, sem tipo de identity (propriedade 1)."""
@@ -583,8 +636,35 @@ class TestSobreOsUseCasesReais:
             RevokeAllSessionsUseCase(InMemorySessionRepository(), clock),
             GetAccountRoleUseCase(users),
             FindAccountByEmailUseCase(users),
+            GetLoginEmailsUseCase(users),
         )
         return fachada, users, sender
+
+    def test_login_emails_le_o_email_da_conta_provisionada_so_no_tenant_dela(self) -> None:
+        """Issue #322 — pelo grafo real: o e-mail normalizado, e nada fora do tenant."""
+        fachada, _, _ = self._fachada_real()
+        conta = _provisionar(fachada)
+
+        pedidos = {conta.user_id, "nunca-existiu"}
+
+        assert fachada.login_emails(tenant_id="rest-a", user_ids=pedidos) == {
+            conta.user_id: "maria@cantina.com"
+        }
+        assert fachada.login_emails(tenant_id="rest-b", user_ids=pedidos) == {}
+
+    def test_falha_do_repositorio_atravessa_a_leitura_de_emails(self) -> None:
+        falha = RuntimeError("banco fora")
+
+        class _UsuariosQueFalham(InMemoryUserRepository):
+            def find_by_id(self, user_id: UserId) -> User | None:
+                raise falha
+
+        fachada, _, _ = self._fachada_real(_UsuariosQueFalham())
+
+        with pytest.raises(RuntimeError) as excinfo:
+            fachada.login_emails(tenant_id="rest-a", user_ids=["user-1"])
+
+        assert excinfo.value is falha
 
     def test_o_papel_da_conta_provisionada_e_employee_e_o_desconhecido_e_none(self) -> None:
         fachada, _, _ = self._fachada_real()
