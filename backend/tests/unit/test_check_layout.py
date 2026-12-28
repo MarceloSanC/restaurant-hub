@@ -1440,6 +1440,8 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         "IngredientRepository.delete",
         "StockEntryRepository.record",
         "StockEntryRepository.record_reversal",
+        # Stage 13.1: a assinatura e o pagamento, numa transação do adapter (L-SU2).
+        "SubscriptionRepository.record_payment",
     }
     assert check_layout.is_write("IdentityGateway", "provision_employee_login", portas)
     assert check_layout.is_write("IdentityGateway", "revoke_login_sessions", portas)
@@ -1534,6 +1536,25 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     ("features/catalog/application/ports/out/access_guard.py", "AccessGuard"): {
         "authenticate": _NAO_GRAVA,
         "authorize_tenant": _NAO_GRAVA,
+    },
+    # Stage 13.1 — billing.
+    ("features/billing/application/ports/out/access_guard.py", "AccessGuard"): {
+        "authenticate": _NAO_GRAVA,
+        "authorize_tenant": _NAO_GRAVA,
+        "authorize_platform": _NAO_GRAVA,
+    },
+    ("features/billing/application/ports/out/payment_provider.py", "PaymentProvider"): {
+        "start_collection": _GRAVA,
+        "change_amount": _GRAVA,
+        "stop_collection": _GRAVA,
+        "list_charges": _NAO_GRAVA,
+    },
+    (
+        "features/billing/application/ports/out/restaurant_directory.py",
+        "RestaurantDirectory",
+    ): {
+        "find_restaurant": _NAO_GRAVA,
+        "list_restaurants": _NAO_GRAVA,
     },
     ("features/scheduling/application/ports/out/staff_read_port.py", "StaffReadPort"): {
         "list_active_members": _NAO_GRAVA,

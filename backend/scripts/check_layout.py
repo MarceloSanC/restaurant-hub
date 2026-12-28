@@ -626,6 +626,8 @@ READ_PREFIXES = ("find_", "exists_", "list_")
 # port real (entrada que não existe reprova).
 GATEWAY_WRITE_METHODS: dict[str, frozenset[str]] = {
     "IdentityGateway": frozenset({"provision_employee_login", "revoke_login_sessions"}),
+    # Billing (Stage 13.1): efeito no provedor de cobrança, que não se desfaz com a transação.
+    "PaymentProvider": frozenset({"start_collection", "change_amount", "stop_collection"}),
 }
 
 # Ports de saída que não são repositório e **não gravam**, cada um com o motivo
@@ -651,6 +653,7 @@ NON_WRITING_PORTS: dict[str, str] = {
     "LoginEmailDirectory": (
         "scheduling lê o e-mail de login dos afetados pela publicação (Stage 4.6); não grava"
     ),
+    "RestaurantDirectory": "billing lê os restaurantes de identity (Stage 13.1); não grava",
     "TimeRecordSource": "timeclock lê as marcações do relógio de ponto (Stage 7.3); não grava",
     "Clock": "lê a hora; não grava",
     "IdGenerator": "gera o identificador em memória; não grava",
