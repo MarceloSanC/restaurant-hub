@@ -41,16 +41,22 @@ mapa de status de `error_handlers.py` — em vez de virar um
 """
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Self
 
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, Field, SecretStr, model_validator
 
+from restaurant_hub.features.identity.application.dtos.account_status import AccountStatus
 from restaurant_hub.features.identity.domain.entities.unit import DEFAULT_TIMEZONE
 
 # Campo de resposta que carrega credencial (nota 4 do módulo). A anotação do campo
 # continua `str` — a marca vai para o `FieldInfo` e para o JSON Schema, não para o
 # tipo.
 Credential = Annotated[str, Field(json_schema_extra={"x-credential": True})]
+
+
+# Identificador vindo do pedido que vai ao banco como veio: sem byte NUL, que o Postgres
+# recusa em texto — o pedido malformado vira 422 aqui, não 500 lá.
+RequestedId = Annotated[str, Field(pattern=r"^[^\x00]+$")]
 
 
 class LoginRequest(BaseModel):
@@ -181,9 +187,7 @@ class ImpersonationRequest(BaseModel):
     O ator e o papel vêm do token; o papel efetivo é fixado em `owner` no use case.
     """
 
-    # Sem byte NUL: o Postgres recusa NUL em texto, e o id iria ao banco como veio —
-    # o pedido malformado vira 422 aqui, não 500 lá.
-    restaurant_id: str = Field(pattern=r"^[^\x00]+$")
+    restaurant_id: RequestedId
 
 
 class PlatformUnitResponse(BaseModel):
@@ -260,6 +264,35 @@ class UserResponse(BaseModel):
     role: str
     tenant_id: str | None
     unit_ids: list[str]
+
+
+class UserSummaryResponse(UserResponse):
+    """Uma conta do restaurante na listagem, ou como ficou depois de editada (issue #328).
+
+    `status`: `pending` para quem foi convidado e ainda não definiu a senha, `active`
+    para os demais. `unit_ids` traz todos os vínculos da conta, inclusive os de unidade
+    que quem pede não enxerga — conta com vínculo assim só o dono edita (ADR 0.0.0035).
+    """
+
+    status: AccountStatus
+
+
+class UpdateUserAccessRequest(BaseModel):
+    """Edição do papel e das unidades de uma conta (issue #328).
+
+    Só o que muda: campo ausente ou `null` mantém o gravado, e o corpo precisa trazer ao
+    menos um dos dois. `unit_ids` **substitui** a lista inteira. Sem `tenant_id` (nota 3
+    do módulo), sem e-mail e sem senha: nenhum dos três muda por aqui.
+    """
+
+    role: str | None = None
+    unit_ids: list[RequestedId] | None = None
+
+    @model_validator(mode="after")
+    def _something_to_change(self) -> Self:
+        if self.role is None and self.unit_ids is None:
+            raise ValueError("informe role, unit_ids ou os dois")
+        return self
 
 
 class ProvisionedRestaurantResponse(BaseModel):

@@ -29,6 +29,10 @@ _DE_DOMINIO = frozenset(
         "TenantNotVisibleError",
         "UnitScopeRequiredError",
         "UnitNotVisibleError",
+        # Issue #328 (ADR 0.0.0035) — as três recusas da edição de acesso.
+        "UserNotVisibleError",
+        "OwnAccessChangeError",
+        "LastOwnerError",
     }
 )
 
@@ -76,7 +80,7 @@ def _application_error_classes() -> list[type]:
     ]
 
 
-def test_modulo_declara_as_vinte_e_duas_excecoes_esperadas() -> None:
+def test_modulo_declara_as_vinte_e_cinco_excecoes_esperadas() -> None:
     """Guarda a lista: classe nova ou removida força revisão consciente do teste."""
     nomes = {cls.__name__ for cls in _application_error_classes()}
     assert nomes == {
@@ -117,6 +121,11 @@ def test_modulo_declara_as_vinte_e_duas_excecoes_esperadas() -> None:
         "InvitationNotSentError",
         # Stage 2.7 — a fachada só provisiona `employee` (ADR 2.7.0001 §Decision 5).
         "RoleNotProvisionableError",
+        # Issue #328 (ADR 0.0.0035) — conta que o ator não alcança, o próprio acesso, e o
+        # restaurante que ficaria sem dono.
+        "UserNotVisibleError",
+        "OwnAccessChangeError",
+        "LastOwnerError",
     }
 
 

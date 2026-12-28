@@ -141,6 +141,8 @@ _CORPOS_SOB_MEDIDA: dict[tuple[str, str], dict[str, Any]] = {
         "role": Role.EMPLOYEE.value,
         "unit_ids": [],
     },
+    # Issue #328 — os dois campos são opcionais, mas o corpo vazio é 422.
+    ("PATCH", f"{API}/users/{{user_id}}"): {"role": Role.EMPLOYEE.value},
 }
 
 # Valor por tipo do JSON Schema. Deliberadamente burro: o objetivo é passar pela
