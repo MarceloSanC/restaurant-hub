@@ -226,3 +226,12 @@ decisão da issue #269: o `hr` segue criando `manager`. A frase "segue `{manage_
 anterior vale até esta data. Base e alternativas:
 [ADR 9.2.0002](./9_2_0002-one-unit-permission-covers-stock-and-renaming-is-the-owners.md) §3. Nota
 *append-only*; o corpo acima não foi editado.
+
+## Nota — a isenção ganha `manage_tables`
+
+**2026-12-28 — Stage 11.1 (issue #354).** O `manager` detém `manage_tables` e o `hr` não, e a
+permissão entra em `GRANTABLE_WITHOUT_HOLDING` pela mesma razão das notas acima: o `hr` segue criando
+`manager`. É por unidade. A outra permissão nova, `operate_ordering`, é de todo papel do restaurante,
+inclusive do `employee`, e não precisa de isenção. Base:
+[ADR 11.1.0002](./11_1_0002-every-restaurant-role-operates-ordering-and-managers-manage-tables.md)
+§3. Nota *append-only*; o corpo acima não foi editado.
