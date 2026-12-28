@@ -404,6 +404,49 @@ forbidden_modules =
     argon2
     jwt
 
+# Ativados na Stage 12.1 (1º código do BC delivery): o par de pureza dos outros BCs.
+[importlinter:contract:delivery-domain-purity]
+name = features.delivery.domain nao importa camadas externas nem frameworks (LAYOUT §3 Domain)
+type = forbidden
+source_modules =
+    restaurant_hub.features.delivery.domain
+forbidden_modules =
+    restaurant_hub.features.delivery.application
+    restaurant_hub.features.delivery.adapters
+    restaurant_hub.shared.application
+    restaurant_hub.shared.infrastructure
+    fastapi
+    starlette
+    uvicorn
+    sqlalchemy
+    alembic
+    psycopg
+    pydantic
+    pydantic_settings
+    httpx
+    argon2
+    jwt
+
+[importlinter:contract:delivery-application-purity]
+name = features.delivery.application nao importa adapters nem frameworks (LAYOUT §3 Application)
+type = forbidden
+source_modules =
+    restaurant_hub.features.delivery.application
+forbidden_modules =
+    restaurant_hub.features.delivery.adapters
+    restaurant_hub.shared.infrastructure
+    fastapi
+    starlette
+    uvicorn
+    sqlalchemy
+    alembic
+    psycopg
+    pydantic
+    pydantic_settings
+    httpx
+    argon2
+    jwt
+
 # Ativado na Stage 3.1, quando o 2º BC (staff) passou a existir — contrato de
 # independência entre bounded contexts planejado no cabeçalho deste arquivo
 # desde a 1.1. BCs se comunicam por ports (identificadores atravessam a
@@ -450,6 +493,7 @@ modules =
     restaurant_hub.features.staff
     restaurant_hub.features.timeclock
     restaurant_hub.features.catalog
+    restaurant_hub.features.delivery
 ignore_imports =
     restaurant_hub.features.staff.adapters.out.identity.* -> restaurant_hub.features.identity.application.facade
     restaurant_hub.features.scheduling.adapters.out.staff.* -> restaurant_hub.features.staff.application.facade
