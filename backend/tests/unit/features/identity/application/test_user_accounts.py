@@ -148,9 +148,9 @@ class _Mundo:
         )
 
     def estado(self) -> object:
-        """Papel, vínculos e sessões de todas as contas."""
+        """Papel, situação, vínculos e sessões de todas as contas."""
         return (
-            {u.id: u.role for u in self.users.users.values()},
+            {u.id: (u.role, u.is_active) for u in self.users.users.values()},
             sorted((m.user_id, m.unit_id) for m in self.users.memberships),
             {conta: self.sessao_viva(conta) for conta in _CONTAS},
         )
@@ -469,6 +469,25 @@ def test_dono_de_outro_restaurante_nao_conta(
 
     _recusa(mundo, _command(_ADMIN, "dono", Role.HR, (_U1,)), LastOwnerError)
     assert vistos == [_A]
+
+
+def test_dono_desativado_nao_conta_como_o_outro_dono(mundo: _Mundo) -> None:
+    """Issue #259 — ele tem senha, mas não entra."""
+    mundo.tokens.consume(SetupTokenId("convite-dono-convidado"), _AGORA)
+    outro = mundo.users.users[UserId("dono-convidado")]
+    mundo.users.update_active(outro.deactivate())
+
+    _recusa(mundo, _command(_ADMIN, "dono", Role.MANAGER, (_U1,)), LastOwnerError)
+
+
+def test_editar_a_conta_desativada_nao_a_reativa(mundo: _Mundo) -> None:
+    """Issue #259 — e a situação lida é `disabled`, mesmo com convite em aberto."""
+    mundo.users.update_active(mundo.users.users[UserId("func-1")].deactivate())
+
+    result = mundo.editar.execute(_command("dono", "func-1", Role.HR))
+
+    assert (result.role, result.status.value) == (Role.HR, "disabled")
+    assert not mundo.users.users[UserId("func-1")].is_active
 
 
 def test_mudar_so_as_unidades_do_unico_dono_passa(mundo: _Mundo) -> None:

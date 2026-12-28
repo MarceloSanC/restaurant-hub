@@ -266,16 +266,17 @@ def to_user_result(user: User, memberships: tuple[UnitMembership, ...]) -> UserR
 
 
 def to_user_summary_result(
-    user: User, memberships: Iterable[UnitMembership], status: AccountStatus
+    user: User, memberships: Iterable[UnitMembership], *, has_open_invitation: bool
 ) -> UserSummaryResult:
-    """O único sítio de construção de `UserSummaryResult` (regra 8)."""
+    """O único sítio de construção de `UserSummaryResult` (regra 8), e de quem decide a situação."""
+    status = AccountStatus.PENDING if has_open_invitation else AccountStatus.ACTIVE
     return UserSummaryResult(
         id=user.id,
         email=user.email,
         role=user.role,
         tenant_id=user.tenant_id,
         unit_ids=tuple(sorted(membership.unit_id for membership in memberships)),
-        status=status,
+        status=status if user.is_active else AccountStatus.DISABLED,
     )
 
 

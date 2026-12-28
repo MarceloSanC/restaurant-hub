@@ -370,11 +370,15 @@ _TOTAL_DE_OVERRIDES_DE_STAFF = 22
 _TOTAL_DE_ROTAS_DE_STAFF = 22
 # 11 desde a issue #258: `GET /me` (ADR 0.0.0026); 13 desde a #282 (ADR 0.0.0029);
 # 14 desde a #236 (o `PATCH` do fuso da unidade).
-_TOTAL_DE_ROTAS_DE_IDENTITY = 16
+# 16 desde a #328; 18 desde a #259 (desativar e reativar conta).
+_TOTAL_DE_ROTAS_DE_IDENTITY = 18
 _PACOTE_HTTP_IDENTITY = "restaurant_hub.features.identity.adapters.inbound.http"
 _PACOTE_HTTP_STAFF = "restaurant_hub.features.staff.adapters.inbound.http"
 # Stage 4.5 — o terceiro router da app; a partição identity/staff subtrai também os pares dele.
 _PACOTE_HTTP_SCHEDULING = "restaurant_hub.features.scheduling.adapters.inbound.http"
+# Stage 9.1 — o router de catalog, subtraído do mesmo jeito.
+_PACOTE_HTTP_CATALOG = "restaurant_hub.features.catalog.adapters.inbound.http"
+_PACOTE_HTTP_INVENTORY = "restaurant_hub.features.inventory.adapters.inbound.http"
 _PREFIXO_DA_API = "/api/v1"
 
 # O inventário de identity, **literal**, como o cliente o alcança. Transcrito e
@@ -401,6 +405,9 @@ _ROTAS_DE_IDENTITY: frozenset[tuple[str, str]] = frozenset(
         # Issue #328 (ADR 0.0.0035) — listar as contas e editar papel e unidades.
         ("GET", "/api/v1/users"),
         ("PATCH", "/api/v1/users/{user_id}"),
+        # Issue #259 (ADR 0.0.0036) — desativar e reativar conta.
+        ("POST", "/api/v1/users/{user_id}/deactivation"),
+        ("POST", "/api/v1/users/{user_id}/reactivation"),
         ("POST", "/api/v1/users/invitations"),
         ("GET", "/api/v1/me"),
     }
@@ -539,15 +546,18 @@ def test_ca30_o_wiring_registra_os_dois_routers_e_os_dois_registradores() -> Non
     """
     wiring = build_http_wiring(_dependencias())
 
-    # Stage 4.5: o terceiro BC com borda (scheduling) entra depois dos dois.
+    # Depois dos dois entram scheduling (4.5), catalog (9.1), inventory (9.2) e os seguintes.
     assert wiring.routers[:2] == (identity_router, staff_router)
-    assert len(wiring.routers) == 3  # noqa: PLR2004
+    # O total sai da pasta: um router por BC com borda HTTP, sem número para cada onda mexer.
+    com_borda = sorted((_SRC / "features").glob("*/adapters/inbound/http/router.py"))
+    assert len(com_borda) >= 5  # noqa: PLR2004 — piso: a varredura não pode vir vazia
+    assert len(wiring.routers) == len(com_borda)
 
     assert wiring.register_error_handlers[:2] == (
         register_identity_error_handlers,
         register_staff_error_handlers,
     )
-    assert len(wiring.register_error_handlers) == 3  # noqa: PLR2004
+    assert len(wiring.register_error_handlers) == len(com_borda)
 
 
 def test_ca30_o_mapa_de_overrides_cobre_todo_provedor_do_router_de_staff() -> None:
@@ -624,7 +634,12 @@ def test_ca30_todas_as_rotas_de_staff_ficam_montadas_sob_o_prefixo() -> None:
     de_staff = montadas & _pares_do_router(_PACOTE_HTTP_STAFF)
 
     assert len(de_staff) == _TOTAL_DE_ROTAS_DE_STAFF
-    assert montadas - de_staff - _pares_do_router(_PACOTE_HTTP_SCHEDULING) == _ROTAS_DE_IDENTITY
+    de_outros = (
+        _pares_do_router(_PACOTE_HTTP_SCHEDULING)
+        | _pares_do_router(_PACOTE_HTTP_CATALOG)
+        | _pares_do_router(_PACOTE_HTTP_INVENTORY)
+    )
+    assert montadas - de_staff - de_outros == _ROTAS_DE_IDENTITY
     assert all(path.startswith(_PREFIXO_DA_API) for _, path in montadas)
 
 
@@ -653,6 +668,8 @@ def test_ca30_o_inventario_de_identity_nao_regrediu() -> None:
         _pares_montados(_app_do_wiring())
         - _pares_do_router(_PACOTE_HTTP_STAFF)
         - _pares_do_router(_PACOTE_HTTP_SCHEDULING)
+        - _pares_do_router(_PACOTE_HTTP_CATALOG)
+        - _pares_do_router(_PACOTE_HTTP_INVENTORY)
     )
 
     assert de_identity == _ROTAS_DE_IDENTITY

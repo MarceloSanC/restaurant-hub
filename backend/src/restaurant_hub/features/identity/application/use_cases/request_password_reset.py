@@ -104,9 +104,10 @@ class RequestPasswordResetUseCase:
         exatamente o que a regra 7 do concept proíbe.
         """
         credentials = self._users.find_credentials_by_email(command.email)
-        if credentials is None:
+        if credentials is None or not credentials.user.is_active:
             # Silêncio deliberado. Não levanta, não registra, não envia — e o
-            # chamador não tem como saber que foi por aqui que passou.
+            # chamador não tem como saber que foi por aqui que passou. A conta desativada
+            # (ADR 0.0.0036) responde como a que não existe.
             return
 
         # **Todo** o caminho "existe" fica dentro do `try`, e não apenas o envio.

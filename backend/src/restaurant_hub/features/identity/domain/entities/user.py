@@ -55,12 +55,16 @@ class User:
         email: e-mail de login (a unicidade global é garantida na persistência, 2.3).
         role: papel fixo de acesso.
         tenant_id: restaurante a que pertence; `None` apenas para `platform_admin`.
+        is_active: falso na conta desativada (issue #259, ADR 0.0.0036): ela não entra,
+            não renova sessão e não age, e guarda papel e vínculos para a reativação.
+            Ortogonal a "pendente" (convite em aberto), que não é estado da entidade.
     """
 
     id: UserId
     email: Email
     role: Role
     tenant_id: RestaurantId | None
+    is_active: bool = True
 
     def __post_init__(self) -> None:
         if not self.id.strip():
@@ -136,6 +140,14 @@ class User:
     def change_role(self, role: Role) -> "User":
         """A mesma conta com outro papel, revalidada (`platform_admin` não cabe num tenant)."""
         return replace(self, role=role)
+
+    def deactivate(self) -> "User":
+        """A mesma conta, desativada. Papel e vínculos ficam."""
+        return replace(self, is_active=False)
+
+    def reactivate(self) -> "User":
+        """A mesma conta, de volta ao acesso que tinha."""
+        return replace(self, is_active=True)
 
     def loses_access(
         self,

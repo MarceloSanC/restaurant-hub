@@ -138,10 +138,18 @@ class UserRepository(Protocol):
 
         **É `UPDATE`, não upsert, e o endereço é (restaurante, conta):** conta
         inexistente ou de outro restaurante levanta `UserNotFoundError`, e nada é
-        gravado. Papel e vínculos vão juntos ou não vão. E-mail, credencial e
-        restaurante não mudam por aqui, qualquer que seja o valor na entidade.
+        gravado. Papel e vínculos vão juntos ou não vão. E-mail, credencial,
+        restaurante e situação não mudam por aqui, qualquer que seja o valor na entidade.
 
         Não revoga sessão: decidir isso é de quem orquestra, como em
         `set_password_hash`.
+        """
+        ...
+
+    def update_active(self, user: User) -> None:
+        """Grava **só** se a conta está ativa, `user.is_active` (issue #259, ADR 0.0.0036).
+
+        Mesmo endereço e mesma recusa de `update_access`: conta inexistente ou de outro
+        restaurante levanta `UserNotFoundError`. Não revoga sessão, idem.
         """
         ...

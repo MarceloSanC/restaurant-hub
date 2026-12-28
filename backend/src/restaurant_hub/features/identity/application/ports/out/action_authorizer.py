@@ -34,7 +34,7 @@ class ActionAuthorizer(Protocol):
         ...
 
 
-# Permissões que quem cria um usuário pode conceder **sem detê-las** — a única exceção a
+# Permissões que quem cria um usuário pode conceder **sem detê-las** — as únicas exceções a
 # "não se concede o que não se detém" (issue #269; ADR 4.5.0001 §Decision 6, revisão de
 # 2026-12-02). Decisão do sponsor: o `hr` volta a criar e convidar `manager` sem ganhar
 # `manage_schedule` — mexer na escala segue só do gerente e do dono (ADR 3.4.0006 §1).
@@ -52,7 +52,28 @@ class ActionAuthorizer(Protocol):
 # ou o e-mail (no convite), então o `hr` pode montar uma conta `manager` nas unidades de
 # que é membro. O `hr` em si segue sem `manage_schedule`; o risco é o que a Alternativa B
 # do ADR 4.5.0001 descrevia, e a decisão do sponsor de 2026-12-02 o assume (issue #269).
-GRANTABLE_WITHOUT_HOLDING: frozenset[Permission] = frozenset({Permission.MANAGE_SCHEDULE})
+#
+# **`deactivate_users` entrou pela issue #259 (ADR 0.0.0036) para a matriz não mudar.** O `hr` a
+# detém e o `manager` não (decisão do dono do produto de 2026-12-28); sem a isenção, o `manager`
+# deixaria de criar e editar `hr`. O que se gasta: um `manager` pode montar uma conta `hr`, que
+# desativa `manager` e `employee` das unidades dele — contas que ele já pode rebaixar.
+#
+# **`manage_products` (Stage 9.1, ADR 9.1.0002)** entra pelo mesmo motivo: o `manager` a detém
+# e o `hr` não, e sem a isenção o `hr` deixaria de criar `manager`. **Provisória:** a decisão
+# de 2026-12-02 cobre só `manage_schedule`, e a pergunta está aberta ao sponsor. É tenant-wide
+# e entra mesmo assim, por nome: a conta que o `hr` cria edita produtos do restaurante; não
+# alcança conta, escala de outra unidade nem configuração.
+#
+# **`manage_stock` (Stage 9.2, ADR 9.2.0002 §3)** entra pelo mesmo motivo; é por unidade, como
+# `manage_schedule`. Fora `manage_products`, permissão tenant-wide continua fora.
+GRANTABLE_WITHOUT_HOLDING: frozenset[Permission] = frozenset(
+    {
+        Permission.MANAGE_SCHEDULE,
+        Permission.DEACTIVATE_USERS,
+        Permission.MANAGE_PRODUCTS,
+        Permission.MANAGE_STOCK,
+    }
+)
 
 
 def required_permissions_for_role(target_role: Role) -> frozenset[Permission]:

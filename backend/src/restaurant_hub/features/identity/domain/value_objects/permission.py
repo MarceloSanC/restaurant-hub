@@ -28,6 +28,13 @@ pode ser as duas coisas.
 tem acesso aqui", sem unidade a nomear. Quais contas aparecem para quem é escopado por unidade é
 do eixo B (`User.can_view_account`). Editar o acesso de uma conta segue `MANAGE_USERS`, que é
 unit-scoped (ADR 0.0.0035).
+
+`DEACTIVATE_USERS` (desativar e reativar conta, issue #259) é **unit-scoped**: quem é escopado
+por unidade só desativa conta cujas unidades são todas suas. Quais papéis cada um alcança é de
+`Role.can_deactivate` (ADR 0.0.0036).
+
+`MANAGE_STOCK` (estoque de insumos, Stage 9.2, ADR 9.2.0002) é **unit-scoped**: o saldo é da
+unidade.
 """
 
 from enum import StrEnum
@@ -47,6 +54,9 @@ class Permission(StrEnum):
     MANAGE_SCHEDULE_SETTINGS = "manage_schedule_settings"
     VIEW_SCHEDULE_SETTINGS = "view_schedule_settings"
     VIEW_USERS = "view_users"
+    DEACTIVATE_USERS = "deactivate_users"
+    MANAGE_PRODUCTS = "manage_products"
+    MANAGE_STOCK = "manage_stock"
 
 
 # Permissões cujo alvo é o **restaurante**, não a unidade — o critério de entrada
@@ -67,11 +77,14 @@ class Permission(StrEnum):
 # mora numa unidade. `VIEW_SCHEDULE_SETTINGS` (issue #319) entra pelo mesmo critério: lê a
 # mesma configuração do restaurante. `VIEW_USERS` (issue #328) entra porque a listagem de contas
 # é do restaurante; ela só **lê**, e a visibilidade filtra o que volta (ADR 0.0.0035).
+# `MANAGE_PRODUCTS` (Stage 9.1) entra porque o produto vendido é do restaurante, não da unidade
+# (ADR 9.1.0002).
 TENANT_WIDE_PERMISSIONS: frozenset[Permission] = frozenset(
     {
         Permission.MANAGE_JOB_FUNCTIONS,
         Permission.MANAGE_SCHEDULE_SETTINGS,
         Permission.VIEW_SCHEDULE_SETTINGS,
         Permission.VIEW_USERS,
+        Permission.MANAGE_PRODUCTS,
     }
 )

@@ -40,6 +40,15 @@ um passo remove só a coluna.
 A Stage 4.6 acrescentou a `0011_scheduling_settings_notify_on_publish`, sobre a `0010`: a
 coluna `notify_on_publish` (ADR 4.6.0001); a linha que já existia nasce desligada, e o default
 de servidor sai na mesma migration.
+
+A issue #259 acrescentou a `0012_users_is_active`, sobre a `0011`: a coluna `is_active` em
+`users` (ADR 0.0.0036); a conta que já existia nasce ativa, e o default de servidor fica. O
+`downgrade` de um passo remove só a coluna.
+
+A Stage 9.1 acrescentou a `0013_catalog_products`: a tabela `products`, a primeira do BC catalog
+(ADR 9.1.0001). O `downgrade` de um passo remove só ela.
+
+A Stage 9.2 acrescentou a `0014_inventory`: as duas tabelas do BC inventory (ADR 9.2.0001).
 """
 
 import logging
@@ -83,6 +92,9 @@ _TABELAS_DE_SCHEDULING = {
     "schedule_changes",
     "scheduling_settings",
 }
+
+# Stage 9.2 — as duas do BC inventory, criadas pela `0014_inventory`.
+_TABELAS_DE_INVENTORY = {"ingredients", "stock_entries"}
 
 
 def _tabelas(engine: Engine) -> set[str]:
@@ -200,14 +212,16 @@ def test_downgrade_remove_o_que_o_upgrade_criou(engine: Engine, database_url: st
     try:
         command.downgrade(config, "base")
         restantes = _tabelas(engine) & (
-            _TABELAS_ESPERADAS | _TABELAS_DE_STAFF | _TABELAS_DE_SCHEDULING
+            _TABELAS_ESPERADAS | _TABELAS_DE_STAFF | _TABELAS_DE_SCHEDULING | _TABELAS_DE_INVENTORY
         )
         assert restantes == set(), f"downgrade deixou tabelas para trás: {sorted(restantes)}"
     finally:
         command.upgrade(config, "head")
 
     # E o upgrade de volta reconstrói tudo — o par é reversível, não só destrutivo.
-    assert _tabelas(engine) >= _TABELAS_ESPERADAS | _TABELAS_DE_STAFF | _TABELAS_DE_SCHEDULING
+    assert _tabelas(engine) >= (
+        _TABELAS_ESPERADAS | _TABELAS_DE_STAFF | _TABELAS_DE_SCHEDULING | _TABELAS_DE_INVENTORY
+    )
 
 
 def _colunas_de_employees(engine: Engine) -> set[str]:
@@ -670,3 +684,88 @@ def test_0011_desliga_o_aviso_na_linha_existente_e_o_downgrade_o_remove(
         with engine.begin() as conexao:
             conexao.execute(text("DELETE FROM scheduling_settings WHERE tenant_id = 't-0011'"))
         command.upgrade(config, "head")
+
+
+# ---------------------------------------------------------------------------
+# Issue #259 — `0012_users_is_active` (ADR 0.0.0036)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_0012_a_conta_existente_nasce_ativa_e_o_downgrade_remove_so_a_coluna(
+    engine: Engine, database_url: str
+) -> None:
+    """Conta que nascesse desativada na migração deixaria todo mundo do lado de fora."""
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0012").down_revision
+    assert anterior == "0011", anterior
+    depois = _colunas_de(engine, "users")
+    assert "is_active" in depois
+    try:
+        command.downgrade(config, anterior)
+        assert _colunas_de(engine, "users") == depois - {"is_active"}
+        with engine.begin() as conexao:
+            conexao.execute(
+                text(
+                    "INSERT INTO users (id, email, role, tenant_id, password_hash) "
+                    "VALUES ('u-0012', 'u-0012@x.com', 'platform_admin', NULL, 'h')"
+                )
+            )
+        command.upgrade(config, "head")
+        with engine.connect() as conexao:
+            ativa = conexao.execute(
+                text("SELECT is_active FROM users WHERE id = 'u-0012'")
+            ).scalar_one()
+        assert ativa is True
+    finally:
+        with engine.begin() as conexao:
+            conexao.execute(text("DELETE FROM users WHERE id = 'u-0012'"))
+        command.upgrade(config, "head")
+
+
+# ---------------------------------------------------------------------------
+# Stage 9.1 — `0013_catalog_products` (ADR 9.1.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_0013_cria_products_e_o_downgrade_remove_so_ela(engine: Engine, database_url: str) -> None:
+    """A revisão anterior sai do script: quem integra as branches da onda a reencadeia."""
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0013").down_revision
+    assert isinstance(anterior, str), anterior
+    no_head = _tabelas(engine)
+    try:
+        # As tabelas das migrations seguintes saem antes, para medir só este passo.
+        command.downgrade(config, "0013")
+        antes = _tabelas(engine)
+        assert "products" in antes
+        command.downgrade(config, anterior)
+        assert antes - _tabelas(engine) == {"products"}
+    finally:
+        command.upgrade(config, "head")
+    assert _tabelas(engine) == no_head
+
+
+# ---------------------------------------------------------------------------
+# Stage 9.2 — `0014_inventory` (ADR 9.2.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_downgrade_da_0014_remove_so_as_tabelas_de_inventory(
+    engine: Engine, database_url: str
+) -> None:
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0014").down_revision
+    assert isinstance(anterior, str)
+
+    assert _tabelas(engine) >= _TABELAS_DE_INVENTORY
+    try:
+        command.downgrade(config, anterior)
+        restantes = _tabelas(engine)
+        assert restantes & _TABELAS_DE_INVENTORY == set()
+        assert restantes >= _TABELAS_ESPERADAS | _TABELAS_DE_STAFF | _TABELAS_DE_SCHEDULING
+    finally:
+        command.upgrade(config, "head")
+    assert _tabelas(engine) >= _TABELAS_DE_INVENTORY

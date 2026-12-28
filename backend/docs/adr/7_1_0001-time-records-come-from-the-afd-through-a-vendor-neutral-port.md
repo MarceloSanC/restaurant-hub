@@ -14,6 +14,10 @@ bounded_context: timeclock
 
 # ADR 7.1.0001 — Time records are read as AFD through a vendor-neutral port
 
+> ⚠️ **Note (2026-12-28):** the port law of §Decision 3 "a malformed punch line fails the batch"
+> was **reversed** by issue #339 (Stage 7.3): the line is reported and the rest is read. See the
+> dated note at the end; the body is not edited.
+
 ## Status
 
 `accepted` — 2026-12-28 (Stage 7.1, issue #327), on evidence and convention
@@ -137,3 +141,25 @@ Configuração candidata: nenhuma · Reversível: sim, enquanto a fonte servir o
 - BRASIL. **Portaria MTP nº 671/2021**, arts. 73–101 (compiled text, file of 08/12/2026) and **Leiaute do
   AFD**, 31/07/2026 (gov.br, "Registro Eletrônico de Ponto - REP").
 - BRASIL. **Lei nº 13.709/2018**, art. 6º, III. All accessed on 2026-12-28.
+
+## Nota — §Decision 3: a forma final do port
+
+**2026-12-28 — Stage 7.3, issue #339.** Os nomes do rascunho ficaram. Mudou:
+
+- **Linha estragada não derruba o lote.** O critério de aceite da #339 pede que ela não derrube a
+  leitura nem suma. `TimeRecordBatch.issues` a relata com motivo, número da linha e NSR, sem conteúdo.
+  Tipo de registro desconhecido também é relatado, não só pulado.
+- **O cursor só avança por linha confiável.** Uma linha estragada pode ter o próprio NSR estragado;
+  no fim do arquivo ela é relida na próxima vez.
+- **`covered_until` pode ser nulo**: "não se sabe". Vem preenchido só na última página, com o arquivo
+  completo pelo trailer e com a última comunicação de todos os relógios da fonte. Sem ele não há falta.
+- **`ClockPerson.person_ref` pode ser nulo**: pessoa sem CPF no RHiD aparece, mas não se vincula.
+- **Quatro erros**, não dois: fora do ar, credencial recusada, resposta fora do contrato e fonte não
+  configurada para o restaurante.
+- **O leiaute da Portaria 1510** (§Decision 5, sem fuso) não é lido: o canal da v1 baixa sempre o 671.
+- **O CRC do REP-C** não tem algoritmo definido no leiaute. O do cabeçalho decide se o arquivo usa
+  CRC-16/KERMIT; se não usa, as linhas entram com aviso.
+
+O que a documentação do RHiD não afirma está só em
+`backend/src/restaurant_hub/features/timeclock/adapters/out/controlid/assumptions.py`, cada item com o
+V correspondente de `attendance.md` §8. Nota *append-only*; o corpo acima não foi editado.

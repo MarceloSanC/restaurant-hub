@@ -118,3 +118,41 @@ async def test_sem_configuracao_gravada_publicar_nao_envia(
 
     assert publicada.status_code == HTTPStatus.OK, publicada.text
     assert caixa_de_entrada.sent[antes:] == ()
+
+
+async def test_ligado_publicar_nao_envia_a_conta_desativada_e_o_vinculo_fica(
+    client: AsyncClient, escala: Escala, caixa_de_entrada: RecordingEmailSender
+) -> None:
+    """Issue #259 (ADR 0.0.0036) — desativar a conta corta o acesso e o aviso, e não desliga a
+    funcionária: ela segue escalada, e com a conta reativada o aviso volta."""
+    dono = auth(escala.base.owner)
+    contas = (await client.get(f"{API}/users", headers=dono)).json()
+    conta = next(c["id"] for c in contas if c["email"] == "ana@cantina.com")
+    minha_escala = f"{API}/units/{escala.unidade}/my-schedule"
+    semana = {"first_day": SEGUNDA, "last_day": SEGUNDA}
+    await _gravar_aviso(client, escala, ligado=True)
+    sid = await criar_escala(client, auth(escala.base.manager), escala.unidade)
+
+    desativada = await client.post(f"{API}/users/{conta}/deactivation", headers=dono)
+    assert desativada.status_code == HTTPStatus.OK, desativada.text
+    antes = len(caixa_de_entrada.sent)
+
+    publicada = await _publicar(client, escala, sid, _faixa_da_ana(escala))
+
+    assert publicada.status_code == HTTPStatus.OK, publicada.text
+    assert caixa_de_entrada.sent[antes:] == ()
+    com_token_vivo = await client.get(minha_escala, params=semana, headers=auth(escala.ana))
+    assert com_token_vivo.status_code == HTTPStatus.UNAUTHORIZED
+
+    reativada = await client.post(f"{API}/users/{conta}/reactivation", headers=dono)
+    assert reativada.status_code == HTTPStatus.OK, reativada.text
+    retirada = await client.post(
+        f"{API}/units/{escala.unidade}/schedules/{sid}/publications",
+        json={
+            "expected_version": publicada.json()["summary"]["version"],
+            "operations": [{"op": "unassign_employee", "assignment_id": _ids(3)}],
+        },
+        headers=auth(escala.base.manager),
+    )
+    assert retirada.status_code == HTTPStatus.OK, retirada.text
+    assert [m.to for m in caixa_de_entrada.sent[antes:]] == ["ana@cantina.com"]

@@ -1,6 +1,5 @@
 import { apiFetch } from '@/shared/api/client'
-import { PLANNED, type UpdateUnitRequest } from '@/shared/api/planned'
-import type { CreateUnitRequest, MeResponse, UnitResponse } from '@/shared/api/schema'
+import type { ChangeUnitTimezoneRequest, CreateUnitRequest, MeResponse, UnitResponse } from '@/shared/api/schema'
 
 export const DEFAULT_TIMEZONE = 'America/Sao_Paulo'
 
@@ -12,9 +11,12 @@ export const workspaceApi = {
   createUnit: (restaurantId: string, body: CreateUnitRequest) =>
     apiFetch<UnitResponse>(`/restaurants/${encodeURIComponent(restaurantId)}/units`, { method: 'POST', body }),
 
-  /** LACUNA — o fuso existe desde a 4.4 (escolhido na criação), mas não há rota de edição. */
-  updateUnit: (unitId: string, body: UpdateUnitRequest) =>
-    apiFetch<UnitResponse>(`/units/${encodeURIComponent(unitId)}`, { method: 'PATCH', body, planned: PLANNED.unitEdit }),
+  /** IMPLEMENTADO — só o dono (backend #236, ADR 0.0.0032). Muda só o fuso: renomear não existe na API. */
+  changeUnitTimezone: (restaurantId: string, unitId: string, body: ChangeUnitTimezoneRequest) =>
+    apiFetch<UnitResponse>(`/restaurants/${encodeURIComponent(restaurantId)}/units/${encodeURIComponent(unitId)}`, {
+      method: 'PATCH',
+      body,
+    }),
 }
 
 export const workspaceKeys = {

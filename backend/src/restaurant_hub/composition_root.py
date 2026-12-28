@@ -43,6 +43,32 @@ from typing import Any
 
 from fastapi import APIRouter, FastAPI
 
+# --- catalog (Stage 9.1) — adapters, o guard e os três use cases, num bloco próprio
+from restaurant_hub.features.catalog.adapters.inbound.http import (
+    dependencies as catalog_dependencies_module,
+)
+from restaurant_hub.features.catalog.adapters.inbound.http import (
+    error_handlers as catalog_error_handlers_module,
+)
+from restaurant_hub.features.catalog.adapters.inbound.http import (
+    router as catalog_router_module,
+)
+from restaurant_hub.features.catalog.adapters.out.identity.local_access_guard import (
+    LocalAccessGuard as CatalogLocalAccessGuard,
+)
+from restaurant_hub.features.catalog.adapters.out.postgres.product_repository import (
+    PostgresProductRepository,
+)
+from restaurant_hub.features.catalog.application.ports.out.access_guard import (
+    AccessGuard as CatalogAccessGuard,
+)
+from restaurant_hub.features.catalog.application.use_cases.create_product import (
+    CreateProductUseCase,
+)
+from restaurant_hub.features.catalog.application.use_cases.list_products import ListProductsUseCase
+from restaurant_hub.features.catalog.application.use_cases.update_product import (
+    UpdateProductUseCase,
+)
 from restaurant_hub.features.identity.adapters.inbound.http import (
     dependencies as dependencies_module,
 )
@@ -86,6 +112,9 @@ from restaurant_hub.features.identity.application.use_cases.authenticate_user im
 )
 from restaurant_hub.features.identity.application.use_cases.authorize_action import (
     AuthorizeActionUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.change_account_status import (
+    ChangeAccountStatusUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.change_unit_timezone import (
     ChangeUnitTimezoneUseCase,
@@ -151,6 +180,56 @@ from restaurant_hub.features.identity.application.use_cases.update_user_access i
     UpdateUserAccessUseCase,
 )
 
+# --- inventory (Stage 9.2) — adapters, o guard e os use cases, num bloco próprio
+from restaurant_hub.features.inventory.adapters.inbound.http import (
+    dependencies as inventory_dependencies_module,
+)
+from restaurant_hub.features.inventory.adapters.inbound.http import (
+    error_handlers as inventory_error_handlers_module,
+)
+from restaurant_hub.features.inventory.adapters.inbound.http import (
+    router as inventory_router_module,
+)
+from restaurant_hub.features.inventory.adapters.out.identity.local_access_guard import (
+    LocalAccessGuard as InventoryLocalAccessGuard,
+)
+from restaurant_hub.features.inventory.adapters.out.postgres.ingredient_repository import (
+    PostgresIngredientRepository,
+)
+from restaurant_hub.features.inventory.adapters.out.postgres.stock_entry_repository import (
+    PostgresStockEntryRepository,
+)
+from restaurant_hub.features.inventory.application.ports.out.access_guard import (
+    AccessGuard as InventoryAccessGuard,
+)
+from restaurant_hub.features.inventory.application.use_cases.create_ingredient import (
+    CreateIngredientUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.delete_ingredient import (
+    DeleteIngredientUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.list_stock import (
+    ListStockUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.list_stock_entries import (
+    ListStockEntriesUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.record_count import (
+    RecordCountUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.record_loss import (
+    RecordLossUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.record_receipt import (
+    RecordReceiptUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.rename_ingredient import (
+    RenameIngredientUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.reverse_entry import (
+    ReverseEntryUseCase,
+)
+
 # --- scheduling (Stages 4.4 e 4.5) — adapters, o guard e os sete use cases, num bloco próprio
 from restaurant_hub.features.scheduling.adapters.inbound.http import (
     dependencies as scheduling_dependencies_module,
@@ -200,11 +279,17 @@ from restaurant_hub.features.scheduling.application.use_cases.get_scheduling_set
 from restaurant_hub.features.scheduling.application.use_cases.list_past_schedules import (
     ListPastSchedulesUseCase,
 )
+from restaurant_hub.features.scheduling.application.use_cases.preview_autofill import (
+    PreviewAutofillUseCase,
+)
 from restaurant_hub.features.scheduling.application.use_cases.publish_schedule import (
     PublishScheduleUseCase,
 )
 from restaurant_hub.features.scheduling.application.use_cases.update_scheduling_settings import (
     UpdateSchedulingSettingsUseCase,
+)
+from restaurant_hub.features.scheduling.domain.services.autofill.greedy_fairness_strategy import (
+    GreedyFairnessStrategy,
 )
 from restaurant_hub.features.staff.adapters.inbound.http import (
     dependencies as staff_dependencies_module,
@@ -329,6 +414,7 @@ class ApplicationDependencies:
     identity_create_user: CreateUserUseCase
     identity_list_users: ListUsersUseCase
     identity_update_user_access: UpdateUserAccessUseCase
+    identity_change_account_status: ChangeAccountStatusUseCase
     identity_invite_user: InviteUserUseCase
     identity_invite_owner: InviteOwnerUseCase
     identity_request_password_reset: RequestPasswordResetUseCase
@@ -421,8 +507,30 @@ class ApplicationDependencies:
     # Stage 4.8: a configuração de escala do restaurante (ADR 4.8.0001).
     scheduling_get_scheduling_settings: GetSchedulingSettingsUseCase
     scheduling_update_scheduling_settings: UpdateSchedulingSettingsUseCase
+    # Stage 5.2: a prévia do auto-preenchimento.
+    scheduling_preview_autofill: PreviewAutofillUseCase
     # Anotado com o **port**, como `staff_access_guard`: é o consumido pela borda.
     scheduling_access_guard: SchedulingAccessGuard
+
+    # --- catalog (Stage 9.1) -------------------------------------------------
+    catalog_create_product: CreateProductUseCase
+    catalog_list_products: ListProductsUseCase
+    catalog_update_product: UpdateProductUseCase
+    # Anotado com o **port**, como os guards de staff e de scheduling.
+    catalog_access_guard: CatalogAccessGuard
+
+    # --- inventory (Stage 9.2) -----------------------------------------------
+    inventory_create_ingredient: CreateIngredientUseCase
+    inventory_delete_ingredient: DeleteIngredientUseCase
+    inventory_list_stock: ListStockUseCase
+    inventory_list_stock_entries: ListStockEntriesUseCase
+    inventory_record_count: RecordCountUseCase
+    inventory_record_loss: RecordLossUseCase
+    inventory_record_receipt: RecordReceiptUseCase
+    inventory_rename_ingredient: RenameIngredientUseCase
+    inventory_reverse_entry: ReverseEntryUseCase
+    # Anotado com o port, como o guard dos outros BCs: é o consumido pela borda.
+    inventory_access_guard: InventoryAccessGuard
 
     # --- operação (issue #329) -----------------------------------------------
     # A sonda do `GET /health`, com `Engine` próprio (ADR 0.0.0033).
@@ -596,6 +704,24 @@ def wire_dependencies(
         authenticate_request=guard.authenticate_principal,
     )
 
+    # Catalog (Stage 9.1): o repositório sobre o **mesmo** `Engine`, e o `AccessGuard` sobre a
+    # mesma decisão de acesso e a mesma autenticação dos outros BCs. A `CatalogReadFacade` não é
+    # montada aqui: nenhum BC a consome ainda (o primeiro é a ficha técnica, Stage 9.5).
+    catalog_products = PostgresProductRepository(engine)
+    catalog_access_guard = CatalogLocalAccessGuard(
+        access=IdentityAccessFacade(authorize_action=authorize_action),
+        authenticate_request=guard.authenticate_principal,
+    )
+
+    # Inventory (Stage 9.2): os dois repositórios sobre o **mesmo** `Engine`, e o `AccessGuard`
+    # sobre o **mesmo** `AuthorizeActionUseCase` e o **mesmo** `IdentityGuard` dos outros BCs.
+    inventory_ingredients = PostgresIngredientRepository(engine)
+    inventory_entries = PostgresStockEntryRepository(engine)
+    inventory_access_guard = InventoryLocalAccessGuard(
+        access=IdentityAccessFacade(authorize_action=authorize_action),
+        authenticate_request=guard.authenticate_principal,
+    )
+
     return ApplicationDependencies(
         identity_authenticate_user=AuthenticateUserUseCase(
             users=users,
@@ -674,6 +800,14 @@ def wire_dependencies(
         identity_update_user_access=UpdateUserAccessUseCase(
             users=users,
             units=units,
+            sessions=sessions,
+            tokens=setup_tokens,
+            clock=clock,
+            unit_of_work=identity_unit_of_work,
+            authorizer=authorize_action,
+        ),
+        identity_change_account_status=ChangeAccountStatusUseCase(
+            users=users,
             sessions=sessions,
             tokens=setup_tokens,
             clock=clock,
@@ -857,13 +991,80 @@ def wire_dependencies(
         scheduling_update_scheduling_settings=UpdateSchedulingSettingsUseCase(
             config=scheduling_settings, guard=scheduling_access_guard
         ),
+        scheduling_preview_autofill=PreviewAutofillUseCase(
+            schedules=scheduling_schedules,
+            config=scheduling_settings,
+            staff=scheduling_staff_read,
+            ids=id_generator,
+            # A heurística da v1 (ADR 5.1.0001); um solver entraria aqui.
+            strategy=GreedyFairnessStrategy(),
+            guard=scheduling_access_guard,
+        ),
         scheduling_access_guard=scheduling_access_guard,
+        catalog_create_product=CreateProductUseCase(
+            products=catalog_products, guard=catalog_access_guard, id_generator=id_generator
+        ),
+        catalog_list_products=ListProductsUseCase(
+            products=catalog_products, guard=catalog_access_guard
+        ),
+        catalog_update_product=UpdateProductUseCase(
+            products=catalog_products, guard=catalog_access_guard
+        ),
+        catalog_access_guard=catalog_access_guard,
+        inventory_create_ingredient=CreateIngredientUseCase(
+            ingredients=inventory_ingredients,
+            ids=id_generator,
+            guard=inventory_access_guard,
+        ),
+        inventory_delete_ingredient=DeleteIngredientUseCase(
+            ingredients=inventory_ingredients,
+            guard=inventory_access_guard,
+        ),
+        inventory_list_stock=ListStockUseCase(
+            ingredients=inventory_ingredients,
+            entries=inventory_entries,
+            guard=inventory_access_guard,
+        ),
+        inventory_list_stock_entries=ListStockEntriesUseCase(
+            ingredients=inventory_ingredients,
+            entries=inventory_entries,
+            guard=inventory_access_guard,
+        ),
+        inventory_record_count=RecordCountUseCase(
+            ingredients=inventory_ingredients,
+            entries=inventory_entries,
+            clock=clock,
+            guard=inventory_access_guard,
+        ),
+        inventory_record_loss=RecordLossUseCase(
+            ingredients=inventory_ingredients,
+            entries=inventory_entries,
+            clock=clock,
+            guard=inventory_access_guard,
+        ),
+        inventory_record_receipt=RecordReceiptUseCase(
+            ingredients=inventory_ingredients,
+            entries=inventory_entries,
+            clock=clock,
+            guard=inventory_access_guard,
+        ),
+        inventory_rename_ingredient=RenameIngredientUseCase(
+            ingredients=inventory_ingredients,
+            guard=inventory_access_guard,
+        ),
+        inventory_reverse_entry=ReverseEntryUseCase(
+            ingredients=inventory_ingredients,
+            entries=inventory_entries,
+            clock=clock,
+            guard=inventory_access_guard,
+        ),
+        inventory_access_guard=inventory_access_guard,
         database_health_check=DatabaseHealthCheck(cfg.database_url),
     )
 
 
 def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
-    """Carrega os adapters HTTP dos três BCs e monta o que `create_app()` registra.
+    """Carrega os adapters HTTP dos bounded contexts e monta o que `create_app()` registra.
 
     **É aqui que as 17 rotas de staff passam a existir na aplicação.** Até esta
     Stage o BC era surdo-mudo: os use cases e o `staff_access_guard` estavam
@@ -884,6 +1085,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         router_module._get_create_user: lambda: deps.identity_create_user,
         router_module._get_list_users: lambda: deps.identity_list_users,
         router_module._get_update_user_access: lambda: deps.identity_update_user_access,
+        router_module._get_change_account_status: lambda: deps.identity_change_account_status,
         router_module._get_get_my_account: lambda: deps.identity_get_my_account,
         router_module._get_start_impersonation: lambda: deps.identity_start_impersonation,
         router_module._get_list_platform_restaurants: (
@@ -944,8 +1146,8 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         }
     )
 
-    # As dez entradas de scheduling: o guard e os sete use cases da Stage 4.5, e os dois da
-    # configuração do restaurante (Stage 4.8), uma a uma.
+    # As onze entradas de scheduling: o guard e os sete use cases da Stage 4.5, os dois da
+    # configuração do restaurante (Stage 4.8) e a prévia do auto-preenchimento (Stage 5.2).
     overrides.update(
         {
             scheduling_dependencies_module.get_access_guard: (lambda: deps.scheduling_access_guard),
@@ -970,6 +1172,43 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             scheduling_router_module._get_update_scheduling_settings: (
                 lambda: deps.scheduling_update_scheduling_settings
             ),
+            scheduling_router_module._get_preview_autofill: (
+                lambda: deps.scheduling_preview_autofill
+            ),
+        }
+    )
+
+    # As quatro entradas de catalog (Stage 9.1): o guard e os três use cases.
+    overrides.update(
+        {
+            catalog_dependencies_module.get_access_guard: lambda: deps.catalog_access_guard,
+            catalog_router_module._get_create_product: lambda: deps.catalog_create_product,
+            catalog_router_module._get_list_products: lambda: deps.catalog_list_products,
+            catalog_router_module._get_update_product: lambda: deps.catalog_update_product,
+        }
+    )
+
+    # Inventory (Stage 9.2): o guard e os use cases, um a um.
+    overrides.update(
+        {
+            inventory_dependencies_module.get_access_guard: lambda: deps.inventory_access_guard,
+            inventory_router_module._get_create_ingredient: lambda: (
+                deps.inventory_create_ingredient
+            ),
+            inventory_router_module._get_delete_ingredient: lambda: (
+                deps.inventory_delete_ingredient
+            ),
+            inventory_router_module._get_list_stock: lambda: deps.inventory_list_stock,
+            inventory_router_module._get_list_stock_entries: lambda: (
+                deps.inventory_list_stock_entries
+            ),
+            inventory_router_module._get_record_count: lambda: deps.inventory_record_count,
+            inventory_router_module._get_record_loss: lambda: deps.inventory_record_loss,
+            inventory_router_module._get_record_receipt: lambda: deps.inventory_record_receipt,
+            inventory_router_module._get_rename_ingredient: lambda: (
+                deps.inventory_rename_ingredient
+            ),
+            inventory_router_module._get_reverse_entry: lambda: deps.inventory_reverse_entry,
         }
     )
 
@@ -978,11 +1217,15 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             router_module.router,
             staff_router_module.router,
             scheduling_router_module.router,
+            catalog_router_module.router,
+            inventory_router_module.router,
         ),
         register_error_handlers=(
             error_handlers_module.register_identity_error_handlers,
             staff_error_handlers_module.register_staff_error_handlers,
             scheduling_error_handlers_module.register_scheduling_error_handlers,
+            catalog_error_handlers_module.register_catalog_error_handlers,
+            inventory_error_handlers_module.register_inventory_error_handlers,
         ),
         dependency_overrides=overrides,
     )

@@ -18,6 +18,7 @@ references:
   - ../../adr/4_1_0005-unit-timezone-owned-by-identity.md
   - ../../adr/4_1_0006-termination-reconciled-on-read-and-guarded-delete-by-reverse-port.md
   - ../../adr/7_1_0001-time-records-come-from-the-afd-through-a-vendor-neutral-port.md
+  - ../../adr/7_2_0001-attendance-is-computed-on-instants-from-effective-punches.md
 ---
 
 # Domínio timeclock/attendance — marcações e previsto × realizado
@@ -81,9 +82,13 @@ Consequências:
   o instante quando o leiaute antigo não traz fuso). O NSR junta o valor velho ao novo e leva o vínculo
   junto. É o caminho para trocar a chave do código ou corrigir o fuso, e só funciona enquanto a fonte
   ainda tiver o arquivo.
-- O horário é instante absoluto. Para comparar com a escala, converte-se para o relógio da unidade
-  com o fuso dela ([ADR 4.1.0005](../../adr/4_1_0005-unit-timezone-owned-by-identity.md)). O domínio
-  recebe o horário já local, ingênuo, de minuto inteiro — o regime de `shift-scheduling.md` §3.9.
+- O horário é instante absoluto, de minuto inteiro. A escala vem no relógio da unidade, e é **ela** que
+  se converte para instante, com o fuso da unidade
+  ([ADR 4.1.0005](../../adr/4_1_0005-unit-timezone-owned-by-identity.md)). A conta inteira corre em
+  instantes, e só o resultado volta para o relógio da unidade: na mudança de horário de verão o relógio
+  repete ou pula uma hora, e nele as marcações sairiam de ordem
+  ([ADR 7.2.0001](../../adr/7_2_0001-attendance-is-computed-on-instants-from-effective-punches.md)).
+  Horário previsto que se repete vale na primeira passagem; o que foi pulado anda para a frente.
 
 ### 3.3 De quem é a marcação
 
@@ -145,7 +150,8 @@ bloco, e cada linha mantém o seu dia operacional.
 | 02:00 | 06:00 | 04:00 |
 | 06:00 | — | 09:00 |
 
-Para saber a janela de um período é preciso ler a escala com **um dia a mais de cada lado**.
+Para saber a janela de um período é preciso ler a escala com **um dia a mais de cada lado**, e as
+marcações com dois.
 
 ### 4.2 Passos
 
@@ -155,7 +161,8 @@ Para cada pessoa vinculada e cada dia operacional:
 2. **Tirar repetidas.** Em ordem, descarta-se a marcação feita a menos de 5 minutos da última mantida:
    uma repetida inverte o resto do dia. A descartada continua gravada. Exceção: na troca entre turnos
    encostados, duas marcações em minutos diferentes, ambas a menos de 5 minutos da troca, são saída e
-   entrada, e ficam.
+   entrada, e ficam; uma terceira ali é repetida. A comparação atravessa a fronteira do dia: a repetição
+   de uma saída não abre o dia seguinte.
 3. **Repartir as marcações entre os blocos** pelo meio do vão entre dois blocos seguidos. Com um bloco
    só, todas são dele. Assim, a batida esquecida no almoço não estraga o jantar.
 4. **Parear dentro do bloco**, em sequência. Número par: cada par é um período trabalhado.
@@ -165,7 +172,9 @@ Para cada pessoa vinculada e cada dia operacional:
 6. **Descartar o que não encosta no bloco.** Período sem nenhum minuto em comum com o bloco vira
    trabalho fora de escala (§5.2), não cumprimento atrasado.
 7. **Dividir entre os turnos do bloco** no início de cada turno seguinte. Horário de borda que não veio
-   de marcação sai sinalizado como inferido.
+   de marcação sai sinalizado como inferido. Passar da troca por **menos de 5 minutos** não é ter
+   trabalhado no turno vizinho: o período fica inteiro do lado em que está quase todo. Sem isso, quem
+   saiu às 15:03 e faltou ao turno das 15:00 apareceria como presente que saiu cedo.
 
 ### 4.3 Marcação ímpar
 
@@ -177,7 +186,8 @@ toda entrada […] deve necessariamente corresponder uma saída" (nº 56).
 
 ### 4.4 Horas realizadas e intervalo
 
-- Soma dos períodos do turno, em minutos inteiros.
+- Soma dos períodos do turno, em minutos inteiros de tempo decorrido: a noite em que o relógio volta uma
+  hora tem uma hora a mais de trabalho, embora o previsto não mude.
 - Se há pausa entre os períodos, o intervalo é o **batido** e nada mais se desconta.
 - Se há um período só, desconta-se o intervalo **declarado** na escala, sem passar de zero. A CLT
   permite "a pré-assinalação do período de repouso" (art. 74, § 2º), então não bater o intervalo é
@@ -199,9 +209,13 @@ Uma linha por alocação. Avaliam-se nesta ordem:
 | `early_leave` | Saída antes do fim, além da tolerância. |
 | `on_time` | O resto, inclusive quem ficou além do fim. |
 
-- Atraso e saída antecipada podem acontecer juntos. A linha traz sempre os dois números
+- Atraso e saída antecipada podem acontecer juntos. A linha de quem trabalhou traz sempre os dois números
   (`late_minutes`, `early_leave_minutes`), contados desde o primeiro minuto; a situação mostra o
-  primeiro da ordem.
+  primeiro da ordem. Em `pending`, `absent` e `incomplete` os dois são nulos: não foram medidos.
+- Horas realizadas: zero em `absent`, nulas em `pending` e `incomplete`. O `pending` mostra a entrada, se
+  já houver, e nunca a saída: a última marcação pode ser o começo do intervalo.
+- Num bloco `incomplete` de vários turnos, todos ficam `incomplete`; a entrada aparece no primeiro e a
+  saída, no último.
 - Num bloco de vários turnos, atraso só existe no primeiro com presença, e saída antecipada, no
   último. Pausa na troca de turno não é uma coisa nem outra.
 - **Falta exige cobertura.** `covered_until` não é a hora do nosso botão "sincronizar": o relógio pode
@@ -233,8 +247,9 @@ naquele dia" é evolução, com a trilha de auditoria da escala como fonte (`shi
 
 ### 5.5 Exemplos que a 7.2 transforma em teste
 
-Turno 16:00–00:00 com 60 min de intervalo, tolerâncias 5/5, dia já coberto. Conferidos com um
-protótipo descartável desta Stage.
+Turno 16:00–00:00 com 60 min de intervalo, tolerâncias 5/5, dia já coberto. São teste desde a 7.2, com a
+mesma numeração (`tests/unit/features/timeclock/domain/services/test_domain_doc_examples.py`); 22 e 23
+entraram com ela.
 
 | # | Marcações | Resultado |
 |---|---|---|
@@ -267,6 +282,8 @@ Turnos encostados 11:00–15:00 e 15:00–19:00:
 | 17 | 11:00 · 14:00 | `early_leave` de 60 min e `absent` |
 | 18 | 11:00 · 14:50 · 15:20 · 19:00 | dois `on_time`, 230 e 220 min |
 | 19 | 11:00 · 14:58 · 15:01 · 19:00 | dois `on_time`, 238 e 239 min |
+| 22 | 11:00 · 15:03 | `on_time` de 243 min e `absent` |
+| 23 | 14:57 · 19:00 | `absent` e `on_time` de 243 min |
 
 Dias encostados, 22:00–06:00 em D e 06:00–14:00 em D+1:
 
@@ -281,7 +298,9 @@ Sem turno: 18:00 · 20:00 · 20:30 · 23:00 → um `unscheduled`, 18:00–23:00,
 e atravessa o corte fica com dois dias ímpares. Quem trabalha direto pelo vão entre dois dias não
 encostados fica com dois `incomplete`. Quando a escala foi salva com turnos **sobrepostos** (a política
 pode ser só aviso), o total do bloco é certo e cada minuto conta uma vez, mas a divisão entre as linhas é
-aproximada, e o realizado fica menor que a soma dos previstos.
+aproximada, e o realizado fica menor que a soma dos previstos; com dois turnos começando na mesma hora, um
+deles sai como `absent`. Quem trabalha direto por **três** blocos, batendo só na primeira entrada e na
+última saída, fica com `incomplete`, `absent` e `incomplete`: a exceção do passo 5 vale para dois.
 
 ## 6. Ajuste manual
 
@@ -345,8 +364,8 @@ exemplos de teste são anonimizados.
 
 | Stage | Entrega | Depende de | Paralelo |
 |---|---|---|---|
-| **7.2** domínio | `TimeRecord`, `ClockPersonLink`, `PlannedShift`, `ToleranceConfig`, `AttendanceStatus`; janela, pareamento e conciliação puros; os exemplos de §4.1 e §5.5 como teste | 7.1 | com 7.3 |
-| **7.3** adapter Control iD | leitor de AFD (leiautes 003 e 004) e cliente do RHiD atrás do port `TimeRecordSource`, com o fake e o teste de contrato; sem banco e sem rota | 7.1 | com 7.2 e 7.4 |
+| **7.2** domínio | `TimeRecord`, `ClockPersonLink`, `PlannedShift`, `ToleranceConfig`, `AttendanceStatus`; janela, pareamento e conciliação puros; os exemplos de §4.1 e §5.5 como teste — *fechada pela Stage 7.2 (ADR 7.2.0001)* | 7.1 | com 7.3 |
+| **7.3** adapter Control iD | leitor de AFD (leiautes 003 e 004) e cliente do RHiD atrás do port `TimeRecordSource`, com o fake e o teste de contrato; sem banco e sem rota — *fechada pela Stage 7.3 (nota no ADR 7.1.0001)* | 7.1 | com 7.2 e 7.4 |
 | **7.4** aplicação e persistência | ports, use cases de sincronizar, vincular e consultar; tabelas de fonte, vínculo, marcação e configuração; fachada de leitura em scheduling | 7.2 | com 7.3, sobre o fake |
 | **7.5** HTTP (nova) | rotas, permissões, `covered_until`, pessoas sem vínculo, comando de sincronização para o agendador do servidor; ajuste do contrato do frontend | 7.4 | com 7.3, sobre o fake |
 | Ativação no piloto (issue) | rodar V1–V12, configurar a credencial, vincular a equipe | 7.3, 7.5, deploy | — |
@@ -369,8 +388,8 @@ registros pela fachada de staff. Não existem:
   pelo botão tem usuário e não depende disso.
 
 **Turno previsto que scheduling expõe:** id da alocação, id do funcionário, id da função, dia
-operacional, início e fim (relógio da unidade), intervalo efetivo, minutos previstos e o corte
-fotografado da escala.
+operacional, início e fim (relógio da unidade), intervalo efetivo e minutos previstos. O corte fotografado
+vem **por dia**, e não no turno: a janela precisa dele também no dia em que a pessoa não trabalha.
 
 ### 9.1 Onde o contrato previsto do frontend não se sustenta
 

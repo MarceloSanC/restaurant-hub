@@ -27,6 +27,10 @@ from restaurant_hub.features.staff.domain.value_objects.identifiers import (
     UnitId,
     UserId,
 )
+from restaurant_hub.features.staff.domain.value_objects.shift_preference import (
+    DayPeriod,
+    ShiftPreference,
+)
 from restaurant_hub.features.staff.domain.value_objects.unavailability_period import (
     UnavailabilityPeriod,
 )
@@ -174,6 +178,25 @@ def test_o_registro_sai_inteiro_e_em_primitivos(fachada: StaffReadFacade) -> Non
         assert all(type(f) is str for f in registro.job_function_ids)
         assert all(type(i) is datetime for par in registro.unavailabilities for i in par)
     assert type(ana.weekly_hours) is Decimal
+
+
+def test_a_preferencia_de_turno_sai_como_os_nomes_dos_periodos_ou_none() -> None:
+    """Stage 5.2: o insumo do auto-preenchimento, em toda leitura de registro."""
+    repos = staff_repositories()
+    repos.job_functions.add(JobFunction(JobFunctionId("cozinheiro"), TenantId("t1"), "Cozinheiro"))
+    preferencia = ShiftPreference(frozenset({DayPeriod.NIGHT, DayPeriod.OVERNIGHT}))
+    ana = dataclasses.replace(_registro("ana"), shift_preference=preferencia)
+    repos.employees.add(ana.link_login(UserId("user-ana")))
+    repos.employees.add(_registro("bia"))
+    fachada = StaffReadFacade(repos.employees, repos.job_functions)
+
+    ativos = {r.employee_id: r.shift_preference for r in fachada.list_active_records("t1", "u1")}
+    assert ativos == {"ana": frozenset({"night", "overnight"}), "bia": None}
+    (do_lote,) = fachada.list_records("t1", "u1", frozenset({"ana"}))
+    (do_login,) = fachada.list_records_of_user("t1", "u1", "user-ana")
+    assert do_lote.shift_preference == do_login.shift_preference == ativos["ana"]
+    assert ativos["ana"] is not None
+    assert all(type(periodo) is str for periodo in ativos["ana"])
 
 
 def test_a_fachada_nao_recebe_ator() -> None:

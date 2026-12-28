@@ -1,0 +1,186 @@
+"""O schema de inventory no catálogo do Postgres, e as garantias do banco sem o adapter."""
+
+from collections.abc import Callable
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Any
+
+import pytest
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
+from sqlalchemy import Connection, Engine, text
+from sqlalchemy.exc import IntegrityError
+
+from restaurant_hub.features.inventory.adapters.out.postgres.ingredient_repository import (
+    PostgresIngredientRepository,
+)
+from restaurant_hub.features.inventory.adapters.out.postgres.integrity_errors import violates
+from restaurant_hub.features.inventory.adapters.out.postgres.tables import (
+    ingredients,
+    inventory_metadata,
+    stock_entries,
+)
+from tests.contract.features.inventory.support import ingredient
+
+pytestmark = pytest.mark.integration
+
+_INSUMO: dict[str, Any] = {"id": "i1", "tenant_id": "t1", "name": "Tomate", "measure": "kg"}
+_ALHO = {**_INSUMO, "name": "Alho"}
+_ENTRADA: dict[str, Any] = {
+    "tenant_id": "t1",
+    "unit_id": "u1",
+    "ingredient_id": "i1",
+    "number": 1,
+    "kind": "receipt",
+    "delta": Decimal(2),
+    "balance_after": Decimal(2),
+    "recorded_by": "ana",
+    "recorded_at": datetime(2026, 12, 28, tzinfo=UTC),
+    "note": None,
+    "reverses": None,
+}
+_ESTORNO = {**_ENTRADA, "number": 2, "kind": "reversal", "delta": -2, "balance_after": 0}
+
+
+def test_a_migration_criou_as_colunas_e_os_nomes_de_tables_py(engine: Engine) -> None:
+    with engine.connect() as conexao:
+        contexto = MigrationContext.configure(
+            conexao,
+            opts={
+                "compare_type": True,
+                "include_object": lambda _objeto, nome, tipo, _refletido, _outro: (
+                    tipo != "table" or nome in inventory_metadata.tables
+                ),
+            },
+        )
+        assert compare_metadata(contexto, inventory_metadata) == []
+        nomes = {
+            linha[0]
+            for linha in conexao.execute(
+                text(
+                    "SELECT conname FROM pg_constraint WHERE contype <> 'n' AND conrelid IN "
+                    "('ingredients'::regclass, 'stock_entries'::regclass)"
+                )
+            )
+        }
+    declarados = {
+        str(c.name) for tabela in inventory_metadata.tables.values() for c in tabela.constraints
+    }
+    assert nomes == declarados
+
+
+def _definicoes(conexao: Connection, tabela: str) -> dict[str, str]:
+    linhas = conexao.execute(
+        text(
+            "SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint "
+            "WHERE contype = 'c' AND conrelid = to_regclass(:tabela)"
+        ),
+        {"tabela": tabela},
+    )
+    return {linha[0]: linha[1] for linha in linhas}
+
+
+def test_as_check_do_banco_sao_as_de_tables_py(banco_limpo: Engine) -> None:
+    """A mesma `CHECK`, recriada do texto de `tables.py`, tem a mesma definição no catálogo."""
+    with banco_limpo.connect() as conexao:
+        for tabela in inventory_metadata.sorted_tables:
+            do_banco = _definicoes(conexao, f"public.{tabela.name}")
+            conexao.execute(text("CREATE SCHEMA espelho"))
+            conexao.execute(text("SET LOCAL search_path TO espelho"))
+            inventory_metadata.create_all(conexao)
+            declaradas = _definicoes(conexao, f"espelho.{tabela.name}")
+            conexao.rollback()
+            assert do_banco == declaradas
+            assert do_banco
+
+
+def _grava(conexao: Connection, *linhas: dict[str, Any]) -> None:
+    conexao.execute(ingredients.insert().values(_INSUMO))
+    for linha in linhas:
+        conexao.execute(stock_entries.insert().values(linha))
+
+
+def test_as_linhas_legais_entram(banco_limpo: Engine) -> None:
+    with banco_limpo.begin() as conexao:
+        _grava(
+            conexao,
+            _ENTRADA,
+            {**_ESTORNO, "reverses": 1},
+            {**_ENTRADA, "number": 3, "kind": "loss", "delta": -1, "balance_after": -1},
+            {**_ENTRADA, "number": 4, "kind": "count", "delta": 1, "balance_after": 0},
+        )
+
+
+@pytest.mark.parametrize(
+    ("linhas", "constraint"),
+    [
+        ([{**_ENTRADA, "ingredient_id": "i2"}], "fk_stock_entries_ingredient"),
+        ([{**_ENTRADA, "tenant_id": "t2"}], "fk_stock_entries_ingredient"),
+        ([_ENTRADA, _ENTRADA], "pk_stock_entries"),
+        ([{**_ENTRADA, "number": 0}], "ck_stock_entries_number_positive"),
+        ([{**_ENTRADA, "balance_after": 3}], "ck_stock_entries_first_from_zero"),
+        ([{**_ENTRADA, "kind": "gift"}], "ck_stock_entries_kind_known"),
+        ([{**_ENTRADA, "delta": -2, "balance_after": -2}], "ck_stock_entries_delta_matches_kind"),
+        ([{**_ENTRADA, "kind": "loss"}], "ck_stock_entries_delta_matches_kind"),
+        (
+            [{**_ENTRADA, "kind": "count", "delta": -2, "balance_after": -2}],
+            "ck_stock_entries_delta_matches_kind",
+        ),
+        ([_ENTRADA, _ESTORNO], "ck_stock_entries_reverses_iff_reversal"),
+        ([_ENTRADA, {**_ESTORNO, "reverses": 9}], "fk_stock_entries_reverses"),
+        (
+            [_ENTRADA, {**_ESTORNO, "reverses": 1}, {**_ESTORNO, "reverses": 1, "number": 3}],
+            "uq_stock_entries_reverses",
+        ),
+    ],
+)
+def test_a_linha_incoerente_e_recusada_pelo_banco(
+    banco_limpo: Engine, linhas: list[dict[str, Any]], constraint: str
+) -> None:
+    with pytest.raises(IntegrityError) as excinfo, banco_limpo.begin() as conexao:
+        _grava(conexao, *linhas)
+
+    assert violates(excinfo.value, constraint), excinfo.value
+
+
+@pytest.mark.parametrize(
+    ("operacao", "constraint"),
+    [
+        (
+            lambda c: c.execute(ingredients.insert().values([_INSUMO, _ALHO])),
+            "pk_ingredients",
+        ),
+        (
+            lambda c: c.execute(ingredients.insert().values({**_INSUMO, "measure": "lb"})),
+            "ck_ingredients_measure_known",
+        ),
+    ],
+)
+def test_o_cadastro_e_protegido_pelo_banco(
+    banco_limpo: Engine, operacao: Callable[[Connection], object], constraint: str
+) -> None:
+    with pytest.raises(IntegrityError) as excinfo, banco_limpo.begin() as conexao:
+        operacao(conexao)
+
+    assert violates(excinfo.value, constraint), excinfo.value
+
+
+def test_insumo_com_lancamento_nao_se_apaga_nem_por_fora_do_adapter(banco_limpo: Engine) -> None:
+    with banco_limpo.begin() as conexao:
+        _grava(conexao, _ENTRADA)
+
+    with pytest.raises(IntegrityError) as excinfo, banco_limpo.begin() as conexao:
+        conexao.execute(ingredients.delete())
+
+    assert violates(excinfo.value, "fk_stock_entries_ingredient")
+
+
+def test_violacao_sem_traducao_sobe_intacta(banco_limpo: Engine) -> None:
+    """Id repetido é defeito do gerador, e não nome repetido: o repositório não o disfarça."""
+    repository = PostgresIngredientRepository(banco_limpo)
+    repository.add(ingredient("i1", "Tomate"))
+
+    with pytest.raises(IntegrityError) as excinfo:
+        repository.add(ingredient("i1", "Alho"))
+
+    assert violates(excinfo.value, "pk_ingredients")

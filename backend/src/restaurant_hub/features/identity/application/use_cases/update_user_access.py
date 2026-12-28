@@ -33,7 +33,6 @@ tabela de auditoria no projeto, como no ADR 0.0.0029 §7).
 import logging
 from collections.abc import Sequence
 
-from restaurant_hub.features.identity.application.dtos.account_status import AccountStatus
 from restaurant_hub.features.identity.application.dtos.commands import (
     UpdateUserAccessCommand,
 )
@@ -42,7 +41,6 @@ from restaurant_hub.features.identity.application.dtos.results import (
     to_user_summary_result,
 )
 from restaurant_hub.features.identity.application.errors import (
-    LastOwnerError,
     OwnAccessChangeError,
     TenantScopeRequiredError,
     UserNotVisibleError,
@@ -64,11 +62,13 @@ from restaurant_hub.features.identity.application.ports.out.unit_repository impo
 from restaurant_hub.features.identity.application.ports.out.user_repository import (
     UserRepository,
 )
+from restaurant_hub.features.identity.application.use_cases._last_owner import (
+    assert_another_active_owner,
+)
 from restaurant_hub.features.identity.application.use_cases._unit_links import link_units
 from restaurant_hub.features.identity.application.use_cases.authorize_action import (
     authorize_requirement,
 )
-from restaurant_hub.features.identity.domain.entities.user import User
 from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     RestaurantId,
     UnitId,
@@ -163,7 +163,7 @@ class UpdateUserAccessUseCase:
         self._authorize_over(command, role, unit_ids)
         changed = account.change_role(role)
         if account.role is Role.OWNER and changed.role is not Role.OWNER:
-            self._assert_another_active_owner(account, tenant_id)
+            assert_another_active_owner(account, tenant_id, self._users, self._tokens)
 
         changed_memberships = link_units(changed, unit_ids, self._units)
         revoked = account.loses_access(changed, memberships, changed_memberships)
@@ -173,11 +173,9 @@ class UpdateUserAccessUseCase:
             self._sessions.revoke_all_for_user(account.id, self._clock.now())
         self._users.update_access(changed, changed_memberships)
 
-        pending = account.id in self._tokens.list_users_with_open_invitation([account.id])
+        pending = self._tokens.list_users_with_open_invitation([account.id])
         result = to_user_summary_result(
-            changed,
-            changed_memberships,
-            AccountStatus.PENDING if pending else AccountStatus.ACTIVE,
+            changed, changed_memberships, has_open_invitation=account.id in pending
         )
         change = (
             f"papel={account.role.value}->{changed.role.value} "
@@ -202,12 +200,3 @@ class UpdateUserAccessUseCase:
             unit_ids=unit_ids,
             acting_tenant_id=command.acting_tenant_id,
         )
-
-    def _assert_another_active_owner(self, account: User, tenant_id: RestaurantId) -> None:
-        others = {
-            user.id
-            for user in self._users.list_by_tenant(tenant_id)
-            if user.role is Role.OWNER and user.id != account.id
-        }
-        if not others - self._tokens.list_users_with_open_invitation(others):
-            raise LastOwnerError()

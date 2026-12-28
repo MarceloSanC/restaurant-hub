@@ -1405,6 +1405,8 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         # A trava não grava, mas só vale dentro da unidade de trabalho.
         "UserRepository.lock_access_changes",
         "UserRepository.update_access",
+        # Issue #259 (ADR 0.0.0036): desativar e reativar conta.
+        "UserRepository.update_active",
         "SessionRepository.add",
         "SessionRepository.revoke",
         "SessionRepository.revoke_all_for_user",
@@ -1429,6 +1431,15 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         "ScheduleRepository.save",
         # Stage 4.8: grava a configuração do restaurante sob versão (L-CF3).
         "ScheduleConfigRepository.save_settings",
+        # Stage 9.1: o produto do catalog.
+        "ProductRepository.add",
+        "ProductRepository.update",
+        # Stage 9.2: insumos e o livro de lançamentos, só de acréscimo.
+        "IngredientRepository.add",
+        "IngredientRepository.rename",
+        "IngredientRepository.delete",
+        "StockEntryRepository.record",
+        "StockEntryRepository.record_reversal",
     }
     assert check_layout.is_write("IdentityGateway", "provision_employee_login", portas)
     assert check_layout.is_write("IdentityGateway", "revoke_login_sessions", portas)
@@ -1509,10 +1520,19 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     ("features/identity/application/ports/out/unit_of_work.py", "UnitOfWork"): {
         "transaction": _NAO_GRAVA,
     },
+    ("features/inventory/application/ports/out/access_guard.py", "AccessGuard"): {
+        "authenticate": _NAO_GRAVA,
+        "authorize": _NAO_GRAVA,
+        "authorize_tenant": _NAO_GRAVA,
+    },
     ("features/scheduling/application/ports/out/access_guard.py", "AccessGuard"): {
         "authenticate": _NAO_GRAVA,
         "authorize": _NAO_GRAVA,
         # Alvo "restaurante inteiro" (L-SG6, Stage 4.8): só decide, não grava.
+        "authorize_tenant": _NAO_GRAVA,
+    },
+    ("features/catalog/application/ports/out/access_guard.py", "AccessGuard"): {
+        "authenticate": _NAO_GRAVA,
         "authorize_tenant": _NAO_GRAVA,
     },
     ("features/scheduling/application/ports/out/staff_read_port.py", "StaffReadPort"): {
@@ -1541,6 +1561,14 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
         "is_employee_login": _NAO_GRAVA,
         # Leitura (L-IG6, Stage 3.10): fica fora de `GATEWAY_WRITE_METHODS`.
         "find_login_by_email": _NAO_GRAVA,
+    },
+    # Stage 7.3: as marcações do relógio de ponto — nada é gravado na fonte (ADR 7.1.0001).
+    (
+        "features/timeclock/application/ports/out/time_record_source.py",
+        "TimeRecordSource",
+    ): {
+        "fetch_after": _NAO_GRAVA,
+        "list_people": _NAO_GRAVA,
     },
     ("shared/application/ports/out/clock.py", "Clock"): {"now": _NAO_GRAVA},
     # E-mail depois do commit: fora da contagem por propósito (ADR 2.6.0002 §3).

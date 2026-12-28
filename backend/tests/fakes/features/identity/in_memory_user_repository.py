@@ -141,6 +141,13 @@ class InMemoryUserRepository:
         self.users[user.id] = gravado.change_role(user.role)
         self.memberships[:] = [m for m in self.memberships if m.user_id != user.id] + novos
 
+    def update_active(self, user: User) -> None:
+        gravado = self.users.get(user.id)
+        if gravado is None or gravado.tenant_id != user.tenant_id:
+            raise UserNotFoundError(user.id)
+        # Só a situação, como no `UPDATE` do Postgres.
+        self.users[user.id] = gravado.reactivate() if user.is_active else gravado.deactivate()
+
     # ---- ganchos de teste (não fazem parte do port) ----
 
     def seed_membership(self, membership: UnitMembership) -> None:

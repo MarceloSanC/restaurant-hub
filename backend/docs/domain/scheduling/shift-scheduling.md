@@ -53,6 +53,7 @@ references:
   - ../../adr/4_6_0001-publication-emails-the-affected-staff-after-commit-when-the-restaurant-opts-in.md
   - ../../adr/4_8_0001-scheduling-settings-are-written-forward-only-under-a-version.md
   - ../../adr/5_1_0001-greedy-autofill-judged-by-the-validation-policies.md
+  - ../../adr/5_2_0001-applying-the-autofill-is-publishing-its-operations.md
 ---
 
 # Domínio scheduling/shift-scheduling — escala manual publicável
@@ -434,7 +435,9 @@ foi atualizada, se foi, aparece mensagem se deseja atualizar e perder o trabalho
 **Tensões registradas (não resolvidas aqui):** (a) **roadmap 5.2** — "grava alocações como
 rascunho de edição" (§Stage 5.2 › "Descrição humana") e o non-goal "aplicar+publicar num passo só" (§Stage 5.2 › `non_goals`) pressupõem um
 rascunho que não existe: **lacuna de escopo do roadmap para o gate do Step 5** (o "aplicar" do
-auto-fill publica direto, respeitando `block`, ou o Step 5 cria a sua noção de proposta); (b)
+auto-fill publica direto, respeitando `block`, ou o Step 5 cria a sua noção de proposta) —
+*fechada pela Stage 5.2: a prévia não grava, e aplicar é publicar as operações dela
+([ADR 5.2.0001](../../adr/5_2_0001-applying-the-autofill-is-publishing-its-operations.md))*; (b)
 **e-mail por mutação** — sem agrupador, cada alteração salva dispararia um e-mail (§3.8).
 
 > **Lacuna fechada pela Stage 4.3 (ADR 4.3.0001; nota de §6):** o **protocolo do aceite** — mutação submetida já com o
@@ -917,7 +920,7 @@ Entidades da 4.1 e políticas da 4.2 ("proposta nasce sem violações block", `r
 **preferência de turno** e o **mapa período → faixas** são insumos do Step 5 (ADR 3.1.0004 › "The period → concrete time-range mapping stays in scheduling",
 "The preference is a soft signal for the auto-fill"). O auto-fill casa **só por função** — nunca cria exceção de função (§3.6.7) — e
 preenche até `N`: **não sobre-cobre** (§3.6.8). A heurística, a justiça e o desempate estão no [ADR 5.1.0001](../../adr/5_1_0001-greedy-autofill-judged-by-the-validation-policies.md). A tensão
-"rascunho de edição" × F1 está em §3.5.
+"rascunho de edição" × F1 está em §3.5, fechada pelo ADR 5.2.0001.
 
 ---
 
@@ -1160,11 +1163,11 @@ F10 (sobre-cobertura) decidida em 2026-09-26, durante o tratamento dos findings 
 | **4.5** | status e corpo da recusa `JobFunctionNotEnabledInUnitError`; como a borda sinaliza a demanda gravada antes de a função deixar de valer na unidade (§3.3; ADR 4.3.0005) — *fechada pela Stage 4.5: 409 com `job_function_id` e `function_enabled_in_unit` em toda demanda (ADR 4.5.0002; ADR 4.5.0003)* |
 | **4.6** | agrupamento/debounce; "afetados"; falha de envio; conteúdo; onde a flag persiste (§3.8) — *fechada pela Stage 4.6: sem debounce, afetado = turnos da escala mudados, falha absorvida depois do `save`, texto puro, coluna `notify_on_publish` da configuração (ADR 4.6.0001)* |
 | **4.7** | formato e biblioteca da imagem — delegado pelo roadmap §"Lacunas conhecidas" › "Formato da imagem da escala" (§3.8) — *fechada pela Stage 4.7: HTML imprimível do frontend (ADR 4.7.0001)* |
-| **7.2 / 8.1** | contratos de leitura; "o que valia naquele dia" via auditoria (§3.10.3); grandezas "não conta" e "exceção de função" (§3.10.4) |
+| **7.2 / 8.1** | contratos de leitura; "o que valia naquele dia" via auditoria (§3.10.3); grandezas "não conta" e "exceção de função" (§3.10.4) — *fechada pela Stage 7.2 na parte dela: o ponto lê a escala vigente (`attendance.md` §5.4) e recebe o turno por um tipo seu (ADR 7.2.0001); a fachada de leitura fica com a 7.4, e as grandezas do hub, com a 8.1* |
 | **sem Stage (roadmap)** | gates dos Steps 7/8: registros inativos invisíveis até a página de histórico de funcionários (limite (2) de F7, §3.4) |
 | **5.1** | mapa período nomeado → faixas (§3.2) — *fechada pela Stage 5.1: `DayPartMap`, com default único (ADR 5.1.0001)* |
 | **issue #198** (identity) | em que Stage entra `Unit.timezone` (4.4 × issue de identity) (§3.9) — *a 4.4 não a trouxe (concept 4.4 §7 D-TZ): reendereçada à issue #198, de identity, que cria a coluna `units.timezone`, o atributo `Unit.timezone` e a leitura pela fachada de identity; o port de leitura em scheduling nasce com o primeiro consumidor* |
-| **sem Stage (roadmap)** | roadmap 5.2 "rascunho de edição" / non-goal "aplicar+publicar" × F1 — gate do Step 5 (§3.5) |
+| **5.2** | roadmap 5.2 "rascunho de edição" / non-goal "aplicar+publicar" × F1 (§3.5) — *fechada pela Stage 5.2: a prévia propõe, e aplicar é publicar (ADR 5.2.0001)* |
 | **sem Stage (roadmap)** | feriados por unidade (§5) |
 
 > **Nota (2026-09-27): reconciliação pós-execução da Stage 4.1** (issue #55; concept e technical

@@ -9,8 +9,9 @@ Este é o **backend** do monorepo (`backend/`); a entrada do repositório e a re
 `make`, `uv` e `docker compose` rodam daqui.
 
 Backend multi-tenant em FastAPI, arquitetura hexagonal com vertical slices, sobre
-PostgreSQL/SQLAlchemy 2 (Core)/Alembic, Python 3.12. Bounded contexts hoje: `identity`, `staff` e
-`scheduling` (escala de funcionários).
+PostgreSQL/SQLAlchemy 2 (Core)/Alembic, Python 3.12. Bounded contexts hoje: `identity`, `staff`,
+`scheduling` (escala de funcionários), `timeclock` (ponto), `catalog` (produtos vendidos) e
+`inventory` (estoque de insumos).
 
 **Como trabalhar numa tarefa: [docs/COMO-TRABALHAMOS.md](docs/COMO-TRABALHAMOS.md).** Leia antes
 de começar uma Stage ou issue.

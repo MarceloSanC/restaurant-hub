@@ -26,7 +26,7 @@ import {
   workloadShort,
 } from '@/entities/staff'
 import { useCurrentUnit } from '@/entities/workspace'
-import { DESKTOP_QUERY, useMediaQuery } from './lib/useMediaQuery'
+import { DESKTOP_QUERY, useMediaQuery } from '@/shared/lib/useMediaQuery'
 
 /** Filtros na URL: o link compartilhado (ou o "voltar") abre a mesma lista. */
 const PARAM = { search: 'q', jobFunction: 'funcao', inactive: 'desligados' } as const

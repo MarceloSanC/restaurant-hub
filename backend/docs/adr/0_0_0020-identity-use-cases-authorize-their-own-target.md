@@ -379,3 +379,14 @@ de lê-la, e é pedido ao mesmo autorizador dentro da unidade de trabalho, antes
 Os dois entram em `CENARIOS`, `_MATRIZ_R3` e `_FORMA_R3` de `test_use_cases_authorize.py`. O
 inventário passa a vinte e quatro use cases na pasta, dez afetados e catorze exclusões nomeadas. Nota
 *append-only*; o corpo acima não foi editado.
+
+## Nota — `ChangeAccountStatusUseCase` entra como afetado
+
+**2026-12-28 — issue #259 ([ADR 0.0.0036](./0_0_0036-account-deactivation-is-a-flag-every-access-path-reads.md)).**
+Desativar e reativar a conta de alguém (`POST /users/{user_id}/deactivation` e `/reactivation`) age
+por um ator e **autoriza o próprio alvo** como primeira instrução, com `view_users` no restaurante do
+command. Como em `UpdateUserAccessUseCase`, o resto do requisito (`deactivate_users` nas unidades da
+conta) só se conhece depois de lê-la, e é pedido ao mesmo autorizador dentro da unidade de trabalho,
+antes de qualquer escrita. Entra em `CENARIOS`, `_MATRIZ_R3` e `_FORMA_R3` de
+`test_use_cases_authorize.py`. O inventário passa a vinte e cinco use cases na pasta, onze afetados e
+catorze exclusões nomeadas. Nota *append-only*; o corpo acima não foi editado.

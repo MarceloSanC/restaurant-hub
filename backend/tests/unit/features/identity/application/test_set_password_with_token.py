@@ -494,3 +494,26 @@ class TestUnidadeDeTrabalho:
             cenario.use_case.execute(_comando(token="nunca-emitido"))
 
         assert cenario.sessions.sessions[SessionId("sess-1")].revoked_at is None
+
+
+@pytest.mark.unit
+def test_conta_desativada_nao_define_senha_e_o_token_serve_depois_de_reativada() -> None:
+    """Issue #259 (ADR 0.0.0036) — a mesma recusa do token desconhecido, sem escrever nada: o
+    convite não é gasto por quem tentou enquanto a conta estava desativada."""
+    cenario = Cenario()
+    conta = cenario.users.users[UserId("user-1")]
+    cenario.users.update_active(conta.deactivate())
+    hash_antes = cenario.users.password_hashes[UserId("user-1")]
+
+    with pytest.raises(InvalidSetupTokenError) as da_desativada:
+        cenario.use_case.execute(_comando())
+    with pytest.raises(InvalidSetupTokenError) as do_desconhecido:
+        cenario.use_case.execute(_comando(token="nunca-emitido"))
+
+    assert str(da_desativada.value) == str(do_desconhecido.value)
+    assert cenario.users.password_hashes[UserId("user-1")] == hash_antes
+    assert cenario.tokens.tokens[SetupTokenId("tok-1")].consumed_at is None
+
+    cenario.users.update_active(conta.reactivate())
+    cenario.use_case.execute(_comando())
+    assert cenario.users.password_hashes[UserId("user-1")] != hash_antes

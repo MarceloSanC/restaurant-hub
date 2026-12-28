@@ -102,3 +102,11 @@ below by the existing rules of the project or by measurement.
 - Issue #328, #259, #269, #319; ADRs cited above.
 - PostgreSQL 16, *Explicit Locking*, §13.3.2 Row-Level Locks —
   https://www.postgresql.org/docs/16/explicit-locking.html#LOCKING-ROWS
+
+## Nota — a desativação de conta entrou na mesma fila
+
+**2026-12-28 — issue #259 ([ADR 0.0.0036](./0_0_0036-account-deactivation-is-a-flag-every-access-path-reads.md)).** `status`
+passa a ter um terceiro valor, `disabled`, que prevalece sobre `pending`. Na regra do último dono
+(§4), o dono desativado não conta, como o só convidado; edição e desativação usam a mesma função e a
+mesma trava. Editar o acesso de uma conta desativada continua possível e não a reativa. Nota
+*append-only*; o corpo acima não foi editado.

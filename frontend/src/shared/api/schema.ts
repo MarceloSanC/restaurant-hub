@@ -23,9 +23,20 @@ export type ProvisionedRestaurantResponse = Schemas['ProvisionedRestaurantRespon
 export type InviteOwnerRequest = Schemas['InviteOwnerRequest']
 export type CreateUnitRequest = Schemas['CreateUnitRequest']
 export type UnitResponse = Schemas['UnitResponse']
+/** `PATCH /restaurants/{r}/units/{u}` (backend #236, ADR 0.0.0032): só o fuso — não há renomear. */
+export type ChangeUnitTimezoneRequest = Schemas['ChangeUnitTimezoneRequest']
 export type CreateUserRequest = Schemas['CreateUserRequest']
 export type InviteUserRequest = Schemas['InviteUserRequest']
 export type UserResponse = Schemas['UserResponse']
+/** `pending` = convidado que ainda não definiu a senha. */
+export type AccountStatus = Schemas['AccountStatus']
+/**
+ * Conta do restaurante — `GET /users` e a resposta do `PATCH` (backend #328, ADR 0.0.0035).
+ * `unit_ids` traz TODOS os vínculos, inclusive os de unidade que quem pede não enxerga.
+ */
+export type UserSummary = Omit<Schemas['UserSummaryResponse'], 'role'> & { role: Role }
+/** `PATCH /users/{id}`: só o que muda; `unit_ids` substitui a lista inteira. Corpo vazio é 422. */
+export type UpdateUserAccessRequest = Schemas['UpdateUserAccessRequest']
 export type MyRestaurantResponse = Schemas['MyRestaurantResponse']
 /** Unidade que a conta enxerga em `GET /me` — sem `restaurant_id` (é o de `restaurant`). */
 export type MyUnitResponse = Schemas['MyUnitResponse']

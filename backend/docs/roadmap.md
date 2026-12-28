@@ -176,7 +176,7 @@ graph LR
 | 6 | Implantação piloto | Sistema no ar para o restaurante piloto usar no dia a dia | in_progress | 6.1 → 6.3 |
 | 7 | Ponto (Control iD) | Previsto × realizado visível sem conferência manual | in_progress | 7.1 → 7.5 |
 | 8 | Hub v1 | Diretores analisam a operação (cobertura, cumprimento, extras) por unidade e na Unidade Geral | not_started | 8.1 → 8.2 |
-| 9 | Estoque de insumos | Entrada por NF, baixa por fechamento × ficha técnica, alertas de reposição | not_started | 9.1 → 9.7 |
+| 9 | Estoque de insumos | Entrada por NF, baixa por fechamento × ficha técnica, alertas de reposição | in_progress | 9.1 → 9.7 |
 | 10 | Integração Eyemobile | Fechamento de caixa entra sozinho no sistema | not_started | 10.1 → 10.6 |
 | 11 | Pedidos em mesa | Cliente pede por tablet na mesa ou QR code | not_started | 11.1 → 11.5 |
 | 12 | Delivery | Entregadores e rotas gerenciados | not_started | 12.1 → 12.5 |
@@ -217,19 +217,19 @@ graph LR
 | `4.7-schedule-image` | Imagem/tabela da escala sob demanda | vertical (scheduling) | done | `4.5-scheduling-http` |
 | `4.8-scheduling-settings` | Edição da configuração de escala do restaurante (calendário e validação) | vertical (scheduling) | done | `4.5-scheduling-http` |
 | `5.1-autofill-domain` | Algoritmo de auto-preenchimento | domain | done | `4.5-scheduling-http` |
-| `5.2-autofill-delivery` | Preview e aplicação do auto-fill | vertical (scheduling) | draft | `5.1-autofill-domain` |
+| `5.2-autofill-delivery` | Preview e aplicação do auto-fill | vertical (scheduling) | done | `5.1-autofill-domain` |
 | `6.1-hosting-study` | Estudo de hospedagem (ADR) | bootstrap | in_progress | `4.5-scheduling-http` |
 | `6.2-deploy-pipeline` | CD para development/production (adiada em 2026-12-28 pelo dono: por enquanto tudo roda local) | bootstrap | draft | `6.1-hosting-study` |
 | `6.3-ops-baseline` | Backup, healthcheck e runbook (entregue a parte sem hospedagem, #329; falta o que depende da 6.2: backup diário agendado e fora do provedor, monitor de uptime e o ensaio de restore registrado no runbook) | shared/infrastructure | in_progress | `6.2-deploy-pipeline` |
 | `7.1-controlid-spike` | Spike API Control iD (ASSUM-1) | bootstrap | done | `1.2-ci` |
-| `7.2-timeclock-domain` | Domínio de ponto e conciliação | domain | draft | `7.1-controlid-spike`, `4.5-scheduling-http` |
-| `7.3-controlid-adapter` | Adapter Control iD (leitura do AFD pela nuvem do RHiD) | adapters/out/controlid | draft | `7.1-controlid-spike` |
+| `7.2-timeclock-domain` | Domínio de ponto e conciliação | domain | done | `7.1-controlid-spike`, `4.5-scheduling-http` |
+| `7.3-controlid-adapter` | Adapter Control iD (leitura do AFD pela nuvem do RHiD) | adapters/out/controlid | done | `7.1-controlid-spike` |
 | `7.4-timeclock-delivery` | Use cases e persistência do previsto × realizado | application + adapters/out/postgres | draft | `7.2-timeclock-domain` |
 | `7.5-timeclock-http` | API de ponto: sincronizar, previsto × realizado, tolerâncias | adapters/inbound/http | draft | `7.4-timeclock-delivery` |
 | `8.1-hub-read-models` | Read models do hub | application | draft | `7.5-timeclock-http`, `5.2-autofill-delivery` |
 | `8.2-hub-http` | API dos painéis + Unidade Geral | adapters/inbound/http | draft | `8.1-hub-read-models` |
-| `9.1-catalog-products` | Produtos vendidos do restaurante | vertical (catalog) | draft | `2.7-identity-application-authorization` |
-| `9.2-inventory-ledger` | Insumos, lançamentos, contagem e saldo por unidade | vertical (inventory) | draft | `2.7-identity-application-authorization` |
+| `9.1-catalog-products` | Produtos vendidos do restaurante | vertical (catalog) | done | `2.7-identity-application-authorization` |
+| `9.2-inventory-ledger` | Insumos, lançamentos, contagem e saldo por unidade | vertical (inventory) | done | `2.7-identity-application-authorization` |
 | `9.3-nfe-xml-reader` | Leitura do XML da NF-e | application (port) + adapters/out/nfe | draft | — |
 | `9.4-invoice-receiving` | Entrada de estoque pela nota de compra | vertical (inventory) | draft | `9.2-inventory-ledger`, `9.3-nfe-xml-reader` |
 | `9.5-recipes` | Ficha técnica dos produtos | vertical (inventory) + catalog (fachada) | draft | `9.1-catalog-products`, `9.2-inventory-ledger` |
@@ -380,7 +380,7 @@ Stages, e seu número fica no `issue_id` do `technical.md`.
 | [#246](https://github.com/MarceloSanC/restaurant-hub/issues/246) | Repetir no import-linter o alcance dos use cases facade-only de identity | identity | tooling | done | #233 |
 | [#248](https://github.com/MarceloSanC/restaurant-hub/issues/248) | Decidir se gerente de restaurante de uma unidade volta a renomear e apagar funções de todas as unidades | staff | application | open | #207 |
 | [#258](https://github.com/MarceloSanC/restaurant-hub/issues/258) | "Minha escala" composta entre unidades e as unidades do próprio login | scheduling | adapters/inbound/http + identity ou staff | done | `4.5-scheduling-http` |
-| [#259](https://github.com/MarceloSanC/restaurant-hub/issues/259) | Decidir a desativação de conta no gatilho do ADR 3.5.0003 §5 | identity | domain + application + adapters | open | `4.5-scheduling-http` |
+| [#259](https://github.com/MarceloSanC/restaurant-hub/issues/259) | Desativar e reativar conta, no gatilho do ADR 3.5.0003 §5 | identity | domain + application + adapters + migration | done | `4.5-scheduling-http` |
 | [#260](https://github.com/MarceloSanC/restaurant-hub/issues/260) | Classificar na regra 10 todo port de saída que não é repositório | shared | tooling | done | #243 |
 | [#262](https://github.com/MarceloSanC/restaurant-hub/issues/262) | Pôr a fachada de identity no escopo da mutação de acesso | identity | tooling + tests | open | #217 |
 | [#265](https://github.com/MarceloSanC/restaurant-hub/issues/265) | O `lock-check` do CI passa com o lock defasado porque o `uv sync` o reescreve antes | shared | .github + tests | done | #244 |
@@ -486,7 +486,7 @@ Eyemobile e, para validar, a chave da 10.6).
 | `12.2-delivery-http` | Persistência e rotas de entregadores e entregas por unidade | — |
 | `12.3-delivery-runs` | Saída: um entregador, várias entregas na ordem escolhida, com link do Google Maps por parada | cálculo automático da melhor rota |
 | `12.4-courier-link` | Página sem login, por link da saída, em que o entregador vê as paradas e marca entregue ou não entregue; o link vence com a saída | rastreamento por GPS |
-| `12.5-delivery-orders-from-pos` | Trazer do Eyemobile os pedidos de entrega, inclusive os do iFood que ele recebe | integração direta com o iFood |
+| `12.5-delivery-orders-from-pos` | Trazer do Eyemobile os pedidos de entrega própria | entrega feita por aplicativo (iFood), que continua no aplicativo; integração direta com o iFood |
 
 **Já dá para construir sem resposta nem acesso externo:** 12.1 a 12.3. **Espera:** 12.4 e 12.5
 (respostas do Step) e, para validar a 12.5, a chave da 10.6.
@@ -531,16 +531,16 @@ número da migration e cada sessão faz rebase antes do PR. A 9.2 e a 9.3 tocam 
 | Nota de compra | o gerente sobe o XML | nova Stage de busca na Receita, com certificado digital |
 | Ficha técnica | só insumos, sem preparo intermediário | a 9.5 cresce antes de ser aberta |
 | Aviso de reposição | lista na tela e e-mail opcional | muda só a 9.7 |
-| Acesso ao Eyemobile | arquivo primeiro, API quando houver chave | sem API, 10.2 a 10.6, 11.5 e 12.5 saem |
+| Acesso ao Eyemobile | arquivo primeiro, API quando houver chave (**decidido pelo dono em 2026-12-28**) | sem API, 10.2 a 10.6, 11.5 e 12.5 saem |
 | Quem vê o faturamento | dono, e gerente nas unidades dele | muda só a permissão da 10.1 |
-| Pedido em mesa | tela nossa, com envio ao Eyemobile | usar o do Eyemobile retira o Step 11 |
+| Pedido em mesa | tela nossa, com envio ao Eyemobile (**decidido pelo dono em 2026-12-28**) | usar o do Eyemobile retira o Step 11 |
 | Pedido falso pelo QR code | o atendente abre a mesa | muda 11.1 e 11.4 |
 | Pagamento na mesa | no caixa ou na maquininha, como hoje | nova Stage de pagamento |
-| Quem entrega | entregadores do próprio restaurante | só iFood retira o Step 12 |
+| Quem entrega | entregadores do próprio restaurante e aplicativo; o módulo cuida só das entregas próprias (**decidido pelo dono em 2026-12-28**) | só iFood retira o Step 12 |
 | Origem das entregas | digitadas, depois vindas do Eyemobile | sem Eyemobile, a 12.5 sai |
 | Entregador | link no celular, sem login | muda só a 12.4 |
 | Preço do SaaS | valor único por unidade, teste de 14 dias | muda a 13.1 |
-| Meios de cobrança | um provedor com cartão, Pix e boleto | muda a 13.3 |
+| Meios de cobrança | um provedor com cartão, Pix e boleto (**decidido pelo dono em 2026-12-28**; a conta no provedor é dele) | muda a 13.3 |
 | Atraso | aviso por 7 dias, depois só consulta | muda a 13.4 |
 
 Padrões que não viraram pergunta, por serem reversíveis: dono e gerente mexem em estoque, cardápio e
@@ -556,7 +556,7 @@ esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que em
 - **Hub dos módulos novos:** o overview §7 pede uma aba do hub por módulo; estoque, vendas, pedidos e entregas ainda não têm Stage para isso, que só cabe depois da 8.2.
 - **Formato da imagem da escala** — fechada na 4.7: HTML imprimível do frontend ([ADR 4.7.0001](./adr/4_7_0001-printable-schedule-is-the-frontend-html-page-and-the-email-links-to-my-schedule.md)).
 - **Heurística exata do auto-fill** (pesos de justiça, tratamento de empates) — fixada no [ADR 5.1.0001](./adr/5_1_0001-greedy-autofill-judged-by-the-validation-policies.md); Overview §3 dá os requisitos.
-- **Retenção/LGPD de dados de ponto** — revisar na 7.2 (dado sensível de jornada).
+- **Retenção/LGPD de dados de ponto** — recomendação de 5 anos em [`attendance.md`](./domain/timeclock/attendance.md) §7, à espera do dono (P2, §10); a 7.2 não guarda dado, quem cria as tabelas é a 7.4.
 
 ## Premissas adotadas no Roadmap
 
@@ -605,6 +605,8 @@ esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que em
 | 2026-11-23 | Stage `3.10-login-link-management` concluída (`done`): vincular conta existente, trocar e desvincular o login de um registro, com escritas condicionais, o ponto único da regra de fim de vínculo e a consulta de conta por e-mail na fachada de identity; bloco acrescido de nota datada. Issues #241, #242 e #243 registradas | Execução da Stage 3.10 — issue #218 |
 | 2026-12-12 | Seção "Detalhamento por Step" arquivada em `docs/_arquivo/roadmap-detalhamento-por-step.md` (de 186 KB para 51 KB); ficam as tabelas de Steps, Stages e Issues | Braço econômico do harness trazido do food-intel — issue #279, ADR 0.0.0027 |
 | 2026-12-28 | Steps 9–13 decompostos em 29 Stages em `draft` (9.1 → 13.6), com escopo, ondas de paralelismo e premissas; seis bounded contexts declarados e ADR 0.0.0034 (dono de cada dado). ASSUM-2 respondida em parte: a API do Eyemobile é pública e documentada, falta a chave do restaurante | Decomposição pedida na issue #330 |
+| 2026-12-28 | Stage `9.1-catalog-products` concluída (`done`): BC `catalog` com produto (nome, grupo, ativo, código no PDV), rotas de cadastro, edição e lista, fachada de leitura e permissão `manage_products` (ADRs 9.1.0001 e 9.1.0002, migration `0013`). Step 9 passa a `in_progress` | Execução da Stage 9.1 — issue #340 |
+| 2026-12-28 | Stage `9.2-inventory-ledger` concluída (`done`): cria o BC `inventory` com insumos, livro de lançamentos só de acréscimo, contagem, estorno e saldo por unidade; doc de domínio `inventory/stock-ledger.md`, ADRs 9.2.0001 e 9.2.0002 | Execução da Stage 9.2 — issue #341 |
 
 ## Próxima revisão de roadmap
 

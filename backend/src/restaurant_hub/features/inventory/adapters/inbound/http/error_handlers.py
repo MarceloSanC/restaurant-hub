@@ -1,0 +1,92 @@
+"""Mapa exceção → status HTTP do BC inventory (ADR 3.9.0001), com as faixas de staff.
+
+404: o recurso endereçado não existe. 409: conflito com o que está gravado. 422: o pedido
+viola uma regra por si só. **401 e 403 não aparecem**: são de identity, com corpo constante
+(L-IG1).
+
+O corpo é o de scheduling (ADR 4.5.0002): `{"detail", "type": "inventory_error", "code"}`, em
+que `code` é o nome da classe em snake_case sem `Error`, e é por ele que o cliente decide.
+"""
+
+import re
+from typing import Final
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+from restaurant_hub.features.inventory.application.errors import (
+    DuplicateIngredientNameError,
+    IngredientInUseError,
+    IngredientNotFoundError,
+    InvalidStockRequestError,
+    InventoryApplicationError,
+    StockEntryNotFoundError,
+)
+from restaurant_hub.features.inventory.domain.exceptions.errors import (
+    EntryAlreadyReversedError,
+    EntryNotReversibleError,
+    EntryPrecedesCountError,
+    InvalidEntryNoteError,
+    InvalidIdentifierError,
+    InvalidIngredientNameError,
+    InvalidQuantityError,
+    InvalidStockEntryError,
+    InventoryError,
+)
+
+type InventoryFailure = InventoryError | InventoryApplicationError
+
+HTTP_NOT_FOUND: Final = 404
+HTTP_CONFLICT: Final = 409
+HTTP_UNPROCESSABLE: Final = 422
+
+INVENTORY_ERROR_TYPE: Final = "inventory_error"
+
+INVENTORY_ERROR_STATUS: Final[dict[type[InventoryFailure], int]] = {
+    IngredientNotFoundError: HTTP_NOT_FOUND,
+    StockEntryNotFoundError: HTTP_NOT_FOUND,
+    DuplicateIngredientNameError: HTTP_CONFLICT,
+    IngredientInUseError: HTTP_CONFLICT,
+    EntryNotReversibleError: HTTP_CONFLICT,
+    EntryAlreadyReversedError: HTTP_CONFLICT,
+    EntryPrecedesCountError: HTTP_CONFLICT,
+    InvalidIdentifierError: HTTP_UNPROCESSABLE,
+    InvalidIngredientNameError: HTTP_UNPROCESSABLE,
+    InvalidQuantityError: HTTP_UNPROCESSABLE,
+    InvalidEntryNoteError: HTTP_UNPROCESSABLE,
+    InvalidStockRequestError: HTTP_UNPROCESSABLE,
+    # Entrada por totalidade: o lançamento é montado pelo domínio, não pelo cliente.
+    InvalidStockEntryError: HTTP_UNPROCESSABLE,
+}
+
+_CAMEL_BOUNDARY: Final = re.compile(r"(?<!^)(?=[A-Z])")
+
+
+def resolve_status(exc: InventoryFailure) -> int:
+    """Status da exceção, pelo `__mro__`; a totalidade do mapa é cobrada por teste."""
+    for exc_type in type(exc).__mro__:
+        status = INVENTORY_ERROR_STATUS.get(exc_type)
+        if status is not None:
+            return status
+    return HTTP_UNPROCESSABLE
+
+
+def error_code(exc: BaseException) -> str:
+    """O nome da classe em snake_case, sem o sufixo `Error`."""
+    return _CAMEL_BOUNDARY.sub("_", type(exc).__name__.removesuffix("Error")).lower()
+
+
+def register_inventory_error_handlers(app: FastAPI) -> None:
+    """Registra o handler único do BC sobre as duas raízes."""
+
+    @app.exception_handler(InventoryApplicationError)
+    @app.exception_handler(InventoryError)
+    async def inventory_error_handler(request: Request, exc: InventoryFailure) -> JSONResponse:
+        return JSONResponse(
+            status_code=resolve_status(exc),
+            content={
+                "detail": str(exc),
+                "type": INVENTORY_ERROR_TYPE,
+                "code": error_code(exc),
+            },
+        )

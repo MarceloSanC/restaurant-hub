@@ -74,6 +74,9 @@ from restaurant_hub.features.scheduling.application.use_cases.get_scheduling_set
 from restaurant_hub.features.scheduling.application.use_cases.list_past_schedules import (
     ListPastSchedulesUseCase,
 )
+from restaurant_hub.features.scheduling.application.use_cases.preview_autofill import (
+    PreviewAutofillUseCase,
+)
 from restaurant_hub.features.scheduling.application.use_cases.publish_schedule import (
     PublishScheduleUseCase,
 )
@@ -104,6 +107,7 @@ _CAMPOS: dict[str, type] = {
     "scheduling_get_my_schedule": GetMyScheduleUseCase,
     "scheduling_get_scheduling_settings": GetSchedulingSettingsUseCase,
     "scheduling_update_scheduling_settings": UpdateSchedulingSettingsUseCase,
+    "scheduling_preview_autofill": PreviewAutofillUseCase,
     "scheduling_access_guard": AccessGuard,
 }
 _PROVISORIOS = ("scheduling_schedules", "scheduling_settings", "scheduling_staff_read")
@@ -114,7 +118,7 @@ def _dependencias() -> ApplicationDependencies:
     return wire_dependencies(Settings(_env_file=None))
 
 
-def test_o_conteiner_tem_os_nove_use_cases_e_o_guard_e_nenhum_port_de_dados() -> None:
+def test_o_conteiner_tem_os_dez_use_cases_e_o_guard_e_nenhum_port_de_dados() -> None:
     campos = {
         nome: campo.type
         for nome, campo in ApplicationDependencies.__dataclass_fields__.items()
@@ -245,6 +249,7 @@ def test_cada_override_devolve_o_objeto_do_conteiner() -> None:
         "_get_my_schedule": deps.scheduling_get_my_schedule,
         "_get_get_scheduling_settings": deps.scheduling_get_scheduling_settings,
         "_get_update_scheduling_settings": deps.scheduling_update_scheduling_settings,
+        "_get_preview_autofill": deps.scheduling_preview_autofill,
     }
     for nome, esperado in por_provedor.items():
         assert overrides[getattr(scheduling_router_module, nome)]() is esperado, nome
@@ -252,8 +257,9 @@ def test_cada_override_devolve_o_objeto_do_conteiner() -> None:
 
 def test_o_wiring_registra_o_router_e_o_registrador_de_scheduling() -> None:
     wiring = build_http_wiring(_dependencias())
-    assert wiring.routers[-1] is scheduling_router_module.router
-    assert wiring.register_error_handlers[-1].__name__ == "register_scheduling_error_handlers"
+    assert scheduling_router_module.router in wiring.routers
+    registradores = {registrar.__name__ for registrar in wiring.register_error_handlers}
+    assert "register_scheduling_error_handlers" in registradores
 
 
 # ---------------------------------------------------------------------------

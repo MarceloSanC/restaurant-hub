@@ -6,6 +6,7 @@ const ALL: Permission[] = [
   'manage_platform',
   'manage_tenant',
   'manage_users',
+  'view_users',
   'manage_staff',
   'manage_job_functions',
   'view_schedule',
@@ -18,7 +19,7 @@ const ALL: Permission[] = [
 ]
 
 /**
- * Matriz papel × permissão. As cinco primeiras colunas são o mapa REAL do backend
+ * Matriz papel × permissão. As seis primeiras colunas são o mapa REAL do backend
  * (catálogo B.1, `role.py`); as de escala seguem o ADR 4.1.0004 (RH lê, não edita);
  * as três últimas são nomes provisórios da SPA.
  */
@@ -27,6 +28,7 @@ const MATRIX: Record<Role, Permission[]> = {
   owner: ALL.filter((p) => p !== 'manage_platform'),
   manager: [
     'manage_users',
+    'view_users',
     'manage_staff',
     'manage_job_functions',
     'view_schedule',
@@ -36,7 +38,7 @@ const MATRIX: Record<Role, Permission[]> = {
     'view_timeclock',
     'view_hub',
   ],
-  hr: ['manage_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule', 'view_schedule_settings', 'view_timeclock'],
+  hr: ['manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule', 'view_schedule_settings', 'view_timeclock'],
   employee: ['view_own_schedule', 'view_schedule_settings'],
 }
 
@@ -54,7 +56,7 @@ describe('mapa de permissões', () => {
   })
 
   it('backend (B.1): dono, gerente e RH têm usuários, equipe e funções; funcionário e admin não', () => {
-    for (const permission of ['manage_users', 'manage_staff', 'manage_job_functions'] as const) {
+    for (const permission of ['manage_users', 'view_users', 'manage_staff', 'manage_job_functions'] as const) {
       expect(ROLES.filter((r) => hasPermission(r, permission))).toEqual(['owner', 'manager', 'hr'])
     }
   })

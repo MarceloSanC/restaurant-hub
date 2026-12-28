@@ -20,7 +20,8 @@ Três propriedades a definem:
    listagem da unidade (`JobFunctionRepository.list_by_unit`, L-JF6 — issue #209, ADR
    4.3.0005): os únicos métodos usados. O vínculo de login filtra a unidade aqui (concept
    4.4 §7 D-USERID). Desde a Stage 4.6 o `user_id` do registro sai no `StaffRecord`, opaco:
-   o e-mail da publicação da escala vai ao e-mail de login (ADR 3.1.0002; ADR 4.6.0001).
+   o e-mail da publicação da escala vai ao e-mail de login (ADR 3.1.0002; ADR 4.6.0001). Desde
+   a Stage 5.2 sai também a preferência de turno, insumo do auto-preenchimento (ADR 5.1.0001).
 
 Montada uma vez, no `composition_root`, sobre as **mesmas** instâncias de repositório que
 servem as rotas de staff.
@@ -55,6 +56,8 @@ class StaffRecord:
         unavailabilities: os pares `(start, end)` ingênuos de indisponibilidade.
         user_id: o login vinculado ao registro, ou `None` (Stage 4.6: o e-mail da publicação
             da escala vai ao e-mail de login — ADR 3.1.0002).
+        shift_preference: os nomes dos períodos preferidos (`"morning"`, `"night"`, …), nunca
+            vazio; `None` = sem preferência declarada (ADR 3.1.0004; Stage 5.2).
     """
 
     employee_id: str
@@ -65,6 +68,7 @@ class StaffRecord:
     weekly_hours: Decimal | None
     unavailabilities: tuple[tuple[datetime, datetime], ...]
     user_id: str | None = None
+    shift_preference: frozenset[str] | None = None
 
 
 @dataclass(frozen=True)
@@ -77,6 +81,7 @@ class StaffFunction:
 
 def _record(employee: Employee) -> StaffRecord:
     profile = employee.workload_profile
+    preference = employee.shift_preference
     return StaffRecord(
         employee_id=str(employee.id),
         unit_id=str(employee.unit_id),
@@ -86,6 +91,11 @@ def _record(employee: Employee) -> StaffRecord:
         weekly_hours=profile.weekly_hours if isinstance(profile, FixedSchedule) else None,
         unavailabilities=tuple((period.start, period.end) for period in employee.unavailabilities),
         user_id=str(employee.user_id) if employee.user_id is not None else None,
+        shift_preference=(
+            frozenset(period.value for period in preference.periods)
+            if preference is not None
+            else None
+        ),
     )
 
 

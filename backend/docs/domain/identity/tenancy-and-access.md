@@ -19,6 +19,7 @@ references:
   - ../../adr/0_0_0020-identity-use-cases-authorize-their-own-target.md
   - ../../adr/0_0_0029-platform-admin-acts-as-owner-in-a-restaurant.md
   - ../../adr/0_0_0035-listing-accounts-and-editing-role-and-units.md
+  - ../../adr/0_0_0036-account-deactivation-is-a-flag-every-access-path-reads.md
   - ../../adr/2_1_0001-identity-aggregates-and-membership.md
   - ../../adr/2_1_0002-platform-admin-without-tenant.md
   - ../../adr/2_2_0001-revocable-refresh-session-port.md
@@ -53,6 +54,7 @@ references:
   - ../../adr/4_1_0004-hr-reads-schedules-in-member-units.md
   - ../../adr/4_1_0005-unit-timezone-owned-by-identity.md
   - ../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md
+  - ../../adr/9_1_0002-manage-products-for-owner-and-manager.md
 ---
 
 # Domínio identity/tenancy-and-access — restaurante, acesso e credenciais
@@ -119,7 +121,7 @@ alcança**:
 | **Vínculo** (membership) | Ligação mínima usuário↔unidade, sem papel por unidade ([ADR 2.1.0001](../../adr/2_1_0001-identity-aggregates-and-membership.md) §Decision). É o que dá visibilidade de unidade aos papéis escopados. |
 | **Visibilidade** | Quais unidades um usuário enxerga (eixo B). Ortogonal às permissões ([ADR 2.1.0001](../../adr/2_1_0001-identity-aggregates-and-membership.md) §Decision). |
 | **Bypass de unidade** | `owner` e `platform_admin` enxergam todo o seu escopo sem vínculo; `manager`, `hr` e `employee` só as unidades vinculadas (concept 2.1 §5 regra 4). |
-| **Permissão tenant-wide** | Permissão cujo alvo é o restaurante, não a unidade; dispensa nomear unidade. Conjunto enumerado: `manage_job_functions`, `manage_schedule_settings`, `view_schedule_settings` e `view_users` ([ADR 3.4.0008](../../adr/3_4_0008-tenant-wide-permissions-exempt-from-unit-scope.md) §1). |
+| **Permissão tenant-wide** | Permissão cujo alvo é o restaurante, não a unidade; dispensa nomear unidade. Conjunto enumerado: `manage_job_functions`, `manage_schedule_settings`, `view_schedule_settings`, `view_users` e `manage_products` ([ADR 3.4.0008](../../adr/3_4_0008-tenant-wide-permissions-exempt-from-unit-scope.md) §1). |
 | **Admin de plataforma** | `platform_admin`: gerencia acessos e tenants (`overview.md` §3), vive **fora de qualquer tenant** ([ADR 2.1.0002](../../adr/2_1_0002-platform-admin-without-tenant.md)). |
 | **Provisionar** | Criar o restaurante com o seu primeiro dono (ato de plataforma — [ADR 0.0.0014](../../adr/0_0_0014-restaurant-provisioning-creates-its-owner-in-one-unit.md)); por extensão, criar a conta pendente de um funcionário ([ADR 3.5.0002](../../adr/3_5_0002-pending-account-and-setup-link-as-in-hand-credential.md) §3). |
 | **Sessão** | Registro revogável de um login, guardado pela impressão (fingerprint) do refresh token, nunca pelo valor ([ADR 2.2.0001](../../adr/2_2_0001-revocable-refresh-session-port.md) §Decision). |
@@ -128,6 +130,7 @@ alcança**:
 | **Reuso** | Reapresentação de um refresh cuja sessão já foi revogada — sinal de roubo; derruba todas as sessões do usuário (concept 2.4 §5 regra 5). |
 | **Token de setup** | Token dedicado, de uso único e com propósito (convite ou redefinição), que só serve para **definir a senha** ([ADR 2.5.0002](../../adr/2_5_0002-dedicated-single-use-setup-token.md)). |
 | **Conta pendente** | Conta criada sem senha utilizável (hash inutilizável), que só se torna usável pelo link de definição de senha ([ADR 2.5.0004](../../adr/2_5_0004-unusable-hash-for-pending-accounts.md); [ADR 3.5.0002](../../adr/3_5_0002-pending-account-and-setup-link-as-in-hand-credential.md) §1). |
+| **Conta desativada** | Conta que existe e não dá acesso a nada até ser reativada; papel, vínculos e senha ficam guardados (§3.5; [ADR 0.0.0036](../../adr/0_0_0036-account-deactivation-is-a-flag-every-access-path-reads.md)). Não é o mesmo que o registro de funcionário inativo, de staff. |
 | **Link entregue em mãos** | O mesmo link de definição de senha do convite, devolvido uma vez ao gestor para entrega física, com prazo próprio ([ADR 3.5.0002](../../adr/3_5_0002-pending-account-and-setup-link-as-in-hand-credential.md) §2, §3b). Não há senha provisória. |
 | **Fachada de identity** | Módulo in-process com tipos primitivos, única porta por onde outro BC alcança identity ([ADR 3.5.0001](../../adr/3_5_0001-cross-bc-facade-and-gateway-edge.md) §1, §4). Tem duas classes: as operações de conta e a **fachada de acesso**, que expõe a decisão de autorização ([ADR 0.0.0016](../../adr/0_0_0016-staff-access-guard-is-an-adapter-over-an-identity-access-facade.md) §Decision 2). |
 
@@ -198,21 +201,29 @@ alcança**:
   dono, gerente e RH, os mesmos que detêm `manage_users`. É tenant-wide, porque a listagem não
   nomeia unidade; o que cada um recebe é a visibilidade de conta de §3.3
   ([ADR 0.0.0035](../../adr/0_0_0035-listing-accounts-and-editing-role-and-units.md) §1–§2).
+- **Desativar conta é do dono e do RH.** `deactivate_users` (issue #259) é unit-scoped, e o papel de
+  quem a detém ainda limita o alvo (`Role.can_deactivate`): o dono alcança todos os papéis do
+  restaurante; o RH, gerente e funcionário. O gerente não a detém e continua criando e editando RH,
+  por isenção nomeada ([ADR 0.0.0036](../../adr/0_0_0036-account-deactivation-is-a-flag-every-access-path-reads.md) §2–§3).
 
 **Matriz vigente** (`src/restaurant_hub/features/identity/domain/value_objects/role.py`,
 `_ROLE_PERMISSIONS`, em 2026-12-28; as permissões de escala estão no
 [ADR 4.5.0001](../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md)):
 
-| Papel | `manage_platform` | `manage_tenant` | `manage_users` | `view_users` | `manage_staff` | `manage_job_functions` |
-|---|---|---|---|---|---|---|
-| `platform_admin` | ✔ | | | | | |
-| `owner` | | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `manager` | | | ✔ | ✔ | ✔ | ✔ |
-| `hr` | | | ✔ | ✔ | ✔ | ✔ |
-| `employee` | | | | | | |
+| Papel | `manage_platform` | `manage_tenant` | `manage_users` | `deactivate_users` | `view_users` | `manage_staff` | `manage_job_functions` | `manage_products` |
+|---|---|---|---|---|---|---|---|---|
+| `platform_admin` | ✔ | | | | | | | |
+| `owner` | | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `manager` | | | ✔ | | ✔ | ✔ | ✔ | ✔ |
+| `hr` | | | ✔ | ✔ | ✔ | ✔ | ✔ | |
+| `employee` | | | | | | | | |
 
-- **`manager` e `hr` coincidem em identity e em staff.** A divergência entre eles é de **família de
-  operação** e mora na escala: o RH mexe no cadastro e **lê** a escala das unidades de que é
+- **Produtos vendidos são do dono e do gerente.** `manage_products` (Stage 9.1) é ler e editar o
+  cadastro do restaurante; RH e funcionário não têm acesso
+  ([ADR 9.1.0002](../../adr/9_1_0002-manage-products-for-owner-and-manager.md)).
+
+- **`manager` e `hr` coincidem em staff e, em identity, divergem só em desativar conta** (acima). A
+  outra divergência é de **família de operação** e mora na escala: o RH mexe no cadastro e **lê** a escala das unidades de que é
   membro; mexer na escala é do gerente e do dono
   ([ADR 3.4.0006](../../adr/3_4_0006-staff-rbac-two-permissions-and-hr-parity.md) §Decision, com
   errata; [ADR 4.1.0004](../../adr/4_1_0004-hr-reads-schedules-in-member-units.md) §Decision).
@@ -324,10 +335,13 @@ adapter de entrada de identity, que publica o `AccessPrincipal` da fachada (idem
 papel `P` exige do ator `manage_users` **mais todas as permissões de `P`**, derivado do mapa de
 papéis, uma autorização por permissão e **uma por unidade pedida**
 ([ADR 2.4.0003](../../adr/2_4_0003-authorization-composition-at-boundary.md) §2, §3; concept 2.5
-§5 regra 12). **Uma exceção nomeada:** `manage_schedule` se concede sem deter
-(`GRANTABLE_WITHOUT_HOLDING`; decisão do sponsor de 2026-12-02, issue #269, nota do
+§5 regra 12). **Exceções nomeadas:** `manage_schedule` e, desde a Stage 9.2, `manage_stock` se
+concedem sem deter (`GRANTABLE_WITHOUT_HOLDING`; decisão do sponsor de 2026-12-02, issue #269, nota do
 [ADR 4.5.0001](../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md)) — o RH não
-mexe na escala, mas cria quem mexe. Daí: o dono cria qualquer papel de restaurante; gerente e RH
+mexe na escala nem no estoque, mas cria quem mexe. Desde a Stage 9.1, `manage_products` também é
+isenta, em caráter provisório: a decisão do sponsor não a cobre e a pergunta está aberta
+([ADR 9.1.0002](../../adr/9_1_0002-manage-products-for-owner-and-manager.md)). Daí: o dono cria
+qualquer papel de restaurante; gerente e RH
 criam gerente, RH e funcionário, mas não dono; ninguém cria `platform_admin` por essa rota. A edição de acesso usa a mesma regra (§3.5). **Não é propriedade
 universal do sistema**: vale para essas rotas (ADR 2.4.0003 §2).
 
@@ -412,6 +426,23 @@ id nem papel do dono) — fechar isso exigiria rever a unicidade global (idem, �
   cada pedido, então o acesso novo vale na requisição seguinte (idem, §5).
 - **Conta de outro restaurante e conta inexistente** são a mesma recusa de corpo constante.
 
+**Desativar e reativar conta** (`POST /users/{user_id}/deactivation` e `/reactivation`, issue #259,
+[ADR 0.0.0036](../../adr/0_0_0036-account-deactivation-is-a-flag-every-access-path-reads.md)):
+
+- **Quem**: o dono (e o admin agindo como dono), qualquer conta do restaurante; o RH, contas de
+  gerente e de funcionário cujas unidades são todas suas. O RH não alcança outro RH, nem conta sem
+  unidade (idem, §2).
+- **Ninguém muda a situação da própria conta**, e o último dono que consegue entrar não é desativado:
+  dono só convidado ou já desativado não conta. A fila por restaurante é a mesma da edição (§4–§5).
+- **O acesso cai na hora**: as sessões são revogadas na mesma unidade de trabalho e o access token
+  ainda não vencido deixa de valer, porque a decisão de acesso relê a conta (§6).
+- **A conta desativada não entra, não renova, não redefine senha e não aceita convite**, e nenhuma
+  resposta pública a distingue da conta que não existe (§7).
+- **Reativar devolve a conta como era** — papel, vínculos, senha, convite em aberto —, sem devolver
+  sessão nenhuma (§8).
+- **O registro de funcionário não muda.** A pessoa segue ativa em staff e na escala; só deixa de
+  receber o aviso de publicação por e-mail enquanto a conta estiver desativada (§9).
+
 ### 3.6 Login, sessão e janela de revogação
 
 **Regras canônicas:**
@@ -451,6 +482,8 @@ id nem papel do dono) — fechar isso exigiria rever a unicidade global (idem, �
   2026-07-19 como a latência de revogação do sistema, sem introspecção por requisição
   ([ADR 2.5.0003](../../adr/2_5_0003-password-change-revokes-sessions.md) §Decision;
   [ADR 3.5.0003](../../adr/3_5_0003-termination-revokes-sessions-account-remains.md) §Decision 3).
+  A exceção é a conta desativada: a decisão de acesso relê a conta e recusa o token na requisição
+  seguinte ([ADR 0.0.0036](../../adr/0_0_0036-account-deactivation-is-a-flag-every-access-path-reads.md) §6).
 - **Prazos são configuração, não literal**: access, refresh, convite, redefinição e link entregue
   em mãos (concept 2.4 §5 regra 12; concept 2.5 §5 regra 15;
   [ADR 3.5.0002](../../adr/3_5_0002-pending-account-and-setup-link-as-in-hand-credential.md) §3b).
@@ -560,8 +593,8 @@ id nem papel do dono) — fechar isso exigiria rever a unicidade global (idem, �
   ([ADR 3.8.0001](../../adr/3_8_0001-termination-revokes-only-access-the-record-grants.md)
   §1–§4, que supera em parte o
   [ADR 3.5.0003](../../adr/3_5_0003-termination-revokes-sessions-account-remains.md)). Desativar
-  conta, quando existir, será ato separado de identity, nunca consequência do desligamento (ADR
-  3.8.0001 §4).
+  conta é ato separado de identity (§3.5), nunca consequência do desligamento (ADR 3.8.0001 §4), e
+  não desliga ninguém no staff ([ADR 0.0.0036](../../adr/0_0_0036-account-deactivation-is-a-flag-every-access-path-reads.md) §9).
 - **O fuso da unidade é de identity** — `Unit.timezone`, chave IANA, padrão `America/Sao_Paulo`,
   lido por port pelos outros BCs
   ([ADR 4.1.0005](../../adr/4_1_0005-unit-timezone-owned-by-identity.md) §Decision). Existe desde
@@ -585,9 +618,9 @@ id nem papel do dono) — fechar isso exigiria rever a unicidade global (idem, �
 | Papel | Em identity |
 |---|---|
 | **admin de plataforma** | Sem tenant, sem vínculo. Só `manage_platform`: provisiona restaurante com dono e acrescenta dono a restaurante existente. Enxerga qualquer unidade (bypass), mas não detém permissão de restaurante. Não é criável pela API ([ADR 2.1.0002](../../adr/2_1_0002-platform-admin-without-tenant.md); [ADR 0.0.0014](../../adr/0_0_0014-restaurant-provisioning-creates-its-owner-in-one-unit.md); [ADR 2.4.0003](../../adr/2_4_0003-authorization-composition-at-boundary.md) §2b). |
-| **dono (owner)** | Todas as unidades do tenant, sem vínculo. Cria unidades (`manage_tenant`) e usuários de qualquer papel de restaurante, inclusive outro dono (§3.4). Lista todas as contas e edita o acesso de qualquer uma, menos a própria (§3.5). |
+| **dono (owner)** | Todas as unidades do tenant, sem vínculo. Cria unidades (`manage_tenant`) e usuários de qualquer papel de restaurante, inclusive outro dono (§3.4). Lista todas as contas e edita o acesso, desativa ou reativa qualquer uma, menos a própria (§3.5). |
 | **gerente (manager)** | Só as unidades de que é membro. Cria e convida gerente, RH e funcionário nessas unidades; não cria dono ([ADR 2.4.0003](../../adr/2_4_0003-authorization-composition-at-boundary.md) §2). Lista as contas dessas unidades e edita as que poderia criar (§3.5). |
-| **RH (hr)** | Idêntico ao gerente em identity; diverge só na escala ([ADR 3.4.0006](../../adr/3_4_0006-staff-rbac-two-permissions-and-hr-parity.md); [ADR 4.1.0004](../../adr/4_1_0004-hr-reads-schedules-in-member-units.md)). |
+| **RH (hr)** | Como o gerente em identity, e além dele desativa e reativa contas de gerente e funcionário das suas unidades (§3.5; [ADR 0.0.0036](../../adr/0_0_0036-account-deactivation-is-a-flag-every-access-path-reads.md)); diverge também nos produtos vendidos e na escala ([ADR 3.4.0006](../../adr/3_4_0006-staff-rbac-two-permissions-and-hr-parity.md); [ADR 4.1.0004](../../adr/4_1_0004-hr-reads-schedules-in-member-units.md)). |
 | **funcionário (employee)** | Só as unidades de que é membro; permissões vazias — autentica e não alcança nada na v1. A primeira permissão de autoatendimento é "minha escala" (Step 4) ([ADR 3.5.0003](../../adr/3_5_0003-termination-revokes-sessions-account-remains.md) §3, §5). |
 
 ---
@@ -609,10 +642,6 @@ sua âncora de origem.
 - **Usuário de papel escopado sem vínculo** — nada exige que gerente, RH ou funcionário nasça com
   ao menos uma unidade; criado assim, ele não enxerga nada. Nenhuma fonte decide se isso é
   permitido (concept 2.2 §5 regra 7 não o trata).
-- **Desativação de conta** — não existe; o gatilho é a primeira permissão de autoatendimento do
-  `employee`, e a Stage que a conceder (ou uma de identity imediatamente antes) acrescenta a
-  desativação ([ADR 3.5.0003](../../adr/3_5_0003-termination-revokes-sessions-account-remains.md)
-  §5). Hoje o mapa de papéis de identity ainda não concede nenhuma permissão de escala.
 - **Permissões de escala no mapa de identity** — as três famílias decididas pelo
   [ADR 4.1.0004](../../adr/4_1_0004-hr-reads-schedules-in-member-units.md) ainda não estão em
   `Permission`/`_ROLE_PERMISSIONS`; os nomes e o mapa são da borda HTTP de scheduling
@@ -741,6 +770,8 @@ reescreve ADR nem concept — a disposição de cada um está no próprio item):
   como adapter fora do composition root (§3.4, §3.9).
 - [ADR 0.0.0035](../../adr/0_0_0035-listing-accounts-and-editing-role-and-units.md) — listar as contas, situação da conta e
   edição de papel e unidades (§3.2, §3.3, §3.5, §3.7).
+- [ADR 0.0.0036](../../adr/0_0_0036-account-deactivation-is-a-flag-every-access-path-reads.md) —
+  desativar e reativar conta (§3.2, §3.5, §3.6, §3.9).
 - [ADR 2.1.0001](../../adr/2_1_0001-identity-aggregates-and-membership.md) — três agregados,
   vínculo mínimo, dois eixos (§3.1–§3.3).
 - [ADR 2.1.0002](../../adr/2_1_0002-platform-admin-without-tenant.md) — `platform_admin` sem
@@ -795,7 +826,7 @@ reescreve ADR nem concept — a disposição de cada um está no próprio item):
 - [ADR 3.5.0002](../../adr/3_5_0002-pending-account-and-setup-link-as-in-hand-credential.md) —
   conta pendente e link entregue em mãos (§3.5, §3.7).
 - [ADR 3.5.0003](../../adr/3_5_0003-termination-revokes-sessions-account-remains.md) — a conta
-  permanece; desativação adiada com gatilho (§3.6, §5).
+  permanece no desligamento; a desativação adiada lá é a do ADR 0.0.0036 (§3.5, §3.6).
 - [ADR 3.7.0001](../../adr/3_7_0001-every-staff-use-case-authorizes-its-own-target.md) — staff
   autoriza dentro do use case; a forma de referência que identity adotou na Stage 2.7 (§3.4).
 - [ADR 0.0.0020](../../adr/0_0_0020-identity-use-cases-authorize-their-own-target.md) — todo use

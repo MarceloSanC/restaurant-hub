@@ -1,0 +1,15 @@
+"""Nome da constraint violada, para o repositório traduzir (forma do ADR 3.3.0004).
+
+Só duas constraints são alcançáveis por pedido legítimo, e cada repositório compara o nome na
+operação em curso: o nome repetido de insumo e a FK do lançamento, que responde dos dois
+lados — ao apagar insumo com histórico e ao lançar em insumo que acabou de ser apagado.
+Qualquer outra sobe intacta: vesti-la de erro de negócio esconderia um defeito.
+"""
+
+from sqlalchemy.exc import IntegrityError
+
+
+def violates(error: IntegrityError, constraint: str) -> bool:
+    """`True` se a constraint violada é `constraint`, lida do driver e não da mensagem."""
+    diag = getattr(error.orig, "diag", None)
+    return getattr(diag, "constraint_name", None) == constraint

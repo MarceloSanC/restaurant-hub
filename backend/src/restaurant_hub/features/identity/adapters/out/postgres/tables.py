@@ -32,6 +32,7 @@ o §9 do concept desta Stage para os resultados do probe.
 """
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Column,
     ForeignKey,
@@ -115,6 +116,9 @@ users = Table(
     # join e o risco de usuário sem credencial. `find_by_id` não seleciona esta
     # coluna.
     Column("password_hash", Text, nullable=False),
+    # Issue #259 (ADR 0.0.0036) — falso na conta desativada; criada pela `0012`. O default do
+    # banco é o do domínio: conta nasce ativa.
+    Column("is_active", Boolean, nullable=False, server_default=text("true")),
     PrimaryKeyConstraint("id", name="pk_users"),
     # Unicidade **global** de e-mail, sem tenant na chave (decisão de kickoff #2).
     # Um índice `(tenant_id, email)` passaria no uso comum e deixaria o mesmo

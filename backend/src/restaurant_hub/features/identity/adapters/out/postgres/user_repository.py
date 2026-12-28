@@ -56,6 +56,15 @@ from restaurant_hub.features.identity.domain.value_objects.unit_membership impor
     UnitMembership,
 )
 
+# O que reidrata um `User`: tudo, menos `password_hash` (nota 2 do módulo).
+_ACCOUNT_COLUMNS = (
+    users.c.id,
+    users.c.email,
+    users.c.role,
+    users.c.tenant_id,
+    users.c.is_active,
+)
+
 
 class PostgresUserRepository:
     """Implementação PostgreSQL do port `UserRepository`."""
@@ -122,9 +131,7 @@ class PostgresUserRepository:
         # `tenant_id`: a medição está no ADR 0.0.0035.
         with for_read(self._engine) as connection:
             rows = connection.execute(
-                select(users.c.id, users.c.email, users.c.role, users.c.tenant_id).where(
-                    users.c.tenant_id == tenant_id
-                )
+                select(*_ACCOUNT_COLUMNS).where(users.c.tenant_id == tenant_id)
             ).all()
             return tuple(mappers.row_to_user(row) for row in rows)
 
@@ -165,6 +172,16 @@ class PostgresUserRepository:
                 self._add_memberships(connection, user, memberships)
         except IntegrityError as error:
             raise translate(error, user.id) from error
+
+    def update_active(self, user: User) -> None:
+        with for_write(self._engine) as connection:
+            result = connection.execute(
+                users.update()
+                .where(users.c.id == user.id, users.c.tenant_id == user.tenant_id)
+                .values(is_active=user.is_active)
+            )
+            if result.rowcount == 0:
+                raise UserNotFoundError(user.id)
 
     # ---- núcleo sobre `Connection` (a mesma dentro ou fora da unidade de trabalho) ----
 
@@ -220,8 +237,6 @@ class PostgresUserRepository:
         # Colunas explícitas, sem `password_hash`: material de credencial que não é
         # carregado não vaza em log nem em traceback.
         row = connection.execute(
-            select(users.c.id, users.c.email, users.c.role, users.c.tenant_id).where(
-                users.c.id == user_id
-            )
+            select(*_ACCOUNT_COLUMNS).where(users.c.id == user_id)
         ).one_or_none()
         return mappers.row_to_user(row) if row is not None else None

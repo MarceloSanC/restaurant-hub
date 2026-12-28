@@ -40,8 +40,8 @@ describe('SystemPage (modo demonstração)', () => {
     const health = screen.getByText(PLANNED.health.title).closest('tr') as HTMLElement
     expect(within(health).getByText('Stage 6.3')).toBeInTheDocument()
     expect(within(health).getByText('Prévia com dados de exemplo')).toBeInTheDocument()
-    const users = screen.getByText(PLANNED.userList.title).closest('tr') as HTMLElement
-    expect(within(users).getByText('Lacuna — sem Stage')).toBeInTheDocument()
+    const gap = screen.getByText(PLANNED.restaurantList.title).closest('tr') as HTMLElement
+    expect(within(gap).getByText('Lacuna — sem Stage')).toBeInTheDocument()
     expect(screen.getByText(/recursos previstos: \d+ com stage definida/i)).toBeInTheDocument()
   })
 

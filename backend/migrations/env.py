@@ -35,8 +35,14 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import create_engine, pool
 
+from restaurant_hub.features.catalog.adapters.out.postgres.tables import (
+    metadata as catalog_metadata,
+)
 from restaurant_hub.features.identity.adapters.out.postgres.tables import (
     identity_metadata,
+)
+from restaurant_hub.features.inventory.adapters.out.postgres.tables import (
+    inventory_metadata,
 )
 from restaurant_hub.features.scheduling.adapters.out.postgres.tables import (
     scheduling_metadata,
@@ -108,7 +114,14 @@ if config.config_file_name is not None and config.attributes.get(CONFIGURE_LOGGE
 # autogenerate deste BC propor o drop das tabelas do outro.
 #
 # O 3º (scheduling) chegou na Stage 4.4, pela mesma regra.
-target_metadata = [identity_metadata, staff_metadata, scheduling_metadata]
+# O 4º (catalog) chegou na Stage 9.1; o de inventory, na 9.2.
+target_metadata = [
+    identity_metadata,
+    staff_metadata,
+    scheduling_metadata,
+    catalog_metadata,
+    inventory_metadata,
+]
 
 
 def run_migrations_offline() -> None:
