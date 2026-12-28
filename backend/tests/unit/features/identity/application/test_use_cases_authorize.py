@@ -450,6 +450,7 @@ def _composto(command: object) -> list[AuthorizeActionCommand]:
             Permission.DEACTIVATE_USERS,
             Permission.MANAGE_PRODUCTS,
             Permission.MANAGE_STOCK,
+            Permission.MANAGE_DELIVERIES,  # ADR 12.2.0001
         }
     )
     return [_pedido(command, p, command.tenant_id, u) for p in permissoes for u in command.unit_ids]

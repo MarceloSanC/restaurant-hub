@@ -226,3 +226,11 @@ decisão da issue #269: o `hr` segue criando `manager`. A frase "segue `{manage_
 anterior vale até esta data. Base e alternativas:
 [ADR 9.2.0002](./9_2_0002-one-unit-permission-covers-stock-and-renaming-is-the-owners.md) §3. Nota
 *append-only*; o corpo acima não foi editado.
+
+## Nota — a isenção ganha `manage_deliveries`
+
+**2026-12-28 — Stage 12.2 (issue #355).** O `manager` passou a deter `manage_deliveries`, que o `hr`
+não detém, e ela entra em `GRANTABLE_WITHOUT_HOLDING` para o `hr` seguir criando `manager` (issue
+#269). É por unidade. Base:
+[ADR 12.2.0001](./12_2_0001-one-unit-permission-and-the-unit-calendar-day.md) §1. Nota
+*append-only*; o corpo acima não foi editado.
