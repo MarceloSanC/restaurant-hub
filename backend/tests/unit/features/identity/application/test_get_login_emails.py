@@ -96,3 +96,15 @@ def test_falha_do_repositorio_sobe_na_mesma_instancia() -> None:
         _ler(_RepositorioQueFalha(), _T1, "ana")
 
     assert excinfo.value is falha
+
+
+def test_conta_desativada_e_omitida_e_volta_quando_reativada() -> None:
+    """Issue #259 (ADR 0.0.0036) — o aviso de escala não vai para quem não entra mais."""
+    users = _usuarios()
+    ana = users.users[UserId("ana")]
+
+    users.update_active(ana.deactivate())
+    assert [e.user_id for e in _ler(users, _T1, "ana", "ger")] == ["ger"]
+
+    users.update_active(ana.reactivate())
+    assert [e.user_id for e in _ler(users, _T1, "ana", "ger")] == ["ana", "ger"]

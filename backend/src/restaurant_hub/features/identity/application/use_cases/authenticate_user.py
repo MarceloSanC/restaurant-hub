@@ -13,6 +13,9 @@ contas cadastradas. Por isso o e-mail inexistente verifica contra
 fingerprint; o valor só existe no result devolvido ao cliente. Um dump do banco,
 portanto, não devolve nenhum refresh token utilizável (ADR 2.2.0001).
 
+**3. Conta desativada responde como senha errada** (issue #259, ADR 0.0.0036). A situação
+só é olhada **depois** de o hash ser verificado, para que o tempo também não a distinga.
+
 Nenhuma sessão é criada em caminho de falha.
 """
 
@@ -76,8 +79,8 @@ class AuthenticateUserUseCase:
         """Autentica e abre a sessão.
 
         Raises:
-            InvalidCredentialsError: e-mail inexistente **ou** senha incorreta —
-                deliberadamente a mesma exceção, com a mesma mensagem.
+            InvalidCredentialsError: e-mail inexistente, senha incorreta **ou** conta
+                desativada — deliberadamente a mesma exceção, com a mesma mensagem.
         """
         credentials = self._users.find_credentials_by_email(command.email)
 
@@ -91,6 +94,9 @@ class AuthenticateUserUseCase:
             raise InvalidCredentialsError()
 
         user = credentials.user
+        if not user.is_active:
+            raise InvalidCredentialsError()
+
         now = self._clock.now()
         session_id = SessionId(str(self._id_generator.next_id()))
         access_token_expires_at = now + self._access_token_ttl

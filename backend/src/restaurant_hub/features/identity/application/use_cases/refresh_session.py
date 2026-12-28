@@ -121,9 +121,9 @@ class RefreshSessionUseCase:
                 casos todas as sessões do usuário são revogadas, e gravadas, **antes**
                 de levantar.
             InvalidRefreshTokenError: token desconhecido, expirado, de um usuário
-                que não existe mais, ou de uma sessão de acesso como dono cuja conta
-                não é mais `platform_admin`. Os quatro casos são deliberadamente
-                indistinguíveis para o cliente.
+                que não existe mais ou está desativado, ou de uma sessão de acesso como
+                dono cuja conta não é mais `platform_admin`. Os casos são
+                deliberadamente indistinguíveis para o cliente.
         """
         fingerprint = self._token_issuer.fingerprint(command.refresh_token)
         session = self._sessions.find_by_fingerprint(fingerprint)
@@ -151,8 +151,9 @@ class RefreshSessionUseCase:
             # 404 — para quem apresenta o token, é apenas credencial inválida.
             raise InvalidRefreshTokenError()
 
-        # Sessão de acesso como dono (ADR 0.0.0029): a rotação reemite o mesmo acesso,
-        # e só enquanto a conta for `platform_admin` — senão o refresh não vale.
+        # Conta desativada não renova (ADR 0.0.0036): a desativação revoga as sessões, mas um
+        # login simultâneo pode ter gravado uma depois. E a sessão de acesso como dono (ADR
+        # 0.0.0029) reemite o mesmo acesso só enquanto a conta for `platform_admin`.
         try:
             acting = effective_actor(user, session.acting_tenant_id)
         except InvalidAccessTokenError:

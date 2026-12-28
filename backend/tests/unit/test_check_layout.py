@@ -1405,6 +1405,8 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         # A trava não grava, mas só vale dentro da unidade de trabalho.
         "UserRepository.lock_access_changes",
         "UserRepository.update_access",
+        # Issue #259 (ADR 0.0.0036): desativar e reativar conta.
+        "UserRepository.update_active",
         "SessionRepository.add",
         "SessionRepository.revoke",
         "SessionRepository.revoke_all_for_user",

@@ -495,3 +495,15 @@ class TestUnidadeDeTrabalho:
 
         assert cenario.tokens.tokens == {}
         assert cenario.sender.sent == ()
+
+
+def test_conta_desativada_responde_como_email_desconhecido() -> None:
+    """Issue #259 (ADR 0.0.0036) — não levanta, não emite token e não envia."""
+    cenario = Cenario()
+    conta = cenario.users.users[UserId("user-1")]
+    cenario.users.update_active(conta.deactivate())
+
+    assert cenario.use_case.execute(_comando(_CADASTRADO)) is None
+
+    assert cenario.tokens.tokens == {}
+    assert cenario.sender.sent == ()

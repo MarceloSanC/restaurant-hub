@@ -122,6 +122,7 @@ def user_to_row(user: User, password_hash: PasswordHash) -> dict[str, Any]:
         "role": user.role.value,
         "tenant_id": user.tenant_id,
         "password_hash": password_hash,
+        "is_active": user.is_active,
     }
 
 
@@ -147,6 +148,7 @@ def row_to_user(row: Row) -> User:
         email=email,
         role=role,
         tenant_id=RestaurantId(row.tenant_id) if row.tenant_id is not None else None,
+        is_active=row.is_active,
     )
 
 

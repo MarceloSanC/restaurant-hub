@@ -81,8 +81,9 @@ class AuthorizeActionUseCase:
 
         Raises:
             UserNotFoundError: ator inexistente.
-            InvalidAccessTokenError: o comando diz agir como dono (sessão de acesso),
-                e a conta do ator não é mais `platform_admin`.
+            InvalidAccessTokenError: a conta do ator está desativada (ADR 0.0.0036), ou o
+                comando diz agir como dono (sessão de acesso) e ela não é mais
+                `platform_admin`.
             PermissionDeniedError: papel não concede a permissão (eixo RBAC).
             TenantScopeRequiredError: ator de tenant não declarou o tenant alvo.
             TenantNotVisibleError: tenant alvo não é o do ator, ou o par

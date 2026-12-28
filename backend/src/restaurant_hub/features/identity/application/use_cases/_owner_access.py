@@ -1,4 +1,4 @@
-"""O principal efetivo da sessão de acesso como dono — uma cópia só (ADR 0.0.0029).
+"""O principal efetivo de quem age — uma cópia só (ADR 0.0.0029, ADR 0.0.0036).
 
 O `platform_admin` escolhe um restaurante e recebe uma sessão que age como **dono**
 nele. O token não se passa por um dono real: o sujeito é o próprio admin, e o papel
@@ -10,7 +10,10 @@ repositório; se ela não é mais `platform_admin`, o token que diz agir como do
 vale (401, a faixa da credencial inválida). Assim, rebaixar ou trocar a conta corta o
 acesso na requisição seguinte, sem esperar o access token expirar.
 
-Os três leitores são a decisão de acesso (`AuthorizeActionUseCase`), a leitura da
+**Conta desativada não age** (issue #259, ADR 0.0.0036), em sessão nenhuma: 401, pela
+mesma conta gravada. É o que tira o valor do access token ainda não vencido, em todo BC.
+
+Os leitores são a decisão de acesso (`AuthorizeActionUseCase`), a leitura da
 própria conta (`GET /me`) e a emissão/rotação da sessão. Uma regra de
 acesso tem uma cópia só (ADR 0.0.0020 §Decision 3).
 """
@@ -35,8 +38,11 @@ def effective_actor(user: User, acting_tenant_id: RestaurantId | None) -> User:
     """A conta como ela age: ela mesma, ou o admin como dono de `acting_tenant_id`.
 
     Raises:
-        InvalidAccessTokenError: há acesso como dono, e a conta não é `platform_admin`.
+        InvalidAccessTokenError: a conta está desativada; ou há acesso como dono, e a conta
+            não é `platform_admin`.
     """
+    if not user.is_active:
+        raise InvalidAccessTokenError()
     if acting_tenant_id is None:
         return user
     if user.role is not Role.PLATFORM_ADMIN:

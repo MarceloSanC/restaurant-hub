@@ -221,3 +221,27 @@ def test_logins_sucessivos_abrem_sessoes_distintas() -> None:
 
     assert primeiro.refresh_token != segundo.refresh_token
     assert len(fixture.sessions.sessions) == len({primeiro.refresh_token, segundo.refresh_token})
+
+
+def test_conta_desativada_e_indistinguivel_de_senha_errada() -> None:
+    """Issue #259 (ADR 0.0.0036) — com a senha **certa**: mesma exceção, mesma mensagem, o
+    mesmo custo de verificação, e nenhuma sessão."""
+    desativada, senha_errada = _Fixture(), _Fixture()
+    desativada.users.update_active(desativada.user.deactivate())
+
+    with pytest.raises(InvalidCredentialsError) as erro_desativada:
+        desativada.use_case.execute(_command())
+    with pytest.raises(InvalidCredentialsError) as erro_senha:
+        senha_errada.use_case.execute(_command(senha="errada"))
+
+    assert str(erro_desativada.value) == str(erro_senha.value)
+    assert desativada.hasher.verify_calls == senha_errada.hasher.verify_calls == 1
+    assert desativada.sessions.sessions == {}
+
+
+def test_conta_reativada_entra_com_a_senha_que_tinha() -> None:
+    fixture = _Fixture()
+    fixture.users.update_active(fixture.user.deactivate())
+    fixture.users.update_active(fixture.user.reactivate())
+
+    assert fixture.use_case.execute(_command()).user_id == _USER_ID

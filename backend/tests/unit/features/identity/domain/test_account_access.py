@@ -130,3 +130,24 @@ def test_perde_acesso_quem_perde_permissao_ou_unidade(
         )
         is perde
     )
+
+
+# --- deactivate / reactivate (issue #259) -----------------------------------
+
+
+def test_desativar_e_reativar_mudam_so_a_situacao() -> None:
+    conta = _conta("c", Role.HR)
+
+    desativada = conta.deactivate()
+
+    assert conta.is_active
+    assert not desativada.is_active
+    assert (desativada.id, desativada.email, desativada.role, desativada.tenant_id) == (
+        conta.id,
+        conta.email,
+        conta.role,
+        conta.tenant_id,
+    )
+    assert desativada.reactivate().is_active
+    # Mudar o papel de uma conta desativada não a reativa.
+    assert not desativada.change_role(Role.EMPLOYEE).is_active
