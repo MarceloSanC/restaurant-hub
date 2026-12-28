@@ -229,7 +229,7 @@ graph LR
 | `8.1-hub-read-models` | Read models do hub | application | draft | `7.5-timeclock-http`, `5.2-autofill-delivery` |
 | `8.2-hub-http` | API dos painéis + Unidade Geral | adapters/inbound/http | draft | `8.1-hub-read-models` |
 | `9.1-catalog-products` | Produtos vendidos do restaurante | vertical (catalog) | draft | `2.7-identity-application-authorization` |
-| `9.2-inventory-ledger` | Insumos, lançamentos, contagem e saldo por unidade | vertical (inventory) | draft | `2.7-identity-application-authorization` |
+| `9.2-inventory-ledger` | Insumos, lançamentos, contagem e saldo por unidade | vertical (inventory) | done | `2.7-identity-application-authorization` |
 | `9.3-nfe-xml-reader` | Leitura do XML da NF-e | application (port) + adapters/out/nfe | draft | — |
 | `9.4-invoice-receiving` | Entrada de estoque pela nota de compra | vertical (inventory) | draft | `9.2-inventory-ledger`, `9.3-nfe-xml-reader` |
 | `9.5-recipes` | Ficha técnica dos produtos | vertical (inventory) + catalog (fachada) | draft | `9.1-catalog-products`, `9.2-inventory-ledger` |
@@ -605,6 +605,7 @@ esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que em
 | 2026-11-23 | Stage `3.10-login-link-management` concluída (`done`): vincular conta existente, trocar e desvincular o login de um registro, com escritas condicionais, o ponto único da regra de fim de vínculo e a consulta de conta por e-mail na fachada de identity; bloco acrescido de nota datada. Issues #241, #242 e #243 registradas | Execução da Stage 3.10 — issue #218 |
 | 2026-12-12 | Seção "Detalhamento por Step" arquivada em `docs/_arquivo/roadmap-detalhamento-por-step.md` (de 186 KB para 51 KB); ficam as tabelas de Steps, Stages e Issues | Braço econômico do harness trazido do food-intel — issue #279, ADR 0.0.0027 |
 | 2026-12-28 | Steps 9–13 decompostos em 29 Stages em `draft` (9.1 → 13.6), com escopo, ondas de paralelismo e premissas; seis bounded contexts declarados e ADR 0.0.0034 (dono de cada dado). ASSUM-2 respondida em parte: a API do Eyemobile é pública e documentada, falta a chave do restaurante | Decomposição pedida na issue #330 |
+| 2026-12-28 | Stage `9.2-inventory-ledger` concluída (`done`): cria o BC `inventory` com insumos, livro de lançamentos só de acréscimo, contagem, estorno e saldo por unidade; doc de domínio `inventory/stock-ledger.md`, ADRs 9.2.0001 e 9.2.0002 | Execução da Stage 9.2 — issue #341 |
 
 ## Próxima revisão de roadmap
 
