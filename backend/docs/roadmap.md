@@ -222,7 +222,7 @@ graph LR
 | `6.2-deploy-pipeline` | CD para development/production (adiada em 2026-12-28 pelo dono: por enquanto tudo roda local) | bootstrap | draft | `6.1-hosting-study` |
 | `6.3-ops-baseline` | Backup, healthcheck e runbook (entregue a parte sem hospedagem, #329; falta o que depende da 6.2: backup diário agendado e fora do provedor, monitor de uptime e o ensaio de restore registrado no runbook) | shared/infrastructure | in_progress | `6.2-deploy-pipeline` |
 | `7.1-controlid-spike` | Spike API Control iD (ASSUM-1) | bootstrap | done | `1.2-ci` |
-| `7.2-timeclock-domain` | Domínio de ponto e conciliação | domain | draft | `7.1-controlid-spike`, `4.5-scheduling-http` |
+| `7.2-timeclock-domain` | Domínio de ponto e conciliação | domain | done | `7.1-controlid-spike`, `4.5-scheduling-http` |
 | `7.3-controlid-adapter` | Adapter Control iD (leitura do AFD pela nuvem do RHiD) | adapters/out/controlid | draft | `7.1-controlid-spike` |
 | `7.4-timeclock-delivery` | Use cases e persistência do previsto × realizado | application + adapters/out/postgres | draft | `7.2-timeclock-domain` |
 | `7.5-timeclock-http` | API de ponto: sincronizar, previsto × realizado, tolerâncias | adapters/inbound/http | draft | `7.4-timeclock-delivery` |
@@ -556,7 +556,7 @@ esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que em
 - **Hub dos módulos novos:** o overview §7 pede uma aba do hub por módulo; estoque, vendas, pedidos e entregas ainda não têm Stage para isso, que só cabe depois da 8.2.
 - **Formato da imagem da escala** — fechada na 4.7: HTML imprimível do frontend ([ADR 4.7.0001](./adr/4_7_0001-printable-schedule-is-the-frontend-html-page-and-the-email-links-to-my-schedule.md)).
 - **Heurística exata do auto-fill** (pesos de justiça, tratamento de empates) — fixada no [ADR 5.1.0001](./adr/5_1_0001-greedy-autofill-judged-by-the-validation-policies.md); Overview §3 dá os requisitos.
-- **Retenção/LGPD de dados de ponto** — revisar na 7.2 (dado sensível de jornada).
+- **Retenção/LGPD de dados de ponto** — recomendação de 5 anos em [`attendance.md`](./domain/timeclock/attendance.md) §7, à espera do dono (P2, §10); a 7.2 não guarda dado, quem cria as tabelas é a 7.4.
 
 ## Premissas adotadas no Roadmap
 
