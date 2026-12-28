@@ -24,7 +24,7 @@ dependencies = [
     "psycopg[binary]>=3.2",
     # Validação e configuração
     "pydantic>=2.7",
-    "pydantic-settings>=2.3",
+    "pydantic-settings>=2.7",
     # Segurança (Stage 2.4 — ADR 2.4.0004)
     #
     # argon2-cffi: binding de referência para a implementação C do argon2, com

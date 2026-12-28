@@ -264,7 +264,7 @@ async def test_ca23_canal_link_devolve_o_link_e_nao_envia_email(
     assert [m.to for m in caixa_de_entrada.sent] == [_DONO]
     link = corpo["setup_link"]
     assert link and "definir-senha?token=" in link
-    assert link.startswith("http://localhost:8000/")  # `app_base_url` default
+    assert link.startswith("http://localhost:5173/")  # `app_base_url` default
 
     # Antes de definir a senha, nenhuma senha abre a conta — nem a sentinela do dummy.
     for chute in (_DUMMY_SENTINEL, "qualquer-coisa"):
