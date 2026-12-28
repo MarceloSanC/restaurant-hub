@@ -4,7 +4,7 @@ description: Steps de produto espelhados do roadmap do backend, com o estado de 
 when-use: Antes de iniciar uma Stage do frontend; ao fechar uma Stage do backend que promove uma rota de prevista a real
 status: in_progress
 created_at: 2026-11-09
-updated_at: 2026-12-13
+updated_at: 2026-12-28
 last_reviewed_at: 2026-12-13
 ---
 
@@ -30,11 +30,11 @@ explica o escopo; não há contrato para construir tela.
 | 6 | Implantação piloto | not_started | build estático pronto; falta hospedagem, CSP e `APP_BASE_URL` | Stage do front de deploy (a abrir junto com a 6.2) |
 | 7 | Ponto (Control iD) | not_started | **prévia**: sincronizar, previsto × realizado, tolerâncias | Stages 7.1–7.4 |
 | 8 | Hub v1 | not_started | **prévia**: painéis por unidade e Unidade Geral | Stages 8.1–8.2 |
-| 9 | Estoque de insumos | not_started | descrito | Step a decompor no backend |
-| 10 | Integração Eyemobile | not_started | descrito | idem |
-| 11 | Pedidos em mesa | not_started | descrito | idem |
-| 12 | Delivery | not_started | descrito | idem |
-| 13 | Auto-cadastro e cobrança | not_started | descrito | idem |
+| 9 | Estoque de insumos | not_started | descrito | backend 9.1 → 9.7; frontend 9.1 → 9.4 |
+| 10 | Integração Eyemobile | not_started | descrito | backend 10.1 → 10.6; frontend 10.1 → 10.2 |
+| 11 | Pedidos em mesa | not_started | descrito | backend 11.1 → 11.5; frontend 11.1 → 11.2 |
+| 12 | Delivery | not_started | descrito | backend 12.1 → 12.5; frontend 12.1 → 12.2 |
+| 13 | Auto-cadastro e cobrança | not_started | descrito | backend 13.1 → 13.6; frontend 13.1 → 13.3 |
 
 ## Tabela de Stages
 
@@ -44,9 +44,28 @@ explica o escopo; não há contrato para construir tela.
 | `3.1-backend-live-contract` | SPA ligada ao backend real: 3.10, 3.11, fuso e as 7 rotas da 4.5 promovidas; validada em modo live — [concept](stages/3.1-backend-live-contract/concept.md), [technical](stages/3.1-backend-live-contract/technical.md) | done | backend `211d02be` |
 | `2.1-workspace-from-api` | Unidades da sessão pelo `GET /me`: diretório local removido, "minha escala" só nas unidades do servidor; validada em modo live por roteiro versionado — [concept](stages/2.1-workspace-from-api/concept.md), [technical](stages/2.1-workspace-from-api/technical.md) | done | backend `294d3463` |
 | `4.1-single-schedule-screen` | Tela única de Escala editável na semana: turno → função → funcionário no cartão do dia, rascunho por semana, copiar a semana anterior; saem a lista, a leitura e o editor por semana — [concept](stages/4.1-single-schedule-screen/concept.md) | done | backend 4.5 |
+| `9.1-inventory-screens` | Insumos, lançamentos, contagem e saldo da unidade | draft | backend 9.2 |
+| `9.2-catalog-and-recipe-screens` | Produtos e ficha técnica | draft | backend 9.1 e 9.5 |
+| `9.3-invoice-receiving-screen` | Subir o XML da nota e ligar os itens aos insumos | draft | backend 9.4 |
+| `9.4-depletion-and-replenishment-screens` | Baixa do dia, vendidos sem ficha e insumos a repor | draft | backend 9.6 e 9.7 |
+| `10.1-sales-screens` | Importar a venda por arquivo; totais do dia e do mês | draft | backend 10.1 |
+| `10.2-eyemobile-connection-screen` | Conectar o Eyemobile, sincronizar e trazer produtos | draft | backend 10.3 e 10.5 |
+| `11.1-tables-and-kitchen-screens` | Mesas, QR code, abrir e encerrar, fila da cozinha | draft | backend 11.2 |
+| `11.2-public-table-page` | Página do cliente (celular ou tablet) e edição do cardápio | draft | backend 11.3 e 11.4 |
+| `12.1-delivery-screens` | Entregadores, entregas e saídas | draft | backend 12.2 e 12.3 |
+| `12.2-courier-page` | Página do entregador aberta por link | draft | backend 12.4 |
+| `13.1-subscription-screens` | Assinatura do restaurante, para o dono e para o admin | draft | backend 13.2 |
+| `13.2-self-signup-and-onboarding` | Cadastro público e lista guiada dos primeiros passos | draft | backend 13.5 |
+| `13.3-module-settings-live` | Módulos ligados lidos do servidor | draft | backend 13.6 |
 
 > **Deriva do contrato:** resolvida pela Stage 2.1 (issue #9) — snapshot regravado do backend `294d3463`
 > (40 operações; a única diferença para `211d02be` é `GET /me`).
+
+> **Steps 9 a 13** (issue #330): escopo, ondas e premissas no
+> [roadmap do backend](../../backend/docs/roadmap.md), seção "Steps 9 a 13 — escopo das Stages". Cada
+> Stage do frontend espera só a rota da Stage do backend indicada. A primeira de cada Step também
+> atualiza a página do módulo (`src/features/modules/content.ts` e `src/entities/modules/catalog.ts`),
+> que até lá diz "Ainda não decomposto no backend".
 
 **Legenda de status (Stage):** `draft`, `in_progress`, `review`, `done`, `archived`.
 
@@ -67,6 +86,6 @@ Cada uma é disparada por um evento do backend ou do piloto — não têm data.
 | Débito | Onde | Quita quando |
 |---|---|---|
 | Refresh token em storage legível por script | ADR 0.0.0006 | pedido #6 ao backend |
-| Módulos por navegador (o diretório de unidades saiu na 2.1) | ADR 0.0.0007 | configuração de módulos no servidor (Step 13) |
+| Módulos por navegador (o diretório de unidades saiu na 2.1) | ADR 0.0.0007 | Stage `13.3-module-settings-live` (backend 13.6) |
 | O mock de escala é uma aproximação da application do backend (códigos de erro derivados do texto) | `stages/3.1-backend-live-contract/technical.md` §5 | — (o contrato já é o real; o mock segue como oráculo de teste) |
 | Sem suíte e2e em navegador; há roteiros live versionados por Stage (`scripts/live-smoke/`, desde a 2.1; o passeio por papel da 3.1 virou `roles.mjs`, issue #293 do monorepo) | issue #6 | Stage `1.x-e2e-browser` |

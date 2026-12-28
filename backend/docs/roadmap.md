@@ -5,7 +5,7 @@ when-use: Consultar antes de iniciar nova Stage; atualizar ao fechar qualquer St
 keywords: [roadmap, steps, stages, planejamento, escala, saas, restaurantes]
 status: in_progress
 created_at: 2026-07-10
-updated_at: 2026-12-27
+updated_at: 2026-12-28
 last_reviewed_at: 2026-12-14
 ---
 
@@ -79,6 +79,68 @@ graph LR
   subgraph Step8[Step 8 — Hub v1]
     S81[8.1-hub-read-models] --> S82[8.2-hub-http]
   end
+  subgraph Step9[Step 9 — Estoque]
+    S91[9.1-catalog-products]
+    S92[9.2-inventory-ledger]
+    S93[9.3-nfe-xml-reader]
+    S94[9.4-invoice-receiving]
+    S95[9.5-recipes]
+    S96[9.6-sales-depletion]
+    S97[9.7-replenishment-alerts]
+    S92 --> S94
+    S93 --> S94
+    S91 --> S95
+    S92 --> S95
+    S95 --> S96
+    S92 --> S97
+  end
+  subgraph Step10[Step 10 — Eyemobile]
+    S101[10.1-daily-sales-import]
+    S102[10.2-eyemobile-adapter]
+    S103[10.3-eyemobile-connection]
+    S104[10.4-scheduled-sales-sync]
+    S105[10.5-catalog-import-from-pos]
+    S106[10.6-eyemobile-live-validation]
+    S101 --> S102
+    S102 --> S103
+    S103 --> S104
+    S103 --> S105
+    S103 --> S106
+  end
+  subgraph Step11[Step 11 — Pedidos em mesa]
+    S111[11.1-ordering-domain]
+    S112[11.2-ordering-staff-api]
+    S113[11.3-digital-menu]
+    S114[11.4-public-table-ordering]
+    S115[11.5-table-orders-to-pos]
+    S111 --> S112
+    S112 --> S114
+    S113 --> S114
+    S114 --> S115
+  end
+  subgraph Step12[Step 12 — Delivery]
+    S121[12.1-delivery-domain]
+    S122[12.2-delivery-http]
+    S123[12.3-delivery-runs]
+    S124[12.4-courier-link]
+    S125[12.5-delivery-orders-from-pos]
+    S121 --> S122
+    S122 --> S123
+    S123 --> S124
+    S122 --> S125
+  end
+  subgraph Step13[Step 13 — Auto-cadastro e cobrança]
+    S131[13.1-billing-domain]
+    S132[13.2-billing-http]
+    S133[13.3-payment-gateway-adapter]
+    S134[13.4-overdue-access-policy]
+    S135[13.5-self-signup]
+    S136[13.6-module-settings]
+    S131 --> S132
+    S132 --> S133
+    S132 --> S134
+    S132 --> S135
+  end
   S12 --> S21
   S25 --> S31
   S35 --> S26
@@ -93,6 +155,12 @@ graph LR
   S37 --> S27
   S27 --> S310
   S310 --> S45
+  S101 --> S96
+  S91 --> S105
+  S91 --> S113
+  S103 --> S115
+  S103 --> S125
+  S27 --> S91 & S92 & S101 & S136
 ```
 
 ## Tabela de Steps
@@ -107,11 +175,11 @@ graph LR
 | 6 | Implantação piloto | Sistema no ar para o restaurante piloto usar no dia a dia | not_started | 6.1 → 6.3 |
 | 7 | Ponto (Control iD) | Previsto × realizado visível sem conferência manual | not_started | 7.1 → 7.4 |
 | 8 | Hub v1 | Diretores analisam a operação (cobertura, cumprimento, extras) por unidade e na Unidade Geral | not_started | 8.1 → 8.2 |
-| 9 | Estoque de insumos | Entrada por NF, baixa por fechamento × ficha técnica, alertas de reposição | not_started | a decompor |
-| 10 | Integração Eyemobile | Fechamento de caixa entra sozinho no sistema | not_started | a decompor |
-| 11 | Pedidos em mesa | Cliente pede por tablet na mesa ou QR code | not_started | a decompor |
-| 12 | Delivery | Entregadores e rotas gerenciados | not_started | a decompor |
-| 13 | Auto-cadastro e cobrança | Dono se cadastra, paga e usa sem intervenção do admin | not_started | a decompor |
+| 9 | Estoque de insumos | Entrada por NF, baixa por fechamento × ficha técnica, alertas de reposição | not_started | 9.1 → 9.7 |
+| 10 | Integração Eyemobile | Fechamento de caixa entra sozinho no sistema | not_started | 10.1 → 10.6 |
+| 11 | Pedidos em mesa | Cliente pede por tablet na mesa ou QR code | not_started | 11.1 → 11.5 |
+| 12 | Delivery | Entregadores e rotas gerenciados | not_started | 12.1 → 12.5 |
+| 13 | Auto-cadastro e cobrança | Dono se cadastra, paga e usa sem intervenção do admin | not_started | 13.1 → 13.6 |
 
 **Legenda de status (Step):** `not_started`, `in_progress`, `blocked`, `done`, `deprecated`.
 
@@ -158,6 +226,35 @@ graph LR
 | `7.4-timeclock-delivery` | Relatório previsto × realizado | vertical (timeclock) | draft | `7.3-controlid-adapter` |
 | `8.1-hub-read-models` | Read models do hub | application | draft | `7.4-timeclock-delivery`, `5.2-autofill-delivery` |
 | `8.2-hub-http` | API dos painéis + Unidade Geral | adapters/inbound/http | draft | `8.1-hub-read-models` |
+| `9.1-catalog-products` | Produtos vendidos do restaurante | vertical (catalog) | draft | `2.7-identity-application-authorization` |
+| `9.2-inventory-ledger` | Insumos, lançamentos, contagem e saldo por unidade | vertical (inventory) | draft | `2.7-identity-application-authorization` |
+| `9.3-nfe-xml-reader` | Leitura do XML da NF-e | application (port) + adapters/out/nfe | draft | — |
+| `9.4-invoice-receiving` | Entrada de estoque pela nota de compra | vertical (inventory) | draft | `9.2-inventory-ledger`, `9.3-nfe-xml-reader` |
+| `9.5-recipes` | Ficha técnica dos produtos | vertical (inventory) + catalog (fachada) | draft | `9.1-catalog-products`, `9.2-inventory-ledger` |
+| `9.6-sales-depletion` | Baixa do estoque pela venda do dia | vertical (inventory) + catalog, pos (fachadas) | draft | `9.5-recipes`, `10.1-daily-sales-import` |
+| `9.7-replenishment-alerts` | Ponto de reposição e avisos | vertical (inventory) | draft | `9.2-inventory-ledger` |
+| `10.1-daily-sales-import` | Venda diária por arquivo, com totais do dia e do mês | vertical (pos) | draft | `2.7-identity-application-authorization` |
+| `10.2-eyemobile-adapter` | Cliente da API do Eyemobile | adapters/out/eyemobile (pos) | draft | `10.1-daily-sales-import` |
+| `10.3-eyemobile-connection` | Chaves, loja por unidade e sincronização manual | vertical (pos) | draft | `10.2-eyemobile-adapter` |
+| `10.4-scheduled-sales-sync` | Comando de sincronização diária | adapters/inbound/cli (pos) | draft | `10.3-eyemobile-connection` |
+| `10.5-catalog-import-from-pos` | Produtos trazidos do PDV | vertical (catalog) + pos (fachada) | draft | `9.1-catalog-products`, `10.3-eyemobile-connection` |
+| `10.6-eyemobile-live-validation` | Validação com a conta real (ASSUM-2) | adapters/out/eyemobile (pos) | draft | `10.3-eyemobile-connection` |
+| `11.1-ordering-domain` | Mesa, atendimento e pedido | domain + application (ordering) | draft | — |
+| `11.2-ordering-staff-api` | Mesas, QR code e fila da cozinha | adapters/out/postgres + adapters/inbound/http (ordering) | draft | `11.1-ordering-domain` |
+| `11.3-digital-menu` | Cardápio: preço, ordem e esgotado por unidade | vertical (catalog) | draft | `9.1-catalog-products` |
+| `11.4-public-table-ordering` | Pedido do cliente pelo código da mesa | vertical (ordering) + catalog (fachada) | draft | `11.2-ordering-staff-api`, `11.3-digital-menu` |
+| `11.5-table-orders-to-pos` | Envio do pedido ao PDV | vertical (ordering) + pos (fachada) | draft | `10.3-eyemobile-connection`, `11.4-public-table-ordering` |
+| `12.1-delivery-domain` | Entregadores e entregas | domain + application (delivery) | draft | — |
+| `12.2-delivery-http` | API de entregadores e entregas | adapters/out/postgres + adapters/inbound/http (delivery) | draft | `12.1-delivery-domain` |
+| `12.3-delivery-runs` | Saídas com paradas em ordem | vertical (delivery) | draft | `12.2-delivery-http` |
+| `12.4-courier-link` | Página do entregador por link | vertical (delivery) | draft | `12.3-delivery-runs` |
+| `12.5-delivery-orders-from-pos` | Entregas trazidas do PDV | vertical (delivery) + pos (fachada) | draft | `10.3-eyemobile-connection`, `12.2-delivery-http` |
+| `13.1-billing-domain` | Plano e assinatura | domain + application (billing) | draft | — |
+| `13.2-billing-http` | API da assinatura e pagamento marcado pelo admin | adapters/out/postgres + adapters/inbound/http (billing) | draft | `13.1-billing-domain` |
+| `13.3-payment-gateway-adapter` | Cobrança pelo provedor de pagamento | vertical (billing) | draft | `13.2-billing-http` |
+| `13.4-overdue-access-policy` | Acesso do restaurante em atraso | vertical (billing) + shared/infrastructure/http | draft | `13.2-billing-http` |
+| `13.5-self-signup` | Cadastro público do restaurante | vertical (billing) + identity (fachada) | draft | `13.2-billing-http` |
+| `13.6-module-settings` | Módulos ligados por restaurante | vertical (identity) | draft | `2.7-identity-application-authorization` |
 
 **Legenda de status (Stage):** `draft`, `in_progress`, `review`, `done`, `archived`.
 
@@ -315,21 +412,152 @@ bounded_context: scheduling
 bounded_context: shared
 bounded_context: timeclock
 bounded_context: hub
+bounded_context: catalog
+bounded_context: inventory
+bounded_context: pos
+bounded_context: ordering
+bounded_context: delivery
+bounded_context: billing
 ```
+
+---
+
+## Steps 9 a 13 — escopo das Stages
+
+Decomposição da issue #330. Aqui fica o mínimo para abrir a issue de cada Stage; o detalhe vai no
+corpo dela ([`COMO-TRABALHAMOS.md`](./COMO-TRABALHAMOS.md) §1). Donos dos dados e travessias entre
+módulos: [ADR 0.0.0034](./adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md). As
+perguntas de negócio, com opções e efeito, estão no corpo da
+[issue #330](https://github.com/MarceloSanC/restaurant-hub/issues/330); a coluna "Padrão" da tabela
+de premissas abaixo é o que se constrói enquanto não há resposta. As telas são Stages do
+[roadmap do frontend](../../frontend/docs/roadmap.md).
+
+### Step 9 — Estoque de insumos
+
+| Stage | Entrega | Fora da Stage |
+|---|---|---|
+| `9.1-catalog-products` | Produto vendido do restaurante: nome, grupo, ativo, código no PDV. Cria o BC `catalog` e a fachada de leitura | preço e cardápio (`11.3`) |
+| `9.2-inventory-ledger` | Insumo com unidade de medida; por unidade do restaurante, entrada manual, perda, contagem e saldo. Cria o BC `inventory` | custo médio, lote, validade, transferência entre unidades |
+| `9.3-nfe-xml-reader` | Port e adapter que leem o XML da NF-e e devolvem fornecedor, chave, itens, quantidades e valores; testado com arquivos fictícios | busca automática na Receita |
+| `9.4-invoice-receiving` | Subir o XML, ligar item do fornecedor a insumo com fator de conversão (caixa → unidade) lembrado na próxima nota, e lançar a entrada; a mesma nota não entra duas vezes | contas a pagar |
+| `9.5-recipes` | Ficha técnica: insumos e quantidades por produto | preparo intermediário (molho, massa), custo do prato |
+| `9.6-sales-depletion` | Baixa do dia = vendido × ficha técnica; refazer o dia substitui a baixa anterior; lista o que foi vendido sem ficha | baixa em tempo real |
+| `9.7-replenishment-alerts` | Ponto de reposição por insumo e unidade, lista do que está abaixo e e-mail opcional quando um insumo cruza o ponto | pedido de compra, previsão de consumo |
+
+**Já dá para construir sem resposta nem acesso externo:** todas. A 9.6 usa a venda importada por
+arquivo na 10.1.
+
+### Step 10 — Integração Eyemobile
+
+| Stage | Entrega | Fora da Stage |
+|---|---|---|
+| `10.1-daily-sales-import` | Venda por dia, unidade e produto a partir de um arquivo CSV em modelo nosso; reimportar o dia substitui; totais do dia e do mês. Cria o BC `pos` e a fachada de leitura | gráficos do hub |
+| `10.2-eyemobile-adapter` | Cliente da API pública do Eyemobile (vendas, itens, pagamentos, produtos), testado com respostas montadas pela especificação; venda cancelada fica fora e o dia é o da abertura do turno do caixa | gravar CPF, nome ou telefone do cliente |
+| `10.3-eyemobile-connection` | Chaves de API cifradas, ligação loja do Eyemobile ↔ unidade e botão "sincronizar", com ADR do armazenamento da credencial | — |
+| `10.4-scheduled-sales-sync` | Comando que sincroniza todas as unidades, para o agendador da hospedagem chamar | escolher o agendador (Step 6) |
+| `10.5-catalog-import-from-pos` | Trazer os produtos do PDV para o `catalog`, com o código já ligado | — |
+| `10.6-eyemobile-live-validation` | Com a chave real, comparar um dia sincronizado com o relatório do Eyemobile e corrigir o adapter | — |
+
+**Já dá para construir sem resposta nem acesso externo:** 10.1 a 10.5. **Espera acesso:** só a 10.6,
+que precisa da chave de API do restaurante; o Step não fecha sem ela.
+
+### Step 11 — Pedidos em mesa
+
+| Stage | Entrega | Fora da Stage |
+|---|---|---|
+| `11.1-ordering-domain` | Mesa, atendimento da mesa (aberto pelo atendente, encerrado na conta), pedido com nome e preço copiados do cardápio, e os estados recebido → em preparo → pronto → entregue, ou cancelado. Cria o BC `ordering` | pagamento, divisão de conta |
+| `11.2-ordering-staff-api` | Persistência e rotas da equipe: mesas, QR code por mesa, abrir e encerrar, fila da cozinha | impressora |
+| `11.3-digital-menu` | Preço, descrição, ordem no cardápio e "esgotado" por unidade | foto, complementos, promoções |
+| `11.4-public-table-ordering` | Rotas sem login pelo código da mesa: ver o cardápio, pedir e acompanhar; só com o atendimento aberto e com limite de requisições. ADR próprio: aqui o restaurante vem do código da mesa, não do token de login (ADR 0.0.0005) | — |
+| `11.5-table-orders-to-pos` | Enviar o pedido ao Eyemobile pela fachada de `pos` e repetir o envio que falhou | — |
+
+O tablet na mesa abre a mesma página do QR code; não há Stage própria. **Já dá para construir sem
+resposta nem acesso externo:** 11.1 a 11.4. **Espera:** a 11.5 (resposta sobre o papel do
+Eyemobile e, para validar, a chave da 10.6).
+
+### Step 12 — Delivery
+
+| Stage | Entrega | Fora da Stage |
+|---|---|---|
+| `12.1-delivery-domain` | Entregador (nome, telefone, ativo), entrega digitada (cliente, endereço, valor a receber) e os estados pendente → em rota → entregue, ou não entregue. Cria o BC `delivery` | pagamento ao entregador |
+| `12.2-delivery-http` | Persistência e rotas de entregadores e entregas por unidade | — |
+| `12.3-delivery-runs` | Saída: um entregador, várias entregas na ordem escolhida, com link do Google Maps por parada | cálculo automático da melhor rota |
+| `12.4-courier-link` | Página sem login, por link da saída, em que o entregador vê as paradas e marca entregue ou não entregue; o link vence com a saída | rastreamento por GPS |
+| `12.5-delivery-orders-from-pos` | Trazer do Eyemobile os pedidos de entrega, inclusive os do iFood que ele recebe | integração direta com o iFood |
+
+**Já dá para construir sem resposta nem acesso externo:** 12.1 a 12.3. **Espera:** 12.4 e 12.5
+(respostas do Step) e, para validar a 12.5, a chave da 10.6.
+
+### Step 13 — Auto-cadastro e cobrança
+
+| Stage | Entrega | Fora da Stage |
+|---|---|---|
+| `13.1-billing-domain` | Plano, assinatura e os estados em teste, ativa, em atraso, suspensa e cancelada; port do provedor de cobrança com fake. Cria o BC `billing` | nota fiscal de serviço |
+| `13.2-billing-http` | Persistência e rotas: o dono vê a assinatura, o admin da plataforma marca pagamento recebido por fora | — |
+| `13.3-payment-gateway-adapter` | Adapter do provedor escolhido e recebimento dos avisos de pagamento, sem efeito duplicado | guardar número de cartão |
+| `13.4-overdue-access-policy` | O que o restaurante em atraso ainda pode fazer, aplicado num ponto só da API | — |
+| `13.5-self-signup` | Cadastro público: cria restaurante e dono, confirma o e-mail, registra o aceite dos termos e começa o teste grátis | texto dos termos de uso |
+| `13.6-module-settings` | Módulos ligados por restaurante no servidor; hoje a preferência vive no navegador (ADR 0.0.0007 do frontend) | cobrar por módulo |
+
+**Já dá para construir sem resposta nem acesso externo:** 13.1, 13.2, 13.5 e 13.6. **Espera:** 13.3
+(provedor escolhido e conta de testes aberta pelo dono da plataforma) e 13.4 (resposta sobre
+atraso). Abrir o cadastro ao público espera ainda o envio real de e-mail (#171), a hospedagem (6.2)
+e os termos de uso.
+
+### O que anda em paralelo
+
+A ordem real é a coluna "Depende de" da Tabela de Stages. Em ondas, cada uma liberada pela
+anterior:
+
+| Onda | Stages |
+|---|---|
+| 1 (já) | `9.1`, `9.2`, `9.3`, `10.1`, `11.1`, `12.1`, `13.1`, `13.6` |
+| 2 | `9.4`, `9.5`, `9.7`, `10.2`, `11.2`, `11.3`, `12.2`, `13.2` |
+| 3 | `9.6`, `10.3`, `11.4`, `12.3`, `13.3`, `13.4`, `13.5` |
+| 4 | `10.4`, `10.5`, `10.6`, `11.5`, `12.4`, `12.5` |
+
+Arquivos que várias delas tocam: `composition_root.py`, `.importlinter`, o mapa papel →
+permissões de identity, `migrations/versions/` e o snapshot do OpenAPI. Quem orquestra reserva o
+número da migration e cada sessão faz rebase antes do PR. A 9.2 e a 9.3 tocam o mesmo pacote
+(`features/inventory/`), em pastas diferentes: a primeira a mergear o cria.
+
+### Premissas da decomposição
+
+| Assunto | Padrão até haver resposta | Se a resposta mudar |
+|---|---|---|
+| Nota de compra | o gerente sobe o XML | nova Stage de busca na Receita, com certificado digital |
+| Ficha técnica | só insumos, sem preparo intermediário | a 9.5 cresce antes de ser aberta |
+| Aviso de reposição | lista na tela e e-mail opcional | muda só a 9.7 |
+| Acesso ao Eyemobile | arquivo primeiro, API quando houver chave | sem API, 10.2 a 10.6, 11.5 e 12.5 saem |
+| Quem vê o faturamento | dono, e gerente nas unidades dele | muda só a permissão da 10.1 |
+| Pedido em mesa | tela nossa, com envio ao Eyemobile | usar o do Eyemobile retira o Step 11 |
+| Pedido falso pelo QR code | o atendente abre a mesa | muda 11.1 e 11.4 |
+| Pagamento na mesa | no caixa ou na maquininha, como hoje | nova Stage de pagamento |
+| Quem entrega | entregadores do próprio restaurante | só iFood retira o Step 12 |
+| Origem das entregas | digitadas, depois vindas do Eyemobile | sem Eyemobile, a 12.5 sai |
+| Entregador | link no celular, sem login | muda só a 12.4 |
+| Preço do SaaS | valor único por unidade, teste de 14 dias | muda a 13.1 |
+| Meios de cobrança | um provedor com cartão, Pix e boleto | muda a 13.3 |
+| Atraso | aviso por 7 dias, depois só consulta | muda a 13.4 |
+
+Padrões que não viraram pergunta, por serem reversíveis: dono e gerente mexem em estoque, cardápio e
+entregas das suas unidades; qualquer login da unidade opera a fila da cozinha; RH não tem acesso a
+esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que emite o cupom fiscal.
 
 ---
 
 ## Lacunas conhecidas
 
 - **Frontend:** este roadmap cobre o backend; o repo `restaurant-hub-frontend` terá roadmap próprio espelhando os Steps 1–8 (telas de login/equipe/editor de escala/calendário/hub). Overview §7. Um Step de produto só fecha com o front correspondente entregue.
-- **Steps 9–13** sem Stages — informação insuficiente (tabela acima). Overview §3 (módulos subsequentes).
+- **Steps 9–13:** decompostos com respostas de negócio pendentes; cada uma tem um padrão declarado (§"Steps 9 a 13 — escopo das Stages"). Falta também o material do restaurante: um XML de nota de compra, o relatório de vendas exportado do Eyemobile e as fichas técnicas.
+- **Hub dos módulos novos:** o overview §7 pede uma aba do hub por módulo; estoque, vendas, pedidos e entregas ainda não têm Stage para isso, que só cabe depois da 8.2.
 - **Heurística exata do auto-fill** (pesos de justiça, tratamento de empates) será fixada no concept/ADR da 5.1 — Overview §3 dá os requisitos, não o algoritmo.
 - **Formato da imagem da escala** (PNG server-side × HTML imprimível) — ADR na 4.7.
 - **Retenção/LGPD de dados de ponto** — revisar na 7.2 (dado sensível de jornada).
 
 ## Premissas adotadas no Roadmap
 
-- **ROADMAP-1:** bounded contexts nomeados `identity`, `staff`, `scheduling`, `timeclock`, `hub` (código em inglês, CONVENTIONS §1). Justificativa: recorte por subdomínio do overview, um BC por módulo/preocupação.
+- **ROADMAP-1:** bounded contexts nomeados `identity`, `staff`, `scheduling`, `timeclock`, `hub` (código em inglês, CONVENTIONS §1). Justificativa: recorte por subdomínio do overview, um BC por módulo/preocupação. Nota de 2026-12-28 (issue #330): os Steps 9–13 acrescentam `catalog`, `inventory`, `pos`, `ordering`, `delivery` e `billing` (ADR 0.0.0034).
 - **ROADMAP-2:** este roadmap governa o repo backend; o frontend tem repo e roadmap próprios espelhando os Steps de produto. Justificativa: decisão do overview (dois repos, padrões do erp-intel-frontend); Stages não podem cruzar repositórios.
 - **ROADMAP-3:** multi-tenancy por **row-level `tenant_id`** num único PostgreSQL na v1 (sem schema-per-tenant), mantendo aberta a porta de instância local por restaurante (Step 6/ADR 6.1). Justificativa: menor custo/complexidade para 1 piloto; isolamento reforçado em código + testes.
 - **ROADMAP-4:** autenticação por JWT (access+refresh) e hash argon2/bcrypt; detalhes finos no concept da 2.4. Justificativa: padrão maduro para SPA + API.
@@ -373,8 +601,9 @@ bounded_context: hub
 | 2026-11-16 | Stage 2.7-identity-application-authorization concluída (`done`); bloco acrescido de nota datada de fechamento. Os cinco use cases de identity que agem por um ator (`ProvisionRestaurant`, `CreateUnit`, `CreateUser`, `InviteUser` e o novo `InviteOwner`) autorizam o alvo do próprio command antes de qualquer outra instrução, pelo port `ActionAuthorizer`; a borda HTTP segue autorizando e nenhuma faixa muda (`tests/e2e/` intocado); a fachada só provisiona `employee`. ADR 2.7.0001, notas datadas em 2.4.0003, 0.0.0014, 0.0.0018, 3.5.0001 e 0.0.0020. Issue #205 aberta para as cinco cópias da emissão do token. **O Step 2 permanece `in_progress`** (frontend) | Execução da Stage 2.7 — issue #184 |
 | 2026-11-23 | Stage `3.10-login-link-management` concluída (`done`): vincular conta existente, trocar e desvincular o login de um registro, com escritas condicionais, o ponto único da regra de fim de vínculo e a consulta de conta por e-mail na fachada de identity; bloco acrescido de nota datada. Issues #241, #242 e #243 registradas | Execução da Stage 3.10 — issue #218 |
 | 2026-12-12 | Seção "Detalhamento por Step" arquivada em `docs/_arquivo/roadmap-detalhamento-por-step.md` (de 186 KB para 51 KB); ficam as tabelas de Steps, Stages e Issues | Braço econômico do harness trazido do food-intel — issue #279, ADR 0.0.0027 |
+| 2026-12-28 | Steps 9–13 decompostos em 29 Stages em `draft` (9.1 → 13.6), com escopo, ondas de paralelismo e premissas; seis bounded contexts declarados e ADR 0.0.0034 (dono de cada dado). ASSUM-2 respondida em parte: a API do Eyemobile é pública e documentada, falta a chave do restaurante | Decomposição pedida na issue #330 |
 
 ## Próxima revisão de roadmap
 
 - **Quando:** ao fechar a Stage atualmente em `in_progress`, ou no máximo a cada 30 dias.
-- **O que revisar:** Steps/Stages em `draft` ainda fazem sentido? Surgiu nova Stage? Alguma dependência mudou? Step 6/7 devem inverter? Algum Step do backlog 9–13 já pode ser decomposto?
+- **O que revisar:** Steps/Stages em `draft` ainda fazem sentido? Surgiu nova Stage? Alguma dependência mudou? Step 6/7 devem inverter? Alguma resposta de negócio dos Steps 9–13 mudou uma premissa?
