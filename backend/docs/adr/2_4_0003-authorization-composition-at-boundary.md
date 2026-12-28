@@ -5,7 +5,7 @@ when-use: Reference before adding a route that creates or elevates a user, when 
 keywords: [adr, authorization, rbac, privilege-escalation, bootstrap, tenancy, provisioning, boundary, identity]
 status: accepted
 created_at: 2026-07-19
-updated_at: 2026-12-02
+updated_at: 2026-12-28
 adr_id: 2.4.0003
 decision: The HTTP adapter declares which permissions an action requires (including every permission of the role being granted, so no actor can grant what it does not hold) and delegates every decision to AuthorizeActionUseCase; tenant provisioning gets a dedicated manage_platform route that creates the restaurant's first owner, which is what makes the roadmap's end-to-end chain reachable at all
 context_stage: 2.4-identity-http
@@ -281,3 +281,10 @@ escala das unidades de que ele é membro. A tabela de consequências do §2 volt
 como está (`manager` / `hr` criam `manager`, `hr`, `employee`). Forma e alternativas: nota de
 2026-12-02 do [ADR 4.5.0001](./4_5_0001-scheduling-permissions-in-the-identity-role-map.md). Nota
 *append-only*; o corpo acima não foi editado.
+
+**2026-12-28 — segunda exceção declarada ao §2: `deactivate_users` (issue #259; [ADR 0.0.0036](./0_0_0036-account-deactivation-is-a-flag-every-access-path-reads.md) §3).**
+`GRANTABLE_WITHOUT_HOLDING` passa a `{manage_schedule, deactivate_users}`. O `hr` detém a permissão
+nova e o `manager` não; sem a isenção, o `manager` deixaria de criar e editar `hr`, e a tabela de
+consequências do §2 mudaria sem que ninguém o decidisse. A garantia gasta: o `manager` cria uma conta
+`hr` que desativa `manager` e `employee` das unidades dele. Nota *append-only*; o corpo acima não foi
+editado.
