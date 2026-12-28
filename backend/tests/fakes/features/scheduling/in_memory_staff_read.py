@@ -1,6 +1,6 @@
 """Fake in-memory do `StaffReadPort` — semeável e com registro de chamadas.
 
-Obedece L-ST1…L-ST6 (suíte de contrato). `calls` registra cada leitura, para os testes
+Obedece L-ST1…L-ST8 (suíte de contrato). `calls` registra cada leitura, para os testes
 de "nenhum port tocado antes da autorização".
 """
 

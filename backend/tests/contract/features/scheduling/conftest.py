@@ -74,6 +74,7 @@ from restaurant_hub.features.scheduling.application.ports.out.staff_read_port im
     StaffMember,
     StaffReadPort,
 )
+from restaurant_hub.features.scheduling.domain.value_objects.day_part import DayPart
 from restaurant_hub.features.scheduling.domain.value_objects.identifiers import (
     EmployeeId,
     JobFunctionId,
@@ -111,6 +112,10 @@ from restaurant_hub.features.staff.domain.value_objects.identifiers import (
 )
 from restaurant_hub.features.staff.domain.value_objects.identifiers import (
     UserId as StaffUserId,
+)
+from restaurant_hub.features.staff.domain.value_objects.shift_preference import (
+    DayPeriod,
+    ShiftPreference,
 )
 from restaurant_hub.features.staff.domain.value_objects.unit_enablement import UnitEnablement
 from restaurant_hub.features.staff.domain.value_objects.workload_profile import FixedSchedule
@@ -153,7 +158,12 @@ U1, U2 = UnitId("u1"), UnitId("u2")
 
 
 def staff_member(
-    eid: str, unidade: UnitId, *, ativo: bool = True, funcao: str = "cozinheiro"
+    eid: str,
+    unidade: UnitId,
+    *,
+    ativo: bool = True,
+    funcao: str = "cozinheiro",
+    preferencia: frozenset[DayPart] | None = None,
 ) -> StaffMember:
     return StaffMember(
         employee_id=EmployeeId(eid),
@@ -163,7 +173,13 @@ def staff_member(
         job_function_ids=frozenset({JobFunctionId(funcao)}),
         contracted_weekly_hours=Decimal("40"),
         unavailabilities=(),
+        shift_preference=preferencia,
     )
+
+
+# As preferências de turno do mundo (L-ST8, Stage 5.2).
+_NOITE_E_MADRUGADA = frozenset({DayPart.NIGHT, DayPart.OVERNIGHT})
+_MANHA = frozenset({DayPart.MORNING})
 
 
 # O mundo semeado, como dados: o MESMO para as duas implementações. Registro com login
@@ -177,8 +193,8 @@ def staff_member(
 # de ser semeável nas duas implementações (Stage 4.4).
 _REGISTROS: tuple[tuple[TenantId, StaffMember, str | None], ...] = (
     (T1, staff_member("ana", U1), "user-ana"),
-    (T1, staff_member("bia", U1), None),
-    (T1, staff_member("caio", U1, ativo=False), "user-caio"),
+    (T1, staff_member("bia", U1, preferencia=_NOITE_E_MADRUGADA), None),
+    (T1, staff_member("caio", U1, ativo=False, preferencia=_MANHA), "user-caio"),
     (T1, staff_member("ana-u2", U2), "user-ana"),
     (T2, staff_member("dani", U1, funcao="garcom"), "user-ana"),
 )
@@ -231,7 +247,11 @@ def _semear_staff_real(engine: Engine) -> StaffReadFacade:
             unit_id=StaffUnitId(membro.unit_id),
             name=membro.display_name,
             workload_profile=FixedSchedule(membro.contracted_weekly_hours),
-            shift_preference=None,
+            shift_preference=(
+                None
+                if membro.shift_preference is None
+                else ShiftPreference(frozenset(DayPeriod(p) for p in membro.shift_preference))
+            ),
             job_function_ids=frozenset(StaffJobFunctionId(f) for f in membro.job_function_ids),
         )
         registros.add(registro)

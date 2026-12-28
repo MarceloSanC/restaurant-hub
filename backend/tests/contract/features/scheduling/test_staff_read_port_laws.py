@@ -1,4 +1,6 @@
-"""Leis L-ST1…L-ST7 do `StaffReadPort` (concept 4.3 §4; CA21; L-ST6 da issue #209; L-ST7 da 4.6).
+"""Leis L-ST1…L-ST8 do `StaffReadPort` (concept 4.3 §4; CA21).
+
+L-ST6 é da issue #209, L-ST7 da Stage 4.6 e L-ST8 da Stage 5.2.
 
 Parametrizada por implementação: nesta Stage só o fake; a 4.4 acrescenta o adapter
 real ao `params` da fixture `mundo` (precedente 3.5). O mundo semeado é o mesmo para
@@ -14,6 +16,7 @@ from restaurant_hub.features.scheduling.application.ports.out.staff_read_port im
     StaffMember,
     StaffReadPort,
 )
+from restaurant_hub.features.scheduling.domain.value_objects.day_part import DayPart
 from restaurant_hub.features.scheduling.domain.value_objects.identifiers import (
     EmployeeId,
     TenantId,
@@ -97,3 +100,17 @@ def test_l_st7_o_registro_leva_o_login_vinculado_ou_none(mundo: StaffReadPort) -
         "bia": None,
         "caio": "user-caio",
     }
+
+
+def test_l_st8_o_registro_leva_a_preferencia_de_turno_ou_none(mundo: StaffReadPort) -> None:
+    """Stage 5.2 (ADR 5.2.0001): o auto-preenchimento lê a preferência daqui."""
+    registros = mundo.list_members(
+        _T1, _U1, frozenset({EmployeeId("ana"), EmployeeId("bia"), EmployeeId("caio")})
+    )
+    assert {m.employee_id: m.shift_preference for m in registros} == {
+        "ana": None,
+        "bia": frozenset({DayPart.NIGHT, DayPart.OVERNIGHT}),
+        "caio": frozenset({DayPart.MORNING}),
+    }
+    ativos = {m.employee_id: m.shift_preference for m in mundo.list_active_members(_T1, _U1)}
+    assert ativos == {"ana": None, "bia": frozenset({DayPart.NIGHT, DayPart.OVERNIGHT})}

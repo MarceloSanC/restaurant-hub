@@ -24,6 +24,9 @@ unidade — é da issue #209 (ADR 4.3.0005), que estende as quatro do ADR 4.3.00
   função restrita a outras unidades não vem, nem a de outro tenant.
 - **L-ST7 — login do registro** (Stage 4.6, ADR 4.6.0001). `StaffMember.user_id` é o login
   vinculado ao registro, ou `None` sem vínculo — em toda leitura de registro.
+- **L-ST8 — preferência de turno** (Stage 5.2, ADR 5.2.0001). `StaffMember.shift_preference` é
+  o conjunto de períodos declarado em staff, ou `None` sem declaração — em toda leitura de
+  registro.
 
 Nenhuma ordem é garantida: o use case ordena.
 """
@@ -32,6 +35,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Protocol
 
+from restaurant_hub.features.scheduling.domain.value_objects.day_part import DayPart
 from restaurant_hub.features.scheduling.domain.value_objects.employee_facts import (
     UnavailabilityWindow,
 )
@@ -57,6 +61,8 @@ class StaffMember:
         unavailabilities: as janelas de indisponibilidade.
         user_id: o login vinculado ao registro, opaco, ou `None` — é por ele que o e-mail da
             publicação acha o destinatário (Stage 4.6, ADR 4.6.0001).
+        shift_preference: os períodos do dia que o registro prefere, nunca vazio; `None` =
+            indiferente (Stage 5.2). Só o auto-preenchimento a lê.
     """
 
     employee_id: EmployeeId
@@ -67,6 +73,7 @@ class StaffMember:
     contracted_weekly_hours: Decimal | None
     unavailabilities: tuple[UnavailabilityWindow, ...]
     user_id: str | None = None
+    shift_preference: frozenset[DayPart] | None = None
 
 
 @dataclass(frozen=True)

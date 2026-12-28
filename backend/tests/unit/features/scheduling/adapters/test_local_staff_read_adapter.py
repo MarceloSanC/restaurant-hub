@@ -19,6 +19,7 @@ from restaurant_hub.features.scheduling.application.ports.out.staff_read_port im
     StaffMember,
     StaffReadPort,
 )
+from restaurant_hub.features.scheduling.domain.value_objects.day_part import DayPart
 from restaurant_hub.features.scheduling.domain.value_objects.employee_facts import (
     UnavailabilityWindow,
 )
@@ -42,6 +43,7 @@ _ANA = StaffRecord(
     weekly_hours=Decimal("22.33"),
     unavailabilities=(_JANELA,),
     user_id="user-ana",
+    shift_preference=frozenset({"night", "overnight"}),
 )
 _BIA = StaffRecord(
     employee_id="bia",
@@ -102,7 +104,10 @@ def test_o_registro_vira_staff_member_campo_a_campo() -> None:
         contracted_weekly_hours=Decimal("22.33"),
         unavailabilities=(UnavailabilityWindow(start=_JANELA[0], end=_JANELA[1]),),
         user_id="user-ana",
+        shift_preference=frozenset({DayPart.NIGHT, DayPart.OVERNIGHT}),
     )
+    assert ana.shift_preference is not None
+    assert all(type(periodo) is DayPart for periodo in ana.shift_preference)
     assert type(ana.unavailabilities[0]) is UnavailabilityWindow
     assert type(ana.contracted_weekly_hours) is Decimal
     assert fachada.chamadas == [("ativos", "t1", "u1")]
@@ -118,6 +123,7 @@ def test_sob_demanda_e_inativo_atravessam() -> None:
         (),
         None,
     )
+    assert bia.shift_preference is None
     assert fachada.chamadas == [("lote", "t1", "u1", frozenset({"ana", "bia"}))]
 
 
