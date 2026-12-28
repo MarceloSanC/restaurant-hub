@@ -5,7 +5,7 @@ when-use: Reference before granting a scheduling permission to a role, before ad
 keywords: [adr, scheduling, identity, rbac, permission, role-map, tenant-wide, view_own_schedule, manage_schedule_settings]
 status: accepted
 created_at: 2026-11-23
-updated_at: 2026-12-27
+updated_at: 2026-12-28
 adr_id: 4.5.0001
 decision: 'Permission gains view_schedule, manage_schedule and view_own_schedule (unit-scoped) and manage_schedule_settings (tenant-wide); owner holds all four, manager the three unit-scoped, hr view_schedule and view_own_schedule, employee view_own_schedule, platform_admin none; manage_schedule covers edit, evaluate, acknowledge and publish; hr can no longer create or invite a manager, by the existing rule that a creator must hold every permission of the created role.'
 context_stage: 4.5-scheduling-http
@@ -200,3 +200,12 @@ o `employee` detém também `view_schedule_settings`. Base e alternativas:
 [ADR 4.8.0001](./4_8_0001-scheduling-settings-are-written-forward-only-under-a-version.md) §4
 (nota de supersessão parcial) e §Decision records. Nota *append-only*; o corpo acima não foi
 editado.
+
+## Nota — a isenção ganha `manage_stock`
+
+**2026-12-28 — Stage 9.2 (issue #341).** O `manager` passou a deter `manage_stock`, que o `hr` não
+detém, e a lista `GRANTABLE_WITHOUT_HOLDING` passou a `{manage_schedule, manage_stock}` para manter a
+decisão da issue #269: o `hr` segue criando `manager`. A frase "segue `{manage_schedule}`" da nota
+anterior vale até esta data. Base e alternativas:
+[ADR 9.2.0002](./9_2_0002-one-unit-permission-covers-stock-and-renaming-is-the-owners.md) §3. Nota
+*append-only*; o corpo acima não foi editado.
