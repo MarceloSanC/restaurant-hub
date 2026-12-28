@@ -652,6 +652,7 @@ NON_WRITING_PORTS: dict[str, str] = {
         "scheduling lê o e-mail de login dos afetados pela publicação (Stage 4.6); não grava"
     ),
     "TimeRecordSource": "timeclock lê as marcações do relógio de ponto (Stage 7.3); não grava",
+    "UnitTimezoneReader": "delivery lê o fuso da unidade em identity (Stage 12.1); não grava",
     "Clock": "lê a hora; não grava",
     "IdGenerator": "gera o identificador em memória; não grava",
     "EmailSender": (

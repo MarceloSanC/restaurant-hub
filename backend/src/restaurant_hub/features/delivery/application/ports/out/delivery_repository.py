@@ -1,0 +1,63 @@
+"""Port de saída: persistência de `Delivery`.
+
+**As leis** (pelo contrato, contra o fake e contra o Postgres):
+
+- **L-DE1 — tudo é da unidade**, como L-CO1. A exceção é `erase_customer_data`, que não devolve dado
+  nenhum.
+- **L-DE2 — `update` é condicional à versão anterior**, como L-CO2: de duas mudanças simultâneas
+  sobre a mesma versão, uma grava e a outra é recusada.
+- **L-DE3 — a lista é o intervalo `[start, end)` da criação**, por criação e, no empate, por id em
+  ordem de codepoint.
+- **L-DE4 — apagar o dado do cliente** atinge toda entrega criada **até** o instante, em qualquer
+  estado e restaurante, que ainda o tenha: cliente e observação somem, a versão sobe e o resto
+  fica. Repetir não muda nada.
+- **L-DE5 — nenhuma falha mostra a linha.** A mensagem e a cadeia da exceção não levam dado do
+  cliente (ADR 12.1.0002).
+"""
+
+from datetime import datetime
+from typing import Protocol
+
+from restaurant_hub.features.delivery.domain.entities.delivery import Delivery
+from restaurant_hub.features.delivery.domain.value_objects.identifiers import (
+    DeliveryId,
+    TenantId,
+    UnitId,
+)
+
+
+class DeliveryRepository(Protocol):
+    """As entregas de cada unidade."""
+
+    def add(self, delivery: Delivery) -> None:
+        """Insere a entrega."""
+        ...
+
+    def update(self, delivery: Delivery) -> None:
+        """Grava sobre a versão imediatamente anterior (L-DE2).
+
+        Raises:
+            DeliveryNotFoundError: não existe na unidade.
+            DeliveryVersionConflictError: a versão gravada não é a anterior.
+        """
+        ...
+
+    def find_by_id(
+        self, tenant_id: TenantId, unit_id: UnitId, delivery_id: DeliveryId
+    ) -> Delivery | None:
+        """A entrega da unidade, ou `None` (L-DE1)."""
+        ...
+
+    def list_created_between(
+        self, tenant_id: TenantId, unit_id: UnitId, start: datetime, end: datetime
+    ) -> tuple[Delivery, ...]:
+        """As entregas da unidade criadas em `[start, end)` (L-DE3)."""
+        ...
+
+    def erase_customer_data(self, created_until: datetime) -> int:
+        """Apaga cliente e observação das entregas criadas até o instante (L-DE4).
+
+        Returns:
+            Quantas entregas perderam o dado.
+        """
+        ...

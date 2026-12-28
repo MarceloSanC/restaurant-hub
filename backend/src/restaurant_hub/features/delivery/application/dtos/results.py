@@ -1,0 +1,92 @@
+"""Results do BC delivery, em primitivos. O dado pessoal fica fora do `repr` (ADR 12.1.0002)."""
+
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from decimal import Decimal
+
+from restaurant_hub.features.delivery.domain.entities.courier import Courier
+from restaurant_hub.features.delivery.domain.entities.delivery import Delivery
+from restaurant_hub.features.delivery.domain.value_objects.delivery_status import (
+    DeliveryStatus,
+    NotDeliveredReason,
+)
+
+
+@dataclass(frozen=True)
+class CourierResult:
+    """O cadastro de um entregador."""
+
+    courier_id: str
+    name: str = field(repr=False)
+    phone: str = field(repr=False)
+    active: bool
+    version: int
+
+
+@dataclass(frozen=True)
+class CustomerResult:
+    """Quem recebe a entrega."""
+
+    name: str = field(repr=False)
+    address: str = field(repr=False)
+    phone: str | None = field(repr=False)
+
+
+@dataclass(frozen=True)
+class DeliveryResult:
+    """Uma entrega; `customer` ausente é o dado que já venceu o prazo de guarda."""
+
+    delivery_id: str
+    status: DeliveryStatus
+    customer: CustomerResult | None
+    amount_due: Decimal
+    note: str | None = field(repr=False)
+    courier_id: str | None
+    not_delivered_reason: NotDeliveredReason | None
+    created_at: datetime
+    dispatched_at: datetime | None
+    finished_at: datetime | None
+    version: int
+
+
+@dataclass(frozen=True)
+class DeliveryDayResult:
+    """As entregas de um dia, e que dia é."""
+
+    day: date
+    deliveries: tuple[DeliveryResult, ...]
+
+
+def to_courier_result(courier: Courier) -> CourierResult:
+    """Projeta o entregador."""
+    return CourierResult(
+        courier_id=str(courier.id),
+        name=courier.name,
+        phone=courier.phone.value,
+        active=courier.active,
+        version=courier.version,
+    )
+
+
+def to_delivery_result(delivery: Delivery) -> DeliveryResult:
+    """Projeta a entrega."""
+    customer = delivery.customer
+    return DeliveryResult(
+        delivery_id=str(delivery.id),
+        status=delivery.status,
+        customer=None
+        if customer is None
+        else CustomerResult(
+            name=customer.name,
+            address=customer.address,
+            phone=customer.phone.value if customer.phone is not None else None,
+        ),
+        amount_due=delivery.amount_due.value,
+        note=delivery.note,
+        courier_id=delivery.courier_id,
+        not_delivered_reason=delivery.not_delivered_reason,
+        created_at=delivery.created_at,
+        dispatched_at=delivery.dispatched_at,
+        finished_at=delivery.finished_at,
+        version=delivery.version,
+    )
