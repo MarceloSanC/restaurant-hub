@@ -45,6 +45,14 @@ heuristic, the fairness weights and the tie-break to this ADR. The pilot has doz
    (ADR 4.1.0001 §1) **[product]**. Disabled policies stay disabled, with two exceptions: overlap
    (physical impossibility) and contracted load in the excess direction, because the load is what
    defines "overflow". The configured tolerance applies.
+
+   ```
+   [decision:E] D-FORCED — do overlap and contracted load bind the auto-fill when the restaurant disabled the policy?
+   Escolha: yes, both · Alternativas: follow the restaurant switch
+   Base: overview.md §3 "respeita carga, preferência de turno e indisponibilidade; (…) usa sob demanda como transbordo quando os fixos estouram"; ADR 4.1.0003 (a), overlap row "physical impossibility"
+   Verificado: não verificado (§4.2) — quotes read from the source by the author; no port, schema, API or access rule
+   Configuração candidata: nenhuma · Reversível: sim
+   ```
 3. **Order of the vacancies.** Smallest slack (records admitted at the start minus open places),
    then more bad-shift points, then start, end and demand id. Tight vacancies first protects
    coverage; bad shifts before common ones keeps the load of fixed people from running out before
