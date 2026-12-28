@@ -223,7 +223,7 @@ graph LR
 | `6.3-ops-baseline` | Backup, healthcheck e runbook (entregue a parte sem hospedagem, #329; falta o que depende da 6.2: backup diário agendado e fora do provedor, monitor de uptime e o ensaio de restore registrado no runbook) | shared/infrastructure | in_progress | `6.2-deploy-pipeline` |
 | `7.1-controlid-spike` | Spike API Control iD (ASSUM-1) | bootstrap | done | `1.2-ci` |
 | `7.2-timeclock-domain` | Domínio de ponto e conciliação | domain | done | `7.1-controlid-spike`, `4.5-scheduling-http` |
-| `7.3-controlid-adapter` | Adapter Control iD (leitura do AFD pela nuvem do RHiD) | adapters/out/controlid | draft | `7.1-controlid-spike` |
+| `7.3-controlid-adapter` | Adapter Control iD (leitura do AFD pela nuvem do RHiD) | adapters/out/controlid | done | `7.1-controlid-spike` |
 | `7.4-timeclock-delivery` | Use cases e persistência do previsto × realizado | application + adapters/out/postgres | draft | `7.2-timeclock-domain` |
 | `7.5-timeclock-http` | API de ponto: sincronizar, previsto × realizado, tolerâncias | adapters/inbound/http | draft | `7.4-timeclock-delivery` |
 | `8.1-hub-read-models` | Read models do hub | application | draft | `7.5-timeclock-http`, `5.2-autofill-delivery` |
