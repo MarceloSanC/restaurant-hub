@@ -548,13 +548,16 @@ def test_ca30_o_wiring_registra_os_dois_routers_e_os_dois_registradores() -> Non
 
     # Depois dos dois entram scheduling (4.5), catalog (9.1), inventory (9.2) e os seguintes.
     assert wiring.routers[:2] == (identity_router, staff_router)
-    assert len(wiring.routers) == 4  # noqa: PLR2004
+    # O total sai da pasta: um router por BC com borda HTTP, sem número para cada onda mexer.
+    com_borda = sorted((_SRC / "features").glob("*/adapters/inbound/http/router.py"))
+    assert len(com_borda) >= 5  # noqa: PLR2004 — piso: a varredura não pode vir vazia
+    assert len(wiring.routers) == len(com_borda)
 
     assert wiring.register_error_handlers[:2] == (
         register_identity_error_handlers,
         register_staff_error_handlers,
     )
-    assert len(wiring.register_error_handlers) == 4  # noqa: PLR2004
+    assert len(wiring.register_error_handlers) == len(com_borda)
 
 
 def test_ca30_o_mapa_de_overrides_cobre_todo_provedor_do_router_de_staff() -> None:
