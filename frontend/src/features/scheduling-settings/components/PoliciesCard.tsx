@@ -88,7 +88,7 @@ function PolicyRow({ policy, form }: { policy: ConfigurablePolicy; form: Form })
  * Políticas de validação da escala (Stage 4.8): uma configuração para todas as unidades.
  * A indisponibilidade é fixa — sempre ativa, sempre bloqueia.
  */
-export function PoliciesCard({ form }: { form: Form }) {
+export function PoliciesCard({ form, readOnly = false }: { form: Form; readOnly?: boolean }) {
   function restoreDefaults() {
     const defaults = toFormValues(DEFAULT_SETTINGS)
     const options = { shouldDirty: true, shouldValidate: true }
@@ -162,10 +162,12 @@ export function PoliciesCard({ form }: { form: Form }) {
           Padrões: descanso de 11 h entre jornadas (CLT art. 66), teto de 10 h por dia e 44 h por semana; a sobreposição
           bloqueia e as demais regras avisam.
         </p>
-        <Button variant="outline" size="sm" className="shrink-0" onClick={restoreDefaults}>
-          <RotateCcw aria-hidden />
-          Restaurar padrões
-        </Button>
+        {!readOnly && (
+          <Button variant="outline" size="sm" className="shrink-0" onClick={restoreDefaults}>
+            <RotateCcw aria-hidden />
+            Restaurar padrões
+          </Button>
+        )}
       </CardFooter>
     </Card>
   )

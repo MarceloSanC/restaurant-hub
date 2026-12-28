@@ -7,9 +7,12 @@ import { DEFAULT_SCHEDULING_SETTINGS } from '@/mocks/seed/defaults'
  * escala existem em dois lugares. Este teste é o que impede os dois de divergirem.
  */
 describe('defaults da configuração de escala', () => {
-  it('a entity e a semente do mock declaram o mesmo calendário, as mesmas validações e a versão 0', () => {
+  it('a entity e a semente do mock declaram o mesmo calendário, as mesmas validações, o e-mail desligado e a versão 0', () => {
     expect(DEFAULT_SCHEDULING_SETTINGS.calendar).toEqual(DEFAULT_SETTINGS.calendar)
     expect(DEFAULT_SCHEDULING_SETTINGS.validation).toEqual(DEFAULT_SETTINGS.validation)
+    // E-mail da publicação desligado até o dono ligar (migration 0011 do backend, Stage 4.6).
+    expect(DEFAULT_SCHEDULING_SETTINGS.notify_on_publish).toBe(false)
+    expect(DEFAULT_SETTINGS.notify_on_publish).toBe(false)
     // Versão 0 nos dois: o backend serve os defaults como "nunca gravada" (ADR 4.8.0001).
     expect(DEFAULT_SCHEDULING_SETTINGS.version).toBe(0)
     expect(DEFAULT_SETTINGS.version).toBe(0)

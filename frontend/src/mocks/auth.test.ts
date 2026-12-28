@@ -190,9 +190,16 @@ describe('can — mapa papel → permissão (catálogo B.1 + ADR 4.1.0004)', () 
 
 describe('requiredToGrant — "não se concede o que não se detém" com a isenção do backend (issue #269)', () => {
   it('criar um papel exige as permissões dele menos manage_schedule, e só ela', () => {
-    expect(requiredToGrant('manager')).toEqual(['manage_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule'])
+    expect(requiredToGrant('manager')).toEqual([
+      'manage_users',
+      'manage_staff',
+      'manage_job_functions',
+      'view_schedule',
+      'view_own_schedule',
+      'view_schedule_settings',
+    ])
     expect(requiredToGrant('owner')).toContain('manage_tenant')
-    expect(requiredToGrant('employee')).toEqual(['view_own_schedule'])
+    expect(requiredToGrant('employee')).toEqual(['view_own_schedule', 'view_schedule_settings'])
     for (const role of ROLES) expect(requiredToGrant(role)).not.toContain('manage_schedule')
   })
 

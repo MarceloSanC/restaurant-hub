@@ -340,6 +340,68 @@
     }
    }
   },
+  "/api/v1/restaurants/{restaurant_id}/units/{unit_id}": {
+   "patch": {
+    "tags": [
+     "identity"
+    ],
+    "summary": "Change Unit Timezone",
+    "description": "Altera o fuso de uma unidade j\u00e1 criada \u2014 a\u00e7\u00e3o do `owner` (issue #236).\n\n`PATCH` sobre a unidade, endere\u00e7ada como na cria\u00e7\u00e3o: o restaurante do path \u00e9 o\ntenant alvo, e a unidade, filha dele. O corpo leva s\u00f3 o que muda (`timezone`); a\nresposta \u00e9 a unidade como ficou, a mesma `UnitResponse` da cria\u00e7\u00e3o.\n\nExige `manage_tenant`, como `POST /restaurants/{id}/units`. A unidade vai no\npedido de autoriza\u00e7\u00e3o: owner de outro tenant, unidade de outro restaurante e\nunidade inexistente recebem o mesmo 403 de corpo constante, antes do use case.\nA chave s\u00f3 \u00e9 conferida para quem passou da autoriza\u00e7\u00e3o: fora da base IANA \u00e9\n422 sem gravar. (Corpo sem `timezone` \u00e9 422 do FastAPI, que valida o corpo\nantes do handler \u2014 o formato n\u00e3o revela nada da base.)",
+    "operationId": "change_unit_timezone_api_v1_restaurants__restaurant_id__units__unit_id__patch",
+    "parameters": [
+     {
+      "name": "restaurant_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Restaurant Id"
+      }
+     },
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChangeUnitTimezoneRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UnitResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/me": {
    "get": {
     "tags": [
@@ -2431,6 +2493,24 @@
     "title": "ChangeDemandQuantityOperation",
     "description": "Troca a quantidade-alvo da demanda."
    },
+   "ChangeUnitTimezoneRequest": {
+    "properties": {
+     "timezone": {
+      "type": "string",
+      "title": "Timezone",
+      "description": "Chave IANA do novo fuso da unidade (ex.: America/Manaus).",
+      "examples": [
+       "America/Manaus"
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "timezone"
+    ],
+    "title": "ChangeUnitTimezoneRequest",
+    "description": "Altera\u00e7\u00e3o do fuso de uma unidade j\u00e1 criada (issue #236).\n\nSem `restaurant_id` nem `unit_id`: os dois v\u00eam do path. `timezone` \u00e9\nobrigat\u00f3rio; chave fora da base IANA \u00e9 recusada pelo dom\u00ednio\n(`InvalidTimezoneError`, 422), como na cria\u00e7\u00e3o."
+   },
    "ChangeWorkloadProfileRequest": {
     "properties": {
      "workload_profile": {
@@ -3933,6 +4013,10 @@
      "validation": {
       "$ref": "#/components/schemas/ValidationConfigPayload"
      },
+     "notify_on_publish": {
+      "type": "boolean",
+      "title": "Notify On Publish"
+     },
      "version": {
       "type": "integer",
       "title": "Version"
@@ -3942,6 +4026,7 @@
     "required": [
      "calendar",
      "validation",
+     "notify_on_publish",
      "version"
     ],
     "title": "SchedulingSettingsResponse",
@@ -4102,7 +4187,7 @@
      "timezone"
     ],
     "title": "UnitResponse",
-    "description": "Unidade criada."
+    "description": "Unidade criada, ou como ficou depois de alterada."
    },
    "UpdateSchedulingSettingsRequest": {
     "properties": {
@@ -4111,6 +4196,10 @@
      },
      "validation": {
       "$ref": "#/components/schemas/ValidationConfigPayload"
+     },
+     "notify_on_publish": {
+      "type": "boolean",
+      "title": "Notify On Publish"
      },
      "expected_version": {
       "type": "integer",
@@ -4121,6 +4210,7 @@
     "required": [
      "calendar",
      "validation",
+     "notify_on_publish",
      "expected_version"
     ],
     "title": "UpdateSchedulingSettingsRequest",

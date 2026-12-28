@@ -43,8 +43,9 @@ export const MODULES: readonly ProductModule[] = [
     description: 'Monte, valide e publique a escala da semana; a equipe consulta a própria escala.',
     icon: CalendarClock,
     step: 4,
-    // Montar, publicar e consultar são reais desde a Stage 4.5; configuração (4.8), e-mail
-    // (4.6) e auto-preenchimento (Step 5) seguem em prévia, com selo na própria tela.
+    // Montar, publicar e consultar são reais desde a Stage 4.5, a configuração desde a 4.8 e o
+    // e-mail da publicação desde a 4.6; o auto-preenchimento (Step 5) segue em prévia, com selo
+    // na própria tela.
     availability: 'live',
     optional: false,
     capabilities: [

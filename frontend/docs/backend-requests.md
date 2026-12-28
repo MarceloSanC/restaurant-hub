@@ -35,10 +35,9 @@ tem dono lá na issue #272 (rota composta de "minha escala").
 
 | # | Pedido | Por que | O que a SPA faz hoje |
 |---|---|---|---|
-| 15 | **Calendário fotografado na resposta da escala** (`week_start`, `day_cutoff` em `ScheduleResponse`) | A escala mantém o calendário em que nasceu; o formulário de turno precisa do corte DAQUELA escala para prever o dia operacional | usa o calendário do restaurante — o gravado para o dono, o default (segunda, 05:00) para os demais papéis (ver #18); o servidor continua decidindo o dia |
+| 15 | **Calendário fotografado na resposta da escala** (`week_start`, `day_cutoff` em `ScheduleResponse`) | A escala mantém o calendário em que nasceu; o formulário de turno precisa do corte DAQUELA escala para prever o dia operacional | usa o calendário do restaurante, lido por todo papel (#18 atendido); o servidor continua decidindo o dia |
 | 16 | **Leitura da trilha de alterações** da escala (autor, instante, versão) | A trilha é gravada (ADR 4.3.0004 do backend), mas não há use case de leitura (a 4.5 a declarou fora do escopo) | rota só do mock (`GET …/schedules/{id}/changes`, `PLANNED.scheduleChanges`); no modo live o bloco "última alteração" não aparece |
 | 17 | **"Minha escala" dizer se o login está vinculado** a algum cadastro | Resposta vazia não distingue "sem turnos no período" de "login sem cadastro"; com a rota por unidade, também não diz em quais unidades o login tem cadastro (o `GET /me` diz onde o login **enxerga**, não onde tem cadastro — ADR 0.0.0026 do backend) | infere pelo papel; compõe uma chamada por unidade do `GET /me` (backend #272 cobre a rota composta) |
-| 18 | **Ler a configuração de escala** (calendário) com `view_schedule` ou `view_own_schedule` | Sem ela a SPA não sabe o início de semana nem o corte do restaurante e calcula "hoje" e a semana pelo default a 4.8 entregou `GET /scheduling-settings` só para o dono (ADR 4.8.0001 do backend); gerente, RH e funcionária não a pedem e calculam pelo default do backend |
 
 ## Atendidos
 
@@ -46,6 +45,8 @@ Fechados na Stage 3.1 do frontend (backend `211d02be`), na Stage 2.1 (backend `2
 
 | Stage do backend | Recurso | Rota real | Diferença para o previsto |
 |---|---|---|---|
+| issue #319 (pedido #18) | leitura da configuração da escala por todo papel | `GET /scheduling-settings` com `view_schedule_settings` (dono, gerente, RH, funcionário; tenant-wide); `PUT` segue com `manage_schedule_settings` | permissão nova, não `view_schedule`/`view_own_schedule`; o admin só lê no acesso como dono. A SPA calcula a semana e o dia operacional pela configuração real em todo papel e mostra Configurações › Escala em somente leitura a gerente e RH |
+| 4.6 | notificação de publicação | `notify_on_publish` em `GET`/`PUT /scheduling-settings` | obrigatório no `PUT` (`StrictBool`); desligado nos defaults. Ligado no formulário do dono pela issue #319 do frontend |
 | issue #258 (pedidos #1 e #2) | conta e unidades da sessão | `GET /me` → `{user_id, email, role, restaurant \| null, units: [{id, name, timezone}]}` | conta achatada (sem `user`, `tenant_id`, `unit_ids`); unidade sem `restaurant_id`; dono recebe todas do restaurante, escopados os vínculos, admin nenhuma; ordem nome+id; 403 se o tenant do token diverge. Consumido na Stage 2.1: o diretório local de unidades saiu |
 | 3.10 | vínculo de login | `POST`/`PUT`/`DELETE /units/{u}/employees/{e}/login-link` | caminho `login-link`; `POST` vincula, `PUT` troca; conta elegível só se alcança a unidade (o mesmo 404 para todo o resto) |
 | 3.11 | função por unidade | `GET /job-functions` (já com `all_units`/`unit_ids`), `GET /units/{u}/job-functions`, `PUT /job-functions/{id}/units`, `unit_ids` na criação | sem `?include=units`; criar sem `unit_ids` exige `manage_tenant`; renomear/apagar exigem alcance (ADR 0.0.0023) |
@@ -60,7 +61,6 @@ forma, o diff do `openapi.snapshot.json` mostra o que ajustar.
 
 | Stage do backend | Recurso | Rotas assumidas |
 |---|---|---|
-| 4.6 | notificação de publicação | `notify_on_publish` na configuração de escala (a 4.8 já entregou `GET/PUT /scheduling-settings` sem ele) |
 | 4.7 | imagem da escala | a SPA já imprime pelo navegador; falta a imagem gerada no servidor |
 | 5.2 | auto-preenchimento | `POST /units/{u}/schedules/{id}/autofill-preview` |
 | 7.x | ponto | `POST /units/{u}/time-records/sync`, `GET /units/{u}/attendance`, `GET/PUT /timeclock-settings` |

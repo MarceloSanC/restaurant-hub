@@ -22,6 +22,7 @@ export const DEFAULT_VALIDATION: ValidationConfig = {
 export const DEFAULT_SETTINGS: SchedulingSettings = {
   calendar: { week_start: 'monday', day_cutoff: '05:00' },
   validation: DEFAULT_VALIDATION,
+  notify_on_publish: false,
   version: 0,
 }
 

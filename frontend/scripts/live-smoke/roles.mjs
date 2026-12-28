@@ -44,14 +44,18 @@ const PERMISSIONS = {
   platform_admin: ['manage_platform'],
   owner: [
     'manage_tenant', 'manage_users', 'manage_staff', 'manage_job_functions', 'view_schedule',
-    'manage_schedule', 'view_own_schedule', 'manage_schedule_settings', 'view_timeclock', 'view_hub',
+    'manage_schedule', 'view_own_schedule', 'manage_schedule_settings', 'view_schedule_settings',
+    'view_timeclock', 'view_hub',
   ],
   manager: [
     'manage_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'manage_schedule',
-    'view_own_schedule', 'view_timeclock', 'view_hub',
+    'view_own_schedule', 'view_schedule_settings', 'view_timeclock', 'view_hub',
   ],
-  hr: ['manage_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule', 'view_timeclock'],
-  employee: ['view_own_schedule'],
+  hr: [
+    'manage_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule',
+    'view_schedule_settings', 'view_timeclock',
+  ],
+  employee: ['view_own_schedule', 'view_schedule_settings'],
 }
 
 const ACCOUNTS = [
@@ -80,7 +84,7 @@ const NAV_ITEMS = [
 const SETTINGS_SECTIONS = [
   { label: 'Restaurante e unidades', path: 'unidades', permission: 'manage_tenant' },
   { label: 'Usuários e acessos', path: 'usuarios', permission: 'manage_users' },
-  { label: 'Escala e validações', path: 'escala', permission: 'manage_schedule_settings' },
+  { label: 'Escala e validações', path: 'escala', permission: 'view_schedule' },
   { label: 'Ponto', path: 'ponto', permission: 'view_timeclock' },
   { label: 'Módulos', path: 'modulos', permission: 'manage_tenant' },
   { label: 'Aparência', path: 'aparencia' },
@@ -335,23 +339,25 @@ async function runAccount(account) {
       })
     }
 
-    // 11. Configuração da escala (GET/PUT /scheduling-settings, Stage 4.8): só o dono lê e grava
-    // (ADR 4.8.0001); os demais papéis do restaurante, pela URL, recebem "Acesso negado" sem a SPA
-    // chamar a rota (o passo 12 pega o 403 se ela chamar).
+    // 11. Configuração da escala (GET/PUT /scheduling-settings, Stage 4.8 + issue #319 do backend):
+    // todo papel do restaurante lê (`view_schedule_settings`) e só o dono grava. O dono a abre
+    // editável; gerente, RH e funcionária, em somente leitura, sem o botão de salvar (o passo 12
+    // pega o 403 se a SPA pedir o que o papel não alcança).
     if (role !== 'platform_admin') {
       await step('configuração da escala', async () => {
         await visit(page, '/configuracoes/escala', null)
         const text = await mainText(page)
         if (text.includes('Recurso em desenvolvimento')) throw new Error('a rota aparece como prevista; a SPA não está ligada à Stage 4.8')
-        if (!can('manage_schedule_settings')) {
-          report(text.includes('Acesso negado'), label, 'configuração da escala pela URL: "Acesso negado"', 'não negou')
-          return
-        }
         if (/Acesso negado|Não foi possível carregar/.test(text)) throw new Error(`configuração da escala com erro: ${text.slice(0, 120)}`)
         const loaded = text.includes('Calendário operacional') && text.includes('Validações da escala')
         report(loaded, label, 'configuração da escala carrega da rota real', text.slice(0, 160))
         const editable = await hasButton(page, 'Salvar configuração')
-        report(editable, label, 'configuração da escala: editável ("Salvar configuração")', 'sem o botão de salvar')
+        if (can('manage_schedule_settings')) {
+          report(editable, label, 'configuração da escala: editável ("Salvar configuração")', 'sem o botão de salvar')
+        } else {
+          const readOnly = text.includes('Somente leitura') && !editable
+          report(readOnly, label, 'configuração da escala: somente leitura, sem "Salvar configuração"', editable ? 'com o botão de salvar' : 'sem o aviso "Somente leitura"')
+        }
       })
     }
 

@@ -53,10 +53,10 @@ export const scheduleApi = {
       planned: PLANNED.autofill,
     }),
 
-  // ── configuração do restaurante (Stage 4.8): tenant-wide, só do dono ──────
-  /** Os defaults na versão 0 se o restaurante nunca gravou. 403 para quem não é dono. */
+  // ── configuração do restaurante (Stage 4.8): tenant-wide; lê todo papel, grava o dono ──
+  /** Os defaults na versão 0 se o restaurante nunca gravou. 403 sem `view_schedule_settings` (o admin). */
   getSettings: () => apiFetch<SchedulingSettings>('/scheduling-settings'),
-  /** Grava a configuração inteira sobre `expected_version` (0 no primeiro); 409 se outra pessoa gravou antes. */
+  /** Grava a configuração inteira sobre `expected_version` (0 no primeiro); só o dono; 409 se outra pessoa gravou antes. */
   updateSettings: (body: UpdateSchedulingSettingsRequest) =>
     apiFetch<SchedulingSettings>('/scheduling-settings', { method: 'PUT', body }),
 }

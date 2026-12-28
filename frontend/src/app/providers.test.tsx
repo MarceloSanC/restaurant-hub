@@ -132,7 +132,8 @@ describe('SETTINGS_SECTIONS', () => {
     expect(Object.fromEntries(SETTINGS_SECTIONS.filter((s) => s.permission).map((s) => [s.path, s.permission]))).toEqual({
       unidades: 'manage_tenant',
       usuarios: 'manage_users',
-      escala: 'manage_schedule_settings',
+      // quem vê a escala vê a seção; editar segue só do dono (a tela fica em somente leitura)
+      escala: 'view_schedule',
       ponto: 'view_timeclock',
       modulos: 'manage_tenant',
     })
