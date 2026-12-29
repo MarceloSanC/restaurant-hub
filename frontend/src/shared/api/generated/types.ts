@@ -1147,6 +1147,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/products/pos-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Pos Import
+         * @description Os produtos do PDV, lidos agora, e o que o cadastro já tem de cada um. Não grava.
+         */
+        get: operations["preview_pos_import_api_v1_products_pos_import_get"];
+        put?: never;
+        /**
+         * Import Pos Products
+         * @description Grava os confirmados; o item que não cabe volta em `skipped`, sem mudar nada.
+         */
+        post: operations["import_pos_products_api_v1_products_pos_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/menu/items": {
         parameters: {
             query?: never;
@@ -2187,6 +2211,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/units/{unit_id}/runs/{run_id}/courier-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Courier Link
+         * @description Se a saída tem um link valendo, e desde quando; o valor dele não volta.
+         */
+        get: operations["get_courier_link_api_v1_units__unit_id__runs__run_id__courier_link_get"];
+        put?: never;
+        /**
+         * Issue Courier Link
+         * @description Gera o link do entregador; o que havia deixa de valer.
+         */
+        post: operations["issue_courier_link_api_v1_units__unit_id__runs__run_id__courier_link_post"];
+        /**
+         * Revoke Courier Link
+         * @description O link deixa de valer; a saída segue, e a equipe a encerra pelas rotas dela.
+         */
+        delete: operations["revoke_courier_link_api_v1_units__unit_id__runs__run_id__courier_link_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courier-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Courier Run
+         * @description As paradas da saída, na ordem, sem login; encerrada a saída, o link não abre mais.
+         */
+        get: operations["get_courier_run_api_v1_courier_run_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courier-run/stops/{delivery_id}/outcome": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record Courier Outcome
+         * @description Marca a parada, sem login; repetir o mesmo desfecho responde o mesmo, e outro é 409.
+         */
+        put: operations["record_courier_outcome_api_v1_courier_run_stops__delivery_id__outcome_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/units/{unit_id}/invoices/preview": {
         parameters: {
             query?: never;
@@ -2529,6 +2621,26 @@ export interface paths {
          * @description Liga ou desliga o e-mail de reposição desta unidade para mim.
          */
         put: operations["set_stock_alert_api_v1_units__unit_id__stock_alert_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hub/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Hub Overview
+         * @description Os painéis da operação em até 42 dias: cobertura, horas, extras e ponto.
+         */
+        get: operations["get_hub_overview_api_v1_hub_overview_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -2938,6 +3050,31 @@ export interface components {
             target_unit_id: string;
         };
         /**
+         * CourierLinkResponse
+         * @description Desde quando o link da saída vale; nulo se nenhum vale.
+         */
+        CourierLinkResponse: {
+            /** Issued At */
+            issued_at: string | null;
+        };
+        /**
+         * CourierOutcomeResponse
+         * @description O desfecho gravado, sem dado do cliente; com `run_finished`, o link não abre mais nada.
+         */
+        CourierOutcomeResponse: {
+            /** Delivery Id */
+            delivery_id: string;
+            outcome: components["schemas"]["DeliveryStatus"];
+            not_delivered_reason: components["schemas"]["NotDeliveredReason"] | null;
+            /**
+             * Finished At
+             * Format: date-time
+             */
+            finished_at: string;
+            /** Run Finished */
+            run_finished: boolean;
+        };
+        /**
          * CourierResponse
          * @description O cadastro de um entregador.
          */
@@ -2952,6 +3089,32 @@ export interface components {
             active: boolean;
             /** Version */
             version: number;
+        };
+        /**
+         * CourierRunResponse
+         * @description A saída do link, com as paradas na ordem; só se marca desfecho com ela `en_route`.
+         */
+        CourierRunResponse: {
+            status: components["schemas"]["RunStatus"];
+            /** Stops */
+            stops: components["schemas"]["CourierStopResponse"][];
+        };
+        /**
+         * CourierStopResponse
+         * @description Uma parada; `customer`, `note` e `map_url` nulos são o dado que venceu o prazo de guarda.
+         */
+        CourierStopResponse: {
+            /** Delivery Id */
+            delivery_id: string;
+            customer: components["schemas"]["CustomerResponse"] | null;
+            /** Amount Due */
+            amount_due: string;
+            /** Note */
+            note: string | null;
+            /** Map Url */
+            map_url: string | null;
+            outcome: components["schemas"]["DeliveryStatus"] | null;
+            not_delivered_reason: components["schemas"]["NotDeliveredReason"] | null;
         };
         /**
          * CreateCourierRequest
@@ -3296,6 +3459,17 @@ export interface components {
             counts: boolean;
         };
         /**
+         * DeliveredRequest
+         * @description A parada foi entregue.
+         */
+        DeliveredRequest: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            outcome: "delivered";
+        };
+        /**
          * DeliveryDayResponse
          * @description As entregas digitadas num dia da unidade; `day` diz qual, no calendário dela.
          */
@@ -3575,6 +3749,142 @@ export interface components {
             status: "ok" | "unavailable";
         };
         /**
+         * HubAttendanceResponse
+         * @description Quantas linhas do ponto estão numa situação, num dia; a que não tem nenhuma não vem.
+         */
+        HubAttendanceResponse: {
+            /** Unit Id */
+            unit_id: string;
+            /**
+             * Operational Day
+             * Format: date
+             */
+            operational_day: string;
+            status: components["schemas"]["ShiftStatus"];
+            /** Count */
+            count: number;
+        };
+        /**
+         * HubCoverageResponse
+         * @description Vagas pedidas e preenchidas de um dia; nulas no dia sem escala.
+         */
+        HubCoverageResponse: {
+            /**
+             * Operational Day
+             * Format: date
+             */
+            operational_day: string;
+            /** Unit Id */
+            unit_id: string;
+            /** Demanded Slots */
+            demanded_slots: number | null;
+            /** Filled Slots */
+            filled_slots: number | null;
+        };
+        /**
+         * HubHoursResponse
+         * @description As horas de uma pessoa no período.
+         *
+         *     `contracted_minutes` é a carga proporcional aos dias com escala. `worked_minutes` se compara
+         *     com `compared_minutes`, o previsto dos mesmos turnos; `unknown_shifts` são os que ficaram fora
+         *     dos dois. `unscheduled_minutes` é o trabalhado fora da escala, à parte.
+         */
+        HubHoursResponse: {
+            /** Unit Id */
+            unit_id: string;
+            /** Employee Id */
+            employee_id: string;
+            /** Display Name */
+            display_name: string;
+            /** On Demand */
+            on_demand: boolean;
+            /** Contracted Minutes */
+            contracted_minutes: number | null;
+            /** Scheduled Minutes */
+            scheduled_minutes: number | null;
+            /** Extra Period Minutes */
+            extra_period_minutes: number | null;
+            /** Worked Minutes */
+            worked_minutes: number | null;
+            /** Compared Minutes */
+            compared_minutes: number;
+            /** Unknown Shifts */
+            unknown_shifts: number;
+            /** Unscheduled Minutes */
+            unscheduled_minutes: number | null;
+        };
+        /**
+         * HubOverviewResponse
+         * @description Os painéis do período. Listas por dia, por dia e unidade; `hours`, por unidade e nome.
+         */
+        HubOverviewResponse: {
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+            /** Units */
+            units: components["schemas"]["HubUnitResponse"][];
+            /** Coverage */
+            coverage: components["schemas"]["HubCoverageResponse"][];
+            /** Hours */
+            hours: components["schemas"]["HubHoursResponse"][];
+            /** On Demand */
+            on_demand: components["schemas"]["HubUsageResponse"][];
+            /** Attendance */
+            attendance: components["schemas"]["HubAttendanceResponse"][];
+        };
+        /**
+         * HubUnitResponse
+         * @description Uma unidade que entrou na conta, e o que falta saber dela.
+         *
+         *     `days_without_schedule` conta os dias do período sem escala. `covered_until` nulo é "não se
+         *     sabe até quando há marcação": nada é falta. `last_sync_at` não diz nada sobre a cobertura.
+         */
+        HubUnitResponse: {
+            /** Unit Id */
+            unit_id: string;
+            /** Name */
+            name: string;
+            /** Timezone */
+            timezone: string;
+            /** Days Without Schedule */
+            days_without_schedule: number;
+            /** Has Clock */
+            has_clock: boolean;
+            /** Covered Until */
+            covered_until: string | null;
+            /** Last Sync At */
+            last_sync_at: string | null;
+        };
+        /**
+         * HubUsageResponse
+         * @description Os minutos escalados de um dia, em três partes que não se repetem; nulas sem escala.
+         *
+         *     `extra_period_minutes` é de quem tem jornada fixa, em período que não conta para a carga;
+         *     `on_demand_minutes`, de quem trabalha sob demanda.
+         */
+        HubUsageResponse: {
+            /**
+             * Operational Day
+             * Format: date
+             */
+            operational_day: string;
+            /** Unit Id */
+            unit_id: string;
+            /** Fixed Minutes */
+            fixed_minutes: number | null;
+            /** Extra Period Minutes */
+            extra_period_minutes: number | null;
+            /** On Demand Minutes */
+            on_demand_minutes: number | null;
+        };
+        /**
          * ImpedimentResponse
          * @description Por que um registro ativo com a função não cobre a vaga, em códigos.
          *
@@ -3609,6 +3919,22 @@ export interface components {
             user_id: string;
             /** Email */
             email: string;
+        };
+        /**
+         * ImportPosProductsRequest
+         * @description `POST /products/pos-import` — o que a pessoa confirmou da prévia.
+         */
+        ImportPosProductsRequest: {
+            /**
+             * Create
+             * @default []
+             */
+            create: components["schemas"]["NewPosProductRequest"][];
+            /**
+             * Link
+             * @default []
+             */
+            link: components["schemas"]["PosProductLinkRequest"][];
         };
         /**
          * ImportSalesFileResponse
@@ -3767,6 +4093,21 @@ export interface components {
         IssueChargeRequest: {
             method: components["schemas"]["PaymentMethod"];
             payer: components["schemas"]["PayerRequest"];
+        };
+        /**
+         * IssuedCourierLinkResponse
+         * @description O link recém-gerado do entregador. O valor só sai aqui: perdido, gera-se outro.
+         *
+         *     A marca `x-credential` tira a resposta de todo cache (issue #61).
+         */
+        IssuedCourierLinkResponse: {
+            /** Courier Token */
+            courier_token: string;
+            /**
+             * Issued At
+             * Format: date-time
+             */
+            issued_at: string;
         };
         /**
          * JobFunctionResponse
@@ -4025,11 +4366,35 @@ export interface components {
             timezone: string;
         };
         /**
+         * NewPosProductRequest
+         * @description Um produto do PDV a cadastrar, com o nome e o grupo conferidos.
+         */
+        NewPosProductRequest: {
+            /** Pos Code */
+            pos_code: string;
+            /** Name */
+            name: string;
+            /** Group */
+            group?: string | null;
+        };
+        /**
          * NotDeliveredReason
          * @description Por que não foi entregue. Lista fechada: texto livre guardaria dado do cliente.
          * @enum {string}
          */
         NotDeliveredReason: "customer_absent" | "address_not_found" | "customer_refused" | "cancelled" | "other";
+        /**
+         * NotDeliveredRequest
+         * @description A parada não foi entregue, e por quê.
+         */
+        NotDeliveredRequest: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            outcome: "not_delivered";
+            reason: components["schemas"]["NotDeliveredReason"];
+        };
         /**
          * NotDepletedReason
          * @description Por que um item vendido não baixou nada.
@@ -4248,6 +4613,58 @@ export interface components {
             saved_at: string | null;
             /** Links */
             links: components["schemas"]["ShopLinkResponse"][];
+        };
+        /**
+         * PosImportItemResponse
+         * @description Um produto do PDV e o que o cadastro tem dele.
+         */
+        PosImportItemResponse: {
+            /** Pos Code */
+            pos_code: string;
+            /** Name */
+            name: string;
+            /** Active */
+            active: boolean;
+            status: components["schemas"]["PosImportStatus"];
+            /** Problem */
+            problem: string | null;
+            product: components["schemas"]["ProductResponse"] | null;
+            /** Same Name */
+            same_name: components["schemas"]["ProductResponse"][];
+        };
+        /**
+         * PosImportPreviewResponse
+         * @description `GET /products/pos-import` — todos os produtos do PDV, sem página.
+         */
+        PosImportPreviewResponse: {
+            /** Items */
+            items: components["schemas"]["PosImportItemResponse"][];
+        };
+        /**
+         * PosImportResponse
+         * @description O que a confirmação fez.
+         */
+        PosImportResponse: {
+            /** Created */
+            created: components["schemas"]["ProductResponse"][];
+            /** Linked */
+            linked: components["schemas"]["ProductResponse"][];
+            /** Skipped */
+            skipped: components["schemas"]["SkippedPosProductResponse"][];
+        };
+        /** @enum {string} */
+        PosImportSkipReason: "already_linked" | "code_taken" | "product_has_code" | "product_not_found" | "changed";
+        /** @enum {string} */
+        PosImportStatus: "new" | "linked" | "invalid";
+        /**
+         * PosProductLinkRequest
+         * @description O código do PDV de um produto já cadastrado sem código.
+         */
+        PosProductLinkRequest: {
+            /** Pos Code */
+            pos_code: string;
+            /** Product Id */
+            product_id: string;
         };
         /**
          * PosShopResponse
@@ -4667,6 +5084,7 @@ export interface components {
          * @description Uma parada. `delivery` é a entrega como está agora; `outcome`, o que houve nesta saída.
          *
          *     `map_url` abre a rota no Google Maps e leva só o endereço; nulo se ele já foi apagado.
+         *     `settled_by` diz se quem marcou foi a equipe ou o link do entregador, que não é uma conta.
          */
         RunStopResponse: {
             delivery: components["schemas"]["DeliveryResponse"];
@@ -4676,6 +5094,7 @@ export interface components {
             not_delivered_reason: components["schemas"]["NotDeliveredReason"] | null;
             /** Finished At */
             finished_at: string | null;
+            settled_by: components["schemas"]["SettledBy"] | null;
         };
         /**
          * SalesDayResponse
@@ -4904,6 +5323,18 @@ export interface components {
             enabled: boolean;
         };
         /**
+         * SettledBy
+         * @description Pela equipe, com conta, ou pelo link do entregador, que não é conta de ninguém.
+         * @enum {string}
+         */
+        SettledBy: "team" | "courier_link";
+        /**
+         * ShiftStatus
+         * @description As situações do ponto (`attendance.md` §5.1), pelo mesmo valor; um teste a trava.
+         * @enum {string}
+         */
+        ShiftStatus: "pending" | "absent" | "incomplete" | "late" | "early_leave" | "on_time" | "unscheduled";
+        /**
          * ShopLinkResponse
          * @description A loja do PDV de uma unidade; `shop_name` é o nome que ela tinha ao ser ligada.
          */
@@ -4933,6 +5364,16 @@ export interface components {
             email: string;
             /** Accepted Terms Version */
             accepted_terms_version: string;
+        };
+        /**
+         * SkippedPosProductResponse
+         * @description Um item que não foi gravado e o motivo.
+         */
+        SkippedPosProductResponse: {
+            /** Pos Code */
+            pos_code: string;
+            reason: components["schemas"]["PosImportSkipReason"];
+            product: components["schemas"]["ProductResponse"] | null;
         };
         /**
          * SoldProductResponse
@@ -7420,6 +7861,59 @@ export interface operations {
             };
         };
     };
+    preview_pos_import_api_v1_products_pos_import_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosImportPreviewResponse"];
+                };
+            };
+        };
+    };
+    import_pos_products_api_v1_products_pos_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportPosProductsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosImportResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_menu_items_api_v1_menu_items_get: {
         parameters: {
             query?: {
@@ -9340,6 +9834,170 @@ export interface operations {
             };
         };
     };
+    get_courier_link_api_v1_units__unit_id__runs__run_id__courier_link_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourierLinkResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    issue_courier_link_api_v1_units__unit_id__runs__run_id__courier_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedCourierLinkResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_courier_link_api_v1_units__unit_id__runs__run_id__courier_link_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_courier_run_api_v1_courier_run_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description O valor do link da saída. */
+                "courier-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourierRunResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_courier_outcome_api_v1_courier_run_stops__delivery_id__outcome_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description O valor do link da saída. */
+                "courier-token"?: string;
+            };
+            path: {
+                delivery_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveredRequest"] | components["schemas"]["NotDeliveredRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourierOutcomeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     preview_invoice_api_v1_units__unit_id__invoices_preview_post: {
         parameters: {
             query?: never;
@@ -10050,6 +10708,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockAlertResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_hub_overview_api_v1_hub_overview_get: {
+        parameters: {
+            query: {
+                /** @description O id de uma unidade, ou `general` para todas as que você enxerga. */
+                unit_id: string;
+                first_day: string;
+                last_day: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HubOverviewResponse"];
                 };
             };
             /** @description Validation Error */

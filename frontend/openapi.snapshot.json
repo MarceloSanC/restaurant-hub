@@ -2731,6 +2731,68 @@
     }
    }
   },
+  "/api/v1/products/pos-import": {
+   "get": {
+    "tags": [
+     "catalog"
+    ],
+    "summary": "Preview Pos Import",
+    "description": "Os produtos do PDV, lidos agora, e o que o cadastro j\u00e1 tem de cada um. N\u00e3o grava.",
+    "operationId": "preview_pos_import_api_v1_products_pos_import_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PosImportPreviewResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "catalog"
+    ],
+    "summary": "Import Pos Products",
+    "description": "Grava os confirmados; o item que n\u00e3o cabe volta em `skipped`, sem mudar nada.",
+    "operationId": "import_pos_products_api_v1_products_pos_import_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ImportPosProductsRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PosImportResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/menu/items": {
    "get": {
     "tags": [
@@ -5802,6 +5864,277 @@
     }
    }
   },
+  "/api/v1/units/{unit_id}/runs/{run_id}/courier-link": {
+   "get": {
+    "tags": [
+     "delivery"
+    ],
+    "summary": "Get Courier Link",
+    "description": "Se a sa\u00edda tem um link valendo, e desde quando; o valor dele n\u00e3o volta.",
+    "operationId": "get_courier_link_api_v1_units__unit_id__runs__run_id__courier_link_get",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CourierLinkResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "delivery"
+    ],
+    "summary": "Issue Courier Link",
+    "description": "Gera o link do entregador; o que havia deixa de valer.",
+    "operationId": "issue_courier_link_api_v1_units__unit_id__runs__run_id__courier_link_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IssuedCourierLinkResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "delivery"
+    ],
+    "summary": "Revoke Courier Link",
+    "description": "O link deixa de valer; a sa\u00edda segue, e a equipe a encerra pelas rotas dela.",
+    "operationId": "revoke_courier_link_api_v1_units__unit_id__runs__run_id__courier_link_delete",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/courier-run": {
+   "get": {
+    "tags": [
+     "courier-run"
+    ],
+    "summary": "Get Courier Run",
+    "description": "As paradas da sa\u00edda, na ordem, sem login; encerrada a sa\u00edda, o link n\u00e3o abre mais.",
+    "operationId": "get_courier_run_api_v1_courier_run_get",
+    "parameters": [
+     {
+      "name": "courier-token",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "description": "O valor do link da sa\u00edda.",
+       "default": "",
+       "title": "Courier-Token"
+      },
+      "description": "O valor do link da sa\u00edda."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CourierRunResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/courier-run/stops/{delivery_id}/outcome": {
+   "put": {
+    "tags": [
+     "courier-run"
+    ],
+    "summary": "Record Courier Outcome",
+    "description": "Marca a parada, sem login; repetir o mesmo desfecho responde o mesmo, e outro \u00e9 409.",
+    "operationId": "record_courier_outcome_api_v1_courier_run_stops__delivery_id__outcome_put",
+    "parameters": [
+     {
+      "name": "delivery_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Delivery Id"
+      }
+     },
+     {
+      "name": "courier-token",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "description": "O valor do link da sa\u00edda.",
+       "default": "",
+       "title": "Courier-Token"
+      },
+      "description": "O valor do link da sa\u00edda."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "oneOf": [
+         {
+          "$ref": "#/components/schemas/DeliveredRequest"
+         },
+         {
+          "$ref": "#/components/schemas/NotDeliveredRequest"
+         }
+        ],
+        "discriminator": {
+         "propertyName": "outcome",
+         "mapping": {
+          "delivered": "#/components/schemas/DeliveredRequest",
+          "not_delivered": "#/components/schemas/NotDeliveredRequest"
+         }
+        },
+        "title": "Payload"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CourierOutcomeResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/units/{unit_id}/invoices/preview": {
    "post": {
     "summary": "Preview Invoice",
@@ -6909,6 +7242,71 @@
      }
     }
    }
+  },
+  "/api/v1/hub/overview": {
+   "get": {
+    "tags": [
+     "hub"
+    ],
+    "summary": "Get Hub Overview",
+    "description": "Os pain\u00e9is da opera\u00e7\u00e3o em at\u00e9 42 dias: cobertura, horas, extras e ponto.",
+    "operationId": "get_hub_overview_api_v1_hub_overview_get",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "description": "O id de uma unidade, ou `general` para todas as que voc\u00ea enxerga.",
+       "title": "Unit Id"
+      },
+      "description": "O id de uma unidade, ou `general` para todas as que voc\u00ea enxerga."
+     },
+     {
+      "name": "first_day",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "title": "First Day"
+      }
+     },
+     {
+      "name": "last_day",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "title": "Last Day"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HubOverviewResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
   }
  },
  "components": {
@@ -7785,6 +8183,68 @@
     "title": "CopyEmployeeRequest",
     "description": "C\u00f3pia do funcion\u00e1rio para outra unidade.\n\n`target_unit_id` \u00e9 o **\u00fanico** identificador de unidade que chega pelo corpo,\ne a exce\u00e7\u00e3o \u00e9 leg\u00edtima: o destino \u00e9 escolha do usu\u00e1rio, e por isso \u00e9 o\n**segundo alvo de autoriza\u00e7\u00e3o** da rota (L-AG4), n\u00e3o um par\u00e2metro de\nconveni\u00eancia."
    },
+   "CourierLinkResponse": {
+    "properties": {
+     "issued_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Issued At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "issued_at"
+    ],
+    "title": "CourierLinkResponse",
+    "description": "Desde quando o link da sa\u00edda vale; nulo se nenhum vale."
+   },
+   "CourierOutcomeResponse": {
+    "properties": {
+     "delivery_id": {
+      "type": "string",
+      "title": "Delivery Id"
+     },
+     "outcome": {
+      "$ref": "#/components/schemas/DeliveryStatus"
+     },
+     "not_delivered_reason": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/NotDeliveredReason"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "finished_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Finished At"
+     },
+     "run_finished": {
+      "type": "boolean",
+      "title": "Run Finished"
+     }
+    },
+    "type": "object",
+    "required": [
+     "delivery_id",
+     "outcome",
+     "not_delivered_reason",
+     "finished_at",
+     "run_finished"
+    ],
+    "title": "CourierOutcomeResponse",
+    "description": "O desfecho gravado, sem dado do cliente; com `run_finished`, o link n\u00e3o abre mais nada."
+   },
    "CourierResponse": {
     "properties": {
      "courier_id": {
@@ -7818,6 +8278,103 @@
     ],
     "title": "CourierResponse",
     "description": "O cadastro de um entregador."
+   },
+   "CourierRunResponse": {
+    "properties": {
+     "status": {
+      "$ref": "#/components/schemas/RunStatus"
+     },
+     "stops": {
+      "items": {
+       "$ref": "#/components/schemas/CourierStopResponse"
+      },
+      "type": "array",
+      "title": "Stops"
+     }
+    },
+    "type": "object",
+    "required": [
+     "status",
+     "stops"
+    ],
+    "title": "CourierRunResponse",
+    "description": "A sa\u00edda do link, com as paradas na ordem; s\u00f3 se marca desfecho com ela `en_route`."
+   },
+   "CourierStopResponse": {
+    "properties": {
+     "delivery_id": {
+      "type": "string",
+      "title": "Delivery Id"
+     },
+     "customer": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CustomerResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "amount_due": {
+      "type": "string",
+      "title": "Amount Due"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "map_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Map Url"
+     },
+     "outcome": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/DeliveryStatus"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "not_delivered_reason": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/NotDeliveredReason"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "delivery_id",
+     "customer",
+     "amount_due",
+     "note",
+     "map_url",
+     "outcome",
+     "not_delivered_reason"
+    ],
+    "title": "CourierStopResponse",
+    "description": "Uma parada; `customer`, `note` e `map_url` nulos s\u00e3o o dado que venceu o prazo de guarda."
    },
    "CreateCourierRequest": {
     "properties": {
@@ -8554,6 +9111,22 @@
     "title": "DeclareWorkloadCountingOperation",
     "description": "Re-declara se as horas da aloca\u00e7\u00e3o contam para a carga."
    },
+   "DeliveredRequest": {
+    "properties": {
+     "outcome": {
+      "type": "string",
+      "const": "delivered",
+      "title": "Outcome"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "outcome"
+    ],
+    "title": "DeliveredRequest",
+    "description": "A parada foi entregue."
+   },
    "DeliveryDayResponse": {
     "properties": {
      "day": {
@@ -9244,6 +9817,355 @@
     "title": "HealthResponse",
     "description": "Estado da aplica\u00e7\u00e3o, sem detalhe interno."
    },
+   "HubAttendanceResponse": {
+    "properties": {
+     "unit_id": {
+      "type": "string",
+      "title": "Unit Id"
+     },
+     "operational_day": {
+      "type": "string",
+      "format": "date",
+      "title": "Operational Day"
+     },
+     "status": {
+      "$ref": "#/components/schemas/ShiftStatus"
+     },
+     "count": {
+      "type": "integer",
+      "title": "Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "unit_id",
+     "operational_day",
+     "status",
+     "count"
+    ],
+    "title": "HubAttendanceResponse",
+    "description": "Quantas linhas do ponto est\u00e3o numa situa\u00e7\u00e3o, num dia; a que n\u00e3o tem nenhuma n\u00e3o vem."
+   },
+   "HubCoverageResponse": {
+    "properties": {
+     "operational_day": {
+      "type": "string",
+      "format": "date",
+      "title": "Operational Day"
+     },
+     "unit_id": {
+      "type": "string",
+      "title": "Unit Id"
+     },
+     "demanded_slots": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Demanded Slots"
+     },
+     "filled_slots": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Filled Slots"
+     }
+    },
+    "type": "object",
+    "required": [
+     "operational_day",
+     "unit_id",
+     "demanded_slots",
+     "filled_slots"
+    ],
+    "title": "HubCoverageResponse",
+    "description": "Vagas pedidas e preenchidas de um dia; nulas no dia sem escala."
+   },
+   "HubHoursResponse": {
+    "properties": {
+     "unit_id": {
+      "type": "string",
+      "title": "Unit Id"
+     },
+     "employee_id": {
+      "type": "string",
+      "title": "Employee Id"
+     },
+     "display_name": {
+      "type": "string",
+      "title": "Display Name"
+     },
+     "on_demand": {
+      "type": "boolean",
+      "title": "On Demand"
+     },
+     "contracted_minutes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contracted Minutes"
+     },
+     "scheduled_minutes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scheduled Minutes"
+     },
+     "extra_period_minutes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Extra Period Minutes"
+     },
+     "worked_minutes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Worked Minutes"
+     },
+     "compared_minutes": {
+      "type": "integer",
+      "title": "Compared Minutes"
+     },
+     "unknown_shifts": {
+      "type": "integer",
+      "title": "Unknown Shifts"
+     },
+     "unscheduled_minutes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unscheduled Minutes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "unit_id",
+     "employee_id",
+     "display_name",
+     "on_demand",
+     "contracted_minutes",
+     "scheduled_minutes",
+     "extra_period_minutes",
+     "worked_minutes",
+     "compared_minutes",
+     "unknown_shifts",
+     "unscheduled_minutes"
+    ],
+    "title": "HubHoursResponse",
+    "description": "As horas de uma pessoa no per\u00edodo.\n\n`contracted_minutes` \u00e9 a carga proporcional aos dias com escala. `worked_minutes` se compara\ncom `compared_minutes`, o previsto dos mesmos turnos; `unknown_shifts` s\u00e3o os que ficaram fora\ndos dois. `unscheduled_minutes` \u00e9 o trabalhado fora da escala, \u00e0 parte."
+   },
+   "HubOverviewResponse": {
+    "properties": {
+     "first_day": {
+      "type": "string",
+      "format": "date",
+      "title": "First Day"
+     },
+     "last_day": {
+      "type": "string",
+      "format": "date",
+      "title": "Last Day"
+     },
+     "units": {
+      "items": {
+       "$ref": "#/components/schemas/HubUnitResponse"
+      },
+      "type": "array",
+      "title": "Units"
+     },
+     "coverage": {
+      "items": {
+       "$ref": "#/components/schemas/HubCoverageResponse"
+      },
+      "type": "array",
+      "title": "Coverage"
+     },
+     "hours": {
+      "items": {
+       "$ref": "#/components/schemas/HubHoursResponse"
+      },
+      "type": "array",
+      "title": "Hours"
+     },
+     "on_demand": {
+      "items": {
+       "$ref": "#/components/schemas/HubUsageResponse"
+      },
+      "type": "array",
+      "title": "On Demand"
+     },
+     "attendance": {
+      "items": {
+       "$ref": "#/components/schemas/HubAttendanceResponse"
+      },
+      "type": "array",
+      "title": "Attendance"
+     }
+    },
+    "type": "object",
+    "required": [
+     "first_day",
+     "last_day",
+     "units",
+     "coverage",
+     "hours",
+     "on_demand",
+     "attendance"
+    ],
+    "title": "HubOverviewResponse",
+    "description": "Os pain\u00e9is do per\u00edodo. Listas por dia, por dia e unidade; `hours`, por unidade e nome."
+   },
+   "HubUnitResponse": {
+    "properties": {
+     "unit_id": {
+      "type": "string",
+      "title": "Unit Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "timezone": {
+      "type": "string",
+      "title": "Timezone"
+     },
+     "days_without_schedule": {
+      "type": "integer",
+      "title": "Days Without Schedule"
+     },
+     "has_clock": {
+      "type": "boolean",
+      "title": "Has Clock"
+     },
+     "covered_until": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Covered Until"
+     },
+     "last_sync_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Sync At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "unit_id",
+     "name",
+     "timezone",
+     "days_without_schedule",
+     "has_clock",
+     "covered_until",
+     "last_sync_at"
+    ],
+    "title": "HubUnitResponse",
+    "description": "Uma unidade que entrou na conta, e o que falta saber dela.\n\n`days_without_schedule` conta os dias do per\u00edodo sem escala. `covered_until` nulo \u00e9 \"n\u00e3o se\nsabe at\u00e9 quando h\u00e1 marca\u00e7\u00e3o\": nada \u00e9 falta. `last_sync_at` n\u00e3o diz nada sobre a cobertura."
+   },
+   "HubUsageResponse": {
+    "properties": {
+     "operational_day": {
+      "type": "string",
+      "format": "date",
+      "title": "Operational Day"
+     },
+     "unit_id": {
+      "type": "string",
+      "title": "Unit Id"
+     },
+     "fixed_minutes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fixed Minutes"
+     },
+     "extra_period_minutes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Extra Period Minutes"
+     },
+     "on_demand_minutes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "On Demand Minutes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "operational_day",
+     "unit_id",
+     "fixed_minutes",
+     "extra_period_minutes",
+     "on_demand_minutes"
+    ],
+    "title": "HubUsageResponse",
+    "description": "Os minutos escalados de um dia, em tr\u00eas partes que n\u00e3o se repetem; nulas sem escala.\n\n`extra_period_minutes` \u00e9 de quem tem jornada fixa, em per\u00edodo que n\u00e3o conta para a carga;\n`on_demand_minutes`, de quem trabalha sob demanda."
+   },
    "ImpedimentResponse": {
     "properties": {
      "employee_id": {
@@ -9304,6 +10226,31 @@
     ],
     "title": "ImpersonatorResponse",
     "description": "O `platform_admin` que age como dono numa sess\u00e3o de acesso (ADR 0.0.0029)."
+   },
+   "ImportPosProductsRequest": {
+    "properties": {
+     "create": {
+      "items": {
+       "$ref": "#/components/schemas/NewPosProductRequest"
+      },
+      "type": "array",
+      "maxItems": 1000,
+      "title": "Create",
+      "default": []
+     },
+     "link": {
+      "items": {
+       "$ref": "#/components/schemas/PosProductLinkRequest"
+      },
+      "type": "array",
+      "maxItems": 1000,
+      "title": "Link",
+      "default": []
+     }
+    },
+    "type": "object",
+    "title": "ImportPosProductsRequest",
+    "description": "`POST /products/pos-import` \u2014 o que a pessoa confirmou da pr\u00e9via."
    },
    "ImportSalesFileResponse": {
     "properties": {
@@ -9612,6 +10559,27 @@
     ],
     "title": "IssueChargeRequest",
     "description": "O meio escolhido e quem paga; o valor \u00e9 o da assinatura."
+   },
+   "IssuedCourierLinkResponse": {
+    "properties": {
+     "courier_token": {
+      "type": "string",
+      "title": "Courier Token",
+      "x-credential": true
+     },
+     "issued_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Issued At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "courier_token",
+     "issued_at"
+    ],
+    "title": "IssuedCourierLinkResponse",
+    "description": "O link rec\u00e9m-gerado do entregador. O valor s\u00f3 sai aqui: perdido, gera-se outro.\n\nA marca `x-credential` tira a resposta de todo cache (issue #61)."
    },
    "JobFunctionResponse": {
     "properties": {
@@ -10146,6 +11114,36 @@
     "title": "MyUnitResponse",
     "description": "Uma unidade que a conta autenticada enxerga (issue #258).\n\nSem `restaurant_id`: \u00e9 sempre o de `restaurant`, na mesma resposta."
    },
+   "NewPosProductRequest": {
+    "properties": {
+     "pos_code": {
+      "type": "string",
+      "title": "Pos Code"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "group": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group"
+     }
+    },
+    "type": "object",
+    "required": [
+     "pos_code",
+     "name"
+    ],
+    "title": "NewPosProductRequest",
+    "description": "Um produto do PDV a cadastrar, com o nome e o grupo conferidos."
+   },
    "NotDeliveredReason": {
     "type": "string",
     "enum": [
@@ -10157,6 +11155,26 @@
     ],
     "title": "NotDeliveredReason",
     "description": "Por que n\u00e3o foi entregue. Lista fechada: texto livre guardaria dado do cliente."
+   },
+   "NotDeliveredRequest": {
+    "properties": {
+     "outcome": {
+      "type": "string",
+      "const": "not_delivered",
+      "title": "Outcome"
+     },
+     "reason": {
+      "$ref": "#/components/schemas/NotDeliveredReason"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "outcome",
+     "reason"
+    ],
+    "title": "NotDeliveredRequest",
+    "description": "A parada n\u00e3o foi entregue, e por qu\u00ea."
    },
    "NotDepletedReason": {
     "type": "string",
@@ -10654,6 +11672,152 @@
     ],
     "title": "PosConnectionResponse",
     "description": "Se h\u00e1 chaves gravadas e desde quando; a chave nunca volta."
+   },
+   "PosImportItemResponse": {
+    "properties": {
+     "pos_code": {
+      "type": "string",
+      "title": "Pos Code"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "active": {
+      "type": "boolean",
+      "title": "Active"
+     },
+     "status": {
+      "$ref": "#/components/schemas/PosImportStatus"
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Problem"
+     },
+     "product": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ProductResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "same_name": {
+      "items": {
+       "$ref": "#/components/schemas/ProductResponse"
+      },
+      "type": "array",
+      "title": "Same Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "pos_code",
+     "name",
+     "active",
+     "status",
+     "problem",
+     "product",
+     "same_name"
+    ],
+    "title": "PosImportItemResponse",
+    "description": "Um produto do PDV e o que o cadastro tem dele."
+   },
+   "PosImportPreviewResponse": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/PosImportItemResponse"
+      },
+      "type": "array",
+      "title": "Items"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items"
+    ],
+    "title": "PosImportPreviewResponse",
+    "description": "`GET /products/pos-import` \u2014 todos os produtos do PDV, sem p\u00e1gina."
+   },
+   "PosImportResponse": {
+    "properties": {
+     "created": {
+      "items": {
+       "$ref": "#/components/schemas/ProductResponse"
+      },
+      "type": "array",
+      "title": "Created"
+     },
+     "linked": {
+      "items": {
+       "$ref": "#/components/schemas/ProductResponse"
+      },
+      "type": "array",
+      "title": "Linked"
+     },
+     "skipped": {
+      "items": {
+       "$ref": "#/components/schemas/SkippedPosProductResponse"
+      },
+      "type": "array",
+      "title": "Skipped"
+     }
+    },
+    "type": "object",
+    "required": [
+     "created",
+     "linked",
+     "skipped"
+    ],
+    "title": "PosImportResponse",
+    "description": "O que a confirma\u00e7\u00e3o fez."
+   },
+   "PosImportSkipReason": {
+    "type": "string",
+    "enum": [
+     "already_linked",
+     "code_taken",
+     "product_has_code",
+     "product_not_found",
+     "changed"
+    ]
+   },
+   "PosImportStatus": {
+    "type": "string",
+    "enum": [
+     "new",
+     "linked",
+     "invalid"
+    ]
+   },
+   "PosProductLinkRequest": {
+    "properties": {
+     "pos_code": {
+      "type": "string",
+      "title": "Pos Code"
+     },
+     "product_id": {
+      "type": "string",
+      "title": "Product Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "pos_code",
+     "product_id"
+    ],
+    "title": "PosProductLinkRequest",
+    "description": "O c\u00f3digo do PDV de um produto j\u00e1 cadastrado sem c\u00f3digo."
    },
    "PosShopResponse": {
     "properties": {
@@ -11600,6 +12764,16 @@
        }
       ],
       "title": "Finished At"
+     },
+     "settled_by": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SettledBy"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "type": "object",
@@ -11608,10 +12782,11 @@
      "map_url",
      "outcome",
      "not_delivered_reason",
-     "finished_at"
+     "finished_at",
+     "settled_by"
     ],
     "title": "RunStopResponse",
-    "description": "Uma parada. `delivery` \u00e9 a entrega como est\u00e1 agora; `outcome`, o que houve nesta sa\u00edda.\n\n`map_url` abre a rota no Google Maps e leva s\u00f3 o endere\u00e7o; nulo se ele j\u00e1 foi apagado."
+    "description": "Uma parada. `delivery` \u00e9 a entrega como est\u00e1 agora; `outcome`, o que houve nesta sa\u00edda.\n\n`map_url` abre a rota no Google Maps e leva s\u00f3 o endere\u00e7o; nulo se ele j\u00e1 foi apagado.\n`settled_by` diz se quem marcou foi a equipe ou o link do entregador, que n\u00e3o \u00e9 uma conta."
    },
    "SalesDayResponse": {
     "properties": {
@@ -12033,6 +13208,29 @@
     "title": "SetStockAlertRequest",
     "description": "Ligar ou desligar o pr\u00f3prio aviso."
    },
+   "SettledBy": {
+    "type": "string",
+    "enum": [
+     "team",
+     "courier_link"
+    ],
+    "title": "SettledBy",
+    "description": "Pela equipe, com conta, ou pelo link do entregador, que n\u00e3o \u00e9 conta de ningu\u00e9m."
+   },
+   "ShiftStatus": {
+    "type": "string",
+    "enum": [
+     "pending",
+     "absent",
+     "incomplete",
+     "late",
+     "early_leave",
+     "on_time",
+     "unscheduled"
+    ],
+    "title": "ShiftStatus",
+    "description": "As situa\u00e7\u00f5es do ponto (`attendance.md` \u00a75.1), pelo mesmo valor; um teste a trava."
+   },
    "ShopLinkResponse": {
     "properties": {
      "unit_id": {
@@ -12092,6 +13290,35 @@
     ],
     "title": "SignupRequest",
     "description": "O formul\u00e1rio. `accepted_terms_version` \u00e9 a vers\u00e3o que a tela mostrou."
+   },
+   "SkippedPosProductResponse": {
+    "properties": {
+     "pos_code": {
+      "type": "string",
+      "title": "Pos Code"
+     },
+     "reason": {
+      "$ref": "#/components/schemas/PosImportSkipReason"
+     },
+     "product": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ProductResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "pos_code",
+     "reason",
+     "product"
+    ],
+    "title": "SkippedPosProductResponse",
+    "description": "Um item que n\u00e3o foi gravado e o motivo."
    },
    "SoldProductResponse": {
     "properties": {
