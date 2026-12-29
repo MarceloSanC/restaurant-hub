@@ -27,7 +27,7 @@ _DEFAULT = {
     "inventory": True,
     "pos": True,
     "ordering": False,
-    "delivery": False,
+    "delivery": True,
     "hub": True,
 }
 
@@ -81,7 +81,7 @@ async def test_o_dono_liga_e_desliga_e_a_edicao_velha_e_recusada(
     assert gravada.status_code == HTTPStatus.OK, gravada.text
     assert gravada.json() == esperado
 
-    velha = await _gravar(client, dono, 0, delivery=True)
+    velha = await _gravar(client, dono, 0, ordering=True)
 
     assert velha.status_code == HTTPStatus.CONFLICT
     assert (velha.json()["expected_version"], velha.json()["current_version"]) == (0, 1)
@@ -121,10 +121,10 @@ async def test_o_admin_so_alcanca_agindo_como_dono(
         f"{API}/auth/impersonation", json={"restaurant_id": restaurante}, headers=auth(admin)
     )
     assert acesso.status_code == HTTPStatus.OK, acesso.text
-    gravada = await _gravar(client, acesso.json(), 0, delivery=True)
+    gravada = await _gravar(client, acesso.json(), 0, ordering=True)
 
     assert gravada.status_code == HTTPStatus.OK, gravada.text
-    assert (await _ler(client, dono))["modules"]["delivery"] is True
+    assert (await _ler(client, dono))["modules"]["ordering"] is True
 
 
 async def test_um_restaurante_nao_ve_nem_muda_o_outro(
