@@ -3,13 +3,13 @@
 A forma da `StaffReadFacade` (ADR 4.4.0004): entra e sai primitivo, **não autoriza** (quem
 consome já autorizou com a permissão dele) e nunca cruza tenant.
 
-Só as duas leituras que o ADR 0.0.0034 prevê para quem consome o produto: pelo id que outro
+As duas leituras que o ADR 0.0.0034 prevê para quem consome o produto: pelo id que outro
 módulo guarda (a ficha técnica) e pelo código do PDV, para casar a venda com o produto (§2).
 Trazem também os **desativados**: a venda de ontem de um produto desativado hoje ainda dá
 baixa. Quem pede um id ou código que não existe recebe a lista sem ele, e trata como pendente.
 
-O par no contrato `bc-independence` e a montagem no `composition_root` entram com o primeiro
-consumidor (Stage 9.5). Cardápio e preço são da 11.3.
+O primeiro consumidor é a ficha técnica, de inventory (Stage 9.5), que também lista os ativos.
+Cardápio e preço são da 11.3.
 """
 
 from dataclasses import dataclass
@@ -78,4 +78,11 @@ class CatalogReadFacade:
         §2).
         """
         found = self._products.list_by_pos_codes(TenantId(tenant_id), _known_codes(pos_codes))
+        return tuple(_record(product) for product in found)
+
+    def list_active_products(self, tenant_id: str) -> tuple[CatalogProduct, ...]:
+        """Todos os produtos ativos do restaurante, por nome, sem página."""
+        found = self._products.list_by_tenant(
+            TenantId(tenant_id), include_inactive=False, limit=None, offset=0
+        )
         return tuple(_record(product) for product in found)

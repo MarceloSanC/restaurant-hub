@@ -200,3 +200,9 @@ def test_a_fachada_casa_a_venda_pelo_codigo_exato() -> None:
     assert [p.product_id for p in achados] == [ativo.id, inativo.id]
     assert [p.name for p in fachada.list_products_by_pos_codes("t2", codigos)] == ["Do outro"]
     assert fachada.list_products_by_pos_codes("t1", frozenset()) == ()
+
+
+def test_a_fachada_lista_todos_os_ativos_do_restaurante() -> None:
+    fachada, ativo, _ = _fachada()
+    assert [p.product_id for p in fachada.list_active_products("t1")] == [ativo.id]
+    assert [p.name for p in fachada.list_active_products("t2")] == ["Do outro"]

@@ -83,7 +83,7 @@ class PostgresProductRepository:
         return mappers.row_to_product(row) if row is not None else None
 
     def list_by_tenant(
-        self, tenant_id: TenantId, *, include_inactive: bool, limit: int, offset: int
+        self, tenant_id: TenantId, *, include_inactive: bool, limit: int | None, offset: int
     ) -> tuple[Product, ...]:
         """Uma página dos produtos do tenant, na ordem total (L-PR5)."""
         statement = select(products).where(products.c.tenant_id == tenant_id)
