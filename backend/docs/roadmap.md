@@ -247,7 +247,7 @@ graph LR
 | `11.4-public-table-ordering` | Pedido do cliente pelo código da mesa | vertical (ordering) + catalog (fachada) | draft | `11.2-ordering-staff-api`, `11.3-digital-menu` |
 | `11.5-table-orders-to-pos` | Envio do pedido ao PDV | vertical (ordering) + pos (fachada) | draft | `10.3-eyemobile-connection`, `11.4-public-table-ordering` |
 | `12.1-delivery-domain` | Entregadores e entregas | domain + application (delivery) | done | — |
-| `12.2-delivery-http` | API de entregadores e entregas | adapters/out/postgres + adapters/inbound/http (delivery) | draft | `12.1-delivery-domain` |
+| `12.2-delivery-http` | API de entregadores e entregas | adapters/out/postgres + adapters/inbound/http (delivery) | done | `12.1-delivery-domain` |
 | `12.3-delivery-runs` | Saídas com paradas em ordem | vertical (delivery) | draft | `12.2-delivery-http` |
 | `12.4-courier-link` | Página do entregador por link | vertical (delivery) | draft | `12.3-delivery-runs` |
 | `12.5-delivery-orders-from-pos` | Entregas trazidas do PDV | vertical (delivery) + pos (fachada) | draft | `10.3-eyemobile-connection`, `12.2-delivery-http` |
@@ -608,6 +608,7 @@ esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que em
 | 2026-12-28 | Stage `9.1-catalog-products` concluída (`done`): BC `catalog` com produto (nome, grupo, ativo, código no PDV), rotas de cadastro, edição e lista, fachada de leitura e permissão `manage_products` (ADRs 9.1.0001 e 9.1.0002, migration `0013`). Step 9 passa a `in_progress` | Execução da Stage 9.1 — issue #340 |
 | 2026-12-28 | Stage `9.2-inventory-ledger` concluída (`done`): cria o BC `inventory` com insumos, livro de lançamentos só de acréscimo, contagem, estorno e saldo por unidade; doc de domínio `inventory/stock-ledger.md`, ADRs 9.2.0001 e 9.2.0002 | Execução da Stage 9.2 — issue #341 |
 | 2026-12-28 | Stage `12.1-delivery-domain` concluída (`done`): cria o BC `delivery` com entregador e entrega da unidade, transições de estado sob versão e prazo de guarda de 90 dias para o dado do cliente; doc de domínio `delivery/own-deliveries.md`, ADRs 12.1.0001 e 12.1.0002 | Execução da Stage 12.1 — issue #355 |
+| 2026-12-28 | Stage `12.2-delivery-http` concluída (`done`): persistência (`0018_delivery`), rotas de entregadores e entregas por unidade, permissão `manage_deliveries` e comando que apaga o dado de cliente vencido; ADR 12.2.0001 | Execução da Stage 12.2 — issue #355 |
 
 ## Próxima revisão de roadmap
 
