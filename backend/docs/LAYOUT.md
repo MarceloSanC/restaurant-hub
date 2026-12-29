@@ -56,13 +56,15 @@ src/restaurant_hub/
 │
 └── shared/                         # Código transversal — usado por múltiplas features
     ├── domain/                     # Raiz das violações de regra de negócio (DomainError)
-    ├── application/                # Ports compartilhados (Clock, IdGenerator) e ApplicationError
+    ├── application/                # Ports compartilhados (Clock, IdGenerator, RequestLimiter), ApplicationError
+    │                               # e network_origin (o endereço que as rotas sem login contam)
     └── infrastructure/             # Implementações de infraestrutura
         ├── config/                 # Settings (pydantic-settings)
         ├── database/               # Engine SQLAlchemy, sessões
         ├── http/                   # FastAPI app factory, middlewares, error handlers
         ├── logging/                # Configuração de logging estruturado
         ├── clock/                  # SystemClock (implementa shared Clock port)
+        ├── limits/                 # InMemoryRequestLimiter (implementa shared RequestLimiter port)
         └── uuid_generator/         # Uuid4Generator (implementa shared IdGenerator port)
 
 tests/

@@ -306,6 +306,15 @@ class Settings(BaseSettings):
     table_ordering_order_limit: int = Field(default=10, gt=0)
 
     # ---------------------------------------------------------------------------
+    # Link do entregador, sem login (Stage 12.4, ADR 12.4.0001 §6)
+    # ---------------------------------------------------------------------------
+    # Requisições por minuto. Por origem, que na rede de celular é dividida entre clientes da
+    # operadora; vale o mesmo aviso de proxy dos limites acima.
+    courier_link_origin_limit: int = Field(default=600, gt=0)
+    # Pelo link de uma mesma saída.
+    courier_link_run_limit: int = Field(default=60, gt=0)
+
+    # ---------------------------------------------------------------------------
     # Logging
     # ---------------------------------------------------------------------------
     log_level: str = "INFO"  # DEBUG, INFO, WARNING, ERROR, CRITICAL

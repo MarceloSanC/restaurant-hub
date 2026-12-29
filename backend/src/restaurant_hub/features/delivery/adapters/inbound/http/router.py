@@ -1,4 +1,4 @@
-"""Rotas HTTP do BC delivery (Stages 12.2 e 12.3).
+"""Rotas HTTP do BC delivery para a equipe (Stages 12.2 a 12.4).
 
 Adapter fino: valida identificadores, autoriza a permissão na unidade do path, converte o corpo,
 chama **um** use case e mapeia o result. O tenant de todo command sai do escopo autorizado, nunca
@@ -22,6 +22,7 @@ from restaurant_hub.features.delivery.adapters.inbound.http.dependencies import 
 from restaurant_hub.features.delivery.adapters.inbound.http.schemas import (
     CancelRunRequest,
     CompleteDeliveryRequest,
+    CourierLinkResponse,
     CourierResponse,
     CreateCourierRequest,
     CreateDeliveryRequest,
@@ -32,6 +33,7 @@ from restaurant_hub.features.delivery.adapters.inbound.http.schemas import (
     DispatchDeliveryRequest,
     FailDeliveryRequest,
     FailStopRequest,
+    IssuedCourierLinkResponse,
     RunDayResponse,
     RunResponse,
     StopRequest,
@@ -48,13 +50,16 @@ from restaurant_hub.features.delivery.application.dtos.commands import (
     DepartRunCommand,
     DispatchDeliveryCommand,
     FailDeliveryCommand,
+    IssueCourierLinkCommand,
     PlannedStop,
     RecordStopOutcomeCommand,
+    RevokeCourierLinkCommand,
     UpdateCourierCommand,
     UpdateDeliveryCommand,
     UpdateRunCommand,
 )
 from restaurant_hub.features.delivery.application.dtos.queries import (
+    GetCourierLinkQuery,
     GetRunQuery,
     ListCouriersQuery,
     ListDeliveriesQuery,
@@ -87,8 +92,14 @@ from restaurant_hub.features.delivery.application.use_cases.dispatch_delivery im
 from restaurant_hub.features.delivery.application.use_cases.fail_delivery import (
     FailDeliveryUseCase,
 )
+from restaurant_hub.features.delivery.application.use_cases.get_courier_link import (
+    GetCourierLinkUseCase,
+)
 from restaurant_hub.features.delivery.application.use_cases.get_run import (
     GetRunUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.issue_courier_link import (
+    IssueCourierLinkUseCase,
 )
 from restaurant_hub.features.delivery.application.use_cases.list_couriers import (
     ListCouriersUseCase,
@@ -101,6 +112,9 @@ from restaurant_hub.features.delivery.application.use_cases.list_runs import (
 )
 from restaurant_hub.features.delivery.application.use_cases.record_stop_outcome import (
     RecordStopOutcomeUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.revoke_courier_link import (
+    RevokeCourierLinkUseCase,
 )
 from restaurant_hub.features.delivery.application.use_cases.update_courier import (
     UpdateCourierUseCase,
@@ -191,6 +205,18 @@ def _get_record_stop_outcome() -> RecordStopOutcomeUseCase:
 
 def _get_update_run() -> UpdateRunUseCase:
     not_wired("delivery_update_run")
+
+
+def _get_get_courier_link() -> GetCourierLinkUseCase:
+    not_wired("delivery_get_courier_link")
+
+
+def _get_issue_courier_link() -> IssueCourierLinkUseCase:
+    not_wired("delivery_issue_courier_link")
+
+
+def _get_revoke_courier_link() -> RevokeCourierLinkUseCase:
+    not_wired("delivery_revoke_courier_link")
 
 
 # ---------------------------------------------------------------------------
@@ -683,3 +709,77 @@ def _record_outcome(  # noqa: PLR0913 — o que as duas rotas acima recebem
         )
     )
     return RunResponse.from_result(result)
+
+
+# ---------------------------------------------------------------------------
+# Link do entregador (Stage 12.4); as rotas que ele abre estão em `courier_router.py`
+# ---------------------------------------------------------------------------
+
+
+@router.get(
+    "/units/{unit_id}/runs/{run_id}/courier-link",
+    response_model=CourierLinkResponse,
+)
+def get_courier_link(
+    unit_id: str,
+    run_id: str,
+    actor: CurrentActor,
+    guard: DeliveryAccessGuard,
+    use_case: Annotated[GetCourierLinkUseCase, Depends(_get_get_courier_link)],
+) -> CourierLinkResponse:
+    """Se a saída tem um link valendo, e desde quando; o valor dele não volta."""
+    unit = validate_identifier(unit_id, entity=_UNIT)
+    run = validate_identifier(run_id, entity=_RUN)
+    scope = guard.authorize(actor, PERMISSION_MANAGE_DELIVERIES, unit_id=unit)
+    result = use_case.execute(
+        GetCourierLinkQuery(
+            actor=actor, tenant_id=scope.tenant_id, unit_id=UnitId(unit), run_id=RunId(run)
+        )
+    )
+    return CourierLinkResponse.from_result(result)
+
+
+@router.post(
+    "/units/{unit_id}/runs/{run_id}/courier-link",
+    response_model=IssuedCourierLinkResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def issue_courier_link(
+    unit_id: str,
+    run_id: str,
+    actor: CurrentActor,
+    guard: DeliveryAccessGuard,
+    use_case: Annotated[IssueCourierLinkUseCase, Depends(_get_issue_courier_link)],
+) -> IssuedCourierLinkResponse:
+    """Gera o link do entregador; o que havia deixa de valer."""
+    unit = validate_identifier(unit_id, entity=_UNIT)
+    run = validate_identifier(run_id, entity=_RUN)
+    scope = guard.authorize(actor, PERMISSION_MANAGE_DELIVERIES, unit_id=unit)
+    result = use_case.execute(
+        IssueCourierLinkCommand(
+            actor=actor, tenant_id=scope.tenant_id, unit_id=UnitId(unit), run_id=RunId(run)
+        )
+    )
+    return IssuedCourierLinkResponse.from_result(result)
+
+
+@router.delete(
+    "/units/{unit_id}/runs/{run_id}/courier-link",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def revoke_courier_link(
+    unit_id: str,
+    run_id: str,
+    actor: CurrentActor,
+    guard: DeliveryAccessGuard,
+    use_case: Annotated[RevokeCourierLinkUseCase, Depends(_get_revoke_courier_link)],
+) -> None:
+    """O link deixa de valer; a saída segue, e a equipe a encerra pelas rotas dela."""
+    unit = validate_identifier(unit_id, entity=_UNIT)
+    run = validate_identifier(run_id, entity=_RUN)
+    scope = guard.authorize(actor, PERMISSION_MANAGE_DELIVERIES, unit_id=unit)
+    use_case.execute(
+        RevokeCourierLinkCommand(
+            actor=actor, tenant_id=scope.tenant_id, unit_id=UnitId(unit), run_id=RunId(run)
+        )
+    )

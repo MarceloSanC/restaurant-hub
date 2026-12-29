@@ -24,6 +24,7 @@ from restaurant_hub.features.delivery.domain.value_objects.delivery_status impor
 )
 from restaurant_hub.features.delivery.domain.value_objects.identifiers import DeliveryId, RunId
 from restaurant_hub.features.delivery.domain.value_objects.run_status import RunStatus
+from restaurant_hub.features.delivery.domain.value_objects.settled_by import SettledBy
 from tests.contract.features.delivery.conftest import World
 from tests.unit.features.delivery.domain.support import (
     CREATED,
@@ -82,7 +83,7 @@ def _departed(world: World, *ids: str, id_: str = "r1") -> DeliveryRun:
 def _close(world: World, id_: str, reason: NotDeliveredReason | None = None) -> None:
     current = _delivery(world, id_)
     closed = current.complete(ENDED) if reason is None else current.fail(reason, ENDED)
-    world.runs.close_delivery(closed, lambda r: r.record(closed))
+    world.runs.close_delivery(closed, lambda r: r.record(closed, SettledBy.TEAM))
 
 
 def test_cada_estado_volta_como_foi_gravado_com_as_entregas(world: World) -> None:
@@ -231,7 +232,7 @@ def test_encerrar_sobre_versao_velha_nao_toca_a_saida(world: World) -> None:
     stale = delivery("d1").fail(_ABSENT, ENDED)
 
     with pytest.raises(DeliveryVersionConflictError):
-        world.runs.close_delivery(stale, lambda r: r.record(stale))
+        world.runs.close_delivery(stale, lambda r: r.record(stale, SettledBy.TEAM))
     with pytest.raises(DeliveryNotFoundError):
         unknown = delivery("nada").fail(_ABSENT, ENDED)
         world.runs.close_delivery(unknown, lambda r: r)

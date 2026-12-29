@@ -10,6 +10,10 @@ from restaurant_hub.features.delivery.application.dtos.commands import DeliveryD
 from restaurant_hub.features.delivery.application.ports.out.access_guard import (
     PERMISSION_MANAGE_DELIVERIES,
 )
+from restaurant_hub.features.delivery.application.use_cases._courier_access import (
+    CourierAccess,
+    CourierLimits,
+)
 from restaurant_hub.features.delivery.application.use_cases.cancel_run import (
     CancelRunUseCase,
 )
@@ -34,8 +38,17 @@ from restaurant_hub.features.delivery.application.use_cases.dispatch_delivery im
 from restaurant_hub.features.delivery.application.use_cases.fail_delivery import (
     FailDeliveryUseCase,
 )
+from restaurant_hub.features.delivery.application.use_cases.get_courier_link import (
+    GetCourierLinkUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.get_courier_run import (
+    GetCourierRunUseCase,
+)
 from restaurant_hub.features.delivery.application.use_cases.get_run import (
     GetRunUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.issue_courier_link import (
+    IssueCourierLinkUseCase,
 )
 from restaurant_hub.features.delivery.application.use_cases.list_couriers import (
     ListCouriersUseCase,
@@ -46,8 +59,14 @@ from restaurant_hub.features.delivery.application.use_cases.list_deliveries impo
 from restaurant_hub.features.delivery.application.use_cases.list_runs import (
     ListRunsUseCase,
 )
+from restaurant_hub.features.delivery.application.use_cases.record_courier_outcome import (
+    RecordCourierOutcomeUseCase,
+)
 from restaurant_hub.features.delivery.application.use_cases.record_stop_outcome import (
     RecordStopOutcomeUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.revoke_courier_link import (
+    RevokeCourierLinkUseCase,
 )
 from restaurant_hub.features.delivery.application.use_cases.update_courier import (
     UpdateCourierUseCase,
@@ -58,7 +77,11 @@ from restaurant_hub.features.delivery.application.use_cases.update_delivery impo
 from restaurant_hub.features.delivery.application.use_cases.update_run import (
     UpdateRunUseCase,
 )
+from tests.fakes.features.delivery.fake_courier_link_issuer import FakeCourierLinkIssuer
 from tests.fakes.features.delivery.in_memory_access_guard import InMemoryAccessGuard
+from tests.fakes.features.delivery.in_memory_courier_link_repository import (
+    InMemoryCourierLinkRepository,
+)
 from tests.fakes.features.delivery.in_memory_courier_repository import InMemoryCourierRepository
 from tests.fakes.features.delivery.in_memory_delivery_repository import (
     InMemoryDeliveryRepository,
@@ -69,10 +92,13 @@ from tests.fakes.features.delivery.in_memory_delivery_run_repository import (
 from tests.fakes.features.delivery.in_memory_unit_timezones import InMemoryUnitTimezones
 from tests.fakes.shared.fake_clock import FakeClock
 from tests.fakes.shared.fake_id_generator import FakeIdGenerator
+from tests.fakes.shared.fake_request_limiter import FakeRequestLimiter
 from tests.unit.features.delivery.domain.support import T1, U1, courier, delivery, run
 
 NOW = datetime(2026, 12, 28, 22, tzinfo=UTC)
 DETAILS = DeliveryDetails("Ana", "Rua B, 2", "11 90000-0000", Decimal("12.5"), "Sem cebola")
+
+LIMITS = CourierLimits(per_origin=40, per_run=20)
 
 
 @dataclass
@@ -87,6 +113,9 @@ class World:
     )
     clock: FakeClock = field(default_factory=lambda: FakeClock(NOW))
     ids: FakeIdGenerator = field(default_factory=FakeIdGenerator)
+    links: InMemoryCourierLinkRepository = field(default_factory=InMemoryCourierLinkRepository)
+    issuer: FakeCourierLinkIssuer = field(default_factory=FakeCourierLinkIssuer)
+    limiter: FakeRequestLimiter = field(default_factory=FakeRequestLimiter)
     actor: Any = None
     runs: InMemoryDeliveryRunRepository = field(init=False)
 
@@ -98,9 +127,11 @@ class World:
         self.deliveries.add(delivery())
 
     def use_cases(self) -> dict[str, Any]:
-        """Os use cases que agem em nome de alguém, pelo nome do módulo."""
+        """Os use cases com rota, pelo nome do módulo."""
         cou, dlv, clock, guard = self.couriers, self.deliveries, self.clock, self.guard
         runs, ids, zones = self.runs, self.ids, self.timezones
+        links, issuer = self.links, self.issuer
+        access = CourierAccess(links, runs, issuer, self.limiter, LIMITS)
         return {
             "create_courier": CreateCourierUseCase(cou, self.ids, guard),
             "update_courier": UpdateCourierUseCase(cou, guard),
@@ -118,6 +149,11 @@ class World:
             "record_stop_outcome": RecordStopOutcomeUseCase(runs, dlv, clock, guard),
             "get_run": GetRunUseCase(runs, dlv, guard),
             "list_runs": ListRunsUseCase(runs, dlv, zones, clock, guard),
+            "issue_courier_link": IssueCourierLinkUseCase(runs, links, issuer, clock, guard),
+            "get_courier_link": GetCourierLinkUseCase(runs, links, guard),
+            "revoke_courier_link": RevokeCourierLinkUseCase(runs, links, guard),
+            "get_courier_run": GetCourierRunUseCase(access, dlv),
+            "record_courier_outcome": RecordCourierOutcomeUseCase(access, runs, dlv, clock),
         }
 
     def plan_run(self, *, departed: bool = False) -> None:

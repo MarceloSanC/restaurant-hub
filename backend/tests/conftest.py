@@ -122,6 +122,8 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     "timeclock_settings",
     # Stage 12.2 — BC delivery: a entrega antes do entregador (`RESTRICT`).
     # Stage 12.3 — as paradas antes da saída, e as duas antes da entrega e do entregador.
+    # Stage 12.4 — o link do entregador, antes da saída que ele abre.
+    "courier_links",
     "delivery_run_stops",
     "delivery_runs",
     "deliveries",

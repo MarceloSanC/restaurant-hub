@@ -1,7 +1,8 @@
 """Todo use case de delivery autoriza o alvo do command antes de qualquer outra coisa.
 
 A tabela é cobrada contra a pasta. `erase_customer_data` é a exclusão registrada no ADR
-12.1.0002: rotina do sistema, sem ator, sem rota e sem dado na resposta.
+12.1.0002: rotina do sistema, sem ator, sem rota e sem dado na resposta. Os dois do entregador não
+têm ator: a primeira instrução deles é a do link (ADR 12.4.0001).
 """
 
 import ast
@@ -16,24 +17,31 @@ import pytest
 from restaurant_hub.features.delivery.application.dtos.commands import (
     CancelRunCommand,
     CompleteDeliveryCommand,
+    CourierCredential,
     CreateCourierCommand,
     CreateDeliveryCommand,
     CreateRunCommand,
     DepartRunCommand,
     DispatchDeliveryCommand,
     FailDeliveryCommand,
+    IssueCourierLinkCommand,
     PlannedStop,
+    RecordCourierOutcomeCommand,
     RecordStopOutcomeCommand,
+    RevokeCourierLinkCommand,
     UpdateCourierCommand,
     UpdateDeliveryCommand,
     UpdateRunCommand,
 )
 from restaurant_hub.features.delivery.application.dtos.queries import (
+    GetCourierLinkQuery,
+    GetCourierRunQuery,
     GetRunQuery,
     ListCouriersQuery,
     ListDeliveriesQuery,
     ListRunsQuery,
 )
+from restaurant_hub.features.delivery.application.errors import CourierLinkNotAvailableError
 from restaurant_hub.features.delivery.application.use_cases import create_courier
 from restaurant_hub.features.delivery.domain.value_objects.delivery_status import (
     NotDeliveredReason,
@@ -71,8 +79,32 @@ _CASES: dict[str, Callable[[Any], Any]] = {
     "record_stop_outcome": lambda a: RecordStopOutcomeCommand(a, T1, U1, _R1, _D1, None),
     "get_run": lambda a: GetRunQuery(a, T1, U1, _R1),
     "list_runs": lambda a: ListRunsQuery(a, T1, U1, None),
+    "issue_courier_link": lambda a: IssueCourierLinkCommand(a, T1, U1, _R1),
+    "get_courier_link": lambda a: GetCourierLinkQuery(a, T1, U1, _R1),
+    "revoke_courier_link": lambda a: RevokeCourierLinkCommand(a, T1, U1, _R1),
 }
-_ON_A_RUN = {"update_run", "depart_run", "cancel_run", "record_stop_outcome", "get_run"}
+_ON_A_RUN = {
+    "update_run",
+    "depart_run",
+    "cancel_run",
+    "record_stop_outcome",
+    "get_run",
+    "issue_courier_link",
+    "get_courier_link",
+    "revoke_courier_link",
+}
+
+_NO_LINK = CourierCredential(token="segredo-do-link", origin="10.0.0.1")
+
+# Os que não têm login, com o que a primeira instrução tem de ser. Um a mais aqui é uma rota
+# pública nova, e pede ADR.
+_COURIER_CASES: dict[str, tuple[object, str]] = {
+    "get_courier_run": (GetCourierRunQuery(_NO_LINK), "self._access.admit(query.credential)"),
+    "record_courier_outcome": (
+        RecordCourierOutcomeCommand(_NO_LINK, _D1, None),
+        "self._access.admit(command.credential, settling=True)",
+    ),
+}
 
 
 class _Untouchable:
@@ -86,7 +118,8 @@ def test_a_tabela_cobre_a_pasta_inteira_menos_a_exclusao_registrada() -> None:
     folder = pathlib.Path(inspect.getfile(create_courier)).parent
     modules = {path.stem for path in folder.glob("*.py") if not path.stem.startswith("_")}
 
-    assert modules - _EXCLUDED == set(_CASES) == set(World().use_cases())
+    assert modules - _EXCLUDED == set(_CASES) | set(_COURIER_CASES) == set(World().use_cases())
+    assert not set(_CASES) & set(_COURIER_CASES)
     assert modules >= _EXCLUDED
 
 
@@ -121,13 +154,34 @@ def test_uma_autorizacao_so_com_o_alvo_do_command(name: str) -> None:
 
 @pytest.mark.parametrize("name", sorted(_CASES))
 def test_a_primeira_instrucao_de_execute_e_o_guard(name: str) -> None:
+    assert _first_statement(name).startswith("self._guard.authorize")
+
+
+@pytest.mark.parametrize("name", sorted(_COURIER_CASES))
+def test_a_primeira_instrucao_do_entregador_e_o_link(name: str) -> None:
+    assert _first_statement(name) == _COURIER_CASES[name][1]
+
+
+@pytest.mark.parametrize("name", sorted(_COURIER_CASES))
+def test_sem_link_o_entregador_nao_toca_em_nada(name: str) -> None:
+    use_case = World().use_cases()[name]
+    for attribute in vars(use_case):
+        if attribute != "_access":
+            setattr(use_case, attribute, _Untouchable())
+
+    with pytest.raises(CourierLinkNotAvailableError):
+        use_case.execute(_COURIER_CASES[name][0])
+    assert _NO_LINK.token not in repr(_COURIER_CASES[name][0])
+
+
+def _first_statement(name: str) -> str:
+    """O valor da primeira instrução de `execute`, depois do docstring."""
     execute = World().use_cases()[name].execute
     tree = ast.parse(textwrap.dedent(inspect.getsource(execute)))
     function = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef))
-    first = function.body[1]  # `body[0]` é o docstring
-
-    assert isinstance(first, ast.Expr)
-    assert ast.unparse(first.value).startswith("self._guard.authorize")
+    first = function.body[1]
+    assert isinstance(first, ast.Expr | ast.Assign)
+    return ast.unparse(first.value)
 
 
 @pytest.mark.parametrize("name", sorted(_CASES))

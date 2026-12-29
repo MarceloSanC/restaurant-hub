@@ -7,8 +7,7 @@ O código vem no cabeçalho `Table-Code`, e não na URL, que os servidores grava
 é um código que não é de mesa nenhuma, com a mesma resposta 404.
 """
 
-import ipaddress
-from typing import Annotated, Final
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, Request, Response, status
 
@@ -41,9 +40,7 @@ from restaurant_hub.features.ordering.domain.value_objects.identifiers import (
     ProductId,
     TableServiceId,
 )
-
-# Um assinante IPv6 costuma receber a rede /64 inteira: contar por endereço seria não contar.
-_IPV6_SUBSCRIBER_BITS: Final = 64
+from restaurant_hub.shared.application.network_origin import network_origin
 
 
 def _no_store(response: Response) -> None:
@@ -56,28 +53,15 @@ router = APIRouter(
 )
 
 
-def origin_of(host: str | None) -> str:
-    """O endereço de rede a contar; sem endereço, uma contagem só para todos eles."""
-    if host is None:
-        return "unknown"
-    try:
-        address = ipaddress.ip_address(host)
-    except ValueError:
-        return host
-    if isinstance(address, ipaddress.IPv4Address):
-        return str(address)
-    if address.ipv4_mapped is not None:
-        return str(address.ipv4_mapped)
-    return str(ipaddress.ip_network((int(address), _IPV6_SUBSCRIBER_BITS), strict=False))
-
-
 def table_credential(
     request: Request,
     table_code: Annotated[str, Header(description="O código do QR code da mesa.")] = "",
 ) -> TableCredential:
     """O código e a origem. O endereço é o da conexão: cabeçalho de proxy não é lido aqui."""
     peer = request.client
-    return TableCredential(code=table_code, origin=origin_of(None if peer is None else peer.host))
+    return TableCredential(
+        code=table_code, origin=network_origin(None if peer is None else peer.host)
+    )
 
 
 Credential = Annotated[TableCredential, Depends(table_credential)]

@@ -1,12 +1,15 @@
 """Mapa exceção → status HTTP do BC delivery (ADR 3.9.0001), com as faixas de staff.
 
 404: o recurso endereçado não existe na unidade. 409: conflito com o que está gravado. 422: o
-pedido viola uma regra por si só. **401 e 403 não aparecem**: são de identity, com corpo
-constante (L-DG1).
+pedido viola uma regra por si só. 429: passou do limite do minuto, com `Retry-After`. **401 e 403
+não aparecem**: são de identity, com corpo constante (L-DG1).
 
 O corpo é `{"detail", "type": "delivery_error", "code"}`, em que `code` é o nome da classe em
 snake_case sem `Error`, e é por ele que o cliente decide (ADR 4.5.0002). Nenhum `detail` leva dado
 do cliente da entrega (ADR 12.1.0002).
+
+Toda recusa daqui sai com `no-store`: a URL das rotas sem login é a mesma para toda saída, e um 404
+pode ser guardado em cache por conta própria (RFC 9110 §15.1).
 """
 
 import re
@@ -16,6 +19,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from restaurant_hub.features.delivery.application.errors import (
+    CourierLinkNotAvailableError,
     CourierNotFoundError,
     CourierVersionConflictError,
     DeliveryApplicationError,
@@ -25,6 +29,7 @@ from restaurant_hub.features.delivery.application.errors import (
     InvalidDeliveryDayError,
     RunNotFoundError,
     RunVersionConflictError,
+    TooManyRequestsError,
     UnitTimezoneUnavailableError,
 )
 from restaurant_hub.features.delivery.domain.exceptions.errors import (
@@ -44,6 +49,7 @@ from restaurant_hub.features.delivery.domain.exceptions.errors import (
     InvalidPhoneError,
     InvalidRunStatusError,
     InvalidRunStopsError,
+    RunAlreadyClosedError,
     StopAlreadySettledError,
 )
 
@@ -52,6 +58,7 @@ type DeliveryFailure = DeliveryError | DeliveryApplicationError
 HTTP_NOT_FOUND: Final = 404
 HTTP_CONFLICT: Final = 409
 HTTP_UNPROCESSABLE: Final = 422
+HTTP_TOO_MANY_REQUESTS: Final = 429
 
 DELIVERY_ERROR_TYPE: Final = "delivery_error"
 
@@ -83,6 +90,10 @@ DELIVERY_ERROR_STATUS: Final[dict[type[DeliveryFailure], int]] = {
     EmptyRunError: HTTP_CONFLICT,
     CustomerDataErasedError: HTTP_CONFLICT,
     InvalidRunStopsError: HTTP_UNPROCESSABLE,
+    # Stage 12.4 — o link do entregador.
+    RunAlreadyClosedError: HTTP_CONFLICT,
+    CourierLinkNotAvailableError: HTTP_NOT_FOUND,
+    TooManyRequestsError: HTTP_TOO_MANY_REQUESTS,
 }
 
 _CAMEL_BOUNDARY: Final = re.compile(r"(?<!^)(?=[A-Z])")
@@ -108,8 +119,12 @@ def register_delivery_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(DeliveryApplicationError)
     @app.exception_handler(DeliveryError)
     async def delivery_error_handler(request: Request, exc: DeliveryFailure) -> JSONResponse:
+        headers = {"Cache-Control": "no-store"}
+        if isinstance(exc, TooManyRequestsError):
+            headers["Retry-After"] = str(exc.retry_after)
         return JSONResponse(
             status_code=resolve_status(exc),
+            headers=headers,
             content={
                 "detail": str(exc),
                 "type": DELIVERY_ERROR_TYPE,

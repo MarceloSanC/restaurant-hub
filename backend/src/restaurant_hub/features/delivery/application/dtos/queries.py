@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from datetime import date
 
+from restaurant_hub.features.delivery.application.dtos.commands import CourierCredential
 from restaurant_hub.features.delivery.application.ports.out.access_guard import Actor
 from restaurant_hub.features.delivery.domain.value_objects.identifiers import (
     RunId,
@@ -49,3 +50,20 @@ class GetRunQuery:
     tenant_id: TenantId
     unit_id: UnitId
     run_id: RunId
+
+
+@dataclass(frozen=True)
+class GetCourierLinkQuery:
+    """Se a saída tem um link valendo."""
+
+    actor: Actor = field(repr=False)
+    tenant_id: TenantId
+    unit_id: UnitId
+    run_id: RunId
+
+
+@dataclass(frozen=True)
+class GetCourierRunQuery:
+    """A saída do link, para o entregador sem login."""
+
+    credential: CourierCredential

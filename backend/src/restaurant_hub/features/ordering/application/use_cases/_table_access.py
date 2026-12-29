@@ -16,11 +16,11 @@ from restaurant_hub.features.ordering.application.ports.out.dining_table_reposit
     DiningTableRepository,
 )
 from restaurant_hub.features.ordering.application.ports.out.module_switch import ModuleSwitch
-from restaurant_hub.features.ordering.application.ports.out.request_limiter import RequestLimiter
 from restaurant_hub.features.ordering.application.ports.out.write_permit import WritePermit
 from restaurant_hub.features.ordering.domain.entities.dining_table import DiningTable
 from restaurant_hub.features.ordering.domain.exceptions.errors import InvalidTableCodeError
 from restaurant_hub.features.ordering.domain.value_objects.table_code import TableCode
+from restaurant_hub.shared.application.ports.out.request_limiter import RequestLimiter
 
 
 @dataclass(frozen=True)

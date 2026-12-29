@@ -16,6 +16,7 @@ from restaurant_hub.features.delivery.application.ports.out.delivery_run_reposit
     DeliveryRunRepository,
 )
 from restaurant_hub.features.delivery.application.use_cases._records import delivery_at_version
+from restaurant_hub.features.delivery.domain.value_objects.settled_by import SettledBy
 from restaurant_hub.shared.application.ports.out.clock import Clock
 
 
@@ -57,5 +58,5 @@ class CompleteDeliveryUseCase:
             command.expected_version,
         )
         changed = delivery.complete(self._clock.now())
-        self._runs.close_delivery(changed, lambda run: run.record(changed))
+        self._runs.close_delivery(changed, lambda run: run.record(changed, SettledBy.TEAM))
         return to_delivery_result(changed)

@@ -14,6 +14,7 @@ from restaurant_hub.features.delivery.adapters.inbound.http.dependencies import 
 from restaurant_hub.features.delivery.adapters.inbound.http.error_handlers import (
     register_delivery_error_handlers,
 )
+from restaurant_hub.shared.infrastructure.http.credential_no_store import declares_credential
 from tests.fakes.features.delivery.in_memory_access_guard import (
     FakeAuthenticationRejected,
     FakeAuthorizationRejected,
@@ -75,10 +76,14 @@ _ROUTES: dict[str, tuple[str, str, Any, HTTPStatus]] = {
     "cancel_run": ("POST", f"{_RUN}/cancellation", {"expected_version": 1}, HTTPStatus.OK),
     "complete_stop": ("POST", f"{_RUN}/stops/d1/completion", None, HTTPStatus.OK),
     "fail_stop": ("POST", f"{_RUN}/stops/d1/failure", {"reason": "other"}, HTTPStatus.OK),
+    "get_courier_link": ("GET", f"{_RUN}/courier-link", None, HTTPStatus.OK),
+    "issue_courier_link": ("POST", f"{_RUN}/courier-link", None, HTTPStatus.CREATED),
+    "revoke_courier_link": ("DELETE", f"{_RUN}/courier-link", None, HTTPStatus.NO_CONTENT),
 }
 # As que agem sobre a saída `r1`, que o teste monta antes.
 _ON_STOPS = {"complete_stop", "fail_stop"}
-_ON_A_RUN = {"get_run", "update_run", "depart_run", "cancel_run"} | _ON_STOPS
+_ON_A_LINK = {"get_courier_link", "issue_courier_link", "revoke_courier_link"}
+_ON_A_RUN = {"get_run", "update_run", "depart_run", "cancel_run"} | _ON_STOPS | _ON_A_LINK
 
 
 @pytest.fixture
@@ -97,8 +102,10 @@ def client(world: World) -> Iterator[TestClient]:
     register_delivery_error_handlers(app)
     app.dependency_overrides[get_access_guard] = lambda: world.guard
     for name, use_case in world.use_cases().items():
-        provider = getattr(router_module, f"_get_{name}")
-        app.dependency_overrides[provider] = _provides(use_case)
+        # Os do entregador, sem login, são de `courier_router.py`.
+        provider = getattr(router_module, f"_get_{name}", None)
+        if provider is not None:
+            app.dependency_overrides[provider] = _provides(use_case)
     with TestClient(app) as test_client:
         yield test_client
 
@@ -108,7 +115,7 @@ def _call(client: TestClient, name: str, **changes: object) -> Any:  # noqa: ANN
     json = {**body, **changes} if body is not None else None
     response = client.request(method, path, json=json, headers=_ANA)
     assert response.status_code == status, response.text
-    return response.json()
+    return response.json() if response.content else None
 
 
 def test_a_tabela_cobre_o_router_inteiro() -> None:
@@ -160,7 +167,7 @@ def test_sem_credencial_ou_sem_permissao_a_recusa_sobe_e_nada_e_gravado(
     if name in _ON_A_RUN:
         world.plan_run(departed=name in _ON_STOPS)
     couriers, deliveries = dict(world.couriers._couriers), dict(world.deliveries._deliveries)
-    runs = dict(world.runs._runs)
+    runs, links = dict(world.runs._runs), dict(world.links.links)
 
     with pytest.raises(FakeAuthenticationRejected):
         client.request(method, path, json=body)
@@ -175,6 +182,7 @@ def test_sem_credencial_ou_sem_permissao_a_recusa_sobe_e_nada_e_gravado(
     assert {i: r.version for i, r in world.runs._runs.items()} == {
         i: r.version for i, r in runs.items()
     }
+    assert world.links.links == links
 
 
 def test_o_entregador_pela_borda(client: TestClient, world: World) -> None:
@@ -302,16 +310,17 @@ def test_a_saida_pela_borda(client: TestClient, world: World) -> None:
     first = created["stops"][0]
     assert first["delivery"]["delivery_id"] == "d2"
     assert first["map_url"].startswith("https://www.google.com/maps/dir/?api=1&destination=Rua")
-    assert {k: first[k] for k in ("outcome", "not_delivered_reason", "finished_at")} == {
+    assert {k: v for k, v in first.items() if k not in ("delivery", "map_url")} == {
+        "settled_by": None,
         "outcome": None,
         "not_delivered_reason": None,
         "finished_at": None,
     }
     assert (left["status"], left["departed_at"]) == ("en_route", "2026-12-28T22:00:00Z")
     assert (ended["status"], ended["finished_at"]) == ("finished", "2026-12-28T22:00:00Z")
-    assert [(s["outcome"], s["not_delivered_reason"]) for s in ended["stops"]] == [
-        ("not_delivered", "customer_absent"),
-        ("delivered", None),
+    assert [(s["outcome"], s["not_delivered_reason"], s["settled_by"]) for s in ended["stops"]] == [
+        ("not_delivered", "customer_absent", "team"),
+        ("delivered", None, "team"),
     ]
     assert listed == {"day": "2026-12-28", "runs": [ended]}
 
@@ -343,3 +352,34 @@ def test_entregador_invalido_no_corpo_e_422_sem_autorizar(client: TestClient, wo
 
     assert (response.status_code, response.json()["code"]) == (422, "invalid_identifier")
     assert world.guard.calls == ["authenticate"]
+
+
+def test_o_link_do_entregador_pela_borda_da_equipe(client: TestClient, world: World) -> None:
+    world.plan_run()
+
+    before = _call(client, "get_courier_link")
+    issued = _call(client, "issue_courier_link")
+    during = _call(client, "get_courier_link")
+    swapped = _call(client, "issue_courier_link")
+    for _ in range(2):
+        assert _call(client, "revoke_courier_link") is None
+    after = _call(client, "get_courier_link")
+
+    assert before == after == {"issued_at": None}
+    assert issued == {"courier_token": "token-1", "issued_at": "2026-12-28T22:00:00Z"}
+    assert during == {"issued_at": "2026-12-28T22:00:00Z"}
+    assert swapped["courier_token"] == "token-2"
+
+    _call(client, "cancel_run")
+    refused = client.post(f"{_RUN}/courier-link", headers=_ANA)
+    assert (refused.status_code, refused.json()["code"]) == (409, "run_already_closed")
+
+
+def test_a_resposta_com_o_link_declara_que_e_credencial() -> None:
+    declared = {
+        route.name
+        for route in router_module.router.routes
+        if isinstance(route, APIRoute) and declares_credential(route.response_model)
+    }
+
+    assert declared == {"issue_courier_link"}

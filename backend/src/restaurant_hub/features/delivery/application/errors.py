@@ -78,3 +78,20 @@ class DeliveryInOpenRunError(DeliveryApplicationError):
 
     def __init__(self) -> None:
         super().__init__("uma das entregas já está em outra saída aberta")
+
+
+class CourierLinkNotAvailableError(DeliveryApplicationError):
+    """O link não abre saída nenhuma: inventado, trocado, revogado, de outro entregador ou de saída
+    encerrada ou cancelada. A mensagem é a mesma em todos os casos (ADR 12.4.0001).
+    """
+
+    def __init__(self) -> None:
+        super().__init__("link indisponível; peça o link atual ao restaurante")
+
+
+class TooManyRequestsError(DeliveryApplicationError):
+    """O link ou a origem passou do limite do minuto."""
+
+    def __init__(self, retry_after: int) -> None:
+        super().__init__("muitas requisições; espere um pouco e tente de novo")
+        self.retry_after = retry_after

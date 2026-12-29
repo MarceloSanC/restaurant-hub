@@ -173,3 +173,40 @@ class RecordStopOutcomeCommand:
     run_id: RunId
     delivery_id: DeliveryId
     reason: NotDeliveredReason | None
+
+
+@dataclass(frozen=True)
+class IssueCourierLinkCommand:
+    """Gera o link do entregador da saída, no lugar do que houver."""
+
+    actor: Actor = field(repr=False)
+    tenant_id: TenantId
+    unit_id: UnitId
+    run_id: RunId
+
+
+@dataclass(frozen=True)
+class RevokeCourierLinkCommand:
+    """O link da saída deixa de valer."""
+
+    actor: Actor = field(repr=False)
+    tenant_id: TenantId
+    unit_id: UnitId
+    run_id: RunId
+
+
+@dataclass(frozen=True)
+class CourierCredential:
+    """O que o entregador sem login apresenta: o valor do link, e de onde veio a requisição."""
+
+    token: str = field(repr=False)
+    origin: str
+
+
+@dataclass(frozen=True)
+class RecordCourierOutcomeCommand:
+    """O desfecho de uma parada, pelo link: não entregue quando há `reason`."""
+
+    credential: CourierCredential
+    delivery_id: DeliveryId
+    reason: NotDeliveredReason | None

@@ -119,6 +119,15 @@ ROTAS_PUBLICAS: dict[tuple[str, str], str] = {
         "o cliente pede sem conta, pelo código da mesa e só com o atendimento que a "
         "equipe abriu (ADR 11.4.0001)"
     ),
+    # Stage 12.4 — o entregador, pelo caminho exato e nunca pelo prefixo.
+    ("GET", f"{API}/courier-run"): (
+        "o entregador não tem conta: o link que a equipe gerou diz a saída, e só mostra as "
+        "paradas dela enquanto ela está aberta (ADR 12.4.0001)"
+    ),
+    ("PUT", f"{API}/courier-run/stops/{{delivery_id}}/outcome"): (
+        "o entregador marca, pelo link e sem conta, só as paradas da saída que está na rua "
+        "(ADR 12.4.0001)"
+    ),
 }
 
 # As rotas que exigem credencial mas **não** autorizam: o único alvo é o próprio ator
@@ -470,6 +479,9 @@ def test_a_allowlist_de_rotas_publicas_nao_cresceu() -> None:
         ("GET", f"{API}/table-ordering/menu"),
         ("GET", f"{API}/table-ordering/orders"),
         ("POST", f"{API}/table-ordering/orders"),
+        # Stage 12.4.
+        ("GET", f"{API}/courier-run"),
+        ("PUT", f"{API}/courier-run/stops/{{delivery_id}}/outcome"),
     }
 
 

@@ -11,6 +11,7 @@ from sqlalchemy import Connection, Engine, text
 from sqlalchemy.exc import IntegrityError
 
 from restaurant_hub.features.delivery.adapters.out.postgres.tables import (
+    courier_links,
     couriers,
     deliveries,
     delivery_metadata,
@@ -76,7 +77,18 @@ _PARADA: dict[str, Any] = {
     "outcome": None,
     "not_delivered_reason": None,
     "finished_at": None,
+    "settled_by": None,
 }
+_LINK: dict[str, Any] = {
+    "run_id": "r1",
+    "tenant_id": "t1",
+    "unit_id": "u1",
+    "courier_id": "c1",
+    "fingerprint": "a" * 64,
+    "issued_at": _AT,
+}
+_OUTRO_LINK = {"run_id": "r2", "fingerprint": "b" * 64}
+_MARCADA = {"finished_at": _AT, "settled_by": "team"}
 _SEM_DADO = {"customer_name": None, "customer_address": None}
 
 
@@ -98,7 +110,8 @@ def test_a_migration_criou_as_colunas_e_os_nomes_de_tables_py(engine: Engine) ->
                 text(
                     "SELECT conname FROM pg_constraint WHERE contype <> 'n' AND conrelid IN "
                     "('couriers'::regclass, 'deliveries'::regclass, "
-                    "'delivery_runs'::regclass, 'delivery_run_stops'::regclass)"
+                    "'delivery_runs'::regclass, 'delivery_run_stops'::regclass, "
+                    "'courier_links'::regclass)"
                 )
             )
         }
@@ -234,7 +247,21 @@ def test_as_saidas_legais_entram(banco_limpo: Engine) -> None:
         conexao.execute(delivery_runs.insert().values({**encerrada, "finished_at": _AT}))
         conexao.execute(
             delivery_run_stops.insert().values(
-                {**_PARADA, **nao_entregue, "run_id": "r2", "active": False, "finished_at": _AT}
+                {**_PARADA, **nao_entregue, **_MARCADA, "run_id": "r2", "active": False}
+            )
+        )
+        conexao.execute(
+            delivery_run_stops.insert().values(
+                {
+                    **_PARADA,
+                    **_MARCADA,
+                    "run_id": "r2",
+                    "position": 2,
+                    "delivery_id": "d2",
+                    "active": False,
+                    "outcome": "delivered",
+                    "settled_by": "courier_link",
+                }
             )
         )
 
@@ -267,18 +294,30 @@ def test_a_saida_incoerente_e_recusada_pelo_banco(
         ({"run_id": "r9"}, "fk_delivery_run_stops_run"),
         ({"delivery_id": "d9"}, "fk_delivery_run_stops_delivery"),
         ({"position": 0}, "ck_delivery_run_stops_position_positive"),
-        ({"outcome": "en_route", "finished_at": _AT}, "ck_delivery_run_stops_outcome_known"),
+        ({"outcome": "en_route", **_MARCADA}, "ck_delivery_run_stops_outcome_known"),
         (
-            {"outcome": "not_delivered", "not_delivered_reason": "rain", "finished_at": _AT},
+            {"outcome": "not_delivered", "not_delivered_reason": "rain", **_MARCADA},
             "ck_delivery_run_stops_reason_known",
         ),
-        ({"outcome": "delivered"}, "ck_delivery_run_stops_finished_iff_outcome"),
+        (
+            {"outcome": "delivered", "settled_by": "team"},
+            "ck_delivery_run_stops_finished_iff_outcome",
+        ),
         ({"finished_at": _AT}, "ck_delivery_run_stops_finished_iff_outcome"),
         (
-            {"outcome": "not_delivered", "finished_at": _AT},
+            {"outcome": "not_delivered", **_MARCADA},
             "ck_delivery_run_stops_reason_iff_not_delivered",
         ),
         ({"not_delivered_reason": "other"}, "ck_delivery_run_stops_reason_iff_not_delivered"),
+        (
+            {"outcome": "delivered", **_MARCADA, "settled_by": "customer"},
+            "ck_delivery_run_stops_settled_by_known",
+        ),
+        (
+            {"outcome": "delivered", "finished_at": _AT},
+            "ck_delivery_run_stops_settled_by_iff_outcome",
+        ),
+        ({"settled_by": "team"}, "ck_delivery_run_stops_settled_by_iff_outcome"),
     ],
 )
 def test_a_parada_incoerente_e_recusada_pelo_banco(
@@ -305,6 +344,33 @@ def test_a_parada_repetida_e_recusada_pelo_banco(
         _grava_saida(conexao, _MONTAGEM, _PARADA)
         conexao.execute(delivery_runs.insert().values({**_MONTAGEM, "id": "r2"}))
         conexao.execute(delivery_run_stops.insert().values({**_PARADA, **segunda}))
+
+    assert _constraint(excinfo.value) == constraint
+
+
+@pytest.mark.parametrize(
+    ("link", "constraint"),
+    [
+        ({**_OUTRO_LINK, "run_id": "r9"}, "fk_courier_links_run"),
+        ({**_OUTRO_LINK, "unit_id": "u2"}, "fk_courier_links_run"),
+        ({**_OUTRO_LINK, "tenant_id": "t2"}, "fk_courier_links_run"),
+        # O próprio valor do link, em vez da impressão digital.
+        ({"fingerprint": "Zm9v" * 10 + "abc"}, "ck_courier_links_fingerprint_digest"),
+        ({"fingerprint": "A" * 64}, "ck_courier_links_fingerprint_digest"),
+        ({"fingerprint": "b" * 64}, "pk_courier_links"),
+        ({"run_id": "r2"}, "uq_courier_links_fingerprint"),
+    ],
+)
+def test_o_link_que_o_adapter_nao_grava_e_recusado_pelo_banco(
+    banco_limpo: Engine, link: dict[str, Any], constraint: str
+) -> None:
+    with banco_limpo.begin() as conexao:
+        _grava_saida(conexao, _MONTAGEM)
+        conexao.execute(delivery_runs.insert().values({**_MONTAGEM, "id": "r2"}))
+        conexao.execute(courier_links.insert().values(_LINK))
+
+    with pytest.raises(IntegrityError) as excinfo, banco_limpo.begin() as conexao:
+        conexao.execute(courier_links.insert().values({**_LINK, **link}))
 
     assert _constraint(excinfo.value) == constraint
 

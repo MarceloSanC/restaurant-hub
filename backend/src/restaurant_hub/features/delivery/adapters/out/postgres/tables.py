@@ -14,7 +14,10 @@ As regras dos outros BCs: `MetaData` próprio, `Text` com o limite no domínio, 
 3. **`delivery_runs`** — as saídas (Stage 12.3). Entregador da mesma unidade, como na entrega.
 4. **`delivery_run_stops`** — as paradas, na ordem de `position`. `active` repete, por parada, se a
    saída está aberta: é o que `uq_delivery_run_stops_active_delivery` precisa para recusar a mesma
-   entrega em duas saídas abertas (L-RU3). Nenhum dado do cliente mora aqui.
+   entrega em duas saídas abertas (L-RU3). Nenhum dado do cliente mora aqui. `settled_by` diz se o
+   desfecho veio da equipe ou do link do entregador (Stage 12.4).
+5. **`courier_links`** — o link do entregador, um por saída (ADR 12.4.0001). Só a impressão digital
+   do valor; achá-la é o que diz o restaurante, e por isso ela é única no sistema inteiro.
 """
 
 from sqlalchemy import (
@@ -39,6 +42,7 @@ from restaurant_hub.features.delivery.domain.value_objects.delivery_status impor
     NotDeliveredReason,
 )
 from restaurant_hub.features.delivery.domain.value_objects.run_status import RunStatus
+from restaurant_hub.features.delivery.domain.value_objects.settled_by import SettledBy
 
 # Somado aos dos outros BCs em `migrations/env.py`.
 delivery_metadata = MetaData()
@@ -53,6 +57,7 @@ _STATUSES = _in_list(tuple(status.value for status in DeliveryStatus))
 _REASONS = _in_list(tuple(reason.value for reason in NotDeliveredReason))
 _OUTCOMES = _in_list(tuple(status.value for status in DeliveryStatus if status.is_finished))
 _RUN_STATUSES = _in_list(tuple(status.value for status in RunStatus))
+_SETTLERS = _in_list(tuple(settler.value for settler in SettledBy))
 
 # O repositório a reconhece pelo nome (L-RU3).
 ACTIVE_DELIVERY_INDEX = "uq_delivery_run_stops_active_delivery"
@@ -178,6 +183,7 @@ delivery_run_stops = Table(
     Column("outcome", Text, nullable=True),
     Column("not_delivered_reason", Text, nullable=True),
     Column("finished_at", TIMESTAMP(timezone=True), nullable=True),
+    Column("settled_by", Text, nullable=True),
     PrimaryKeyConstraint("run_id", "position", name="pk_delivery_run_stops"),
     UniqueConstraint("run_id", "delivery_id", name="uq_delivery_run_stops_delivery"),
     ForeignKeyConstraint(
@@ -205,5 +211,32 @@ delivery_run_stops = Table(
         "(outcome IS NOT DISTINCT FROM 'not_delivered') = (not_delivered_reason IS NOT NULL)",
         name="ck_delivery_run_stops_reason_iff_not_delivered",
     ),
+    CheckConstraint(f"settled_by IN ({_SETTLERS})", name="ck_delivery_run_stops_settled_by_known"),
+    CheckConstraint(
+        "(outcome IS NULL) = (settled_by IS NULL)",
+        name="ck_delivery_run_stops_settled_by_iff_outcome",
+    ),
     Index(ACTIVE_DELIVERY_INDEX, "delivery_id", unique=True, postgresql_where=text("active")),
+)
+
+
+courier_links = Table(
+    "courier_links",
+    delivery_metadata,
+    Column("run_id", Text, nullable=False),
+    Column("tenant_id", Text, nullable=False),
+    Column("unit_id", Text, nullable=False),
+    Column("courier_id", Text, nullable=False),
+    Column("fingerprint", Text, nullable=False),
+    Column("issued_at", TIMESTAMP(timezone=True), nullable=False),
+    PrimaryKeyConstraint("run_id", name="pk_courier_links"),
+    UniqueConstraint("fingerprint", name="uq_courier_links_fingerprint"),
+    ForeignKeyConstraint(
+        ["tenant_id", "unit_id", "run_id"],
+        ["delivery_runs.tenant_id", "delivery_runs.unit_id", "delivery_runs.id"],
+        name="fk_courier_links_run",
+        ondelete="RESTRICT",
+    ),
+    # Só o resumo cabe: gravar o próprio valor do link é recusado.
+    CheckConstraint("fingerprint ~ '^[0-9a-f]{64}$'", name="ck_courier_links_fingerprint_digest"),
 )

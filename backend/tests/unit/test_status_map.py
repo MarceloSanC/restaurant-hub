@@ -99,10 +99,11 @@ _BOUNDED_CONTEXTS = (
 # Medido em 2026-12-28 (Stage 10.2): pos 13 — mais as chaves do PDV e a família `SalesFeedError`.
 # Medido em 2026-12-28 (Stage 9.6): inventory 32 — mais 1 de domínio e 2 de aplicação.
 # Medido em 2026-12-28 (Stage 8.1): hub 2.
+# Medido em 2026-12-29 (Stage 12.4): delivery 28 — 17 de domínio e 11 de aplicação, com os da 12.3.
 _TOTAIS_MINIMOS = {
     "billing": 19,
     "catalog": 14,
-    "delivery": 16,
+    "delivery": 28,
     "hub": 2,
     "identity": 28,
     "inventory": 32,

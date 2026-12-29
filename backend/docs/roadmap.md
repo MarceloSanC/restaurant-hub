@@ -249,7 +249,7 @@ graph LR
 | `12.1-delivery-domain` | Entregadores e entregas | domain + application (delivery) | done | — |
 | `12.2-delivery-http` | API de entregadores e entregas | adapters/out/postgres + adapters/inbound/http (delivery) | done | `12.1-delivery-domain` |
 | `12.3-delivery-runs` | Saídas com paradas em ordem | vertical (delivery) | done | `12.2-delivery-http` |
-| `12.4-courier-link` | Página do entregador por link | vertical (delivery) | draft | `12.3-delivery-runs` |
+| `12.4-courier-link` | Página do entregador por link | vertical (delivery) | done | `12.3-delivery-runs` |
 | `12.5-delivery-orders-from-pos` | Entregas trazidas do PDV | vertical (delivery) + pos (fachada) | draft | `10.3-eyemobile-connection`, `12.2-delivery-http` |
 | `13.1-billing-domain` | Plano e assinatura | domain + application (billing) | done | — |
 | `13.2-billing-http` | API da assinatura e pagamento marcado pelo admin | adapters/out/postgres + adapters/inbound/http (billing) | done | `13.1-billing-domain` |
@@ -631,6 +631,7 @@ esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que em
 | 2026-12-28 | Stage `9.7-replenishment-alerts` concluída (`done`): ponto de reposição por insumo e unidade, lista do que está no ponto ou abaixo e e-mail por cruzamento, desligado de início e ligado por pessoa; o cruzamento sai da única porta de escrita do livro, depois do commit; `IdentityAudienceFacade` em identity; doc de domínio `inventory/replenishment.md`, ADR 9.7.0001, migration `0029` | Execução da Stage 9.7 — issue #384 |
 | 2026-12-28 | Stage `10.4-scheduled-sales-sync` concluída (`done`): `python -m restaurant_hub.cli sync-sales` relê os sete dias até ontem de todas as unidades ligadas, sem trocar a venda enviada por arquivo, e `sync-timeclock` faz o mesmo papel para os relógios; a falha de uma unidade não impede as outras (ADR 10.4.0001). Falta o agendador, da Stage 6.2 | Execução da Stage 10.4 — issue #400 |
 | 2026-12-28 | Stage `10.5-catalog-import-from-pos` concluída (`done`): prévia e confirmação em `/products/pos-import`, que cadastram os produtos do PDV ou ligam o código aos que já existem, sem trocar nome, grupo nem código; `PosProductFacade` em pos (ADR 10.5.0001). Falta a tela | Execução da Stage 10.5 — issue #400 |
+| 2026-12-29 | Stage `12.4-courier-link` concluída (`done`): link por saída, guardado só como impressão digital, que abre sem login as paradas e marca o desfecho até a saída encerrar; repetição do mesmo desfecho sem erro, limite por origem e por saída, e o restaurante suspenso termina o que já está na rua; o limitador passa a `shared`; ADR 12.4.0001, migration `0032` | Execução da Stage 12.4 — issue #407 |
 
 ## Próxima revisão de roadmap
 

@@ -18,6 +18,7 @@ from restaurant_hub.features.delivery.application.ports.out.delivery_run_reposit
 )
 from restaurant_hub.features.delivery.application.use_cases._run_results import run_result
 from restaurant_hub.features.delivery.application.use_cases._stop_outcome import settle_stop
+from restaurant_hub.features.delivery.domain.value_objects.settled_by import SettledBy
 from restaurant_hub.shared.application.ports.out.clock import Clock
 
 
@@ -61,6 +62,7 @@ class RecordStopOutcomeUseCase:
             command.run_id,
             command.delivery_id,
             command.reason,
+            SettledBy.TEAM,
             self._clock.now(),
         )
         return run_result(self._deliveries, run)

@@ -16,9 +16,11 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
 from restaurant_hub.features.delivery.application.dtos.commands import DeliveryDetails
 from restaurant_hub.features.delivery.application.dtos.results import (
+    CourierLinkResult,
     CourierResult,
     DeliveryDayResult,
     DeliveryResult,
+    IssuedCourierLinkResult,
     RunDayResult,
     RunResult,
     RunStopResult,
@@ -29,6 +31,7 @@ from restaurant_hub.features.delivery.domain.value_objects.delivery_status impor
     NotDeliveredReason,
 )
 from restaurant_hub.features.delivery.domain.value_objects.run_status import RunStatus
+from restaurant_hub.features.delivery.domain.value_objects.settled_by import SettledBy
 
 # O maior número que a coluna `INTEGER` guarda; acima dele o driver levantaria `DataError`.
 MAX_VERSION: Final = 2**31 - 1
@@ -241,6 +244,7 @@ class RunStopResponse(BaseModel):
     """Uma parada. `delivery` é a entrega como está agora; `outcome`, o que houve nesta saída.
 
     `map_url` abre a rota no Google Maps e leva só o endereço; nulo se ele já foi apagado.
+    `settled_by` diz se quem marcou foi a equipe ou o link do entregador, que não é uma conta.
     """
 
     delivery: DeliveryResponse
@@ -248,6 +252,7 @@ class RunStopResponse(BaseModel):
     outcome: DeliveryStatus | None
     not_delivered_reason: NotDeliveredReason | None
     finished_at: datetime | None
+    settled_by: SettledBy | None
 
     @classmethod
     def from_result(cls, result: RunStopResult) -> "RunStopResponse":
@@ -258,6 +263,7 @@ class RunStopResponse(BaseModel):
             outcome=result.outcome,
             not_delivered_reason=result.not_delivered_reason,
             finished_at=result.finished_at,
+            settled_by=result.settled_by,
         )
 
 
@@ -298,3 +304,29 @@ class RunDayResponse(BaseModel):
     def from_result(cls, result: RunDayResult) -> "RunDayResponse":
         """Result → resposta."""
         return cls(day=result.day, runs=[RunResponse.from_result(run) for run in result.runs])
+
+
+class IssuedCourierLinkResponse(BaseModel):
+    """O link recém-gerado do entregador. O valor só sai aqui: perdido, gera-se outro.
+
+    A marca `x-credential` tira a resposta de todo cache (issue #61).
+    """
+
+    courier_token: Annotated[str, Field(json_schema_extra={"x-credential": True})]
+    issued_at: datetime
+
+    @classmethod
+    def from_result(cls, result: IssuedCourierLinkResult) -> "IssuedCourierLinkResponse":
+        """Result → resposta."""
+        return cls(courier_token=result.courier_token, issued_at=result.issued_at)
+
+
+class CourierLinkResponse(BaseModel):
+    """Desde quando o link da saída vale; nulo se nenhum vale."""
+
+    issued_at: datetime | None
+
+    @classmethod
+    def from_result(cls, result: CourierLinkResult) -> "CourierLinkResponse":
+        """Result → resposta."""
+        return cls(issued_at=result.issued_at)

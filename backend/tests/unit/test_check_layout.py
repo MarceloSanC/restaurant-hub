@@ -1474,6 +1474,9 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         "DeliveryRunRepository.add",
         "DeliveryRunRepository.update",
         "DeliveryRunRepository.close_delivery",
+        # Stage 12.4: o link do entregador de uma saída.
+        "CourierLinkRepository.save",
+        "CourierLinkRepository.delete",
         # Stage 9.4: nota de compra com os lançamentos dela, e a ligação de item de fornecedor.
         "InvoiceRepository.receive",
         "InvoiceRepository.reverse",
@@ -1589,6 +1592,10 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     ("features/delivery/application/ports/out/unit_timezone_reader.py", "UnitTimezoneReader"): {
         "timezone_of": _NAO_GRAVA,
     },
+    ("features/delivery/application/ports/out/courier_link_issuer.py", "CourierLinkIssuer"): {
+        "issue": _NAO_GRAVA,
+        "fingerprint": _NAO_GRAVA,
+    },
     ("features/inventory/application/ports/out/access_guard.py", "AccessGuard"): {
         "authenticate": _NAO_GRAVA,
         "authorize": _NAO_GRAVA,
@@ -1645,7 +1652,7 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     ("features/ordering/application/ports/out/write_permit.py", "WritePermit"): {
         "accepts_writes": _NAO_GRAVA,
     },
-    ("features/ordering/application/ports/out/request_limiter.py", "RequestLimiter"): {
+    ("shared/application/ports/out/request_limiter.py", "RequestLimiter"): {
         "hit": _NAO_GRAVA,
     },
     ("features/ordering/application/ports/out/table_code_generator.py", "TableCodeGenerator"): {

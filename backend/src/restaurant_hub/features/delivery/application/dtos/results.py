@@ -15,6 +15,7 @@ from restaurant_hub.features.delivery.domain.value_objects.delivery_status impor
 )
 from restaurant_hub.features.delivery.domain.value_objects.identifiers import DeliveryId
 from restaurant_hub.features.delivery.domain.value_objects.run_status import RunStatus
+from restaurant_hub.features.delivery.domain.value_objects.settled_by import SettledBy
 
 
 @dataclass(frozen=True)
@@ -74,6 +75,7 @@ class RunStopResult:
     outcome: DeliveryStatus | None
     not_delivered_reason: NotDeliveredReason | None
     finished_at: datetime | None
+    settled_by: SettledBy | None
 
 
 @dataclass(frozen=True)
@@ -96,6 +98,32 @@ class RunDayResult:
 
     day: date
     runs: tuple[RunResult, ...]
+
+
+@dataclass(frozen=True)
+class IssuedCourierLinkResult:
+    """O link recém-gerado: é a única vez que o valor existe fora do celular do entregador."""
+
+    courier_token: str = field(repr=False)
+    issued_at: datetime
+
+
+@dataclass(frozen=True)
+class CourierLinkResult:
+    """Desde quando o link da saída vale; `None` se nenhum vale."""
+
+    issued_at: datetime | None
+
+
+@dataclass(frozen=True)
+class CourierOutcomeResult:
+    """O desfecho gravado na parada, sem dado do cliente: a saída pode ter encerrado com ele."""
+
+    delivery_id: str
+    outcome: DeliveryStatus
+    not_delivered_reason: NotDeliveredReason | None
+    finished_at: datetime
+    run_finished: bool
 
 
 def to_courier_result(courier: Courier) -> CourierResult:
@@ -145,6 +173,7 @@ def to_run_result(run: DeliveryRun, deliveries: Mapping[DeliveryId, Delivery]) -
                 outcome=stop.outcome,
                 not_delivered_reason=stop.not_delivered_reason,
                 finished_at=stop.finished_at,
+                settled_by=stop.settled_by,
             )
         )
     return RunResult(
@@ -156,4 +185,18 @@ def to_run_result(run: DeliveryRun, deliveries: Mapping[DeliveryId, Delivery]) -
         departed_at=run.departed_at,
         finished_at=run.finished_at,
         version=run.version,
+    )
+
+
+def to_courier_outcome_result(run: DeliveryRun, delivery_id: DeliveryId) -> CourierOutcomeResult:
+    """Projeta a parada, que tem de ter desfecho."""
+    stop = run.stop_of(delivery_id)
+    if stop is None or stop.outcome is None or stop.finished_at is None:
+        raise RuntimeError("parada sem desfecho depois de gravada")
+    return CourierOutcomeResult(
+        delivery_id=str(delivery_id),
+        outcome=stop.outcome,
+        not_delivered_reason=stop.not_delivered_reason,
+        finished_at=stop.finished_at,
+        run_finished=run.status is RunStatus.FINISHED,
     )

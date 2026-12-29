@@ -175,6 +175,11 @@ from restaurant_hub.features.catalog.application.use_cases.update_product import
     UpdateProductUseCase,
 )
 
+# --- delivery: o link do entregador (Stage 12.4), num bloco próprio
+from restaurant_hub.features.delivery.adapters.inbound.http import (
+    courier_router as delivery_courier_router_module,
+)
+
 # --- delivery (Stage 12.2) — adapters, o guard e os use cases, num bloco próprio
 from restaurant_hub.features.delivery.adapters.inbound.http import (
     dependencies as delivery_dependencies_module,
@@ -191,6 +196,9 @@ from restaurant_hub.features.delivery.adapters.out.identity.local_access_guard i
 from restaurant_hub.features.delivery.adapters.out.identity.local_unit_timezone_reader import (
     LocalUnitTimezoneReader,
 )
+from restaurant_hub.features.delivery.adapters.out.postgres.courier_link_repository import (
+    PostgresCourierLinkRepository,
+)
 from restaurant_hub.features.delivery.adapters.out.postgres.courier_repository import (
     PostgresCourierRepository,
 )
@@ -202,8 +210,15 @@ from restaurant_hub.features.delivery.adapters.out.postgres.delivery_repository 
 from restaurant_hub.features.delivery.adapters.out.postgres.delivery_run_repository import (
     PostgresDeliveryRunRepository,
 )
+from restaurant_hub.features.delivery.adapters.out.security.courier_link_issuer import (
+    Sha256CourierLinkIssuer,
+)
 from restaurant_hub.features.delivery.application.ports.out.access_guard import (
     AccessGuard as DeliveryAccessGuard,
+)
+from restaurant_hub.features.delivery.application.use_cases._courier_access import (
+    CourierAccess,
+    CourierLimits,
 )
 from restaurant_hub.features.delivery.application.use_cases.cancel_run import (
     CancelRunUseCase,
@@ -232,8 +247,17 @@ from restaurant_hub.features.delivery.application.use_cases.erase_customer_data 
 from restaurant_hub.features.delivery.application.use_cases.fail_delivery import (
     FailDeliveryUseCase,
 )
+from restaurant_hub.features.delivery.application.use_cases.get_courier_link import (
+    GetCourierLinkUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.get_courier_run import (
+    GetCourierRunUseCase,
+)
 from restaurant_hub.features.delivery.application.use_cases.get_run import (
     GetRunUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.issue_courier_link import (
+    IssueCourierLinkUseCase,
 )
 from restaurant_hub.features.delivery.application.use_cases.list_couriers import (
     ListCouriersUseCase,
@@ -244,8 +268,14 @@ from restaurant_hub.features.delivery.application.use_cases.list_deliveries impo
 from restaurant_hub.features.delivery.application.use_cases.list_runs import (
     ListRunsUseCase,
 )
+from restaurant_hub.features.delivery.application.use_cases.record_courier_outcome import (
+    RecordCourierOutcomeUseCase,
+)
 from restaurant_hub.features.delivery.application.use_cases.record_stop_outcome import (
     RecordStopOutcomeUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.revoke_courier_link import (
+    RevokeCourierLinkUseCase,
 )
 from restaurant_hub.features.delivery.application.use_cases.update_courier import (
     UpdateCourierUseCase,
@@ -595,9 +625,6 @@ from restaurant_hub.features.ordering.adapters.out.identity.local_access_guard i
 )
 from restaurant_hub.features.ordering.adapters.out.identity.local_module_switch import (
     LocalModuleSwitch,
-)
-from restaurant_hub.features.ordering.adapters.out.limits.in_memory_request_limiter import (
-    InMemoryRequestLimiter,
 )
 from restaurant_hub.features.ordering.adapters.out.postgres.dining_table_repository import (
     PostgresDiningTableRepository,
@@ -956,6 +983,9 @@ from restaurant_hub.shared.infrastructure.database.health_check import DatabaseH
 from restaurant_hub.shared.infrastructure.email.console_sender import ConsoleSender
 from restaurant_hub.shared.infrastructure.email.refusing_sender import RefusingSender
 from restaurant_hub.shared.infrastructure.http.write_gate import WriteGate
+from restaurant_hub.shared.infrastructure.limits.in_memory_request_limiter import (
+    InMemoryRequestLimiter,
+)
 from restaurant_hub.shared.infrastructure.uuid_generator.uuid4_generator import (
     Uuid4Generator,
 )
@@ -1203,6 +1233,12 @@ class ApplicationDependencies:
     delivery_list_runs: ListRunsUseCase
     delivery_record_stop_outcome: RecordStopOutcomeUseCase
     delivery_update_run: UpdateRunUseCase
+    # Stage 12.4 — o link do entregador: três da equipe e dois sem login.
+    delivery_get_courier_link: GetCourierLinkUseCase
+    delivery_issue_courier_link: IssueCourierLinkUseCase
+    delivery_revoke_courier_link: RevokeCourierLinkUseCase
+    delivery_get_courier_run: GetCourierRunUseCase
+    delivery_record_courier_outcome: RecordCourierOutcomeUseCase
     # Anotado com o port, como o guard dos outros BCs.
     delivery_access_guard: DeliveryAccessGuard
 
@@ -1632,6 +1668,18 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         authenticate_request=guard.authenticate_principal,
     )
     delivery_timezones = LocalUnitTimezoneReader(unit_timezones)
+    # O link do entregador (Stage 12.4), com contagem própria: a de ordering tem as chaves dela.
+    delivery_links = PostgresCourierLinkRepository(engine)
+    delivery_link_issuer = Sha256CourierLinkIssuer()
+    delivery_courier_access = CourierAccess(
+        links=delivery_links,
+        runs=delivery_runs,
+        issuer=delivery_link_issuer,
+        limiter=InMemoryRequestLimiter(),
+        limits=CourierLimits(
+            per_origin=cfg.courier_link_origin_limit, per_run=cfg.courier_link_run_limit
+        ),
+    )
 
     # Nota de compra (Stage 9.4): os repositórios sobre o mesmo `Engine`, e o leitor do XML.
     inventory_invoices = PostgresInvoiceRepository(engine, inventory_notifier.entries_recorded)
@@ -2321,6 +2369,28 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             couriers=delivery_couriers,
             guard=delivery_access_guard,
         ),
+        delivery_get_courier_link=GetCourierLinkUseCase(
+            runs=delivery_runs, links=delivery_links, guard=delivery_access_guard
+        ),
+        delivery_issue_courier_link=IssueCourierLinkUseCase(
+            runs=delivery_runs,
+            links=delivery_links,
+            issuer=delivery_link_issuer,
+            clock=clock,
+            guard=delivery_access_guard,
+        ),
+        delivery_revoke_courier_link=RevokeCourierLinkUseCase(
+            runs=delivery_runs, links=delivery_links, guard=delivery_access_guard
+        ),
+        delivery_get_courier_run=GetCourierRunUseCase(
+            access=delivery_courier_access, deliveries=delivery_deliveries
+        ),
+        delivery_record_courier_outcome=RecordCourierOutcomeUseCase(
+            access=delivery_courier_access,
+            runs=delivery_runs,
+            deliveries=delivery_deliveries,
+            clock=clock,
+        ),
         delivery_access_guard=delivery_access_guard,
         hub_get_hub_overview=hub_get_hub_overview,
         hub_access_guard=hub_access_guard,
@@ -2740,6 +2810,24 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             delivery_router_module._get_update_run: lambda: deps.delivery_update_run,
         }
     )
+    # O link do entregador (Stage 12.4).
+    overrides.update(
+        {
+            delivery_router_module._get_get_courier_link: lambda: deps.delivery_get_courier_link,
+            delivery_router_module._get_issue_courier_link: lambda: (
+                deps.delivery_issue_courier_link
+            ),
+            delivery_router_module._get_revoke_courier_link: lambda: (
+                deps.delivery_revoke_courier_link
+            ),
+            delivery_courier_router_module._get_get_courier_run: lambda: (
+                deps.delivery_get_courier_run
+            ),
+            delivery_courier_router_module._get_record_courier_outcome: lambda: (
+                deps.delivery_record_courier_outcome
+            ),
+        }
+    )
 
     # Inventory, nota de compra (Stage 9.4).
     overrides.update(
@@ -2871,6 +2959,8 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             ordering_public_router_module.router,
             billing_router_module.router,
             delivery_router_module.router,
+            # Sem login (Stage 12.4, ADR 12.4.0001).
+            delivery_courier_router_module.router,
             inventory_invoices_router_module.router,
             *optional_routers,
             billing_payment_router_module.router,

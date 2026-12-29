@@ -23,6 +23,7 @@ references:
   - ../../adr/0_0_0037-only-identity-issues-actors-and-commands-act-as-a-system-actor.md
   - ../../adr/11_4_0001-the-table-code-names-the-restaurant-and-opens-only-the-current-service.md
   - ../../adr/10_4_0001-scheduled-syncs-reread-the-last-closed-week-and-never-replace-a-file-day.md
+  - ../../adr/12_4_0001-the-run-link-opens-one-run-and-settles-its-stops.md
   - ../../adr/2_1_0001-identity-aggregates-and-membership.md
   - ../../adr/2_1_0002-platform-admin-without-tenant.md
   - ../../adr/2_2_0001-revocable-refresh-session-port.md
@@ -409,8 +410,9 @@ universal do sistema**: vale para essas rotas (ADR 2.4.0003 §2).
 §Decision, cláusulas 1–3, transversal):
 
 - O tenant que decide o acesso **sempre deriva do token**; tenant que chega na requisição é
-  declaração conferida contra ele, nunca fonte. A única exceção são as três rotas do cliente na mesa,
-  sem token: o tenant sai da mesa gravada que tem o código (ADR 11.4.0001).
+  declaração conferida contra ele, nunca fonte. As únicas exceções são as três rotas do cliente na mesa
+  e as duas do entregador, sem token: o tenant sai da mesa gravada que tem o código (ADR 11.4.0001) ou do
+  link gravado da saída ([ADR 12.4.0001](../../adr/12_4_0001-the-run-link-opens-one-run-and-settles-its-stops.md)).
 - O tenant aparece no caminho da requisição **só** quando o BC é dono do restaurante como recurso
   endereçável (identity é; staff não — os dois BCs que o ADR mede;
   [`shift-scheduling.md`](../scheduling/shift-scheduling.md) §3.10.2 aplica a mesma leitura a scheduling) ou quando o ator age fora do próprio tenant
