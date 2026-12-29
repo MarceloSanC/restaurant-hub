@@ -163,6 +163,23 @@ describe('rotas do shell', () => {
   })
 })
 
+describe('cadastro público', () => {
+  it.each([
+    ['cadastro', 'Cadastre seu restaurante'],
+    ['termos', 'Termos de uso'],
+    ['confirmar-cadastro?token=abc', 'Confirme seu cadastro'],
+  ])('/%s abre sem login', async (path, heading) => {
+    await renderApp(`/${path}`, null)
+    expect(await screen.findByRole('heading', { level: 1, name: heading }, SLOW)).toBeInTheDocument()
+  })
+
+  it('quem já está logado não cai no cadastro', async () => {
+    const router = await renderApp('/cadastro', 'owner')
+    await findShell()
+    expect(router.state.location.pathname).toBe('/')
+  })
+})
+
 describe('módulo desligado', () => {
   it.each([
     ['produtos', 'Estoque', 'inventory'],

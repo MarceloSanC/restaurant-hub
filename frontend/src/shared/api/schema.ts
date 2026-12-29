@@ -320,6 +320,13 @@ export type IssueChargeRequest = Schemas['IssueChargeRequest']
 export type Charge = Schemas['ChargeResponse']
 export type RecordPaymentRequest = Schemas['RecordPaymentRequest']
 
+// ── billing: cadastro público (Stage 13.5 do backend; as rotas só existem com ele ligado) ──
+/** 202 com corpo vazio, haja conta com o e-mail ou não (ADR 13.5.0002 do backend). */
+export type SignupRequest = Schemas['SignupRequest']
+export type ConfirmSignupRequest = Schemas['ConfirmSignupRequest']
+/** `setup_link` é o `/definir-senha?token=` do dono. */
+export type ConfirmSignupResponse = Schemas['ConfirmSignupResponse']
+
 // ── servidor ────────────────────────────────────────────────────────────────
 /** `GET /health`, na raiz do servidor e sem credencial; `unavailable` vem com 503 (ADR 0.0.0033 do backend). */
 export type HealthResponse = Schemas['HealthResponse']

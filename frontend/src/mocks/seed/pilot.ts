@@ -245,6 +245,7 @@ export function seedPilot(): MockDb {
     moduleSettings: [],
     subscriptions: [seedSubscription(IDS.restaurant)],
     billing: { ...DEFAULT_BILLING },
+    signups: [],
     outbox: [],
   }
 }

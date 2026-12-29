@@ -38,4 +38,10 @@ export const DEFAULT_MODULES: Record<string, boolean> = {
 }
 
 /** Preço de exemplo: o do produto ainda não foi definido (Stage 13.2 do backend). */
-export const DEFAULT_BILLING: MockBilling = { unit_price: '100.00', blocks_writes: true, online_payment: true }
+export const DEFAULT_BILLING: MockBilling = {
+  unit_price: '100.00',
+  blocks_writes: true,
+  online_payment: true,
+  signup_enabled: true,
+  terms_version: 'rascunho',
+}

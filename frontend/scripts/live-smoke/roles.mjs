@@ -579,7 +579,35 @@ async function runAccount(account) {
   }
 }
 
+/** Telas do cadastro público, sem login. Não envia nada: um cadastro de verdade cria restaurante e gasta o limite de tentativas. */
+async function runAnonymous() {
+  const label = 'anônimo'
+  const context = await browser.createBrowserContext()
+  const page = await context.newPage()
+  const open = async (path) => {
+    await page.goto(`${SPA}${path}`, { waitUntil: 'domcontentloaded' })
+    await page.waitForSelector('main h1', { timeout: TIMEOUT })
+    return { title: await h1Text(page), text: await mainText(page) }
+  }
+  try {
+    await open('/login')
+    const offered = Boolean(await page.$('main a[href="/cadastro"]'))
+    const signup = await open('/cadastro')
+    const expected = offered ? 'Cadastre seu restaurante' : 'O cadastro não está aberto'
+    report(signup.title === expected, label, `cadastro ${offered ? 'aberto' : 'fechado'}: o login e a tela concordam`, `a tela diz "${signup.title}"`)
+    const terms = await open('/termos')
+    report(terms.title === 'Termos de uso', label, 'termos de uso têm página', terms.title)
+    const confirm = await open('/confirmar-cadastro')
+    report(confirm.title === 'Link inválido ou vencido', label, 'confirmar cadastro sem token: explica', confirm.title)
+  } catch (error) {
+    report(false, label, 'telas do cadastro público', error.message.split('\n')[0])
+  } finally {
+    await context.close()
+  }
+}
+
 try {
+  await runAnonymous()
   for (const account of ACCOUNTS) {
     if (!account.email) {
       emit('PULADO', account.label, `papel ${account.role}`, `${account.env} não definida`)

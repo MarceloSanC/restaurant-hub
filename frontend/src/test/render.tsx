@@ -27,6 +27,8 @@ export const TEST_ACCOUNTS = {
 export type TestAccount = keyof typeof TEST_ACCOUNTS
 
 export { IDS }
+/** O banco do servidor mock, para preparar ou conferir o que a tela não mostra. */
+export { getDb as getServerDb } from '@/mocks/db'
 
 /** Instala um mock novo (semente limpa, sem persistência, sem latência). */
 export function installMock(scenario: 'nominal' | 'empty' = 'nominal'): void {

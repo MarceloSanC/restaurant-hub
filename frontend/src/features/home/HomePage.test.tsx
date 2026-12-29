@@ -253,12 +253,16 @@ describe('HomePage — modo live (dados previstos indisponíveis)', () => {
     })
   }
 
-  it('dono sem unidade: explica e aponta Configurações → Unidades', async () => {
+  it('dono sem unidade (quem se cadastrou sozinho): primeiros passos começando pela unidade', async () => {
     meWithoutUnits('owner')
     await renderHome('owner')
-    expect(await screen.findByText('Nenhuma unidade para mostrar')).toBeInTheDocument()
-    expect(screen.getByText(/Crie a primeira unidade do restaurante/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Ir para Configurações → Unidades' })).toHaveAttribute('href', '/configuracoes/unidades')
+    expect(await screen.findByText('Primeiros passos')).toBeInTheDocument()
+    expect(screen.getByText(/1\. Criar a unidade/)).toHaveTextContent('pendente')
+    expect(screen.getByRole('link', { name: 'Criar unidade' })).toHaveAttribute('href', '/configuracoes/unidades')
+    // Equipe e escala são por unidade: o passo aparece, sem um link que não teria para onde ir.
+    expect(screen.getByText(/3\. Cadastrar a equipe/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Cadastrar funcionário' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Montar escala' })).not.toBeInTheDocument()
     // O que não depende de unidade continua disponível.
     expect(actionLinks().map(([label]) => label)).toEqual(['Convidar usuário', 'Configurar validações'])
     expect(screen.getByRole('heading', { level: 2, name: 'Módulos' })).toBeInTheDocument()

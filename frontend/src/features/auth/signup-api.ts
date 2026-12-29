@@ -1,0 +1,25 @@
+import { apiFetch } from '@/shared/api/client'
+import { errorCode, errorMessage, isApiError } from '@/shared/api/errors'
+import type { ConfirmSignupRequest, ConfirmSignupResponse, SignupRequest } from '@/shared/api/schema'
+
+/** Cadastro público (Stage 13.5 do backend), sem credencial. */
+export const signupApi = {
+  /** 202 sem corpo, haja conta com o e-mail ou não. */
+  request: (body: SignupRequest) => apiFetch<void>('/signups', { method: 'POST', body, auth: false }),
+  /** Cria o restaurante e devolve o link em que o dono define a senha. O token só serve uma vez. */
+  confirm: (body: ConfirmSignupRequest) => apiFetch<ConfirmSignupResponse>('/signups/confirmations', { method: 'POST', body, auth: false }),
+}
+
+/** Com o cadastro desligado no servidor a rota não existe: é o 404 do framework. */
+export const isSignupClosed = (error: unknown) => isApiError(error) && error.status === 404
+
+export function signupErrorMessage(error: unknown): string {
+  switch (errorCode(error)) {
+    case 'terms_version_outdated':
+      return 'Os termos de uso mudaram. Recarregue a página para ler e aceitar a versão atual.'
+    case 'too_many_signups':
+      return 'Foram muitas tentativas de cadastro. Espere uma hora e tente de novo.'
+    default:
+      return errorMessage(error)
+  }
+}

@@ -34,7 +34,7 @@ explica o escopo; não há contrato para construir tela.
 | 10 | Integração Eyemobile | not_started | descrito | backend 10.1 → 10.6; frontend 10.1 → 10.2 |
 | 11 | Pedidos em mesa | not_started | descrito | backend 11.1 → 11.5; frontend 11.1 → 11.2 |
 | 12 | Delivery | not_started | descrito | backend 12.1 → 12.5; frontend 12.1 → 12.2 |
-| 13 | Auto-cadastro e cobrança | in_progress (13.1 a 13.6 entregues; fechar o Step é do roadmap do backend) | **live** (issue #401): módulos ligados no servidor; assinatura do dono com a cobrança pela página do provedor, lista do admin com o pagamento recebido por fora, aviso de atraso e de só consulta | frontend 13.2 |
+| 13 | Auto-cadastro e cobrança | in_progress (13.1 a 13.6 entregues; fechar o Step é do roadmap do backend) | **live** (issue #401): módulos ligados no servidor; assinatura do dono com a cobrança pela página do provedor, lista do admin com o pagamento recebido por fora, aviso de atraso e de só consulta; cadastro público com confirmação por e-mail | texto dos termos de uso, preço e provedor de pagamento (configuração do servidor) |
 
 ## Tabela de Stages
 
@@ -55,7 +55,7 @@ explica o escopo; não há contrato para construir tela.
 | `12.1-delivery-screens` | Entregadores, entregas e saídas | draft | backend 12.2 e 12.3 |
 | `12.2-courier-page` | Página do entregador aberta por link | draft | backend 12.4 |
 | `13.1-subscription-screens` | Assinatura do restaurante, para o dono e para o admin, e o aviso do restaurante que só consulta (issue #401) | done | backend 13.2, 13.3 e 13.4 |
-| `13.2-self-signup-and-onboarding` | Cadastro público e lista guiada dos primeiros passos | draft | backend 13.5 |
+| `13.2-self-signup-and-onboarding` | Cadastro público e lista guiada dos primeiros passos (issue #401); o texto dos termos de uso está pendente em `/termos` | done | backend 13.5 |
 | `13.3-module-settings-live` | Módulos ligados lidos e gravados no servidor (issue #401) | done | backend 13.6 |
 
 > **Deriva do contrato:** resolvida pela Stage 2.1 (issue #9) — snapshot regravado do backend `294d3463`

@@ -17,6 +17,9 @@ function page<T>(loader: () => Promise<T>, name: keyof T) {
 const LoginPage = page(() => import('@/features/auth'), 'LoginPage')
 const ForgotPasswordPage = page(() => import('@/features/auth'), 'ForgotPasswordPage')
 const SetPasswordPage = page(() => import('@/features/auth'), 'SetPasswordPage')
+const SignupPage = page(() => import('@/features/auth'), 'SignupPage')
+const ConfirmSignupPage = page(() => import('@/features/auth'), 'ConfirmSignupPage')
+const TermsPage = page(() => import('@/features/auth'), 'TermsPage')
 // ── shell ───────────────────────────────────────────────────────────────────
 const HomePage = page(() => import('@/features/home'), 'HomePage')
 const RestaurantsPage = page(() => import('@/features/platform'), 'RestaurantsPage')
@@ -72,6 +75,11 @@ export const routes = [
   { path: '/esqueci-senha', element: <Public><ForgotPasswordPage /></Public> },
   // Path FIXO: é o link que o backend monta no e-mail (`{APP_BASE_URL}/definir-senha?token=`).
   { path: '/definir-senha', element: <Public><SetPasswordPage /></Public> },
+  // Cadastro público (Stage 13.5 do backend).
+  { path: '/cadastro', element: <Public><RedirectIfAuthenticated><SignupPage /></RedirectIfAuthenticated></Public> },
+  { path: '/termos', element: <Public><TermsPage /></Public> },
+  // Path FIXO: é o link do e-mail do cadastro (`{APP_BASE_URL}/confirmar-cadastro?token=`).
+  { path: '/confirmar-cadastro', element: <Public><ConfirmSignupPage /></Public> },
   {
     path: '/',
     element: (

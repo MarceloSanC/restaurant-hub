@@ -162,6 +162,16 @@ export interface MockBilling {
   blocks_writes: boolean
   /** Há provedor de pagamento configurado. */
   online_payment: boolean
+  /** Cadastro público ligado, e a versão dos termos em vigor. */
+  signup_enabled: boolean
+  terms_version: string
+}
+
+/** Cadastro público à espera da confirmação do e-mail (Stage 13.5). */
+export interface MockSignup {
+  token: string
+  restaurant_name: string
+  email: string
 }
 
 export interface MockEmail {
@@ -192,6 +202,7 @@ export interface MockDb {
   moduleSettings: MockModuleSettings[]
   subscriptions: MockSubscription[]
   billing: MockBilling
+  signups: MockSignup[]
   outbox: MockEmail[]
 }
 

@@ -39,6 +39,7 @@ export function seedEmpty(): MockDb {
     moduleSettings: [],
     subscriptions: [],
     billing: { ...DEFAULT_BILLING },
+    signups: [],
     outbox: [],
   }
 }
