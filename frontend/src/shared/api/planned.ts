@@ -15,7 +15,6 @@ import type {
   AccountStatus,
   EmployeeResponse,
   JobFunctionResponse,
-  ScheduleOperation,
   UnitResponse,
   UserResponse,
 } from './schema'
@@ -29,7 +28,6 @@ export const PLANNED = {
   restaurantList: { stage: null, title: 'A listagem de restaurantes da plataforma' },
   ownerEmailFix: { stage: null, title: 'A correção do e-mail de um dono com convite pendente (issue #172)' },
   scheduleChanges: { stage: null, title: 'A trilha de alterações da escala (quem mudou, quando)' },
-  autofill: { stage: '5.2', title: 'O auto-preenchimento da escala' },
   timeclock: { stage: '7.4', title: 'O ponto Control iD (previsto × realizado)' },
   timeclockSettings: { stage: '7.2', title: 'As tolerâncias do ponto' },
   hub: { stage: '8.2', title: 'Os painéis do hub de análise' },
@@ -52,20 +50,6 @@ export interface RestaurantSummary extends RestaurantRef {
 
 export interface CorrectOwnerEmailRequest {
   email: string
-}
-
-// ── auto-preenchimento (Step 5) ─────────────────────────────────────────────
-export interface UnfilledDemand {
-  demand_id: string
-  missing: number
-  reason: 'no_eligible_staff' | 'workload_exhausted' | 'unavailable'
-}
-
-export interface AutofillPreview {
-  operations: Extract<ScheduleOperation, { op: 'assign_employee' }>[]
-  unfilled: UnfilledDemand[]
-  /** Por funcionário: minutos propostos × carga contratada (para a revisão). */
-  fairness: Array<{ employee_id: string; display_name: string; proposed_minutes: number; contracted_minutes: number | null; weekend_shifts: number }>
 }
 
 // ── ponto Control iD (Step 7) ───────────────────────────────────────────────

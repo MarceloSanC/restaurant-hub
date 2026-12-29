@@ -22,8 +22,8 @@ import {
 import { settingsOf } from './settings'
 
 /**
- * scheduling — as 7 rotas REAIS da Stage 4.5 (S1–S7), mais o auto-preenchimento (Step 5,
- * previsto) e a trilha de alterações (lacuna, só no mock). A semântica mora em
+ * scheduling — as 7 rotas REAIS da Stage 4.5 (S1–S7) e a prévia do auto-preenchimento (S8,
+ * Stage 5.2), mais a trilha de alterações (lacuna, só no mock). A semântica mora em
  * `mocks/scheduling/` (operações, avaliador, projeções); aqui ficam só a autorização do
  * alvo — ANTES de qualquer outra coisa, como nos use cases do backend — e a leitura do pedido.
  *
@@ -148,7 +148,7 @@ export function registerSchedulingHandlers(router: MockRouter): void {
     )
   })
 
-  // Auto-preenchimento (Step 5): proposta sobre a escala GRAVADA, sem gravar.
+  // PreviewAutofill (S8): proposta sobre a escala GRAVADA, sem gravar.
   router.post('/units/:unitId/schedules/:scheduleId/autofill-preview', (req) => {
     const { address } = target(req, 'manage_schedule')
     const db = getDb()

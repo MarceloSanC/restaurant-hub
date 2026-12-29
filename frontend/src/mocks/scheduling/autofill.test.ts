@@ -11,10 +11,10 @@ import { buildDb, day, EMP, employee, FN, range, scheduleWith, settings } from '
 const functions = buildDb().jobFunctions
 const validation = settings().validation
 
-function propose(schedule: MockSchedule, employees: Employee[]) {
+function propose(schedule: MockSchedule, employees: Employee[], config = validation) {
   let n = 0
   const staff = staffViewOf(employees, functions)
-  const preview = proposeAutofill({ schedule, staff, validation, newId: () => `auto-${++n}` })
+  const preview = proposeAutofill({ schedule, staff, validation: config, newId: () => `auto-${++n}` })
   return { preview, staff }
 }
 
@@ -29,8 +29,8 @@ describe('proposeAutofill', () => {
       employee(EMP.bruno, 'Bruno (cozinheiro)', { job_function_ids: [FN.cook] }),
     ])
     expect(preview.operations).toEqual([
-      { op: 'assign_employee', assignment_id: expect.any(String), demand_id: 'd0', employee_id: EMP.ana },
-      { op: 'assign_employee', assignment_id: expect.any(String), demand_id: 'd0', employee_id: EMP.gabi },
+      { op: 'assign_employee', assignment_id: expect.any(String), demand_id: 'd0', employee_id: EMP.ana, counts_toward_workload: true },
+      { op: 'assign_employee', assignment_id: expect.any(String), demand_id: 'd0', employee_id: EMP.gabi, counts_toward_workload: true },
     ])
     expect(preview.unfilled).toEqual([])
   })
@@ -70,14 +70,32 @@ describe('proposeAutofill', () => {
     const away = employee(EMP.ana, 'Ana', { unavailabilities: [{ start: combine(day(0), '00:00'), end: combine(day(1), '00:00') }] })
     const { preview } = propose(lunch(1), [away])
     expect(preview.operations).toEqual([])
-    expect(preview.unfilled).toEqual([{ demand_id: 'd0', missing: 1, reason: 'unavailable' }])
+    expect(preview.unfilled).toEqual([
+      {
+        demand_id: 'd0',
+        missing: 1,
+        reason: 'holders_impeded',
+        impediments: [{ employee_id: EMP.ana, already_in_band: false, policies: ['unavailability'] }],
+      },
+    ])
   })
 
-  it('sem ninguém com a função: no_eligible_staff; carga esgotada: workload_exhausted', () => {
+  it('sem ninguém com a função: no_active_holder; carga esgotada: o impedimento diz qual validação', () => {
     const cooks = propose(lunch(2, FN.cook), [employee(EMP.ana, 'Ana')])
-    expect(cooks.preview.unfilled).toEqual([{ demand_id: 'd0', missing: 2, reason: 'no_eligible_staff' }])
+    expect(cooks.preview.unfilled).toEqual([{ demand_id: 'd0', missing: 2, reason: 'no_active_holder', impediments: [] }])
     const tiny = employee(EMP.hugo, 'Hugo', { workload_profile: { type: 'fixed', weekly_hours: '3' } })
-    expect(propose(lunch(1), [tiny]).preview.unfilled).toEqual([{ demand_id: 'd0', missing: 1, reason: 'workload_exhausted' }])
+    expect(propose(lunch(1), [tiny]).preview.unfilled).toMatchObject([
+      { reason: 'holders_impeded', impediments: [{ employee_id: EMP.hugo, already_in_band: false, policies: ['workload'] }] },
+    ])
+  })
+
+  it('só as validações ligadas impedem, menos a carga, que vale mesmo desligada', () => {
+    const off = { enabled: false, mode: 'warn' as const }
+    const long = scheduleWith([{ id: 'b0', range: range(0, '08:00', '20:00', 0), demands: [{ id: 'd0', fn: FN.waiter, quantity: 1 }] }])
+    expect(propose(long, [employee(EMP.ana, 'Ana')]).preview.unfilled[0]?.impediments[0]?.policies).toEqual(['daily_cap'])
+    expect(propose(long, [employee(EMP.ana, 'Ana')], { ...validation, daily_cap: off }).preview.operations).toHaveLength(1)
+    const tiny = employee(EMP.hugo, 'Hugo', { workload_profile: { type: 'fixed', weekly_hours: '3' } })
+    expect(propose(lunch(1), [tiny], { ...validation, workload: off }).preview.operations).toEqual([])
   })
 
   it('não propõe quem já está na faixa nem sobrepõe turnos; conta só as vagas que faltam', () => {
@@ -96,10 +114,16 @@ describe('proposeAutofill', () => {
     const { preview } = propose(schedule, [employee(EMP.ana, 'Ana', { job_function_ids: both })])
     // Ana já ocupa uma vaga da faixa b0 (não vai para a cozinha) e a b1 se sobrepõe à b0.
     expect(preview.operations).toEqual([])
+    // Na própria demanda ela não é impedimento: já está nela.
     expect(preview.unfilled).toEqual([
-      { demand_id: 'd-wait', missing: 1, reason: 'unavailable' },
-      { demand_id: 'd-cook', missing: 1, reason: 'unavailable' },
-      { demand_id: 'd-over', missing: 1, reason: 'unavailable' },
+      { demand_id: 'd-wait', missing: 1, reason: 'holders_impeded', impediments: [] },
+      { demand_id: 'd-cook', missing: 1, reason: 'holders_impeded', impediments: [{ employee_id: EMP.ana, already_in_band: true, policies: [] }] },
+      {
+        demand_id: 'd-over',
+        missing: 1,
+        reason: 'holders_impeded',
+        impediments: [{ employee_id: EMP.ana, already_in_band: false, policies: ['overlap'] }],
+      },
     ])
   })
 

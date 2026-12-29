@@ -8,7 +8,7 @@ import { WEEKDAYS } from '@/shared/lib/datetime'
 const envState = vi.hoisted(() => ({ apiBaseUrl: 'http://api.test', apiMode: 'mock' as 'mock' | 'live', mockScenario: undefined }))
 vi.mock('@/shared/config/env', () => ({ env: envState }))
 
-import { apiFailure, captureTransport } from '@/test/helpers'
+import { captureTransport } from '@/test/helpers'
 import { installMock, loginAs, Providers } from '@/test/render'
 import { scheduleApi, scheduleKeys } from './api'
 import { useCalendar, usePastSchedules, useSchedule, useSchedulingSettings } from './hooks'
@@ -302,7 +302,7 @@ describe('hooks de leitura', () => {
   })
 })
 
-describe('scheduleApi — forma das requisições (Stages 4.5 e 4.8 reais; autofill previsto)', () => {
+describe('scheduleApi — forma das requisições (Stages 4.5, 4.8 e 5.2, reais)', () => {
   const op = { op: 'unassign_employee', assignment_id: 'a1' } as const
 
   it.each([
@@ -355,7 +355,7 @@ describe('scheduleApi — forma das requisições (Stages 4.5 e 4.8 reais; autof
     capture.restore()
   })
 
-  it('modo live: as 7 rotas da 4.5 e as 2 da 4.8 vão à rede; o autofill segue previsto, com a Stage', async () => {
+  it('modo live: as 7 rotas da 4.5, as 2 da 4.8 e a prévia da 5.2 vão à rede', async () => {
     envState.apiMode = 'live'
     const capture = captureTransport(() => ({ status: 200, body: {} }))
     await scheduleApi.create('u', { first_day: '2026-11-16' })
@@ -367,12 +367,8 @@ describe('scheduleApi — forma das requisições (Stages 4.5 e 4.8 reais; autof
     await scheduleApi.mySchedule('u', '2026-11-01', '2026-11-30')
     await scheduleApi.getSettings()
     await scheduleApi.updateSettings({ calendar: DEFAULT_SETTINGS.calendar, validation: DEFAULT_VALIDATION, notify_on_publish: false, expected_version: 0 })
-    expect(capture.requests).toHaveLength(9)
-    capture.requests.length = 0
-    const error = await apiFailure(scheduleApi.autofillPreview('u', 's', 1))
-    expect(error.isNotAvailable).toBe(true)
-    expect(error.planned?.stage).toBe('5.2')
-    expect(capture.requests).toHaveLength(0)
+    await scheduleApi.autofillPreview('u', 's', 1)
+    expect(capture.requests).toHaveLength(10)
     capture.restore()
   })
 
