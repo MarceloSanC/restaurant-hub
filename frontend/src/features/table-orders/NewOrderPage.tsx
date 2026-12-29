@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { ArrowLeft, Minus, NotebookPen, Plus, SearchX, Trash2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { isApiError } from '@/shared/api/errors'
 import type { MenuProduct, TableServiceDetail, UnitMenu } from '@/shared/api/schema'
@@ -97,6 +97,13 @@ function Composer({ unitId, detail, menu, back }: { unitId: string; detail: Tabl
   const lines = checkLines(draft, menu)
   const pieces = draft.reduce((sum, line) => sum + line.quantity, 0)
   const total = formatCurrency(totalOf(lines))
+  const unsent = draft.length > 0
+  useEffect(() => {
+    if (!unsent) return
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [unsent])
 
   const send = useMutation({
     mutationFn: () => tableOrdersApi.placeOrder(unitId, detail.service.service_id, toOrderLines(lines)),

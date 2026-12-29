@@ -65,6 +65,17 @@ describe('NewOrderPage', () => {
     expect((await placed()).at(-1)).toMatchObject({ status: 'received', total: '78.90', author_id: IDS.users.employee })
   })
 
+  it('avisa antes de fechar a página com pedido por enviar', async () => {
+    const user = await open()
+    const leave = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+    await menu()
+    expect(leave()).toBe(false)
+    await pick(user, /Pizza calabresa/)
+    expect(leave()).toBe(true)
+    await user.click(within(draft()).getByRole('button', { name: 'Tirar Pizza calabresa' }))
+    expect(leave()).toBe(false)
+  })
+
   it('servidor anterior à Stage 11.4 recusa a forma nova sem gravar: vai uma vez com nome e preço do cardápio', async () => {
     const user = await open()
     await pick(user, /Suco de laranja/)
