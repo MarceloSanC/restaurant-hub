@@ -17,6 +17,8 @@ import type {
   ShopLink,
   StockEntryKind,
   TableService,
+  TillOrder,
+  TillTask,
   TimeclockSettings,
   TimeRange,
 } from '@/shared/api/schema'
@@ -273,6 +275,20 @@ export interface MockTableOrder {
   version: number
 }
 
+/** O envio de um pedido ao caixa. `left_out` são as posições dos itens que não foram, a partir de 1. */
+export interface MockTillSubmission {
+  order_id: string
+  unit_id: string
+  state: TillOrder['state']
+  due_at: string | null
+  attempts: number
+  problem: TillOrder['problem']
+  left_out: number[]
+  till_order_id: string | null
+  settled_task: TillTask | null
+  version: number
+}
+
 /** Módulos ligados (Stage 13.6); restaurante sem linha aqui nunca gravou a escolha. */
 export interface MockModuleSettings {
   tenant_id: string
@@ -391,6 +407,7 @@ export interface MockDb {
   diningTables: MockDiningTable[]
   tableServices: MockTableService[]
   tableOrders: MockTableOrder[]
+  tillSubmissions: MockTillSubmission[]
   subscriptions: MockSubscription[]
   billing: MockBilling
   signups: MockSignup[]

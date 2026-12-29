@@ -19,6 +19,7 @@ import { registerSchedulingHandlers } from './handlers/scheduling'
 import { registerSettingsHandlers } from './handlers/settings'
 import { registerSignupHandlers } from './handlers/signup'
 import { registerStaffHandlers } from './handlers/staff'
+import { registerTillHandlers } from './handlers/till'
 import { registerTimeclockHandlers } from './handlers/timeclock'
 import { MockRouter } from './http'
 import { seedEmpty } from './seed/empty'
@@ -52,6 +53,7 @@ export function buildMockRouter(): MockRouter {
   registerReplenishmentHandlers(router)
   registerModuleHandlers(router)
   registerOrderingHandlers(router)
+  registerTillHandlers(router)
   registerBillingHandlers(router)
   registerSignupHandlers(router)
   registerPosHandlers(router)

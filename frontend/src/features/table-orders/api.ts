@@ -6,10 +6,13 @@ import type {
   DiningTable,
   PlaceOrderRequest,
   QueuedOrder,
+  SeenTillOrderRequest,
+  SettleTillOrderRequest,
   TableOrder,
   TableOverview,
   TableService,
   TableServiceDetail,
+  TillOrder,
   UnitMenu,
   UpdateTableRequest,
 } from '@/shared/api/schema'
@@ -17,6 +20,7 @@ import type {
 const unitPath = (unitId: string) => `/units/${encodeURIComponent(unitId)}`
 const tablePath = (unitId: string, tableId: string) => `${unitPath(unitId)}/tables/${encodeURIComponent(tableId)}`
 const servicePath = (unitId: string, serviceId: string) => `${unitPath(unitId)}/table-services/${encodeURIComponent(serviceId)}`
+const tillPath = (unitId: string, orderId: string) => `${unitPath(unitId)}/till-orders/${encodeURIComponent(orderId)}`
 
 const read = <T>(path: string) => apiFetch<T>(path, { signal: AbortSignal.timeout(READ_TIMEOUT_MS) })
 
@@ -46,6 +50,18 @@ export const tableOrdersApi = {
   kitchenQueue: (unitId: string) => read<QueuedOrder[]>(`${unitPath(unitId)}/kitchen-queue`),
   changeStatus: (unitId: string, orderId: string, body: ChangeOrderStatusRequest) =>
     apiFetch<TableOrder>(`${unitPath(unitId)}/orders/${encodeURIComponent(orderId)}`, { method: 'PATCH', body }),
+
+  /** O que falta fazer no caixa (Stage 11.5). Vazia também na unidade que não envia os pedidos (pedido 444a ao backend). */
+  tillOrders: (unitId: string) => read<TillOrder[]>(`${unitPath(unitId)}/till-orders`),
+  /** Tira o pedido do envio automático: **antes** de digitá-lo no caixa. */
+  holdTillOrder: (unitId: string, orderId: string, body: SeenTillOrderRequest) =>
+    apiFetch<void>(`${tillPath(unitId, orderId)}/hold`, { method: 'POST', body }),
+  /** A pessoa já fez no caixa o que `task` pedia. */
+  settleTillOrder: (unitId: string, orderId: string, body: SettleTillOrderRequest) =>
+    apiFetch<void>(`${tillPath(unitId, orderId)}/settle`, { method: 'POST', body }),
+  /** Volta ao envio automático: só **depois** de ver que o pedido não está no caixa. */
+  resendTillOrder: (unitId: string, orderId: string, body: SeenTillOrderRequest) =>
+    apiFetch<void>(`${tillPath(unitId, orderId)}/resend`, { method: 'POST', body }),
 }
 
 export const tableOrdersKeys = {
@@ -54,4 +70,5 @@ export const tableOrdersKeys = {
   service: (unitId: string, serviceId: string) => ['table-orders', unitId, 'service', serviceId] as const,
   queue: (unitId: string) => ['table-orders', unitId, 'queue'] as const,
   menu: (unitId: string) => ['table-orders', unitId, 'menu'] as const,
+  till: (unitId: string) => ['table-orders', unitId, 'till'] as const,
 }

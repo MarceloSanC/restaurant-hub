@@ -41,6 +41,7 @@ export function seedEmpty(): MockDb {
     diningTables: [],
     tableServices: [],
     tableOrders: [],
+    tillSubmissions: [],
     subscriptions: [],
     billing: { ...DEFAULT_BILLING },
     signups: [],
