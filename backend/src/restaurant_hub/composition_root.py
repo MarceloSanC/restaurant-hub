@@ -618,6 +618,9 @@ from restaurant_hub.features.ordering.application.use_cases.get_customer_orders 
 from restaurant_hub.features.ordering.application.use_cases.get_table_service import (
     GetTableServiceUseCase,
 )
+from restaurant_hub.features.ordering.application.use_cases.hold_till_order import (
+    HoldTillOrderUseCase,
+)
 from restaurant_hub.features.ordering.application.use_cases.list_due_till_units import (
     ListDueTillUnitsUseCase,
 )
@@ -1160,7 +1163,8 @@ class ApplicationDependencies:
     ordering_get_customer_menu: GetCustomerMenuUseCase
     ordering_get_customer_orders: GetCustomerOrdersUseCase
     ordering_place_customer_order: PlaceCustomerOrderUseCase
-    # Stage 11.5 — o envio ao caixa: três rotas, e dois que só o comando agendado usa.
+    # Stage 11.5 — o envio ao caixa: quatro rotas, e dois que só o comando agendado usa.
+    ordering_hold_till_order: HoldTillOrderUseCase
     ordering_list_till_orders: ListTillOrdersUseCase
     ordering_resend_till_order: ResendTillOrderUseCase
     ordering_settle_till_order: SettleTillOrderUseCase
@@ -2156,11 +2160,17 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             clock=clock,
             till=ordering_till,
         ),
+        ordering_hold_till_order=HoldTillOrderUseCase(
+            submissions=ordering_submissions,
+            orders=ordering_orders,
+            guard=ordering_access_guard,
+        ),
         ordering_list_till_orders=ListTillOrdersUseCase(
             submissions=ordering_submissions,
             orders=ordering_orders,
             tables=ordering_tables,
             product_codes=ordering_product_codes,
+            clock=clock,
             guard=ordering_access_guard,
         ),
         ordering_resend_till_order=ResendTillOrderUseCase(
@@ -2745,6 +2755,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
     # A lista do caixa (Stage 11.5).
     overrides.update(
         {
+            ordering_till_router_module._get_hold_till_order: lambda: deps.ordering_hold_till_order,
             ordering_till_router_module._get_list_till_orders: lambda: (
                 deps.ordering_list_till_orders
             ),

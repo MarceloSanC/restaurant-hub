@@ -28,8 +28,8 @@ class SettleTillOrderRequest(_Request):
     expected_version: Annotated[int, Field(strict=True)]
 
 
-class ResendTillOrderRequest(_Request):
-    """Enviar de novo, sobre a versão que a pessoa viu."""
+class SeenTillOrderRequest(_Request):
+    """A versão que a pessoa viu, para tirar da fila ou enviar de novo."""
 
     expected_version: Annotated[int, Field(strict=True)]
 
@@ -60,8 +60,8 @@ class TillOrderItemResponse(BaseModel):
 class TillOrderResponse(BaseModel):
     """Um pedido que não está no caixa como devia.
 
-    `task` nulo é o que só espera a próxima tentativa, em `next_attempt_at`. Em `type_items`, só os
-    itens com `left_out` faltam lá.
+    `task` nulo é o que só espera a próxima tentativa, em `next_attempt_at`; sem `problem`, é o que
+    já devia ter saído. Em `type_items`, só os itens com `left_out` faltam lá.
     """
 
     order_id: str

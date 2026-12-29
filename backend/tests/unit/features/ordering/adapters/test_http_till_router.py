@@ -38,6 +38,12 @@ _ROUTES: dict[str, tuple[str, str, Any, HTTPStatus]] = {
         {"task": "check_order", "expected_version": 3},
         HTTPStatus.NO_CONTENT,
     ),
+    "hold_till_order": (
+        "POST",
+        f"{_LIST}/o1/hold",
+        {"expected_version": 3},
+        HTTPStatus.CONFLICT,  # `o1` já saiu da fila
+    ),
     "resend_till_order": (
         "POST",
         f"{_LIST}/o1/resend",
@@ -165,6 +171,7 @@ def test_a_lista_diz_o_que_fazer_e_o_que_digitar(client: TestClient) -> None:
             (409, "till_submission_conflict"),
         ),
         ("o1/resend", {"expected_version": 10**30}, (409, "till_submission_conflict")),
+        ("o1/hold", {"expected_version": 3}, (409, "till_hold_refused")),
         ("o9/resend", {"expected_version": 3}, (404, "till_submission_not_found")),
     ],
 )
@@ -174,6 +181,15 @@ def test_o_que_a_equipe_nao_pode_fazer(
     response = client.post(f"{_LIST}/{path}", json=body, headers=_ANA)
 
     assert (response.status_code, response.json()["code"]) == refusal
+
+
+def test_o_que_voltou_para_a_fila_se_tira_dela(client: TestClient) -> None:
+    client.post(f"{_LIST}/o1/resend", json={"expected_version": 3}, headers=_ANA)
+    held = client.post(f"{_LIST}/o1/hold", json={"expected_version": 4}, headers=_ANA)
+
+    assert held.status_code == HTTPStatus.NO_CONTENT, held.text
+    [shown] = client.get(_LIST, headers=_ANA).json()
+    assert (shown["task"], shown["problem"]) == ("type_order", "held")
 
 
 def test_reenviar_o_que_ainda_espera_e_409(client: TestClient) -> None:

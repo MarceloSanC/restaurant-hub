@@ -9,8 +9,8 @@ Quem **cria** o envio é `OrderRepository.place` (L-OR7), na gravação do pedid
   execuções do comando que começam o mesmo envio, uma o leva.
 - **L-TS3** — `list_due` traz os que `due_at` já alcançou, do mais antigo para o mais novo; no
   empate, pelo id do pedido.
-- **L-TS4** — `list_open` traz os que precisam de atenção (`needs_attention`, com o cancelamento do
-  pedido de agora), na ordem em que os pedidos foram feitos.
+- **L-TS4** — `list_open` traz os que precisam de atenção em `now` (`needs_attention`, com o
+  cancelamento do pedido de agora), na ordem em que os pedidos foram feitos.
 - **L-TS5** — tudo é da unidade e do restaurante pedidos, menos `list_due_units`, que atravessa os
   restaurantes, devolve só endereços e serve só ao comando.
 """
@@ -54,7 +54,9 @@ class TillSubmissionRepository(Protocol):
         """Os envios na hora (L-TS3)."""
         ...
 
-    def list_open(self, tenant_id: TenantId, unit_id: UnitId) -> tuple[TillSubmission, ...]:
+    def list_open(
+        self, tenant_id: TenantId, unit_id: UnitId, now: datetime
+    ) -> tuple[TillSubmission, ...]:
         """Os que a equipe precisa ver (L-TS4)."""
         ...
 

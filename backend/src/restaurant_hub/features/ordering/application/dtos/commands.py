@@ -146,6 +146,17 @@ class SettleTillOrderCommand:
 
 
 @dataclass(frozen=True)
+class HoldTillOrderCommand:
+    """Tirar da fila do caixa o pedido que alguém vai digitar."""
+
+    actor: Actor
+    tenant_id: TenantId
+    unit_id: UnitId
+    order_id: OrderId
+    expected_version: int
+
+
+@dataclass(frozen=True)
 class ResendTillOrderCommand:
     """Enviar de novo ao caixa, depois de conferir que o pedido não está lá."""
 

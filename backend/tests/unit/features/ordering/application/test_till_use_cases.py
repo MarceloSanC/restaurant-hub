@@ -9,6 +9,7 @@ import pytest
 from restaurant_hub.features.ordering.application.dtos.commands import (
     ChangeOrderStatusCommand,
     CloseTableServiceCommand,
+    HoldTillOrderCommand,
     PlaceCustomerOrderCommand,
     PlaceOrderCommand,
     ResendTillOrderCommand,
@@ -35,8 +36,10 @@ from restaurant_hub.features.ordering.application.ports.out.till import (
 )
 from restaurant_hub.features.ordering.domain.entities.till_submission import (
     ANSWER_WINDOW,
+    OVERDUE_AFTER,
     TillSubmission,
 )
+from restaurant_hub.features.ordering.domain.exceptions.errors import TillHoldRefusedError
 from restaurant_hub.features.ordering.domain.value_objects.identifiers import OrderId
 from restaurant_hub.features.ordering.domain.value_objects.order_status import OrderStatus
 from restaurant_hub.features.ordering.domain.value_objects.till import (
@@ -332,6 +335,39 @@ def test_acertar_grava_quem_e_sai_da_lista(world: World) -> None:
         world.run("settle_till_order", command)
 
 
+def test_tirar_da_fila_antes_de_digitar_nao_deixa_o_pedido_entrar_duas_vezes(
+    world: World,
+) -> None:
+    world.to_till()
+    world.till.answers = [_down()]
+    _send(world)
+    (waiting,) = _list(world)
+
+    world.run("hold_till_order", HoldTillOrderCommand(world.actor, T1, U1, O1, waiting.version))
+    world.clock.advance(timedelta(hours=1))
+    _send(world)
+
+    assert len(world.till.received) == 1
+    (shown,) = _list(world)
+    assert (shown.task, shown.problem) == ("type_order", "held")
+    again = HoldTillOrderCommand(world.actor, T1, U1, O1, shown.version)
+    with pytest.raises(TillHoldRefusedError):
+        world.run("hold_till_order", again)
+    command = SettleTillOrderCommand(world.actor, T1, U1, O1, TillTask.TYPE_ORDER, shown.version)
+    world.run("settle_till_order", command)
+    assert _list(world) == ()
+
+
+def test_com_o_comando_parado_a_fila_aparece_para_a_equipe(world: World) -> None:
+    world.to_till()
+    assert _list(world) == ()
+
+    world.clock.advance(OVERDUE_AFTER)
+
+    (shown,) = _list(world)
+    assert (shown.state, shown.task, shown.problem) == ("pending", None, None)
+
+
 def test_reenviar_depois_de_conferir(world: World) -> None:
     world.to_till()
     world.till.answers = [_LOST]
@@ -344,11 +380,13 @@ def test_reenviar_depois_de_conferir(world: World) -> None:
     assert [order.order_id for order in world.till.received] == [O1, O1]
 
 
-@pytest.mark.parametrize("name", ["settle_till_order", "resend_till_order"])
+@pytest.mark.parametrize("name", ["settle_till_order", "resend_till_order", "hold_till_order"])
 def test_envio_que_nao_existe_ou_que_andou(
     world: World, name: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def _command(version: int) -> object:
+        if name == "hold_till_order":
+            return HoldTillOrderCommand(world.actor, T1, U1, O1, version)
         if name == "resend_till_order":
             return ResendTillOrderCommand(world.actor, T1, U1, O1, version)
         return SettleTillOrderCommand(world.actor, T1, U1, O1, TillTask.TYPE_ORDER, version)
@@ -356,7 +394,7 @@ def test_envio_que_nao_existe_ou_que_andou(
     with pytest.raises(TillSubmissionNotFoundError):
         world.run(name, _command(1))
     world.to_till()
-    world.till.answers = [_REFUSED]
+    world.till.answers = [_down() if name == "hold_till_order" else _REFUSED]
     _send(world)
     version = _state(world).version
     with pytest.raises(TillSubmissionConflictError):
@@ -383,7 +421,7 @@ def test_o_pedido_cancelado_entre_as_duas_leituras_nao_aparece(
     world.to_till()
     world.till.answers = [_down()]
     _send(world)
-    stale = world.submissions.list_open(T1, U1)
+    stale = world.submissions.list_open(T1, U1, world.clock.now())
     _move(world, OrderStatus.CANCELLED)
     monkeypatch.setattr(world.submissions, "list_open", lambda *_: stale)
 

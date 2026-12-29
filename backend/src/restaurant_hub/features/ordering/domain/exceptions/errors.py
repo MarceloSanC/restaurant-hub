@@ -118,6 +118,13 @@ class TillTaskChangedError(OrderingError):
         super().__init__(f"não é {task!r} o que falta neste pedido; atualize a lista do caixa")
 
 
+class TillHoldRefusedError(OrderingError):
+    """Só se tira da fila do caixa o pedido que ainda espera, e que não foi cancelado."""
+
+    def __init__(self) -> None:
+        super().__init__("este pedido não espera mais o envio; atualize a lista do caixa")
+
+
 class TillResendRefusedError(OrderingError):
     """Só se reenvia o pedido que falhou ou ficou sem certeza, e que não foi cancelado."""
 

@@ -15,17 +15,21 @@ from restaurant_hub.features.ordering.adapters.inbound.http.dependencies import 
     validate_identifier,
 )
 from restaurant_hub.features.ordering.adapters.inbound.http.till_schemas import (
-    ResendTillOrderRequest,
+    SeenTillOrderRequest,
     SettleTillOrderRequest,
     TillOrderResponse,
 )
 from restaurant_hub.features.ordering.application.dtos.commands import (
+    HoldTillOrderCommand,
     ResendTillOrderCommand,
     SettleTillOrderCommand,
 )
 from restaurant_hub.features.ordering.application.dtos.queries import ListTillOrdersQuery
 from restaurant_hub.features.ordering.application.ports.out.access_guard import (
     PERMISSION_OPERATE_ORDERING,
+)
+from restaurant_hub.features.ordering.application.use_cases.hold_till_order import (
+    HoldTillOrderUseCase,
 )
 from restaurant_hub.features.ordering.application.use_cases.list_till_orders import (
     ListTillOrdersUseCase,
@@ -42,6 +46,10 @@ router = APIRouter(tags=["ordering"])
 
 _UNIT = "unidade"
 _ORDER = "pedido"
+
+
+def _get_hold_till_order() -> HoldTillOrderUseCase:
+    not_wired("ordering_hold_till_order")
 
 
 def _get_list_till_orders() -> ListTillOrdersUseCase:
@@ -99,13 +107,37 @@ def settle_till_order(  # noqa: PLR0913 — endereço (2) + corpo + ator, guard 
     )
 
 
+@router.post("/units/{unit_id}/till-orders/{order_id}/hold", status_code=status.HTTP_204_NO_CONTENT)
+def hold_till_order(  # noqa: PLR0913 — endereço (2) + corpo + ator, guard e use case
+    unit_id: str,
+    order_id: str,
+    payload: SeenTillOrderRequest,
+    actor: CurrentActor,
+    guard: OrderingAccessGuard,
+    use_case: Annotated[HoldTillOrderUseCase, Depends(_get_hold_till_order)],
+) -> None:
+    """Tira da fila o pedido que alguém vai digitar, **antes de digitar**; com 409, não digite."""
+    unit = validate_identifier(unit_id, entity=_UNIT)
+    order = validate_identifier(order_id, entity=_ORDER)
+    scope = guard.authorize(actor, PERMISSION_OPERATE_ORDERING, unit_id=unit)
+    use_case.execute(
+        HoldTillOrderCommand(
+            actor=actor,
+            tenant_id=scope.tenant_id,
+            unit_id=UnitId(unit),
+            order_id=OrderId(order),
+            expected_version=payload.expected_version,
+        )
+    )
+
+
 @router.post(
     "/units/{unit_id}/till-orders/{order_id}/resend", status_code=status.HTTP_204_NO_CONTENT
 )
 def resend_till_order(  # noqa: PLR0913 — endereço (2) + corpo + ator, guard e use case
     unit_id: str,
     order_id: str,
-    payload: ResendTillOrderRequest,
+    payload: SeenTillOrderRequest,
     actor: CurrentActor,
     guard: OrderingAccessGuard,
     use_case: Annotated[ResendTillOrderUseCase, Depends(_get_resend_till_order)],

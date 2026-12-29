@@ -20,6 +20,7 @@ from restaurant_hub.features.ordering.application.dtos.commands import (
     ChangeOrderStatusCommand,
     CloseTableServiceCommand,
     CreateTableCommand,
+    HoldTillOrderCommand,
     OpenTableServiceCommand,
     PlaceCustomerOrderCommand,
     PlaceOrderCommand,
@@ -62,6 +63,7 @@ _CASES: dict[str, tuple[Callable[[Any], Any], str]] = {
     "close_table_service": (lambda a: CloseTableServiceCommand(a, T1, U1, S1), _OPERATE),
     "create_table": (lambda a: CreateTableCommand(a, T1, U1, "9"), _MANAGE),
     "get_table_service": (lambda a: GetTableServiceQuery(a, T1, U1, S1), _OPERATE),
+    "hold_till_order": (lambda a: HoldTillOrderCommand(a, T1, U1, O1, 1), _OPERATE),
     "list_kitchen_queue": (lambda a: ListKitchenQueueQuery(a, T1, U1), _OPERATE),
     "list_tables": (lambda a: ListTablesQuery(a, T1, U1), _OPERATE),
     "list_till_orders": (lambda a: ListTillOrdersQuery(a, T1, U1), _OPERATE),
@@ -135,9 +137,9 @@ def test_uma_autorizacao_so_com_o_alvo_do_command(name: str) -> None:
     world = World()
     if name == "close_table_service":
         world.store.orders.clear()
-    if name in {"resend_till_order", "settle_till_order"}:
+    if name in {"hold_till_order", "resend_till_order", "settle_till_order"}:
         submission = world.to_till()
-        if name == "resend_till_order":  # só o que parou se reenvia
+        if name != "hold_till_order":  # só o que parou se acerta ou se reenvia
             stopped = dataclasses.replace(
                 submission, state=TillState.FAILED, due_at=None, problem=TillProblem.REFUSED
             )

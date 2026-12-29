@@ -30,6 +30,9 @@ from restaurant_hub.features.ordering.application.use_cases.get_customer_orders 
 from restaurant_hub.features.ordering.application.use_cases.get_table_service import (
     GetTableServiceUseCase,
 )
+from restaurant_hub.features.ordering.application.use_cases.hold_till_order import (
+    HoldTillOrderUseCase,
+)
 from restaurant_hub.features.ordering.application.use_cases.list_due_till_units import (
     ListDueTillUnitsUseCase,
 )
@@ -167,10 +170,13 @@ class World:
             "get_customer_menu": GetCustomerMenuUseCase(access, services, self.menu),
             "get_customer_orders": GetCustomerOrdersUseCase(access, services, orders),
             "get_table_service": GetTableServiceUseCase(services, tables, orders, guard),
+            "hold_till_order": HoldTillOrderUseCase(submissions, orders, guard),
             "list_due_till_units": ListDueTillUnitsUseCase(submissions, clock),
             "list_kitchen_queue": ListKitchenQueueUseCase(orders, tables, guard),
             "list_tables": ListTablesUseCase(tables, services, guard),
-            "list_till_orders": ListTillOrdersUseCase(submissions, orders, tables, codes, guard),
+            "list_till_orders": ListTillOrdersUseCase(
+                submissions, orders, tables, codes, clock, guard
+            ),
             "open_table_service": OpenTableServiceUseCase(services, self.ids, self.clock, guard),
             "place_customer_order": PlaceCustomerOrderUseCase(
                 access, services, orders, self.menu, self.ids, clock, self.till

@@ -9,12 +9,14 @@ import pytest
 from restaurant_hub.features.ordering.domain.entities.till_submission import (
     ANSWER_WINDOW,
     LONGEST_WAIT,
+    OVERDUE_AFTER,
     SENDING_WINDOW,
     TillSettlement,
     TillSubmission,
 )
 from restaurant_hub.features.ordering.domain.exceptions.errors import (
     InvalidTillSubmissionError,
+    TillHoldRefusedError,
     TillResendRefusedError,
     TillTaskChangedError,
 )
@@ -51,7 +53,16 @@ def test_o_registro_nasce_para_sair_ja() -> None:
     assert (new.order_id, new.tenant_id, new.unit_id) == ("o1", "t1", "u1")
     assert (new.state, new.due_at, new.attempts, new.version) == (TillState.PENDING, NOW, 0, 1)
     assert new.expires_at == NOW + SENDING_WINDOW
-    assert not new.needs_attention(cancelled=False)
+
+
+@pytest.mark.parametrize("state", _WAITING)
+def test_o_que_ninguem_levou_na_hora_aparece(state: TillState) -> None:
+    """O comando parado, ou a fila presa atrás de um PDV fora do ar, não pode ficar em silêncio."""
+    submission, late = _in(state), NOW + OVERDUE_AFTER
+
+    assert not submission.needs_attention(cancelled=False, now=late - timedelta(microseconds=1))
+    assert submission.needs_attention(cancelled=False, now=late)
+    assert not submission.needs_attention(cancelled=True, now=late)
 
 
 def test_a_tentativa_tem_hora_para_ser_dada_por_perdida() -> None:
@@ -86,7 +97,8 @@ def test_a_espera_dobra_ate_o_teto_e_a_janela_acaba() -> None:
         submission = submission.start(items=1, left_out=(), at=at)
         submission = submission.not_sent(TillProblem.UNAVAILABLE, at=at)
         if submission.due_at is not None:
-            assert submission.needs_attention(cancelled=False)
+            assert submission.needs_attention(cancelled=False, now=at)
+            assert not submission.needs_attention(cancelled=True, now=at)
             waits.append(submission.due_at - at)
             at = submission.due_at
 
@@ -154,8 +166,6 @@ def test_acertar_so_o_que_falta(state: TillState) -> None:
     for cancelled in (False, True):
         submission = _in(state)
         expected = submission.task(cancelled=cancelled)
-        if state is TillState.PENDING and not cancelled:
-            expected = TillTask.TYPE_ORDER  # digitado antes de sair: o envio para
         for task in TillTask:
             if task is not expected:
                 with pytest.raises(TillTaskChangedError):
@@ -164,7 +174,7 @@ def test_acertar_so_o_que_falta(state: TillState) -> None:
             settled = submission.settle(task, cancelled=cancelled, by="bia", at=NOW)
             assert settled.settlement == TillSettlement(task, "bia", NOW)
             assert settled.due_at is None
-            assert not settled.needs_attention(cancelled=cancelled)
+            assert not settled.needs_attention(cancelled=cancelled, now=NOW)
 
 
 def test_digitados_os_itens_que_faltavam_o_cancelamento_ainda_pede_para_tirar() -> None:
@@ -176,6 +186,32 @@ def test_digitados_os_itens_que_faltavam_o_cancelamento_ainda_pede_para_tirar() 
     assert typed.task(cancelled=True) is TillTask.REMOVE_ORDER
     removed = typed.settle(TillTask.REMOVE_ORDER, cancelled=True, by="bia", at=NOW)
     assert removed.task(cancelled=True) is None
+
+
+def test_conferido_que_esta_la_os_itens_de_fora_ainda_faltam() -> None:
+    found = _sending((2,)).lost().settle(TillTask.CHECK_ORDER, cancelled=False, by="bia", at=NOW)
+
+    assert (found.state, found.problem) == (TillState.SENT, TillProblem.NO_POS_CODE)
+    assert found.task(cancelled=False) is TillTask.TYPE_ITEMS
+    typed = found.settle(TillTask.TYPE_ITEMS, cancelled=False, by="bia", at=NOW)
+    assert typed.task(cancelled=False) is None
+
+
+@pytest.mark.parametrize("state", list(TillState))
+def test_tirar_da_fila_para_digitar_so_o_que_espera(state: TillState) -> None:
+    submission = _in(state)
+    with pytest.raises(TillHoldRefusedError):
+        submission.hold(cancelled=True)
+    if state is not TillState.PENDING:
+        with pytest.raises(TillHoldRefusedError):
+            submission.hold(cancelled=False)
+        return
+
+    held = submission.hold(cancelled=False)
+
+    assert (held.state, held.problem, held.due_at) == (TillState.FAILED, TillProblem.HELD, None)
+    assert held.task(cancelled=False) is TillTask.TYPE_ORDER
+    assert held.resend(cancelled=False, at=NOW).state is TillState.PENDING
 
 
 @pytest.mark.parametrize("state", list(TillState))

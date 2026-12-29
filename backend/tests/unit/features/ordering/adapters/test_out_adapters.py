@@ -256,7 +256,7 @@ def test_l_tl3_todo_resultado_e_motivo_do_pdv_tem_o_seu_aqui() -> None:
                 problem.name,
             )
     assert {o.value for o in TillOutcome} == {o.value for o in IntakeOutcome}
-    ours = {TillProblem.NO_POS_CODE, TillProblem.LATE}
+    ours = {TillProblem.NO_POS_CODE, TillProblem.LATE, TillProblem.HELD}
     assert {p.value for p in set(TillProblem) - ours} == {p.value for p in IntakeProblem}
 
 

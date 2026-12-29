@@ -18,6 +18,7 @@ from typing import Final
 from restaurant_hub.features.ordering.domain.entities.order import Order
 from restaurant_hub.features.ordering.domain.exceptions.errors import (
     InvalidTillSubmissionError,
+    TillHoldRefusedError,
     TillResendRefusedError,
     TillTaskChangedError,
 )
@@ -36,6 +37,8 @@ from restaurant_hub.features.ordering.domain.value_objects.till import (
 ANSWER_WINDOW: Final = timedelta(minutes=10)
 # Por quanto tempo se tenta: além disso o turno pode ser outro, e o pedido cairia no dia errado.
 SENDING_WINDOW: Final = timedelta(hours=6)
+# Passado disto da hora marcada, o comando não o levou: a fila está presa, e a equipe precisa ver.
+OVERDUE_AFTER: Final = timedelta(minutes=5)
 LONGEST_WAIT: Final = timedelta(minutes=30)
 _FIRST_WAIT: Final = timedelta(minutes=1)
 _DOUBLINGS: Final = 5  # 1, 2, 4, 8, 16 minutos, e então o teto
@@ -162,32 +165,44 @@ class TillSubmission:
             return TillTask.TYPE_ORDER
         if self.state is TillState.UNCERTAIN:
             return TillTask.CHECK_ORDER
-        if self.state is TillState.SENT and self.left_out and done is None:
+        if self.state is TillState.SENT and self.left_out and done is not TillTask.TYPE_ITEMS:
             return TillTask.TYPE_ITEMS
         return None
 
-    def needs_attention(self, *, cancelled: bool) -> bool:
-        """Se a equipe precisa ver: há o que fazer, ou o envio falhou e vai se repetir."""
-        retrying = self.state is TillState.PENDING and self.problem is not None and not cancelled
-        return retrying or self.task(cancelled=cancelled) is not None
+    def needs_attention(self, *, cancelled: bool, now: datetime) -> bool:
+        """Se a equipe precisa ver: há o que fazer, vai se repetir, ou passou da hora de sair."""
+        if self.task(cancelled=cancelled) is not None:
+            return True
+        if cancelled or self.due_at is None:
+            return False
+        retrying = self.state is TillState.PENDING and self.problem is not None
+        return retrying or self.due_at + OVERDUE_AFTER <= now
+
+    def hold(self, *, cancelled: bool) -> "TillSubmission":
+        """Alguém vai digitar o pedido: ele sai da fila **antes**, para não entrar duas vezes.
+
+        Raises:
+            TillHoldRefusedError: ele não está mais à espera, ou foi cancelado.
+        """
+        if cancelled or self.state is not TillState.PENDING:
+            raise TillHoldRefusedError
+        return self._to(TillState.FAILED, problem=TillProblem.HELD)
 
     def settle(self, task: TillTask, *, cancelled: bool, by: str, at: datetime) -> "TillSubmission":
         """Alguém fez `task` no caixa.
 
-        O pedido que ainda espera também se digita: o envio para, e ele não entra duas vezes.
+        Conferido que o pedido está lá, os itens que foram deixados de fora ainda faltam.
 
         Raises:
             TillTaskChangedError: não é isto que falta agora.
         """
-        waiting = self.state is TillState.PENDING and not cancelled
-        expected = TillTask.TYPE_ORDER if waiting else self.task(cancelled=cancelled)
-        if task is not expected:
+        if task is not self.task(cancelled=cancelled):
             raise TillTaskChangedError(task.value)
+        settlement = TillSettlement(task, by, at)
+        if task is TillTask.CHECK_ORDER and self.left_out:
+            return self._to(TillState.SENT, problem=TillProblem.NO_POS_CODE, settlement=settlement)
         whole = task in {TillTask.TYPE_ORDER, TillTask.CHECK_ORDER}
-        return self._to(
-            TillState.BY_HAND if whole else self.state,
-            settlement=TillSettlement(task, by, at),
-        )
+        return self._to(TillState.BY_HAND if whole else self.state, settlement=settlement)
 
     def resend(self, *, cancelled: bool, at: datetime) -> "TillSubmission":
         """Alguém olhou o caixa, não achou o pedido e pediu para enviar de novo.

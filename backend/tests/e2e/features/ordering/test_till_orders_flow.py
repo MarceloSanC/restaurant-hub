@@ -184,11 +184,12 @@ async def test_o_pdv_fora_do_ar_nao_impede_a_mesa_e_a_duvida_fica_com_a_equipe(
 
     await unidade.muda(fora, "preparing", "ready", "delivered")
     await unidade.pede("POST", f"/table-services/{fora['service_id']}/close")
-    # Alguém o digitou no caixa enquanto isso: ele não vai mais.
+    # Alguém vai digitá-lo: ele sai da fila antes, e não vai mais.
+    envio = f"/till-orders/{fora['order_id']}"
+    versao = espera["version"]
+    await unidade.pede("POST", f"{envio}/hold", {"expected_version": versao})
     await unidade.pede(
-        "POST",
-        f"/till-orders/{fora['order_id']}/settle",
-        {"task": "type_order", "expected_version": espera["version"]},
+        "POST", f"{envio}/settle", {"task": "type_order", "expected_version": versao + 1}
     )
 
     duvida = await unidade.lanca(moqueca, mesa="13")

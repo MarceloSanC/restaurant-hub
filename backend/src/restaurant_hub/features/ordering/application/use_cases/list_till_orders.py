@@ -18,23 +18,26 @@ from restaurant_hub.features.ordering.application.ports.out.till_submission_repo
     TillSubmissionRepository,
 )
 from restaurant_hub.features.ordering.domain.value_objects.order_status import OrderStatus
+from restaurant_hub.shared.application.ports.out.clock import Clock
 
 
 class ListTillOrdersUseCase:
     """Os pedidos que não estão no caixa como deviam, com o que digitar."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 — os três repositórios, os códigos, a hora e o guard
         self,
         submissions: TillSubmissionRepository,
         orders: OrderRepository,
         tables: DiningTableRepository,
         product_codes: ProductCodes,
+        clock: Clock,
         guard: AccessGuard,
     ) -> None:
         self._submissions = submissions
         self._orders = orders
         self._tables = tables
         self._product_codes = product_codes
+        self._clock = clock
         self._guard = guard
 
     def execute(self, query: ListTillOrdersQuery) -> tuple[TillOrderResult, ...]:
@@ -46,9 +49,10 @@ class ListTillOrdersUseCase:
             tenant_id=query.tenant_id,
             unit_id=query.unit_id,
         )
+        now = self._clock.now()
         submissions = {
             submission.order_id: submission
-            for submission in self._submissions.list_open(query.tenant_id, query.unit_id)
+            for submission in self._submissions.list_open(query.tenant_id, query.unit_id, now)
         }
         if not submissions:
             return ()
@@ -65,6 +69,6 @@ class ListTillOrdersUseCase:
             for order in orders
             # O pedido pode ter sido cancelado entre as duas leituras.
             if submissions[order.id].needs_attention(
-                cancelled=order.status is OrderStatus.CANCELLED
+                cancelled=order.status is OrderStatus.CANCELLED, now=now
             )
         )

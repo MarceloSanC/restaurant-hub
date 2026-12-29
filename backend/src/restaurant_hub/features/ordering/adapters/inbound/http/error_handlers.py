@@ -49,6 +49,7 @@ from restaurant_hub.features.ordering.domain.exceptions.errors import (
     PendingOrdersError,
     TableOccupiedError,
     TableServiceClosedError,
+    TillHoldRefusedError,
     TillResendRefusedError,
     TillTaskChangedError,
 )
@@ -93,6 +94,7 @@ ORDERING_ERROR_STATUS: Final[dict[type[OrderingFailure], int]] = {
     TillSubmissionNotFoundError: HTTP_NOT_FOUND,
     TillSubmissionConflictError: HTTP_CONFLICT,
     TillTaskChangedError: HTTP_CONFLICT,
+    TillHoldRefusedError: HTTP_CONFLICT,
     TillResendRefusedError: HTTP_CONFLICT,
     InvalidTillSubmissionError: HTTP_UNPROCESSABLE,
 }

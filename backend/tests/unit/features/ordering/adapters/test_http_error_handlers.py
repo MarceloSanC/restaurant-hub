@@ -43,6 +43,7 @@ _FAIXAS = {
         "order_request_reused",
         "till_submission_conflict",
         "till_task_changed",
+        "till_hold_refused",
         "till_resend_refused",
     },
     422: {

@@ -44,12 +44,16 @@ class InMemoryTillSubmissionRepository:
         ]
         return tuple(submission for *_, submission in sorted(due, key=lambda item: item[:2]))
 
-    def list_open(self, tenant_id: TenantId, unit_id: UnitId) -> tuple[TillSubmission, ...]:
+    def list_open(
+        self, tenant_id: TenantId, unit_id: UnitId, now: datetime
+    ) -> tuple[TillSubmission, ...]:
         orders = self._store.orders
         shown = [
             s
             for s in self._of(tenant_id, unit_id)
-            if s.needs_attention(cancelled=orders[s.order_id].status is OrderStatus.CANCELLED)
+            if s.needs_attention(
+                cancelled=orders[s.order_id].status is OrderStatus.CANCELLED, now=now
+            )
         ]
         return tuple(sorted(shown, key=lambda s: (orders[s.order_id].placed_at, s.order_id)))
 

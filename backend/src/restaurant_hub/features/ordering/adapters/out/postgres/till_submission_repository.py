@@ -12,7 +12,10 @@ from restaurant_hub.features.ordering.adapters.out.postgres.tables import orders
 from restaurant_hub.features.ordering.application.ports.out.till_submission_repository import (
     DueUnit,
 )
-from restaurant_hub.features.ordering.domain.entities.till_submission import TillSubmission
+from restaurant_hub.features.ordering.domain.entities.till_submission import (
+    OVERDUE_AFTER,
+    TillSubmission,
+)
 from restaurant_hub.features.ordering.domain.value_objects.identifiers import (
     OrderId,
     TenantId,
@@ -59,12 +62,14 @@ class PostgresTillSubmissionRepository:
         due = _of_unit(tenant_id, unit_id).where(_table.due_at <= now)
         return self._read(due.order_by(_table.due_at, _table.order_id.collate("C")))
 
-    def list_open(self, tenant_id: TenantId, unit_id: UnitId) -> tuple[TillSubmission, ...]:
+    def list_open(
+        self, tenant_id: TenantId, unit_id: UnitId, now: datetime
+    ) -> tuple[TillSubmission, ...]:
         """L-TS4 — a regra é a de `TillSubmission.needs_attention`; o contrato compara as duas."""
         return self._read(
             _of_unit(tenant_id, unit_id)
             .join(orders, orders.c.id == _table.order_id)
-            .where(_needs_attention())
+            .where(_needs_attention(now))
             .order_by(orders.c.placed_at, orders.c.id.collate("C"))
         )
 
@@ -88,7 +93,7 @@ def _of_unit(tenant_id: TenantId, unit_id: UnitId) -> Select[tuple[object, ...]]
     return select(till_submissions).where(_table.tenant_id == tenant_id, _table.unit_id == unit_id)
 
 
-def _needs_attention() -> ColumnElement[bool]:
+def _needs_attention(now: datetime) -> ColumnElement[bool]:
     cancelled = orders.c.status == OrderStatus.CANCELLED.value
     to_remove = and_(
         _table.state.in_(_values(TillState.SENT, TillState.BY_HAND, TillState.UNCERTAIN)),
@@ -100,8 +105,9 @@ def _needs_attention() -> ColumnElement[bool]:
         and_(
             _table.state == TillState.SENT.value,
             func.cardinality(_table.left_out) > 0,
-            _table.settled_task.is_(None),
+            _table.settled_task.is_distinct_from(TillTask.TYPE_ITEMS.value),
         ),
+        _table.due_at <= now - OVERDUE_AFTER,
     )
     return or_(and_(cancelled, to_remove), and_(~cancelled, unsolved))
 

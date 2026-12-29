@@ -41,3 +41,4 @@ class TillProblem(StrEnum):
     # Daqui.
     NO_POS_CODE = "no_pos_code"
     LATE = "late"
+    HELD = "held"  # alguém o tirou da fila para digitar

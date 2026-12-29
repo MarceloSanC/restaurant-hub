@@ -53,7 +53,7 @@ def upgrade() -> None:
         ),
         sa.CheckConstraint(
             "problem IN ('unavailable', 'busy', 'keys_refused', 'not_connected', 'no_open_event', "
-            "'refused', 'answer_lost', 'no_pos_code', 'late')",
+            "'refused', 'answer_lost', 'no_pos_code', 'late', 'held')",
             name="ck_till_submissions_problem_known",
         ),
         sa.CheckConstraint(

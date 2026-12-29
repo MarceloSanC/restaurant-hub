@@ -10,6 +10,7 @@ from restaurant_hub.features.ordering.application.ports.out.till_submission_repo
     DueUnit,
 )
 from restaurant_hub.features.ordering.domain.entities.till_submission import (
+    OVERDUE_AFTER,
     TillSettlement,
     TillSubmission,
 )
@@ -41,6 +42,7 @@ from tests.contract.features.ordering.support import (
 pytestmark = pytest.mark.contract
 
 _MINUTE = timedelta(minutes=1)
+_INSTANT = timedelta(microseconds=1)
 
 
 @pytest.fixture(autouse=True)
@@ -120,26 +122,27 @@ def test_l_ts3_os_que_estao_na_hora_do_mais_antigo(world: World) -> None:
 
 
 def test_l_ts4_a_lista_e_a_regra_da_entidade_em_todo_caso(world: World) -> None:
-    """Estado, motivo, acerto, item de fora e cancelado: o SQL e a entidade concordam em tudo."""
+    """Estado, motivo, acerto, item de fora, cancelado e atraso: o SQL diz o que a entidade diz."""
     cases = [
-        (state, problem, task, left_out, cancelled)
-        for state, problem, task, left_out, cancelled in itertools.product(
+        (state, problem, task, left_out, cancelled, wait)
+        for state, problem, task, left_out, cancelled, wait in itertools.product(
             TillState,
             (None, TillProblem.NO_POS_CODE),
             (None, *TillTask),
             ((), (2,)),
             (False, True),
+            (OVERDUE_AFTER, OVERDUE_AFTER - _INSTANT),
         )
         if problem is not None or state not in {TillState.FAILED, TillState.UNCERTAIN}
     ]
     expected = []
-    for number, (state, problem, task, left_out, cancelled) in enumerate(cases):
+    for number, (state, problem, task, left_out, cancelled, wait) in enumerate(cases):
         id_ = f"o{number:04}"
         order = place(world, id_, minute=number % 7, to_till=True)
         submission = dataclasses.replace(
             TillSubmission.of(order),
             state=state,
-            due_at=NOW if state in {TillState.PENDING, TillState.SENDING} else None,
+            due_at=NOW - wait if state in {TillState.PENDING, TillState.SENDING} else None,
             problem=problem,
             left_out=left_out,
             settlement=None if task is None else TillSettlement(task, "bia", NOW),
@@ -148,10 +151,10 @@ def test_l_ts4_a_lista_e_a_regra_da_entidade_em_todo_caso(world: World) -> None:
         assert world.submissions.save(submission)
         if cancelled:
             advance(world, order, OrderStatus.CANCELLED)
-        if submission.needs_attention(cancelled=cancelled):
+        if submission.needs_attention(cancelled=cancelled, now=NOW):
             expected.append((order.placed_at, id_))
 
-    assert [s.order_id for s in world.submissions.list_open(T1, U1)] == [
+    assert [s.order_id for s in world.submissions.list_open(T1, U1, NOW)] == [
         id_ for _, id_ in sorted(expected)
     ]
     assert expected
@@ -171,7 +174,7 @@ def test_l_ts5_cada_unidade_ve_so_o_seu_e_o_comando_ve_os_enderecos(world: World
     assert (_ids(T1, U1), _ids(T1, U2), _ids(T2, U1)) == (["o1", "o4"], ["o2"], ["o3"])
     assert world.submissions.find_by_order(T2, U1, O1) is None
     assert world.submissions.find_by_order(T1, U2, O1) is None
-    assert world.submissions.list_open(T2, U2) == ()
+    assert world.submissions.list_open(T2, U2, NOW) == ()
     assert world.submissions.list_due_units(NOW) == (DueUnit(T1, U1), DueUnit(T1, U2))
     assert world.submissions.list_due_units(NOW + 60 * _MINUTE) == (
         DueUnit(T1, U1),
