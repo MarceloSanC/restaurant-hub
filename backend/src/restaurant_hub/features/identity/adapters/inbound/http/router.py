@@ -37,6 +37,7 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     ListUsersCommand,
     ProvisionRestaurantCommand,
     RefreshSessionCommand,
+    ReissueSetupLinkCommand,
     RequestPasswordResetCommand,
     RevokeSessionCommand,
     SetPasswordWithTokenCommand,
@@ -102,6 +103,9 @@ from restaurant_hub.features.identity.application.use_cases.provision_restaurant
 from restaurant_hub.features.identity.application.use_cases.refresh_session import (
     RefreshSessionUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.reissue_setup_link import (
+    ReissueSetupLinkUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.request_password_reset import (
     RequestPasswordResetUseCase,
 )
@@ -158,6 +162,7 @@ from .schemas import (
     RefreshRequest,
     RequestPasswordResetRequest,
     SetPasswordRequest,
+    SetupLinkResponse,
     TokenResponse,
     UnitResponse,
     UpdateModuleSettingsRequest,
@@ -229,6 +234,10 @@ def _get_invite_owner() -> InviteOwnerUseCase:
 
 def _get_correct_owner_email() -> CorrectOwnerEmailUseCase:
     _not_wired("correct_owner_email")
+
+
+def _get_reissue_setup_link() -> ReissueSetupLinkUseCase:
+    _not_wired("reissue_setup_link")
 
 
 def _get_request_password_reset() -> RequestPasswordResetUseCase:
@@ -929,6 +938,36 @@ def reactivate_account(
     Mesmas recusas da desativação. A pessoa entra de novo: nenhuma sessão antiga volta.
     """
     return _change_account_status(user_id, actor, guard, use_case, active=True)
+
+
+@router.post("/users/{user_id}/setup-link", response_model=SetupLinkResponse)
+def reissue_setup_link(
+    user_id: PathId,
+    actor: Annotated[AuthenticatedActor, Depends(_authenticated_actor)],
+    guard: Annotated[IdentityGuard, Depends(_get_guard)],
+    use_case: Annotated[ReissueSetupLinkUseCase, Depends(_get_reissue_setup_link)],
+) -> SetupLinkResponse:
+    """Emite outro link para uma conta que ainda não definiu a senha (issue #451, ADR 0.0.0040).
+
+    Quem poderia criar a conta, com o papel e as unidades dela, recebe o link para entregar em
+    mãos; todo link anterior deixa de valer. A borda confere `view_users`; o resto depende da
+    conta e é do use case. A resposta é credencial e não fica em cache.
+
+    - 403 de corpo constante: papel ou unidade fora do alcance do ator, conta de outro
+      restaurante, conta inexistente, e a conta de um dono para o admin que age como dono.
+    - 409: a conta já definiu a senha ou está desativada.
+    """
+    guard.authorize(actor, Permission.VIEW_USERS, tenant_id=actor.claims.tenant_id)
+
+    result = use_case.execute(
+        ReissueSetupLinkCommand(
+            actor_id=actor.claims.subject,
+            tenant_id=actor.claims.tenant_id,
+            user_id=UserId(user_id),
+            acting_tenant_id=actor.acting_tenant_id,
+        )
+    )
+    return SetupLinkResponse(setup_link=result.setup_link)
 
 
 def _change_account_status(

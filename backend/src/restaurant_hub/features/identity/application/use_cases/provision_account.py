@@ -17,9 +17,9 @@ expõe o link no canal `link`, e nenhuma exceção o carrega.
 **O TTL depende do canal.** Um link entregue em mãos não chega em minutos, como
 um e-mail: o gestor imprime hoje e a pessoa começa segunda. Por isso o command
 carrega `handed_over` e o use case escolhe entre `invitation_ttl` (o das 72h da
-2.5) e `handover_ttl` (o de `Settings.handover_link_ttl_hours`). Não há
-reemissão nesta Stage — link perdido é recuperado pelo pedido público de
-redefinição de senha, como qualquer convite (ADR 3.5.0002).
+2.5) e `handover_ttl` (o de `Settings.handover_link_ttl_hours`). Link perdido é
+recuperado pelo pedido público de redefinição de senha (ADR 3.5.0002) ou, desde a
+issue #451, emitido de novo por `ReissueSetupLinkUseCase` (ADR 0.0.0040).
 
 **Conta e token são uma unidade de trabalho** (Stage 2.6, ADR 2.6.0001): se o
 `tokens.add` falha, o `users.add` é desfeito. Fecha o "órfão dentro de identity"

@@ -52,6 +52,7 @@ from restaurant_hub.features.identity.application.dtos.results import (
     ProvisionedAccountResult,
     ProvisionedRestaurantResult,
     RestaurantSizeResult,
+    SetupLinkResult,
     UnitAudienceResult,
     UnitResult,
     UnitTimezoneResult,
@@ -89,6 +90,8 @@ _RESULT_CLASSES = (
     LoginEmailResult,
     # Issue #328 — a conta na listagem do restaurante (ADR 0.0.0035).
     UserSummaryResult,
+    # Issue #451 — o link reemitido; `repr=False`, como o do convite.
+    SetupLinkResult,
     # Stage 13.2 — o restaurante e o número de unidades, pela fachada (ADR 13.2.0001).
     RestaurantSizeResult,
     # Stage 13.6 — os módulos ligados do restaurante (ADR 13.6.0001).
@@ -147,8 +150,9 @@ _ENTITIES_MODULE = "restaurant_hub.features.identity.domain.entities"
 # 58 desde a Stage 9.7, que acrescenta `ReadUnitAudienceCommand` e `UnitAudienceResult`.
 # 61 desde a issue #437, que acrescenta `ChangeMyNameCommand`, `ReadAccountNamesCommand` e
 # `AccountNamesResult`.
-# 62 desde a issue #451, que acrescenta `CorrectOwnerEmailCommand`.
-_TOTAL_DE_DTOS = 62
+# 64 desde a issue #451, que acrescenta `CorrectOwnerEmailCommand`, `ReissueSetupLinkCommand` e
+# `SetupLinkResult`.
+_TOTAL_DE_DTOS = 64
 
 
 def test_create_user_command_tem_unit_ids_vazio_por_padrao() -> None:
@@ -466,6 +470,8 @@ _COMMANDS_QUE_AGEM_POR_ATOR = frozenset(
         "ChangeAccountStatusCommand",
         # Issue #451 (ADR 0.0.0040) — a plataforma corrige o e-mail de um dono pendente.
         "CorrectOwnerEmailCommand",
+        # Issue #451 (ADR 0.0.0040) — outro link para uma conta pendente.
+        "ReissueSetupLinkCommand",
     }
 )
 

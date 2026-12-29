@@ -380,6 +380,9 @@ class TestSchemasDeResposta:
                     # A única resposta que legitimamente carrega token é a do
                     # login/rotação, e ali o token **é** o produto da rota.
                     continue
+                if (nome, campo) == ("SetupLinkResponse", "setup_link"):
+                    # Issue #451 (ADR 0.0.0040) — o link reemitido é o produto da rota.
+                    continue
                 for proibido in proibidos:
                     assert proibido not in campo.lower(), f"{nome}.{campo}"
 

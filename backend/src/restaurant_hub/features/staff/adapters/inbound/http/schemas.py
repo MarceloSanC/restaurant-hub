@@ -372,9 +372,9 @@ class EmployeeLoginResponse(BaseModel):
     """A resposta de R17: o registro vinculado e, só no canal `link`, o segredo.
 
     `setup_link` é `null` no canal `email` — o link foi por e-mail e a API não o
-    repete. No canal `link` é o único ponto em que o valor de um token de
-    definição de senha sai por API (carve-out do ADR 3.5.0002), para quem acabou
-    de provar `manage_staff` **e** `manage_users` sobre a unidade. É `SetupLink`, e
+    repete. No canal `link` o valor de um token de definição de senha sai por API
+    (carve-out do ADR 3.5.0002; o outro é a reemissão do ADR 0.0.0040), para quem
+    acabou de provar `manage_staff` **e** `manage_users` sobre a unidade. É `SetupLink`, e
     a marca dele mantém a resposta fora de cache (decisão 6 do módulo).
     """
 

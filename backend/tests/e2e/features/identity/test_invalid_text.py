@@ -94,6 +94,7 @@ _CORPOS: dict[tuple[str, str], tuple[str | None, dict[str, Any]]] = {
     ("PATCH", "/users/{user_id}"): ("dono", {"role": "manager", "unit_ids": ["{unit_id}"]}),
     ("POST", "/users/{user_id}/deactivation"): ("dono", {}),
     ("POST", "/users/{user_id}/reactivation"): ("dono", {}),
+    ("POST", "/users/{user_id}/setup-link"): ("dono", {}),
     ("GET", "/module-settings"): ("dono", {}),
     ("PUT", "/module-settings"): ("dono", {"modules": {"scheduling": True}, "expected_version": 0}),
     ("GET", "/signups/availability"): (None, {}),

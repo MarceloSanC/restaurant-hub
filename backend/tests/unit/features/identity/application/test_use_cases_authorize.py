@@ -26,6 +26,7 @@ import pathlib
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import get_type_hints
 
 import pytest
@@ -43,6 +44,7 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     ListPlatformRestaurantsCommand,
     ListUsersCommand,
     ProvisionRestaurantCommand,
+    ReissueSetupLinkCommand,
     StartImpersonationCommand,
     UpdateModuleSettingsCommand,
     UpdateUserAccessCommand,
@@ -92,6 +94,9 @@ from restaurant_hub.features.identity.application.use_cases.list_users import (
 )
 from restaurant_hub.features.identity.application.use_cases.provision_restaurant import (
     ProvisionRestaurantUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.reissue_setup_link import (
+    ReissueSetupLinkUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.start_impersonation import (
     StartImpersonationUseCase,
@@ -154,7 +159,14 @@ U2 = UnitId("unit-2")
 UNIDADES_PEDIDAS = (U2, U1, U2)
 # Os parâmetros de construtor que não são port: não têm o que espionar.
 ESCALARES = frozenset(
-    {"invitation_ttl", "base_url", "authorizer", "access_token_ttl", "refresh_token_ttl"}
+    {
+        "invitation_ttl",
+        "handover_ttl",
+        "base_url",
+        "authorizer",
+        "access_token_ttl",
+        "refresh_token_ttl",
+    }
 )
 
 
@@ -461,6 +473,16 @@ def _correct_owner_email(autorizador: object) -> Montagem:
     )
 
 
+def _reissue_setup_link(autorizador: object) -> Montagem:
+    return montar(
+        ReissueSetupLinkUseCase,
+        ReissueSetupLinkCommand(actor_id=ATOR, tenant_id=TENANT, user_id=ALVO),
+        _com_convite_aberto(_grafo_de_contas(), Role.MANAGER),
+        autorizador,
+        {"handover_ttl": timedelta(hours=168), "base_url": "https://app.exemplo.com"},
+    )
+
+
 def _get_module_settings(autorizador: object) -> Montagem:
     return montar(
         GetModuleSettingsUseCase,
@@ -501,6 +523,7 @@ CENARIOS: dict[str, Callable[[object], Montagem]] = {
     "change_account_status": _change_account_status,
     # Issue #451 (ADR 0.0.0040) — a plataforma corrige o e-mail de um dono pendente.
     "correct_owner_email": _correct_owner_email,
+    "reissue_setup_link": _reissue_setup_link,
     # Stage 13.6 (ADR 13.6.0001) — ler e gravar os módulos ligados.
     "get_module_settings": _get_module_settings,
     "update_module_settings": _update_module_settings,
@@ -545,6 +568,20 @@ def _composto(command: object) -> list[AuthorizeActionCommand]:
     return [_pedido(command, p, command.tenant_id, u) for p in permissoes for u in command.unit_ids]
 
 
+def _do_papel(
+    command: object, role: Role, unit_ids: tuple[UnitId, ...]
+) -> list[AuthorizeActionCommand]:
+    """O requisito de criar a conta com o papel e as unidades que ela já tem (issue #451)."""
+    alvo = SimpleNamespace(
+        actor_id=command.actor_id,
+        tenant_id=command.tenant_id,
+        acting_tenant_id=command.acting_tenant_id,
+        role=role,
+        unit_ids=unit_ids,
+    )
+    return _composto(alvo)
+
+
 def _edicao_de_acesso(command: object) -> list[AuthorizeActionCommand]:
     """Issue #328 (ADR 0.0.0035): `view_users` antes de tudo e, já conhecida a conta, o
     requisito de criá-la **como está** (gerente da unidade 1, em `_grafo_de_contas`) e
@@ -581,6 +618,11 @@ _MATRIZ_R3: dict[str, Callable[[object], list[AuthorizeActionCommand]]] = {
         _pedido(c, Permission.DEACTIVATE_USERS, c.tenant_id, U1),
     ],
     "correct_owner_email": lambda c: [_pedido(c, Permission.MANAGE_PLATFORM, None)],
+    # Issue #451 — `view_users` e, lida a conta, o requisito de criá-la como está.
+    "reissue_setup_link": lambda c: [
+        _pedido(c, Permission.VIEW_USERS, c.tenant_id),
+        *_do_papel(c, Role.MANAGER, (U1,)),
+    ],
     "get_module_settings": lambda c: [_pedido(c, Permission.VIEW_MODULE_SETTINGS, c.tenant_id)],
     "update_module_settings": lambda c: [_pedido(c, Permission.MANAGE_TENANT, c.tenant_id)],
 }
@@ -637,6 +679,8 @@ _SEM_TENANT_NO_RESULT = frozenset(
         "list_users",
         "get_module_settings",
         "update_module_settings",
+        # Issue #451 — devolve só o link; o alcance é de `test_reissue_setup_link.py`.
+        "reissue_setup_link",
     }
 )
 
@@ -761,6 +805,7 @@ _FORMA_R3: dict[str, tuple[str, str, str | None]] = {
     "update_user_access": ("frozenset({Permission.VIEW_USERS})", "<p>.tenant_id", None),
     "change_account_status": ("frozenset({Permission.VIEW_USERS})", "<p>.tenant_id", None),
     "correct_owner_email": ("frozenset({Permission.MANAGE_PLATFORM})", "None", None),
+    "reissue_setup_link": ("frozenset({Permission.VIEW_USERS})", "<p>.tenant_id", None),
     "get_module_settings": (
         "frozenset({Permission.VIEW_MODULE_SETTINGS})",
         "<p>.tenant_id",

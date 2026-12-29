@@ -111,6 +111,16 @@ class ProvisionedAccountResult:
 
 
 @dataclass(frozen=True)
+class SetupLinkResult:
+    """O link reemitido de uma conta pendente (issue #451, ADR 0.0.0040).
+
+    É credencial viva: `repr=False` pela razão de `ProvisionedAccountResult.setup_link`.
+    """
+
+    setup_link: str = field(repr=False)
+
+
+@dataclass(frozen=True)
 class ProvisionedRestaurantResult:
     """Restaurante provisionado **com** o seu primeiro `owner` (ADR 0.0.0014).
 

@@ -476,6 +476,22 @@ class CorrectOwnerEmailCommand:
 
 
 @dataclass(frozen=True)
+class ReissueSetupLinkCommand:
+    """Outro link de definição de senha para uma conta pendente (issue #451, ADR 0.0.0040).
+
+    Attributes:
+        actor_id: quem pede — o ator que o use case autoriza.
+        tenant_id: o restaurante do ator, vindo do token; a conta alvo tem de ser dele.
+        user_id: a conta que ainda não definiu a senha.
+    """
+
+    actor_id: UserId
+    tenant_id: RestaurantId | None
+    user_id: UserId
+    acting_tenant_id: RestaurantId | None = None
+
+
+@dataclass(frozen=True)
 class SetPasswordWithTokenCommand:
     """Redenção de um token de setup: define a senha da conta.
 

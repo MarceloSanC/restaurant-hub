@@ -347,6 +347,12 @@ class UpdateUserAccessRequest(BaseModel):
         return self
 
 
+class SetupLinkResponse(BaseModel):
+    """O link de definição de senha, para entregar em mãos (issue #451). Sai uma vez só."""
+
+    setup_link: Credential
+
+
 class ProvisionedRestaurantResponse(BaseModel):
     """Restaurante provisionado, com o dono criado na mesma unidade de trabalho."""
 
