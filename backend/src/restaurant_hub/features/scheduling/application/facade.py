@@ -8,6 +8,9 @@ O primeiro consumidor é timeclock (ADR 7.4.0002), e só sai o que a comparaçã
 realizado usa (`shift-scheduling.md` §3.10.3): os turnos alocados, com as horas já calculadas
 aqui, e o horário de corte de cada dia. Demanda, vaga aberta, marca de exceção, trilha e
 versão ficam de fora. A escala lida é a **vigente**: salvar é publicar (ADR 4.1.0001).
+
+O segundo é o hub (Stage 8.1, ADR 8.1.0001), por um método próprio, `list_staffed_days`: ele mede
+cobertura, então recebe as vagas de cada dia com quem as ocupa. O ponto segue sem ver demanda.
 """
 
 from dataclasses import dataclass
@@ -64,6 +67,44 @@ class PlannedDays:
     current_cutoff: time
 
 
+@dataclass(frozen=True)
+class StaffedAssignment:
+    """Quem ocupa uma vaga, e por quanto tempo.
+
+    Attributes:
+        employee_id: o registro alocado, ativo ou não: quem consome reconcilia com staff.
+        planned_minutes: as horas da alocação, em minutos, já sem o intervalo.
+        counts_toward_workload: falso no período extra, que não conta para a carga contratada.
+    """
+
+    employee_id: str
+    planned_minutes: int
+    counts_toward_workload: bool
+
+
+@dataclass(frozen=True)
+class StaffedDemand:
+    """As vagas de uma função numa faixa: quantas se pediram e quem está nelas."""
+
+    operational_day: date
+    quantity: int
+    assignments: tuple[StaffedAssignment, ...]
+
+
+@dataclass(frozen=True)
+class StaffedDays:
+    """As vagas de um intervalo de dias numa unidade.
+
+    Attributes:
+        scheduled_days: os dias do intervalo cobertos por uma escala, em ordem. Dia fora daqui é
+            dia **sem escala**, e não dia sem vaga.
+        demands: as vagas dos dias do intervalo, sem ordem prometida.
+    """
+
+    scheduled_days: tuple[date, ...]
+    demands: tuple[StaffedDemand, ...]
+
+
 class ScheduleReadFacade:
     """As leituras de scheduling que outro BC pode fazer, sem autorizar."""
 
@@ -94,6 +135,51 @@ class ScheduleReadFacade:
             },
             current_cutoff=settings_of(self._config, TenantId(tenant_id)).calendar.day_cutoff.at,
         )
+
+    def list_staffed_days(
+        self, tenant_id: str, unit_id: str, first_day: date, last_day: date
+    ) -> StaffedDays:
+        """As vagas de `first_day` a `last_day`, inclusive, na escala vigente."""
+        schedules = self._schedules.list_in_range(
+            TenantId(tenant_id), UnitId(unit_id), first_day, last_day
+        )
+        return StaffedDays(
+            scheduled_days=tuple(
+                sorted(
+                    day
+                    for schedule in schedules
+                    for day in schedule.period.operational_days
+                    if first_day <= day <= last_day
+                )
+            ),
+            demands=tuple(
+                demand
+                for schedule in schedules
+                for demand in _staffed_demands(schedule)
+                if first_day <= demand.operational_day <= last_day
+            ),
+        )
+
+
+def _staffed_demands(schedule: Schedule) -> list[StaffedDemand]:
+    return [
+        StaffedDemand(
+            operational_day=schedule.operational_day_of(band),
+            quantity=demand.quantity.value,
+            assignments=tuple(
+                StaffedAssignment(
+                    employee_id=str(assignment.employee_id),
+                    planned_minutes=band.time_range.worked_minutes(
+                        band.effective_break_of(assignment)
+                    ),
+                    counts_toward_workload=assignment.counts_toward_workload,
+                )
+                for assignment in demand.assignments
+            ),
+        )
+        for band in schedule.bands
+        for demand in band.demands
+    ]
 
 
 def _assignments(schedule: Schedule) -> list[PlannedAssignment]:
