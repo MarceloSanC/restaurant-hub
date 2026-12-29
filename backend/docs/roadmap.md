@@ -502,8 +502,8 @@ Eyemobile e, para validar, a chave da 10.6).
 | `13.5-self-signup` | Cadastro público: cria restaurante e dono, confirma o e-mail, registra o aceite dos termos e começa o teste grátis | texto dos termos de uso |
 | `13.6-module-settings` | Módulos ligados por restaurante no servidor; hoje a preferência vive no navegador (ADR 0.0.0007 do frontend) | cobrar por módulo |
 
-**Já dá para construir sem resposta nem acesso externo:** 13.1, 13.2, 13.5 e 13.6. **Espera:** 13.3
-(provedor escolhido e conta de testes aberta pelo dono da plataforma) e 13.4 (resposta sobre
+**Já dá para construir sem resposta nem acesso externo:** 13.1, 13.2, 13.5 e 13.6. **Espera:** a
+validação da 13.3 (conta de testes no Asaas, aberta pelo dono da plataforma) e 13.4 (resposta sobre
 atraso). Abrir o cadastro ao público espera ainda o envio real de e-mail (#171), a hospedagem (6.2)
 e os termos de uso.
 
