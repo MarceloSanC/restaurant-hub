@@ -239,7 +239,7 @@ graph LR
 | `10.2-eyemobile-adapter` | Cliente da API do Eyemobile | adapters/out/eyemobile (pos) | done | `10.1-daily-sales-import` |
 | `10.3-eyemobile-connection` | Chaves, loja por unidade e sincronização manual | vertical (pos) | done | `10.2-eyemobile-adapter` |
 | `10.4-scheduled-sales-sync` | Comando de sincronização diária | adapters/inbound/cli (pos) | done | `10.3-eyemobile-connection` |
-| `10.5-catalog-import-from-pos` | Produtos trazidos do PDV | vertical (catalog) + pos (fachada) | draft | `9.1-catalog-products`, `10.3-eyemobile-connection` |
+| `10.5-catalog-import-from-pos` | Produtos trazidos do PDV | vertical (catalog) + pos (fachada) | done | `9.1-catalog-products`, `10.3-eyemobile-connection` |
 | `10.6-eyemobile-live-validation` | Validação com a conta real (ASSUM-2) | adapters/out/eyemobile (pos) | draft | `10.3-eyemobile-connection` |
 | `11.1-ordering-domain` | Mesa, atendimento e pedido | domain + application (ordering) | done | — |
 | `11.2-ordering-staff-api` | Mesas, QR code e fila da cozinha | adapters/out/postgres + adapters/inbound/http (ordering) | done | `11.1-ordering-domain` |
@@ -626,6 +626,7 @@ esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que em
 | 2026-12-28 | Stage `10.2-eyemobile-adapter` concluída (`done`): port `SalesFeed` e cliente da API pública do Eyemobile (lojas, produtos e vendas por dia do turno), testado contra um servidor falso montado pela especificação 1.10.0; suposições num módulo só e lista do que falta provar com a chave na 10.6 (ADR 10.2.0001). Step 10 passa a `in_progress` | Execução da Stage 10.2 — issue #372 |
 | 2026-12-28 | Stage `10.3-eyemobile-connection` concluída (`done`): chaves do PDV cifradas por restaurante (ADR 10.3.0001), loja do Eyemobile por unidade, sincronização manual de até 7 dias pelo caminho do arquivo e permissão `manage_pos_connection` só do dono (ADR 10.3.0002), migration `0026`; dependência `cryptography` | Execução da Stage 10.3 — issue #372 |
 | 2026-12-28 | Stage `10.4-scheduled-sales-sync` concluída (`done`): `python -m restaurant_hub.cli sync-sales` relê os sete dias até ontem de todas as unidades ligadas, sem trocar a venda enviada por arquivo, e `sync-timeclock` faz o mesmo papel para os relógios; a falha de uma unidade não impede as outras (ADR 10.4.0001). Falta o agendador, da Stage 6.2 | Execução da Stage 10.4 — issue #400 |
+| 2026-12-28 | Stage `10.5-catalog-import-from-pos` concluída (`done`): prévia e confirmação em `/products/pos-import`, que cadastram os produtos do PDV ou ligam o código aos que já existem, sem trocar nome, grupo nem código; `PosProductFacade` em pos (ADR 10.5.0001). Falta a tela | Execução da Stage 10.5 — issue #400 |
 
 ## Próxima revisão de roadmap
 
