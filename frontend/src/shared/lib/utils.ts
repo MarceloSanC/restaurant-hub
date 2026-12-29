@@ -11,6 +11,11 @@ export function newId(): string {
   return crypto.randomUUID()
 }
 
+/** Texto sem acento nem caixa, para busca ("joao" acha "João"). */
+export function foldText(text: string): string {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+}
+
 /** Agrupa uma lista por chave preservando a ordem de chegada. */
 export function groupBy<T, K extends string>(items: readonly T[], key: (item: T) => K): Map<K, T[]> {
   const out = new Map<K, T[]>()

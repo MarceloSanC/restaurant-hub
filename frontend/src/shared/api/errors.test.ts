@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ApiError, errorMessage, isApiError, messageFor } from './errors'
+import { ApiError, errorCode, errorMessage, isApiError, messageFor } from './errors'
 
 describe('messageFor', () => {
   it('not_available com Stage', () => {
@@ -91,5 +91,16 @@ describe('isApiError / errorMessage', () => {
     expect(errorMessage(new Error('falhou'))).toBe('falhou')
     expect(errorMessage('texto')).toBe('Erro inesperado.')
     expect(errorMessage(undefined)).toBe('Erro inesperado.')
+  })
+})
+
+describe('errorCode', () => {
+  it('lê o `code` da recusa e tolera corpo sem ele', () => {
+    const refusal = (payload: unknown) => new ApiError({ status: 409, type: 'inventory_error', payload })
+    expect(errorCode(refusal({ detail: 'x', type: 'inventory_error', code: 'ingredient_in_use' }))).toBe('ingredient_in_use')
+    expect(errorCode(refusal({ detail: 'x' }))).toBeNull()
+    expect(errorCode(refusal({ code: 7 }))).toBeNull()
+    expect(errorCode(refusal(null))).toBeNull()
+    expect(errorCode(new Error('x'))).toBeNull()
   })
 })

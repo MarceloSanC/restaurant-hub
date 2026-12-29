@@ -10,7 +10,7 @@ import { FieldGroup, FormError } from '@/shared/ui/field'
 import { toast } from '@/shared/ui/misc'
 import { grantableRoles } from '@/entities/session'
 import { accessChange } from '../access'
-import { usersApi, usersKeys } from '../api'
+import { usersApi, usersKeys } from '@/entities/users'
 import { buildAccessSchema, resolveUnitIds, type AccessValues } from '../schemas'
 import { AccessFields } from './AccessFields'
 

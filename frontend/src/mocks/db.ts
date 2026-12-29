@@ -1,5 +1,16 @@
 import type { TimeclockSettings } from '@/shared/api/planned'
-import type { AccountStatus, Employee, OperationalCalendar, Role, ScheduleSummary, SchedulingSettings, TimeRange } from '@/shared/api/schema'
+import type {
+  AccountStatus,
+  Employee,
+  Measure,
+  OperationalCalendar,
+  Product,
+  Role,
+  ScheduleSummary,
+  SchedulingSettings,
+  StockEntryKind,
+  TimeRange,
+} from '@/shared/api/schema'
 import type { IsoDate, NaiveDateTime } from '@/shared/lib/datetime'
 import { readJson, removeKey, STORAGE_PREFIX, writeJson } from '@/shared/lib/storage'
 
@@ -106,6 +117,29 @@ export interface MockTimeRecord {
   kind: 'in' | 'out'
 }
 
+export type MockProduct = Product & { tenant_id: string }
+
+export interface MockIngredient {
+  id: string
+  tenant_id: string
+  name: string
+  measure: Measure
+}
+
+/** Quantidades em milésimos inteiros (a maior escala do backend é três casas): soma exata. */
+export interface MockStockEntry {
+  unit_id: string
+  ingredient_id: string
+  number: number
+  kind: StockEntryKind
+  delta: number
+  balance_after: number
+  recorded_by: string
+  recorded_at: string
+  note: string | null
+  reverses: number | null
+}
+
 export interface MockEmail {
   id: string
   to: string
@@ -128,6 +162,9 @@ export interface MockDb {
   settings: Record<string, SchedulingSettings>
   timeclock: Record<string, TimeclockSettings & { last_sync_at: string | null }>
   timeRecords: MockTimeRecord[]
+  products: MockProduct[]
+  ingredients: MockIngredient[]
+  stockEntries: MockStockEntry[]
   outbox: MockEmail[]
 }
 
@@ -147,7 +184,8 @@ export function getDb(): MockDb {
   if (db) return db
   if (!seedFn) throw new Error('[mock] banco não configurado')
   const stored = persist ? readJson<MockDb | null>(KEY, null) : null
-  db = stored && stored.version === 1 ? stored : seedFn()
+  // O banco salvo antes de uma coleção nova existir a recebe da semente, sem perder o que a pessoa fez.
+  db = stored && stored.version === 1 ? { ...seedFn(), ...stored } : seedFn()
   return db
 }
 
