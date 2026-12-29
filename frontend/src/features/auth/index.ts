@@ -1,3 +1,6 @@
 export { LoginPage } from './LoginPage'
 export { ForgotPasswordPage } from './ForgotPasswordPage'
 export { SetPasswordPage } from './SetPasswordPage'
+export { SignupPage } from './SignupPage'
+export { ConfirmSignupPage } from './ConfirmSignupPage'
+export { TermsPage } from './TermsPage'

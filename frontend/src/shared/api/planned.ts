@@ -124,11 +124,8 @@ export interface HubOverview {
 }
 
 // ── módulos (Steps 9–13) ────────────────────────────────────────────────────
-export type ModuleId = 'scheduling' | 'timeclock' | 'hub' | 'inventory' | 'pos' | 'table-orders' | 'delivery' | 'billing'
-
-export interface ModuleSettings {
-  enabled: Record<ModuleId, boolean>
-}
+/** Id de rota e de catálogo na SPA; a API chama `table-orders` de `ordering` (`entities/modules`). */
+export type ModuleId = 'scheduling' | 'timeclock' | 'hub' | 'inventory' | 'pos' | 'table-orders' | 'delivery'
 
 /** Re-exports convenientes para quem só lida com contratos previstos. */
 export type { EmployeeResponse, JobFunctionResponse, UnitResponse, UserResponse }

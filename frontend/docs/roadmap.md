@@ -34,7 +34,7 @@ explica o escopo; não há contrato para construir tela.
 | 10 | Integração Eyemobile | not_started | descrito | backend 10.1 → 10.6; frontend 10.1 → 10.2 |
 | 11 | Pedidos em mesa | in_progress (11.1 a 11.3 entregues) | **live** (issue #391): mesas da unidade (criar, renomear, desativar, QR code imprimível e a troca dele), atendimento (abrir, lançar pelo cardápio, cancelar, encerrar com a conta) e fila da cozinha, também em tela fixa; o módulo nasce desligado e é ligado no servidor | backend 11.4 e 11.5; frontend 11.2 |
 | 12 | Delivery | not_started | descrito | backend 12.1 → 12.5; frontend 12.1 → 12.2 |
-| 13 | Auto-cadastro e cobrança | not_started | descrito | backend 13.1 → 13.6; frontend 13.1 → 13.3 |
+| 13 | Auto-cadastro e cobrança | in_progress (13.1 a 13.6 entregues; fechar o Step é do roadmap do backend) | **live** (issue #401): módulos ligados no servidor; assinatura do dono com a cobrança pela página do provedor, lista do admin com o pagamento recebido por fora, aviso de atraso e de só consulta; cadastro público com confirmação por e-mail | texto dos termos de uso, preço e provedor de pagamento (configuração do servidor) |
 
 ## Tabela de Stages
 
@@ -54,9 +54,9 @@ explica o escopo; não há contrato para construir tela.
 | `11.2-public-table-page` | Página do cliente (celular ou tablet) e edição do cardápio | draft | backend 11.3 e 11.4 |
 | `12.1-delivery-screens` | Entregadores, entregas e saídas | draft | backend 12.2 e 12.3 |
 | `12.2-courier-page` | Página do entregador aberta por link | draft | backend 12.4 |
-| `13.1-subscription-screens` | Assinatura do restaurante, para o dono e para o admin | draft | backend 13.2 |
-| `13.2-self-signup-and-onboarding` | Cadastro público e lista guiada dos primeiros passos | draft | backend 13.5 |
-| `13.3-module-settings-live` | Módulos ligados lidos do servidor | draft | backend 13.6 |
+| `13.1-subscription-screens` | Assinatura do restaurante, para o dono e para o admin, e o aviso do restaurante que só consulta (issue #401) | done | backend 13.2, 13.3 e 13.4 |
+| `13.2-self-signup-and-onboarding` | Cadastro público e lista guiada dos primeiros passos (issue #401); o texto dos termos de uso está pendente em `/termos` | done | backend 13.5 |
+| `13.3-module-settings-live` | Módulos ligados lidos e gravados no servidor (issue #401) | done | backend 13.6 |
 
 > **Deriva do contrato:** resolvida pela Stage 2.1 (issue #9) — snapshot regravado do backend `294d3463`
 > (40 operações; a única diferença para `211d02be` é `GET /me`).
@@ -85,6 +85,5 @@ Cada uma é disparada por um evento do backend ou do piloto — não têm data.
 | Débito | Onde | Quita quando |
 |---|---|---|
 | Refresh token em storage legível por script | ADR 0.0.0006 | pedido #6 ao backend |
-| Módulos por navegador (o diretório de unidades saiu na 2.1) | ADR 0.0.0007 | Stage `13.3-module-settings-live` (backend 13.6) |
 | O mock de escala é uma aproximação da application do backend (códigos de erro derivados do texto) | `stages/3.1-backend-live-contract/technical.md` §5 | — (o contrato já é o real; o mock segue como oráculo de teste) |
 | Sem suíte e2e em navegador; há roteiros live versionados por Stage (`scripts/live-smoke/`, desde a 2.1; o passeio por papel da 3.1 virou `roles.mjs`, issue #293 do monorepo) | issue #6 | Stage `1.x-e2e-browser` |

@@ -43,7 +43,7 @@ function ModuleCard({ module, enabled }: { module: ProductModule; enabled: boole
 /** `/modulos` — o roteiro do produto para quem usa: o que existe, o que é prévia e o que vem. */
 export function ModulesOverviewPage() {
   const { tenantId, can } = useSession()
-  const { preferences } = useModules(tenantId)
+  const { preferences, loading } = useModules(tenantId)
 
   return (
     <Page>
@@ -86,7 +86,7 @@ export function ModulesOverviewPage() {
             ) : (
               <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {modules.map((module) => (
-                  <ModuleCard key={module.id} module={module} enabled={tenantId ? preferences[module.id] !== false : null} />
+                  <ModuleCard key={module.id} module={module} enabled={tenantId && !loading ? preferences[module.id] : null} />
                 ))}
               </ul>
             )}

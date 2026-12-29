@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ApiError, errorCode, errorMessage, isApiError, messageFor } from './errors'
+import { ApiError, errorCode, errorMessage, isApiError, messageFor, READ_ONLY_MESSAGE } from './errors'
 
 describe('messageFor', () => {
   it('not_available com Stage', () => {
@@ -102,5 +102,26 @@ describe('errorCode', () => {
     expect(errorCode(refusal({ code: 7 }))).toBeNull()
     expect(errorCode(refusal(null))).toBeNull()
     expect(errorCode(new Error('x'))).toBeNull()
+  })
+})
+
+describe('restaurante que só consulta (403 `subscription_read_only`)', () => {
+  const refusal = (code?: string) =>
+    new ApiError({ status: 403, type: 'billing_error', detail: 'a assinatura do restaurante não está em dia', payload: { type: 'billing_error', code } })
+
+  it('tem mensagem própria, com o caminho do dono, e não se passa por falta de permissão', () => {
+    const error = refusal('subscription_read_only')
+    expect(error.message).toBe(READ_ONLY_MESSAGE)
+    expect(error.message).toContain('Configurações › Assinatura')
+    expect(error.isReadOnly).toBe(true)
+    expect(error.isForbidden).toBe(false)
+  })
+
+  it('outro 403 continua sendo falta de permissão', () => {
+    for (const error of [refusal('outra_coisa'), refusal(), new ApiError({ status: 403, type: 'forbidden' })]) {
+      expect(error.message).toBe('Você não tem permissão para esta ação.')
+      expect(error.isReadOnly).toBe(false)
+      expect(error.isForbidden).toBe(true)
+    }
   })
 })

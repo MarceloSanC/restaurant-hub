@@ -342,6 +342,24 @@ export type OrderItemRequest = Schemas['OrderItemRequest']
 export type ChangeOrderStatusRequest = Schemas['ChangeOrderStatusRequest']
 export type QueuedOrder = Schemas['QueuedOrderResponse']
 
+// ── billing: assinatura do restaurante e cobrança (Stages 13.2 e 13.3 do backend) ──
+// Dinheiro viaja em texto decimal com ponto e duas casas (`"150.00"`), nos dois sentidos.
+/** `unit_price` e `monthly_amount` são `null` sem preço definido; `read_only*`, com o bloqueio desligado no servidor. */
+export type Subscription = Schemas['SubscriptionResponse']
+export type SubscriptionStatus = Schemas['SubscriptionStatus']
+export type PaymentMethod = Schemas['PaymentMethod']
+export type IssueChargeRequest = Schemas['IssueChargeRequest']
+/** `paid`: já estava paga, e a assinatura foi estendida; `payment_page_url` só vem na aberta. */
+export type Charge = Schemas['ChargeResponse']
+export type RecordPaymentRequest = Schemas['RecordPaymentRequest']
+
+// ── billing: cadastro público (Stage 13.5 do backend; as rotas só existem com ele ligado) ──
+/** 202 com corpo vazio, haja conta com o e-mail ou não (ADR 13.5.0002 do backend). */
+export type SignupRequest = Schemas['SignupRequest']
+export type ConfirmSignupRequest = Schemas['ConfirmSignupRequest']
+/** `setup_link` é o `/definir-senha?token=` do dono. */
+export type ConfirmSignupResponse = Schemas['ConfirmSignupResponse']
+
 // ── servidor ────────────────────────────────────────────────────────────────
 /** `GET /health`, na raiz do servidor e sem credencial; `unavailable` vem com 503 (ADR 0.0.0033 do backend). */
 export type HealthResponse = Schemas['HealthResponse']

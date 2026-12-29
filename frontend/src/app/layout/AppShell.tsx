@@ -15,6 +15,7 @@ import { ROLE_LABELS, useSession } from '@/entities/session'
 import { rememberUnit, useCurrentUnit, useWorkspace } from '@/entities/workspace'
 import { useModules } from '@/entities/modules'
 import { buildNavigation, type NavSection } from '../navigation'
+import { SubscriptionBanner } from './SubscriptionBanner'
 import { IMPERSONATION_BANNER_HEIGHT, ImpersonationBanner } from './ImpersonationBanner'
 
 function SidebarNav({ sections, onNavigate }: { sections: NavSection[]; onNavigate?: () => void }) {
@@ -233,6 +234,7 @@ export function AppShell() {
             <UserMenu />
           </header>
           <main id="conteudo" data-print-root className="flex-1 px-4 py-6 md:px-8 md:py-8" tabIndex={-1}>
+            <SubscriptionBanner />
             <Suspense fallback={<PageSkeleton />}>
               <Outlet />
             </Suspense>

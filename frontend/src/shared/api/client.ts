@@ -118,6 +118,7 @@ const SERVER_TYPES: ReadonlySet<string> = new Set([
   'catalog_error',
   'inventory_error',
   'ordering_error',
+  'billing_error',
   'validation_error',
   'domain_error',
   'internal_error',

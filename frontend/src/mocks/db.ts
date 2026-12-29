@@ -215,6 +215,40 @@ export interface MockTableOrder {
   version: number
 }
 
+/** Módulos ligados (Stage 13.6); restaurante sem linha aqui nunca gravou a escolha. */
+export interface MockModuleSettings {
+  tenant_id: string
+  modules: Record<string, boolean>
+  version: number
+}
+
+/** As datas gravadas (ADR 13.1.0001 do backend): o estado é calculado. Restaurante sem linha está em teste sem prazo. */
+export interface MockSubscription {
+  tenant_id: string
+  trial_ends_on: IsoDate | null
+  paid_through: IsoDate | null
+  billing_day: number | null
+  cancelled_on: IsoDate | null
+}
+
+/** O que no backend é configuração do servidor. */
+export interface MockBilling {
+  unit_price: string | null
+  blocks_writes: boolean
+  /** Há provedor de pagamento configurado. */
+  online_payment: boolean
+  /** Cadastro público ligado, e a versão dos termos em vigor. */
+  signup_enabled: boolean
+  terms_version: string
+}
+
+/** Cadastro público à espera da confirmação do e-mail (Stage 13.5). */
+export interface MockSignup {
+  token: string
+  restaurant_name: string
+  email: string
+}
+
 export interface MockEmail {
   id: string
   to: string
@@ -249,6 +283,9 @@ export interface MockDb {
   diningTables: MockDiningTable[]
   tableServices: MockTableService[]
   tableOrders: MockTableOrder[]
+  subscriptions: MockSubscription[]
+  billing: MockBilling
+  signups: MockSignup[]
   outbox: MockEmail[]
 }
 

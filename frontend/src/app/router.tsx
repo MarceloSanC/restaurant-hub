@@ -17,10 +17,14 @@ function page<T>(loader: () => Promise<T>, name: keyof T) {
 const LoginPage = page(() => import('@/features/auth'), 'LoginPage')
 const ForgotPasswordPage = page(() => import('@/features/auth'), 'ForgotPasswordPage')
 const SetPasswordPage = page(() => import('@/features/auth'), 'SetPasswordPage')
+const SignupPage = page(() => import('@/features/auth'), 'SignupPage')
+const ConfirmSignupPage = page(() => import('@/features/auth'), 'ConfirmSignupPage')
+const TermsPage = page(() => import('@/features/auth'), 'TermsPage')
 // ── shell ───────────────────────────────────────────────────────────────────
 const HomePage = page(() => import('@/features/home'), 'HomePage')
 const RestaurantsPage = page(() => import('@/features/platform'), 'RestaurantsPage')
 const ChooseRestaurantPage = page(() => import('@/features/platform'), 'ChooseRestaurantPage')
+const SubscriptionsPage = page(() => import('@/features/billing'), 'SubscriptionsPage')
 const JobFunctionsPage = page(() => import('@/features/job-functions'), 'JobFunctionsPage')
 const EmployeesPage = page(() => import('@/features/employees'), 'EmployeesPage')
 const NewEmployeePage = page(() => import('@/features/employees'), 'NewEmployeePage')
@@ -85,6 +89,11 @@ export const routes = [
     path: '/u/:unitId/cozinha/tela-cheia',
     element: <RequireAuth><Public><KitchenScreenPage /></Public></RequireAuth>,
   },
+  // Cadastro público (Stage 13.5 do backend).
+  { path: '/cadastro', element: <Public><RedirectIfAuthenticated><SignupPage /></RedirectIfAuthenticated></Public> },
+  { path: '/termos', element: <Public><TermsPage /></Public> },
+  // Path FIXO: é o link do e-mail do cadastro (`{APP_BASE_URL}/confirmar-cadastro?token=`).
+  { path: '/confirmar-cadastro', element: <Public><ConfirmSignupPage /></Public> },
   {
     path: '/',
     element: (
@@ -95,6 +104,7 @@ export const routes = [
     children: [
       { index: true, element: <HomeRoute /> },
       { path: 'plataforma/restaurantes', element: <RestaurantsPage /> },
+      { path: 'plataforma/assinaturas', element: <SubscriptionsPage /> },
       { path: 'funcoes', element: <JobFunctionsPage /> },
       // Path FIXO: é o link do e-mail de publicação (`{APP_BASE_URL}/minha-escala?semana=`).
       { path: 'minha-escala', element: <MySchedulePage /> },
@@ -105,7 +115,10 @@ export const routes = [
           { path: 'produtos/:productId/ficha', element: <RecipePage /> },
         ],
       },
-      { path: 'hub', element: <HubPage /> },
+      {
+        element: <ModuleRoute id="hub" />,
+        children: [{ path: 'hub', element: <HubPage /> }],
+      },
       { path: 'modulos', element: <ModulesOverviewPage /> },
       { path: 'modulos/:moduleId', element: <ModulePage /> },
       {
@@ -122,7 +135,11 @@ export const routes = [
           { path: 'escalas/:scheduleId/imprimir', element: <ToSchedule print /> },
           { path: 'escalas/*', element: <ToSchedule /> },
           { path: 'calendario', element: <ToSchedule /> },
-          { path: 'ponto', element: <TimeclockPage /> },
+          {
+            path: 'ponto',
+            element: <ModuleRoute id="timeclock" />,
+            children: [{ index: true, element: <TimeclockPage /> }],
+          },
           {
             path: 'estoque',
             element: <ModuleRoute id="inventory" />,
@@ -145,7 +162,10 @@ export const routes = [
         element: <SettingsLayout sections={SETTINGS_SECTIONS} />,
         children: [
           { index: true, element: <Navigate to={SETTINGS_SECTIONS[0]?.path ?? 'aparencia'} replace /> },
-          ...SETTINGS_SECTIONS.map((s) => ({ path: s.path, element: s.element })),
+          ...SETTINGS_SECTIONS.map((s) => ({
+            path: s.path,
+            element: s.module ? <ModuleRoute id={s.module}>{s.element}</ModuleRoute> : s.element,
+          })),
         ],
       },
       { path: '*', element: <NotFoundPage /> },

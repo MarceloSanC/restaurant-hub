@@ -1,4 +1,5 @@
 import type { SchedulingSettings } from '@/shared/api/schema'
+import type { MockBilling } from '../db'
 
 /**
  * Defaults do backend (ADR 4.1.0003) — duplicados aqui porque mocks/ não importa entities/. Versão 0:
@@ -29,9 +30,18 @@ export const DEFAULT_SCHEDULING_SETTINGS: SchedulingSettings = {
 export const DEFAULT_MODULES: Record<string, boolean> = {
   scheduling: true,
   timeclock: true,
-  inventory: false,
+  inventory: true,
   pos: false,
   ordering: false,
   delivery: false,
   hub: true,
+}
+
+/** Preço de exemplo: o do produto ainda não foi definido (Stage 13.2 do backend). */
+export const DEFAULT_BILLING: MockBilling = {
+  unit_price: '100.00',
+  blocks_writes: true,
+  online_payment: true,
+  signup_enabled: true,
+  terms_version: 'rascunho',
 }

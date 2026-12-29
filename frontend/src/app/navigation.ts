@@ -3,6 +3,7 @@ import {
   CalendarRange,
   ChefHat,
   ClipboardList,
+  CreditCard,
   Fingerprint,
   Home,
   LayoutGrid,
@@ -65,7 +66,10 @@ export function buildNavigation({ role, unitId, unitName, modules, impersonating
   if (role === 'platform_admin') {
     sections.push({
       title: 'Plataforma',
-      items: [{ to: '/plataforma/restaurantes', label: 'Restaurantes', icon: Building2 }],
+      items: [
+        { to: '/plataforma/restaurantes', label: 'Restaurantes', icon: Building2 },
+        { to: '/plataforma/assinaturas', label: 'Assinaturas', icon: CreditCard },
+      ],
     })
   }
 

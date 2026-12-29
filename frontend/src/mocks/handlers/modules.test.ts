@@ -16,11 +16,11 @@ afterEach(() => {
 })
 
 describe('GET e PUT /module-settings', () => {
-  it('quem nunca gravou recebe o default na versão 0, com pedidos em mesa desligado', async () => {
+  it('quem nunca gravou recebe o default na versão 0, com estoque ligado e pedidos em mesa desligado', async () => {
     installMock('empty')
     await loginAs('owner')
     await expect(read()).resolves.toEqual({
-      modules: { scheduling: true, timeclock: true, inventory: false, pos: false, ordering: false, delivery: false, hub: true },
+      modules: { scheduling: true, timeclock: true, inventory: true, pos: false, ordering: false, delivery: false, hub: true },
       version: 0,
     })
   })
@@ -30,7 +30,7 @@ describe('GET e PUT /module-settings', () => {
     for (const role of ['manager', 'hr', 'employee'] as const) {
       await loginAs(role)
       const { modules, version } = await read()
-      expect(modules.ordering).toBe(true)
+      expect(modules.inventory).toBe(true)
       expect(await apiFailure(write({ modules, expected_version: version }))).toMatchObject({ status: 403 })
     }
     await loginAs('admin')

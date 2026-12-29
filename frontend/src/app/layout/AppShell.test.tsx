@@ -1,5 +1,6 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { addDays, today } from '@/shared/lib/datetime'
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchTransport, setTransport } from '@/shared/api/transport'
@@ -7,10 +8,9 @@ import { fetchTransport, setTransport } from '@/shared/api/transport'
 const envState = vi.hoisted(() => ({ apiBaseUrl: 'http://api.test', apiMode: 'mock' as 'mock' | 'live', mockScenario: undefined }))
 vi.mock('@/shared/config/env', () => ({ env: envState }))
 
-import { setModuleEnabled } from '@/entities/modules'
 import { RequireAuth } from '@/entities/session'
 import { readStoredSession, spyOnTransport } from '@/test/helpers'
-import { IDS, installMock, loginAs, Providers, type TestAccount } from '@/test/render'
+import { IDS, installMock, loginAs, Providers, setServerModules, setServerSubscription, type TestAccount } from '@/test/render'
 import { AppShell } from './AppShell'
 
 function Where({ label }: { label: string }) {
@@ -23,8 +23,9 @@ function Where({ label }: { label: string }) {
 }
 
 /** O shell na MESMA composição do app: atrás do RequireAuth, com as páginas trocadas por sondas. */
-async function renderShell(route: string, as: TestAccount) {
+async function renderShell(route: string, as: TestAccount, modules?: Record<string, boolean>) {
   installMock()
+  if (modules) setServerModules(modules)
   await loginAs(as)
   const router = createMemoryRouter(
     [
@@ -108,8 +109,8 @@ describe('AppShell — navegação por papel', () => {
     const team = await within(sidebar()).findByRole('link', { name: 'Equipe' })
     expect(team).toHaveAttribute('href', `/u/${IDS.centro}/equipe`)
     expect(within(sidebar()).getByText('Centro')).toBeInTheDocument()
-    expect(await within(sidebar()).findByRole('link', { name: 'Mesas' })).toHaveAttribute('href', `/u/${IDS.centro}/mesas`)
-    expect(navLabels()).toEqual([
+    // Sem "Em breve": os módulos ainda sem tela nascem desligados no servidor.
+    await waitFor(() => expect(navLabels()).toEqual([
       'Início',
       'Equipe',
       'Escala',
@@ -121,17 +122,16 @@ describe('AppShell — navegação por papel', () => {
       'Funções',
       'Produtos',
       'Hub de análisePrévia',
-      'Caixa (Eyemobile)Step 10',
-      'DeliveryStep 12',
-      'AssinaturaStep 13',
       'Configurações',
-    ])
+    ]))
   })
 
   it('RH: sem hub e sem "em breve"', async () => {
     await renderShell('/', 'hr')
-    await within(sidebar()).findByRole('link', { name: 'Cozinha' })
-    expect(navLabels()).toEqual(['Início', 'Equipe', 'Escala', 'PontoPrévia', 'Mesas', 'Cozinha', 'Minha escala', 'Funções', 'Configurações'])
+    await within(sidebar()).findByRole('link', { name: 'Equipe' })
+    await waitFor(() =>
+      expect(navLabels()).toEqual(['Início', 'Equipe', 'Escala', 'PontoPrévia', 'Mesas', 'Cozinha', 'Minha escala', 'Funções', 'Configurações']),
+    )
   })
 
   it('funcionário de uma unidade: mesas, cozinha e a própria escala; sem seletor de unidade', async () => {
@@ -144,7 +144,7 @@ describe('AppShell — navegação por papel', () => {
   it('admin da plataforma: escolher empresa e restaurantes; sem seletor de unidade nem rodapé de restaurante', async () => {
     await renderShell('/', 'admin')
     expect(await within(sidebar()).findByRole('link', { name: 'Restaurantes' })).toHaveAttribute('href', '/plataforma/restaurantes')
-    expect(navLabels()).toEqual(['Escolher empresa', 'Restaurantes', 'Configurações'])
+    expect(navLabels()).toEqual(['Escolher empresa', 'Restaurantes', 'Assinaturas', 'Configurações'])
     expect(screen.queryByRole('button', { name: 'Trocar de unidade' })).toBeNull()
     expect(screen.queryByText('Cantina Bella Vista')).toBeNull()
   })
@@ -157,16 +157,28 @@ describe('AppShell — navegação por papel', () => {
     expect(within(sidebar()).getByRole('link', { name: /^Escala$/ })).toHaveAttribute('aria-current', 'page')
   })
 
-  it('reage às preferências de módulos do restaurante', async () => {
-    await renderShell('/', 'owner')
-    expect(await within(sidebar()).findByRole('link', { name: /Hub de análise/ })).toBeInTheDocument()
-    act(() => setModuleEnabled(IDS.restaurant, 'hub', false))
-    expect(within(sidebar()).queryByRole('link', { name: /Hub de análise/ })).toBeNull()
-    expect(within(sidebar()).getByRole('link', { name: 'Estoque' })).toHaveAttribute('href', `/u/${IDS.centro}/estoque`)
-    act(() => setModuleEnabled(IDS.restaurant, 'inventory', false))
-    expect(within(sidebar()).queryByRole('link', { name: 'Estoque' })).toBeNull()
-    expect(within(sidebar()).queryByRole('link', { name: 'Produtos' })).toBeNull()
+  it('mostra só os módulos ligados no servidor, para todo papel', async () => {
+    await renderShell('/', 'manager', { hub: false, inventory: false, delivery: true })
+    expect(await within(sidebar()).findByRole('link', { name: /Ponto/ })).toBeInTheDocument()
     expect(within(sidebar()).getByRole('link', { name: /Delivery/ })).toBeInTheDocument()
+    for (const name of [/Hub de análise/, 'Estoque', 'Produtos', /Caixa/]) {
+      expect(within(sidebar()).queryByRole('link', { name })).toBeNull()
+    }
+  })
+
+  it('enquanto a leitura não chega, o módulo desligado não pisca no menu', async () => {
+    installMock()
+    await loginAs('owner')
+    const spy = spyOnTransport()
+    spy.intercept((r) => (r.url.endsWith('/module-settings') ? new Promise(() => {}) : undefined))
+    render(
+      <Providers>
+        <RouterProvider router={createMemoryRouter([{ path: '*', element: <AppShell /> }])} />
+      </Providers>,
+    )
+    expect(await within(sidebar()).findByRole('link', { name: 'Escala' })).toBeInTheDocument()
+    expect(within(sidebar()).queryByRole('link', { name: 'Estoque' })).toBeNull()
+    expect(within(sidebar()).queryByRole('link', { name: /Hub de análise/ })).toBeNull()
   })
 })
 
@@ -287,5 +299,57 @@ describe('AppShell — menu no celular', () => {
     await user.click(within(dialog).getByRole('link', { name: 'Funções' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/funcoes'))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull())
+  })
+})
+
+describe('AppShell — aviso da assinatura', () => {
+  async function renderWith(as: TestAccount, dates: Parameters<typeof setServerSubscription>[0], route = '/funcoes', blocks = true) {
+    installMock()
+    setServerSubscription({ billing_day: 1, ...dates }, { blocks_writes: blocks })
+    await loginAs(as)
+    render(
+      <Providers>
+        <RouterProvider router={createMemoryRouter([{ path: '*', element: <AppShell /> }], { initialEntries: [route] })} />
+      </Providers>,
+    )
+    await screen.findByText('Cantina Bella Vista')
+  }
+  const notice = () => screen.findByRole('region', { name: 'Situação da assinatura' })
+
+  it('suspensa: o dono vê que só consulta e o caminho para pagar', async () => {
+    await renderWith('owner', { paid_through: addDays(today(), -30) })
+    expect(await notice()).toHaveTextContent('Assinatura suspensa: o restaurante só pode consultar')
+    expect(within(await notice()).getByRole('link', { name: 'Ver assinatura e pagar' })).toHaveAttribute('href', '/configuracoes/assinatura')
+  })
+
+  it('em atraso: diz a partir de quando só vai consultar', async () => {
+    await renderWith('owner', { paid_through: addDays(today(), -2) })
+    expect(await notice()).toHaveTextContent('Assinatura em atraso')
+    expect(await notice()).toHaveTextContent(/a partir de \d{2}\/\d{2}\/\d{4} o restaurante só vai poder consultar/)
+  })
+
+  it('com o bloqueio desligado no servidor, não promete bloqueio', async () => {
+    await renderWith('owner', { paid_through: addDays(today(), -30) }, '/funcoes', false)
+    expect(await notice()).toHaveTextContent('Assinatura suspensa')
+    expect(await notice()).not.toHaveTextContent('só pode consultar')
+  })
+
+  it('o gerente não recebe o aviso nem pergunta pela assinatura', async () => {
+    installMock()
+    const spy = spyOnTransport()
+    await loginAs('manager')
+    render(
+      <Providers>
+        <RouterProvider router={createMemoryRouter([{ path: '*', element: <AppShell /> }])} />
+      </Providers>,
+    )
+    await screen.findByText('Cantina Bella Vista')
+    expect(spy.to('/subscription')).toHaveLength(0)
+    expect(screen.queryByRole('region', { name: 'Situação da assinatura' })).toBeNull()
+  })
+
+  it('a tela da assinatura já traz o aviso: a faixa não o repete', async () => {
+    await renderWith('owner', { paid_through: addDays(today(), -30) }, '/configuracoes/assinatura')
+    expect(screen.queryByRole('region', { name: 'Situação da assinatura' })).toBeNull()
   })
 })

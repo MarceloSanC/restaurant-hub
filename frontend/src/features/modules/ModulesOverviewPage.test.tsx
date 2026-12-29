@@ -1,19 +1,15 @@
 import { screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
-import { MODULES, setModuleEnabled } from '@/entities/modules'
-import { IDS, renderPage, type TestAccount } from '@/test/render'
+import { describe, expect, it } from 'vitest'
+import { MODULES } from '@/entities/modules'
+import { renderPage, type TestAccount } from '@/test/render'
 import { MODULE_DETAILS } from './content'
 import { ModulesOverviewPage } from './ModulesOverviewPage'
 
-const renderOverview = (as: TestAccount = 'owner') =>
-  renderPage(<ModulesOverviewPage />, { route: '/modulos', path: '/modulos', as })
+const ALL_ON = { pos: true, ordering: true, delivery: true }
+const renderOverview = (as: TestAccount = 'owner', modules: Record<string, boolean> = ALL_ON) =>
+  renderPage(<ModulesOverviewPage />, { route: '/modulos', path: '/modulos', as, modules })
 
 const group = (name: string) => screen.getByRole('region', { name })
-
-afterEach(() => {
-  // A preferência fica num cache de módulo: devolve o padrão para o próximo teste.
-  setModuleEnabled(IDS.restaurant, 'hub', true)
-})
 
 describe('ModulesOverviewPage', () => {
   it('agrupa todos os módulos por disponibilidade, com Step e link para os detalhes', async () => {
@@ -26,7 +22,6 @@ describe('ModulesOverviewPage', () => {
     expect(within(planned).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
       'Caixa (Eyemobile)',
       'Delivery',
-      'Assinatura',
     ])
     // A escala é real desde a Stage 4.5 do backend; o estoque, desde as 9.1 e 9.2; mesas e cozinha, desde as 11.1 e 11.2.
     expect(within(group('Disponível')).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Escala', 'Estoque', 'Pedidos em mesa'])
@@ -40,13 +35,12 @@ describe('ModulesOverviewPage', () => {
     await waitFor(() => expect(screen.getAllByText('Ativo neste restaurante')).toHaveLength(MODULES.length))
   })
 
-  it('o dono tem o atalho para gerenciar e vê o módulo que ocultou', async () => {
-    setModuleEnabled(IDS.restaurant, 'hub', false)
-    await renderOverview()
+  it('o dono tem o atalho para gerenciar e vê o módulo que desligou', async () => {
+    await renderOverview('owner', { ...ALL_ON, hub: false })
     expect(screen.getByRole('link', { name: 'Gerenciar módulos' })).toHaveAttribute('href', '/configuracoes/modulos')
     const hub = screen.getByRole('heading', { level: 3, name: 'Hub de análise' }).closest('li')
     if (!hub) throw new Error('cartão do hub ausente')
-    expect(within(hub).getByText('Oculto neste restaurante')).toBeInTheDocument()
+    expect(await within(hub).findByText('Desligado neste restaurante')).toBeInTheDocument()
     await waitFor(() => expect(screen.getAllByText('Ativo neste restaurante')).toHaveLength(MODULES.length - 1))
   })
 

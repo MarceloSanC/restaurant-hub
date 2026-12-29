@@ -6,7 +6,7 @@ import { PLANNED } from '@/shared/api/planned'
 import type { MySchedule, MyShift } from '@/shared/api/schema'
 import { env } from '@/shared/config/env'
 import { hubApi } from '@/entities/hub'
-import { MODULES, setModuleEnabled } from '@/entities/modules'
+import { MODULES } from '@/entities/modules'
 import { scheduleApi } from '@/entities/schedule'
 import { staffApi } from '@/entities/staff'
 import { workspaceApi } from '@/entities/workspace'
@@ -19,7 +19,8 @@ import { quickActions } from './quick-actions'
 const NOW = new Date(2026, 10, 19, 14, 0, 0)
 const mutableEnv = env as { apiMode: 'live' | 'mock' }
 
-const renderHome = (as: TestAccount, scenario?: 'nominal' | 'empty') => renderPage(<HomePage />, { route: '/', path: '/', as, scenario })
+const renderHome = (as: TestAccount, scenario?: 'nominal' | 'empty', modules?: Record<string, boolean>) =>
+  renderPage(<HomePage />, { route: '/', path: '/', as, scenario, modules })
 
 function stat(label: string): HTMLElement {
   const card = screen.getByText(label).parentElement?.parentElement
@@ -61,7 +62,6 @@ afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
   mutableEnv.apiMode = 'mock'
-  setModuleEnabled(IDS.restaurant, 'delivery', true)
 })
 
 describe('HomePage — gestão', () => {
@@ -92,7 +92,8 @@ describe('HomePage — gestão', () => {
 
     const modules = screen.getByRole('heading', { level: 2, name: 'Módulos' }).closest('section')
     if (!modules) throw new Error('faixa de módulos ausente')
-    expect(within(modules).getAllByRole('listitem')).toHaveLength(MODULES.length)
+    // Os dois sem tela nascem desligados no servidor.
+    expect(within(modules).getAllByRole('listitem')).toHaveLength(MODULES.length - 2)
     expect(within(modules).getByRole('link', { name: /Hub de análise/ })).toHaveAttribute('href', '/modulos/hub')
     expect(within(modules).getByRole('link', { name: 'Ver todos os módulos' })).toHaveAttribute('href', '/modulos')
   })
@@ -150,13 +151,12 @@ describe('HomePage — gestão', () => {
     expect(screen.getByRole('link', { name: 'Criar funções' })).toBeInTheDocument()
   })
 
-  it('a faixa de módulos respeita o que o dono ocultou', async () => {
-    setModuleEnabled(IDS.restaurant, 'delivery', false)
-    await renderHome('owner')
+  it('a faixa de módulos respeita o que o dono ligou e desligou', async () => {
+    await renderHome('owner', undefined, { pos: true, hub: false })
     const modules = (await screen.findByRole('heading', { level: 2, name: 'Módulos' })).closest('section')
     if (!modules) throw new Error('faixa de módulos ausente')
-    expect(await within(modules).findByRole('link', { name: /Pedidos em mesa/ })).toBeInTheDocument()
-    expect(within(modules).getAllByRole('listitem')).toHaveLength(MODULES.length - 1)
+    expect(await within(modules).findByRole('link', { name: /Caixa/ })).toBeInTheDocument()
+    expect(within(modules).queryByRole('link', { name: /Hub de análise/ })).not.toBeInTheDocument()
     expect(within(modules).queryByRole('link', { name: /Delivery/ })).not.toBeInTheDocument()
   })
 
@@ -253,12 +253,16 @@ describe('HomePage — modo live (dados previstos indisponíveis)', () => {
     })
   }
 
-  it('dono sem unidade: explica e aponta Configurações → Unidades', async () => {
+  it('dono sem unidade (quem se cadastrou sozinho): primeiros passos começando pela unidade', async () => {
     meWithoutUnits('owner')
     await renderHome('owner')
-    expect(await screen.findByText('Nenhuma unidade para mostrar')).toBeInTheDocument()
-    expect(screen.getByText(/Crie a primeira unidade do restaurante/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Ir para Configurações → Unidades' })).toHaveAttribute('href', '/configuracoes/unidades')
+    expect(await screen.findByText('Primeiros passos')).toBeInTheDocument()
+    expect(screen.getByText(/1\. Criar a unidade/)).toHaveTextContent('pendente')
+    expect(screen.getByRole('link', { name: 'Criar unidade' })).toHaveAttribute('href', '/configuracoes/unidades')
+    // Equipe e escala são por unidade: o passo aparece, sem um link que não teria para onde ir.
+    expect(screen.getByText(/3\. Cadastrar a equipe/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Cadastrar funcionário' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Montar escala' })).not.toBeInTheDocument()
     // O que não depende de unidade continua disponível.
     expect(actionLinks().map(([label]) => label)).toEqual(['Convidar usuário', 'Configurar validações'])
     expect(screen.getByRole('heading', { level: 2, name: 'Módulos' })).toBeInTheDocument()
