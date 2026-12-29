@@ -49,6 +49,8 @@ A Stage 9.1 acrescentou a `0013_catalog_products`: a tabela `products`, a primei
 (ADR 9.1.0001). O `downgrade` de um passo remove só ela.
 
 A Stage 9.2 acrescentou a `0014_inventory`: as duas tabelas do BC inventory (ADR 9.2.0001).
+
+A Stage 9.5 acrescentou a `0022_recipes`: as duas tabelas da ficha técnica (ADR 9.5.0001).
 """
 
 import logging
@@ -95,6 +97,8 @@ _TABELAS_DE_SCHEDULING = {
 
 # Stage 9.2 — as duas do BC inventory, criadas pela `0014_inventory`.
 _TABELAS_DE_INVENTORY = {"ingredients", "stock_entries"}
+# Stage 9.5 — as da ficha técnica, criadas pela `0022_recipes`.
+_TABELAS_DA_FICHA = {"recipes", "recipe_items"}
 
 
 def _tabelas(engine: Engine) -> set[str]:
@@ -769,3 +773,27 @@ def test_downgrade_da_0014_remove_so_as_tabelas_de_inventory(
     finally:
         command.upgrade(config, "head")
     assert _tabelas(engine) >= _TABELAS_DE_INVENTORY
+
+
+# ---------------------------------------------------------------------------
+# Stage 9.5 — `0022_recipes` (ADR 9.5.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_0022_cria_as_tabelas_da_ficha_e_o_downgrade_remove_so_elas(
+    engine: Engine, database_url: str
+) -> None:
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0022").down_revision
+    assert isinstance(anterior, str), anterior
+    no_head = _tabelas(engine)
+    try:
+        # As tabelas das migrations seguintes saem antes, para medir só este passo.
+        command.downgrade(config, "0022")
+        antes = _tabelas(engine)
+        command.downgrade(config, anterior)
+        assert antes - _tabelas(engine) == _TABELAS_DA_FICHA
+    finally:
+        command.upgrade(config, "head")
+    assert _tabelas(engine) == no_head

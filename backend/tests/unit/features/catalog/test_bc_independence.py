@@ -40,13 +40,17 @@ def test_so_o_guard_importa_outro_bc_e_so_a_fachada() -> None:
     assert importadores == {_GUARD: {_FACHADA}}
 
 
-def test_o_contrato_tem_catalog_com_um_unico_par() -> None:
+def test_catalog_so_importa_por_um_par_e_so_a_fachada_dele_e_importada() -> None:
     parser = configparser.ConfigParser()
     parser.read(_REPO_ROOT / ".importlinter", encoding="utf-8")
     contrato = parser["importlinter:contract:bc-independence"]
     assert _PROPRIO in contrato["modules"].split()
     pares = [par for par in contrato["ignore_imports"].splitlines() if _PROPRIO in par]
-    assert pares == [f"{_PROPRIO}.adapters.out.identity.* -> {_FACHADA}"]
+    assert pares == [
+        f"{_PROPRIO}.adapters.out.identity.* -> {_FACHADA}",
+        # Stage 9.5: a ficha técnica lê o produto.
+        f"{_FEATURES}inventory.adapters.out.catalog.* -> {_PROPRIO}.application.facade",
+    ]
 
 
 def test_o_detector_ve_um_import_plantado() -> None:

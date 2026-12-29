@@ -7,9 +7,11 @@ from restaurant_hub.features.inventory.application.ports.out.stock_entry_reposit
     StockEntryRepository,
 )
 from restaurant_hub.features.inventory.domain.entities.ingredient import Ingredient
+from restaurant_hub.features.inventory.domain.entities.recipe import Recipe, RecipeItem
 from restaurant_hub.features.inventory.domain.entities.stock_entry import EntryStamp, StockEntry
 from restaurant_hub.features.inventory.domain.value_objects.identifiers import (
     IngredientId,
+    ProductId,
     TenantId,
     UnitId,
 )
@@ -48,4 +50,16 @@ def count(entries: StockEntryRepository, address: StockAddress, text: str) -> St
 def reverse(entries: StockEntryRepository, address: StockAddress, number: int) -> StockEntry:
     return entries.record_reversal(
         address, number, lambda position, history: position.reverse(history, STAMP)
+    )
+
+
+P1, P2 = ProductId("p1"), ProductId("p2")
+
+
+def recipe(
+    *items: tuple[str, str], version: int = 1, product: ProductId = P1, tenant: TenantId = T1
+) -> Recipe:
+    """A ficha com os pares (insumo, quantidade em kg)."""
+    return Recipe(
+        tenant, product, tuple(RecipeItem(IngredientId(id_), kg(q)) for id_, q in items), version
     )

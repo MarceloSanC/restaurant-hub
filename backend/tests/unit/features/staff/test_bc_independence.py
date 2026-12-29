@@ -93,6 +93,11 @@ _PAR_DE_INVENTORY_IDENTITY = (
     "restaurant_hub.features.inventory.adapters.out.identity.* -> "
     "restaurant_hub.features.identity.application.facade"
 )
+# Stage 9.5 (ADR 0.0.0034, item 3): a ficha técnica lê o produto pela fachada de catalog.
+_PAR_DE_INVENTORY_CATALOG = (
+    "restaurant_hub.features.inventory.adapters.out.catalog.* -> "
+    "restaurant_hub.features.catalog.application.facade"
+)
 _GATEWAY = _STAFF / "adapters" / "out" / "identity" / "local_identity_gateway.py"
 # Issue #47 (ADR 0.0.0016): o segundo consumidor da mesma aresta — o `AccessGuard`
 # que até ali era `_IdentityAccessGuard`, no composition root.
@@ -263,13 +268,15 @@ def test_ca13_o_contrato_bc_independence_tem_exatamente_os_pares_das_fachadas() 
         _PAR_DE_SCHEDULING_IDENTITY,
         _PAR_DE_CATALOG,
         _PAR_DE_INVENTORY_IDENTITY,
+        _PAR_DE_INVENTORY_CATALOG,
     ], (
         f"o contrato `bc-independence` tem outra lista de supressões: {pares}. "
         "As arestas entre os BCs são `staff.adapters.out.identity.* -> "
         "identity.application.facade` (ADR 3.5.0001 §3) e `scheduling.adapters.out."
         "staff.* -> staff.application.facade` (ADR 4.4.0004) e `scheduling.adapters.out."
         "identity.* -> identity.application.facade` (ADR 4.5.0003) e `inventory.adapters.out."
-        "identity.* -> identity.application.facade` (ADR 9.2.0002); outra entra por "
+        "identity.* -> identity.application.facade` (ADR 9.2.0002) e `inventory.adapters.out."
+        "catalog.* -> catalog.application.facade` (ADR 0.0.0034); outra entra por "
         "decisão, editando estas constantes e o `.importlinter` no mesmo commit."
     )
     assert contrato["unmatched_ignore_imports_alerting"] == "error"

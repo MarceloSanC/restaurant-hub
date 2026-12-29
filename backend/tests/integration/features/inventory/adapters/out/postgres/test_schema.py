@@ -18,6 +18,8 @@ from restaurant_hub.features.inventory.adapters.out.postgres.integrity_errors im
 from restaurant_hub.features.inventory.adapters.out.postgres.tables import (
     ingredients,
     inventory_metadata,
+    recipe_items,
+    recipes,
     stock_entries,
 )
 from tests.contract.features.inventory.support import ingredient
@@ -58,9 +60,10 @@ def test_a_migration_criou_as_colunas_e_os_nomes_de_tables_py(engine: Engine) ->
             linha[0]
             for linha in conexao.execute(
                 text(
-                    "SELECT conname FROM pg_constraint WHERE contype <> 'n' AND conrelid IN "
-                    "('ingredients'::regclass, 'stock_entries'::regclass)"
-                )
+                    "SELECT conname FROM pg_constraint WHERE contype <> 'n' "
+                    "AND conrelid = ANY(CAST(:tabelas AS regclass[]))"
+                ),
+                {"tabelas": list(inventory_metadata.tables)},
             )
         }
     declarados = {
@@ -184,3 +187,40 @@ def test_violacao_sem_traducao_sobe_intacta(banco_limpo: Engine) -> None:
         repository.add(ingredient("i1", "Alho"))
 
     assert violates(excinfo.value, "pk_ingredients")
+
+
+_FICHA: dict[str, Any] = {"tenant_id": "t1", "product_id": "p1", "version": 1}
+_ITEM: dict[str, Any] = {
+    "tenant_id": "t1",
+    "product_id": "p1",
+    "ingredient_id": "i1",
+    "quantity": Decimal("0.001"),
+}
+
+
+@pytest.mark.parametrize(
+    ("ficha", "itens", "constraint"),
+    [
+        ({**_FICHA, "version": 0}, [], "ck_recipes_version_positive"),
+        (_FICHA, [_ITEM, _ITEM], "pk_recipe_items"),
+        (_FICHA, [{**_ITEM, "quantity": 0}], "ck_recipe_items_quantity_positive"),
+        (_FICHA, [{**_ITEM, "product_id": "p2"}], "fk_recipe_items_recipe"),
+        (_FICHA, [{**_ITEM, "ingredient_id": "i2"}], "fk_recipe_items_ingredient"),
+        # Ficha de um restaurante com insumo de outro é irrepresentável.
+        (
+            {**_FICHA, "tenant_id": "t2"},
+            [{**_ITEM, "tenant_id": "t2"}],
+            "fk_recipe_items_ingredient",
+        ),
+    ],
+)
+def test_a_ficha_incoerente_e_recusada_pelo_banco(
+    banco_limpo: Engine, ficha: dict[str, Any], itens: list[dict[str, Any]], constraint: str
+) -> None:
+    with pytest.raises(IntegrityError) as excinfo, banco_limpo.begin() as conexao:
+        _grava(conexao)
+        conexao.execute(recipes.insert().values(ficha))
+        for item in itens:
+            conexao.execute(recipe_items.insert().values(item))
+
+    assert violates(excinfo.value, constraint), excinfo.value

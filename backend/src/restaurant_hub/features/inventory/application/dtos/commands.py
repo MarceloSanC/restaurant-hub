@@ -6,6 +6,7 @@ from decimal import Decimal
 from restaurant_hub.features.inventory.application.ports.out.access_guard import Actor
 from restaurant_hub.features.inventory.domain.value_objects.identifiers import (
     IngredientId,
+    ProductId,
     TenantId,
     UnitId,
 )
@@ -89,3 +90,30 @@ class ReverseEntryCommand:
     ingredient_id: IngredientId
     entry_number: int
     note: str | None = None
+
+
+# Stage 9.5 — ficha técnica.
+
+
+@dataclass(frozen=True)
+class RecipeItemInput:
+    """Um insumo da ficha a gravar e a quantidade por porção vendida."""
+
+    ingredient_id: IngredientId
+    quantity: Decimal
+
+
+@dataclass(frozen=True)
+class SaveRecipeCommand:
+    """Substituir a ficha técnica inteira do produto.
+
+    Attributes:
+        items: a ficha nova; vazia, o produto volta a ficar sem ficha.
+        expected_version: a versão que o editor viu; zero se não havia ficha.
+    """
+
+    actor: Actor
+    tenant_id: TenantId
+    product_id: ProductId
+    items: tuple[RecipeItemInput, ...]
+    expected_version: int

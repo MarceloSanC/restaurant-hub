@@ -1,6 +1,6 @@
 """Schema PostgreSQL do BC inventory, em SQLAlchemy Core — a fonte única dele.
 
-A migration `0014_inventory` é o registro congelado. Duas tabelas:
+As migrations `0014_inventory` e `0022_recipes` são o registro congelado. As tabelas:
 
 1. **`ingredients`** — o cadastro do restaurante. `uq_ingredients_tenant_id` não é redundante
    com a PK: é a âncora da FK composta dos lançamentos.
@@ -13,10 +13,14 @@ A migration `0014_inventory` é o registro congelado. Duas tabelas:
      estorno só por lançamento.
    - As `CHECK` repetem o que uma linha sozinha permite conferir. Que a corrente de saldos
      fecha de uma linha para a outra é garantia do lock e do domínio, com teste.
+3. **`recipes`** e **`recipe_items`** — a ficha técnica do produto e os insumos dela (Stage 9.5).
+   - A ficha se endereça pelo produto; `version` é a da última gravação.
+   - A FK do insumo é `RESTRICT`: insumo em ficha não se apaga. O índice sobre ela serve à
+     remoção de insumo e à lista dos produtos que o usam.
 
 Quantidade é `NUMERIC(20, 3)`: exata, com as três casas da unidade de medida mais fina.
-Nenhuma FK atravessa o bounded context (ADR 3.3.0002): `tenant_id`, `unit_id` e `recorded_by`
-são texto opaco.
+Nenhuma FK atravessa o bounded context (ADR 3.3.0002): `tenant_id`, `unit_id`, `product_id` e
+`recorded_by` são texto opaco.
 """
 
 from sqlalchemy import (
@@ -24,6 +28,7 @@ from sqlalchemy import (
     CheckConstraint,
     Column,
     ForeignKeyConstraint,
+    Index,
     Integer,
     MetaData,
     Numeric,
@@ -53,6 +58,7 @@ _KINDS = _in_list(tuple(kind.value for kind in EntryKind))
 # Nomes que o tradutor de integridade e os testes citam.
 UQ_INGREDIENTS_TENANT_NAME = "uq_ingredients_tenant_name"
 FK_STOCK_ENTRIES_INGREDIENT = "fk_stock_entries_ingredient"
+FK_RECIPE_ITEMS_INGREDIENT = "fk_recipe_items_ingredient"
 
 
 ingredients = Table(
@@ -118,4 +124,41 @@ stock_entries = Table(
         "WHEN 'count' THEN balance_after >= 0 ELSE delta <> 0 END",
         name="ck_stock_entries_delta_matches_kind",
     ),
+)
+
+
+# Stage 9.5 — ficha técnica (ADR 9.5.0001).
+recipes = Table(
+    "recipes",
+    inventory_metadata,
+    Column("tenant_id", Text, nullable=False),
+    Column("product_id", Text, nullable=False),
+    Column("version", Integer, nullable=False),
+    PrimaryKeyConstraint("tenant_id", "product_id", name="pk_recipes"),
+    CheckConstraint("version >= 1", name="ck_recipes_version_positive"),
+)
+
+
+recipe_items = Table(
+    "recipe_items",
+    inventory_metadata,
+    Column("tenant_id", Text, nullable=False),
+    Column("product_id", Text, nullable=False),
+    Column("ingredient_id", Text, nullable=False),
+    Column("quantity", _QUANTITY, nullable=False),
+    PrimaryKeyConstraint("tenant_id", "product_id", "ingredient_id", name="pk_recipe_items"),
+    ForeignKeyConstraint(
+        ["tenant_id", "product_id"],
+        ["recipes.tenant_id", "recipes.product_id"],
+        name="fk_recipe_items_recipe",
+        ondelete="CASCADE",
+    ),
+    ForeignKeyConstraint(
+        ["tenant_id", "ingredient_id"],
+        ["ingredients.tenant_id", "ingredients.id"],
+        name=FK_RECIPE_ITEMS_INGREDIENT,
+        ondelete="RESTRICT",
+    ),
+    CheckConstraint("quantity > 0", name="ck_recipe_items_quantity_positive"),
+    Index("ix_recipe_items_ingredient", "tenant_id", "ingredient_id"),
 )

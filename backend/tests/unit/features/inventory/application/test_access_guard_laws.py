@@ -70,7 +70,7 @@ def test_l_ig2_l_ig3_l_ig5_o_que_nao_foi_concedido_e_negado(  # noqa: PLR0913 â€
 def test_l_ig6_so_permissao_do_restaurante_inteiro(guard: InMemoryAccessGuard) -> None:
     actor = guard.issue("ana", "t1")
 
-    assert frozenset({"manage_tenant"}) == TENANT_WIDE_PERMISSIONS
+    assert frozenset({"manage_tenant", "manage_products"}) == TENANT_WIDE_PERMISSIONS
     with pytest.raises(ValueError, match="manage_stock"):
         guard.authorize_tenant(actor, PERMISSION_MANAGE_STOCK)
     with pytest.raises(FakeAuthorizationRejected):

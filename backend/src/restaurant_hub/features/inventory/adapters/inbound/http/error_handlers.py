@@ -6,6 +6,7 @@ viola uma regra por si só. **401 e 403 não aparecem**: são de identity, com c
 
 O corpo é o de scheduling (ADR 4.5.0002): `{"detail", "type": "inventory_error", "code"}`, em
 que `code` é o nome da classe em snake_case sem `Error`, e é por ele que o cliente decide.
+Duas recusas da ficha técnica levam também o estado que as explica (`refusal_state`).
 """
 
 import re
@@ -16,13 +17,17 @@ from fastapi.responses import JSONResponse
 
 from restaurant_hub.features.inventory.application.errors import (
     DuplicateIngredientNameError,
+    IngredientInRecipeError,
     IngredientInUseError,
     IngredientNotFoundError,
     InvalidStockRequestError,
     InventoryApplicationError,
+    ProductNotFoundError,
+    RecipeVersionConflictError,
     StockEntryNotFoundError,
 )
 from restaurant_hub.features.inventory.domain.exceptions.errors import (
+    DuplicateRecipeIngredientError,
     EntryAlreadyReversedError,
     EntryNotReversibleError,
     EntryPrecedesCountError,
@@ -30,6 +35,7 @@ from restaurant_hub.features.inventory.domain.exceptions.errors import (
     InvalidIdentifierError,
     InvalidIngredientNameError,
     InvalidQuantityError,
+    InvalidRecipeVersionError,
     InvalidStockEntryError,
     InventoryError,
 )
@@ -57,6 +63,13 @@ INVENTORY_ERROR_STATUS: Final[dict[type[InventoryFailure], int]] = {
     InvalidStockRequestError: HTTP_UNPROCESSABLE,
     # Entrada por totalidade: o lançamento é montado pelo domínio, não pelo cliente.
     InvalidStockEntryError: HTTP_UNPROCESSABLE,
+    # Stage 9.5 — ficha técnica.
+    ProductNotFoundError: HTTP_NOT_FOUND,
+    RecipeVersionConflictError: HTTP_CONFLICT,
+    IngredientInRecipeError: HTTP_CONFLICT,
+    DuplicateRecipeIngredientError: HTTP_UNPROCESSABLE,
+    # Entrada por totalidade: a versão esperada negativa já para no schema.
+    InvalidRecipeVersionError: HTTP_UNPROCESSABLE,
 }
 
 _CAMEL_BOUNDARY: Final = re.compile(r"(?<!^)(?=[A-Z])")
@@ -76,6 +89,20 @@ def error_code(exc: BaseException) -> str:
     return _CAMEL_BOUNDARY.sub("_", type(exc).__name__.removesuffix("Error")).lower()
 
 
+def refusal_state(exc: InventoryFailure) -> dict[str, object]:
+    """O que o cliente precisa para sair da recusa, além do `code` (ADR 9.5.0001)."""
+    if isinstance(exc, RecipeVersionConflictError):
+        return {"expected_version": exc.expected_version, "current_version": exc.current_version}
+    if isinstance(exc, IngredientInRecipeError):
+        return {
+            "products": [
+                {"product_id": p.product_id, "name": p.name, "active": p.active}
+                for p in exc.products
+            ]
+        }
+    return {}
+
+
 def register_inventory_error_handlers(app: FastAPI) -> None:
     """Registra o handler único do BC sobre as duas raízes."""
 
@@ -88,5 +115,6 @@ def register_inventory_error_handlers(app: FastAPI) -> None:
                 "detail": str(exc),
                 "type": INVENTORY_ERROR_TYPE,
                 "code": error_code(exc),
+                **refusal_state(exc),
             },
         )

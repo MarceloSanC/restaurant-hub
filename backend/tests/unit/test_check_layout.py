@@ -1440,6 +1440,8 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         "IngredientRepository.delete",
         "StockEntryRepository.record",
         "StockEntryRepository.record_reversal",
+        # Stage 9.5: a ficha técnica do produto, substituída inteira.
+        "RecipeRepository.save",
     }
     assert check_layout.is_write("IdentityGateway", "provision_employee_login", portas)
     assert check_layout.is_write("IdentityGateway", "revoke_login_sessions", portas)
@@ -1524,6 +1526,11 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
         "authenticate": _NAO_GRAVA,
         "authorize": _NAO_GRAVA,
         "authorize_tenant": _NAO_GRAVA,
+    },
+    # Stage 9.5: o produto de catalog, lido pela fachada — nada é gravado.
+    ("features/inventory/application/ports/out/product_read_port.py", "ProductReadPort"): {
+        "list_products": _NAO_GRAVA,
+        "list_active_products": _NAO_GRAVA,
     },
     ("features/scheduling/application/ports/out/access_guard.py", "AccessGuard"): {
         "authenticate": _NAO_GRAVA,

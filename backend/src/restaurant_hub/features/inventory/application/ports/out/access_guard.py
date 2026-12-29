@@ -4,12 +4,13 @@ O padrão dos ADRs 3.7.0001 e 4.3.0002 com port próprio: todo use case autoriza
 command **antes de qualquer outra instrução**, e nenhum módulo daqui importa identity — quem
 traduz é `adapters/out/identity/local_access_guard.py`.
 
-**Duas permissões** (ADR 9.2.0002):
+**Três permissões** (ADR 9.2.0002; ADR 9.5.0001 para a última):
 
 - `manage_stock`, **por unidade**: ver saldo e histórico, lançar, contar, cadastrar insumo e
   apagar o que não tem lançamento;
 - `manage_tenant`, do **restaurante inteiro**: renomear insumo, porque o nome aparece no
-  estoque de todas as unidades.
+  estoque de todas as unidades;
+- `manage_products`, do **restaurante inteiro**: ler e gravar a ficha técnica do produto.
 
 **As leis** (contra o fake e contra o adapter):
 
@@ -35,8 +36,9 @@ Actor = object
 # As permissões, como **valores**: o enum é de identity.
 PERMISSION_MANAGE_STOCK: Final = "manage_stock"
 PERMISSION_MANAGE_TENANT: Final = "manage_tenant"
+PERMISSION_MANAGE_PRODUCTS: Final = "manage_products"
 
-TENANT_WIDE_PERMISSIONS: Final = frozenset({PERMISSION_MANAGE_TENANT})
+TENANT_WIDE_PERMISSIONS: Final = frozenset({PERMISSION_MANAGE_TENANT, PERMISSION_MANAGE_PRODUCTS})
 
 
 @dataclass(frozen=True)
