@@ -18,6 +18,9 @@ from restaurant_hub.features.catalog.adapters.inbound.http.error_handlers import
 from restaurant_hub.features.catalog.adapters.out.identity.local_access_guard import (
     LocalAccessGuard,
 )
+from restaurant_hub.features.catalog.adapters.out.postgres.menu_repository import (
+    PostgresMenuRepository,
+)
 from restaurant_hub.features.catalog.adapters.out.postgres.product_repository import (
     PostgresProductRepository,
 )
@@ -49,7 +52,7 @@ def test_um_campo_por_use_case_mais_o_guard_e_nenhum_repositorio() -> None:
     assert campos == modulos | {"access_guard"}
 
 
-def test_os_use_cases_dividem_o_repositorio_o_engine_e_a_decisao_de_acesso() -> None:
+def test_os_use_cases_dividem_os_repositorios_o_engine_e_a_decisao_de_acesso() -> None:
     deps = _dependencias()
     guard = deps.catalog_access_guard
     assert isinstance(guard, LocalAccessGuard)
@@ -63,9 +66,23 @@ def test_os_use_cases_dividem_o_repositorio_o_engine_e_a_decisao_de_acesso() -> 
         deps.catalog_create_product,
         deps.catalog_list_products,
         deps.catalog_update_product,
+        deps.catalog_edit_menu_item,
+        deps.catalog_list_menu_items,
+        deps.catalog_set_sold_out,
     ):
         assert use_case._products is produtos
         assert use_case._guard is guard
+
+    cardapio = deps.catalog_edit_menu_item._menu
+    assert isinstance(cardapio, PostgresMenuRepository)
+    assert cardapio._engine is produtos._engine
+    for do_cardapio in (
+        deps.catalog_get_unit_menu,
+        deps.catalog_list_menu_items,
+        deps.catalog_set_sold_out,
+    ):
+        assert do_cardapio._menu is cardapio
+    assert deps.catalog_get_unit_menu._guard is guard
 
 
 def test_cada_provedor_da_borda_entrega_o_objeto_do_conteiner() -> None:
@@ -76,6 +93,10 @@ def test_cada_provedor_da_borda_entrega_o_objeto_do_conteiner() -> None:
         router_module._get_create_product: deps.catalog_create_product,
         router_module._get_list_products: deps.catalog_list_products,
         router_module._get_update_product: deps.catalog_update_product,
+        router_module._get_edit_menu_item: deps.catalog_edit_menu_item,
+        router_module._get_get_unit_menu: deps.catalog_get_unit_menu,
+        router_module._get_list_menu_items: deps.catalog_list_menu_items,
+        router_module._get_set_sold_out: deps.catalog_set_sold_out,
     }
     for provedor, objeto in esperado.items():
         assert wiring.dependency_overrides[provedor]() is objeto

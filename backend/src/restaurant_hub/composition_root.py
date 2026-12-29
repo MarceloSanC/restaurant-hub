@@ -56,6 +56,9 @@ from restaurant_hub.features.catalog.adapters.inbound.http import (
 from restaurant_hub.features.catalog.adapters.out.identity.local_access_guard import (
     LocalAccessGuard as CatalogLocalAccessGuard,
 )
+from restaurant_hub.features.catalog.adapters.out.postgres.menu_repository import (
+    PostgresMenuRepository,
+)
 from restaurant_hub.features.catalog.adapters.out.postgres.product_repository import (
     PostgresProductRepository,
 )
@@ -65,7 +68,15 @@ from restaurant_hub.features.catalog.application.ports.out.access_guard import (
 from restaurant_hub.features.catalog.application.use_cases.create_product import (
     CreateProductUseCase,
 )
+from restaurant_hub.features.catalog.application.use_cases.edit_menu_item import (
+    EditMenuItemUseCase,
+)
+from restaurant_hub.features.catalog.application.use_cases.get_unit_menu import GetUnitMenuUseCase
+from restaurant_hub.features.catalog.application.use_cases.list_menu_items import (
+    ListMenuItemsUseCase,
+)
 from restaurant_hub.features.catalog.application.use_cases.list_products import ListProductsUseCase
+from restaurant_hub.features.catalog.application.use_cases.set_sold_out import SetSoldOutUseCase
 from restaurant_hub.features.catalog.application.use_cases.update_product import (
     UpdateProductUseCase,
 )
@@ -543,6 +554,11 @@ class ApplicationDependencies:
     catalog_create_product: CreateProductUseCase
     catalog_list_products: ListProductsUseCase
     catalog_update_product: UpdateProductUseCase
+    # Stage 11.3: o cardápio.
+    catalog_edit_menu_item: EditMenuItemUseCase
+    catalog_get_unit_menu: GetUnitMenuUseCase
+    catalog_list_menu_items: ListMenuItemsUseCase
+    catalog_set_sold_out: SetSoldOutUseCase
     # Anotado com o **port**, como os guards de staff e de scheduling.
     catalog_access_guard: CatalogAccessGuard
 
@@ -742,6 +758,7 @@ def wire_dependencies(
     # mesma decisão de acesso e a mesma autenticação dos outros BCs. A `CatalogReadFacade` não é
     # montada aqui: nenhum BC a consome ainda (o primeiro é a ficha técnica, Stage 9.5).
     catalog_products = PostgresProductRepository(engine)
+    catalog_menu = PostgresMenuRepository(engine)
     catalog_access_guard = CatalogLocalAccessGuard(
         access=IdentityAccessFacade(authorize_action=authorize_action),
         authenticate_request=guard.authenticate_principal,
@@ -1052,6 +1069,16 @@ def wire_dependencies(
         catalog_update_product=UpdateProductUseCase(
             products=catalog_products, guard=catalog_access_guard
         ),
+        catalog_edit_menu_item=EditMenuItemUseCase(
+            products=catalog_products, menu=catalog_menu, guard=catalog_access_guard
+        ),
+        catalog_get_unit_menu=GetUnitMenuUseCase(menu=catalog_menu, guard=catalog_access_guard),
+        catalog_list_menu_items=ListMenuItemsUseCase(
+            products=catalog_products, menu=catalog_menu, guard=catalog_access_guard
+        ),
+        catalog_set_sold_out=SetSoldOutUseCase(
+            products=catalog_products, menu=catalog_menu, guard=catalog_access_guard
+        ),
         catalog_access_guard=catalog_access_guard,
         inventory_create_ingredient=CreateIngredientUseCase(
             ingredients=inventory_ingredients,
@@ -1226,13 +1253,17 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         }
     )
 
-    # As quatro entradas de catalog (Stage 9.1): o guard e os três use cases.
+    # Catalog (Stages 9.1 e 11.3): o guard e os use cases, um a um.
     overrides.update(
         {
             catalog_dependencies_module.get_access_guard: lambda: deps.catalog_access_guard,
             catalog_router_module._get_create_product: lambda: deps.catalog_create_product,
             catalog_router_module._get_list_products: lambda: deps.catalog_list_products,
             catalog_router_module._get_update_product: lambda: deps.catalog_update_product,
+            catalog_router_module._get_edit_menu_item: lambda: deps.catalog_edit_menu_item,
+            catalog_router_module._get_get_unit_menu: lambda: deps.catalog_get_unit_menu,
+            catalog_router_module._get_list_menu_items: lambda: deps.catalog_list_menu_items,
+            catalog_router_module._get_set_sold_out: lambda: deps.catalog_set_sold_out,
         }
     )
 

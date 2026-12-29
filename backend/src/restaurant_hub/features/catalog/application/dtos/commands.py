@@ -4,9 +4,14 @@
 """
 
 from dataclasses import dataclass, field
+from decimal import Decimal
 
 from restaurant_hub.features.catalog.application.ports.out.access_guard import Actor
-from restaurant_hub.features.catalog.domain.value_objects.identifiers import ProductId, TenantId
+from restaurant_hub.features.catalog.domain.value_objects.identifiers import (
+    ProductId,
+    TenantId,
+    UnitId,
+)
 
 
 @dataclass(frozen=True)
@@ -36,3 +41,32 @@ class UpdateProductCommand:
     pos_code: str | None
     active: bool
     expected_version: int
+
+
+@dataclass(frozen=True)
+class EditMenuItemCommand:
+    """Substitui os dados de cardápio do produto sobre a versão que o editor viu.
+
+    `expected_version` é 0 quando o editor viu um produto cujo cardápio ninguém gravou. Sem
+    defaults, pelo mesmo motivo de `UpdateProductCommand`.
+    """
+
+    actor: Actor = field(repr=False)
+    tenant_id: TenantId
+    product_id: ProductId
+    price: Decimal | None
+    description: str | None
+    position: int
+    on_menu: bool
+    expected_version: int
+
+
+@dataclass(frozen=True)
+class SetSoldOutCommand:
+    """Marca (`True`) ou desmarca o produto como esgotado numa unidade."""
+
+    actor: Actor = field(repr=False)
+    tenant_id: TenantId
+    unit_id: UnitId
+    product_id: ProductId
+    sold_out: bool

@@ -45,3 +45,31 @@ class InvalidProductVersionError(CatalogError):
 
     def __init__(self, value: object) -> None:
         super().__init__(f"versão do produto inválida: {value!r}")
+
+
+class InvalidPriceError(CatalogError):
+    """Preço fora do que o domínio aceita. "Sem preço" é `None`, nunca zero."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"preço do produto {reason}")
+
+
+class InvalidMenuDescriptionError(CatalogError):
+    """Descrição de cardápio fora do aceito. "Sem descrição" é `None`, nunca vazio."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"descrição do cardápio {reason}")
+
+
+class InvalidMenuPositionError(CatalogError):
+    """Ordem no cardápio fora da faixa."""
+
+    def __init__(self, maximum: int) -> None:
+        super().__init__(f"ordem no cardápio vai de 0 a {maximum}")
+
+
+class InvalidMenuItemVersionError(CatalogError):
+    """Versão de item de cardápio negativa."""
+
+    def __init__(self, value: object) -> None:
+        super().__init__(f"versão do item de cardápio inválida: {value!r}")

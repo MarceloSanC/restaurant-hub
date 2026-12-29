@@ -38,6 +38,9 @@ unidade.
 
 `MANAGE_SALES` (ver o faturamento e importar a venda, Stage 10.1, ADR 10.1.0003) é
 **unit-scoped**: a venda é da unidade.
+
+`OPERATE_MENU` (cardápio, Stage 11.3, ADR 11.3.0002) é **unit-scoped**: ver o cardápio da unidade
+e marcar nela o que esgotou.
 """
 
 from enum import StrEnum
@@ -61,6 +64,7 @@ class Permission(StrEnum):
     MANAGE_PRODUCTS = "manage_products"
     MANAGE_STOCK = "manage_stock"
     MANAGE_SALES = "manage_sales"
+    OPERATE_MENU = "operate_menu"
 
 
 # Permissões cujo alvo é o **restaurante**, não a unidade — o critério de entrada

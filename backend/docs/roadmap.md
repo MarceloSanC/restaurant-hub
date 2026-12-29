@@ -178,7 +178,7 @@ graph LR
 | 8 | Hub v1 | Diretores analisam a operação (cobertura, cumprimento, extras) por unidade e na Unidade Geral | not_started | 8.1 → 8.2 |
 | 9 | Estoque de insumos | Entrada por NF, baixa por fechamento × ficha técnica, alertas de reposição | in_progress | 9.1 → 9.7 |
 | 10 | Integração Eyemobile | Fechamento de caixa entra sozinho no sistema | not_started | 10.1 → 10.6 |
-| 11 | Pedidos em mesa | Cliente pede por tablet na mesa ou QR code | not_started | 11.1 → 11.5 |
+| 11 | Pedidos em mesa | Cliente pede por tablet na mesa ou QR code | in_progress | 11.1 → 11.5 |
 | 12 | Delivery | Entregadores e rotas gerenciados | not_started | 12.1 → 12.5 |
 | 13 | Auto-cadastro e cobrança | Dono se cadastra, paga e usa sem intervenção do admin | not_started | 13.1 → 13.6 |
 
@@ -243,7 +243,7 @@ graph LR
 | `10.6-eyemobile-live-validation` | Validação com a conta real (ASSUM-2) | adapters/out/eyemobile (pos) | draft | `10.3-eyemobile-connection` |
 | `11.1-ordering-domain` | Mesa, atendimento e pedido | domain + application (ordering) | draft | — |
 | `11.2-ordering-staff-api` | Mesas, QR code e fila da cozinha | adapters/out/postgres + adapters/inbound/http (ordering) | draft | `11.1-ordering-domain` |
-| `11.3-digital-menu` | Cardápio: preço, ordem e esgotado por unidade | vertical (catalog) | draft | `9.1-catalog-products` |
+| `11.3-digital-menu` | Cardápio: preço, ordem e esgotado por unidade | vertical (catalog) | done | `9.1-catalog-products` |
 | `11.4-public-table-ordering` | Pedido do cliente pelo código da mesa | vertical (ordering) + catalog (fachada) | draft | `11.2-ordering-staff-api`, `11.3-digital-menu` |
 | `11.5-table-orders-to-pos` | Envio do pedido ao PDV | vertical (ordering) + pos (fachada) | draft | `10.3-eyemobile-connection`, `11.4-public-table-ordering` |
 | `12.1-delivery-domain` | Entregadores e entregas | domain + application (delivery) | draft | — |
@@ -608,6 +608,7 @@ esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que em
 | 2026-12-28 | Stage `9.1-catalog-products` concluída (`done`): BC `catalog` com produto (nome, grupo, ativo, código no PDV), rotas de cadastro, edição e lista, fachada de leitura e permissão `manage_products` (ADRs 9.1.0001 e 9.1.0002, migration `0013`). Step 9 passa a `in_progress` | Execução da Stage 9.1 — issue #340 |
 | 2026-12-28 | Stage `9.2-inventory-ledger` concluída (`done`): cria o BC `inventory` com insumos, livro de lançamentos só de acréscimo, contagem, estorno e saldo por unidade; doc de domínio `inventory/stock-ledger.md`, ADRs 9.2.0001 e 9.2.0002 | Execução da Stage 9.2 — issue #341 |
 | 2026-12-28 | Stage `10.1-daily-sales-import` concluída (`done`): cria o BC `pos` com a venda do dia por unidade e código do PDV, importada de um CSV em modelo nosso; reimportar o dia substitui; totais do dia e do mês, fachada de leitura e permissão `manage_sales` (ADRs 10.1.0001 a 10.1.0003, migration `0016`); doc de domínio `pos/daily-sales.md` | Execução da Stage 10.1 — issue #353 |
+| 2026-12-28 | Stage `11.3-digital-menu` concluída (`done`): preço, descrição, ordem e "no cardápio" por produto, esgotado por unidade, rotas da equipe, `CatalogReadFacade.read_unit_menu` e a permissão `operate_menu`; doc de domínio `catalog/menu.md`, ADRs 11.3.0001 e 11.3.0002, migration `0021`. Step 11 passa a `in_progress` | Execução da Stage 11.3 — issue #360 |
 
 ## Próxima revisão de roadmap
 

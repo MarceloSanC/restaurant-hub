@@ -4,9 +4,9 @@ O padrão dos ADRs 3.7.0001 (staff) e 4.3.0002 (scheduling) com port próprio: t
 recebe por construtor e autoriza o alvo do command **antes de qualquer outra instrução** (ADR
 0.0.0020). Quem o traduz para identity é `adapters/out/identity/local_access_guard.py`.
 
-**O alvo é sempre o restaurante**, sem unidade: o produto é do restaurante, e a permissão é
-tenant-wide (ADR 3.4.0008). Por isso só existe `authorize_tenant`; a operação por unidade
-entra com a Stage que tiver dado por unidade (o cardápio, 11.3).
+**Dois alvos.** O cadastro, o preço e a ordem são do restaurante, com permissão tenant-wide (ADR
+3.4.0008): `authorize_tenant`. O cardápio de uma unidade e o esgotado nela são da unidade:
+`authorize` (ADR 11.3.0002).
 
 **As leis** (provadas contra o fake e contra o adapter):
 
@@ -16,21 +16,25 @@ entra com a Stage que tiver dado por unidade (o cardápio, 11.3).
 - **L-CG3 — o sujeito vem do token**, nunca do pedido.
 - **L-CG4 — tenant omitido é o do ator.** Ator sem tenant (`platform_admin`) é negado, nunca
   coagido para `""`.
-- **L-CG5 — só permissão tenant-wide.** Outra é `ValueError`, defeito de quem chama: sem
-  unidade no pedido, uma permissão por unidade passaria para quem não a tem ali.
+- **L-CG5 — em `authorize_tenant`, só permissão tenant-wide.** Outra é `ValueError`, defeito de
+  quem chama: sem unidade no pedido, uma permissão por unidade passaria para quem não a tem ali.
+- **L-CG6 — `authorize` decide uma unidade.** O escopo traz exatamente a unidade pedida; a de
+  outro restaurante, a inexistente e a que o ator não alcança são negadas.
 """
 
 from dataclasses import dataclass
 from typing import Final, Protocol
 
-from restaurant_hub.features.catalog.domain.value_objects.identifiers import TenantId
+from restaurant_hub.features.catalog.domain.value_objects.identifiers import TenantId, UnitId
 
 # Credencial **já verificada**, opaca para catalog (ADR 3.4.0001).
 Actor = object
 
-# A permissão de catalog, como **valor**. O membro do enum e o mapa de papéis são de identity.
-# Uma só, para ler e editar: RH e funcionário não têm acesso ao cadastro (ADR 9.1.0002).
+# As permissões de catalog, como **valores**. O enum e o mapa de papéis são de identity.
+# Cadastro, preço e ordem: uma só, para ler e editar. RH e funcionário não a têm (ADR 9.1.0002).
 PERMISSION_MANAGE_PRODUCTS: Final = "manage_products"
+# Ver o cardápio de uma unidade e marcar nela o esgotado: todo papel, na sua unidade (11.3.0002).
+PERMISSION_OPERATE_MENU: Final = "operate_menu"
 
 TENANT_WIDE_PERMISSIONS: Final = frozenset({PERMISSION_MANAGE_PRODUCTS})
 
@@ -48,8 +52,17 @@ class AuthorizedTenantScope:
     user_id: str
 
 
+@dataclass(frozen=True)
+class AuthorizedUnitScope:
+    """O escopo que a autorização concedeu sobre uma unidade (L-CG6)."""
+
+    tenant_id: TenantId
+    unit_id: UnitId
+    user_id: str
+
+
 class AccessGuard(Protocol):
-    """Autentica a credencial e autoriza o ator sobre o restaurante, ou levanta."""
+    """Autentica a credencial e autoriza o ator sobre o alvo, ou levanta."""
 
     def authenticate(self, request: object) -> Actor:
         """Verifica a credencial da requisição e devolve o ator (L-CG1)."""
@@ -71,6 +84,21 @@ class AccessGuard(Protocol):
 
         Raises:
             ValueError: permissão fora de `TENANT_WIDE_PERMISSIONS` (L-CG5).
+            Exception: a exceção do implementador, sem tradução (L-CG1).
+        """
+        ...
+
+    def authorize(
+        self,
+        actor: Actor,
+        permission: str,
+        *,
+        tenant_id: str | None = None,
+        unit_id: str,
+    ) -> AuthorizedUnitScope:
+        """Autoriza `actor` a exercer `permission` sobre a unidade (L-CG6).
+
+        Raises:
             Exception: a exceção do implementador, sem tradução (L-CG1).
         """
         ...

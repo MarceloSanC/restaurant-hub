@@ -209,7 +209,8 @@ alcança**:
 
 **Matriz vigente** (`src/restaurant_hub/features/identity/domain/value_objects/role.py`,
 `_ROLE_PERMISSIONS`, em 2026-12-28; as permissões de escala estão no
-[ADR 4.5.0001](../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md)):
+[ADR 4.5.0001](../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md), e `manage_stock`
+e `operate_menu`, nos ADRs 9.2.0002 e 11.3.0002):
 
 | Papel | `manage_platform` | `manage_tenant` | `manage_users` | `deactivate_users` | `view_users` | `manage_staff` | `manage_job_functions` | `manage_products` | `manage_sales` |
 |---|---|---|---|---|---|---|---|---|---|
@@ -222,15 +223,20 @@ alcança**:
 - **Produtos vendidos são do dono e do gerente.** `manage_products` (Stage 9.1) é ler e editar o
   cadastro do restaurante; RH e funcionário não têm acesso
   ([ADR 9.1.0002](../../adr/9_1_0002-manage-products-for-owner-and-manager.md)).
+- **O cardápio da unidade é de quem trabalha nela.** `operate_menu` (Stage 11.3), unit-scoped, é ver
+  o cardápio e marcar o que esgotou: dono, gerente, RH e funcionário, cada um nas suas unidades. Preço
+  e ordem seguem em `manage_products`
+  ([ADR 11.3.0002](../../adr/11_3_0002-price-under-manage-products-and-sold-out-under-operate-menu.md)).
 
 - **`manager` e `hr` coincidem em staff e, em identity, divergem só em desativar conta** (acima). A
   outra divergência é de **família de operação** e mora na escala: o RH mexe no cadastro e **lê** a escala das unidades de que é
   membro; mexer na escala é do gerente e do dono
   ([ADR 3.4.0006](../../adr/3_4_0006-staff-rbac-two-permissions-and-hr-parity.md) §Decision, com
   errata; [ADR 4.1.0004](../../adr/4_1_0004-hr-reads-schedules-in-member-units.md) §Decision).
-- **`employee` tem permissões vazias** na v1: autentica, mas não alcança nada até existir a
-  primeira permissão de autoatendimento ("minha escala") (concept 2.1 §5 regra 6;
-  [ADR 3.5.0003](../../adr/3_5_0003-termination-revokes-sessions-account-remains.md) §Decision 3).
+- **`employee` tem só autoatendimento e o cardápio da unidade:** vê a própria escala e a configuração
+  dela, e opera o cardápio (acima). Não gerencia nada
+  ([ADR 4.5.0001](../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md);
+  [ADR 3.5.0003](../../adr/3_5_0003-termination-revokes-sessions-account-remains.md), com notas).
 - **Negar acesso é regra de negócio.** As negações de autorização são erros de **domínio** de
   identity — quem pode fazer o quê é regra de produto
   ([ADR 3.9.0001](../../adr/3_9_0001-error-roots-by-meaning-status-by-map.md) §Decision 3, que
@@ -624,7 +630,7 @@ id nem papel do dono) — fechar isso exigiria rever a unicidade global (idem, �
 | **dono (owner)** | Todas as unidades do tenant, sem vínculo. Cria unidades (`manage_tenant`) e usuários de qualquer papel de restaurante, inclusive outro dono (§3.4). Lista todas as contas e edita o acesso, desativa ou reativa qualquer uma, menos a própria (§3.5). |
 | **gerente (manager)** | Só as unidades de que é membro. Cria e convida gerente, RH e funcionário nessas unidades; não cria dono ([ADR 2.4.0003](../../adr/2_4_0003-authorization-composition-at-boundary.md) §2). Lista as contas dessas unidades e edita as que poderia criar (§3.5). |
 | **RH (hr)** | Como o gerente em identity, e além dele desativa e reativa contas de gerente e funcionário das suas unidades (§3.5; [ADR 0.0.0036](../../adr/0_0_0036-account-deactivation-is-a-flag-every-access-path-reads.md)); diverge também nos produtos vendidos e na escala ([ADR 3.4.0006](../../adr/3_4_0006-staff-rbac-two-permissions-and-hr-parity.md); [ADR 4.1.0004](../../adr/4_1_0004-hr-reads-schedules-in-member-units.md)). |
-| **funcionário (employee)** | Só as unidades de que é membro; permissões vazias — autentica e não alcança nada na v1. A primeira permissão de autoatendimento é "minha escala" (Step 4) ([ADR 3.5.0003](../../adr/3_5_0003-termination-revokes-sessions-account-remains.md) §3, §5). |
+| **funcionário (employee)** | Só as unidades de que é membro; vê a própria escala e opera o cardápio da unidade (§3.2); não gerencia nada ([ADR 3.5.0003](../../adr/3_5_0003-termination-revokes-sessions-account-remains.md) §3, §5). |
 
 ---
 
