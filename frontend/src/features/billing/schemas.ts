@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { today } from '@/shared/lib/datetime'
+import { parseAmount } from '@/shared/lib/money'
 
 // Os limites são os do backend (`billing/application/use_cases/_payer.py` e `money.py`): o 422 não diz o campo.
 const TAX_ID = /^(\d{11}|[\dA-Z]{12}\d{2})$/
@@ -8,12 +9,6 @@ const AMOUNT = /^\d{1,7}(\.\d{1,2})?$/
 
 /** Só os algarismos e letras do documento, como o backend compara. */
 export const cleanTaxId = (raw: string) => raw.replace(/[.\-/ ]/g, '').toUpperCase()
-
-/** `1.500,00` e `1500.00` → `1500.00`; com vírgula, o ponto é separador de milhar. */
-export function parseAmount(raw: string): string {
-  const text = raw.replace(/^R\$/i, '').trim()
-  return text.includes(',') ? text.replaceAll('.', '').replace(',', '.') : text
-}
 
 export const payerSchema = z.object({
   method: z.enum(['pix', 'boleto', 'credit_card']),

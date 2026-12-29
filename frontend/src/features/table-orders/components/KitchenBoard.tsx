@@ -10,7 +10,7 @@ import { EmptyState, ErrorState } from '@/shared/ui/states'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { useKitchenQueue, useNow } from '../hooks'
 import { elapsedSince, PENDING_STATUSES, tableTitle, type PendingStatus } from '../lib/status'
-import { ConnectionNotice } from './ConnectionNotice'
+import { ConnectionNotice } from '@/shared/ui/connection-notice'
 import { OrderItems } from './OrderItems'
 import { OrderStepButton } from './OrderStepButton'
 

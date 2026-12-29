@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form'
 import type { Subscription } from '@/shared/api/schema'
 import { today } from '@/shared/lib/datetime'
 import { formatDate, formatDateRange } from '@/shared/lib/format'
+import { parseAmount } from '@/shared/lib/money'
 import { Button } from '@/shared/ui/button'
 import { Callout } from '@/shared/ui/callout'
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader } from '@/shared/ui/dialog'
@@ -13,7 +14,7 @@ import { Input } from '@/shared/ui/input'
 import { toast } from '@/shared/ui/misc'
 import { billingApi, billingKeys } from '../api'
 import { expectedPeriod, paymentErrorMessage } from '../messages'
-import { parseAmount, paymentSchema, type PaymentValues } from '../schemas'
+import { paymentSchema, type PaymentValues } from '../schemas'
 
 /** Marcar o pagamento recebido por fora do provedor. `null` fecha; o formulário nasce de novo a cada abertura. */
 export function RecordPaymentDialog({ subscription, onClose }: { subscription: Subscription | null; onClose: () => void }) {
