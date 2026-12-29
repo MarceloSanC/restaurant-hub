@@ -1,8 +1,8 @@
 ---
 title: Domínio delivery/own-deliveries — entregadores e entregas próprias (teoria canônica)
-description: Camada teórica do subdomínio own-deliveries do BC delivery — entregador, entrega digitada, estados, motivo da não entrega, lista do dia, acesso e prazo de guarda do dado do cliente
+description: Camada teórica do subdomínio own-deliveries do BC delivery — entregador, entrega digitada, estados, motivo da não entrega, saída com paradas, link do mapa, lista do dia, acesso e prazo de guarda do dado do cliente
 when-use: Consultar antes de escrever qualquer Stage do Step 12 que crie, mude ou liste entrega ou entregador, e antes de guardar, exibir ou registrar em log dado de cliente final
-keywords: [domain, delivery, own-deliveries, entrega, entregador, estado, transicao, motivo, valor-a-receber, lista-do-dia, fuso, lgpd, retencao, dado-pessoal, lingua-ubiqua]
+keywords: [domain, delivery, own-deliveries, entrega, entregador, estado, transicao, motivo, saida, parada, mapa, valor-a-receber, lista-do-dia, fuso, lgpd, retencao, dado-pessoal, lingua-ubiqua]
 status: accepted
 created_at: 2026-12-28
 updated_at: 2026-12-28
@@ -12,6 +12,7 @@ references:
   - ../../adr/12_1_0001-delivery-states-move-forward-under-a-version.md
   - ../../adr/12_1_0002-customer-data-is-kept-for-90-days-and-never-logged.md
   - ../../adr/12_2_0001-one-unit-permission-and-the-unit-calendar-day.md
+  - ../../adr/12_3_0001-a-run-copies-the-outcome-the-delivery-decided.md
   - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
 ---
 
@@ -21,9 +22,10 @@ references:
 > estão no [ADR 12.1.0001](../../adr/12_1_0001-delivery-states-move-forward-under-a-version.md)
 > (estados e versão), no
 > [ADR 12.1.0002](../../adr/12_1_0002-customer-data-is-kept-for-90-days-and-never-logged.md)
-> (dado do cliente) e no
+> (dado do cliente), no
 > [ADR 12.2.0001](../../adr/12_2_0001-one-unit-permission-and-the-unit-calendar-day.md)
-> (acesso e dia).
+> (acesso e dia) e no
+> [ADR 12.3.0001](../../adr/12_3_0001-a-run-copies-the-outcome-the-delivery-decided.md) (saída).
 
 ## 1. Propósito e escopo
 
@@ -42,6 +44,9 @@ aplicativo (iFood) continua no aplicativo. Ficam fora o pagamento ao entregador 
 | **Valor a receber** | O que o entregador cobra na porta. Zero quer dizer que já está pago. |
 | **Despachar** | Pôr a entrega em rota com um entregador. |
 | **Encerrada** | Entregue ou não entregue. |
+| **Saída** | Uma viagem de **um entregador** com uma ou mais entregas da mesma unidade, em ordem. |
+| **Parada** | O lugar de uma entrega na saída. Depois do desfecho, guarda o que aconteceu ali. |
+| **Saída aberta** | Em montagem ou em rota. |
 
 ## 3. Entregador
 
@@ -56,13 +61,16 @@ aplicativo (iFood) continua no aplicativo. Ficam fora o pagamento ao entregador 
 pendente ──► em rota ──► entregue
     │           │
     └───────────┴──────► não entregue (com motivo)
+
+não entregue ──► pendente   (só ao entrar em outra saída, §8)
 ```
 
 1. Despachar exige um entregador **ativo** da mesma unidade.
 2. Não entregue exige motivo, de uma lista fechada: cliente ausente, endereço não encontrado, cliente
    recusou, cancelada, outro. Vale também a partir de pendente, porque o pedido pode ser cancelado
    antes de sair.
-3. Entrega encerrada não muda mais. Nova tentativa é uma entrega nova.
+3. A entregue não muda mais. A não entregue só volta a pendente ao entrar em outra saída (§8), que é a
+   nova tentativa da mesma entrega.
 4. Enquanto não encerra, cliente, valor e observação podem ser corrigidos.
 5. Qualquer outra mudança de estado é recusada.
 6. Duas pessoas mexendo na mesma entrega não se atropelam: quem grava diz sobre qual versão decidiu, e
@@ -71,13 +79,14 @@ pendente ──► em rota ──► entregue
 ## 5. Lista do dia
 
 O dia é o do calendário no **fuso da unidade**, e a entrega pertence ao dia em que foi digitada. A
-que foi digitada às 23h50 e ainda está em rota à 0h10 aparece na lista do dia anterior.
+que foi digitada às 23h50 e ainda está em rota à 0h10 aparece na lista do dia anterior. A saída segue
+a mesma regra, pelo momento em que foi aberta. A nova tentativa não muda o dia da entrega.
 
 ## 6. Quem pode
 
 | | Dono | Gerente, nas unidades dele | RH, funcionário, admin da plataforma |
 |---|---|---|---|
-| Ver, cadastrar e mudar entregador e entrega | sim | sim | não |
+| Ver, cadastrar e mudar entregador, entrega e saída | sim | sim | não |
 
 O admin da plataforma alcança as entregas quando entra no restaurante como dono.
 
@@ -99,19 +108,44 @@ O admin da plataforma alcança as entregas quando entra no restaurante como dono
    As cópias de segurança guardam o que tinham, e o prazo delas ainda não foi decidido.
 7. Nome e telefone do entregador também são dado pessoal, com outra finalidade: ficam enquanto o
    restaurante precisar saber quem fez cada entrega. O prazo deles não está decidido.
+8. **Link do mapa.** Cada parada tem um link do Google Maps só com o endereço: nome, telefone,
+   observação e valor não vão. O servidor não manda nada ao Google; quem abre o link manda o endereço.
+   O nome escrito dentro do endereço iria junto. O aviso de privacidade do restaurante deve dizer isso.
 
-## 8. O que vem depois
+## 8. Saída
 
-- **Saída com várias paradas** (12.3): junta entregas de um entregador numa ordem. Quem despacha passa
-  a ser a saída; os estados são os mesmos. O link do Google Maps leva o endereço do cliente a um
-  terceiro: a Stage decide como, e avisa.
-- **Link do entregador** (12.4): ele mesmo encerra a entrega. Os estados não dependem de quem age.
+```
+em montagem ──► em rota ──► encerrada
+     │
+     └──► cancelada
+```
+
+1. Leva entregas pendentes, ou não entregues que vão tentar de novo, todas da unidade do entregador,
+   que precisa estar **ativo**. São no máximo 50 paradas, na ordem que a pessoa escolheu. Quem monta
+   diz que versão viu de cada entrega. A que já teve o dado do cliente apagado (§7) não entra, e
+   também não sai: nem na saída, nem sozinha.
+2. Uma entrega está em **no máximo uma saída aberta**, também quando dois pedidos chegam juntos.
+3. Entregador, ordem e paradas mudam só em montagem. Cancelar a montagem solta as entregas.
+4. Sair põe todas as entregas em rota. Se uma delas mudou no meio, nenhuma sai.
+5. O último desfecho encerra a saída. Só depois disso a não entregue pode ir em outra.
+6. **O estado é da entrega.** A parada copia o desfecho e o guarda, mesmo que a entrega tente de novo.
+7. Despachar uma entrega sozinha é abrir uma saída de uma parada, já em rota. Encerrar a entrega pela
+   rota dela ou pela da parada dá no mesmo. Cancelar uma pendente a tira da saída em montagem.
+8. O que não fica guardado: o motivo de uma tentativa que falhou antes de a entrega estar em uma saída
+   que saiu, se ela tentar de novo.
+
+## 9. O que vem depois
+
+- **Link do entregador** (12.4): ele mesmo encerra a parada. Os estados não dependem de quem age, e o que
+  muda é a autorização: a dele é sobre a saída, não sobre a unidade.
 - **Entregas vindas do PDV** (12.5): seguem as mesmas regras e o mesmo prazo. Uma nova sincronização
   não pode trazer de volta o que já foi apagado, e o dia da venda não é o desta lista (§5).
 
-## 9. Fontes
+## 10. Fontes
 
 - BRASIL. **Lei nº 13.709/2018** (LGPD), arts. 6º, III; 15, I; 16.
   <https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm>. Acesso em: 28 dez. 2026.
+- GOOGLE. **Maps URLs: Get started**.
+  <https://developers.google.com/maps/documentation/urls/get-started>. Acesso em: 28 dez. 2026.
 - BRASIL. **Lei nº 8.078/1990** (CDC), arts. 26, I e §§ 1º e 2º; 27.
   <https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm>. Acesso em: 28 dez. 2026.
