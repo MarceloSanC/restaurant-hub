@@ -87,7 +87,7 @@ Configuração candidata: clearing the marks every day, which needs the time of 
   is out, no read shows them.
 - The group is a free label under the version of the registry, and now the customer sees it: "Bebidas" and
   "bebidas" are two groups, and changing a group moves the product without a conflict here.
-- With Eyemobile connected, its price wins (premise of the roadmap for Steps 9 to 13). Nothing here marks where
+- With Eyemobile connected, its price wins (a premise written in the roadmap). Nothing here marks where
   a price came from; Stages 10.5 and 11.5 decide how the two meet.
 - The menu read has no page: it loads every product with a menu row. The limits (position 9999, price
   99,999.99, description 500) are premises too; no menu was measured. Stage 11.4 adds the request limit.
