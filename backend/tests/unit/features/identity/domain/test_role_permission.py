@@ -61,6 +61,7 @@ def test_permission_e_conjunto_fechado() -> None:
         "manage_products",
         "manage_stock",
         "manage_sales",
+        "manage_pos_connection",
     }
 
 
@@ -117,6 +118,7 @@ def test_mapa_de_permissoes_e_total_sobre_todos_os_papeis() -> None:
                 Permission.MANAGE_PRODUCTS,
                 Permission.MANAGE_STOCK,
                 Permission.MANAGE_SALES,
+                Permission.MANAGE_POS_CONNECTION,
             },
         ),
         (
@@ -273,6 +275,11 @@ def test_faturamento_e_do_dono_e_do_gerente_e_por_unidade() -> None:
     assert Permission.MANAGE_SALES not in TENANT_WIDE_PERMISSIONS
 
 
+def test_so_o_dono_mexe_na_ligacao_com_o_pdv() -> None:
+    """Issue #372, ADR 10.3.0002 — as chaves do PDV leem o restaurante inteiro."""
+    assert [r for r in Role if Permission.MANAGE_POS_CONNECTION in r.permissions] == [Role.OWNER]
+
+
 def test_todo_papel_do_restaurante_le_a_configuracao_de_escala() -> None:
     """Issue #319 — todo papel do restaurante lê a configuração; o `platform_admin`, não."""
     assert [r for r in Role if Permission.VIEW_SCHEDULE_SETTINGS in r.permissions] == list(
@@ -326,6 +333,7 @@ def test_tenant_wide_permissions_e_a_lista_esperada_explicita() -> None:
         Permission.VIEW_SCHEDULE_SETTINGS,
         Permission.VIEW_USERS,
         Permission.MANAGE_PRODUCTS,
+        Permission.MANAGE_POS_CONNECTION,
     }
 
 

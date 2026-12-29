@@ -38,6 +38,9 @@ unidade.
 
 `MANAGE_SALES` (ver o faturamento e importar a venda, Stage 10.1, ADR 10.1.0003) é
 **unit-scoped**: a venda é da unidade.
+
+`MANAGE_POS_CONNECTION` (as chaves do PDV e a loja de cada unidade, Stage 10.3, ADR 10.3.0002) é
+**tenant-wide**: um par de chaves lê o restaurante inteiro.
 """
 
 from enum import StrEnum
@@ -61,6 +64,7 @@ class Permission(StrEnum):
     MANAGE_PRODUCTS = "manage_products"
     MANAGE_STOCK = "manage_stock"
     MANAGE_SALES = "manage_sales"
+    MANAGE_POS_CONNECTION = "manage_pos_connection"
 
 
 # Permissões cujo alvo é o **restaurante**, não a unidade — o critério de entrada
@@ -83,6 +87,8 @@ class Permission(StrEnum):
 # é do restaurante; ela só **lê**, e a visibilidade filtra o que volta (ADR 0.0.0035).
 # `MANAGE_PRODUCTS` (Stage 9.1) entra porque o produto vendido é do restaurante, não da unidade
 # (ADR 9.1.0002).
+# `MANAGE_POS_CONNECTION` (Stage 10.3) entra porque as chaves do PDV são do restaurante, e só o dono
+# a detém (ADR 10.3.0002).
 TENANT_WIDE_PERMISSIONS: frozenset[Permission] = frozenset(
     {
         Permission.MANAGE_JOB_FUNCTIONS,
@@ -90,5 +96,6 @@ TENANT_WIDE_PERMISSIONS: frozenset[Permission] = frozenset(
         Permission.VIEW_SCHEDULE_SETTINGS,
         Permission.VIEW_USERS,
         Permission.MANAGE_PRODUCTS,
+        Permission.MANAGE_POS_CONNECTION,
     }
 )

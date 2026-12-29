@@ -88,6 +88,9 @@ class Role(StrEnum):
 #
 # `manage_sales` (ver o faturamento e importar a venda, Stage 10.1) é do dono e do gerente, nas
 # unidades deles; RH e funcionário não têm acesso (ADR 10.1.0003).
+#
+# `manage_pos_connection` (as chaves do PDV e a loja de cada unidade, Stage 10.3, tenant-wide) é só
+# do dono (ADR 10.3.0002). Não se concede sem deter.
 _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.PLATFORM_ADMIN: frozenset({Permission.MANAGE_PLATFORM}),
     Role.OWNER: frozenset(
@@ -106,6 +109,7 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.MANAGE_PRODUCTS,
             Permission.MANAGE_STOCK,
             Permission.MANAGE_SALES,
+            Permission.MANAGE_POS_CONNECTION,
         }
     ),
     Role.MANAGER: frozenset(

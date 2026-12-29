@@ -211,17 +211,20 @@ alcança**:
 `_ROLE_PERMISSIONS`, em 2026-12-28; as permissões de escala estão no
 [ADR 4.5.0001](../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md)):
 
-| Papel | `manage_platform` | `manage_tenant` | `manage_users` | `deactivate_users` | `view_users` | `manage_staff` | `manage_job_functions` | `manage_products` | `manage_sales` |
-|---|---|---|---|---|---|---|---|---|---|
-| `platform_admin` | ✔ | | | | | | | | |
-| `owner` | | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `manager` | | | ✔ | | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `hr` | | | ✔ | ✔ | ✔ | ✔ | ✔ | | |
-| `employee` | | | | | | | | | |
+| Papel | `manage_platform` | `manage_tenant` | `manage_users` | `deactivate_users` | `view_users` | `manage_staff` | `manage_job_functions` | `manage_products` | `manage_sales` | `manage_pos_connection` |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `platform_admin` | ✔ | | | | | | | | | |
+| `owner` | | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `manager` | | | ✔ | | ✔ | ✔ | ✔ | ✔ | ✔ | |
+| `hr` | | | ✔ | ✔ | ✔ | ✔ | ✔ | | | |
+| `employee` | | | | | | | | | | |
 
 - **Produtos vendidos são do dono e do gerente.** `manage_products` (Stage 9.1) é ler e editar o
   cadastro do restaurante; RH e funcionário não têm acesso
   ([ADR 9.1.0002](../../adr/9_1_0002-manage-products-for-owner-and-manager.md)).
+- **A ligação com o PDV é só do dono.** `manage_pos_connection` (Stage 10.3) cobre as chaves do Eyemobile e a
+  loja de cada unidade; o gerente só sincroniza a venda das unidades dele, com `manage_sales`
+  ([ADR 10.3.0002](../../adr/10_3_0002-the-owner-connects-the-shop-and-the-manager-syncs.md)).
 
 - **`manager` e `hr` coincidem em staff e, em identity, divergem só em desativar conta** (acima). A
   outra divergência é de **família de operação** e mora na escala: o RH mexe no cadastro e **lê** a escala das unidades de que é
