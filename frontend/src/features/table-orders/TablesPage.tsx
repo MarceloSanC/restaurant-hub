@@ -2,7 +2,7 @@ import { Plus, QrCode, UtensilsCrossed } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { TableOverview } from '@/shared/api/schema'
-import { plural } from '@/shared/lib/format'
+import { formatNumber, plural } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/button'
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog'
 import { toast } from '@/shared/ui/misc'
@@ -86,7 +86,7 @@ function Tables({ unitId }: { unitId: string }) {
           )
         }
       />
-      <ConnectionNotice polled={tables} what="O que aparece abaixo" />
+      <ConnectionNotice polled={tables} what="A lista abaixo é a" />
 
       {tables.failure ? (
         <ErrorState error={tables.failure} onRetry={tables.retry} />
@@ -105,7 +105,7 @@ function Tables({ unitId }: { unitId: string }) {
       ) : (
         <>
           <p className="text-sm text-muted-foreground" aria-live="polite">
-            {occupied === 0 ? 'Nenhuma mesa ocupada' : plural(occupied, 'mesa ocupada', 'mesas ocupadas')} de {active.length}
+            {formatNumber(occupied)} de {plural(active.length, 'mesa ocupada', 'mesas ocupadas')}
           </p>
           {active.length > 0 && (
             <ul aria-label="Mesas" className={GRID}>

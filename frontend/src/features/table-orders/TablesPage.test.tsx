@@ -56,7 +56,7 @@ describe('TablesPage — lista', () => {
     ])
     expect(within(card('Mesa 2')).getByText('Ocupada há 1h05')).toBeInTheDocument()
     expect(within(card('Mesa 1')).getByText('Livre')).toBeInTheDocument()
-    expect(screen.getByText('3 mesas ocupadas de 12')).toBeInTheDocument()
+    expect(screen.getByText('3 de 12 mesas ocupadas')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Mesas desativadas' })).getByText('Salão dos fundos')).toBeInTheDocument()
   })
 
@@ -66,7 +66,7 @@ describe('TablesPage — lista', () => {
     expect(screen.queryByRole('button', { name: /Nova mesa|Mais ações/ })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Imprimir QR codes' })).toBeNull()
     expect(screen.queryByText('Salão dos fundos')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Abrir Mesa 1' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Abrir mesa: Mesa 1' })).toBeEnabled()
   })
 
   it('unidade sem mesa: quem cadastra é convidado a criar', async () => {
@@ -96,7 +96,7 @@ describe('TablesPage — abrir', () => {
   it('abre a mesa livre e entra no atendimento', async () => {
     await render('employee')
     await list()
-    await userEvent.click(screen.getByRole('button', { name: 'Abrir Mesa 1' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir mesa: Mesa 1' }))
     const where = await screen.findByTestId('onde')
     const opened = (await tableNamed('1')).open_service
     expect(where).toHaveTextContent(`/u/${IDS.centro}/mesas/atendimento/${opened?.service_id}`)
@@ -110,7 +110,7 @@ describe('TablesPage — abrir', () => {
     await list()
     const { table_id } = await tableNamed('1')
     const other = await apiFetch<TableService>(`/units/${IDS.centro}/tables/${table_id}/services`, { method: 'POST' })
-    await userEvent.click(screen.getByRole('button', { name: 'Abrir Mesa 1' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir mesa: Mesa 1' }))
     expect(await screen.findByTestId('onde')).toHaveTextContent(`/mesas/atendimento/${other.service_id}`)
     expect(info).toHaveBeenCalledWith('Mesa 1 já estava aberta por outra pessoa da equipe. Este é o atendimento dela.')
     expect(failed).not.toHaveBeenCalled()
@@ -144,7 +144,7 @@ describe('TablesPage — cadastro', () => {
     await menuOf(user, 'Mesa 1', 'Desativar')
     await user.click(await screen.findByRole('button', { name: 'Desativar mesa' }))
     await user.click(await screen.findByRole('button', { name: 'Reativar Mesa 1' }))
-    expect(await screen.findByRole('button', { name: 'Abrir Mesa 1' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Abrir mesa: Mesa 1' })).toBeInTheDocument()
   })
 
   it('trocar o QR code avisa que o impresso para de valer e leva à impressão do novo', async () => {

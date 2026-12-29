@@ -3,7 +3,10 @@ import { formatInstantTime } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/button'
 import type { Polled } from '../hooks'
 
-/** Dado velho na tela sem ninguém saber é o erro caro aqui: o aviso diz de que hora é o que se vê. */
+/**
+ * Dado velho na tela sem ninguém saber é o erro caro aqui: o aviso diz de que hora é o que se vê.
+ * `what` abre a frase: “A fila abaixo é a” das 20:15 e pode ter mudado.
+ */
 export function ConnectionNotice({ polled, what }: { polled: Pick<Polled<unknown>, 'lost' | 'updatedAt' | 'retry'>; what: string }) {
   if (!polled.lost) return null
   return (
@@ -14,7 +17,7 @@ export function ConnectionNotice({ polled, what }: { polled: Pick<Polled<unknown
       <WifiOff className="size-5 shrink-0 text-negative" aria-hidden />
       <p className="min-w-0 flex-1 basis-56 text-sm">
         <strong className="block font-semibold">Sem conexão com o servidor</strong>
-        {what} é o das {formatInstantTime(polled.updatedAt)} e pode ter mudado. Esta tela tenta de novo sozinha.
+        {what} das {formatInstantTime(polled.updatedAt)} e pode ter mudado. Esta tela tenta de novo sozinha.
       </p>
       <Button variant="outline" onClick={polled.retry}>
         Tentar agora

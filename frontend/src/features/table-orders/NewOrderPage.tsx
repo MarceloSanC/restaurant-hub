@@ -82,7 +82,7 @@ function NewOrder({ unitId, serviceId }: { unitId: string; serviceId: string }) 
         </Callout>
       ) : (
         <>
-          <ConnectionNotice polled={service} what="O atendimento desta mesa" />
+          <ConnectionNotice polled={service} what="O que esta tela mostra é o" />
           <Composer unitId={unitId} detail={service.data} menu={menu.data} back={back} />
         </>
       )}

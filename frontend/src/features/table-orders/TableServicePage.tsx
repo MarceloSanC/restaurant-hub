@@ -62,7 +62,7 @@ function Service({ unitId, serviceId }: { unitId: string; serviceId: string }) {
   }
   return (
     <Page className="max-w-3xl">
-      <Detail unitId={unitId} detail={polled.data} notice={<ConnectionNotice polled={polled} what="O atendimento abaixo" />} />
+      <Detail unitId={unitId} detail={polled.data} notice={<ConnectionNotice polled={polled} what="O atendimento abaixo é o" />} />
     </Page>
   )
 }

@@ -128,7 +128,7 @@ export function TableCard({
           <Badge variant="outline" className="self-start">
             Livre
           </Badge>
-          <Button variant="outline" className="mt-auto" pending={open.isPending} aria-label={`Abrir ${title}`} onClick={() => open.mutate()}>
+          <Button variant="outline" className="mt-auto" pending={open.isPending} aria-label={`Abrir mesa: ${title}`} onClick={() => open.mutate()}>
             Abrir mesa
           </Button>
         </>

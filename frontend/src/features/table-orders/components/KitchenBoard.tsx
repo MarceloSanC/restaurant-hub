@@ -49,7 +49,7 @@ export function KitchenBoard({ unitId, large = false }: { unitId: string; large?
 
   return (
     <div className="flex flex-col gap-4">
-      <ConnectionNotice polled={queue} what="O que aparece na fila" />
+      <ConnectionNotice polled={queue} what="A fila abaixo é a" />
       <p className="sr-only" aria-live="polite">
         {counts}
       </p>

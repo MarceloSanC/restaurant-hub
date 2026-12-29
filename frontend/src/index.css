@@ -211,7 +211,8 @@
     color: black;
   }
 
-  [data-print-hide] {
+  [data-print-hide],
+  [data-sonner-toaster] {
     display: none !important;
   }
 

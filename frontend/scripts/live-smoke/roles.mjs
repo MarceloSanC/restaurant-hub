@@ -2,7 +2,7 @@
 /**
  * Roteiro de validação LIVE por papel (issue #293): o que a tela mostra ou esconde para o admin da
  * plataforma, o dono, o gerente, o RH e a funcionária, nas rotas reais de hoje (login, início,
- * equipe, funções, escalas, estoque, produtos, minha escala, configurações).
+ * equipe, funções, escalas, estoque, mesas, cozinha, produtos, minha escala, configurações).
  *
  * O esperado de cada papel é DERIVADO do mapa papel → permissões do backend
  * (`backend/src/restaurant_hub/features/identity/domain/value_objects/role.py`), espelhado em
@@ -45,17 +45,19 @@ const PERMISSIONS = {
   owner: [
     'manage_tenant', 'manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule',
     'manage_schedule', 'view_own_schedule', 'manage_schedule_settings', 'view_schedule_settings',
-    'deactivate_users', 'manage_products', 'manage_stock', 'view_timeclock', 'view_hub',
+    'deactivate_users', 'manage_products', 'manage_stock', 'operate_menu', 'operate_ordering', 'manage_tables',
+    'view_timeclock', 'view_hub',
   ],
   manager: [
     'manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'manage_schedule',
-    'view_own_schedule', 'view_schedule_settings', 'manage_products', 'manage_stock', 'view_timeclock', 'view_hub',
+    'view_own_schedule', 'view_schedule_settings', 'manage_products', 'manage_stock', 'operate_menu',
+    'operate_ordering', 'manage_tables', 'view_timeclock', 'view_hub',
   ],
   hr: [
     'manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule',
-    'view_schedule_settings', 'deactivate_users', 'view_timeclock',
+    'view_schedule_settings', 'deactivate_users', 'operate_menu', 'operate_ordering', 'view_timeclock',
   ],
-  employee: ['view_own_schedule', 'view_schedule_settings'],
+  employee: ['view_own_schedule', 'view_schedule_settings', 'operate_menu', 'operate_ordering'],
 }
 
 const ACCOUNTS = [
@@ -70,12 +72,15 @@ const ACCOUNTS = [
  * Itens do menu lateral que o roteiro confere (`src/app/navigation.ts`), reconhecidos pelo path
  * do link — o rótulo pode mudar sem quebrar o roteiro. Os de escala dependem também do módulo
  * "Escala" ligado no restaurante, e Estoque e Produtos, do módulo "Estoque" (os dois são o default).
+ * Mesas e Cozinha dependem de "Pedidos em mesa", que nasce desligado: o dono liga antes.
  */
 const NAV_ITEMS = [
   { name: 'Restaurantes', path: /^\/plataforma\/restaurantes$/, shown: (role, can) => can('manage_platform') },
   { name: 'Equipe', path: /^\/u\/[^/]+\/equipe$/, shown: (role, can) => tenantUnitRole(role) && can('manage_staff') },
   { name: 'Escala', path: /^\/u\/[^/]+\/escala$/, shown: (role, can) => tenantUnitRole(role) && can('view_schedule') },
   { name: 'Estoque', path: /^\/u\/[^/]+\/estoque$/, shown: (role, can) => tenantUnitRole(role) && can('manage_stock') },
+  { name: 'Mesas', path: /^\/u\/[^/]+\/mesas$/, shown: (role, can) => can('operate_ordering') },
+  { name: 'Cozinha', path: /^\/u\/[^/]+\/cozinha$/, shown: (role, can) => can('operate_ordering') },
   { name: 'Minha escala', path: /^\/minha-escala$/, shown: (role, can) => role !== 'platform_admin' && can('view_own_schedule') },
   { name: 'Funções', path: /^\/funcoes$/, shown: (role, can) => role !== 'platform_admin' && can('manage_job_functions') },
   { name: 'Produtos', path: /^\/produtos$/, shown: (role, can) => role !== 'platform_admin' && can('manage_products') },
@@ -386,6 +391,26 @@ async function runAccount(account) {
       await step('estoque pela URL', async () => {
         await visit(page, navPath(/^\/u\/[^/]+\/equipe$/).replace(/equipe$/, 'estoque'), 'Estoque')
         report((await mainText(page)).includes('Acesso negado'), label, 'estoque pela URL: "Acesso negado"', 'não negou')
+      })
+    }
+
+    // Mesas, QR codes e cozinha (Stage 11.1): lê, não abre mesa nem lança nada (`table-orders.mjs` grava).
+    if (can('operate_ordering')) {
+      await step('mesas e cozinha', async () => {
+        const path = navPath(/^\/u\/[^/]+\/mesas$/)
+        if (!path) throw new Error('sem link de Mesas no menu ("Pedidos em mesa" desligado em Configurações → Módulos?)')
+        const broken = /Prévia|em desenvolvimento|Acesso negado|Não foi possível carregar|está desligado/
+        await visit(page, path, 'Mesas')
+        const tables = await mainText(page)
+        report(!broken.test(tables), label, 'mesas: lista da rota real, sem selo de prévia', tables.slice(0, 160))
+        const present = await hasButton(page, 'Nova mesa')
+        report(present === can('manage_tables'), label, `mesas: "Nova mesa" ${can('manage_tables') ? 'presente' : 'ausente'}`, present ? 'apareceu' : 'não apareceu')
+        await visit(page, `${path}/qr-codes`, 'QR codes das mesas')
+        const codes = await mainText(page)
+        report(codes.includes('Acesso negado') !== can('manage_tables'), label, `QR codes pela URL: ${can('manage_tables') ? 'abre' : '"Acesso negado"'}`, codes.slice(0, 160))
+        await visit(page, navPath(/^\/u\/[^/]+\/cozinha$/), 'Cozinha')
+        const kitchen = await mainText(page)
+        report(!broken.test(kitchen) && /Atualizada às \d\d:\d\d/.test(kitchen), label, 'cozinha: fila da rota real, com a hora da leitura', kitchen.slice(0, 160))
       })
     }
 
