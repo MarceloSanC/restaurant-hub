@@ -59,9 +59,8 @@ use case consome") ainda não era literalmente verdade aqui.
 por construtor e autorizam o alvo do próprio command antes de qualquer outra
 instrução; o router continua autorizando, como defesa em profundidade. **Para
 `authenticate`, não**: o único consumidor segue sendo o adapter de entrada, e o
-argumento é a requisição HTTP. Uma autenticação independente de driver fica para a
-Stage que criar o primeiro driver não-HTTP. Dito em vez de glosado: este módulo não
-afirma conformidade que não tem.
+argumento é a requisição HTTP. O driver que não é HTTP não o chama: recebe de identity
+um ator de sistema e o põe no command (issue #75, ADR 0.0.0037).
 """
 
 from dataclasses import dataclass

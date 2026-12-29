@@ -17,6 +17,7 @@ from typing import get_args, get_type_hints
 import pytest
 
 from restaurant_hub.features.identity.application.dtos import (
+    access_principal,
     commands,
     credentials,
     results,
@@ -118,7 +119,9 @@ _ENTITIES_MODULE = "restaurant_hub.features.identity.domain.entities"
 # 43 desde a issue #328, que acrescenta `ListUsersCommand`, `UpdateUserAccessCommand` e
 # `UserSummaryResult`.
 # 44 desde a issue #259, que acrescenta `ChangeAccountStatusCommand`.
-_TOTAL_DE_DTOS = 44
+# 47 desde a issue #75: `AccessPrincipal` (antes na fachada), `AuthorizeSystemActionCommand` e
+# `IssueSystemActorCommand`.
+_TOTAL_DE_DTOS = 47
 
 
 def test_create_user_command_tem_unit_ids_vazio_por_padrao() -> None:
@@ -297,7 +300,15 @@ def test_todo_dto_da_camada_e_frozen() -> None:
     dois primeiros são justamente a decisão de autorização e o portador do
     refresh token, que a 2.4 recebe e não pode poder alterar.
     """
-    modulos = (commands, results, session_dto, tokens, credentials, setup_tokens)
+    modulos = (
+        access_principal,
+        commands,
+        results,
+        session_dto,
+        tokens,
+        credentials,
+        setup_tokens,
+    )
     encontrados = 0
 
     for modulo in modulos:

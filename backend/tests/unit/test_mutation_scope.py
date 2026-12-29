@@ -82,6 +82,9 @@ _MODULOS_DE_ACESSO = frozenset(
         # de fim de vínculo, que decide de quem as sessões caem (ADR 3.10.0001 §5).
         # Entrou pela auditoria do PR #230.
         "src/restaurant_hub/features/staff/application/use_cases/_login_link.py",
+        # Quem é ator emitido por identity (issue #75, ADR 0.0.0037): a marca que a fachada de
+        # acesso exige antes de decidir.
+        "src/restaurant_hub/features/identity/application/dtos/access_principal.py",
     }
 )
 

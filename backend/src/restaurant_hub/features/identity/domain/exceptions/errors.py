@@ -21,11 +21,12 @@ class InvalidEmailError(IdentityError):
 
 
 class InvalidIdentifierError(IdentityError):
-    """Identificador de entidade vazio.
+    """Identificador de entidade vazio, ou com o byte NUL quando chega pela fachada de acesso.
 
     Entidade sem identidade é entidade inválida. Importa em especial para o
     `tenant_id`: um identificador vazio criaria um balde de falso isolamento, no
-    qual usuários e unidades "sem tenant" se enxergariam.
+    qual usuários e unidades "sem tenant" se enxergariam. O NUL é o que o driver do
+    Postgres recusa com um erro cru (ADR 3.6.0002; ADR 0.0.0037 §Decision 5).
     """
 
     def __init__(self, entity: str) -> None:

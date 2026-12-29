@@ -58,6 +58,8 @@ _DE_APLICACAO = frozenset(
         "InvitationNotSentError",
         # Stage 2.7 — papel válido no domínio que a entrada da fachada não aceita.
         "RoleNotProvisionableError",
+        # Issue #75 — ator que nenhuma emissão de identity sustenta (ADR 0.0.0037).
+        "ActorNotIssuedError",
     }
 )
 
@@ -80,7 +82,7 @@ def _application_error_classes() -> list[type]:
     ]
 
 
-def test_modulo_declara_as_vinte_e_cinco_excecoes_esperadas() -> None:
+def test_modulo_declara_as_vinte_e_seis_excecoes_esperadas() -> None:
     """Guarda a lista: classe nova ou removida força revisão consciente do teste."""
     nomes = {cls.__name__ for cls in _application_error_classes()}
     assert nomes == {
@@ -126,6 +128,8 @@ def test_modulo_declara_as_vinte_e_cinco_excecoes_esperadas() -> None:
         "UserNotVisibleError",
         "OwnAccessChangeError",
         "LastOwnerError",
+        # Issue #75 — ator que identity não emitiu (ADR 0.0.0037).
+        "ActorNotIssuedError",
     }
 
 

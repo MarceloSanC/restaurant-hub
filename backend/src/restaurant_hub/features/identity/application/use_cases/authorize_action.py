@@ -32,6 +32,7 @@ from collections.abc import Sequence
 
 from restaurant_hub.features.identity.application.dtos.commands import (
     AuthorizeActionCommand,
+    AuthorizeSystemActionCommand,
 )
 from restaurant_hub.features.identity.application.dtos.results import AuthorizedActor
 from restaurant_hub.features.identity.application.errors import (
@@ -132,6 +133,39 @@ class AuthorizeActionUseCase:
             scope_tenant_id=command.tenant_id,
             scope_unit_id=command.unit_id,
         )
+
+    def authorize_system(self, command: AuthorizeSystemActionCommand) -> None:
+        """Autoriza a ação de um **ator de sistema**, ou levanta (ADR 0.0.0037).
+
+        Os mesmos eixos e a mesma ordem de `execute`, sem conta a consultar: a permissão vem
+        da finalidade, o alcance é o restaurante a que o ator está preso. Sem bypass nenhum —
+        a unidade é exigida até de quem alcança todas as do restaurante, para que o comando
+        diga em qual age.
+
+        Raises:
+            PermissionDeniedError: a finalidade não tem a permissão.
+            TenantScopeRequiredError: o restaurante alvo não foi declarado.
+            TenantNotVisibleError: o alvo é outro restaurante, ou unidade de outro.
+            UnitScopeRequiredError: permissão por unidade, sem unidade.
+            UnitNotVisibleError: a unidade não existe — a mesma faixa da alheia, como em
+                `authorize_at_boundary`.
+        """
+        actor = f"system:{command.purpose.value}"
+        if command.permission not in command.purpose.permissions:
+            raise PermissionDeniedError(actor, command.permission.value)
+        if command.tenant_id is None:
+            raise TenantScopeRequiredError(actor)
+        if command.tenant_id != command.actor_tenant_id:
+            raise TenantNotVisibleError(command.actor_tenant_id, command.tenant_id)
+        if command.unit_id is None:
+            if command.permission not in TENANT_WIDE_PERMISSIONS:
+                raise UnitScopeRequiredError(actor)
+            return
+        unit = self._units.find_by_id(command.unit_id)
+        if unit is None:
+            raise UnitNotVisibleError(actor, command.unit_id)
+        if unit.tenant_id != command.tenant_id:
+            raise TenantNotVisibleError(command.actor_tenant_id, unit.tenant_id)
 
     def _assert_tenant_scope(self, user: User, command: AuthorizeActionCommand) -> None:
         """Passo 3 — o ator só age dentro do próprio tenant.

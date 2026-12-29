@@ -36,6 +36,7 @@ from restaurant_hub.features.identity.adapters.inbound.http.dependencies import 
     authenticated_actor_id,
 )
 from restaurant_hub.features.identity.application.errors import (
+    ActorNotIssuedError,
     EmailAlreadyRegisteredError,
     IdentityApplicationError,
     InvalidAccessTokenError,
@@ -123,6 +124,9 @@ IDENTITY_ERROR_STATUS: Final[dict[type[IdentityFailure], int]] = {
     InvalidAccessTokenError: HTTP_UNAUTHORIZED,
     InvalidRefreshTokenError: HTTP_UNAUTHORIZED,
     RefreshTokenReuseError: HTTP_UNAUTHORIZED,
+    # Issue #75 — ator que identity não emitiu. Nenhuma rota o alcança; é desta faixa porque
+    # nenhuma credencial o sustenta, e ela registra a causa no log.
+    ActorNotIssuedError: HTTP_UNAUTHORIZED,
     # 401 numa rota **pública** que não usa Bearer, e a escolha é deliberada:
     # `InvalidRefreshTokenError` já viaja no corpo e também é 401 (ADR 2.4.0001),
     # e a faixa 401 é a única com **corpo constante** — que é justamente a

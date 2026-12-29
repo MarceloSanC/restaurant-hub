@@ -482,9 +482,22 @@ protected_modules =
     restaurant_hub.features.identity.application.use_cases.get_account_role
     restaurant_hub.features.identity.application.use_cases.get_login_emails
     restaurant_hub.features.identity.application.use_cases.get_unit_timezone
+    restaurant_hub.features.identity.application.use_cases.issue_system_actor
     restaurant_hub.features.identity.application.use_cases.provision_account
     restaurant_hub.features.identity.application.use_cases.revoke_all_sessions
     restaurant_hub.features.identity.application.use_cases.send_invitation
 allowed_importers =
     restaurant_hub.features.identity.application.facade
     restaurant_hub.composition_root
+
+# Quem emite ator (issue #75, ADR 0.0.0037): o guard da borda HTTP, para o usuario do token, e o
+# use case do ator de sistema. A fachada so confere a marca e re-exporta o tipo aos outros BCs.
+[importlinter:contract:identity-principal-issuers]
+name = so identity emite ator, por dois emissores nomeados (ADR 0.0.0037)
+type = protected
+protected_modules =
+    restaurant_hub.features.identity.application.dtos.access_principal
+allowed_importers =
+    restaurant_hub.features.identity.application.facade
+    restaurant_hub.features.identity.application.use_cases.issue_system_actor
+    restaurant_hub.features.identity.adapters.inbound.http.dependencies
