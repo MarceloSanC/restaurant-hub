@@ -14,7 +14,7 @@ from typing import Protocol
 
 from restaurant_hub.features.timeclock.domain.entities.clock_person_link import ClockPersonLink
 from restaurant_hub.features.timeclock.domain.value_objects.identifiers import (
-    PersonRef,
+    EmployeeId,
     TenantId,
     UnitId,
 )
@@ -36,6 +36,6 @@ class ClockPersonLinkRepository(Protocol):
         """
         ...
 
-    def remove(self, tenant_id: TenantId, unit_id: UnitId, person_ref: PersonRef) -> bool:
-        """Apaga o vínculo; `False` se não existia (L-LR4)."""
+    def remove(self, tenant_id: TenantId, unit_id: UnitId, employee_id: EmployeeId) -> bool:
+        """Apaga o vínculo do registro; `False` se não existia (L-LR4)."""
         ...

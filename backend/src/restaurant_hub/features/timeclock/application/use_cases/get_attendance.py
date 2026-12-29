@@ -158,7 +158,7 @@ class GetAttendanceUseCase:
             row
             # Desligado não aparece: fica para a página de histórico (ADR 4.1.0006).
             for member in members.values()
-            if member.active
+            if member.active and query.employee_id in (None, member.employee_id)
             for row in period.rows_of(
                 member, tuple(punches_of[member.employee_id]), linked=member.employee_id in linked
             )

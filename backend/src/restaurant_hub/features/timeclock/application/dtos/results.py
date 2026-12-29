@@ -58,17 +58,19 @@ class ToleranceResult:
 
 @dataclass(frozen=True)
 class ClockPersonResult:
-    """Uma pessoa que já marcou o ponto na unidade.
+    """Uma pessoa do relógio.
 
     Attributes:
         name: lido do relógio agora; `None` quando ele não a conhece mais.
         employee_id: o registro ligado a ela, se houver.
+        has_punched: já marcou o ponto nesta unidade.
     """
 
     person_ref: str = field(repr=False)
     name: str | None = field(repr=False)
     registration: str | None = field(repr=False)
     employee_id: str | None
+    has_punched: bool
 
 
 @dataclass(frozen=True)

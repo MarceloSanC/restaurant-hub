@@ -40,7 +40,9 @@ of the permissions were left open there and are closed here. The edges follow ac
 4. Employee and platform admin hold none of it. HR holds what the manager holds here, so
    `GRANTABLE_WITHOUT_HOLDING` does not change.
 5. **The people list shows only who has already punched in that unit.** Names from RHiD are read live,
-   shown and not stored.
+   shown and not stored. *(2026-12-28, Stage 7.5: amended by
+   [ADR 7.5.0002](./7_5_0002-the-owner-links-clock-people-before-their-first-punch.md); the owner can
+   also ask for who never punched.)*
 6. **Three read edges**, one adapter package per neighbour, each a named pair in `bc-independence`
    ([ADR 3.5.0001](./3_5_0001-cross-bc-facade-and-gateway-edge.md)): `identity` (access decision and unit time zone), `staff` (name and whether active) and
    `scheduling`.
@@ -65,7 +67,7 @@ of the permissions were left open there and are closed here. The edges follow ac
 ## Consequences
 
 - Someone who never punched cannot be linked in advance: they appear after the first synchronization
-  that brings a punch of theirs.
+  that brings a punch of theirs. *(Since Stage 7.5 the owner can, ADR 7.5.0002.)*
 - A platform admin acting as owner through [ADR 0.0.0029](./0_0_0029-platform-admin-acts-as-owner-in-a-restaurant.md) has the owner's access here too.
 - A fourth consumer of scheduling should extend this facade by decision, field by field.
 

@@ -718,7 +718,17 @@ from restaurant_hub.features.staff.application.use_cases.unlink_login import (
     UnlinkLoginUseCase,
 )
 
-# --- timeclock (Stage 7.4) — adapters, o guard e os use cases, num bloco próprio; sem rota
+# --- timeclock (Stage 7.4) — adapters, o guard e os use cases, num bloco próprio; a borda HTTP
+# é da Stage 7.5
+from restaurant_hub.features.timeclock.adapters.inbound.http import (
+    dependencies as timeclock_dependencies_module,
+)
+from restaurant_hub.features.timeclock.adapters.inbound.http import (
+    error_handlers as timeclock_error_handlers_module,
+)
+from restaurant_hub.features.timeclock.adapters.inbound.http import (
+    router as timeclock_router_module,
+)
 from restaurant_hub.features.timeclock.adapters.out.controlid.configured_sources import (
     ConfiguredSources,
 )
@@ -781,6 +791,12 @@ from restaurant_hub.shared.infrastructure.http.write_gate import WriteGate
 from restaurant_hub.shared.infrastructure.uuid_generator.uuid4_generator import (
     Uuid4Generator,
 )
+
+# O RHiD é lido dentro de uma requisição (ADR 7.5.0001): fora do ar, a resposta sai em até 41 s.
+# A página menor que o teto do RHiD é o que cabe nesse tempo; quem chama repete com `has_more`.
+_RHID_TIMEOUT_SECONDS = 20.0
+_RHID_ATTEMPTS = 2
+_RHID_PAGE_LIMIT = 10_000
 
 
 @dataclass
@@ -1295,9 +1311,10 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     # fachada do vizinho e os **mesmos** repositórios que servem as rotas dele.
     timeclock_catalog = ConfiguredSources.from_declarations(cfg.timeclock_sources)
     timeclock_source = RhidTimeRecordSource(
-        client=RhidClient(),
+        client=RhidClient(timeout_seconds=_RHID_TIMEOUT_SECONDS, attempts=_RHID_ATTEMPTS),
         resolve_config=timeclock_catalog.resolve,
         person_key=timeclock_catalog.person_key(cfg.timeclock_person_key),
+        page_limit=_RHID_PAGE_LIMIT,
     )
     timeclock_records = PostgresTimeRecordRepository(engine)
     timeclock_links = PostgresClockPersonLinkRepository(engine)
@@ -1854,9 +1871,12 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             config=timeclock_config, guard=timeclock_access_guard
         ),
         timeclock_link_clock_person=LinkClockPersonUseCase(
+            source=timeclock_source,
+            catalog=timeclock_catalog,
             records=timeclock_records,
             links=timeclock_links,
             staff=timeclock_staff,
+            timezones=timeclock_timezones,
             guard=timeclock_access_guard,
         ),
         timeclock_list_clock_people=ListClockPeopleUseCase(
@@ -2297,6 +2317,30 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         )
         billing_notice_routers = (billing_payment_router_module.notice_router,)
 
+    # Timeclock (Stage 7.5): o guard e os use cases, um a um.
+    overrides.update(
+        {
+            timeclock_dependencies_module.get_access_guard: lambda: deps.timeclock_access_guard,
+            timeclock_router_module._get_get_attendance: lambda: deps.timeclock_get_attendance,
+            timeclock_router_module._get_get_tolerances: lambda: deps.timeclock_get_tolerances,
+            timeclock_router_module._get_link_clock_person: lambda: (
+                deps.timeclock_link_clock_person
+            ),
+            timeclock_router_module._get_list_clock_people: lambda: (
+                deps.timeclock_list_clock_people
+            ),
+            timeclock_router_module._get_sync_time_records: lambda: (
+                deps.timeclock_sync_time_records
+            ),
+            timeclock_router_module._get_unlink_clock_person: lambda: (
+                deps.timeclock_unlink_clock_person
+            ),
+            timeclock_router_module._get_update_tolerances: lambda: (
+                deps.timeclock_update_tolerances
+            ),
+        }
+    )
+
     return HttpWiring(
         routers=(
             router_module.router,
@@ -2312,6 +2356,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             *optional_routers,
             billing_payment_router_module.router,
             *billing_notice_routers,
+            timeclock_router_module.router,
         ),
         register_error_handlers=(
             error_handlers_module.register_identity_error_handlers,
@@ -2323,6 +2368,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             ordering_error_handlers_module.register_ordering_error_handlers,
             billing_error_handlers_module.register_billing_error_handlers,
             delivery_error_handlers_module.register_delivery_error_handlers,
+            timeclock_error_handlers_module.register_timeclock_error_handlers,
         ),
         dependency_overrides=overrides,
         write_gate=deps.billing_write_gate,

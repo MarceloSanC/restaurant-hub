@@ -22,6 +22,8 @@ references:
   - ../../adr/0_0_0037-only-identity-issues-actors-and-commands-act-as-a-system-actor.md
   - ../../adr/7_4_0001-clock-sources-come-from-server-configuration-and-records-are-kept-with-their-cursor.md
   - ../../adr/7_4_0002-attendance-permission-and-the-three-read-edges-of-timeclock.md
+  - ../../adr/7_5_0001-timeclock-http-edge-says-unknown-and-names-the-clock-failures.md
+  - ../../adr/7_5_0002-the-owner-links-clock-people-before-their-first-punch.md
 ---
 
 # Domínio timeclock/attendance — marcações e previsto × realizado
@@ -104,8 +106,11 @@ O arquivo identifica pelo CPF. O cadastro de staff **não tem CPF** por decisão
   um por unidade.
 - **Vincular é ato humano.** O sistema lista as pessoas do relógio (nome e matrícula, lidos na hora e
   não gravados) e pode sugerir por nome igual, mas alguém confirma: o nome não é único no cadastro.
-- **Só aparece para vincular quem já marcou o ponto na unidade** (Stage 7.4): a lista do relógio é da
-  empresa. Quem nunca marcou entra depois da primeira sincronização que trouxer uma marcação dela.
+- **Só aparece para vincular quem já marcou o ponto na unidade**, ou já está vinculado a um registro
+  dela: a lista do relógio é da empresa. Quem nunca marcou, só o dono vê e vincula, a pedido
+  ([ADR 7.5.0002](../../adr/7_5_0002-the-owner-links-clock-people-before-their-first-punch.md)); para os
+  outros, entra depois da primeira sincronização que trouxer uma marcação dela. Vincular antes é o que
+  permite dizer que o recém-contratado faltou.
 - **Escalado sem vínculo fica `pending`**, sinalizado como sem vínculo: as marcações dele podem estar
   guardadas sem identificação, então não se diz que faltou.
 - **Marcação sem vínculo não some.** Fica guardada, fora das linhas do relatório, e a resposta diz
@@ -343,6 +348,7 @@ deles sai como `absent`. Quem trabalha direto por **três** blocos, batendo só 
 | Ver o relatório | dono, gerente, RH | unidade | `manage_attendance` |
 | Sincronizar | dono, gerente, RH | unidade | `manage_attendance` |
 | Vincular pessoa a funcionário | quem gerencia o cadastro (dono, gerente, RH) | unidade | `manage_staff` |
+| Ver e vincular quem nunca marcou na unidade | dono | restaurante | `manage_staff` e `manage_tenant` |
 | Ler e mudar tolerâncias | dono | restaurante | `manage_tenant` |
 
   O funcionário consulta o próprio ponto no RHiD. A credencial do RHiD é segredo do servidor, de um
@@ -376,7 +382,7 @@ exemplos de teste são anonimizados.
 | **7.2** domínio | `TimeRecord`, `ClockPersonLink`, `PlannedShift`, `ToleranceConfig`, `AttendanceStatus`; janela, pareamento e conciliação puros; os exemplos de §4.1 e §5.5 como teste — *fechada pela Stage 7.2 (ADR 7.2.0001)* | 7.1 | com 7.3 |
 | **7.3** adapter Control iD | leitor de AFD (leiautes 003 e 004) e cliente do RHiD atrás do port `TimeRecordSource`, com o fake e o teste de contrato; sem banco e sem rota — *fechada pela Stage 7.3 (nota no ADR 7.1.0001)* | 7.1 | com 7.2 e 7.4 |
 | **7.4** aplicação e persistência | **fechada pela Stage 7.4** (ADRs 7.4.0001 e 7.4.0002): ports, use cases de sincronizar, vincular e consultar; tabelas de fonte, vínculo, marcação e configuração; fachada de leitura em scheduling | 7.2 | com 7.3, sobre o fake |
-| **7.5** HTTP (nova) | rotas, permissões, `covered_until`, pessoas sem vínculo, comando de sincronização para o agendador do servidor; ajuste do contrato do frontend | 7.4 | com 7.3, sobre o fake |
+| **7.5** HTTP (nova) | **fechada pela Stage 7.5** (ADRs 7.5.0001 e 7.5.0002): rotas, permissões, `covered_until`, pessoas sem vínculo; o que muda no contrato do frontend está em `frontend/docs/backend-requests.md`. A sincronização automática ficou fora (issue #75) | 7.4 | com 7.3, sobre o fake |
 | Ativação no piloto (issue) | rodar V1–V12, configurar a credencial, vincular a equipe | 7.3, 7.5, deploy | — |
 
 O bloco antigo punha a persistência na 7.3, o que a fazia esperar o domínio e travava a 7.4. Com a
@@ -393,8 +399,9 @@ registros pela fachada de staff e, desde a 7.4, a `ScheduleReadFacade` de schedu
 
 O ator de sistema desse comando existe (issue #75,
 [ADR 0.0.0037](../../adr/0_0_0037-only-identity-issues-actors-and-commands-act-as-a-system-actor.md)):
-finalidade `timeclock_sync`, um restaurante por vez. A 7.5 lhe dá a permissão de sincronizar e monta a emissão. A sincronização pelo botão tem
-usuário e não depende disso.
+finalidade `timeclock_sync`, um restaurante por vez. Ele já tem a permissão de
+sincronizar; falta o comando, que monta a emissão. A sincronização pelo botão tem usuário e não
+depende disso.
 
 **Turno previsto que scheduling expõe:** id da alocação, id do funcionário, id da função, dia
 operacional, início e fim (relógio da unidade), intervalo efetivo e minutos previstos. O corte fotografado
@@ -402,7 +409,8 @@ vem **por dia**, e não no turno: a janela precisa dele também no dia em que a 
 
 ### 9.1 Onde o contrato previsto do frontend não se sustenta
 
-`frontend/src/shared/api/planned.ts` e o mock de ponto:
+`frontend/src/shared/api/planned.ts` e o mock de ponto. A API da Stage 7.5 já sai como na coluna "Fica";
+a SPA ainda usa o contrato previsto (`frontend/docs/backend-requests.md` › "Ponto"):
 
 | Previsto hoje | Problema | Fica |
 |---|---|---|

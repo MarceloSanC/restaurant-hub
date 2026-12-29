@@ -572,6 +572,13 @@ _FORA_DA_FAMILIA_4XX: dict[str, dict[str, int]] = {
         # Stage 10.3: falta a chave de cifragem no servidor.
         "CredentialEncryptionNotConfiguredError": 503,
     },
+    # Stage 7.5 (ADR 7.5.0001): o pedido está certo e quem falhou foi o serviço do relógio.
+    "timeclock": {
+        "TimeRecordSourceError": 502,
+        "TimeRecordSourceCredentialsRefusedError": 502,
+        "TimeRecordSourceUnexpectedAnswerError": 502,
+        "TimeRecordSourceUnavailableError": 503,
+    },
 }
 
 

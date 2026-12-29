@@ -166,7 +166,13 @@ class World:
             ),
             "get_tolerances": GetTolerancesUseCase(self.config, guard),
             "link_clock_person": LinkClockPersonUseCase(
-                self.records, self.links, self.staff, guard
+                self.source,
+                self.catalog,
+                self.records,
+                self.links,
+                self.staff,
+                self.timezones,
+                guard,
             ),
             "list_clock_people": ListClockPeopleUseCase(
                 self.source, self.catalog, self.records, self.links, self.timezones, guard
