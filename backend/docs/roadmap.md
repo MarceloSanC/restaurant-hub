@@ -244,7 +244,7 @@ graph LR
 | `11.1-ordering-domain` | Mesa, atendimento e pedido | domain + application (ordering) | done | — |
 | `11.2-ordering-staff-api` | Mesas, QR code e fila da cozinha | adapters/out/postgres + adapters/inbound/http (ordering) | done | `11.1-ordering-domain` |
 | `11.3-digital-menu` | Cardápio: preço, ordem e esgotado por unidade | vertical (catalog) | done | `9.1-catalog-products` |
-| `11.4-public-table-ordering` | Pedido do cliente pelo código da mesa | vertical (ordering) + catalog (fachada) | draft | `11.2-ordering-staff-api`, `11.3-digital-menu` |
+| `11.4-public-table-ordering` | Pedido do cliente pelo código da mesa | vertical (ordering) + catalog (fachada) | done | `11.2-ordering-staff-api`, `11.3-digital-menu` |
 | `11.5-table-orders-to-pos` | Envio do pedido ao PDV | vertical (ordering) + pos (fachada) | draft | `10.3-eyemobile-connection`, `11.4-public-table-ordering` |
 | `12.1-delivery-domain` | Entregadores e entregas | domain + application (delivery) | done | — |
 | `12.2-delivery-http` | API de entregadores e entregas | adapters/out/postgres + adapters/inbound/http (delivery) | done | `12.1-delivery-domain` |
@@ -626,6 +626,7 @@ esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que em
 | 2026-12-28 | Stage `10.2-eyemobile-adapter` concluída (`done`): port `SalesFeed` e cliente da API pública do Eyemobile (lojas, produtos e vendas por dia do turno), testado contra um servidor falso montado pela especificação 1.10.0; suposições num módulo só e lista do que falta provar com a chave na 10.6 (ADR 10.2.0001). Step 10 passa a `in_progress` | Execução da Stage 10.2 — issue #372 |
 | 2026-12-28 | Stage `10.3-eyemobile-connection` concluída (`done`): chaves do PDV cifradas por restaurante (ADR 10.3.0001), loja do Eyemobile por unidade, sincronização manual de até 7 dias pelo caminho do arquivo e permissão `manage_pos_connection` só do dono (ADR 10.3.0002), migration `0026`; dependência `cryptography` | Execução da Stage 10.3 — issue #372 |
 | 2026-12-28 | Stage `12.3-delivery-runs` concluída (`done`): saída de um entregador com paradas em ordem, montagem que se reordena até sair, desfecho por parada, link do mapa só com o endereço e nova tentativa da não entregue; as rotas da entrega sozinha passam pela saída (ADR 12.3.0001, migration `0028`) | Execução da Stage 12.3 — issue #386 |
+| 2026-12-28 | Stage `11.4-public-table-ordering` concluída (`done`): cardápio, pedido e acompanhamento sem login pelo código da mesa, só no atendimento aberto, com chave de envio, limite por mesa e por origem e módulo desligado fechando a rota; nome e preço de todo pedido vêm do cardápio; migration `0030` e ADR 11.4.0001 | Execução da Stage 11.4 — issue #385 |
 
 ## Próxima revisão de roadmap
 

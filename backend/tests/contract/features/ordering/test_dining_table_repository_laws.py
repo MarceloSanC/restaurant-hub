@@ -1,4 +1,4 @@
-"""As leis L-DT1 a L-DT4 do `DiningTableRepository`, contra o fake e o Postgres.
+"""As leis L-DT1 a L-DT5 do `DiningTableRepository`, contra o fake e o Postgres.
 
 A metade concorrente de L-DT4 só o banco prova: `test_ordering_concurrency.py`.
 """
@@ -119,3 +119,21 @@ def test_l_dt4_a_recusa_nao_grava(world: World) -> None:
         world.tables.change(T1, U1, table("nada").id, recusa)
 
     assert [m.name for m in world.tables.list_by_unit(T1, U1)] == ["12", "13"]
+
+
+def test_l_dt5_o_codigo_atual_acha_a_mesa_de_qualquer_restaurante(world: World) -> None:
+    mesas = [
+        table("m1", "12"),
+        table("m2", "12", tenant=T2),
+        dataclasses.replace(table("m3"), active=False),
+    ]
+    for mesa in mesas:
+        world.tables.add(mesa)
+
+    for mesa in mesas:
+        assert _campos(world.tables.find_by_code(mesa.code)) == _campos(mesa)
+    assert world.tables.find_by_code(_NEW_CODE) is None
+
+    world.tables.change(T1, U1, M1, lambda mesa, _: mesa.with_code(_NEW_CODE))
+    assert world.tables.find_by_code(mesas[0].code) is None
+    assert _campos(world.tables.find_by_code(_NEW_CODE))[:3] == ("m1", "t1", "u1")

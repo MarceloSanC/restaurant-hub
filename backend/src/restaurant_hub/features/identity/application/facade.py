@@ -83,6 +83,10 @@ porque a rota é pública. A autoridade é o link que chegou ao e-mail do dono, 
 antes de chamar. Re-exporta `RestaurantAlreadyExistsError`, que o consumidor traduz: é o que recebe
 o segundo de dois cliques simultâneos no mesmo link.
 
+**A fachada dos módulos (`IdentityModuleFacade`, Stage 11.4, ADR 11.4.0001)** é a sexta: diz se um
+módulo está ligado num restaurante, para a rota sem login de ordering fechar quando ele está
+desligado. Classe própria e com as mesmas três propriedades.
+
 A fachada é montada **uma vez**, no `composition_root`, sobre os **mesmos
 repositórios, `EmailSender` e `Clock`** que servem as rotas de identity — um
 grafo, não dois. Os três primeiros use cases por baixo dela nasceram na Stage
@@ -112,6 +116,7 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     IssueSystemActorCommand,
     OpenRestaurantCommand,
     ProvisionAccountCommand,
+    ReadModuleSettingsCommand,
     ReadRestaurantDirectoryCommand,
     RevokeAllSessionsCommand,
     SendInvitationCommand,
@@ -152,6 +157,9 @@ from restaurant_hub.features.identity.application.use_cases.provision_account im
     PROVISIONABLE_ROLES,
     ProvisionAccountUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.read_module_settings import (
+    ReadModuleSettingsUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.read_restaurant_directory import (
     ReadRestaurantDirectoryUseCase,
 )
@@ -171,6 +179,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UnitId,
     UserId,
 )
+from restaurant_hub.features.identity.domain.value_objects.module_settings import ProductModule
 from restaurant_hub.features.identity.domain.value_objects.permission import Permission
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 from restaurant_hub.features.identity.domain.value_objects.system_purpose import SystemPurpose
@@ -182,6 +191,7 @@ __all__ = [
     "EmailAlreadyRegisteredError",
     "IdentityAccessFacade",
     "IdentityFacade",
+    "IdentityModuleFacade",
     "IdentityRestaurantFacade",
     "IdentitySignupFacade",
     "IdentitySystemActorFacade",
@@ -595,3 +605,22 @@ class IdentitySignupFacade:
             )
         )
         return result.setup_link
+
+
+class IdentityModuleFacade:
+    """Se um módulo do produto está ligado num restaurante (Stage 11.4, ADR 11.4.0001)."""
+
+    def __init__(self, read_module_settings: ReadModuleSettingsUseCase) -> None:
+        self._read_module_settings = read_module_settings
+
+    def is_enabled(self, *, tenant_id: str, module: str) -> bool:
+        """A escolha vigente do restaurante; quem nunca gravou recebe o default do módulo.
+
+        Raises:
+            ValueError: `module` não é um módulo do produto — defeito de quem chama.
+        """
+        wanted = ProductModule(module)
+        result = self._read_module_settings.execute(
+            ReadModuleSettingsCommand(tenant_id=RestaurantId(tenant_id))
+        )
+        return wanted in result.settings.enabled

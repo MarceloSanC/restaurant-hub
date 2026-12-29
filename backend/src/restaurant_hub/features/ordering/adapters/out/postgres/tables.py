@@ -1,15 +1,17 @@
 """Schema PostgreSQL do BC ordering, em SQLAlchemy Core — a fonte única dele.
 
-A migration `0017_ordering` é o registro congelado. Quatro tabelas:
+As migrations `0017_ordering` e `0030_order_request_key` são o registro congelado. Quatro tabelas:
 
 1. **`dining_tables`** — as mesas. O código é único no sistema inteiro, e não por unidade: é por
-   ele, sem saber o restaurante, que a Stage 11.4 acha a mesa.
+   ele, sem saber o restaurante, que a rota sem login acha a mesa (ADR 11.4.0001).
 2. **`table_services`** — os atendimentos. `uq_table_services_open_table` é um índice único
    **parcial**, só sobre os abertos: é ele que garante um atendimento aberto por mesa, também contra
    escritor que contorne o lock (ADR 11.2.0001 §1).
 3. **`orders`** — os pedidos. A FK leva a mesa junto com o atendimento, então pedido de um
    atendimento com a mesa de outro é irrepresentável. `ix_orders_pending` é a fila da
    cozinha, e só guarda os pendentes: ela não cresce com o histórico.
+   `uq_orders_service_request` impede o envio repetido do cliente de virar outro pedido
+   (ADR 11.4.0001 §3).
 4. **`order_items`** — os itens, com nome e preço copiados, na ordem do pedido.
 
 As FKs entre as três primeiras levam `tenant_id` e `unit_id` (ADR 3.3.0001). Nenhuma atravessa o
@@ -125,7 +127,10 @@ orders = Table(
     Column("status_changed_by", Text, nullable=True),
     Column("status_changed_at", TIMESTAMP(timezone=True), nullable=True),
     Column("version", Integer, nullable=False),
+    # Nula no pedido do atendente, e nulo não conflita com nulo.
+    Column("request_key", Text, nullable=True),
     PrimaryKeyConstraint("id", name="pk_orders"),
+    UniqueConstraint("service_id", "request_key", name="uq_orders_service_request"),
     ForeignKeyConstraint(
         ["tenant_id", "unit_id", "table_id", "service_id"],
         [

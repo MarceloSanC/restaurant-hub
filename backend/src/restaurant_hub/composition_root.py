@@ -286,6 +286,7 @@ from restaurant_hub.features.identity.adapters.out.security.setup_token_issuer i
 from restaurant_hub.features.identity.application.facade import (
     IdentityAccessFacade,
     IdentityFacade,
+    IdentityModuleFacade,
     IdentityRestaurantFacade,
     IdentitySignupFacade,
     IdentityUnitFacade,
@@ -349,6 +350,9 @@ from restaurant_hub.features.identity.application.use_cases.provision_account im
 )
 from restaurant_hub.features.identity.application.use_cases.provision_restaurant import (
     ProvisionRestaurantUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.read_module_settings import (
+    ReadModuleSettingsUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.read_restaurant_directory import (
     ReadRestaurantDirectoryUseCase,
@@ -476,13 +480,23 @@ from restaurant_hub.features.ordering.adapters.inbound.http import (
     error_handlers as ordering_error_handlers_module,
 )
 from restaurant_hub.features.ordering.adapters.inbound.http import (
+    public_router as ordering_public_router_module,
+)
+from restaurant_hub.features.ordering.adapters.inbound.http import (
     router as ordering_router_module,
 )
+from restaurant_hub.features.ordering.adapters.out.billing.local_write_permit import (
+    LocalWritePermit,
+)
+from restaurant_hub.features.ordering.adapters.out.catalog.local_menu import LocalMenu
 from restaurant_hub.features.ordering.adapters.out.identity.local_access_guard import (
     LocalAccessGuard as OrderingLocalAccessGuard,
 )
-from restaurant_hub.features.ordering.adapters.out.menu.informed_menu import (
-    InformedMenu,
+from restaurant_hub.features.ordering.adapters.out.identity.local_module_switch import (
+    LocalModuleSwitch,
+)
+from restaurant_hub.features.ordering.adapters.out.limits.in_memory_request_limiter import (
+    InMemoryRequestLimiter,
 )
 from restaurant_hub.features.ordering.adapters.out.postgres.dining_table_repository import (
     PostgresDiningTableRepository,
@@ -499,6 +513,10 @@ from restaurant_hub.features.ordering.adapters.out.security.random_table_code_ge
 from restaurant_hub.features.ordering.application.ports.out.access_guard import (
     AccessGuard as OrderingAccessGuard,
 )
+from restaurant_hub.features.ordering.application.use_cases._table_access import (
+    PublicLimits,
+    TableAccess,
+)
 from restaurant_hub.features.ordering.application.use_cases.change_order_status import (
     ChangeOrderStatusUseCase,
 )
@@ -507,6 +525,12 @@ from restaurant_hub.features.ordering.application.use_cases.close_table_service 
 )
 from restaurant_hub.features.ordering.application.use_cases.create_table import (
     CreateTableUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.get_customer_menu import (
+    GetCustomerMenuUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.get_customer_orders import (
+    GetCustomerOrdersUseCase,
 )
 from restaurant_hub.features.ordering.application.use_cases.get_table_service import (
     GetTableServiceUseCase,
@@ -519,6 +543,9 @@ from restaurant_hub.features.ordering.application.use_cases.list_tables import (
 )
 from restaurant_hub.features.ordering.application.use_cases.open_table_service import (
     OpenTableServiceUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.place_customer_order import (
+    PlaceCustomerOrderUseCase,
 )
 from restaurant_hub.features.ordering.application.use_cases.place_order import (
     PlaceOrderUseCase,
@@ -1005,6 +1032,10 @@ class ApplicationDependencies:
     ordering_update_table: UpdateTableUseCase
     # Anotado com o port, como o guard dos outros BCs: é o consumido pela borda.
     ordering_access_guard: OrderingAccessGuard
+    # Stage 11.4 — sem login: pelo código da mesa, e não pelo guard.
+    ordering_get_customer_menu: GetCustomerMenuUseCase
+    ordering_get_customer_orders: GetCustomerOrdersUseCase
+    ordering_place_customer_order: PlaceCustomerOrderUseCase
 
     # --- billing (Stage 13.2) ------------------------------------------------
     billing_get_subscription: GetSubscriptionUseCase
@@ -1281,8 +1312,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     pos_feed = EyemobileSalesFeed(EyemobileClient(base_url=cfg.eyemobile_base_url))
 
     # Ordering (Stage 11.2): os três repositórios sobre o **mesmo** `Engine`, e o `AccessGuard`
-    # sobre a mesma decisão de acesso dos outros BCs. O `InformedMenu` é provisório: a Stage 11.4 o
-    # troca pelo adapter sobre a fachada de catalog (ADR 11.1.0001 §5).
+    # sobre a mesma decisão de acesso dos outros BCs.
     ordering_tables = PostgresDiningTableRepository(engine)
     ordering_services = PostgresTableServiceRepository(engine)
     ordering_orders = PostgresOrderRepository(engine)
@@ -1291,6 +1321,11 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         access=IdentityAccessFacade(authorize_action=authorize_action),
         authenticate_request=guard.authenticate_principal,
     )
+
+    # O cliente na mesa (Stage 11.4): o cardápio da fachada de catalog, sobre os **mesmos**
+    # repositórios das rotas dele, e a entrada pelo código da mesa. O limitador é um só para as
+    # três rotas: é ele que guarda a contagem.
+    ordering_menu = LocalMenu(CatalogReadFacade(products=catalog_products, menu=catalog_menu))
 
     # Billing (Stage 13.2): o repositório sobre o **mesmo** `Engine`, o `AccessGuard` sobre a
     # mesma decisão de acesso, e os restaurantes pela fachada de identity, sobre os **mesmos**
@@ -1322,6 +1357,22 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     # se ele grava é billing. Desligado, não existe porta: nem a leitura da assinatura acontece.
     billing_write_access = BillingWriteAccessFacade(
         BillingReadFacade(billing_subscriptions, billing_plan, clock)
+    )
+    # A mesma resposta para o pedido do cliente na mesa, que chega sem token (Stage 11.4).
+    ordering_table_access = TableAccess(
+        tables=ordering_tables,
+        modules=LocalModuleSwitch(
+            IdentityModuleFacade(
+                read_module_settings=ReadModuleSettingsUseCase(module_settings=module_settings)
+            )
+        ),
+        permit=LocalWritePermit(billing_write_access),
+        limiter=InMemoryRequestLimiter(),
+        limits=PublicLimits(
+            per_origin=cfg.table_ordering_origin_limit,
+            per_table=cfg.table_ordering_table_limit,
+            orders_per_table=cfg.table_ordering_order_limit,
+        ),
     )
 
     def confirm_restaurant_account(request: Request) -> None:
@@ -1854,7 +1905,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         ),
         ordering_place_order=PlaceOrderUseCase(
             orders=ordering_orders,
-            menu=InformedMenu(),
+            menu=ordering_menu,
             ids=id_generator,
             clock=clock,
             guard=ordering_access_guard,
@@ -1869,6 +1920,24 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             guard=ordering_access_guard,
         ),
         ordering_access_guard=ordering_access_guard,
+        ordering_get_customer_menu=GetCustomerMenuUseCase(
+            access=ordering_table_access,
+            services=ordering_services,
+            menu=ordering_menu,
+        ),
+        ordering_get_customer_orders=GetCustomerOrdersUseCase(
+            access=ordering_table_access,
+            services=ordering_services,
+            orders=ordering_orders,
+        ),
+        ordering_place_customer_order=PlaceCustomerOrderUseCase(
+            access=ordering_table_access,
+            services=ordering_services,
+            orders=ordering_orders,
+            menu=ordering_menu,
+            ids=id_generator,
+            clock=clock,
+        ),
         billing_get_subscription=GetSubscriptionUseCase(
             subscriptions=billing_subscriptions,
             restaurants=billing_restaurants,
@@ -2322,6 +2391,20 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             ordering_router_module._get_update_table: lambda: deps.ordering_update_table,
         }
     )
+    # As rotas sem login (Stage 11.4).
+    overrides.update(
+        {
+            ordering_public_router_module._get_get_customer_menu: lambda: (
+                deps.ordering_get_customer_menu
+            ),
+            ordering_public_router_module._get_get_customer_orders: lambda: (
+                deps.ordering_get_customer_orders
+            ),
+            ordering_public_router_module._get_place_customer_order: lambda: (
+                deps.ordering_place_customer_order
+            ),
+        }
+    )
 
     # Billing (Stage 13.2): o guard e os três use cases.
     overrides.update(
@@ -2443,6 +2526,8 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             inventory_router_module.router,
             pos_router_module.router,
             ordering_router_module.router,
+            # Sem login (Stage 11.4, ADR 11.4.0001).
+            ordering_public_router_module.router,
             billing_router_module.router,
             delivery_router_module.router,
             inventory_invoices_router_module.router,

@@ -2,7 +2,7 @@
 
 Duas raízes, uma por significado (ADR 3.9.0001): sob `OrderingError`, a regra que só o conjunto
 gravado revela (nome repetido, mesa já aberta); sob `OrderingApplicationError`, o caso de uso que
-não pôde ser atendido (recurso inexistente na unidade, versão que mudou).
+não pôde ser atendido (recurso inexistente na unidade, versão que mudou, limite do minuto).
 """
 
 from restaurant_hub.features.ordering.domain.exceptions.errors import OrderingError
@@ -43,6 +43,51 @@ class OrderVersionConflictError(OrderingApplicationError):
         )
         self.expected_version = expected_version
         self.current_version = current_version
+
+
+class TableNotAvailableError(OrderingApplicationError):
+    """O código não dá acesso a mesa nenhuma: inexistente, trocado, de mesa desativada ou de
+    restaurante com o módulo desligado. A mensagem é a mesma nos quatro casos (ADR 11.4.0001).
+    """
+
+    def __init__(self) -> None:
+        super().__init__("mesa indisponível; peça o QR code atual a um atendente")
+
+
+class TableOrderingPausedError(OrderingApplicationError):
+    """O restaurante não pode gravar agora. A mensagem não diz por quê: não é assunto do cliente."""
+
+    def __init__(self) -> None:
+        super().__init__("não é possível pedir por aqui agora; chame um atendente")
+
+
+class TooManyRequestsError(OrderingApplicationError):
+    """A mesa ou a origem passou do limite do minuto."""
+
+    def __init__(self, retry_after: int) -> None:
+        super().__init__("muitas requisições; espere um pouco e tente de novo")
+        self.retry_after = retry_after
+
+
+class OrderRequestReusedError(OrderingApplicationError):
+    """A chave do envio já serviu a um pedido de conteúdo diferente."""
+
+    def __init__(self) -> None:
+        super().__init__("esta chave de envio já foi usada em outro pedido")
+
+
+class ProductNotOnMenuError(OrderingError):
+    """O cardápio da unidade não vende este produto; o de outro restaurante é indistinguível."""
+
+    def __init__(self, product_id: str) -> None:
+        super().__init__(f"o produto não está no cardápio: {product_id!r}")
+
+
+class ProductSoldOutError(OrderingError):
+    """O produto está esgotado na unidade."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__(f"{name!r} está esgotado")
 
 
 class DuplicateTableNameError(OrderingError):

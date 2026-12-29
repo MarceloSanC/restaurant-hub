@@ -1,7 +1,7 @@
 ---
 title: Domínio ordering/table-orders — mesa, atendimento, pedido e fila da cozinha (teoria canônica)
 description: Camada teórica do BC ordering — mesa e código do QR code, atendimento aberto e encerrado pela equipe, pedido com nome e preço copiados, estados, fila da cozinha, conta e acesso
-when-use: Consultar antes de escrever qualquer Stage do Step 11 (11.4 pedido pelo código da mesa, 11.5 envio ao PDV) e antes de mudar estado de pedido, regra de encerramento ou quem opera a cozinha
+when-use: Consultar antes de escrever qualquer Stage do Step 11 (11.5 envio ao PDV) e antes de mudar estado de pedido, regra de encerramento, quem opera a cozinha ou o que o código da mesa abre
 keywords: [domain, ordering, mesa, qr-code, atendimento, pedido, fila-da-cozinha, estado, conta, cardapio, lingua-ubiqua]
 status: accepted
 created_at: 2026-12-28
@@ -12,6 +12,7 @@ references:
   - ../../adr/11_1_0001-orders-hang-from-an-attendant-opened-service-and-never-change-their-items.md
   - ../../adr/11_1_0002-every-restaurant-role-operates-ordering-and-managers-manage-tables.md
   - ../../adr/11_2_0001-one-row-lock-per-table-and-service-and-a-partial-unique-index.md
+  - ../../adr/11_4_0001-the-table-code-names-the-restaurant-and-opens-only-the-current-service.md
   - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
 ---
 
@@ -21,7 +22,8 @@ references:
 > estão no [ADR 11.1.0001](../../adr/11_1_0001-orders-hang-from-an-attendant-opened-service-and-never-change-their-items.md)
 > (pedido e atendimento), no
 > [ADR 11.1.0002](../../adr/11_1_0002-every-restaurant-role-operates-ordering-and-managers-manage-tables.md)
-> (acesso) e no [ADR 11.2.0001](../../adr/11_2_0001-one-row-lock-per-table-and-service-and-a-partial-unique-index.md)
+> (acesso), no [ADR 11.4.0001](../../adr/11_4_0001-the-table-code-names-the-restaurant-and-opens-only-the-current-service.md)
+> (cliente sem login) e no [ADR 11.2.0001](../../adr/11_2_0001-one-row-lock-per-table-and-service-and-a-partial-unique-index.md)
 > (concorrência e código).
 
 ## 1. Propósito e escopo
@@ -70,7 +72,8 @@ Ficam fora: pagamento, divisão de conta, impressora, juntar ou trocar mesas. O 
 1. Um pedido tem de 1 a 50 itens; cada item, de 1 a 99 unidades. O preço é decimal exato, em reais, com
    duas casas; casa a mais é recusada. Preço zero vale (cortesia).
 2. **Nome e preço são copiados do cardápio na hora do pedido.** Mudar o cardápio depois não altera pedido
-   já feito.
+   já feito. Quem pede, equipe ou cliente, informa o produto e nunca o preço; esgotado ou fora do
+   cardápio recusa o pedido inteiro.
 3. **Os itens não mudam.** Quem quer mais faz outro pedido; quem desistiu cancela.
 4. Os estados andam um passo de cada vez, sem volta:
 
@@ -93,5 +96,23 @@ Ficam fora: pagamento, divisão de conta, impressora, juntar ou trocar mesas. O 
 | Ver mesas, abrir, encerrar, lançar pedido, tocar a fila | sim | nas unidades dele | nas unidades dele | nas unidades dele | não |
 | Cadastrar, editar e desativar mesa, trocar o código | sim | nas unidades dele | não | não | não |
 
-O admin da plataforma opera quando entra no restaurante como dono. O cliente, pelo código da mesa, é da
-Stage 11.4.
+O admin da plataforma opera quando entra no restaurante como dono. O cliente não tem
+conta: o acesso dele é o da seção 7.
+
+## 7. O cliente na mesa, sem login
+
+1. **O código da mesa diz tudo:** o restaurante, a unidade e a mesa saem dele. O cliente não informa
+   nenhum dos três.
+2. O código abre três coisas: ver o cardápio da unidade, pedir e acompanhar os pedidos **do atendimento
+   aberto agora**, inclusive os que o atendente lançou. Sem atendimento aberto, só o cardápio.
+3. O cliente do atendimento seguinte não vê os pedidos do anterior, e a tela esquecida aberta pelo
+   anterior não pede na conta do seguinte.
+4. Código inexistente, trocado, de mesa desativada ou de restaurante com o módulo desligado têm **a mesma
+   resposta**. O módulo começa desligado, e só o dono o liga.
+5. **Repetir o envio não cria outro pedido:** o celular dá uma chave a cada envio, e a repetição recebe o
+   pedido já feito. A mesma chave com outro conteúdo é recusada.
+6. O cliente vê prato, preço, observação, hora e estado. Não vê quem atende, nem id de pedido, unidade ou
+   restaurante.
+7. Há limite de requisições por minuto, por mesa e por endereço de rede.
+8. **Limite conhecido:** quem guardou a foto do QR code vê e pede na mesa enquanto ela estiver aberta. Dono
+   ou gerente trocam o código, e a equipe cancela o pedido falso.

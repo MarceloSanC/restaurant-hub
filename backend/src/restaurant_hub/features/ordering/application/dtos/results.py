@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 
+from restaurant_hub.features.ordering.application.ports.out.menu import MenuGroup
 from restaurant_hub.features.ordering.domain.entities.dining_table import DiningTable
 from restaurant_hub.features.ordering.domain.entities.order import Order
 from restaurant_hub.features.ordering.domain.entities.table_service import TableService
@@ -96,6 +97,46 @@ class TableServiceDetailResult:
     total: Decimal
 
 
+@dataclass(frozen=True)
+class CustomerMenuResult:
+    """O cardápio para o cliente; `visit_id` é `None` enquanto a equipe não abre a mesa."""
+
+    table_name: str
+    visit_id: str | None
+    groups: tuple[MenuGroup, ...]
+
+
+@dataclass(frozen=True)
+class CustomerOrderItemResult:
+    """Um item, como o cliente o vê."""
+
+    name: str
+    unit_price: Decimal
+    quantity: int
+    note: str | None
+    total: Decimal
+
+
+@dataclass(frozen=True)
+class CustomerOrderResult:
+    """Um pedido, como o cliente o vê: sem id, sem versão e sem nada de quem atende."""
+
+    items: tuple[CustomerOrderItemResult, ...]
+    total: Decimal
+    placed_at: datetime
+    status: str
+
+
+@dataclass(frozen=True)
+class CustomerOrdersResult:
+    """Os pedidos do atendimento aberto e a conta dele, sem os cancelados."""
+
+    table_name: str
+    visit_id: str | None
+    orders: tuple[CustomerOrderResult, ...]
+    total: Decimal
+
+
 def to_table_result(table: DiningTable) -> DiningTableResult:
     """`DiningTable` → result."""
     return DiningTableResult(
@@ -141,4 +182,23 @@ def to_order_result(order: Order) -> OrderResult:
         status_changed_by=change.changed_by if change is not None else None,
         status_changed_at=change.changed_at if change is not None else None,
         version=order.version,
+    )
+
+
+def to_customer_order_result(order: Order) -> CustomerOrderResult:
+    """`Order` → result do cliente."""
+    return CustomerOrderResult(
+        items=tuple(
+            CustomerOrderItemResult(
+                name=item.name,
+                unit_price=item.unit_price.amount,
+                quantity=item.quantity,
+                note=item.note,
+                total=item.total,
+            )
+            for item in order.items
+        ),
+        total=order.total,
+        placed_at=order.placed_at,
+        status=order.status.value,
     )

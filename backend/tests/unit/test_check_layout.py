@@ -1623,7 +1623,16 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
         "authorize": _NAO_GRAVA,
     },
     ("features/ordering/application/ports/out/menu.py", "Menu"): {
-        "entries_for": _NAO_GRAVA,
+        "read": _NAO_GRAVA,
+    },
+    ("features/ordering/application/ports/out/module_switch.py", "ModuleSwitch"): {
+        "is_ordering_enabled": _NAO_GRAVA,
+    },
+    ("features/ordering/application/ports/out/write_permit.py", "WritePermit"): {
+        "accepts_writes": _NAO_GRAVA,
+    },
+    ("features/ordering/application/ports/out/request_limiter.py", "RequestLimiter"): {
+        "hit": _NAO_GRAVA,
     },
     ("features/ordering/application/ports/out/table_code_generator.py", "TableCodeGenerator"): {
         "next_code": _NAO_GRAVA,

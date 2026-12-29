@@ -606,6 +606,8 @@ class TestReexportacao:
             "RestaurantAlreadyExistsError",
             # Issue #198 — a leitura do fuso da unidade (ADR 4.1.0005).
             "IdentityUnitFacade",
+            # Stage 11.4 — se um módulo está ligado (ADR 11.4.0001).
+            "IdentityModuleFacade",
             "InvalidEmailError",
             "PermissionDeniedError",
             "ProvisionedAccount",

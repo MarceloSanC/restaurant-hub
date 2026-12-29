@@ -80,6 +80,9 @@ A Stage 13.3 acrescentou a `0025_subscription_charges`: uma tabela no BC billing
 
 A Stage 10.3 acrescentou a `0026_pos_connection`: as chaves do PDV e a loja de cada unidade (ADRs
 10.3.0001 e 10.3.0002).
+
+A Stage 11.4 acrescentou a `0030_order_request_key`: a chave do envio do cliente em `orders`
+(ADR 11.4.0001).
 """
 
 import logging
@@ -1235,3 +1238,59 @@ def test_0028_cria_a_saida_e_o_downgrade_remove_so_o_que_ela_criou(
     finally:
         command.upgrade(config, "head")
     assert _tabelas(engine) == no_head
+
+
+# ---------------------------------------------------------------------------
+# Stage 11.4 — `0030_order_request_key` (ADR 11.4.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_0030_poe_a_chave_do_envio_nula_no_pedido_que_ja_existia(
+    engine: Engine, database_url: str
+) -> None:
+    """A coluna vai e volta sem tocar no pedido gravado, e só ela muda em `orders`."""
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0030").down_revision
+    assert isinstance(anterior, str), anterior
+    colunas = text(
+        "SELECT column_name FROM information_schema.columns "
+        "WHERE table_schema = current_schema() AND table_name = 'orders'"
+    )
+    truncar_tudo(engine)
+    try:
+        command.downgrade(config, "0030")
+        with engine.connect() as conexao:
+            depois = set(conexao.execute(colunas).scalars())
+        command.downgrade(config, anterior)
+        with engine.begin() as conexao:
+            assert depois - set(conexao.execute(colunas).scalars()) == {"request_key"}
+            conexao.execute(
+                text(
+                    "INSERT INTO dining_tables (id, tenant_id, unit_id, name, code, active) "
+                    "VALUES ('m', 't', 'u', '1', 'c', true)"
+                )
+            )
+            conexao.execute(
+                text(
+                    "INSERT INTO table_services "
+                    "(id, tenant_id, unit_id, table_id, opened_by, opened_at) "
+                    "VALUES ('s', 't', 'u', 'm', 'ana', now())"
+                )
+            )
+            conexao.execute(
+                text(
+                    "INSERT INTO orders (id, tenant_id, unit_id, service_id, table_id, "
+                    "author_kind, author_id, placed_at, status, version) "
+                    "VALUES ('o1', 't', 'u', 's', 'm', 'attendant', 'ana', now(), 'received', 1), "
+                    "('o2', 't', 'u', 's', 'm', 'attendant', 'ana', now(), 'received', 1)"
+                )
+            )
+        command.upgrade(config, "0030")
+        with engine.connect() as conexao:
+            assert conexao.execute(
+                text("SELECT request_key FROM orders ORDER BY id")
+            ).scalars().all() == [None, None]
+    finally:
+        command.upgrade(config, "head")
+        truncar_tudo(engine)

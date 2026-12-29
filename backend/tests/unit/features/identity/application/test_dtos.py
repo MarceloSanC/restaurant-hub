@@ -136,7 +136,8 @@ _ENTITIES_MODULE = "restaurant_hub.features.identity.domain.entities"
 # `IssueSystemActorCommand`.
 # 55 desde a Stage 13.5, que acrescenta `CheckEmailRegisteredCommand`, `OpenRestaurantCommand` e
 # `OpenedRestaurantResult`.
-_TOTAL_DE_DTOS = 55
+# 56 desde a Stage 11.4, que acrescenta `ReadModuleSettingsCommand`.
+_TOTAL_DE_DTOS = 56
 
 
 def test_create_user_command_tem_unit_ids_vazio_por_padrao() -> None:

@@ -61,3 +61,9 @@ shape of the permissions follows
 
 - Issue #354, issue #269; `docs/domain/ordering/table-orders.md` §6.
 - [ADR 4.5.0001](./4_5_0001-scheduling-permissions-in-the-identity-role-map.md).
+
+## Nota — as rotas do cliente na mesa
+
+**2026-12-28 — Stage 11.4, issue #385 ([ADR 11.4.0001](./11_4_0001-the-table-code-names-the-restaurant-and-opens-only-the-current-service.md)).**
+As três rotas do cliente não passam por permissão: não há conta, e a entrada é o código da mesa. As da
+equipe seguem como acima. Nota *append-only*; o corpo acima não foi editado.

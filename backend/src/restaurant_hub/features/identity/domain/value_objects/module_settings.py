@@ -2,7 +2,8 @@
 
 `ProductModule` é o conjunto **fechado** de módulos do produto; `ModuleSettings` diz quais estão
 ligados num restaurante. Desligar tira o módulo do menu e **não** é controle de acesso: as rotas
-do módulo continuam respondendo a quem tem a permissão.
+do módulo continuam respondendo a quem tem a permissão. A exceção é a rota sem login de ordering,
+que não tem permissão a conferir e fecha com o módulo (ADR 11.4.0001 §4).
 
 Um módulo novo é um membro de `ProductModule` e, se nascer ligado, de `_ENABLED_BY_DEFAULT`. O
 restaurante que já gravou a sua escolha não tem o módulo novo na linha dele e recebe o default do
@@ -33,6 +34,7 @@ class ProductModule(StrEnum):
 
 
 # Os que têm tela hoje. Estoque, vendas, mesas e entregas nascem desligados até terem a sua.
+# `ORDERING` fica fora também depois da tela: ligá-lo abre rotas sem login (ADR 11.4.0001 §4).
 _ENABLED_BY_DEFAULT = frozenset(
     {ProductModule.SCHEDULING, ProductModule.TIMECLOCK, ProductModule.HUB}
 )

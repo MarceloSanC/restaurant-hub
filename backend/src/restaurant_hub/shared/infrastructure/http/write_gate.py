@@ -41,6 +41,10 @@ OPEN_WRITES: Final[dict[tuple[str, str], str]] = {
     ): "o provedor avisa do pagamento, sem conta nem token nosso",
     ("POST", "/signups"): "cadastro público: o restaurante ainda não existe",
     ("POST", "/signups/confirmations"): "cadastro público: é aqui que o restaurante nasce",
+    ("POST", "/table-ordering/orders"): (
+        "o cliente na mesa não tem token: o caso de uso pergunta `accepts_writes` pelo "
+        "restaurante da mesa"
+    ),
 }
 
 

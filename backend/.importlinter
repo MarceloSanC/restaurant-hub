@@ -633,6 +633,8 @@ forbidden_modules =
 #
 # Stage 9.5 (ADR 0.0.0034, item 3): inventory lê o produto vendido pelo `LocalProductReadAdapter`,
 # que importa só a `CatalogReadFacade`, na forma do par de scheduling sobre staff.
+#
+# Stage 11.4 (ADR 0.0.0034): ordering lê o cardápio pelo `LocalMenu`, sobre a `CatalogReadFacade`.
 [importlinter:contract:bc-independence]
 name = bounded contexts de features/ sao independentes (LAYOUT §1)
 type = independence
@@ -661,6 +663,8 @@ ignore_imports =
     restaurant_hub.features.timeclock.adapters.out.scheduling.* -> restaurant_hub.features.scheduling.application.facade
     restaurant_hub.features.delivery.adapters.out.identity.* -> restaurant_hub.features.identity.application.facade
     restaurant_hub.features.inventory.adapters.out.catalog.* -> restaurant_hub.features.catalog.application.facade
+    restaurant_hub.features.ordering.adapters.out.catalog.* -> restaurant_hub.features.catalog.application.facade
+    restaurant_hub.features.ordering.adapters.out.billing.* -> restaurant_hub.features.billing.application.facade
 unmatched_ignore_imports_alerting = error
 
 # Issue #246 — o ALCANCE dos use cases facade-only de identity. Eles não autorizam:
@@ -689,6 +693,7 @@ protected_modules =
     restaurant_hub.features.identity.application.use_cases.get_unit_timezone
     restaurant_hub.features.identity.application.use_cases.issue_system_actor
     restaurant_hub.features.identity.application.use_cases.provision_account
+    restaurant_hub.features.identity.application.use_cases.read_module_settings
     restaurant_hub.features.identity.application.use_cases.read_restaurant_directory
     restaurant_hub.features.identity.application.use_cases.revoke_all_sessions
     restaurant_hub.features.identity.application.use_cases.send_invitation

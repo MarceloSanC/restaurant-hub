@@ -90,6 +90,7 @@ _BOUNDED_CONTEXTS = (
 # Medido em 2026-12-28 (Stage 12.1): delivery 16 — 10 de domínio e 6 de aplicação.
 # Medido em 2026-12-28 (Stage 9.3): inventory 17 — mais as quatro da leitura da nota.
 # Medido em 2026-12-28 (Stage 9.4): inventory 24 — mais as sete da entrada pela nota.
+# Medido em 2026-12-28 (Stage 11.4): ordering 23 — mais as cinco do cardápio e da rota sem login.
 # Medido em 2026-12-28 (Stage 9.5): inventory 18 — mais 2 de domínio e 3 de aplicação.
 # Medido em 2026-12-28 (Stage 13.5): billing 13 — 8 de domínio e 5 de aplicação.
 # Medido em 2026-12-28 (Stage 13.3): billing 18 — mais a cobrança pelo provedor.
@@ -101,7 +102,7 @@ _TOTAIS_MINIMOS = {
     "delivery": 16,
     "identity": 28,
     "inventory": 29,
-    "ordering": 18,
+    "ordering": 24,
     "pos": 19,
     "scheduling": 35,
     "staff": 18,

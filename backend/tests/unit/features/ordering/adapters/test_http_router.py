@@ -24,7 +24,7 @@ from tests.unit.features.ordering.application.support import World
 pytestmark = pytest.mark.unit
 
 _ANA = {"Authorization": "Bearer ana"}
-_ITEM = {"product_id": "p1", "name": "Moqueca", "unit_price": "89.90", "quantity": 2}
+_ITEM = {"product_id": "p1", "quantity": 2}
 
 # nome → (método, caminho, corpo, status, permissão). `m1` livre; `m2` ocupada, com `s1` e `o1`.
 _ROUTES: dict[str, tuple[str, str, Any, HTTPStatus, str]] = {
@@ -110,9 +110,10 @@ def client(world: World) -> Iterator[TestClient]:
     app.include_router(router_module.router)
     register_ordering_error_handlers(app)
     app.dependency_overrides[get_access_guard] = lambda: world.guard
-    for name, use_case in world.use_cases().items():
+    use_cases = world.use_cases()
+    for name in _ROUTES:
         provider = getattr(router_module, f"_get_{name}")
-        app.dependency_overrides[provider] = _provides(use_case)
+        app.dependency_overrides[provider] = _provides(use_cases[name])
     with TestClient(app) as test_client:
         yield test_client
 
@@ -180,7 +181,15 @@ def test_o_fluxo_pela_borda(client: TestClient) -> None:
         "table_id": mesa["table_id"],
         "author_kind": "attendant",
         "author_id": "ana",
-        "items": [{**_ITEM, "note": "sem coentro", "total": "179.80"}],
+        "items": [
+            {
+                **_ITEM,
+                "name": "Moqueca",
+                "unit_price": "89.90",
+                "note": "sem coentro",
+                "total": "179.80",
+            }
+        ],
         "total": "179.80",
         "placed_at": "2026-12-28T20:00:00Z",
         "status": "received",
@@ -250,22 +259,23 @@ def test_identificador_invalido_no_path_e_422_sem_autorizar(
 
 
 @pytest.mark.parametrize(
-    ("item", "code"),
+    ("item", "refusal"),
     [
-        ({"unit_price": "89,90"}, "invalid_price"),
-        ({"unit_price": "-1"}, "invalid_price"),
-        ({"quantity": 0}, "invalid_order_item"),
-        ({"quantity": 10**30}, "invalid_order_item"),
-        ({"name": " "}, "invalid_order_item"),
-        ({"product_id": "p\x00"}, "invalid_order_item"),
+        ({"quantity": 0}, (422, "invalid_order_item")),
+        ({"quantity": 10**30}, (422, "invalid_order_item")),
+        ({"note": "x\x00"}, (422, "invalid_order_item")),
+        ({"product_id": "p\x00"}, (409, "product_not_on_menu")),
+        ({"product_id": "de outra unidade"}, (409, "product_not_on_menu")),
     ],
 )
-def test_item_invalido_e_422(client: TestClient, item: dict[str, object], code: str) -> None:
+def test_item_recusado(
+    client: TestClient, item: dict[str, object], refusal: tuple[int, str]
+) -> None:
     response = client.post(
         "/units/u1/table-services/s1/orders", json={"items": [{**_ITEM, **item}]}, headers=_ANA
     )
 
-    assert (response.status_code, response.json()["code"]) == (422, code)
+    assert (response.status_code, response.json()["code"]) == refusal
 
 
 @pytest.mark.parametrize("version", [0, -1, 2, 10**30])

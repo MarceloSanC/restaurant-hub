@@ -664,6 +664,10 @@ NON_WRITING_PORTS: dict[str, str] = {
     ),
     "TimeRecordSource": "timeclock lê as marcações do relógio de ponto (Stage 7.3); não grava",
     "Menu": "ordering lê nome e preço do cardápio para copiar no pedido; não grava",
+    # Stage 11.4 — a rota sem login de ordering.
+    "ModuleSwitch": "ordering pergunta se o restaurante tem o módulo ligado; não grava",
+    "WritePermit": "ordering pergunta a billing se o restaurante pode gravar; não grava",
+    "RequestLimiter": "conta requisições na memória do processo; não grava no banco",
     "TableCodeGenerator": "sorteia o código da mesa em memória; não grava",
     "ClockSourceCatalog": "timeclock lê da configuração os relógios da unidade (Stage 7.4)",
     "ScheduleReadPort": "timeclock lê a escala pela fachada de scheduling (Stage 7.4)",

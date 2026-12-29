@@ -1,6 +1,7 @@
 """Todo use case de ordering autoriza o alvo do command antes de qualquer outra coisa.
 
-A propriedade é por use case, e não por representante: a tabela é cobrada contra a pasta.
+A propriedade é por use case, e não por representante: a tabela é cobrada contra a pasta. Os três
+do cliente não têm ator: a primeira instrução deles é a do código da mesa (ADR 11.4.0001).
 """
 
 import ast
@@ -18,15 +19,20 @@ from restaurant_hub.features.ordering.application.dtos.commands import (
     CloseTableServiceCommand,
     CreateTableCommand,
     OpenTableServiceCommand,
+    PlaceCustomerOrderCommand,
     PlaceOrderCommand,
     RotateTableCodeCommand,
+    TableCredential,
     UpdateTableCommand,
 )
 from restaurant_hub.features.ordering.application.dtos.queries import (
+    GetCustomerMenuQuery,
+    GetCustomerOrdersQuery,
     GetTableServiceQuery,
     ListKitchenQueueQuery,
     ListTablesQuery,
 )
+from restaurant_hub.features.ordering.application.errors import TableNotAvailableError
 from restaurant_hub.features.ordering.application.use_cases import create_table
 from restaurant_hub.features.ordering.domain.value_objects.order_status import OrderStatus
 from tests.fakes.features.ordering.in_memory_access_guard import FakeAuthorizationRejected
@@ -53,6 +59,22 @@ _CASES: dict[str, tuple[Callable[[Any], Any], str]] = {
     "update_table": (lambda a: UpdateTableCommand(a, T1, U1, FREE, name="9"), _MANAGE),
 }
 
+_NO_TABLE = TableCredential(code="x" * 22, origin="10.0.0.1")
+
+# Os que não têm login, com o que a primeira instrução tem de ser. Um a mais aqui é uma rota
+# pública nova, e pede ADR.
+_CUSTOMER_CASES: dict[str, tuple[object, str]] = {
+    "get_customer_menu": (GetCustomerMenuQuery(_NO_TABLE), "self._access.admit(query.credential)"),
+    "get_customer_orders": (
+        GetCustomerOrdersQuery(_NO_TABLE),
+        "self._access.admit(query.credential)",
+    ),
+    "place_customer_order": (
+        PlaceCustomerOrderCommand(_NO_TABLE, S1, "k1", (line(),)),
+        "self._access.admit(command.credential, placing=True)",
+    ),
+}
+
 
 class _Untouchable:
     """Port de dados, relógio ou gerador: qualquer uso antes da decisão é defeito."""
@@ -65,7 +87,8 @@ def test_a_tabela_cobre_a_pasta_inteira() -> None:
     folder = pathlib.Path(inspect.getfile(create_table)).parent
     modules = {path.stem for path in folder.glob("*.py") if not path.stem.startswith("_")}
 
-    assert modules == set(_CASES) == set(World().use_cases())
+    assert modules == set(_CASES) | set(_CUSTOMER_CASES) == set(World().use_cases())
+    assert not set(_CASES) & set(_CUSTOMER_CASES)
 
 
 @pytest.mark.parametrize("name", sorted(_CASES))
@@ -98,10 +121,31 @@ def test_uma_autorizacao_so_com_o_alvo_do_command(name: str) -> None:
 
 @pytest.mark.parametrize("name", sorted(_CASES))
 def test_a_primeira_instrucao_de_execute_e_o_guard(name: str) -> None:
+    assert _first_statement(name).startswith("self._guard.authorize")
+
+
+@pytest.mark.parametrize("name", sorted(_CUSTOMER_CASES))
+def test_a_primeira_instrucao_do_cliente_e_o_codigo_da_mesa(name: str) -> None:
+    assert _first_statement(name) == _CUSTOMER_CASES[name][1]
+
+
+@pytest.mark.parametrize("name", sorted(_CUSTOMER_CASES))
+def test_sem_mesa_o_cliente_nao_toca_em_nada(name: str) -> None:
+    world = World()
+    use_case = world.use_cases()[name]
+    for attribute in vars(use_case):
+        if attribute != "_access":
+            setattr(use_case, attribute, _Untouchable())
+
+    with pytest.raises(TableNotAvailableError):
+        use_case.execute(_CUSTOMER_CASES[name][0])
+
+
+def _first_statement(name: str) -> str:
+    """O valor da primeira instrução de `execute`, depois do docstring."""
     execute = World().use_cases()[name].execute
     tree = ast.parse(textwrap.dedent(inspect.getsource(execute)))
     function = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef))
-    first = function.body[1]  # `body[0]` é o docstring
-
+    first = function.body[1]
     assert isinstance(first, ast.Expr | ast.Assign)
-    assert ast.unparse(first.value).startswith("self._guard.authorize")
+    return ast.unparse(first.value)

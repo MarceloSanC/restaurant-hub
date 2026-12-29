@@ -218,6 +218,29 @@ def test_de_duas_mudancas_do_mesmo_pedido_uma_grava(world: World) -> None:
     assert lido.version == 2  # noqa: PLR2004
 
 
+def test_o_envio_repetido_espera_o_primeiro_e_devolve_o_pedido_dele(
+    world: World, banco_limpo: Engine
+) -> None:
+    modelo = _pedido_modelo(world)
+    corrida = _Corrida(banco_limpo)
+    repetidos: list[Order] = []
+
+    def lanca(service: TableService) -> Order:
+        corrida.pausa()
+        return service.place_order(
+            O1, author=modelo.author, items=modelo.items, at=NOW, request_key="k1"
+        )
+
+    recusa = corrida.corre(
+        lambda: world.orders.place(T1, U1, S1, lanca),
+        lambda: repetidos.append(place(world, "o2", request_key="k1")),
+    )
+
+    assert recusa is None
+    assert [o.id for o in repetidos] == ["o1"]
+    assert [o.id for o in world.orders.list_pending(T1, U1)] == ["o1"]
+
+
 def test_mesas_diferentes_nao_esperam_uma_pela_outra(world: World) -> None:
     """O lock é da linha: com a mesa 1 presa no meio da abertura, a 2 abre."""
     world.tables.add(table("m2"))

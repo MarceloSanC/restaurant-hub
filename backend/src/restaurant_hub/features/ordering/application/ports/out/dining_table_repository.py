@@ -11,6 +11,8 @@
 - **L-DT4** — `change` lê a mesa e se ela está ocupada, decide e grava como **uma** operação: duas
   mudanças simultâneas não se apagam, e a mesa não se desativa enquanto alguém a abre. Se `decide`
   levanta, nada é gravado e a exceção sai crua.
+- **L-DT5** — `find_by_code` é a única leitura sem restaurante, e é ela que o informa: acha a mesa
+  pelo código **atual**, ativa ou não. O código trocado não acha nada.
 """
 
 from collections.abc import Callable
@@ -22,6 +24,7 @@ from restaurant_hub.features.ordering.domain.value_objects.identifiers import (
     TenantId,
     UnitId,
 )
+from restaurant_hub.features.ordering.domain.value_objects.table_code import TableCode
 
 
 class DiningTableRepository(Protocol):
@@ -39,6 +42,10 @@ class DiningTableRepository(Protocol):
         self, tenant_id: TenantId, unit_id: UnitId, table_id: DiningTableId
     ) -> DiningTable | None:
         """A mesa da unidade, ou `None` (L-DT2)."""
+        ...
+
+    def find_by_code(self, code: TableCode) -> DiningTable | None:
+        """A mesa que tem este código agora, de qualquer restaurante, ou `None` (L-DT5)."""
         ...
 
     def list_by_unit(self, tenant_id: TenantId, unit_id: UnitId) -> tuple[DiningTable, ...]:

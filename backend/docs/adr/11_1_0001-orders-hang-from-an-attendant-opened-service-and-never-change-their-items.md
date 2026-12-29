@@ -82,3 +82,12 @@ Configuração candidata: 160 bits, at the cost of a denser QR code · Reversív
 - Issue #354; roadmap Stage 11.1; `docs/domain/ordering/table-orders.md`.
 - HARDT, D. **RFC 6749**: the OAuth 2.0 authorization framework. IETF, 2012. §10.10.
 - [ADR 11.1.0002](./11_1_0002-every-restaurant-role-operates-ordering-and-managers-manage-tables.md).
+
+## Nota — o que a Stage 11.4 mudou
+
+**2026-12-28 — issue #385 ([ADR 11.4.0001](./11_4_0001-the-table-code-names-the-restaurant-and-opens-only-the-current-service.md)).**
+§Decision 5 está cumprido: o cardápio vem da fachada de `catalog`, e nome e preço saíram do port, do
+command e do request; o limite "whoever places the order states the price" acabou. O cliente pede por
+um use case próprio (`PlaceCustomerOrderUseCase`), e não pelo da equipe, como o §Context previa. O
+pedido dele tem chave de envio; o da equipe continua sem. Nota *append-only*; o corpo acima não foi
+editado.

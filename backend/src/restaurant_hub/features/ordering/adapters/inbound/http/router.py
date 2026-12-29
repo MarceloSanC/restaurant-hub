@@ -4,7 +4,7 @@ Adapter fino: valida identificadores, autoriza a permissão na unidade do path, 
 chama **um** use case e mapeia o result. O tenant de todo command sai do escopo autorizado, nunca
 da requisição (ADR 0.0.0005), e a unidade é a do path (ADR 3.6.0001).
 
-Toda rota pede login. A do cliente, pelo código da mesa, é da Stage 11.4.
+Toda rota daqui pede login. As do cliente, pelo código da mesa, moram em `public_router.py`.
 """
 
 from typing import Annotated
@@ -28,7 +28,6 @@ from restaurant_hub.features.ordering.adapters.inbound.http.schemas import (
     TableServiceDetailResponse,
     TableServiceResponse,
     UpdateTableRequest,
-    to_price,
 )
 from restaurant_hub.features.ordering.application.dtos.commands import (
     ChangeOrderStatusCommand,
@@ -359,8 +358,6 @@ def place_order(  # noqa: PLR0913 — endereço (2) + corpo + ator, guard e use 
             lines=tuple(
                 OrderLine(
                     product_id=ProductId(item.product_id),
-                    name=item.name,
-                    unit_price=to_price(item.unit_price),
                     quantity=item.quantity,
                     note=item.note,
                 )

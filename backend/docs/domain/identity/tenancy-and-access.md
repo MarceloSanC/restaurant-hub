@@ -21,6 +21,7 @@ references:
   - ../../adr/0_0_0035-listing-accounts-and-editing-role-and-units.md
   - ../../adr/0_0_0036-account-deactivation-is-a-flag-every-access-path-reads.md
   - ../../adr/0_0_0037-only-identity-issues-actors-and-commands-act-as-a-system-actor.md
+  - ../../adr/11_4_0001-the-table-code-names-the-restaurant-and-opens-only-the-current-service.md
   - ../../adr/2_1_0001-identity-aggregates-and-membership.md
   - ../../adr/2_1_0002-platform-admin-without-tenant.md
   - ../../adr/2_2_0001-revocable-refresh-session-port.md
@@ -258,7 +259,9 @@ e `operate_menu`, nos ADRs 9.2.0002 e 11.3.0002):
   (`manage_tenant`). Desligar um módulo só o tira do menu: não é controle de acesso, e as rotas
   dele seguem respondendo a quem tem a permissão
   ([ADR 13.6.0001](../../adr/13_6_0001-enabled-modules-are-a-versioned-choice-read-against-the-code-list.md)
-  §Decision 4–5).
+  §Decision 4–5). A exceção é a rota sem login de pedidos em mesa, que fecha com o módulo
+  ([ADR 11.4.0001](../../adr/11_4_0001-the-table-code-names-the-restaurant-and-opens-only-the-current-service.md)
+  §Decision 4).
 - **`employee` tem só autoatendimento e a operação da unidade:** lê a própria escala, a configuração
   dela e os módulos ligados; marca o que esgotou no cardápio e opera o pedido em mesa. Não gerencia
   nada ([ADR 4.5.0001](../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md);
@@ -399,7 +402,8 @@ universal do sistema**: vale para essas rotas (ADR 2.4.0003 §2).
 §Decision, cláusulas 1–3, transversal):
 
 - O tenant que decide o acesso **sempre deriva do token**; tenant que chega na requisição é
-  declaração conferida contra ele, nunca fonte.
+  declaração conferida contra ele, nunca fonte. A única exceção são as três rotas do cliente na mesa,
+  sem token: o tenant sai da mesa gravada que tem o código (ADR 11.4.0001).
 - O tenant aparece no caminho da requisição **só** quando o BC é dono do restaurante como recurso
   endereçável (identity é; staff não — os dois BCs que o ADR mede;
   [`shift-scheduling.md`](../scheduling/shift-scheduling.md) §3.10.2 aplica a mesma leitura a scheduling) ou quando o ator age fora do próprio tenant

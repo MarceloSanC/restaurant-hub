@@ -50,6 +50,8 @@ def test_catalog_so_importa_por_um_par_e_so_a_fachada_dele_e_importada() -> None
         f"{_PROPRIO}.adapters.out.identity.* -> {_FACHADA}",
         # Stage 9.5: a ficha técnica lê o produto.
         f"{_FEATURES}inventory.adapters.out.catalog.* -> {_PROPRIO}.application.facade",
+        # Stage 11.4: o pedido copia nome e preço do cardápio.
+        f"{_FEATURES}ordering.adapters.out.catalog.* -> {_PROPRIO}.application.facade",
     ]
 
 

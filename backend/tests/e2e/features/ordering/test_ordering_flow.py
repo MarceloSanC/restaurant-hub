@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from httpx import AsyncClient, Response
 
+from tests.e2e.features.ordering.conftest import Cardapio
 from tests.e2e.features.staff.conftest import (
     ADMIN_EMAIL,
     API,
@@ -20,7 +21,6 @@ from tests.e2e.features.staff.conftest import (
 pytestmark = pytest.mark.e2e
 
 _CORPO_403 = {"detail": "acesso negado", "type": "forbidden"}
-_ITEM = {"product_id": "p1", "name": "Moqueca", "unit_price": "89.90", "quantity": 2}
 
 
 async def _pede(  # noqa: PLR0913 — quem, onde e o quê
@@ -60,7 +60,9 @@ async def _conta(client: AsyncClient, cenario: Cenario, papel: str, unidade: str
     return await fazer_login(client, email)
 
 
-async def _mesa_aberta(client: AsyncClient, cenario: Cenario, nome: str) -> dict[str, Any]:
+async def _mesa_aberta(
+    client: AsyncClient, cenario: Cenario, cardapio: Cardapio, nome: str
+) -> dict[str, Any]:
     """Uma mesa com atendimento aberto e um pedido recebido, pelo gerente."""
     quem, onde = cenario.manager, cenario.unidade_a
     mesa = await _ok(client, quem, onde, "POST", "/tables", {"name": nome})
@@ -71,13 +73,13 @@ async def _mesa_aberta(client: AsyncClient, cenario: Cenario, nome: str) -> dict
         onde,
         "POST",
         f"/table-services/{aberto['service_id']}/orders",
-        {"items": [_ITEM]},
+        {"items": [cardapio.moqueca]},
     )
     return {"mesa": mesa, "servico": aberto["service_id"], "pedido": pedido}
 
 
 async def test_o_funcionario_atende_a_mesa_do_inicio_ao_fim(
-    client: AsyncClient, cenario: Cenario
+    client: AsyncClient, cenario: Cenario, cardapio: Cardapio
 ) -> None:
     unidade = cenario.unidade_a
     garcom = await _conta(client, cenario, "employee", unidade)
@@ -88,14 +90,14 @@ async def test_o_funcionario_atende_a_mesa_do_inicio_ao_fim(
 
     aberto = await _ok(client, garcom, unidade, "POST", f"/tables/{mesa['table_id']}/services")
     conta = f"/table-services/{aberto['service_id']}"
-    agua = {"product_id": "p9", "name": "Água", "unit_price": "5.00", "quantity": 1}
+    agua = cardapio.agua
     primeiro = await _ok(
         client,
         garcom,
         unidade,
         "POST",
         f"{conta}/orders",
-        {"items": [{**_ITEM, "note": "sem coentro"}, agua]},
+        {"items": [{**cardapio.moqueca, "note": "sem coentro"}, agua]},
     )
     segundo = await _ok(client, garcom, unidade, "POST", f"{conta}/orders", {"items": [agua]})
     assert (primeiro["author_kind"], primeiro["author_id"]) == ("attendant", eu)
@@ -140,7 +142,7 @@ async def test_o_funcionario_atende_a_mesa_do_inicio_ao_fim(
 
 
 async def test_pessoas_ao_mesmo_tempo_nao_se_atropelam(
-    client: AsyncClient, cenario: Cenario
+    client: AsyncClient, cenario: Cenario, cardapio: Cardapio
 ) -> None:
     quem, onde = cenario.manager, cenario.unidade_a
     mesa = await _ok(client, quem, onde, "POST", "/tables", {"name": "12"})
@@ -151,7 +153,12 @@ async def test_pessoas_ao_mesmo_tempo_nao_se_atropelam(
     assert Counter(r.status_code for r in aberturas) == {201: 1, 409: 7}
     servico = next(r.json()["service_id"] for r in aberturas if r.is_success)
     pedido = await _ok(
-        client, quem, onde, "POST", f"/table-services/{servico}/orders", {"items": [_ITEM]}
+        client,
+        quem,
+        onde,
+        "POST",
+        f"/table-services/{servico}/orders",
+        {"items": [cardapio.moqueca]},
     )
     mudancas = await asyncio.gather(
         *(
@@ -169,9 +176,11 @@ async def test_pessoas_ao_mesmo_tempo_nao_se_atropelam(
     assert Counter(r.status_code for r in mudancas) == {200: 1, 409: 7}
 
 
-async def test_as_recusas_de_negocio(client: AsyncClient, cenario: Cenario) -> None:
+async def test_as_recusas_de_negocio(
+    client: AsyncClient, cenario: Cenario, cardapio: Cardapio
+) -> None:
     quem, onde = cenario.manager, cenario.unidade_a
-    ocupada = await _mesa_aberta(client, cenario, "12")
+    ocupada = await _mesa_aberta(client, cenario, cardapio, "12")
     mesa, pedido = ocupada["mesa"]["table_id"], ocupada["pedido"]["order_id"]
     velha = await _ok(client, quem, onde, "POST", "/tables", {"name": "13"})
     await _ok(client, quem, onde, "PATCH", f"/tables/{velha['table_id']}", {"active": False})
@@ -215,9 +224,9 @@ async def test_as_recusas_de_negocio(client: AsyncClient, cenario: Cenario) -> N
         (
             "POST",
             f"/table-services/{ocupada['servico']}/orders",
-            {"items": [{**_ITEM, "unit_price": "1.999"}]},
-            422,
-            "invalid_price",
+            {"items": [{**cardapio.moqueca, "product_id": "nada"}]},
+            409,
+            "product_not_on_menu",
         ),
     ]
     for metodo, caminho, corpo, status, code in casos:
@@ -225,9 +234,11 @@ async def test_as_recusas_de_negocio(client: AsyncClient, cenario: Cenario) -> N
         assert (resposta.status_code, resposta.json()["code"]) == (status, code), caminho
 
 
-async def test_trocar_o_codigo_e_a_mesa_alheia(client: AsyncClient, cenario: Cenario) -> None:
+async def test_trocar_o_codigo_e_a_mesa_alheia(
+    client: AsyncClient, cenario: Cenario, cardapio: Cardapio
+) -> None:
     quem, onde = cenario.manager, cenario.unidade_a
-    ocupada = await _mesa_aberta(client, cenario, "12")
+    ocupada = await _mesa_aberta(client, cenario, cardapio, "12")
     mesa = ocupada["mesa"]
 
     trocada = await _ok(client, quem, onde, "POST", f"/tables/{mesa['table_id']}/code")
@@ -251,7 +262,9 @@ async def test_trocar_o_codigo_e_a_mesa_alheia(client: AsyncClient, cenario: Cen
     assert await _ok(client, cenario.owner, cenario.unidade_b, "GET", "/kitchen-queue") == []
 
 
-async def test_matriz_papel_por_rota(client: AsyncClient, cenario: Cenario) -> None:
+async def test_matriz_papel_por_rota(
+    client: AsyncClient, cenario: Cenario, cardapio: Cardapio
+) -> None:
     """Todo papel do restaurante opera na unidade dele; mesa é de dono e gerente (ADR 11.1.0002)."""
     admin = await fazer_login(client, ADMIN_EMAIL)
     como_dono = await client.post(
@@ -275,7 +288,7 @@ async def test_matriz_papel_por_rota(client: AsyncClient, cenario: Cenario) -> N
     }
 
     for numero, (ator, (tokens, opera, cadastra)) in enumerate(atores.items()):
-        ocupada = await _mesa_aberta(client, cenario, f"Ocupada {numero}")
+        ocupada = await _mesa_aberta(client, cenario, cardapio, f"Ocupada {numero}")
         livre = await _ok(
             client, cenario.manager, aqui, "POST", "/tables", {"name": f"Livre {numero}"}
         )
@@ -285,7 +298,7 @@ async def test_matriz_papel_por_rota(client: AsyncClient, cenario: Cenario) -> N
             ("GET", "/kitchen-queue", None, HTTPStatus.OK, opera),
             ("GET", servico, None, HTTPStatus.OK, opera),
             ("POST", f"/tables/{livre['table_id']}/services", None, HTTPStatus.CREATED, opera),
-            ("POST", f"{servico}/orders", {"items": [_ITEM]}, HTTPStatus.CREATED, opera),
+            ("POST", f"{servico}/orders", {"items": [cardapio.moqueca]}, HTTPStatus.CREATED, opera),
             (
                 "PATCH",
                 f"/orders/{ocupada['pedido']['order_id']}",

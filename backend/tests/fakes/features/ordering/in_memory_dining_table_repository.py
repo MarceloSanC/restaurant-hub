@@ -1,4 +1,4 @@
-"""Fake in-memory de `DiningTableRepository`; obedece L-DT1 a L-DT4 (suíte de contrato)."""
+"""Fake in-memory de `DiningTableRepository`; obedece L-DT1 a L-DT5 (suíte de contrato)."""
 
 from collections.abc import Callable
 
@@ -15,6 +15,7 @@ from restaurant_hub.features.ordering.domain.value_objects.identifiers import (
     TenantId,
     UnitId,
 )
+from restaurant_hub.features.ordering.domain.value_objects.table_code import TableCode
 from tests.fakes.features.ordering.in_memory_store import InMemoryStore
 
 
@@ -35,6 +36,9 @@ class InMemoryDiningTableRepository:
             return self._store.table(tenant_id, unit_id, table_id)
         except DiningTableNotFoundError:
             return None
+
+    def find_by_code(self, code: TableCode) -> DiningTable | None:
+        return next((t for t in self._store.tables.values() if t.code == code), None)
 
     def list_by_unit(self, tenant_id: TenantId, unit_id: UnitId) -> tuple[DiningTable, ...]:
         mine = [

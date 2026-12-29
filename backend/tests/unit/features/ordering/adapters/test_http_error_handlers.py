@@ -14,14 +14,21 @@ from restaurant_hub.features.ordering.application.errors import (
     DiningTableNotFoundError,
     OrderingApplicationError,
     TableAlreadyOpenError,
+    TooManyRequestsError,
 )
 from restaurant_hub.features.ordering.domain.exceptions.errors import OrderingError
 
 pytestmark = pytest.mark.unit
 
 _FAIXAS = {
-    404: {"dining_table_not_found", "table_service_not_found", "order_not_found"},
+    404: {
+        "dining_table_not_found",
+        "table_service_not_found",
+        "order_not_found",
+        "table_not_available",
+    },
     409: {
+        "table_ordering_paused",
         "duplicate_table_name",
         "table_already_open",
         "order_version_conflict",
@@ -30,6 +37,9 @@ _FAIXAS = {
         "table_service_closed",
         "pending_orders",
         "invalid_status_transition",
+        "product_not_on_menu",
+        "product_sold_out",
+        "order_request_reused",
     },
     422: {
         "invalid_identifier",
@@ -40,6 +50,7 @@ _FAIXAS = {
         "invalid_order_item",
         "invalid_order",
     },
+    429: {"too_many_requests"},
 }
 
 
@@ -65,6 +76,7 @@ def test_a_subclasse_herda_a_faixa_e_a_raiz_nunca_e_500() -> None:
     [
         (DiningTableNotFoundError("m1"), 404, "dining_table_not_found"),
         (TableAlreadyOpenError("m1"), 409, "table_already_open"),
+        (TooManyRequestsError(7), 429, "too_many_requests"),
     ],
 )
 def test_o_corpo_leva_detalhe_tipo_e_code(erro: Exception, status: int, code: str) -> None:
@@ -79,3 +91,5 @@ def test_o_corpo_leva_detalhe_tipo_e_code(erro: Exception, status: int, code: st
 
     assert resposta.status_code == status
     assert resposta.json() == {"detail": str(erro), "type": "ordering_error", "code": code}
+    assert resposta.headers["cache-control"] == "no-store"
+    assert resposta.headers.get("retry-after") == ("7" if status == 429 else None)  # noqa: PLR2004

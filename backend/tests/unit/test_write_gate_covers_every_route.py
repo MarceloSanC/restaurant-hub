@@ -136,6 +136,7 @@ def test_a_lista_de_escritas_abertas_e_exata() -> None:
         ("POST", "/webhooks/asaas"),
         ("POST", "/signups"),
         ("POST", "/signups/confirmations"),
+        ("POST", "/table-ordering/orders"),
     }
 
 

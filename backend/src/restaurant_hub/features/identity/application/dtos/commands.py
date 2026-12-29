@@ -544,3 +544,14 @@ class UpdateModuleSettingsCommand:
     settings: ModuleSettings
     expected_version: int
     acting_tenant_id: RestaurantId | None = None
+
+
+@dataclass(frozen=True)
+class ReadModuleSettingsCommand:
+    """Os módulos ligados de um restaurante, para outro BC (Stage 11.4, ADR 11.4.0001).
+
+    Sem ator: quem pergunta é a fachada, a serviço de uma rota que não tem login. O restaurante
+    vem de um dado gravado do consumidor (a mesa), nunca do pedido.
+    """
+
+    tenant_id: RestaurantId
