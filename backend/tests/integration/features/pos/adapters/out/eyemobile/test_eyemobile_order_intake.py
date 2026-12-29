@@ -83,8 +83,8 @@ def test_o_corpo_e_o_da_especificacao_sem_nada_do_cliente(pdv: OrderState) -> No
     [
         event("ev-2", status=5),
         event("ev-2", status=1),
-        event("ev-2", start="2026-12-30T00:00:00.000Z"),
-        event("ev-2", end="2026-12-29T19:59:59.000Z"),
+        event("ev-2", start="2026-12-31T00:00:00.000Z"),
+        event("ev-2", end="2026-12-28T19:59:59.000Z"),
         event("ev-2", end="sem data"),
         event("ev-2", start="sem data"),
     ],
@@ -103,6 +103,20 @@ def test_vale_o_unico_evento_aberto_da_loja(pdv: OrderState, other: dict[str, An
 def test_evento_sem_fim_ou_sem_fuso_vale_e_o_de_outra_loja_nao_conta(pdv: OrderState) -> None:
     pdv.events = [event("ev-1", start="2026-01-01T00:00:00", end=None), event("ev-2")]
     pdv.event_shops["ev-2"] = {"loja-2"}
+
+    assert _send(pdv).outcome is IntakeOutcome.ACCEPTED
+
+
+@pytest.mark.parametrize(
+    "opened",
+    [
+        event("ev-1", end="2026-12-29T00:00:00.000Z"),  # só a data: vale até o fim do dia
+        event("ev-1", end="2026-12-29T18:00:00"),  # sem fuso: 18h de Brasília ainda não passou
+        event("ev-1", start="2026-12-29T21:00:00.000Z"),
+    ],
+)
+def test_o_periodo_tem_um_dia_de_folga(pdv: OrderState, opened: dict[str, Any]) -> None:
+    pdv.events = [opened]
 
     assert _send(pdv).outcome is IntakeOutcome.ACCEPTED
 
