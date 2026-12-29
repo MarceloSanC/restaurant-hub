@@ -35,6 +35,9 @@ _ROTAS: dict[tuple[str, str], object] = {
         "active": True,
         "expected_version": 1,
     },
+    # Stage 10.5: o caminho com o PDV está em `test_pos_import_flow.py`.
+    ("GET", "/products/pos-import"): None,
+    ("POST", "/products/pos-import"): {"create": [{"pos_code": "9", "name": "Do PDV"}]},
 }
 
 

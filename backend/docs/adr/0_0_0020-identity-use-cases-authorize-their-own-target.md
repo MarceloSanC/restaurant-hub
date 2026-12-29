@@ -452,3 +452,10 @@ cada uma, atrás de `IdentityAudienceFacade`, para inventory avisar do ponto de 
 livro de estoque, depois do commit, com as contas que ligaram o aviso. O inventário passa a trinta e
 dois use cases na pasta, treze afetados e dezenove exclusões nomeadas.
 Nota *append-only*; o corpo acima não foi editado.
+
+## Nota — os dois use cases do entregador em delivery
+
+**2026-12-29 — Stage 12.4, issue #407 ([ADR 12.4.0001](./12_4_0001-the-run-link-opens-one-run-and-settles-its-stops.md)).**
+`GetCourierRunUseCase` e `RecordCourierOutcomeUseCase` não têm ator para autorizar. A primeira instrução
+deles é `CourierAccess.admit`, que resolve o link da saída, e `test_use_cases_authorize.py` de delivery os
+lista pelo nome. O inventário de identity não muda. Nota *append-only*; o corpo acima não foi editado.

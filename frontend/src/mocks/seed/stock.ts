@@ -1,9 +1,10 @@
 import type { Measure, StockEntryKind } from '@/shared/api/schema'
-import type { MockIngredient, MockProduct, MockStockEntry } from '../db'
+import type { MockIngredient, MockInvoice, MockProduct, MockRecipe, MockStockEntry, MockSupplierItemLink } from '../db'
 
 /**
- * Produtos vendidos (Stage 9.1) e estoque de insumos (Stage 9.2) da demonstração: um saldo
- * negativo no Centro, um insumo sem lançamento e um produto desativado.
+ * Produtos vendidos (Stage 9.1), estoque de insumos (Stage 9.2), fichas técnicas (Stage 9.5) e notas de
+ * compra (Stage 9.4) da demonstração: um saldo negativo no Centro, um insumo sem lançamento, um
+ * produto desativado, produtos sem ficha e uma nota que a contagem seguinte já não deixa estornar.
  */
 const uid = (prefix: string, n: number) => `${prefix}-0000-4000-8000-${String(n).padStart(12, '0')}`
 
@@ -37,6 +38,48 @@ interface SeedIds {
   users: { owner: string; manager: string }
 }
 
+/** Fichas da demonstração, pela ordem de `seedProducts` e de `seedStock`; quantidade por porção. */
+export function seedRecipes(): MockRecipe[] {
+  const rows: Array<[product: number, items: Array<[ingredient: number, quantity: number]>]> = [
+    [1, [[1, 0.12], [2, 0.18], [3, 0.25], [4, 0.01]]],
+    [4, [[1, 0.2], [2, 0.1]]],
+    [5, [[1, 0.15]]],
+  ]
+  return rows.map(([product, items]) => ({
+    product_id: uid('11000000', product),
+    items: items.map(([ingredient, quantity]) => ({ ingredient_id: uid('12000000', ingredient), quantity: Math.round(quantity * 1000) })),
+    version: 1,
+  }))
+}
+
+/** Fornecedor inventado: a próxima nota dele já traz a farinha ligada. */
+const MILL = { tax_id: '44555666000181', name: 'Moinho Fictício Ltda' }
+const MILL_INVOICE = uid('13000000', 1)
+
+export function seedInvoices(ids: SeedIds): { invoices: MockInvoice[]; supplierItemLinks: MockSupplierItemLink[] } {
+  const at = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000).toISOString()
+  return {
+    invoices: [
+      {
+        id: MILL_INVOICE,
+        tenant_id: ids.restaurant,
+        unit_id: ids.centro,
+        access_key: `352612${MILL.tax_id}550010000009871000009877`,
+        supplier_tax_id: MILL.tax_id,
+        supplier_name: MILL.name,
+        issued_at: at(6),
+        received_by: ids.users.manager,
+        received_at: at(5),
+        reversed_by: null,
+        reversed_at: null,
+      },
+    ],
+    supplierItemLinks: [
+      { unit_id: ids.centro, supplier_tax_id: MILL.tax_id, item_code: 'FAR-25', item_unit: 'SC', ingredient_id: uid('12000000', 3), factor: '25.000000' },
+    ],
+  }
+}
+
 type Movement = [kind: Exclude<StockEntryKind, 'reversal'>, quantity: number, daysAgo: number, note?: string]
 
 export function seedStock(ids: SeedIds): { ingredients: MockIngredient[]; stockEntries: MockStockEntry[] } {
@@ -48,7 +91,7 @@ export function seedStock(ids: SeedIds): { ingredients: MockIngredient[]; stockE
       shopping: [['receipt', 8, 3]],
     },
     { name: 'Muçarela', measure: 'kg', centro: [['receipt', 5, 5], ['loss', 6.25, 1, 'Venceu na câmara fria']] },
-    { name: 'Farinha de trigo tipo 00 importada, saco de papel de 25 kg', measure: 'kg', centro: [['count', 75, 3]] },
+    { name: 'Farinha de trigo tipo 00 importada, saco de papel de 25 kg', measure: 'kg', centro: [['invoice', 50, 5], ['count', 75, 3]] },
     { name: 'Azeite de oliva', measure: 'l', centro: [['receipt', 15, 8], ['count', 9.75, 2]], shopping: [['count', 4, 2]] },
     { name: 'Orégano', measure: 'g', centro: [['receipt', 1500, 9]] },
     { name: 'Guardanapo', measure: 'piece', centro: [['receipt', 2000, 9], ['count', 1240, 2]] },
@@ -77,6 +120,7 @@ export function seedStock(ids: SeedIds): { ingredients: MockIngredient[]; stockE
           recorded_at: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
           note: note ?? null,
           reverses: null,
+          invoice_id: kind === 'invoice' ? MILL_INVOICE : null,
         })
         balance = after
       })

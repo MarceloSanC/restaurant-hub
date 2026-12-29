@@ -42,6 +42,13 @@ describe('env', () => {
     expect((await loadEnv({ VITE_API_BASE_URL: 'https://api.exemplo.com/' })).apiBaseUrl).toBe('https://api.exemplo.com')
   })
 
+  it('sem a versão dos termos, o cadastro fica fechado no modo live e aberto na demo', async () => {
+    const version = async (vars: Record<string, string>) => (await loadEnv(vars)).signupTermsVersion
+    expect(await version({ VITE_USE_MOCK: 'false', VITE_SIGNUP_TERMS_VERSION: ' ' })).toBeNull()
+    expect(await version({ VITE_USE_MOCK: 'false', VITE_SIGNUP_TERMS_VERSION: '2027-01' })).toBe('2027-01')
+    expect(await version({ VITE_USE_MOCK: 'true', VITE_SIGNUP_TERMS_VERSION: '' })).toBe('rascunho')
+  })
+
   it('repassa o cenário do mock cru (quem valida é a camada de mock)', async () => {
     expect((await loadEnv({ VITE_MOCK_SCENARIO: 'empty' })).mockScenario).toBe('empty')
   })

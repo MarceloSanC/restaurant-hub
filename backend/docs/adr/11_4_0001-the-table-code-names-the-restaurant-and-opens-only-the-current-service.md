@@ -152,3 +152,10 @@ No envio do pedido, `TableAccess.admit` pergunta a billing, pelo port `WritePerm
 da mesa pode gravar. Se não pode, a resposta é 409 `table_ordering_paused`, com um texto que não fala
 da assinatura. Cardápio e acompanhamento seguem abertos. Nota *append-only*; o corpo acima não foi
 editado.
+
+## Nota — o limitador mudou para `shared`
+
+**2026-12-29 — Stage 12.4, issue #407 ([ADR 12.4.0001](./12_4_0001-the-run-link-opens-one-run-and-settles-its-stops.md)).**
+O link do entregador é o segundo consumidor que §Consequences previa: `RequestLimiter`, o adapter em
+memória e a função que diz qual endereço contar moram em `shared`. Cada bounded context tem a sua
+contagem. O comportamento das rotas da mesa não mudou. Nota *append-only*; o corpo acima não foi editado.

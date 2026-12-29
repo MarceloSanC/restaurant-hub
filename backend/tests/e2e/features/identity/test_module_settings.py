@@ -24,8 +24,8 @@ _ROTA = f"{API}/module-settings"
 _DEFAULT = {
     "scheduling": True,
     "timeclock": True,
-    "inventory": False,
-    "pos": False,
+    "inventory": True,
+    "pos": True,
     "ordering": False,
     "delivery": False,
     "hub": True,
@@ -75,13 +75,13 @@ async def test_o_dono_liga_e_desliga_e_a_edicao_velha_e_recusada(
 ) -> None:
     assert await _ler(client, dono) == {"modules": _DEFAULT, "version": 0}
 
-    gravada = await _gravar(client, dono, 0, inventory=True, hub=False)
+    gravada = await _gravar(client, dono, 0, pos=True, hub=False)
 
-    esperado = {"modules": {**_DEFAULT, "inventory": True, "hub": False}, "version": 1}
+    esperado = {"modules": {**_DEFAULT, "pos": True, "hub": False}, "version": 1}
     assert gravada.status_code == HTTPStatus.OK, gravada.text
     assert gravada.json() == esperado
 
-    velha = await _gravar(client, dono, 0, pos=True)
+    velha = await _gravar(client, dono, 0, delivery=True)
 
     assert velha.status_code == HTTPStatus.CONFLICT
     assert (velha.json()["expected_version"], velha.json()["current_version"]) == (0, 1)
@@ -176,10 +176,11 @@ async def test_modulo_faltando_no_corpo_e_422(client: AsyncClient, dono: dict[st
 async def test_desligar_nao_fecha_as_rotas_do_modulo(
     client: AsyncClient, dono: dict[str, Any], restaurante: str
 ) -> None:
-    """O limite declarado no ADR 13.6.0001 §4: o estoque nasce desligado e responde."""
+    """O limite declarado no ADR 13.6.0001 §4: o estoque desligado responde."""
     unidade = await client.post(
         f"{API}/restaurants/{restaurante}/units", json={"name": "Centro"}, headers=auth(dono)
     )
+    await _gravar(client, dono, 0, inventory=False)
     assert (await _ler(client, dono))["modules"]["inventory"] is False
 
     estoque = await client.get(f"{API}/units/{unidade.json()['id']}/stock", headers=auth(dono))

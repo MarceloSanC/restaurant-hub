@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { MEASURES } from './lib/quantity'
+import { MEASURES } from '@/entities/inventory'
 
 /** Teto do cliente: o backend não limita o nome do insumo, e uma lista não comporta mais que isto. */
 export const INGREDIENT_NAME_MAX = 120

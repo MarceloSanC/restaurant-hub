@@ -104,6 +104,14 @@ describe('apiFetch — requisição', () => {
     expect(request.body).toBeUndefined()
   })
 
+  it('arquivo (`Blob`) segue como está, com o tipo dele', async () => {
+    const transport = install({ status: 200, body: {} })
+    const file = new Blob(['dia;codigo'], { type: 'text/csv' })
+    await apiFetch('/x', { method: 'POST', body: file })
+    expect(call(transport).body).toBe(file)
+    expect(call(transport).headers['Content-Type']).toBe('text/csv')
+  })
+
   it('envia o corpo como objeto e marca Content-Type JSON', async () => {
     const transport = install({ status: 201, body: { id: '1' } })
     const body = { name: 'Caixa' }

@@ -18,9 +18,17 @@ from restaurant_hub.features.catalog.application.dtos.results import (
     MenuItemPageResult,
     MenuItemResult,
     OfferedProductResult,
+    PosImportItemResult,
+    PosImportResult,
+    PosImportSkipReason,
+    PosImportStatus,
     ProductPageResult,
     ProductResult,
+    SkippedPosProductResult,
     UnitMenuResult,
+)
+from restaurant_hub.features.catalog.application.use_cases.import_pos_products import (
+    MAX_IMPORT_ITEMS,
 )
 from restaurant_hub.features.catalog.domain.exceptions.errors import InvalidPriceError
 
@@ -98,6 +106,98 @@ class ProductPageResponse(BaseModel):
         return cls(
             products=[ProductResponse.from_result(product) for product in result.products],
             has_more=result.has_more,
+        )
+
+
+class PosImportItemResponse(BaseModel):
+    """Um produto do PDV e o que o cadastro tem dele."""
+
+    pos_code: str
+    name: str
+    active: bool
+    status: PosImportStatus
+    problem: str | None
+    product: ProductResponse | None
+    same_name: list[ProductResponse]
+
+    @classmethod
+    def from_result(cls, result: PosImportItemResult) -> "PosImportItemResponse":
+        """Do result da application."""
+        return cls(
+            pos_code=result.pos_code,
+            name=result.name,
+            active=result.active,
+            status=result.status,
+            problem=result.problem,
+            product=ProductResponse.from_result(result.product) if result.product else None,
+            same_name=[ProductResponse.from_result(product) for product in result.same_name],
+        )
+
+
+class PosImportPreviewResponse(BaseModel):
+    """`GET /products/pos-import` — todos os produtos do PDV, sem página."""
+
+    items: list[PosImportItemResponse]
+
+    @classmethod
+    def from_result(cls, result: tuple[PosImportItemResult, ...]) -> "PosImportPreviewResponse":
+        """Do result da application."""
+        return cls(items=[PosImportItemResponse.from_result(item) for item in result])
+
+
+class NewPosProductRequest(BaseModel):
+    """Um produto do PDV a cadastrar, com o nome e o grupo conferidos."""
+
+    pos_code: str
+    name: str
+    group: str | None = None
+
+
+class PosProductLinkRequest(BaseModel):
+    """O código do PDV de um produto já cadastrado sem código."""
+
+    pos_code: str
+    product_id: str
+
+
+class ImportPosProductsRequest(BaseModel):
+    """`POST /products/pos-import` — o que a pessoa confirmou da prévia."""
+
+    create: list[NewPosProductRequest] = Field(default=[], max_length=MAX_IMPORT_ITEMS)
+    link: list[PosProductLinkRequest] = Field(default=[], max_length=MAX_IMPORT_ITEMS)
+
+
+class SkippedPosProductResponse(BaseModel):
+    """Um item que não foi gravado e o motivo."""
+
+    pos_code: str
+    reason: PosImportSkipReason
+    product: ProductResponse | None
+
+    @classmethod
+    def from_result(cls, result: SkippedPosProductResult) -> "SkippedPosProductResponse":
+        """Do result da application."""
+        return cls(
+            pos_code=result.pos_code,
+            reason=result.reason,
+            product=ProductResponse.from_result(result.product) if result.product else None,
+        )
+
+
+class PosImportResponse(BaseModel):
+    """O que a confirmação fez."""
+
+    created: list[ProductResponse]
+    linked: list[ProductResponse]
+    skipped: list[SkippedPosProductResponse]
+
+    @classmethod
+    def from_result(cls, result: PosImportResult) -> "PosImportResponse":
+        """Do result da application."""
+        return cls(
+            created=[ProductResponse.from_result(product) for product in result.created],
+            linked=[ProductResponse.from_result(product) for product in result.linked],
+            skipped=[SkippedPosProductResponse.from_result(item) for item in result.skipped],
         )
 
 

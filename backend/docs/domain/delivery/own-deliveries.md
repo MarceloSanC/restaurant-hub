@@ -1,11 +1,11 @@
 ---
 title: Domínio delivery/own-deliveries — entregadores e entregas próprias (teoria canônica)
-description: Camada teórica do subdomínio own-deliveries do BC delivery — entregador, entrega digitada, estados, motivo da não entrega, saída com paradas, link do mapa, lista do dia, acesso e prazo de guarda do dado do cliente
+description: Camada teórica do subdomínio own-deliveries do BC delivery — entregador, entrega digitada, estados, motivo da não entrega, saída com paradas, link do entregador, link do mapa, lista do dia, acesso e prazo de guarda do dado do cliente
 when-use: Consultar antes de escrever qualquer Stage do Step 12 que crie, mude ou liste entrega ou entregador, e antes de guardar, exibir ou registrar em log dado de cliente final
-keywords: [domain, delivery, own-deliveries, entrega, entregador, estado, transicao, motivo, saida, parada, mapa, valor-a-receber, lista-do-dia, fuso, lgpd, retencao, dado-pessoal, lingua-ubiqua]
+keywords: [domain, delivery, own-deliveries, entrega, entregador, estado, transicao, motivo, saida, parada, link-do-entregador, mapa, valor-a-receber, lista-do-dia, fuso, lgpd, retencao, dado-pessoal, lingua-ubiqua]
 status: accepted
 created_at: 2026-12-28
-updated_at: 2026-12-28
+updated_at: 2026-12-29
 bounded_context: delivery
 subdomain: own-deliveries
 references:
@@ -13,6 +13,8 @@ references:
   - ../../adr/12_1_0002-customer-data-is-kept-for-90-days-and-never-logged.md
   - ../../adr/12_2_0001-one-unit-permission-and-the-unit-calendar-day.md
   - ../../adr/12_3_0001-a-run-copies-the-outcome-the-delivery-decided.md
+  - ../../adr/12_4_0001-the-run-link-opens-one-run-and-settles-its-stops.md
+  - ../../adr/13_4_0001-a-suspended-restaurant-only-reads-through-one-write-gate.md
   - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
 ---
 
@@ -24,8 +26,10 @@ references:
 > [ADR 12.1.0002](../../adr/12_1_0002-customer-data-is-kept-for-90-days-and-never-logged.md)
 > (dado do cliente), no
 > [ADR 12.2.0001](../../adr/12_2_0001-one-unit-permission-and-the-unit-calendar-day.md)
-> (acesso e dia) e no
-> [ADR 12.3.0001](../../adr/12_3_0001-a-run-copies-the-outcome-the-delivery-decided.md) (saída).
+> (acesso e dia), no
+> [ADR 12.3.0001](../../adr/12_3_0001-a-run-copies-the-outcome-the-delivery-decided.md) (saída) e no
+> [ADR 12.4.0001](../../adr/12_4_0001-the-run-link-opens-one-run-and-settles-its-stops.md)
+> (link do entregador).
 
 ## 1. Propósito e escopo
 
@@ -47,6 +51,7 @@ aplicativo (iFood) continua no aplicativo. Ficam fora o pagamento ao entregador 
 | **Saída** | Uma viagem de **um entregador** com uma ou mais entregas da mesma unidade, em ordem. |
 | **Parada** | O lugar de uma entrega na saída. Depois do desfecho, guarda o que aconteceu ali. |
 | **Saída aberta** | Em montagem ou em rota. |
+| **Link do entregador** | O que abre, no celular e sem login, **uma saída** para quem a leva. |
 
 ## 3. Entregador
 
@@ -88,7 +93,8 @@ a mesma regra, pelo momento em que foi aberta. A nova tentativa não muda o dia 
 |---|---|---|---|
 | Ver, cadastrar e mudar entregador, entrega e saída | sim | sim | não |
 
-O admin da plataforma alcança as entregas quando entra no restaurante como dono.
+O admin da plataforma alcança as entregas quando entra no restaurante como dono. O entregador não tem
+conta: o que ele alcança é o do link (§9).
 
 ## 7. Dado pessoal do cliente
 
@@ -134,14 +140,33 @@ em montagem ──► em rota ──► encerrada
 8. O que não fica guardado: o motivo de uma tentativa que falhou antes de a entrega estar em uma saída
    que saiu, se ela tentar de novo.
 
-## 9. O que vem depois
+## 9. Link do entregador
 
-- **Link do entregador** (12.4): ele mesmo encerra a parada. Os estados não dependem de quem age, e o que
-  muda é a autorização: a dele é sobre a saída, não sobre a unidade.
+1. Quem monta a saída gera o link, em montagem ou em rota, e o entrega ao entregador. Gerar outro invalida
+   o anterior na hora; também dá para revogar. O link só aparece ao ser gerado: perdido, gera-se outro.
+2. **Abre uma saída só.** Mostra as paradas na ordem, com cliente, endereço, telefone, valor a receber,
+   observação e mapa, e deixa marcar cada uma como entregue ou não entregue, com o motivo do §4. Em
+   montagem, só mostra.
+3. **Vence com a saída**: encerrada ou cancelada, ou se a montagem passou para outro entregador. Daí em
+   diante nenhum dado do cliente sai por ele. Link vencido, trocado, revogado ou inventado recebe a mesma
+   resposta.
+4. **Um desfecho por parada.** Se a equipe e o entregador marcam ao mesmo tempo, vale o primeiro, e quem
+   marcou diferente é avisado. Marcar de novo o mesmo desfecho não é erro, nem depois de o último ter
+   encerrado a saída.
+5. A parada guarda **por onde** foi marcada: pela equipe ou pelo link. O link não é uma conta e não diz que
+   pessoa o usou.
+6. O restaurante suspenso por falta de pagamento não põe saída em rota nem gera link, mas o entregador que
+   já está na rua termina de marcar
+   ([ADR 13.4.0001](../../adr/13_4_0001-a-suspended-restaurant-only-reads-through-one-write-gate.md)).
+7. Quem recebe o link encaminhado vê os clientes daquela saída enquanto ela está aberta. Encerrar a saída,
+   trocar ou revogar o link acaba com isso.
+
+## 10. O que vem depois
+
 - **Entregas vindas do PDV** (12.5): seguem as mesmas regras e o mesmo prazo. Uma nova sincronização
   não pode trazer de volta o que já foi apagado, e o dia da venda não é o desta lista (§5).
 
-## 10. Fontes
+## 11. Fontes
 
 - BRASIL. **Lei nº 13.709/2018** (LGPD), arts. 6º, III; 15, I; 16.
   <https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm>. Acesso em: 28 dez. 2026.

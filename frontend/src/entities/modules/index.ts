@@ -1,2 +1,2 @@
 export { MODULES, getModule, AVAILABILITY_LABELS, type ProductModule, type ModuleAvailability } from './catalog'
-export { useModulePreferences, setModuleEnabled, type ModulePreferences } from './preferences'
+export { useModules, isModulesChanged, type ModulePreferences } from './server-settings'

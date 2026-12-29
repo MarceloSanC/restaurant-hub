@@ -10,6 +10,9 @@ from restaurant_hub.features.scheduling.application.facade import (
     PlannedAssignment,
     PlannedDays,
     ScheduleReadFacade,
+    StaffedAssignment,
+    StaffedDays,
+    StaffedDemand,
 )
 from restaurant_hub.features.scheduling.application.ports.out.schedule_config_repository import (
     SchedulingSettings,
@@ -134,3 +137,61 @@ def test_a_fachada_so_expoe_primitivos_e_nao_recebe_ator() -> None:
         "builtins",
         "datetime",
     }
+
+
+# --- as vagas, para o hub (Stage 8.1, ADR 8.1.0001) ------------------------------------------
+
+
+def test_as_vagas_do_intervalo_saem_com_quem_as_ocupa(world: World) -> None:
+    planned = _with_shift(schedule(), MONDAY, "a1", break_minutes=30)
+    planned = planned.assign(AssignmentId("a1b"), ShiftDemandId("da1"), EmployeeId("bia"))
+    planned = planned.declare_workload_counting(AssignmentId("a1b"), counts=False)
+    planned = _with_shift(planned, _TUESDAY + ONE_DAY, "a3")
+    world.schedules.add(planned, blank_change())
+
+    days = _facade(world).list_staffed_days(T1, U1, MONDAY, _TUESDAY)
+
+    assert days == StaffedDays(
+        (MONDAY, _TUESDAY),
+        (
+            StaffedDemand(
+                MONDAY,
+                2,
+                (StaffedAssignment("ana", 450, True), StaffedAssignment("bia", 420, False)),
+            ),
+        ),
+    )
+
+
+def test_vaga_sem_ninguem_aparece_e_dia_sem_escala_nao(world: World) -> None:
+    """A vaga aberta é o que a cobertura mede; o dia sem escala não é dia sem vaga."""
+    empty = (
+        schedule()
+        .enable_band(ShiftBandId("b"), TimeRange(at(MONDAY, 16), at(MONDAY, 20)))
+        .declare_demand(ShiftDemandId("d"), ShiftBandId("b"), COOK, DemandQuantity(3))
+    )
+    world.schedules.add(empty, blank_change())
+
+    days = _facade(world).list_staffed_days(T1, U1, MONDAY - ONE_DAY, MONDAY)
+
+    assert days == StaffedDays((MONDAY,), (StaffedDemand(MONDAY, 3, ()),))
+
+
+def test_a_vaga_da_madrugada_e_do_dia_anterior(world: World) -> None:
+    planned = (
+        schedule()
+        .enable_band(ShiftBandId("b"), TimeRange(at(_TUESDAY, 1), at(_TUESDAY, 4)))
+        .declare_demand(ShiftDemandId("d"), ShiftBandId("b"), COOK, DemandQuantity(1))
+    )
+    world.schedules.add(planned, blank_change())
+
+    days = _facade(world).list_staffed_days(T1, U1, MONDAY, MONDAY)
+
+    assert [demand.operational_day for demand in days.demands] == [MONDAY]
+
+
+@pytest.mark.parametrize(("tenant", "unit"), [(T1, U2), ("t2", U1)])
+def test_as_vagas_nao_cruzam_unidade_nem_restaurante(world: World, tenant: str, unit: str) -> None:
+    world.schedules.add(_with_shift(schedule(), MONDAY, "a1"), blank_change())
+
+    assert _facade(world).list_staffed_days(tenant, unit, MONDAY, _TUESDAY) == StaffedDays((), ())

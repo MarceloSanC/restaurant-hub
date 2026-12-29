@@ -1,7 +1,7 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { ChevronsUpDown, FlaskConical, LogOut, Menu as MenuIcon, Moon, Store, Sun, UserRound } from 'lucide-react'
 import { Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { branding } from '@/shared/config/branding'
 import { env } from '@/shared/config/env'
 import { cn } from '@/shared/lib/utils'
@@ -13,8 +13,9 @@ import { Avatar } from '@/shared/ui/misc'
 import { PageSkeleton } from '@/shared/ui/skeleton'
 import { ROLE_LABELS, useSession } from '@/entities/session'
 import { rememberUnit, useCurrentUnit, useWorkspace } from '@/entities/workspace'
-import { useModulePreferences } from '@/entities/modules'
+import { useModules } from '@/entities/modules'
 import { buildNavigation, type NavSection } from '../navigation'
+import { SubscriptionBanner } from './SubscriptionBanner'
 import { IMPERSONATION_BANNER_HEIGHT, ImpersonationBanner } from './ImpersonationBanner'
 
 function SidebarNav({ sections, onNavigate }: { sections: NavSection[]; onNavigate?: () => void }) {
@@ -69,21 +70,23 @@ function Brand() {
   )
 }
 
-/** Troca de unidade preservando a seção atual (`/u/A/equipe` → `/u/B/equipe`). */
-function UnitSwitcher() {
+/**
+ * Troca de unidade preservando a seção atual (`/u/A/equipe` → `/u/B/equipe`); fora de uma seção de
+ * unidade, abre `fallback`.
+ */
+function UnitSwitcher({ fallback }: { fallback: string }) {
   const { units, unit } = useCurrentUnit()
   const { userId } = useSession()
   const navigate = useNavigate()
   const location = useLocation()
-  const params = useParams()
 
   if (units.length === 0) return null
 
   function select(unitId: string) {
     if (userId) rememberUnit(userId, unitId)
     const match = /^\/u\/[^/]+(\/[^/]+)?/.exec(location.pathname)
-    const section = match?.[1] ?? '/equipe'
-    navigate(params.unitId ? `/u/${unitId}${section}` : `/u/${unitId}${section}`)
+    const section = match?.[1] ?? fallback
+    navigate(`/u/${unitId}${section}`)
   }
 
   return (
@@ -163,9 +166,9 @@ function useReturnWhenImpersonationEnds(active: boolean) {
 
 export function AppShell() {
   const { role, tenantId, impersonation } = useSession()
-  const { unit, unitId } = useCurrentUnit()
+  const { unit, unitId, units } = useCurrentUnit()
   const { data } = useWorkspace()
-  const { preferences } = useModulePreferences(tenantId)
+  const { preferences } = useModules(tenantId)
   const [mobileOpen, setMobileOpen] = useState(false)
   useReturnWhenImpersonationEnds(impersonation !== null)
   // A faixa do acesso empurra a barra lateral e o cabeçalho fixos para baixo.
@@ -218,7 +221,9 @@ export function AppShell() {
             <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Abrir menu" onClick={() => setMobileOpen(true)}>
               <MenuIcon aria-hidden />
             </Button>
-            {role !== 'platform_admin' && role !== 'employee' && <UnitSwitcher />}
+            {role !== 'platform_admin' && role !== 'employee' && <UnitSwitcher fallback="/equipe" />}
+            {/* O funcionário só escolhe unidade para atender mesa; com uma, não há o que escolher. */}
+            {role === 'employee' && units.length > 1 && preferences['table-orders'] && <UnitSwitcher fallback="/mesas" />}
             <div className="flex-1" />
             {env.apiMode === 'mock' && (
               <Badge variant="info" title="Dados de demonstração servidos pelo mock local (VITE_USE_MOCK=true)">
@@ -229,6 +234,7 @@ export function AppShell() {
             <UserMenu />
           </header>
           <main id="conteudo" data-print-root className="flex-1 px-4 py-6 md:px-8 md:py-8" tabIndex={-1}>
+            <SubscriptionBanner />
             <Suspense fallback={<PageSkeleton />}>
               <Outlet />
             </Suspense>

@@ -18,16 +18,49 @@ A forma das de staff e de catalog (ADR 4.4.0004): entra e sai primitivo, e **nã
 - **L-SF5 — nunca cruza restaurante nem unidade.**
 - **L-SF6 — `list_revenue` traz só os dias importados** do intervalo, inclusive nas pontas, em
   ordem, cada um com o seu `imported_at` (L-SF4); o dia que falta não é zero.
+
+A `PosProductFacade` é outra: consulta o PDV, e quem a consome é a importação de produtos do
+`catalog` (Stage 10.5, ADR 10.5.0001).
 """
 
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 
+from restaurant_hub.features.pos.application.errors import (
+    CredentialEncryptionNotConfiguredError,
+    CredentialUnreadableError,
+    PosConnectionMissingError,
+    SalesFeedBusyError,
+    SalesFeedCredentialsRefusedError,
+    SalesFeedError,
+    SalesFeedUnavailableError,
+)
+from restaurant_hub.features.pos.application.ports.out.pos_credential_repository import (
+    PosCredentialRepository,
+)
 from restaurant_hub.features.pos.application.ports.out.sales_day_repository import (
     SalesDayRepository,
 )
+from restaurant_hub.features.pos.application.ports.out.sales_feed import SalesFeed
 from restaurant_hub.features.pos.domain.value_objects.identifiers import TenantId, UnitId
+
+# As falhas de `PosProductFacade` saem por aqui: quem a consome não importa outro módulo de pos.
+__all__ = [
+    "CredentialEncryptionNotConfiguredError",
+    "CredentialUnreadableError",
+    "DailyRevenueRecord",
+    "PosConnectionMissingError",
+    "PosProductFacade",
+    "PosProductRecord",
+    "SalesDayRecord",
+    "SalesFeedBusyError",
+    "SalesFeedCredentialsRefusedError",
+    "SalesFeedError",
+    "SalesFeedUnavailableError",
+    "SalesReadFacade",
+    "SoldProductRecord",
+]
 
 
 @dataclass(frozen=True)
@@ -98,4 +131,40 @@ class SalesReadFacade:
         return tuple(
             DailyRevenueRecord(day=total.day, imported_at=total.imported_at, amount=total.amount)
             for total in totals
+        )
+
+
+@dataclass(frozen=True)
+class PosProductRecord:
+    """Um produto do cadastro do PDV; `code` é o código com que a venda chega (L-SF1)."""
+
+    code: str
+    name: str
+    active: bool
+
+
+class PosProductFacade:
+    """O cadastro de produtos do PDV, lido na hora com as chaves do restaurante, sem autorizar.
+
+    A chave não sai daqui: nem no retorno, nem na mensagem do erro (L-FD5).
+    """
+
+    def __init__(self, credentials: PosCredentialRepository, feed: SalesFeed) -> None:
+        self._credentials = credentials
+        self._feed = feed
+
+    def list_products(self, tenant_id: str) -> tuple[PosProductRecord, ...]:
+        """Os produtos, um por código, na ordem do PDV.
+
+        Raises:
+            PosConnectionMissingError: não há chaves gravadas.
+            CredentialUnreadableError, CredentialEncryptionNotConfiguredError: elas não abrem.
+            SalesFeedError: o PDV recusou as chaves ou não respondeu.
+        """
+        credentials = self._credentials.find_credentials(TenantId(tenant_id))
+        if credentials is None:
+            raise PosConnectionMissingError
+        return tuple(
+            PosProductRecord(code=product.code, name=product.name, active=product.active)
+            for product in self._feed.list_products(credentials)
         )

@@ -4,15 +4,8 @@ from datetime import date, timedelta
 from typing import Final
 
 from restaurant_hub.features.pos.application.dtos.commands import SyncSalesCommand
-from restaurant_hub.features.pos.application.dtos.results import (
-    SyncSalesResult,
-    to_imported_day_result,
-)
-from restaurant_hub.features.pos.application.errors import (
-    InvalidSyncPeriodError,
-    PosConnectionMissingError,
-    UnitNotLinkedError,
-)
+from restaurant_hub.features.pos.application.dtos.results import SyncSalesResult
+from restaurant_hub.features.pos.application.errors import InvalidSyncPeriodError
 from restaurant_hub.features.pos.application.ports.out.access_guard import (
     PERMISSION_MANAGE_SALES,
     AccessGuard,
@@ -30,11 +23,11 @@ from restaurant_hub.features.pos.application.ports.out.shop_link_repository impo
 from restaurant_hub.features.pos.application.ports.out.unit_timezone_reader import (
     UnitTimezoneReader,
 )
-from restaurant_hub.features.pos.domain.entities.sales_day import (
-    EARLIEST_DAY,
-    SalesDay,
-    SalesSource,
+from restaurant_hub.features.pos.application.use_cases._feed_sales import (
+    connection_of,
+    store_feed_sales,
 )
+from restaurant_hub.features.pos.domain.entities.sales_day import EARLIEST_DAY
 from restaurant_hub.shared.application.ports.out.clock import Clock
 
 # A leitura acontece dentro da requisição, e uma semana cabe nela (ADR 10.3.0002).
@@ -97,32 +90,16 @@ class SyncSalesUseCase:
         now = self._clock.now()
         timezone = self._timezones.timezone_of(tenant_id, unit_id)
         _check_period(first, last, now.astimezone(timezone).date())
-        credentials = self._credentials.find_credentials(tenant_id)
-        if credentials is None:
-            raise PosConnectionMissingError
-        link = self._links.find_link(tenant_id, unit_id)
-        if link is None:
-            raise UnitNotLinkedError
+        keys, shop_id = connection_of(self._credentials, self._links, tenant_id, unit_id)
 
-        read = self._feed.read_sales(credentials, link.shop_id, first, last, timezone)
+        read = self._feed.read_sales(keys, shop_id, first, last, timezone)
 
-        sold_by_file = {
-            total.day
-            for total in self._sales.list_totals(tenant_id, unit_id, first, last)
-            if total.source is SalesSource.FILE and total.product_count
-        }
-        kept = tuple(
-            item.day for item in read.days if not item.products and item.day in sold_by_file
-        )
-        days = [
-            SalesDay(item.day, SalesSource.SYNC, scope.user_id, now, item.products)
-            for item in read.days
-            if item.day not in kept
-        ]
-        replaced = self._sales.replace_days(tenant_id, unit_id, days)
-        return SyncSalesResult(
-            days=tuple(to_imported_day_result(day, replaced=day.day in replaced) for day in days),
-            kept_days=kept,
-            refund_count=read.refund_count,
-            unmatched_sale_count=read.unmatched_sale_count,
+        return store_feed_sales(
+            self._sales,
+            tenant_id,
+            unit_id,
+            read,
+            author=scope.user_id,
+            at=now,
+            keeps_file=lambda item: not item.products,
         )

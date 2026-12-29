@@ -18,28 +18,29 @@ import {
 } from '../http'
 
 /**
- * inventory — insumos do restaurante e o livro de estoque de cada unidade (Stage 9.2 do backend).
+ * inventory — insumos do restaurante e o livro de estoque de cada unidade (Stage 9.2 do backend). A
+ * ficha técnica e a nota de compra têm arquivo próprio (`recipes.ts`, `invoices.ts`).
  * Tudo exige `manage_stock` na unidade do path; renomear é do dono (`manage_tenant`), porque o
  * nome vale para todas as unidades (ADR 9.2.0002). O livro só cresce.
  */
-const BC = 'inventory_error'
-const SCALE: Record<Measure, number> = { kg: 3, g: 0, l: 3, ml: 0, piece: 2 }
-const MAX_THOUSANDTHS = 99_999_999_000
+export const BC = 'inventory_error'
+export const SCALE: Record<Measure, number> = { kg: 3, g: 0, l: 3, ml: 0, piece: 2 }
+export const MAX_THOUSANDTHS = 99_999_999_000
 const MAX_NOTE = 500
 const MAX_ENTRY_NUMBER = 2 ** 31 - 1
 
-const refuse = (code: string, detail: string) => unprocessable(BC, detail, { code })
-const clash = (code: string, detail: string) => conflict(BC, detail, { code })
+export const refuse = (code: string, detail: string) => unprocessable(BC, detail, { code })
+export const clash = (code: string, detail: string) => conflict(BC, detail, { code })
 
 /** `extra="forbid"` do Pydantic: campo a mais é o 422 constante de schema. */
-function exact(raw: unknown, keys: readonly string[]): Record<string, unknown> {
+export function exact(raw: unknown, keys: readonly string[]): Record<string, unknown> {
   const body = asObject(raw)
   if (Object.keys(body).some((key) => !keys.includes(key))) throw invalidRequest()
   return body
 }
 
-const toIngredient = (i: MockIngredient): IngredientResponse => ({ ingredient_id: i.id, name: i.name, measure: i.measure })
-const written = (thousandths: number, measure: Measure) => (thousandths / 1000).toFixed(SCALE[measure])
+export const toIngredient = (i: MockIngredient): IngredientResponse => ({ ingredient_id: i.id, name: i.name, measure: i.measure })
+export const written = (thousandths: number, measure: Measure) => (thousandths / 1000).toFixed(SCALE[measure])
 
 function toEntry({ unit_id: _unit, ingredient_id: _ingredient, ...entry }: MockStockEntry, measure: Measure): StockEntry {
   return {
@@ -47,6 +48,8 @@ function toEntry({ unit_id: _unit, ingredient_id: _ingredient, ...entry }: MockS
     delta: written(entry.delta, measure),
     balance_after: written(entry.balance_after, measure),
     negative: entry.balance_after < 0,
+    invoice_id: entry.invoice_id ?? null,
+    sales_day: null,
   }
 }
 
@@ -61,14 +64,14 @@ function checkUniqueName(tenant: string, name: string, except?: string): void {
   }
 }
 
-function ingredientOf(tenant: string, id: string | undefined): MockIngredient {
+export function ingredientOf(tenant: string, id: string | undefined): MockIngredient {
   const found = getDb().ingredients.find((i) => i.id === id && i.tenant_id === tenant)
   if (!found) throw notFound(BC, `insumo não encontrado: '${id}'`, { code: 'ingredient_not_found' })
   return found
 }
 
 /** Texto do fio → milésimos: forma, sinal, teto e casas da medida, como `to_quantity` + `Quantity`. */
-function toThousandths(raw: string, measure: Measure, zeroAllowed: boolean): number {
+export function toThousandths(raw: string, measure: Measure, zeroAllowed: boolean): number {
   const invalid = (reason: string) => refuse('invalid_quantity', `quantidade inválida: ${reason}`)
   if (!/^-?\d{1,20}(\.\d{1,20})?$/.test(raw)) throw invalid('use só dígitos e ponto decimal, como 12.5')
   if (Number(raw) < 0) throw invalid('não pode ser negativa')
@@ -80,28 +83,28 @@ function toThousandths(raw: string, measure: Measure, zeroAllowed: boolean): num
   return amount
 }
 
-function noteOf(body: Record<string, unknown>): string | null {
+export function noteOf(body: Record<string, unknown>): string | null {
   return optStr(body, 'note') ?? null
 }
 
-function checkNote(note: string | null): void {
+export function checkNote(note: string | null): void {
   if (note === null) return
   if (note.trim() === '') throw refuse('invalid_entry_note', 'observação inválida: não pode ser vazia')
   if (note.length > MAX_NOTE) throw refuse('invalid_entry_note', `observação inválida: passa de ${MAX_NOTE} caracteres`)
 }
 
 /** O livro de um insumo na unidade, do primeiro ao último lançamento. */
-const ledgerOf = (unitId: string, ingredientId: string) =>
+export const ledgerOf = (unitId: string, ingredientId: string) =>
   getDb()
     .stockEntries.filter((e) => e.unit_id === unitId && e.ingredient_id === ingredientId)
     .sort((a, b) => a.number - b.number)
 const balanceOf = (ledger: MockStockEntry[]) => ledger.at(-1)?.balance_after ?? 0
 
-function append(
+export function append(
   actor: MockUser,
   unitId: string,
   ingredient: MockIngredient,
-  line: { kind: StockEntryKind; delta: number; note: string | null; reverses?: number },
+  line: { kind: StockEntryKind; delta: number; note: string | null; reverses?: number; invoiceId?: string },
 ) {
   const ledger = ledgerOf(unitId, ingredient.id)
   const entry: MockStockEntry = {
@@ -115,12 +118,13 @@ function append(
     recorded_at: new Date().toISOString(),
     note: line.note,
     reverses: line.reverses ?? null,
+    invoice_id: line.invoiceId ?? null,
   }
   getDb().stockEntries.push(entry)
   return created(toEntry(entry, ingredient.measure))
 }
 
-function queryInt(req: MockRequest, key: string): number | null {
+export function queryInt(req: MockRequest, key: string): number | null {
   const raw = req.query.get(key)
   if (raw === null) return null
   if (!/^-?\d+$/.test(raw)) throw invalidRequest()
@@ -160,10 +164,22 @@ export function registerInventoryHandlers(router: MockRouter): void {
     authorize(actor, 'manage_stock', req.params.unitId)
     const ingredient = ingredientOf(tenantOf(actor), req.params.ingredientId)
     const db = getDb()
+    const users = db.recipes.filter((r) => r.items.some((item) => item.ingredient_id === ingredient.id)).map((r) => r.product_id)
+    if (users.length > 0) {
+      throw conflict(BC, `insumo usado em ficha técnica não pode ser apagado: '${ingredient.id}'`, {
+        code: 'ingredient_in_recipe',
+        products: db.products
+          .filter((p) => users.includes(p.id))
+          .sort((a, b) => compareBytes(a.name, b.name))
+          .map((p) => ({ product_id: p.id, name: p.name, active: p.active })),
+      })
+    }
     if (db.stockEntries.some((e) => e.ingredient_id === ingredient.id)) {
       throw clash('ingredient_in_use', `insumo com lançamentos não pode ser apagado: '${ingredient.id}'`)
     }
     db.ingredients = db.ingredients.filter((i) => i !== ingredient)
+    // A ligação com o item do fornecedor vai junto (ADR 9.4.0002 §4 do backend).
+    db.supplierItemLinks = db.supplierItemLinks.filter((l) => l.ingredient_id !== ingredient.id)
     return noContent()
   })
 
@@ -239,6 +255,9 @@ export function registerInventoryHandlers(router: MockRouter): void {
     const ledger = ledgerOf(unitId, ingredient.id)
     const entry = ledger.find((e) => e.number === number)
     if (!entry) throw notFound(BC, `lançamento não encontrado: ${number}`, { code: 'stock_entry_not_found' })
+    if (entry.kind === 'invoice') {
+      throw clash('entry_belongs_to_invoice', `o lançamento ${number} é de uma nota de compra; estorne a nota inteira`)
+    }
     if (entry.kind !== 'receipt' && entry.kind !== 'loss') {
       throw clash('entry_not_reversible', `o lançamento ${number} é do tipo '${entry.kind}' e não pode ser estornado`)
     }

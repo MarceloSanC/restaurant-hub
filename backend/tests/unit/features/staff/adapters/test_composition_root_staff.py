@@ -387,6 +387,7 @@ _PACOTE_HTTP_ORDERING = "restaurant_hub.features.ordering.adapters.inbound.http"
 _PACOTE_HTTP_BILLING = "restaurant_hub.features.billing.adapters.inbound.http"
 _PACOTE_HTTP_DELIVERY = "restaurant_hub.features.delivery.adapters.inbound.http"
 _PACOTE_HTTP_TIMECLOCK = "restaurant_hub.features.timeclock.adapters.inbound.http"
+_PACOTE_HTTP_HUB = "restaurant_hub.features.hub.adapters.inbound.http"
 _PREFIXO_DA_API = "/api/v1"
 
 # O inventário de identity, **literal**, como o cliente o alcança. Transcrito e
@@ -443,7 +444,7 @@ def test_ca15_o_access_guard_de_staff_e_o_local_sobre_a_fachada_de_acesso() -> N
         for no in ast.parse(_COMPOSITION_ROOT.read_text(encoding="utf-8")).body
         if isinstance(no, ast.ClassDef)
     }
-    assert classes_do_root == {"ApplicationDependencies", "HttpWiring"}
+    assert classes_do_root == {"ApplicationDependencies", "CommandDependencies", "HttpWiring"}
 
 
 def test_ca15_o_guard_de_staff_decide_sobre_o_mesmo_grafo_das_rotas_de_identity() -> None:
@@ -662,6 +663,7 @@ def test_ca30_todas_as_rotas_de_staff_ficam_montadas_sob_o_prefixo() -> None:
         | _pares_do_router(_PACOTE_HTTP_BILLING)
         | _pares_do_router(_PACOTE_HTTP_DELIVERY)
         | _pares_do_router(_PACOTE_HTTP_TIMECLOCK)
+        | _pares_do_router(_PACOTE_HTTP_HUB)
     )
     assert montadas - de_staff - de_outros == _ROTAS_DE_IDENTITY
     assert all(path.startswith(_PREFIXO_DA_API) for _, path in montadas)
@@ -699,6 +701,7 @@ def test_ca30_o_inventario_de_identity_nao_regrediu() -> None:
         - _pares_do_router(_PACOTE_HTTP_BILLING)
         - _pares_do_router(_PACOTE_HTTP_DELIVERY)
         - _pares_do_router(_PACOTE_HTTP_TIMECLOCK)
+        - _pares_do_router(_PACOTE_HTTP_HUB)
     )
 
     assert de_identity == _ROTAS_DE_IDENTITY

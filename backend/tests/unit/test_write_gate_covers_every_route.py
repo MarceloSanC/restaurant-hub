@@ -137,6 +137,8 @@ def test_a_lista_de_escritas_abertas_e_exata() -> None:
         ("POST", "/signups"),
         ("POST", "/signups/confirmations"),
         ("POST", "/table-ordering/orders"),
+        # Stage 12.4: grava mesmo no suspenso, e só o desfecho do que já saiu.
+        ("PUT", "/courier-run/stops/{delivery_id}/outcome"),
     }
 
 

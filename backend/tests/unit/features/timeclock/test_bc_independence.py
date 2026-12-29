@@ -69,13 +69,14 @@ def test_nenhum_modulo_nomeia_papel_permissao_ou_a_escala_por_dentro() -> None:
 
 
 def test_os_pares_suprimidos_sao_os_tres() -> None:
+    """Do lado que importa. Quem lê timeclock é o hub, cobrado no teste dele."""
     parser = configparser.ConfigParser()
     parser.read(_REPO / ".importlinter", encoding="utf-8")
     contract = parser["importlinter:contract:bc-independence"]
 
     assert f"{_FEATURES}timeclock" in contract["modules"].split()
     pairs = [line.strip() for line in contract["ignore_imports"].splitlines() if line.strip()]
-    assert [pair for pair in pairs if "timeclock" in pair] == [
+    assert [pair for pair in pairs if pair.startswith(f"{_FEATURES}timeclock.")] == [
         f"{_FEATURES}timeclock.adapters.out.{neighbour}.* -> "
         f"{_FEATURES}{neighbour}.application.facade"
         for neighbour in ("identity", "staff", "scheduling")

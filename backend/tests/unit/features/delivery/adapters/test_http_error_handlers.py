@@ -27,6 +27,7 @@ _FAIXAS = {
         "delivery_not_found",
         "run_not_found",
         "delivery_not_in_run",
+        "courier_link_not_available",
     },
     409: {
         "courier_version_conflict",
@@ -41,6 +42,7 @@ _FAIXAS = {
         "stop_already_settled",
         "empty_run",
         "customer_data_erased",
+        "run_already_closed",
     },
     422: {
         "invalid_identifier",
@@ -53,6 +55,7 @@ _FAIXAS = {
         "invalid_delivery_record",
         "invalid_run_stops",
     },
+    429: {"too_many_requests"},
 }
 
 
@@ -92,3 +95,4 @@ def test_o_corpo_leva_detalhe_tipo_e_code(erro: Exception, status: int, code: st
 
     assert resposta.status_code == status
     assert resposta.json() == {"detail": str(erro), "type": "delivery_error", "code": code}
+    assert resposta.headers["cache-control"] == "no-store"

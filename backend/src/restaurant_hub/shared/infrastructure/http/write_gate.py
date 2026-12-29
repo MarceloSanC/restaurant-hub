@@ -27,7 +27,8 @@ READ_METHODS: Final = frozenset({"GET", "HEAD", "OPTIONS"})
 
 # As escritas que o restaurante suspenso continua fazendo, sem o prefixo da API, com o motivo.
 # Entrar aqui é decisão de acesso. **Rota sem login que grava num restaurante** também entra,
-# mas só se ela mesma perguntar `BillingWriteAccessFacade.accepts_writes`, e o motivo diz isso.
+# mas só se ela mesma perguntar `BillingWriteAccessFacade.accepts_writes`, e o motivo diz isso; a
+# que tem de funcionar também para o suspenso diz por quê.
 OPEN_WRITES: Final[dict[tuple[str, str], str]] = {
     ("POST", "/auth/login"): "entrar: sem isso ninguém consulta nem paga",
     ("POST", "/auth/refresh"): "continuar com a sessão aberta",
@@ -44,6 +45,10 @@ OPEN_WRITES: Final[dict[tuple[str, str], str]] = {
     ("POST", "/table-ordering/orders"): (
         "o cliente na mesa não tem token: o caso de uso pergunta `accepts_writes` pelo "
         "restaurante da mesa"
+    ),
+    ("PUT", "/courier-run/stops/{delivery_id}/outcome"): (
+        "o entregador não tem token, e encerra só o que já está na rua: o suspenso não põe outra "
+        "saída em rota, então isto não o deixa operar (ADR 12.4.0001)"
     ),
 }
 

@@ -29,6 +29,7 @@ from restaurant_hub.features.delivery.domain.value_objects.delivery_status impor
 )
 from restaurant_hub.features.delivery.domain.value_objects.identifiers import DeliveryId
 from restaurant_hub.features.delivery.domain.value_objects.run_status import RunStatus
+from restaurant_hub.features.delivery.domain.value_objects.settled_by import SettledBy
 from tests.unit.features.delivery.domain.support import (
     CREATED,
     ENDED,
@@ -55,7 +56,7 @@ def _en_route(*ids: str) -> DeliveryRun:
 _STATES: dict[RunStatus, Callable[[], DeliveryRun]] = {
     RunStatus.PLANNED: run,
     RunStatus.EN_ROUTE: _en_route,
-    RunStatus.FINISHED: lambda: _en_route("d1").record(_delivered("d1")),
+    RunStatus.FINISHED: lambda: _en_route("d1").record(_delivered("d1"), SettledBy.TEAM),
     RunStatus.CANCELLED: lambda: run().cancel(ENDED),
 }
 
@@ -130,21 +131,45 @@ def test_a_saida_encerra_com_o_ultimo_desfecho_e_nao_antes() -> None:
     left = _en_route("d1", "d2")
     failed = delivery("d2").dispatch(courier(), LEFT).fail(_ABSENT, ENDED)
 
-    first = left.record(failed)
-    last = first.record(_delivered("d1"))
+    first = left.record(failed, SettledBy.TEAM)
+    last = first.record(_delivered("d1"), SettledBy.TEAM)
 
     assert (left.status, left.departed_at, left.version) == (RunStatus.EN_ROUTE, LEFT, 2)
     assert (first.status, first.finished_at, first.version) == (RunStatus.EN_ROUTE, None, 3)
     assert first.stops == (
         RunStop(_D1),
-        RunStop(_D2, DeliveryStatus.NOT_DELIVERED, _ABSENT, ENDED),
+        RunStop(_D2, DeliveryStatus.NOT_DELIVERED, _ABSENT, ENDED, SettledBy.TEAM),
     )
     assert (last.status, last.finished_at, last.version) == (RunStatus.FINISHED, ENDED, 4)
-    assert last.stops == (RunStop(_D1, DeliveryStatus.DELIVERED, None, ENDED), first.stops[1])
+    assert last.stops == (
+        RunStop(_D1, DeliveryStatus.DELIVERED, None, ENDED, SettledBy.TEAM),
+        first.stops[1],
+    )
+
+
+@pytest.mark.parametrize("by", list(SettledBy))
+def test_a_parada_guarda_por_onde_foi_marcada(by: SettledBy) -> None:
+    (stop,) = _en_route("d1").record(_delivered("d1"), by).stops
+
+    assert stop.settled_by is by
+
+
+def test_a_parada_sabe_se_ja_tem_o_desfecho_pedido() -> None:
+    other = NotDeliveredReason.OTHER
+    waiting = RunStop(_D1)
+    delivered = RunStop(_D1, DeliveryStatus.DELIVERED, None, ENDED, SettledBy.TEAM)
+    failed = RunStop(_D1, DeliveryStatus.NOT_DELIVERED, _ABSENT, ENDED, SettledBy.TEAM)
+
+    asked = (None, _ABSENT, other)
+    assert [waiting.was_settled_as(reason) for reason in asked] == [False, False, False]
+    assert [delivered.was_settled_as(reason) for reason in asked] == [True, False, False]
+    assert [failed.was_settled_as(reason) for reason in asked] == [False, True, False]
 
 
 def test_a_entrega_cancelada_antes_de_sair_some_da_saida_em_montagem() -> None:
-    changed = run("d1", "d2").record(delivery("d1").fail(NotDeliveredReason.CANCELLED, ENDED))
+    changed = run("d1", "d2").record(
+        delivery("d1").fail(NotDeliveredReason.CANCELLED, ENDED), SettledBy.TEAM
+    )
 
     assert (changed.status, changed.delivery_ids, changed.version) == (
         RunStatus.PLANNED,
@@ -154,13 +179,13 @@ def test_a_entrega_cancelada_antes_de_sair_some_da_saida_em_montagem() -> None:
 
 
 def test_so_a_parada_a_espera_recebe_desfecho() -> None:
-    settled = _en_route("d1", "d2").record(_delivered("d1"))
+    settled = _en_route("d1", "d2").record(_delivered("d1"), SettledBy.TEAM)
 
     with pytest.raises(StopAlreadySettledError):
-        settled.record(_delivered("d1"))
+        settled.record(_delivered("d1"), SettledBy.TEAM)
     for candidate in (run("d1"), _en_route("d1")):
         with pytest.raises(DeliveryNotInRunError):
-            candidate.record(_delivered("d9"))
+            candidate.record(_delivered("d9"), SettledBy.TEAM)
     for closed in (run("d1"), run("d1").cancel(ENDED)):
         with pytest.raises(InvalidRunStatusError):
             closed.require_awaiting(_D1)
@@ -174,10 +199,16 @@ def test_so_a_parada_a_espera_recebe_desfecho() -> None:
         (RunStatus.PLANNED, {"version": 0}),
         (RunStatus.PLANNED, {"departed_at": LEFT}),
         (RunStatus.PLANNED, {"finished_at": ENDED}),
-        (RunStatus.PLANNED, {"stops": (RunStop(_D1, DeliveryStatus.DELIVERED, None, ENDED),)}),
+        (
+            RunStatus.PLANNED,
+            {"stops": (RunStop(_D1, DeliveryStatus.DELIVERED, None, ENDED, SettledBy.TEAM),)},
+        ),
         (RunStatus.EN_ROUTE, {"departed_at": None}),
         (RunStatus.EN_ROUTE, {"stops": ()}),
-        (RunStatus.EN_ROUTE, {"stops": (RunStop(_D1, DeliveryStatus.DELIVERED, None, ENDED),)}),
+        (
+            RunStatus.EN_ROUTE,
+            {"stops": (RunStop(_D1, DeliveryStatus.DELIVERED, None, ENDED, SettledBy.TEAM),)},
+        ),
         (RunStatus.FINISHED, {"finished_at": None}),
         (RunStatus.FINISHED, {"stops": (RunStop(_D1),)}),
         (RunStatus.FINISHED, {"stops": ()}),
@@ -193,20 +224,25 @@ def test_o_registro_que_nenhuma_operacao_produz_e_recusado(
 
 
 @pytest.mark.parametrize(
-    ("outcome", "reason", "at"),
+    ("outcome", "reason", "at", "by"),
     [
-        (DeliveryStatus.EN_ROUTE, None, ENDED),
-        (DeliveryStatus.DELIVERED, None, None),
-        (None, None, ENDED),
-        (DeliveryStatus.DELIVERED, _ABSENT, ENDED),
-        (DeliveryStatus.NOT_DELIVERED, None, ENDED),
+        (DeliveryStatus.EN_ROUTE, None, ENDED, SettledBy.TEAM),
+        (DeliveryStatus.DELIVERED, None, None, SettledBy.TEAM),
+        (None, None, ENDED, None),
+        (DeliveryStatus.DELIVERED, _ABSENT, ENDED, SettledBy.TEAM),
+        (DeliveryStatus.NOT_DELIVERED, None, ENDED, SettledBy.TEAM),
+        (DeliveryStatus.DELIVERED, None, ENDED, None),
+        (None, None, None, SettledBy.COURIER_LINK),
     ],
 )
 def test_desfecho_incompleto_e_recusado(
-    outcome: DeliveryStatus | None, reason: NotDeliveredReason | None, at: datetime | None
+    outcome: DeliveryStatus | None,
+    reason: NotDeliveredReason | None,
+    at: datetime | None,
+    by: SettledBy | None,
 ) -> None:
     with pytest.raises(InvalidDeliveryRecordError):
-        RunStop(_D1, outcome, reason, at)
+        RunStop(_D1, outcome, reason, at, by)
 
 
 @pytest.mark.parametrize("field", ["id", "tenant_id", "unit_id", "courier_id"])

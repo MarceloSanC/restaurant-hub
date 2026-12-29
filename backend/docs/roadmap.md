@@ -175,7 +175,7 @@ graph LR
 | 5 | Auto-preenchimento | Escala se monta sozinha respeitando regras e justiça distributiva; gerente só ajusta | in_progress | 5.1 → 5.2 |
 | 6 | Implantação piloto | Sistema no ar para o restaurante piloto usar no dia a dia | in_progress | 6.1 → 6.3 |
 | 7 | Ponto (Control iD) | Previsto × realizado visível sem conferência manual | in_progress | 7.1 → 7.5 |
-| 8 | Hub v1 | Diretores analisam a operação (cobertura, cumprimento, extras) por unidade e na Unidade Geral | not_started | 8.1 → 8.2 |
+| 8 | Hub v1 | Diretores analisam a operação (cobertura, cumprimento, extras) por unidade e na Unidade Geral | in_progress | 8.1 → 8.2 |
 | 9 | Estoque de insumos | Entrada por NF, baixa por fechamento × ficha técnica, alertas de reposição | in_progress | 9.1 → 9.7 |
 | 10 | Integração Eyemobile | Fechamento de caixa entra sozinho no sistema | in_progress | 10.1 → 10.6 |
 | 11 | Pedidos em mesa | Cliente pede por tablet na mesa ou QR code | in_progress | 11.1 → 11.5 |
@@ -226,8 +226,8 @@ graph LR
 | `7.3-controlid-adapter` | Adapter Control iD (leitura do AFD pela nuvem do RHiD) | adapters/out/controlid | done | `7.1-controlid-spike` |
 | `7.4-timeclock-delivery` | Use cases e persistência do previsto × realizado | application + adapters/out/postgres | done | `7.2-timeclock-domain` |
 | `7.5-timeclock-http` | API de ponto: sincronizar, previsto × realizado, tolerâncias | adapters/inbound/http | done | `7.4-timeclock-delivery` |
-| `8.1-hub-read-models` | Read models do hub | application | draft | `7.5-timeclock-http`, `5.2-autofill-delivery` |
-| `8.2-hub-http` | API dos painéis + Unidade Geral | adapters/inbound/http | draft | `8.1-hub-read-models` |
+| `8.1-hub-read-models` | Read models do hub | application | done | `7.5-timeclock-http`, `5.2-autofill-delivery` |
+| `8.2-hub-http` | API dos painéis + Unidade Geral | adapters/inbound/http | done | `8.1-hub-read-models` |
 | `9.1-catalog-products` | Produtos vendidos do restaurante | vertical (catalog) | done | `2.7-identity-application-authorization` |
 | `9.2-inventory-ledger` | Insumos, lançamentos, contagem e saldo por unidade | vertical (inventory) | done | `2.7-identity-application-authorization` |
 | `9.3-nfe-xml-reader` | Leitura do XML da NF-e | application (port) + adapters/out/nfe | done | — |
@@ -238,8 +238,8 @@ graph LR
 | `10.1-daily-sales-import` | Venda diária por arquivo, com totais do dia e do mês | vertical (pos) | done | `2.7-identity-application-authorization` |
 | `10.2-eyemobile-adapter` | Cliente da API do Eyemobile | adapters/out/eyemobile (pos) | done | `10.1-daily-sales-import` |
 | `10.3-eyemobile-connection` | Chaves, loja por unidade e sincronização manual | vertical (pos) | done | `10.2-eyemobile-adapter` |
-| `10.4-scheduled-sales-sync` | Comando de sincronização diária | adapters/inbound/cli (pos) | draft | `10.3-eyemobile-connection` |
-| `10.5-catalog-import-from-pos` | Produtos trazidos do PDV | vertical (catalog) + pos (fachada) | draft | `9.1-catalog-products`, `10.3-eyemobile-connection` |
+| `10.4-scheduled-sales-sync` | Comando de sincronização diária | adapters/inbound/cli (pos) | done | `10.3-eyemobile-connection` |
+| `10.5-catalog-import-from-pos` | Produtos trazidos do PDV | vertical (catalog) + pos (fachada) | done | `9.1-catalog-products`, `10.3-eyemobile-connection` |
 | `10.6-eyemobile-live-validation` | Validação com a conta real (ASSUM-2) | adapters/out/eyemobile (pos) | draft | `10.3-eyemobile-connection` |
 | `11.1-ordering-domain` | Mesa, atendimento e pedido | domain + application (ordering) | done | — |
 | `11.2-ordering-staff-api` | Mesas, QR code e fila da cozinha | adapters/out/postgres + adapters/inbound/http (ordering) | done | `11.1-ordering-domain` |
@@ -249,7 +249,7 @@ graph LR
 | `12.1-delivery-domain` | Entregadores e entregas | domain + application (delivery) | done | — |
 | `12.2-delivery-http` | API de entregadores e entregas | adapters/out/postgres + adapters/inbound/http (delivery) | done | `12.1-delivery-domain` |
 | `12.3-delivery-runs` | Saídas com paradas em ordem | vertical (delivery) | done | `12.2-delivery-http` |
-| `12.4-courier-link` | Página do entregador por link | vertical (delivery) | draft | `12.3-delivery-runs` |
+| `12.4-courier-link` | Página do entregador por link | vertical (delivery) | done | `12.3-delivery-runs` |
 | `12.5-delivery-orders-from-pos` | Entregas trazidas do PDV | vertical (delivery) + pos (fachada) | draft | `10.3-eyemobile-connection`, `12.2-delivery-http` |
 | `13.1-billing-domain` | Plano e assinatura | domain + application (billing) | done | — |
 | `13.2-billing-http` | API da assinatura e pagamento marcado pelo admin | adapters/out/postgres + adapters/inbound/http (billing) | done | `13.1-billing-domain` |
@@ -629,6 +629,9 @@ esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que em
 | 2026-12-28 | Stage `11.4-public-table-ordering` concluída (`done`): cardápio, pedido e acompanhamento sem login pelo código da mesa, só no atendimento aberto, com chave de envio, limite por mesa e por origem e módulo desligado fechando a rota; nome e preço de todo pedido vêm do cardápio; migration `0030` e ADR 11.4.0001 | Execução da Stage 11.4 — issue #385 |
 | 2026-12-28 | Stage `9.6-sales-depletion` concluída (`done`): baixa do dia por unidade (vendido × ficha técnica), refeita por comparação e sem somar, contagem posterior encerra o insumo naquele dia, lista do vendido que não baixou; a venda vem da fachada de `pos` e o fuso, da de `identity`; doc de domínio `inventory/stock-ledger.md` §9, ADR 9.6.0001, migration `0027` | Execução da Stage 9.6 — issue #383 |
 | 2026-12-28 | Stage `9.7-replenishment-alerts` concluída (`done`): ponto de reposição por insumo e unidade, lista do que está no ponto ou abaixo e e-mail por cruzamento, desligado de início e ligado por pessoa; o cruzamento sai da única porta de escrita do livro, depois do commit; `IdentityAudienceFacade` em identity; doc de domínio `inventory/replenishment.md`, ADR 9.7.0001, migration `0029` | Execução da Stage 9.7 — issue #384 |
+| 2026-12-28 | Stage `10.4-scheduled-sales-sync` concluída (`done`): `python -m restaurant_hub.cli sync-sales` relê os sete dias até ontem de todas as unidades ligadas, sem trocar a venda enviada por arquivo, e `sync-timeclock` faz o mesmo papel para os relógios; a falha de uma unidade não impede as outras (ADR 10.4.0001). Falta o agendador, da Stage 6.2 | Execução da Stage 10.4 — issue #400 |
+| 2026-12-28 | Stage `10.5-catalog-import-from-pos` concluída (`done`): prévia e confirmação em `/products/pos-import`, que cadastram os produtos do PDV ou ligam o código aos que já existem, sem trocar nome, grupo nem código; `PosProductFacade` em pos (ADR 10.5.0001). Falta a tela | Execução da Stage 10.5 — issue #400 |
+| 2026-12-29 | Stage `12.4-courier-link` concluída (`done`): link por saída, guardado só como impressão digital, que abre sem login as paradas e marca o desfecho até a saída encerrar; repetição do mesmo desfecho sem erro, limite por origem e por saída, e o restaurante suspenso termina o que já está na rua; o limitador passa a `shared`; ADR 12.4.0001, migration `0032` | Execução da Stage 12.4 — issue #407 |
 
 ## Próxima revisão de roadmap
 

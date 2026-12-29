@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/sha
 import { Page, PageHeader } from '@/shared/ui/page'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { EmptyState } from '@/shared/ui/states'
-import { AVAILABILITY_LABELS, getModule, useModulePreferences } from '@/entities/modules'
+import { AVAILABILITY_LABELS, getModule, useModules } from '@/entities/modules'
 import { useSession } from '@/entities/session'
 import { useCurrentUnit, useWorkspace } from '@/entities/workspace'
 import { AvailabilityBadge, EnabledBadge } from './components/ModuleBadges'
@@ -27,7 +27,7 @@ const BackToModules = () => (
 export function ModulePage() {
   const { moduleId = '' } = useParams()
   const { tenantId, can } = useSession()
-  const { preferences } = useModulePreferences(tenantId)
+  const { preferences, loading: loadingModules } = useModules(tenantId)
   const { unit, unitId } = useCurrentUnit()
   // Enquanto as unidades carregam ainda não dá para dizer "nenhuma unidade em foco".
   const loadingUnit = useWorkspace().isPending
@@ -54,7 +54,9 @@ export function ModulePage() {
 
   const details = MODULE_DETAILS[module.id]
   const Icon = module.icon
-  const enabled = preferences[module.id] !== false
+  const enabled = preferences[module.id]
+  /** Selo e situação do restaurante: só com restaurante e depois de saber. */
+  const knownHere = tenantId !== null && !loadingModules
   const links = details.links.filter((link) => can(link.permission))
   const missingUnit = links.some((link) => link.needsUnit) && !unitId
   const usableLinks = links.filter((link) => !link.needsUnit || unitId)
@@ -75,10 +77,10 @@ export function ModulePage() {
       <div className="flex flex-wrap items-center gap-2">
         <AvailabilityBadge availability={module.availability} />
         <Badge variant="neutral">Step {module.step} do roteiro</Badge>
-        {tenantId && <EnabledBadge enabled={enabled} />}
-        {tenantId && module.optional && can('manage_tenant') && (
+        {knownHere && <EnabledBadge enabled={enabled} />}
+        {knownHere && module.optional && can('manage_tenant') && (
           <Button asChild variant="link" size="sm">
-            <Link to="/configuracoes/modulos">{enabled ? 'Ocultar em Configurações → Módulos' : 'Ativar em Configurações → Módulos'}</Link>
+            <Link to="/configuracoes/modulos">{enabled ? 'Desligar em Configurações → Módulos' : 'Ligar em Configurações → Módulos'}</Link>
           </Button>
         )}
       </div>
@@ -142,15 +144,15 @@ export function ModulePage() {
                   Step {module.step} — {details.stages ?? 'ainda sem Stages definidas'}.
                 </dd>
               </div>
-              {tenantId && (
+              {knownHere && (
                 <div className="flex flex-col gap-0.5">
                   <dt className="text-muted-foreground">Neste restaurante</dt>
                   <dd>
                     {!module.optional
                       ? 'Sempre ativo: a escala é o núcleo do produto.'
                       : enabled
-                        ? 'Ativo: aparece na navegação.'
-                        : 'Oculto da navegação pelo dono. Ocultar organiza o menu; não muda permissões.'}
+                        ? 'Ligado: aparece no menu.'
+                        : 'Desligado: não aparece no menu, e as telas não abrem. As permissões e os dados não mudam.'}
                   </dd>
                 </div>
               )}
@@ -196,9 +198,13 @@ export function ModulePage() {
               {unit ? `As telas por unidade abrem em ${unit.name}, a unidade em foco.` : 'Atalhos para as telas que o seu papel pode usar.'}
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-col gap-4" aria-busy={loadingUnit || undefined}>
-            {loadingUnit ? (
+          <CardContent className="flex flex-col gap-4" aria-busy={loadingUnit || loadingModules || undefined}>
+            {loadingUnit || loadingModules ? (
               <Skeleton className="h-16 w-full" />
+            ) : !enabled ? (
+              <p className="text-sm text-muted-foreground">
+                O módulo está desligado neste restaurante. {can('manage_tenant') ? 'Ligue-o para abrir as telas.' : 'Quem liga e desliga os módulos é o dono.'}
+              </p>
             ) : (
               <>
                 {missingUnit && (

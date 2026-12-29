@@ -12,7 +12,7 @@ Verifica:
 3. Adapters de uma feature não importam adapters de outras features nem de uma
    subcamada irmã da mesma feature (inbound não importa out, out não importa inbound).
 4. `restaurant_hub/shared/` não importa de `restaurant_hub.features` (acoplamento inverso).
-5. `main.py` não importa feature nenhuma — o entrypoint só conhece a factory.
+5. `main.py` e `cli.py` não importam feature nenhuma — o entrypoint só conhece a montagem.
 6. Charter do composition root: só `@dataclass` e só as funções de wiring.
 7. Classe de `application/dtos/` não tem comportamento.
 8. Cada classe de `application/dtos/results.py` é construída em **um** sítio.
@@ -128,6 +128,13 @@ FORBIDDEN_IMPORTS: list[tuple[str, list[str]]] = [
             "restaurant_hub.composition_root",
         ],
     ),
+    # O entrypoint dos comandos (ADR 10.4.0001) conhece o composition root e nenhuma feature.
+    (
+        "/restaurant_hub/cli.py",
+        [
+            "restaurant_hub.features",
+        ],
+    ),
 ]
 
 # Diretórios obrigatórios em cada feature
@@ -141,8 +148,10 @@ COMPOSITION_ROOT_ANCHOR = "/restaurant_hub/composition_root.py"
 
 # LAYOUT §6 lista o que o composition root faz: ler `Settings`, instanciar
 # infraestrutura, instanciar repositórios, injetar e expor. Nada disso decide
-# nada. As duas funções abaixo são a superfície inteira do módulo.
-COMPOSITION_ROOT_FUNCTIONS = frozenset({"wire_dependencies", "build_http_wiring"})
+# nada. As três funções abaixo são a superfície inteira do módulo.
+COMPOSITION_ROOT_FUNCTIONS = frozenset(
+    {"wire_dependencies", "build_http_wiring", "wire_command_dependencies"}
+)
 
 # Classes que o charter tolera **sem** serem `@dataclass`, cada uma com a issue
 # que a tira daqui. Entrada nova reprova o teste de não-crescimento
@@ -662,6 +671,10 @@ NON_WRITING_PORTS: dict[str, str] = {
         "gera o valor do link de confirmação e a impressão digital (Stage 13.5); quem grava é o "
         "SignupRepository"
     ),
+    "CourierLinkIssuer": (
+        "gera o valor do link do entregador e a impressão digital (Stage 12.4); quem grava é o "
+        "CourierLinkRepository"
+    ),
     "TimeRecordSource": "timeclock lê as marcações do relógio de ponto (Stage 7.3); não grava",
     "Menu": "ordering lê nome e preço do cardápio para copiar no pedido; não grava",
     # Stage 11.4 — a rota sem login de ordering.
@@ -673,7 +686,10 @@ NON_WRITING_PORTS: dict[str, str] = {
     "ScheduleReadPort": "timeclock lê a escala pela fachada de scheduling (Stage 7.4)",
     "UnitTimezonePort": "timeclock lê o fuso da unidade pela fachada de identity (Stage 7.4)",
     "UnitTimezoneReader": "delivery, pos e inventory leem o fuso da unidade em identity; não grava",
+    "AttendanceReadPort": "hub lê o ponto pela fachada de timeclock (Stage 8.1); não grava",
+    "UnitDirectory": "hub lê de identity as unidades que o ator enxerga (Stage 8.2); não grava",
     "InvoiceReader": "inventory lê o XML da nota em memória (Stage 9.3); não grava",
+    "PosProductReader": "catalog lê os produtos do PDV pela fachada de pos (Stage 10.5); não grava",
     "SalesFeed": "pos lê a venda no PDV do restaurante (Stage 10.2); não grava",
     "SalesReadPort": "inventory lê a venda do dia pela fachada de pos (Stage 9.6); não grava",
     "AlertAudienceDirectory": "inventory lê de identity para quem vai o aviso (Stage 9.7)",

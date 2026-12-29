@@ -17,6 +17,11 @@ const ALL: Permission[] = [
   'deactivate_users',
   'manage_products',
   'manage_stock',
+  'operate_menu',
+  'operate_ordering',
+  'manage_tables',
+  'manage_sales',
+  'manage_pos_connection',
   'view_timeclock',
   'view_hub',
 ]
@@ -39,6 +44,10 @@ const MATRIX: Record<Role, Permission[]> = {
     'view_schedule_settings',
     'manage_products',
     'manage_stock',
+    'operate_menu',
+    'operate_ordering',
+    'manage_tables',
+    'manage_sales',
     'view_timeclock',
     'view_hub',
   ],
@@ -51,9 +60,11 @@ const MATRIX: Record<Role, Permission[]> = {
     'view_own_schedule',
     'view_schedule_settings',
     'deactivate_users',
+    'operate_menu',
+    'operate_ordering',
     'view_timeclock',
   ],
-  employee: ['view_own_schedule', 'view_schedule_settings'],
+  employee: ['view_own_schedule', 'view_schedule_settings', 'operate_menu', 'operate_ordering'],
 }
 
 describe('mapa de permissões', () => {
@@ -79,7 +90,8 @@ describe('mapa de permissões', () => {
     expect(hasPermission('hr', 'view_schedule')).toBe(true)
     expect(hasPermission('hr', 'manage_schedule')).toBe(false)
     expect(ROLES.filter((r) => hasPermission(r, 'manage_schedule'))).toEqual(['owner', 'manager'])
-    expect(permissionsOf('employee')).toEqual(['view_own_schedule', 'view_schedule_settings'])
+    expect(hasPermission('employee', 'view_own_schedule')).toBe(true)
+    expect(hasPermission('employee', 'view_schedule')).toBe(false)
   })
 
   it('configuração de escala: só o dono grava (4.8); todo papel do restaurante lê, o admin não (#319)', () => {
@@ -91,6 +103,17 @@ describe('mapa de permissões', () => {
     expect(ROLES.filter((r) => hasPermission(r, 'deactivate_users'))).toEqual(['owner', 'hr'])
     expect(ROLES.filter((r) => hasPermission(r, 'manage_products'))).toEqual(['owner', 'manager'])
     expect(ROLES.filter((r) => hasPermission(r, 'manage_stock'))).toEqual(['owner', 'manager'])
+  })
+
+  it('mesas (ADR 11.1.0002 do backend): todo papel do restaurante atende; cadastrar mesa é do dono e do gerente', () => {
+    expect(ROLES.filter((r) => hasPermission(r, 'operate_ordering'))).toEqual(['owner', 'manager', 'hr', 'employee'])
+    expect(ROLES.filter((r) => hasPermission(r, 'operate_menu'))).toEqual(['owner', 'manager', 'hr', 'employee'])
+    expect(ROLES.filter((r) => hasPermission(r, 'manage_tables'))).toEqual(['owner', 'manager'])
+  })
+
+  it('venda é do dono e do gerente (ADR 10.1.0003); a ligação com o PDV, só do dono (ADR 10.3.0002)', () => {
+    expect(ROLES.filter((r) => hasPermission(r, 'manage_sales'))).toEqual(['owner', 'manager'])
+    expect(ROLES.filter((r) => hasPermission(r, 'manage_pos_connection'))).toEqual(['owner'])
   })
 
   it('sem papel (anônimo) nada é permitido', () => {
@@ -136,7 +159,7 @@ describe('grantableRoles ("não se concede o que não se detém", A.3.9)', () =>
   })
 
   it('GRANTABLE_WITHOUT_HOLDING é a lista explícita do backend (fail-closed)', () => {
-    expect([...GRANTABLE_WITHOUT_HOLDING]).toEqual(['manage_schedule', 'deactivate_users', 'manage_products', 'manage_stock'])
+    expect([...GRANTABLE_WITHOUT_HOLDING]).toEqual(['manage_schedule', 'deactivate_users', 'manage_products', 'manage_stock', 'manage_tables', 'manage_sales'])
     // a configuração de escala (tenant-wide, só do dono) NÃO é isenta: alargá-la ao gerente
     // tem de reprovar esta matriz, não abrir ao RH a criação de quem a detém em silêncio.
     expect(GRANTABLE_WITHOUT_HOLDING.has('manage_schedule_settings')).toBe(false)

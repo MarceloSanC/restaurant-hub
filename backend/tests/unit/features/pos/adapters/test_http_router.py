@@ -96,7 +96,9 @@ def client(world: World) -> Iterator[TestClient]:
         return lambda: value
 
     app.dependency_overrides[get_access_guard] = provide(world.guard)
-    for name, use_case in world.use_cases().items():
+    use_cases = world.use_cases()
+    for name in _ROUTES:
+        use_case = use_cases[name]
         app.dependency_overrides[getattr(router_module, f"_get_{name}")] = provide(use_case)
     with TestClient(app) as test_client:
         yield test_client

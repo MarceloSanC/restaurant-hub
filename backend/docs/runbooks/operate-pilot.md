@@ -50,7 +50,7 @@ When to execute this runbook:
 | `JWT_SECRET_KEY` | a generated secret (see `.env.example`) | **nothing stops the boot today**: the default is public, check it by hand |
 | `CORS_ALLOWED_ORIGINS` | the https origin of the SPA; empty if the SPA is on the API origin | wildcard or http: the boot refuses. Wrong origin: the browser blocks the SPA |
 | `APP_BASE_URL` | the https URL of the SPA | http: the boot refuses. Wrong host: invitation links lead nowhere |
-| `FORWARDED_ALLOW_IPS` | the address of the proxy in front of the API (read by uvicorn) | the request limit of the customer routes counts every customer as one (ADR 11.4.0001) |
+| `FORWARDED_ALLOW_IPS` | the address of the proxy in front of the API (read by uvicorn) | the request limits of the routes without login count every customer and every courier as one (ADRs 11.4.0001 and 12.4.0001) |
 | `DEBUG` | `false` | the error page exposes internals |
 | `POS_CREDENTIAL_KEYS` | `id:key`, generated as in `.env.example`; keep it **outside** the database backup (ADR 10.3.0001) | empty: the owner cannot save the PDV keys (503). Malformed: the boot refuses. Lost: the owner saves the keys again |
 
@@ -141,6 +141,25 @@ Dado de cliente apagado em <n> entrega(s).
 **If it fails:** nothing was erased, and the command can be repeated.
 
 **[pending hosting]** the schedule. Backups taken before the erasure still hold the data, and their retention is not decided (Step 3).
+
+### Step 7 — Sync the sales and the time clocks
+
+Run each command once a day, after the restaurants close (for example at 06:00). They cover every restaurant ([ADR 10.4.0001](../adr/10_4_0001-scheduled-syncs-reread-the-last-closed-week-and-never-replace-a-file-day.md)). They run from the runtime image, with the same environment variables as the API.
+
+```bash
+python -m restaurant_hub.cli sync-sales
+python -m restaurant_hub.cli sync-timeclock
+```
+
+**Expected output:** one line per linked unit or configured clock, and a summary. Exit code 0.
+```
+ok restaurante <id>, unidade <id>: 7 dia(s) gravado(s), 0 mantido(s) do arquivo
+Resumo: 1 ok, 0 com falha.
+```
+
+**If it fails:** exit code 1 means that at least one unit or clock failed, and the others were synced; the `FALHA` lines say which and why. Exit code 2 means that nothing ran. Repeating is always safe. After more than seven days without `sync-sales`, sync the older days on the screen; `sync-timeclock` recovers by itself.
+
+**[pending hosting]** the schedule and the alert on a non-zero exit code.
 
 ## Verification
 

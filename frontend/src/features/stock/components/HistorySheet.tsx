@@ -1,4 +1,5 @@
 import { Undo2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import type { StockEntry, StockItem } from '@/shared/api/schema'
 import { formatInstant } from '@/shared/lib/format'
 import { cn } from '@/shared/lib/utils'
@@ -9,12 +10,13 @@ import { Dialog, DialogHeader, SheetContent } from '@/shared/ui/dialog'
 import { toast } from '@/shared/ui/misc'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
+import { formatQuantity, useRefreshStock } from '@/entities/inventory'
 import { useSession } from '@/entities/session'
+import { useAuthorName } from '@/entities/users'
 import { stockApi } from '../api'
-import { useAuthorName, useRefreshStock, useStockEntries } from '../hooks'
+import { useStockEntries } from '../hooks'
 import { reversalState } from '../lib/ledger'
 import { movementErrorMessage } from '../lib/messages'
-import { formatQuantity } from '../lib/quantity'
 import { DeleteIngredientDialog, RenameIngredientDialog } from './IngredientDialogs'
 
 /** O insumo aberto: saldo, o histórico de quem lançou o quê e quando, estorno e o cadastro. */
@@ -76,7 +78,7 @@ function History({ unitId, item, onClose }: { unitId: string; item: StockItem; o
       ) : (
         <>
           <p className="text-xs text-muted-foreground">
-            Lançou errado? Estorne a entrada ou a perda. Depois de uma contagem não é preciso: ela já acertou o saldo.
+            Lançou errado? Estorne a entrada ou a perda; nota de compra sai inteira, em Notas de compra. Depois de uma contagem não é preciso: ela já acertou o saldo.
           </p>
           <ol aria-label="Histórico" className="flex flex-col divide-y divide-border">
             {entries.map((entry) => (
@@ -105,8 +107,10 @@ function titleOf(entry: StockEntry): string {
       return 'Contagem'
     case 'reversal':
       return `Estorno do nº ${entry.reverses}`
+    case 'invoice':
+      return 'Nota de compra'
     default:
-      // A nota de compra e a venda do dia trazem tipos próprios (Stages 9.4 e 9.6 do backend).
+      // A venda do dia traz tipo próprio (Stage 9.6 do backend).
       return 'Lançamento'
   }
 }
@@ -151,6 +155,11 @@ function EntryRow({
           {entry.note && <span className="wrap-anywhere text-foreground">{entry.note}</span>}
         </div>
         {state === 'reversible' && <ReverseDialog unitId={unitId} item={item} entry={entry} />}
+        {state === 'invoice' && (
+          <Button asChild variant="ghost" size="sm" className="h-9 shrink-0">
+            <Link to={`/u/${unitId}/estoque/notas`}>Ver notas</Link>
+          </Button>
+        )}
       </div>
     </li>
   )

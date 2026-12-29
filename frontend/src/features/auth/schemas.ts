@@ -51,3 +51,16 @@ export function passwordStrength(value: string): 0 | 1 | 2 | 3 {
   if (value.length < 20) return 2
   return 3
 }
+
+/** Teto dos nomes no cadastro público (`billing/domain/entities/signup.py`, MAX_NAME_LENGTH). */
+export const SIGNUP_NAME_MAX = 120
+
+const signupName = (missing: string) => z.string().trim().min(1, missing).max(SIGNUP_NAME_MAX, `Use até ${SIGNUP_NAME_MAX} caracteres.`)
+
+export const signupSchema = z.object({
+  restaurantName: signupName('Digite o nome do restaurante.'),
+  ownerName: signupName('Digite o seu nome.'),
+  email: emailField,
+  acceptsTerms: z.boolean().refine((accepted) => accepted, 'Para se cadastrar, é preciso aceitar os termos de uso.'),
+})
+export type SignupValues = z.infer<typeof signupSchema>

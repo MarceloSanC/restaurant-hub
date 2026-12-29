@@ -150,4 +150,18 @@ describe('ConfirmDialog', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(onDismiss).toHaveBeenCalledTimes(1)
   })
+
+  it('controlado pela tela: abre sem gatilho e avisa quando fecha', async () => {
+    const onOpenChange = vi.fn()
+    const dialog = (open: boolean) => (
+      <ConfirmDialog open={open} onOpenChange={onOpenChange} title="Apagar?" description="Some da lista." confirmLabel="Apagar item" onConfirm={vi.fn()} />
+    )
+    const { rerender } = render(dialog(false))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    rerender(dialog(true))
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Apagar item' }))
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    rerender(dialog(false))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
 })

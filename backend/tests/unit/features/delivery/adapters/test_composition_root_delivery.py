@@ -4,13 +4,18 @@ import inspect
 import pathlib
 
 import pytest
+from pydantic import ValidationError
 
 from restaurant_hub.composition_root import (
     ApplicationDependencies,
     build_http_wiring,
     wire_dependencies,
 )
-from restaurant_hub.features.delivery.adapters.inbound.http import dependencies, router
+from restaurant_hub.features.delivery.adapters.inbound.http import (
+    courier_router,
+    dependencies,
+    router,
+)
 from restaurant_hub.features.delivery.adapters.inbound.http.error_handlers import (
     register_delivery_error_handlers,
 )
@@ -19,6 +24,9 @@ from restaurant_hub.features.delivery.adapters.out.identity.local_access_guard i
 )
 from restaurant_hub.features.delivery.adapters.out.identity.local_unit_timezone_reader import (
     LocalUnitTimezoneReader,
+)
+from restaurant_hub.features.delivery.adapters.out.postgres.courier_link_repository import (
+    PostgresCourierLinkRepository,
 )
 from restaurant_hub.features.delivery.adapters.out.postgres.courier_repository import (
     PostgresCourierRepository,
@@ -29,6 +37,10 @@ from restaurant_hub.features.delivery.adapters.out.postgres.delivery_repository 
 from restaurant_hub.features.delivery.adapters.out.postgres.delivery_run_repository import (
     PostgresDeliveryRunRepository,
 )
+from restaurant_hub.features.delivery.adapters.out.security.courier_link_issuer import (
+    Sha256CourierLinkIssuer,
+)
+from restaurant_hub.features.delivery.application.use_cases._courier_access import CourierLimits
 from restaurant_hub.shared.infrastructure.config.settings import Settings
 
 pytestmark = pytest.mark.unit
@@ -48,6 +60,8 @@ def deps() -> ApplicationDependencies:
 
 # Roda pelo comando, sem rota e sem ator (ADR 12.1.0002).
 _WITHOUT_ROUTE = "erase_customer_data"
+# Os que entram pelo link, e não pelo guard (ADR 12.4.0001).
+_COURIER = {"get_courier_run", "record_courier_outcome"}
 
 
 def _names() -> set[str]:
@@ -82,10 +96,37 @@ def test_os_use_cases_partilham_os_adapters_e_o_guard(deps: ApplicationDependenc
     }
 
 
-def test_o_unico_use_case_sem_guard_e_o_do_comando(deps: ApplicationDependencies) -> None:
+def test_so_o_do_comando_e_os_do_entregador_nao_tem_guard(deps: ApplicationDependencies) -> None:
     without = {n for n in _names() if not hasattr(getattr(deps, f"{_PREFIX}{n}"), "_guard")}
 
-    assert without == {_WITHOUT_ROUTE}
+    assert without == {_WITHOUT_ROUTE} | _COURIER
+
+
+def test_o_link_que_a_equipe_gera_e_o_que_o_entregador_apresenta() -> None:
+    settings = Settings(  # type: ignore[call-arg]
+        _env_file=None, courier_link_origin_limit=7, courier_link_run_limit=5
+    )
+    deps = wire_dependencies(settings)
+    issue, access = deps.delivery_issue_courier_link, deps.delivery_get_courier_run._access
+
+    assert access is deps.delivery_record_courier_outcome._access
+    assert isinstance(access._links, PostgresCourierLinkRepository)
+    assert isinstance(access._issuer, Sha256CourierLinkIssuer)
+    assert (access._links, access._issuer, access._runs) == (
+        issue._links,
+        issue._issuer,
+        issue._runs,
+    )
+    assert access._limits == CourierLimits(per_origin=7, per_run=5)
+    # Contagens separadas: as chaves de origem são as mesmas nos dois.
+    assert access._limiter is not deps.ordering_get_customer_menu._access._limiter
+
+
+@pytest.mark.parametrize("limit", ["origin", "run"])
+def test_limite_zero_ou_negativo_impede_o_boot(limit: str) -> None:
+    for value in (0, -1):
+        with pytest.raises(ValidationError):
+            Settings(_env_file=None, **{f"courier_link_{limit}_limit": value})  # type: ignore[arg-type, call-arg]
 
 
 def test_o_fuso_vem_do_repositorio_de_unidades_de_identity(deps: ApplicationDependencies) -> None:
@@ -107,6 +148,7 @@ def test_o_router_e_o_mapa_de_erros_estao_montados(deps: ApplicationDependencies
     wiring = build_http_wiring(deps)
 
     assert router.router in wiring.routers
+    assert courier_router.router in wiring.routers
     assert register_delivery_error_handlers in wiring.register_error_handlers
 
 
@@ -114,7 +156,8 @@ def test_todo_provedor_da_borda_tem_o_seu_objeto(deps: ApplicationDependencies) 
     overrides = build_http_wiring(deps).dependency_overrides
     providers = {
         name.removeprefix("_get_"): provider
-        for name, provider in inspect.getmembers(router, inspect.isfunction)
+        for module in (router, courier_router)
+        for name, provider in inspect.getmembers(module, inspect.isfunction)
         if name.startswith("_get_")
     }
 

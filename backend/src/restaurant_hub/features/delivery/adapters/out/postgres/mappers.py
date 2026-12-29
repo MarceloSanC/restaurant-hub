@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import Row
 
 from restaurant_hub.features.delivery.domain.entities.courier import Courier
+from restaurant_hub.features.delivery.domain.entities.courier_link import CourierLink
 from restaurant_hub.features.delivery.domain.entities.delivery import Delivery
 from restaurant_hub.features.delivery.domain.entities.delivery_run import DeliveryRun, RunStop
 from restaurant_hub.features.delivery.domain.value_objects.amount_due import AmountDue
@@ -24,6 +25,7 @@ from restaurant_hub.features.delivery.domain.value_objects.identifiers import (
 )
 from restaurant_hub.features.delivery.domain.value_objects.phone import Phone
 from restaurant_hub.features.delivery.domain.value_objects.run_status import RunStatus
+from restaurant_hub.features.delivery.domain.value_objects.settled_by import SettledBy
 
 
 def courier_to_row(courier: Courier) -> dict[str, Any]:
@@ -130,6 +132,7 @@ def stops_to_rows(run: DeliveryRun) -> list[dict[str, Any]]:
             if stop.not_delivered_reason is not None
             else None,
             "finished_at": stop.finished_at,
+            "settled_by": stop.settled_by.value if stop.settled_by is not None else None,
         }
         for position, stop in enumerate(run.stops, start=1)
     ]
@@ -162,6 +165,31 @@ def _row_to_stop(row: Row[Any]) -> RunStop:
         outcome=DeliveryStatus(row.outcome) if row.outcome is not None else None,
         not_delivered_reason=NotDeliveredReason(reason) if reason is not None else None,
         finished_at=_utc(row.stop_finished_at),
+        settled_by=SettledBy(row.settled_by) if row.settled_by is not None else None,
+    )
+
+
+def courier_link_to_row(link: CourierLink) -> dict[str, Any]:
+    """`CourierLink` → colunas de `courier_links`."""
+    return {
+        "run_id": link.run_id,
+        "tenant_id": link.tenant_id,
+        "unit_id": link.unit_id,
+        "courier_id": link.courier_id,
+        "fingerprint": link.fingerprint,
+        "issued_at": link.issued_at,
+    }
+
+
+def row_to_courier_link(row: Row[Any]) -> CourierLink:
+    """Linha de `courier_links` → `CourierLink`."""
+    return CourierLink(
+        run_id=RunId(row.run_id),
+        tenant_id=TenantId(row.tenant_id),
+        unit_id=UnitId(row.unit_id),
+        courier_id=CourierId(row.courier_id),
+        fingerprint=row.fingerprint,
+        issued_at=row.issued_at.astimezone(UTC),
     )
 
 

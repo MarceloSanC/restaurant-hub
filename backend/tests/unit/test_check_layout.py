@@ -1438,6 +1438,8 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         # Stage 9.1: o produto do catalog.
         "ProductRepository.add",
         "ProductRepository.update",
+        # Stage 10.5: a importação do PDV, numa transação só.
+        "ProductRepository.import_products",
         # Stage 11.3: o item de cardápio e o esgotado por unidade.
         "MenuRepository.save",
         "MenuRepository.set_sold_out",
@@ -1472,6 +1474,9 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         "DeliveryRunRepository.add",
         "DeliveryRunRepository.update",
         "DeliveryRunRepository.close_delivery",
+        # Stage 12.4: o link do entregador de uma saída.
+        "CourierLinkRepository.save",
+        "CourierLinkRepository.delete",
         # Stage 9.4: nota de compra com os lançamentos dela, e a ligação de item de fornecedor.
         "InvoiceRepository.receive",
         "InvoiceRepository.reverse",
@@ -1587,6 +1592,10 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     ("features/delivery/application/ports/out/unit_timezone_reader.py", "UnitTimezoneReader"): {
         "timezone_of": _NAO_GRAVA,
     },
+    ("features/delivery/application/ports/out/courier_link_issuer.py", "CourierLinkIssuer"): {
+        "issue": _NAO_GRAVA,
+        "fingerprint": _NAO_GRAVA,
+    },
     ("features/inventory/application/ports/out/access_guard.py", "AccessGuard"): {
         "authenticate": _NAO_GRAVA,
         "authorize": _NAO_GRAVA,
@@ -1598,6 +1607,10 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
         "list_active_products": _NAO_GRAVA,
         # Stage 9.6: o código do PDV → produto.
         "find_by_pos_codes": _NAO_GRAVA,
+    },
+    # Stage 10.5: os produtos do PDV, lidos pela fachada de pos — nada é gravado.
+    ("features/catalog/application/ports/out/pos_product_reader.py", "PosProductReader"): {
+        "list_products": _NAO_GRAVA,
     },
     ("features/scheduling/application/ports/out/access_guard.py", "AccessGuard"): {
         "authenticate": _NAO_GRAVA,
@@ -1639,7 +1652,7 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     ("features/ordering/application/ports/out/write_permit.py", "WritePermit"): {
         "accepts_writes": _NAO_GRAVA,
     },
-    ("features/ordering/application/ports/out/request_limiter.py", "RequestLimiter"): {
+    ("shared/application/ports/out/request_limiter.py", "RequestLimiter"): {
         "hit": _NAO_GRAVA,
     },
     ("features/ordering/application/ports/out/table_code_generator.py", "TableCodeGenerator"): {
@@ -1725,6 +1738,23 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     },
     ("features/timeclock/application/ports/out/unit_timezone_port.py", "UnitTimezonePort"): {
         "find_timezone": _NAO_GRAVA,
+    },
+    # Stage 8.1: o hub só lê, dos quatro vizinhos (ADR 8.1.0001).
+    ("features/hub/application/ports/out/access_guard.py", "AccessGuard"): {
+        "authenticate": _NAO_GRAVA,
+        "authorize": _NAO_GRAVA,
+    },
+    ("features/hub/application/ports/out/attendance_read_port.py", "AttendanceReadPort"): {
+        "read_attendance": _NAO_GRAVA,
+    },
+    ("features/hub/application/ports/out/schedule_read_port.py", "ScheduleReadPort"): {
+        "read_staffing": _NAO_GRAVA,
+    },
+    ("features/hub/application/ports/out/staff_read_port.py", "StaffReadPort"): {
+        "list_team": _NAO_GRAVA,
+    },
+    ("features/hub/application/ports/out/unit_directory.py", "UnitDirectory"): {
+        "visible_units": _NAO_GRAVA,
     },
     # Stage 9.3: o XML da nota de compra, lido em memória.
     ("features/inventory/application/ports/out/invoice_reader.py", "InvoiceReader"): {

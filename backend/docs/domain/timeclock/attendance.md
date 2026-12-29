@@ -21,6 +21,7 @@ references:
   - ../../adr/7_2_0001-attendance-is-computed-on-instants-from-effective-punches.md
   - ../../adr/0_0_0037-only-identity-issues-actors-and-commands-act-as-a-system-actor.md
   - ../../adr/7_4_0001-clock-sources-come-from-server-configuration-and-records-are-kept-with-their-cursor.md
+  - ../../adr/10_4_0001-scheduled-syncs-reread-the-last-closed-week-and-never-replace-a-file-day.md
   - ../../adr/7_4_0002-attendance-permission-and-the-three-read-edges-of-timeclock.md
   - ../../adr/7_5_0001-timeclock-http-edge-says-unknown-and-names-the-clock-failures.md
   - ../../adr/7_5_0002-the-owner-links-clock-people-before-their-first-punch.md
@@ -395,13 +396,13 @@ registros pela fachada de staff e, desde a 7.4, a `ScheduleReadFacade` de schedu
 - a rotina que apaga o que passou dos 5 anos (§7): a importação já não traz o que passou do prazo;
 - a guarda de remoção de staff por port reverso (issue #194): o vínculo entra nela quando ela existir, e
   a 7.4 não a espera;
-- agendador: a sincronização automática é um comando chamado de fora, e o meio sai da Stage 6.2.
+- agendador: a sincronização automática é um comando chamado de fora (abaixo), e o meio sai da Stage 6.2.
 
-O ator de sistema desse comando existe (issue #75,
-[ADR 0.0.0037](../../adr/0_0_0037-only-identity-issues-actors-and-commands-act-as-a-system-actor.md)):
-finalidade `timeclock_sync`, um restaurante por vez. Ele já tem a permissão de
-sincronizar; falta o comando, que monta a emissão. A sincronização pelo botão tem usuário e não
-depende disso.
+O comando é `python -m restaurant_hub.cli sync-timeclock` (issue #400,
+[ADR 10.4.0001](../../adr/10_4_0001-scheduled-syncs-reread-the-last-closed-week-and-never-replace-a-file-day.md)).
+Lê cada relógio configurado, página por página, até o fim, com o ator de sistema `timeclock_sync`
+([ADR 0.0.0037](../../adr/0_0_0037-only-identity-issues-actors-and-commands-act-as-a-system-actor.md)). O
+cursor recupera o tempo parado, até o prazo de guarda; o relógio que falha não impede os outros.
 
 **Turno previsto que scheduling expõe:** id da alocação, id do funcionário, id da função, dia
 operacional, início e fim (relógio da unidade), intervalo efetivo e minutos previstos. O corte fotografado

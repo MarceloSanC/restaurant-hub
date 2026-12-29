@@ -1,15 +1,19 @@
 import {
   Building2,
   CalendarRange,
+  ChefHat,
   ClipboardList,
+  CreditCard,
   Fingerprint,
   Home,
   LayoutGrid,
   LogIn,
   Package,
+  Receipt,
   Settings,
   Tag,
   Users,
+  UtensilsCrossed,
   BarChart3,
   type LucideIcon,
 } from 'lucide-react'
@@ -63,11 +67,14 @@ export function buildNavigation({ role, unitId, unitName, modules, impersonating
   if (role === 'platform_admin') {
     sections.push({
       title: 'Plataforma',
-      items: [{ to: '/plataforma/restaurantes', label: 'Restaurantes', icon: Building2 }],
+      items: [
+        { to: '/plataforma/restaurantes', label: 'Restaurantes', icon: Building2 },
+        { to: '/plataforma/assinaturas', label: 'Assinaturas', icon: CreditCard },
+      ],
     })
   }
 
-  if (unitId && role !== 'platform_admin' && role !== 'employee') {
+  if (unitId && role !== 'platform_admin') {
     const u = `/u/${unitId}`
     const items: NavItem[] = []
     if (can(role, 'manage_staff')) items.push({ to: `${u}/equipe`, label: 'Equipe', icon: Users })
@@ -79,6 +86,13 @@ export function buildNavigation({ role, unitId, unitName, modules, impersonating
     }
     if (can(role, 'manage_stock') && moduleOn(modules, 'inventory')) {
       items.push({ to: `${u}/estoque`, label: 'Estoque', icon: Package })
+    }
+    if (can(role, 'manage_sales') && moduleOn(modules, 'pos')) {
+      items.push({ to: `${u}/vendas`, label: 'Vendas', icon: Receipt })
+    }
+    if (can(role, 'operate_ordering') && moduleOn(modules, 'table-orders')) {
+      items.push({ to: `${u}/mesas`, label: 'Mesas', icon: UtensilsCrossed })
+      items.push({ to: `${u}/cozinha`, label: 'Cozinha', icon: ChefHat })
     }
     if (items.length) sections.push({ title: unitName ?? 'Unidade', items })
   }

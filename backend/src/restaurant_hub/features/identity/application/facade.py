@@ -69,8 +69,8 @@ da plataforma.
 
 **A fachada do ator de sistema (`IdentitySystemActorFacade`, issue #75, ADR 0.0.0037)** é a
 quinta: como um comando sem usuário obtém o ator que os use cases exigem. Classe própria para
-que só o `composition_root` de um driver fora do HTTP a receba. Também ainda não é montada: a
-montagem entra com o primeiro comando.
+que só o `composition_root` de um driver fora do HTTP a receba: `wire_command_dependencies`, para
+os comandos de sincronização (ADR 10.4.0001).
 
 **Todo ator que chega à fachada de acesso é conferido aqui**, uma vez para todos os BCs: o que
 identity não emitiu é `ActorNotIssuedError`, e o identificador de alvo inválido é
@@ -90,6 +90,11 @@ desligado. Classe própria e com as mesmas três propriedades.
 **A fachada dos destinatários (`IdentityAudienceFacade`, Stage 9.7, ADR 9.7.0001)** é a oitava: das
 contas que pediram um aviso de uma unidade, quais ainda a alcançam, com o e-mail e o nome da
 unidade. Quem pergunta é inventory. Valem as mesmas três propriedades.
+
+**A fachada das unidades que o ator enxerga (`IdentityVisibleUnitsFacade`, Stage 8.2, ADR
+8.2.0001)** é a nona: a "Unidade Geral" do hub soma as unidades de quem pergunta, e quem sabe
+quais são é identity. É a leitura do `GET /me`, sobre o mesmo use case. Classe própria pela mesma
+razão das outras. Enxergar a unidade não é poder agir nela: quem consome ainda autoriza cada uma.
 
 A fachada é montada **uma vez**, no `composition_root`, sobre os **mesmos
 repositórios, `EmailSender` e `Clock`** que servem as rotas de identity — um
@@ -116,6 +121,7 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     FindAccountByEmailCommand,
     GetAccountRoleCommand,
     GetLoginEmailsCommand,
+    GetMyAccountCommand,
     GetUnitTimezoneCommand,
     IssueSystemActorCommand,
     OpenRestaurantCommand,
@@ -148,6 +154,9 @@ from restaurant_hub.features.identity.application.use_cases.get_account_role imp
 )
 from restaurant_hub.features.identity.application.use_cases.get_login_emails import (
     GetLoginEmailsUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.get_my_account import (
+    GetMyAccountUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.get_unit_timezone import (
     GetUnitTimezoneUseCase,
@@ -205,6 +214,7 @@ __all__ = [
     "IdentitySignupFacade",
     "IdentitySystemActorFacade",
     "IdentityUnitFacade",
+    "IdentityVisibleUnitsFacade",
     "InvalidEmailError",
     "PermissionDeniedError",
     "ProvisionedAccount",
@@ -212,6 +222,7 @@ __all__ = [
     "RestaurantSize",
     "SignupEmail",
     "UnitAudience",
+    "VisibleUnit",
 ]
 
 
@@ -526,6 +537,46 @@ class IdentityUnitFacade:
             GetUnitTimezoneCommand(tenant_id=RestaurantId(tenant_id), unit_id=UnitId(unit_id))
         )
         return None if result is None else result.timezone
+
+
+@dataclass(frozen=True)
+class VisibleUnit:
+    """Uma unidade que o ator enxerga, em primitivos (Stage 8.2)."""
+
+    unit_id: str
+    name: str
+    timezone: str
+
+
+class IdentityVisibleUnitsFacade:
+    """As unidades do restaurante que o ator enxerga (Stage 8.2, ADR 8.2.0001)."""
+
+    def __init__(self, get_my_account: GetMyAccountUseCase) -> None:
+        self._get_my_account = get_my_account
+
+    def visible_units(self, principal: AccessPrincipal) -> tuple[VisibleUnit, ...]:
+        """Todas para o dono, as dos vínculos para os demais, por nome e id.
+
+        Raises:
+            ActorNotIssuedError: `principal` não saiu de uma emissão de identity.
+            InvalidAccessTokenError: a conta não existe mais ou está desativada. Vale para o ator
+                de sistema, que não é conta.
+            TenantNotVisibleError: o restaurante do ator não é o da conta gravada.
+        """
+        if not is_issued(principal):
+            raise ActorNotIssuedError(principal)
+        tenant, acting = principal.tenant_id, principal.acting_tenant_id
+        account = self._get_my_account.execute(
+            GetMyAccountCommand(
+                actor_id=UserId(principal.user_id),
+                token_tenant_id=RestaurantId(tenant) if tenant is not None else None,
+                acting_tenant_id=RestaurantId(acting) if acting is not None else None,
+            )
+        )
+        return tuple(
+            VisibleUnit(unit_id=unit.id, name=unit.name, timezone=unit.timezone)
+            for unit in account.units
+        )
 
 
 @dataclass(frozen=True)

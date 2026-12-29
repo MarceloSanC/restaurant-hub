@@ -1,4 +1,4 @@
-"""A independência do BC catalog: só o guard importa outro BC, e só a fachada de identity.
+"""A independência do BC catalog: só o guard e o leitor do PDV importam outro BC.
 
 `lint-imports` prova que o contrato como está escrito passa; aqui se prova que ele não foi
 afrouxado para catalog. A lista exata de pares é cobrada no teste de staff.
@@ -18,6 +18,9 @@ _FEATURES = "restaurant_hub.features."
 _PROPRIO = _FEATURES + "catalog"
 _GUARD = "adapters/out/identity/local_access_guard.py"
 _FACHADA = _FEATURES + "identity.application.facade"
+# Stage 10.5 (ADR 10.5.0001)
+_LEITOR_DO_PDV = "adapters/out/pos/local_pos_product_reader.py"
+_FACHADA_DE_POS = _FEATURES + "pos.application.facade"
 
 
 def _vizinhos(codigo: str) -> set[str]:
@@ -31,16 +34,16 @@ def _vizinhos(codigo: str) -> set[str]:
     return {a for a in alvos if a.startswith(_FEATURES) and not a.startswith(_PROPRIO)}
 
 
-def test_so_o_guard_importa_outro_bc_e_so_a_fachada() -> None:
+def test_so_o_guard_e_o_leitor_do_pdv_importam_outro_bc_e_so_a_fachada() -> None:
     importadores = {
         arquivo.relative_to(_CATALOG).as_posix(): vizinhos
         for arquivo in _CATALOG.rglob("*.py")
         if (vizinhos := _vizinhos(arquivo.read_text(encoding="utf-8")))
     }
-    assert importadores == {_GUARD: {_FACHADA}}
+    assert importadores == {_GUARD: {_FACHADA}, _LEITOR_DO_PDV: {_FACHADA_DE_POS}}
 
 
-def test_catalog_so_importa_por_um_par_e_so_a_fachada_dele_e_importada() -> None:
+def test_catalog_importa_por_dois_pares_e_so_a_fachada_dele_e_importada() -> None:
     parser = configparser.ConfigParser()
     parser.read(_REPO_ROOT / ".importlinter", encoding="utf-8")
     contrato = parser["importlinter:contract:bc-independence"]
@@ -52,6 +55,7 @@ def test_catalog_so_importa_por_um_par_e_so_a_fachada_dele_e_importada() -> None
         f"{_FEATURES}inventory.adapters.out.catalog.* -> {_PROPRIO}.application.facade",
         # Stage 11.4: o pedido copia nome e preço do cardápio.
         f"{_FEATURES}ordering.adapters.out.catalog.* -> {_PROPRIO}.application.facade",
+        f"{_PROPRIO}.adapters.out.pos.* -> {_FACHADA_DE_POS}",
     ]
 
 

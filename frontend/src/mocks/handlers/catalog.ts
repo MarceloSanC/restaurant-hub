@@ -1,4 +1,4 @@
-import type { Product } from '@/shared/api/schema'
+import type { MenuProduct, Product, UnitMenu } from '@/shared/api/schema'
 import { compareBytes } from '@/shared/lib/utils'
 import { actorOf, authorize, tenantOf } from '../auth'
 import { getDb, type MockProduct } from '../db'
@@ -16,6 +16,7 @@ import {
   type MockRequest,
   type MockRouter,
 } from '../http'
+import { offeredProducts } from '../menu'
 
 /**
  * catalog — os produtos vendidos do restaurante (Stage 9.1 do backend). Uma permissão só,
@@ -119,5 +120,20 @@ export function registerCatalogHandlers(router: MockRouter): void {
     checkPosCode(tenant, posCode, product.id)
     Object.assign(product, { name, group, pos_code: posCode, active, version: product.version + 1 })
     return ok(toProduct(product))
+  })
+
+  // O cardápio da unidade, como a equipe o vê (Stage 11.3): produto ativo, no cardápio e com preço;
+  // os grupos saem pela ordem do primeiro produto de cada um.
+  router.get('/units/:unitId/menu', (req) => {
+    const actor = actorOf(req)
+    const unitId = req.params.unitId ?? ''
+    authorize(actor, 'operate_menu', unitId)
+    const groups = new Map<string | null, MenuProduct[]>()
+    for (const { product, item, price, sold_out } of offeredProducts(actor.tenant_id, unitId)) {
+      const { id: product_id, name, group } = product
+      const offered: MenuProduct = { product_id, name, description: item.description, price: (price / 100).toFixed(2), sold_out }
+      groups.set(group, [...(groups.get(group) ?? []), offered])
+    }
+    return ok({ groups: [...groups].map(([name, products]) => ({ name, products })) } satisfies UnitMenu)
   })
 }

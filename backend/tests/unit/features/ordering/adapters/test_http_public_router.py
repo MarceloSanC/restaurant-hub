@@ -15,7 +15,7 @@ from restaurant_hub.features.ordering.adapters.inbound.http import public_router
 from restaurant_hub.features.ordering.adapters.inbound.http.error_handlers import (
     register_ordering_error_handlers,
 )
-from tests.fakes.features.ordering.fake_request_limiter import RETRY_AFTER
+from tests.fakes.shared.fake_request_limiter import RETRY_AFTER
 from tests.unit.features.ordering.application.support import (
     BUSY,
     LIMITS,
@@ -217,20 +217,3 @@ def test_a_origem_e_a_da_conexao_e_nao_a_que_o_cabecalho_diz(
         _call(client, "get_customer_menu", {**_CODE, **spoofed})
 
     assert {key for key in world.limiter.hits if key.startswith("origin:")} == {"origin:testclient"}
-
-
-@pytest.mark.parametrize(
-    ("host", "counted_as"),
-    [
-        ("203.0.113.7", "203.0.113.7"),
-        ("::ffff:203.0.113.7", "203.0.113.7"),
-        ("2001:db8:1:2:aaaa::1", "2001:db8:1:2::/64"),
-        ("2001:db8:1:2:bbbb::9", "2001:db8:1:2::/64"),
-        ("2001:db8:1:3::1", "2001:db8:1:3::/64"),
-        ("fe80::1%eth0", "fe80::/64"),
-        ("testclient", "testclient"),
-        (None, "unknown"),
-    ],
-)
-def test_a_origem_ipv6_e_a_rede_do_assinante(host: str | None, counted_as: str) -> None:
-    assert module.origin_of(host) == counted_as

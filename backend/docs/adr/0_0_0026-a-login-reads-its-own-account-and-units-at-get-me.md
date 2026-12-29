@@ -188,3 +188,12 @@ Configuração candidata: índice em `units.restaurant_id` quando medido · Reve
   divergence 10; concept 4.4 §7 D-USERID
 - ADR 0.0.0005 (clause 1; "A token whose tenant no longer matches the stored user is denied"); ADR 0.0.0014; ADR 0.0.0020 §Decision 3, §Decision 5 and §Inventory; ADR 2.2.0002
 - `restaurant-hub-frontend` `docs/backend-requests.md` requests #1, #2 and #17
+
+## Nota — a fachada passa a dirigir `GetMyAccountUseCase`
+
+**2026-12-28 — Stage 8.2 (issue #399, [ADR 8.2.0001](./8_2_0001-view-hub-per-unit-and-the-general-unit-is-what-the-actor-sees.md) §5).** O segundo driver do use case entrou
+por decisão: `IdentityVisibleUnitsFacade` devolve ao hub só as unidades que o ator enxerga (id, nome e
+fuso). A autorização própria que o ADR 0.0.0020 pede é a emissão: a fachada recusa ator que identity
+não emitiu, e o sujeito e o restaurante saem dele. A guarda de alcance em
+`test_use_cases_authorize.py` ganhou a fachada, e só ela. Nota *append-only*; o corpo acima não foi
+editado.

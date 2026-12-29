@@ -8,6 +8,7 @@ type QueryValue = string | number | boolean | null | undefined
 
 export interface RequestOptions {
   method?: HttpMethod
+  /** Vai em JSON; um `Blob` (arquivo) vai como está, com o tipo dele. */
   body?: unknown
   query?: Record<string, QueryValue>
   signal?: AbortSignal
@@ -90,7 +91,7 @@ export async function apiFetch<TResponse>(path: string, options: RequestOptions 
 
 async function send(path: string, options: RequestOptions, useAuth: boolean): Promise<TransportResponse> {
   const headers: Record<string, string> = { Accept: 'application/json' }
-  if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+  if (options.body !== undefined) headers['Content-Type'] = options.body instanceof Blob ? options.body.type : 'application/json'
   const token = useAuth ? auth?.getAccessToken() : null
   if (token) headers.Authorization = `Bearer ${token}`
 
@@ -116,6 +117,9 @@ const SERVER_TYPES: ReadonlySet<string> = new Set([
   'scheduling_error',
   'catalog_error',
   'inventory_error',
+  'ordering_error',
+  'billing_error',
+  'pos_error',
   'validation_error',
   'domain_error',
   'internal_error',

@@ -14,6 +14,7 @@ export interface TransportRequest {
   /** Path com prefixo e query string (`/api/v1/units/u1/employees?include_inactive=true`). */
   url: string
   headers: Record<string, string>
+  /** `Blob` (arquivo) segue como está; o resto vai em JSON. */
   body: unknown
   signal?: AbortSignal
 }
@@ -32,7 +33,7 @@ export const fetchTransport: Transport = async ({ method, url, headers, body, si
   const response = await fetch(`${env.apiBaseUrl}${url}`, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
     signal,
   })
   if (response.status === 204 || response.status === 202) {

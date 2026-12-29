@@ -111,6 +111,13 @@ class InvalidRunStatusError(DeliveryError):
         super().__init__(f"a saída está {current!r}, e isto só vale em {required!r}")
 
 
+class RunAlreadyClosedError(DeliveryError):
+    """Saída encerrada ou cancelada não recebe link."""
+
+    def __init__(self) -> None:
+        super().__init__("a saída já foi encerrada ou cancelada")
+
+
 class DeliveryNotInRunError(DeliveryError):
     """A entrega não é parada desta saída."""
 

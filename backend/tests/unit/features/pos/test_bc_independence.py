@@ -62,7 +62,7 @@ def test_nenhum_modulo_nomeia_papel_ou_permissao_de_identity() -> None:
     assert named == set()
 
 
-def test_os_pares_suprimidos_sao_o_do_guard_e_o_da_leitura_de_inventory() -> None:
+def test_pos_so_importa_pelo_guard_e_so_a_fachada_dele_e_importada() -> None:
     parser = configparser.ConfigParser()
     parser.read(_REPO / ".importlinter", encoding="utf-8")
     contract = parser["importlinter:contract:bc-independence"]
@@ -73,4 +73,6 @@ def test_os_pares_suprimidos_sao_o_do_guard_e_o_da_leitura_de_inventory() -> Non
         f"{_FEATURES}pos.adapters.out.identity.* -> {_FACADE}",
         # Stage 9.6: a baixa do estoque lê a venda do dia.
         f"{_FEATURES}inventory.adapters.out.pos.* -> {_FEATURES}pos.application.facade",
+        # Stage 10.5: a importação lê os produtos do PDV.
+        f"{_FEATURES}catalog.adapters.out.pos.* -> {_FEATURES}pos.application.facade",
     ]

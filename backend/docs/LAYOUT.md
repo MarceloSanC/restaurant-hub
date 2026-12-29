@@ -28,6 +28,7 @@ em `shared/`. Tudo que é específico de uma feature fica na feature.
 ```
 src/restaurant_hub/
 ├── main.py                         # Entrypoint ASGI
+├── cli.py                          # Entrypoint dos comandos sem usuário (ADR 10.4.0001)
 ├── composition_root.py             # Única wiring point — instancia dependências concretas
 │
 ├── features/                       # Um diretório por bounded context / vertical slice
@@ -47,20 +48,23 @@ src/restaurant_hub/
 │       │
 │       └── adapters/               # Implementações concretas dos ports
 │           ├── inbound/            # Adapters primários (HTTP, CLI, workers)
-│           │   └── http/           # Router FastAPI, schemas Pydantic de request/response
+│           │   ├── http/           # Router FastAPI, schemas Pydantic de request/response
+│           │   └── cli/            # (opcional) O trabalho de um comando, em partes independentes
 │           └── out/                # Adapters secundários (banco, email, APIs externas)
 │               ├── postgres/       # Repositório SQLAlchemy, mappers
 │               └── identity/       # Gateway para outro BC: implementa um port daqui sobre a fachada de lá (§3)
 │
 └── shared/                         # Código transversal — usado por múltiplas features
     ├── domain/                     # Raiz das violações de regra de negócio (DomainError)
-    ├── application/                # Ports compartilhados (Clock, IdGenerator) e ApplicationError
+    ├── application/                # Ports compartilhados (Clock, IdGenerator, RequestLimiter), ApplicationError
+    │                               # e network_origin (o endereço que as rotas sem login contam)
     └── infrastructure/             # Implementações de infraestrutura
         ├── config/                 # Settings (pydantic-settings)
         ├── database/               # Engine SQLAlchemy, sessões
         ├── http/                   # FastAPI app factory, middlewares, error handlers
         ├── logging/                # Configuração de logging estruturado
         ├── clock/                  # SystemClock (implementa shared Clock port)
+        ├── limits/                 # InMemoryRequestLimiter (implementa shared RequestLimiter port)
         └── uuid_generator/         # Uuid4Generator (implementa shared IdGenerator port)
 
 tests/
@@ -288,8 +292,9 @@ composition root ([ADR 2.6.0001](./adr/2_6_0001-identity-unit-of-work-port-and-a
 5. Expõe os use cases montados para o restante da aplicação
 
 **O charter, como regra mecânica (issue #45, `check_layout.py` regra 6).** O
-módulo só pode conter classes `@dataclass` (os contêineres), as duas funções de
-wiring — `wire_dependencies` e `build_http_wiring` — e **nenhum `raise`**: quem
+módulo só pode conter classes `@dataclass` (os contêineres), as três funções de
+wiring — `wire_dependencies`, `build_http_wiring` e, desde a Stage 10.4,
+`wire_command_dependencies` — e **nenhum `raise`**: quem
 monta o grafo não recusa pedido. As allowlists **contáveis** do script estão
 **vazias** desde a issue #47, que moveu para `staff/adapters/out/identity/` a única
 exceção que já tiveram (`_IdentityAccessGuard` e o seu helper `_tenant_id_do_ator`);

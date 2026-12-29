@@ -23,15 +23,24 @@ from restaurant_hub.features.timeclock.application.errors import (
     InvalidAttendanceRequestError,
     UnitTimezoneUnavailableError,
 )
+from restaurant_hub.features.timeclock.application.ports.out.time_record_repository import (
+    StoredClockSource,
+)
 from restaurant_hub.features.timeclock.application.use_cases.get_attendance import MAX_DAYS
 from restaurant_hub.features.timeclock.domain.entities.clock_person_link import ClockPersonLink
+from restaurant_hub.features.timeclock.domain.entities.time_record import TimeRecord
 from restaurant_hub.features.timeclock.domain.value_objects.identifiers import (
     ClockSourceId,
     EmployeeId,
     PersonRef,
+    TenantId,
+    UnitId,
 )
 from restaurant_hub.features.timeclock.domain.value_objects.tolerance_config import (
     ToleranceConfig,
+)
+from tests.fakes.features.timeclock.in_memory_time_record_repository import (
+    InMemoryTimeRecordRepository,
 )
 from tests.unit.features.timeclock.application.support import (
     ANA,
@@ -115,6 +124,43 @@ def test_com_cobertura_quem_nao_marcou_faltou(world: World) -> None:
     _link(world)
 
     assert _statuses(_report(world)) == [(ANA, "absent")]
+
+
+def test_sincronizar_no_meio_da_leitura_nao_inventa_falta(world: World) -> None:
+    """A cobertura que se lê nunca pode ser mais nova do que as marcações lidas."""
+    world.fill(covered_until=at("2026-12-21T12:00"))
+    _sync(world)
+    _link(world)
+    world.fill(punch(1, "2026-12-21T16:00"), punch(2, "2026-12-22T00:00"))
+    world.records = _SyncsBetweenReads(world)
+
+    assert _statuses(_report(world)) == [(ANA, "pending")]
+
+
+class _SyncsBetweenReads(InMemoryTimeRecordRepository):
+    """Entre a primeira leitura do relatório e a seguinte, uma sincronização inteira comita."""
+
+    def __init__(self, world: World) -> None:
+        self.__dict__.update(vars(world.records))
+        self._world = world
+        self._synced = False
+
+    def list_sources(self, tenant_id: TenantId, unit_id: UnitId) -> tuple[StoredClockSource, ...]:
+        return self._then_sync(super().list_sources(tenant_id, unit_id))
+
+    def list_punches(
+        self, tenant_id: TenantId, unit_id: UnitId, start: datetime, end: datetime
+    ) -> tuple[TimeRecord, ...]:
+        return self._then_sync(super().list_punches(tenant_id, unit_id, start, end))
+
+    def _of_unit(self, tenant_id: TenantId, unit_id: UnitId) -> list[TimeRecord]:
+        return [r for r in self._records.values() if (r.tenant_id, unit_id) == (tenant_id, U1)]
+
+    def _then_sync[T](self, read: T) -> T:
+        if not self._synced:
+            self._synced = True
+            _sync(self._world)
+        return read
 
 
 def test_cobertura_nula_e_nao_se_sabe_e_nao_vira_falta(world: World) -> None:

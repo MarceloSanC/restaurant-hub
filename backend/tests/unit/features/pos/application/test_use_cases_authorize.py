@@ -1,6 +1,8 @@
 """Todo use case de pos autoriza o alvo do command antes de qualquer outra coisa.
 
 A propriedade é por use case, e não por representante: a tabela é cobrada contra a pasta.
+`list_linked_units` é a exclusão registrada no ADR 10.4.0001: roda antes de haver ator, não tem
+rota e só devolve endereços.
 """
 
 import ast
@@ -17,6 +19,7 @@ from restaurant_hub.features.pos.application.dtos.commands import (
     ImportSalesFileCommand,
     LinkUnitShopCommand,
     SavePosCredentialsCommand,
+    SyncRecentSalesCommand,
     SyncSalesCommand,
     UnlinkUnitShopCommand,
 )
@@ -33,11 +36,14 @@ from tests.unit.features.pos.application.support import World, sheet
 
 pytestmark = pytest.mark.unit
 
+_EXCLUDED = {"list_linked_units"}
+
 _CASES: dict[str, Callable[[Any], Any]] = {
     "import_sales_file": lambda a: ImportSalesFileCommand(a, T1, U1, sheet("01/12/2026;1;A;1;1")),
     "read_sales_day": lambda a: ReadSalesDayQuery(a, T1, U1, D1),
     "read_sales_month": lambda a: ReadSalesMonthQuery(a, T1, U1, D1),
     "sync_sales": lambda a: SyncSalesCommand(a, T1, U1, D1, D1),
+    "sync_recent_sales": lambda a: SyncRecentSalesCommand(a, T1, U1),
     "link_unit_shop": lambda a: LinkUnitShopCommand(a, T1, U1, "loja-2"),
     "unlink_unit_shop": lambda a: UnlinkUnitShopCommand(a, T1, U1),
     "read_pos_connection": lambda a: ReadPosConnectionQuery(a, T1),
@@ -56,6 +62,7 @@ _CALLS: dict[str, str] = {
     "read_sales_day": _SALES,
     "read_sales_month": _SALES,
     "sync_sales": _SALES,
+    "sync_recent_sales": _SALES,
     "link_unit_shop": _LINK,
     "unlink_unit_shop": _LINK,
     "read_pos_connection": _CONNECTION,
@@ -76,7 +83,8 @@ def test_a_tabela_cobre_a_pasta_inteira() -> None:
     folder = pathlib.Path(inspect.getfile(import_sales_file)).parent
     modules = {path.stem for path in folder.glob("*.py") if not path.stem.startswith("_")}
 
-    assert modules == set(_CASES) == set(World().use_cases())
+    assert modules == set(World().use_cases())
+    assert modules - _EXCLUDED == set(_CASES)
 
 
 @pytest.mark.parametrize("name", sorted(_CASES))

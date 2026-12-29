@@ -55,37 +55,49 @@ export function ManagementHome({ workspace, unit, role }: { workspace: Workspace
   const actions = quickActions(can, unitId)
 
   const restaurantEmpty = Boolean(unit && employees.data && jobFunctions.data && (active === 0 || functionCount === 0))
-  const steps: SetupStep[] = unit
-    ? [
-        { id: 'unit', title: 'Criar a unidade', description: `${unit.name} já existe.`, done: true },
-        {
-          id: 'functions',
-          title: 'Criar as funções',
-          description: 'Cozinheiro, atendente, caixa… A demanda da escala é declarada por função.',
-          done: functionCount > 0,
-          to: can('manage_job_functions') ? '/funcoes' : undefined,
-          action: 'Criar funções',
-        },
-        {
-          id: 'employees',
-          title: 'Cadastrar a equipe',
-          description: 'Cada funcionário com as funções que exerce e a jornada: fixa ou sob demanda.',
-          done: active > 0,
-          to: can('manage_staff') ? `/u/${unit.id}/equipe/novo` : undefined,
-          action: 'Cadastrar funcionário',
-        },
-        {
-          id: 'schedule',
-          title: 'Montar a escala',
-          description: can('manage_schedule')
-            ? 'Com equipe e funções prontas, monte e publique a escala da semana.'
-            : 'O gerente ou o dono montam e publicam a escala da semana.',
-          done: hubTotals ? hubTotals.demandedSlots > 0 : null,
-          to: can('manage_schedule') ? `/u/${unit.id}/escala` : undefined,
-          action: 'Montar escala',
-        },
-      ]
-    : []
+  // Quem se cadastrou sozinho chega aqui sem unidade nenhuma: o roteiro começa por ela.
+  const newRestaurant = !unit && can('manage_tenant')
+  const steps: SetupStep[] =
+    unit || newRestaurant
+      ? [
+          unit
+            ? { id: 'unit', title: 'Criar a unidade', description: `${unit.name} já existe.`, done: true }
+            : {
+                id: 'unit',
+                title: 'Criar a unidade',
+                description: 'O endereço em que o restaurante funciona. Equipe, escala e estoque são por unidade.',
+                done: false,
+                to: '/configuracoes/unidades',
+                action: 'Criar unidade',
+              },
+          {
+            id: 'functions',
+            title: 'Criar as funções',
+            description: 'Cozinheiro, atendente, caixa… A demanda da escala é declarada por função.',
+            done: functionCount > 0,
+            to: can('manage_job_functions') ? '/funcoes' : undefined,
+            action: 'Criar funções',
+          },
+          {
+            id: 'employees',
+            title: 'Cadastrar a equipe',
+            description: 'Cada funcionário com as funções que exerce e a jornada: fixa ou sob demanda.',
+            done: active > 0,
+            to: unit && can('manage_staff') ? `/u/${unit.id}/equipe/novo` : undefined,
+            action: 'Cadastrar funcionário',
+          },
+          {
+            id: 'schedule',
+            title: 'Montar a escala',
+            description: can('manage_schedule')
+              ? 'Com equipe e funções prontas, monte e publique a escala da semana.'
+              : 'O gerente ou o dono montam e publicam a escala da semana.',
+            done: !unit ? false : hubTotals ? hubTotals.demandedSlots > 0 : null,
+            to: unit && can('manage_schedule') ? `/u/${unit.id}/escala` : undefined,
+            action: 'Montar escala',
+          },
+        ]
+      : []
 
   return (
     <Page>
@@ -111,7 +123,11 @@ export function ManagementHome({ workspace, unit, role }: { workspace: Workspace
       />
 
       {!unit ? (
-        <NoUnitNotice canManageUnits={can('manage_tenant')} />
+        newRestaurant ? (
+          <GettingStarted steps={steps} />
+        ) : (
+          <NoUnitNotice />
+        )
       ) : (
         <>
           <Grid className={canSeeHub && !hubUnavailable ? 'lg:grid-cols-3 xl:grid-cols-5' : 'xl:grid-cols-3'}>
@@ -187,7 +203,7 @@ export function ManagementHome({ workspace, unit, role }: { workspace: Workspace
           </CardHeader>
           <CardContent className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             {actions.map((action, index) => (
-              <Button key={action.id} asChild variant={index === 0 && !restaurantEmpty ? 'default' : 'outline'}>
+              <Button key={action.id} asChild variant={index === 0 && !restaurantEmpty && !newRestaurant ? 'default' : 'outline'}>
                 <Link to={action.to}>
                   <action.icon aria-hidden />
                   {action.label}

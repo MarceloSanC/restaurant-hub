@@ -3,7 +3,7 @@ import type { StockItem } from '@/shared/api/schema'
 import { cn } from '@/shared/lib/utils'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
-import { formatQuantity } from '../lib/quantity'
+import { formatQuantity } from '@/entities/inventory'
 import type { MovementKind } from './MovementDialog'
 
 const ACTIONS = [

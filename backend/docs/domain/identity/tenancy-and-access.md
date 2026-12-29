@@ -22,6 +22,8 @@ references:
   - ../../adr/0_0_0036-account-deactivation-is-a-flag-every-access-path-reads.md
   - ../../adr/0_0_0037-only-identity-issues-actors-and-commands-act-as-a-system-actor.md
   - ../../adr/11_4_0001-the-table-code-names-the-restaurant-and-opens-only-the-current-service.md
+  - ../../adr/10_4_0001-scheduled-syncs-reread-the-last-closed-week-and-never-replace-a-file-day.md
+  - ../../adr/12_4_0001-the-run-link-opens-one-run-and-settles-its-stops.md
   - ../../adr/2_1_0001-identity-aggregates-and-membership.md
   - ../../adr/2_1_0002-platform-admin-without-tenant.md
   - ../../adr/2_2_0001-revocable-refresh-session-port.md
@@ -66,6 +68,7 @@ references:
   - ../../adr/12_2_0001-one-unit-permission-and-the-unit-calendar-day.md
   - ../../adr/13_5_0001-self-signup-is-a-pending-record-until-the-email-is-confirmed.md
   - ../../adr/13_6_0001-enabled-modules-are-a-versioned-choice-read-against-the-code-list.md
+  - ../../adr/8_2_0001-view-hub-per-unit-and-the-general-unit-is-what-the-actor-sees.md
 ---
 
 # Domínio identity/tenancy-and-access — restaurante, acesso e credenciais
@@ -248,6 +251,9 @@ e `operate_menu`, nos ADRs 9.2.0002 e 11.3.0002):
 - **A ligação com o PDV é só do dono.** `manage_pos_connection` (Stage 10.3) cobre as chaves do Eyemobile e a
   loja de cada unidade; o gerente só sincroniza a venda das unidades dele, com `manage_sales`
   ([ADR 10.3.0002](../../adr/10_3_0002-the-owner-connects-the-shop-and-the-manager-syncs.md)).
+- **O hub é do dono e do gerente, por unidade.** `view_hub` (Stage 8.2) abre os painéis; a Unidade Geral
+  são todas as unidades que a pessoa enxerga, cada uma autorizada
+  ([ADR 8.2.0001](../../adr/8_2_0001-view-hub-per-unit-and-the-general-unit-is-what-the-actor-sees.md)).
 
 - **`manager` e `hr` coincidem em staff e, em identity, divergem só em desativar conta** (acima). A
   outra divergência é de **família de operação** e mora na escala: o RH mexe no cadastro e **lê** a escala das unidades de que é
@@ -375,7 +381,8 @@ repositório. Vale para todo BC, sem que o tradutor dele repita a regra.
 (`IdentitySystemActorFacade`), preso a **um** restaurante e a **uma** finalidade. Cada finalidade tem o
 seu conjunto fixo e mínimo de permissões (`SystemPurpose`), que nunca inclui a plataforma, as contas
 nem o restaurante inteiro. Ele passa pelos eixos acima sem bypass nenhum, inclusive o de unidade. Não é
-conta nem papel, e a borda HTTP não o emite (idem).
+conta nem papel, e a borda HTTP não o emite (idem). Quem o usa são os comandos `sync-sales` e
+`sync-timeclock` ([ADR 10.4.0001](../../adr/10_4_0001-scheduled-syncs-reread-the-last-closed-week-and-never-replace-a-file-day.md)).
 
 **"Não se concede o que não se detém" — nas rotas de tenant.** Criar ou convidar um usuário de
 papel `P` exige do ator `manage_users` **mais todas as permissões de `P`**, derivado do mapa de
@@ -391,6 +398,7 @@ Desde a Stage 10.1, `manage_sales` (ver o faturamento) também, com a mesma perg
 ([ADR 10.1.0003](../../adr/10_1_0003-manage-sales-for-owner-and-manager-per-unit.md) §2).
 Desde a Stage 11.1, `manage_tables` também é isenta
 ([ADR 11.1.0002](../../adr/11_1_0002-every-restaurant-role-operates-ordering-and-managers-manage-tables.md) §3).
+Desde a Stage 8.2, `view_hub` também ([ADR 8.2.0001](../../adr/8_2_0001-view-hub-per-unit-and-the-general-unit-is-what-the-actor-sees.md) §1).
 Desde a Stage 12.2, `manage_deliveries`, por unidade, também é isenta
 ([ADR 12.2.0001](../../adr/12_2_0001-one-unit-permission-and-the-unit-calendar-day.md)).
 Daí: o dono cria
@@ -402,8 +410,9 @@ universal do sistema**: vale para essas rotas (ADR 2.4.0003 §2).
 §Decision, cláusulas 1–3, transversal):
 
 - O tenant que decide o acesso **sempre deriva do token**; tenant que chega na requisição é
-  declaração conferida contra ele, nunca fonte. A única exceção são as três rotas do cliente na mesa,
-  sem token: o tenant sai da mesa gravada que tem o código (ADR 11.4.0001).
+  declaração conferida contra ele, nunca fonte. As únicas exceções são as três rotas do cliente na mesa
+  e as duas do entregador, sem token: o tenant sai da mesa gravada que tem o código (ADR 11.4.0001) ou do
+  link gravado da saída ([ADR 12.4.0001](../../adr/12_4_0001-the-run-link-opens-one-run-and-settles-its-stops.md)).
 - O tenant aparece no caminho da requisição **só** quando o BC é dono do restaurante como recurso
   endereçável (identity é; staff não — os dois BCs que o ADR mede;
   [`shift-scheduling.md`](../scheduling/shift-scheduling.md) §3.10.2 aplica a mesma leitura a scheduling) ou quando o ator age fora do próprio tenant

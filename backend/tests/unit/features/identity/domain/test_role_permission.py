@@ -68,6 +68,7 @@ def test_permission_e_conjunto_fechado() -> None:
         "manage_deliveries",
         "view_module_settings",
         "manage_pos_connection",
+        "view_hub",
     }
 
 
@@ -131,6 +132,7 @@ def test_mapa_de_permissoes_e_total_sobre_todos_os_papeis() -> None:
                 Permission.MANAGE_DELIVERIES,
                 Permission.VIEW_MODULE_SETTINGS,
                 Permission.MANAGE_POS_CONNECTION,
+                Permission.VIEW_HUB,
             },
         ),
         (
@@ -153,6 +155,7 @@ def test_mapa_de_permissoes_e_total_sobre_todos_os_papeis() -> None:
                 Permission.MANAGE_ATTENDANCE,
                 Permission.MANAGE_DELIVERIES,
                 Permission.VIEW_MODULE_SETTINGS,
+                Permission.VIEW_HUB,
             },
         ),
         (
@@ -348,6 +351,15 @@ def test_entregas_sao_do_dono_e_do_gerente_e_por_unidade() -> None:
         Role.MANAGER,
     ]
     assert Permission.MANAGE_DELIVERIES not in TENANT_WIDE_PERMISSIONS
+
+
+def test_o_hub_e_do_dono_e_do_gerente_que_tambem_veem_o_ponto() -> None:
+    """ADR 8.2.0001 — por unidade; quem vê o hub detém o que o ponto exige para ler."""
+    who = [r for r in Role if Permission.VIEW_HUB in r.permissions]
+
+    assert who == [Role.OWNER, Role.MANAGER]
+    assert all(Permission.MANAGE_ATTENDANCE in role.permissions for role in who)
+    assert Permission.VIEW_HUB not in TENANT_WIDE_PERMISSIONS
 
 
 def test_so_o_dono_mexe_na_ligacao_com_o_pdv() -> None:
