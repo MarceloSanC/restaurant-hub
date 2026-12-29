@@ -87,7 +87,7 @@ export function DepletionLeftOut({ unitId, depletion }: { unitId: string; deplet
           id="counted"
           title="Insumo já contado"
           count={counted.length}
-          help="A contagem veio depois deste dia e já viu a prateleira sem o que foi vendido, então ela é que vale. Conte de novo só se o saldo estiver errado."
+          help="A contagem veio depois da baixa ou depois deste dia, e o saldo dela é que vale: descontar a venda de novo tiraria a mesma quantidade duas vezes. Se a casa ainda vendia quando contou, o que saiu depois não está no saldo: conte de novo."
         >
           {counted.map((line) => (
             <li key={line.ingredient_id} className="flex items-center gap-3 px-3 py-2.5 text-sm sm:px-4">
