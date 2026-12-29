@@ -42,9 +42,9 @@ de cada rota, e a divergência apareceria como um 422 do framework satisfazendo 
 critério de staff — exatamente o defeito que este módulo existe para não ter.
 """
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from http import HTTPStatus
-from typing import Any, Final, get_args, get_origin
+from typing import Annotated, Any, Final, get_args, get_origin
 
 import pytest
 from fastapi.routing import APIRoute
@@ -839,26 +839,39 @@ def _elemento_de(anotacao: object) -> object:
     return None
 
 
-def _descendo(anotacao: object, resto: Caminho) -> object:
-    """A anotação alcançada por um resto de caminho — índice desce por lista."""
-    if not resto:
-        return anotacao
-    if isinstance(resto[0], int):
-        return _descendo(_elemento_de(anotacao), resto[1:])
-    for aninhado in _modelos_em(anotacao):
-        if resto[0] in aninhado.model_fields:
-            return _anotacao_no_caminho(aninhado, resto)
+def _teto_em(metadados: Iterable[object]) -> int | None:
+    """O `max_length` entre os metadados de um campo ou de um `Annotated`."""
+    for metadado in metadados:
+        for restricao in (metadado, *getattr(metadado, "metadata", ())):
+            teto = getattr(restricao, "max_length", None)
+            if isinstance(teto, int):
+                return teto
     return None
 
 
-def _anotacao_no_caminho(modelo: type[BaseModel], caminho: Caminho) -> object:
-    """A anotação declarada para um caminho, descendo por aninhados e por listas."""
+def _descendo(anotacao: object, teto: int | None, resto: Caminho) -> tuple[object, int | None]:
+    """A anotação alcançada por um resto de caminho, e o teto dela — índice desce por lista."""
+    if not resto:
+        if get_origin(anotacao) is Annotated:
+            tipo, *metadados = get_args(anotacao)
+            return tipo, _teto_em(metadados)
+        return anotacao, teto
+    if isinstance(resto[0], int):
+        return _descendo(_elemento_de(anotacao), None, resto[1:])
+    for aninhado in _modelos_em(anotacao):
+        if resto[0] in aninhado.model_fields:
+            return _anotacao_no_caminho(aninhado, resto)
+    return None, None
+
+
+def _anotacao_no_caminho(modelo: type[BaseModel], caminho: Caminho) -> tuple[object, int | None]:
+    """A anotação e o teto declarados para um caminho, descendo por aninhados e por listas."""
     nome, resto = caminho[0], caminho[1:]
     assert isinstance(nome, str), "o primeiro passo de um caminho é sempre um campo"
     campo = modelo.model_fields.get(nome)
     if campo is None:
-        return None
-    return _descendo(campo.annotation, resto)
+        return None, None
+    return _descendo(campo.annotation, _teto_em(campo.metadata), resto)
 
 
 def _escalares(valor: object, prefixo: Caminho = ()) -> list[Caminho]:
@@ -916,7 +929,7 @@ def _com_valor_em(corpo: dict[str, Any], caminho: Caminho, valor: str) -> dict[s
     return resultado
 
 
-def _quem_parseia(chave_da_rota: ChaveDeRota, caminho: Caminho) -> str:
+def _quem_parseia(chave_da_rota: ChaveDeRota, caminho: Caminho, valor: str = "") -> str:
     """Quem recusa um valor degenerado neste campo: `"staff"` ou `"framework"`.
 
     Um campo declarado `str` chega **intacto** ao router, e é staff quem o converte e
@@ -924,11 +937,17 @@ def _quem_parseia(chave_da_rota: ChaveDeRota, caminho: Caminho) -> str:
     `bool` ou `Literal` é parseado pelo **framework** antes de o handler rodar, e lixo
     nele é erro de **forma** — `validation_error` é a resposta correta, e exigir corpo
     de staff seria exigir que staff assumisse uma recusa que não é dele.
+
+    O teto de tamanho também é do **framework** (ADR 0.0.0041): num campo `str` com
+    `max_length`, só o `valor` que passa dele para antes do router.
     """
     modelo = _schema_do_corpo(chave_da_rota)
     if modelo is None:
         return "framework"
-    return "staff" if _anotacao_no_caminho(modelo, caminho) is str else "framework"
+    tipo, teto = _anotacao_no_caminho(modelo, caminho)
+    if tipo is not str or (teto is not None and len(valor) > teto):
+        return "framework"
+    return "staff"
 
 
 def _campos_escalares(chave_da_rota: ChaveDeRota) -> list[Caminho]:
@@ -1130,8 +1149,6 @@ async def test_ca24_nenhum_campo_escalar_do_corpo_devolve_500(
     """
     corpo = ROTAS[chave_da_rota].body(recursos)
     assert corpo is not None
-    exige_corpo_de_staff = _quem_parseia(chave_da_rota, caminho) == "staff"
-
     for valor in _VALORES_ADVERSARIAIS:
         resposta = await _requisitar(
             client,
@@ -1148,6 +1165,7 @@ async def test_ca24_nenhum_campo_escalar_do_corpo_devolve_500(
         assert resposta.status_code < HTTPStatus.INTERNAL_SERVER_ERROR, (
             f"{onde} devolveu {resposta.status_code}: {resposta.text}"
         )
+        exige_corpo_de_staff = _quem_parseia(chave_da_rota, caminho, valor) == "staff"
         if resposta.status_code == HTTPStatus.UNPROCESSABLE_ENTITY and exige_corpo_de_staff:
             assert resposta.json()["type"] == _DISCRIMINADOR_DE_STAFF, (
                 f"{onde} recebeu um 422 que não é de staff: {resposta.text}"
