@@ -4,7 +4,8 @@
 ninguém, e recebe um e-mail escolhido por quem chama — de modo que qualquer
 diferença observável entre "existe" e "não existe" vira enumeração de contas. Por
 isso ele não levanta em nenhum dos dois caminhos, não devolve nada que os
-distinga, e absorve a falha do envio.
+distinga, e absorve a falha do envio. A única recusa é a do limite de tentativas (ADR 0.0.0038),
+decidida antes da consulta e por isso igual nos dois.
 
 **A absorção da falha do `EmailSender` é a parte contraintuitiva, e é
 indispensável** (concept §5 regra 8). `send` só é chamado quando o e-mail
@@ -55,6 +56,7 @@ from restaurant_hub.features.identity.application.ports.out.unit_of_work import 
 from restaurant_hub.features.identity.application.ports.out.user_repository import (
     UserRepository,
 )
+from restaurant_hub.features.identity.application.use_cases._attempt_limit import AttemptGate
 from restaurant_hub.features.identity.application.use_cases._invitation import (
     issue_setup_token,
 )
@@ -85,6 +87,7 @@ class RequestPasswordResetUseCase:
         reset_ttl: timedelta,
         base_url: str,
         unit_of_work: UnitOfWork,
+        attempts: AttemptGate,
     ) -> None:
         self._users = users
         self._tokens = tokens
@@ -95,14 +98,20 @@ class RequestPasswordResetUseCase:
         self._reset_ttl = reset_ttl
         self._base_url = base_url
         self._unit_of_work = unit_of_work
+        self._attempts = attempts
 
     def execute(self, command: RequestPasswordResetCommand) -> None:
-        """Processa o pedido. **Nunca levanta e nunca devolve nada.**
+        """Processa o pedido. **Não devolve nada, e só levanta pelo limite de tentativas.**
 
         As duas propriedades são o contrato: um retorno diferente ou uma exceção
         num dos caminhos distinguiria e-mail cadastrado de não cadastrado, que é
         exatamente o que a regra 7 do concept proíbe.
+
+        Raises:
+            TooManyAttemptsError: tentativas demais no minuto, haja conta ou não.
         """
+        self._attempts.admit(command.origin, command.email)
+
         credentials = self._users.find_credentials_by_email(command.email)
         if credentials is None or not credentials.user.is_active:
             # Silêncio deliberado. Não levanta, não registra, não envia — e o

@@ -35,7 +35,8 @@ export interface paths {
          * @description Autentica por e-mail e senha e abre uma sessão de refresh.
          *
          *     Pública por definição. E-mail malformado levanta `InvalidEmailError` (422)
-         *     antes de qualquer consulta — sem custo e sem tocar o banco.
+         *     antes de qualquer consulta — sem custo e sem tocar o banco. Tentativas demais no
+         *     minuto são 429 com `Retry-After`, tenha o e-mail conta ou não.
          */
         post: operations["login_api_v1_auth_login_post"];
         delete?: never;
@@ -489,6 +490,9 @@ export interface paths {
          * Request Password Reset
          * @description Pede a redefinição de senha. **Sempre 202, sempre com o mesmo corpo.**
          *
+         *     A exceção é o 429 do limite de tentativas, com `Retry-After`: conta igual com conta e sem
+         *     conta (ADR 0.0.0038).
+         *
          *     Pública por definição, e é justamente por isso que a resposta não pode
          *     depender de o e-mail existir. **202 e não 200**: o servidor aceitou o pedido
          *     e não afirma nada sobre o que fez com ele — que é literalmente a semântica
@@ -531,6 +535,9 @@ export interface paths {
          *     O usuário alvo **não** vem do corpo: sai do registro que o servidor gravou ao
          *     emitir o token. Token desconhecido, expirado, já usado ou de usuário apagado
          *     produzem o mesmo 401 de corpo constante.
+         *
+         *     Senha fora da regra (ADR 0.0.0038) é 422 antes de o token ser lido: não o gasta nem diz se
+         *     ele vale.
          */
         post: operations["set_password_api_v1_auth_password_post"];
         delete?: never;
@@ -2443,6 +2450,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/signups/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Signup Availability
+         * @description Se o cadastro público está aberto, e a versão dos termos que ele aceita. Sem login.
+         */
+        get: operations["get_signup_availability_api_v1_signups_availability_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/signups": {
         parameters: {
             query?: never;
@@ -3381,6 +3408,7 @@ export interface components {
             /**
              * Password
              * Format: password
+             * @description De 12 a 128 caracteres quaisquer.
              */
             password: string;
             /** Role */
@@ -5444,6 +5472,7 @@ export interface components {
             /**
              * Password
              * Format: password
+             * @description De 12 a 128 caracteres quaisquer.
              */
             password: string;
         };
@@ -5508,6 +5537,16 @@ export interface components {
              * Format: date-time
              */
             linked_at: string;
+        };
+        /**
+         * SignupAvailabilityResponse
+         * @description Se o cadastro está aberto. `terms_version` é a que `POST /signups` aceita, ou `null`.
+         */
+        SignupAvailabilityResponse: {
+            /** Is Open */
+            is_open: boolean;
+            /** Terms Version */
+            terms_version: string | null;
         };
         /**
          * SignupRequest
@@ -10554,6 +10593,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_signup_availability_api_v1_signups_availability_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignupAvailabilityResponse"];
                 };
             };
         };

@@ -6,7 +6,6 @@ cliques no mesmo link receberia o 409 de identity, com o id do restaurante no te
 
 from restaurant_hub.features.billing.application.errors import InvalidSignupLinkError
 from restaurant_hub.features.billing.application.ports.out.owner_accounts import OwnerEmail
-from restaurant_hub.features.billing.domain.entities.signup import is_storable_text
 from restaurant_hub.features.billing.domain.exceptions.errors import InvalidSignupError
 from restaurant_hub.features.billing.domain.value_objects.identifiers import TenantId
 from restaurant_hub.features.identity.application.facade import (
@@ -24,9 +23,7 @@ class LocalOwnerAccounts:
         self._signup = signup
 
     def check_email(self, raw: str) -> OwnerEmail:
-        """L-OA1. O surrogate solto passa no formato de identity e pararia o banco."""
-        if not is_storable_text(raw):
-            raise InvalidSignupError("e-mail inválido")
+        """L-OA1. O formato é de identity, que recusa também o que o banco não guarda."""
         try:
             found = self._signup.email(raw)
         except InvalidEmailError as exc:

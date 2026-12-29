@@ -56,6 +56,7 @@ from restaurant_hub.features.identity.application.errors import (
     SessionFingerprintAlreadyExistsError,
     TenantNotVisibleError,
     TenantScopeRequiredError,
+    TooManyAttemptsError,
     UnitAlreadyExistsError,
     UnitMembershipAlreadyExistsError,
     UnitNotFoundError,
@@ -71,6 +72,7 @@ from restaurant_hub.features.identity.domain.exceptions.errors import (
     InvalidEmailError,
     InvalidIdentifierError,
     InvalidNameError,
+    InvalidPasswordError,
     InvalidRoleError,
     InvalidTimezoneError,
     MissingModuleError,
@@ -93,6 +95,7 @@ HTTP_FORBIDDEN: Final = 403
 HTTP_NOT_FOUND: Final = 404
 HTTP_CONFLICT: Final = 409
 HTTP_UNPROCESSABLE: Final = 422
+HTTP_TOO_MANY_REQUESTS: Final = 429
 HTTP_INTERNAL_SERVER_ERROR: Final = 500
 
 # Corpos CONSTANTES das faixas 401 e 403 (concept §5 regra 10).
@@ -173,8 +176,11 @@ IDENTITY_ERROR_STATUS: Final[dict[type[IdentityFailure], int]] = {
     LastOwnerError: HTTP_CONFLICT,
     # Stage 13.6 — outra edição dos módulos entrou antes (ADR 13.6.0001).
     ModuleSettingsVersionConflictError: HTTP_CONFLICT,
+    # 429 — limite de tentativas do minuto, com `Retry-After` (ADR 0.0.0038).
+    TooManyAttemptsError: HTTP_TOO_MANY_REQUESTS,
     # 422 — invariante de domínio violada pelo conteúdo enviado.
     InvalidEmailError: HTTP_UNPROCESSABLE,
+    InvalidPasswordError: HTTP_UNPROCESSABLE,
     InvalidRoleError: HTTP_UNPROCESSABLE,
     InvalidNameError: HTTP_UNPROCESSABLE,
     InvalidIdentifierError: HTTP_UNPROCESSABLE,
@@ -220,6 +226,9 @@ def resolve_status(exc: IdentityFailure) -> int:
 
 # Faixas cujo corpo esconde a causa — e por isso são as que a registram no log.
 _SUPPRESSED_STATUSES: Final = frozenset({HTTP_UNAUTHORIZED, HTTP_FORBIDDEN})
+# O 429 não esconde nada, mas é por ele que quem opera vê a rajada, ou um proxy não declarado que
+# junta todo mundo numa origem só (ADR 0.0.0038). Sem o e-mail tentado, como as outras.
+_LOGGED_STATUSES: Final = _SUPPRESSED_STATUSES | {HTTP_TOO_MANY_REQUESTS}
 
 # Teto da cadeia de causas percorrida. As cadeias reais têm até dois elos
 # (`UnitNotVisibleError` <- `UnitNotFoundError`); o teto só impede que uma
@@ -343,7 +352,7 @@ def build_error_response(exc: IdentityFailure) -> JSONResponse:
     if status >= HTTP_INTERNAL_SERVER_ERROR:
         return JSONResponse(status_code=status, content=_BODY_5XX)
 
-    # 404, 409 e 422 — as faixas que sobram — mantêm `str(exc)`: a mensagem
+    # 404, 409, 422 e 429 — as faixas que sobram — mantêm `str(exc)`: a mensagem
     # descreve um recurso que o próprio cliente nomeou ou uma invariante que o
     # payload dele violou, e as checagens de escopo rodam antes, de modo que ela
     # só fala do tenant do ator.
@@ -354,7 +363,10 @@ def build_error_response(exc: IdentityFailure) -> JSONResponse:
     if isinstance(exc, ModuleSettingsVersionConflictError):
         content["expected_version"] = exc.expected_version
         content["current_version"] = exc.current_version
-    return JSONResponse(status_code=status, content=content)
+    headers = (
+        {"Retry-After": str(exc.retry_after)} if isinstance(exc, TooManyAttemptsError) else None
+    )
+    return JSONResponse(status_code=status, content=content, headers=headers)
 
 
 def register_identity_error_handlers(app: FastAPI) -> None:
@@ -369,6 +381,6 @@ def register_identity_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(IdentityError)
     async def identity_error_handler(request: Request, exc: IdentityFailure) -> JSONResponse:
         status = resolve_status(exc)
-        if status in _SUPPRESSED_STATUSES:
+        if status in _LOGGED_STATUSES:
             _log_suppressed_cause(request, exc, status)
         return build_error_response(exc)

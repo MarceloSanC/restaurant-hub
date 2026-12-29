@@ -95,3 +95,11 @@ Configuração candidata: other limits per environment; the same counter on logi
 - OWASP Authentication Cheat Sheet,
   <https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html>.
 - RFC 6585, <https://www.rfc-editor.org/rfc/rfc6585.html>.
+
+## Nota — a disponibilidade do cadastro é pública, e o login ganhou limite
+
+**2026-12-29 — issue #425 ([ADR 0.0.0038](./0_0_0038-login-attempts-are-limited-per-origin-and-new-passwords-have-a-minimum-length.md)).**
+`GET /signups/availability` existe também com o cadastro desligado, e diz isso; as duas rotas de
+§Decision 7 continuam sem existir. O login e o pedido de redefinição têm limite desde então, o que
+encerra a última linha de §Consequences, com o contador em memória, de janela de um minuto. Nota
+*append-only*; o corpo acima não foi editado.

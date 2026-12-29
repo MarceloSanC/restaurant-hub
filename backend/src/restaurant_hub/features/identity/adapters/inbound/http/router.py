@@ -119,8 +119,10 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UserId,
 )
 from restaurant_hub.features.identity.domain.value_objects.module_settings import ModuleSettings
+from restaurant_hub.features.identity.domain.value_objects.new_password import NewPassword
 from restaurant_hub.features.identity.domain.value_objects.permission import Permission
 from restaurant_hub.features.identity.domain.value_objects.role import Role
+from restaurant_hub.shared.application.network_origin import network_origin
 
 from .dependencies import AuthenticatedActor, IdentityGuard
 from .schemas import (
@@ -153,6 +155,9 @@ from .schemas import (
 )
 
 router = APIRouter(tags=["identity"])
+
+# Identificador do caminho, que vai ao banco como veio: o byte NUL é 422 aqui, não 500 lá.
+PathId = Annotated[str, Path(pattern=r"^[^\x00]+$")]
 
 
 def _not_wired(name: str) -> Never:
@@ -240,6 +245,14 @@ def _get_update_module_settings() -> UpdateModuleSettingsUseCase:
 
 def _get_guard() -> IdentityGuard:
     _not_wired("identity_guard")
+
+
+def _request_origin(request: Request) -> str:
+    """De onde veio o pedido, para o limite de tentativas (ADR 0.0.0038).
+
+    O endereço que o servidor informa, nunca um cabeçalho lido aqui.
+    """
+    return network_origin(None if request.client is None else request.client.host)
 
 
 def _authenticated_actor(
@@ -355,17 +368,20 @@ def _token_response(result: AuthenticationResult) -> TokenResponse:
 @router.post("/auth/login", response_model=TokenResponse)
 def login(
     payload: LoginRequest,
+    origin: Annotated[str, Depends(_request_origin)],
     use_case: Annotated[AuthenticateUserUseCase, Depends(_get_authenticate_user)],
 ) -> TokenResponse:
     """Autentica por e-mail e senha e abre uma sessão de refresh.
 
     Pública por definição. E-mail malformado levanta `InvalidEmailError` (422)
-    antes de qualquer consulta — sem custo e sem tocar o banco.
+    antes de qualquer consulta — sem custo e sem tocar o banco. Tentativas demais no
+    minuto são 429 com `Retry-After`, tenha o e-mail conta ou não.
     """
     result = use_case.execute(
         AuthenticateUserCommand(
             email=Email(payload.email),
             plain_password=payload.password.get_secret_value(),
+            origin=origin,
         )
     )
     return _token_response(result)
@@ -513,7 +529,7 @@ def provision_restaurant(
     status_code=status.HTTP_201_CREATED,
 )
 def create_restaurant_owner(
-    restaurant_id: str,
+    restaurant_id: PathId,
     payload: InviteOwnerRequest,
     actor: Annotated[AuthenticatedActor, Depends(_authenticated_actor)],
     guard: Annotated[IdentityGuard, Depends(_get_guard)],
@@ -569,7 +585,7 @@ def create_restaurant_owner(
     status_code=status.HTTP_201_CREATED,
 )
 def create_unit(
-    restaurant_id: str,
+    restaurant_id: PathId,
     payload: CreateUnitRequest,
     actor: Annotated[AuthenticatedActor, Depends(_authenticated_actor)],
     guard: Annotated[IdentityGuard, Depends(_get_guard)],
@@ -605,8 +621,8 @@ def create_unit(
     response_model=UnitResponse,
 )
 def change_unit_timezone(  # noqa: PLR0913 — os dois ids do path, o corpo e as três dependências
-    restaurant_id: str,
-    unit_id: str,
+    restaurant_id: PathId,
+    unit_id: PathId,
     payload: ChangeUnitTimezoneRequest,
     actor: Annotated[AuthenticatedActor, Depends(_authenticated_actor)],
     guard: Annotated[IdentityGuard, Depends(_get_guard)],
@@ -707,7 +723,7 @@ def create_user(
         CreateUserCommand(
             actor_id=actor.claims.subject,
             email=Email(payload.email),
-            plain_password=payload.password.get_secret_value(),
+            new_password=NewPassword(payload.password.get_secret_value()),
             role=target_role,
             tenant_id=authorized.actor_tenant_id,
             unit_ids=unit_ids,
@@ -743,7 +759,7 @@ def list_users(
 
 @router.patch("/users/{user_id}", response_model=UserSummaryResponse)
 def update_user_access(
-    user_id: Annotated[str, Path(pattern=r"^[^\x00]+$")],
+    user_id: PathId,
     payload: UpdateUserAccessRequest,
     actor: Annotated[AuthenticatedActor, Depends(_authenticated_actor)],
     guard: Annotated[IdentityGuard, Depends(_get_guard)],
@@ -783,7 +799,7 @@ def update_user_access(
 
 @router.post("/users/{user_id}/deactivation", response_model=UserSummaryResponse)
 def deactivate_account(
-    user_id: Annotated[str, Path(pattern=r"^[^\x00]+$")],
+    user_id: PathId,
     actor: Annotated[AuthenticatedActor, Depends(_authenticated_actor)],
     guard: Annotated[IdentityGuard, Depends(_get_guard)],
     use_case: Annotated[ChangeAccountStatusUseCase, Depends(_get_change_account_status)],
@@ -805,7 +821,7 @@ def deactivate_account(
 
 @router.post("/users/{user_id}/reactivation", response_model=UserSummaryResponse)
 def reactivate_account(
-    user_id: Annotated[str, Path(pattern=r"^[^\x00]+$")],
+    user_id: PathId,
     actor: Annotated[AuthenticatedActor, Depends(_authenticated_actor)],
     guard: Annotated[IdentityGuard, Depends(_get_guard)],
     use_case: Annotated[ChangeAccountStatusUseCase, Depends(_get_change_account_status)],
@@ -896,9 +912,13 @@ def invite_user(
 )
 def request_password_reset(
     payload: RequestPasswordResetRequest,
+    origin: Annotated[str, Depends(_request_origin)],
     use_case: Annotated[RequestPasswordResetUseCase, Depends(_get_request_password_reset)],
 ) -> Response:
     """Pede a redefinição de senha. **Sempre 202, sempre com o mesmo corpo.**
+
+    A exceção é o 429 do limite de tentativas, com `Retry-After`: conta igual com conta e sem
+    conta (ADR 0.0.0038).
 
     Pública por definição, e é justamente por isso que a resposta não pode
     depender de o e-mail existir. **202 e não 200**: o servidor aceitou o pedido
@@ -914,7 +934,7 @@ def request_password_reset(
     conhecimento que o cliente já tem antes de perguntar, e não revela nada
     sobre a base.
     """
-    use_case.execute(RequestPasswordResetCommand(email=Email(payload.email)))
+    use_case.execute(RequestPasswordResetCommand(email=Email(payload.email), origin=origin))
     return Response(status_code=status.HTTP_202_ACCEPTED)
 
 
@@ -933,11 +953,14 @@ def set_password(
     O usuário alvo **não** vem do corpo: sai do registro que o servidor gravou ao
     emitir o token. Token desconhecido, expirado, já usado ou de usuário apagado
     produzem o mesmo 401 de corpo constante.
+
+    Senha fora da regra (ADR 0.0.0038) é 422 antes de o token ser lido: não o gasta nem diz se
+    ele vale.
     """
     use_case.execute(
         SetPasswordWithTokenCommand(
             token=payload.token.get_secret_value(),
-            plain_password=payload.password.get_secret_value(),
+            new_password=NewPassword(payload.password.get_secret_value()),
         )
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)

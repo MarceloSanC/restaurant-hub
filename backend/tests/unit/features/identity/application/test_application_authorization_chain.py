@@ -57,6 +57,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UnitId,
     UserId,
 )
+from restaurant_hub.features.identity.domain.value_objects.new_password import NewPassword
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 from tests.fakes.features.identity.fake_password_hasher import FakePasswordHasher
 from tests.fakes.features.identity.fake_setup_token_issuer import FakeSetupTokenIssuer
@@ -179,7 +180,11 @@ _CASOS: dict[str, _Caso] = {
     ),
     "create_user owner em B": lambda m, a: m.create_user.execute(
         CreateUserCommand(
-            actor_id=a, email=Email("ob@x.com"), plain_password="s", role=Role.OWNER, tenant_id=_B
+            actor_id=a,
+            email=Email("ob@x.com"),
+            new_password=NewPassword("uma senha comprida"),
+            role=Role.OWNER,
+            tenant_id=_B,
         )
     ),
     "invite_user owner em B": lambda m, a: m.invite_user.execute(
@@ -189,7 +194,7 @@ _CASOS: dict[str, _Caso] = {
         CreateUserCommand(
             actor_id=a,
             email=Email("pa@x.com"),
-            plain_password="s",
+            new_password=NewPassword("uma senha comprida"),
             role=Role.PLATFORM_ADMIN,
             tenant_id=None,
         )
@@ -277,7 +282,7 @@ def test_gerente_cria_funcionario_na_propria_unidade() -> None:
         CreateUserCommand(
             actor_id=UserId("manager-a"),
             email=Email("func@x.com"),
-            plain_password="s",
+            new_password=NewPassword("uma senha comprida"),
             role=Role.EMPLOYEE,
             tenant_id=_A,
             unit_ids=(_UA,),

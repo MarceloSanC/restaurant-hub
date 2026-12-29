@@ -467,3 +467,10 @@ O comando `send-table-orders` precisa saber quais unidades têm pedido por envia
 restaurante. O use case fica **fora** pela mesma razão de `ListLinkedUnitsUseCase` (ADR 10.4.0001 §2): atravessa os
 restaurantes, devolve só endereços e não tem rota. Ler e enviar os pedidos de cada unidade é autorizado.
 `test_use_cases_authorize.py` de ordering o lista pelo nome. Nota *append-only*; o corpo acima não foi editado.
+
+## Nota — a disponibilidade do cadastro não tem ator
+
+**2026-12-29 — issue #425 ([ADR 0.0.0038](./0_0_0038-login-attempts-are-limited-per-origin-and-new-passwords-have-a-minimum-length.md)).**
+Em billing, `GetSignupAvailabilityUseCase` é exclusão nomeada: a tela de quem ainda não tem conta
+pergunta, e a resposta é só a configuração do servidor. O inventário de identity não muda. Nota
+*append-only*; o corpo acima não foi editado.

@@ -100,6 +100,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UserId,
 )
 from restaurant_hub.features.identity.domain.value_objects.module_settings import ModuleSettings
+from restaurant_hub.features.identity.domain.value_objects.new_password import NewPassword
 from restaurant_hub.features.identity.domain.value_objects.permission import Permission
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 from tests.fakes.features.identity.fake_password_hasher import FakePasswordHasher
@@ -277,7 +278,7 @@ def _create_user(autorizador: object) -> Montagem:
         CreateUserCommand(
             actor_id=ATOR,
             email=Email("novo-dono@x.com"),
-            plain_password="s3nha",
+            new_password=NewPassword("s3nha-de-teste"),
             role=Role.OWNER,
             tenant_id=TENANT,
             unit_ids=UNIDADES_PEDIDAS,

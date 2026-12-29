@@ -65,6 +65,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UnitId,
     UserId,
 )
+from restaurant_hub.features.identity.domain.value_objects.new_password import NewPassword
 from restaurant_hub.features.identity.domain.value_objects.permission import Permission
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 from tests.fakes.features.identity.stub_action_authorizers import TEST_ACTOR_ID
@@ -149,7 +150,7 @@ def test_create_user_command_tem_unit_ids_vazio_por_padrao() -> None:
     command = CreateUserCommand(
         actor_id=TEST_ACTOR_ID,
         email=Email("dono@x.com"),
-        plain_password="s3nha",
+        new_password=NewPassword("s3nha-de-teste"),
         role=Role.OWNER,
         tenant_id=RestaurantId("rest-1"),
     )
@@ -176,7 +177,9 @@ def test_commands_carregam_os_campos_declarados() -> None:
     # Issue #198 — sem fuso declarado, o command leva o default do domínio.
     assert unit_command.timezone == "America/Sao_Paulo"
 
-    auth_command = AuthenticateUserCommand(email=Email("dono@x.com"), plain_password="s3nha")
+    auth_command = AuthenticateUserCommand(
+        email=Email("dono@x.com"), plain_password="s3nha", origin="203.0.113.7"
+    )
     assert auth_command.email.value == "dono@x.com"
 
     authorize = AuthorizeActionCommand(

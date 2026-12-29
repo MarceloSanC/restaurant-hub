@@ -49,8 +49,10 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UnitId,
     UserId,
 )
+from restaurant_hub.features.identity.domain.value_objects.new_password import NewPassword
 from restaurant_hub.features.identity.domain.value_objects.permission import Permission
 from restaurant_hub.features.identity.domain.value_objects.role import Role
+from tests.fakes.features.identity.attempts import ORIGIN, open_gate
 from tests.fakes.features.identity.fake_password_hasher import FakePasswordHasher
 from tests.fakes.features.identity.fake_setup_token_issuer import FakeSetupTokenIssuer
 from tests.fakes.features.identity.fake_token_issuer import FakeTokenIssuer
@@ -127,7 +129,7 @@ class _Sistema:
             users, restaurants, units, hasher, ids, RecordingActionAuthorizer()
         )
         self.authenticate = AuthenticateUserUseCase(
-            users, sessions, hasher, issuer, ids, clock, _ACCESS_TTL, _REFRESH_TTL
+            users, sessions, hasher, issuer, ids, clock, _ACCESS_TTL, _REFRESH_TTL, open_gate()
         )
         self.authorize = AuthorizeActionUseCase(users, units)
 
@@ -156,7 +158,7 @@ def _montar_restaurante_com_gerente() -> tuple[_Sistema, RestaurantId, UnitId, U
         CreateUserCommand(
             actor_id=TEST_ACTOR_ID,
             email=Email("gerente@cantina.com"),
-            plain_password=_SENHA_GERENTE,
+            new_password=NewPassword(_SENHA_GERENTE),
             role=Role.MANAGER,
             tenant_id=tenant,
             unit_ids=(UnitId(centro.id),),
@@ -177,7 +179,9 @@ def test_fluxo_completo_de_tenancy_ate_autorizacao() -> None:
     # A credencial gravada na criação autentica de fato — prova que `hash` e
     # `verify` casam através do port, e não apenas dentro de cada teste unitário.
     autenticacao = sistema.authenticate.execute(
-        AuthenticateUserCommand(email=Email("gerente@cantina.com"), plain_password=_SENHA_GERENTE)
+        AuthenticateUserCommand(
+            email=Email("gerente@cantina.com"), plain_password=_SENHA_GERENTE, origin=ORIGIN
+        )
     )
     assert autenticacao.user_id == gerente_id
 
@@ -228,7 +232,7 @@ def test_fluxo_com_dono_enxerga_as_duas_unidades_do_tenant() -> None:
         CreateUserCommand(
             actor_id=TEST_ACTOR_ID,
             email=Email("dono@cantina.com"),
-            plain_password="s3nha-dono",
+            new_password=NewPassword("s3nha-dono-longa"),
             role=Role.OWNER,
             tenant_id=tenant,
         )
@@ -258,7 +262,7 @@ def test_fluxo_nega_funcionario_por_falta_de_permissao() -> None:
         CreateUserCommand(
             actor_id=TEST_ACTOR_ID,
             email=Email("funcionario@cantina.com"),
-            plain_password="s3nha-func",
+            new_password=NewPassword("s3nha-func-longa"),
             role=Role.EMPLOYEE,
             tenant_id=tenant,
             unit_ids=(centro,),
@@ -266,7 +270,9 @@ def test_fluxo_nega_funcionario_por_falta_de_permissao() -> None:
     )
 
     autenticacao = sistema.authenticate.execute(
-        AuthenticateUserCommand(email=Email("funcionario@cantina.com"), plain_password="s3nha-func")
+        AuthenticateUserCommand(
+            email=Email("funcionario@cantina.com"), plain_password="s3nha-func-longa", origin=ORIGIN
+        )
     )
     assert autenticacao.user_id == funcionario.id
 

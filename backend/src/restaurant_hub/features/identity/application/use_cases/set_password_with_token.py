@@ -118,7 +118,7 @@ class SetPasswordWithTokenUseCase:
             raise InvalidSetupTokenError()
 
         # Antes da unidade — ver a nota 2 do módulo (R5).
-        new_hash = self._hasher.hash(command.plain_password)
+        new_hash = self._hasher.hash(command.new_password.value)
 
         with self._unit_of_work.transaction():
             if not self._tokens.consume(token.id, now):

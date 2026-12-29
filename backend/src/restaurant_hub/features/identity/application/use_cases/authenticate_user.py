@@ -16,6 +16,9 @@ portanto, não devolve nenhum refresh token utilizável (ADR 2.2.0001).
 **3. Conta desativada responde como senha errada** (issue #259, ADR 0.0.0036). A situação
 só é olhada **depois** de o hash ser verificado, para que o tempo também não a distinga.
 
+**4. O limite de tentativas vem antes de tudo** (ADR 0.0.0038), e conta igual com conta e sem
+conta. Acima dele a senha nem é conferida: a certa e a errada recebem a mesma recusa.
+
 Nenhuma sessão é criada em caminho de falha.
 """
 
@@ -42,6 +45,7 @@ from restaurant_hub.features.identity.application.ports.out.token_issuer import 
 from restaurant_hub.features.identity.application.ports.out.user_repository import (
     UserRepository,
 )
+from restaurant_hub.features.identity.application.use_cases._attempt_limit import AttemptGate
 from restaurant_hub.shared.application.ports.out.clock import Clock
 from restaurant_hub.shared.application.ports.out.id_generator import IdGenerator
 
@@ -65,6 +69,7 @@ class AuthenticateUserUseCase:
         clock: Clock,
         access_token_ttl: timedelta,
         refresh_token_ttl: timedelta,
+        attempts: AttemptGate,
     ) -> None:
         self._users = users
         self._sessions = sessions
@@ -74,14 +79,18 @@ class AuthenticateUserUseCase:
         self._clock = clock
         self._access_token_ttl = access_token_ttl
         self._refresh_token_ttl = refresh_token_ttl
+        self._attempts = attempts
 
     def execute(self, command: AuthenticateUserCommand) -> AuthenticationResult:
         """Autentica e abre a sessão.
 
         Raises:
+            TooManyAttemptsError: tentativas demais no minuto (`AttemptGate.admit`).
             InvalidCredentialsError: e-mail inexistente, senha incorreta **ou** conta
                 desativada — deliberadamente a mesma exceção, com a mesma mensagem.
         """
+        self._attempts.admit(command.origin, command.email)
+
         credentials = self._users.find_credentials_by_email(command.email)
 
         if credentials is None:

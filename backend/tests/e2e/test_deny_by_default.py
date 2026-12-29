@@ -103,6 +103,10 @@ ROTAS_PUBLICAS: dict[tuple[str, str], str] = {
         "quem se cadastra ainda não tem conta; a rota só grava um pedido pendente, sob limite de "
         "tentativas, e responde o mesmo haja conta ou não (ADR 13.5.0002)"
     ),
+    ("GET", f"{API}/signups/availability"): (
+        "a tela de quem ainda não tem conta pergunta se o cadastro está aberto; só diz o que a "
+        "configuração do servidor diz (ADR 0.0.0038)"
+    ),
     ("POST", f"{API}/signups/confirmations"): (
         "a autoridade é o link que só chegou à caixa do dono, por e-mail (ADR 13.5.0001)"
     ),
@@ -474,6 +478,8 @@ def test_a_allowlist_de_rotas_publicas_nao_cresceu() -> None:
         ("POST", f"{API}/auth/password"),
         ("GET", "/health"),
         ("POST", f"{API}/signups"),
+        # Issue #425.
+        ("GET", f"{API}/signups/availability"),
         ("POST", f"{API}/signups/confirmations"),
         # Stage 11.4.
         ("GET", f"{API}/table-ordering/menu"),

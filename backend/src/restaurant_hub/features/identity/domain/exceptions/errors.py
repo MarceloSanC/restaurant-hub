@@ -6,7 +6,11 @@ garante-se apenas a hierarquia e a mensagem; nenhuma exceção carrega estado al
 texto. O que cada uma vira para quem chamou é decidido pelo adapter de entrada.
 """
 
+from typing import Final
+
 from restaurant_hub.shared.domain.exceptions.base import DomainError
+
+_ECHOED_EMAIL: Final = 254
 
 
 class IdentityError(DomainError):
@@ -17,7 +21,12 @@ class InvalidEmailError(IdentityError):
     """E-mail com formato inválido (ver `Email`)."""
 
     def __init__(self, value: str) -> None:
-        super().__init__(f"e-mail inválido: {value!r}")
+        # O texto vem de quem pede e volta na resposta: só o começo dele.
+        super().__init__(f"e-mail inválido: {value[:_ECHOED_EMAIL]!r}")
+
+
+class InvalidPasswordError(IdentityError):
+    """Senha nova fora da regra (ver `NewPassword`). A mensagem nunca traz a senha."""
 
 
 class InvalidIdentifierError(IdentityError):
@@ -34,7 +43,7 @@ class InvalidIdentifierError(IdentityError):
 
 
 class InvalidNameError(IdentityError):
-    """Nome obrigatório vazio numa entidade do BC.
+    """Nome obrigatório vazio, ou com caractere que o banco não guarda, numa entidade do BC.
 
     É erro de negócio, não `ValueError`: um `ValueError` cru não é erro do BC, e
     nenhuma borda saberia classificá-lo — chegaria a quem chamou como falha do
@@ -42,7 +51,7 @@ class InvalidNameError(IdentityError):
     """
 
     def __init__(self, entity: str) -> None:
-        super().__init__(f"nome de {entity} não pode ser vazio")
+        super().__init__(f"nome de {entity} não pode ser vazio nem ter caractere inválido")
 
 
 class InvalidTimezoneError(IdentityError):

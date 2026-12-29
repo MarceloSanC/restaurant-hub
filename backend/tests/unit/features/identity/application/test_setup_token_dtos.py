@@ -16,6 +16,7 @@ from restaurant_hub.features.identity.application.dtos.setup_tokens import (
 )
 from restaurant_hub.features.identity.application.errors import InvalidSetupTokenError
 from restaurant_hub.features.identity.domain.value_objects.identifiers import UserId
+from restaurant_hub.features.identity.domain.value_objects.new_password import NewPassword
 
 _AGORA = datetime(2026, 7, 20, 12, 0, tzinfo=UTC)
 
@@ -86,10 +87,12 @@ class TestSetPasswordWithTokenCommand:
         """
         nomes = {campo.name for campo in dataclasses.fields(SetPasswordWithTokenCommand)}
 
-        assert nomes == {"token", "plain_password"}
+        assert nomes == {"token", "new_password"}
 
     def test_nem_token_nem_senha_aparecem_no_repr(self) -> None:
-        comando = SetPasswordWithTokenCommand(token="token-vivo", plain_password="senha-em-claro")
+        comando = SetPasswordWithTokenCommand(
+            token="token-vivo", new_password=NewPassword("senha-em-claro")
+        )
 
         assert "token-vivo" not in repr(comando)
         assert "senha-em-claro" not in repr(comando)

@@ -31,3 +31,10 @@ class ConfirmSignupResponse(BaseModel):
     """
 
     setup_link: Annotated[str, Field(json_schema_extra={"x-credential": True})]
+
+
+class SignupAvailabilityResponse(BaseModel):
+    """Se o cadastro está aberto. `terms_version` é a que `POST /signups` aceita, ou `null`."""
+
+    is_open: bool
+    terms_version: str | None

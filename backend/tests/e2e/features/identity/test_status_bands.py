@@ -22,6 +22,7 @@ from restaurant_hub.features.identity.adapters.inbound.http.error_handlers impor
     IDENTITY_ERROR_STATUS,
 )
 from restaurant_hub.features.identity.domain.entities.user import User
+from restaurant_hub.shared.infrastructure.config.settings import Settings
 from tests.e2e.features.identity.conftest import (
     ADMIN_EMAIL,
     API,
@@ -44,6 +45,7 @@ FAIXAS_DO_MAPA = (
     HTTPStatus.NOT_FOUND,
     HTTPStatus.CONFLICT,
     HTTPStatus.UNPROCESSABLE_ENTITY,
+    HTTPStatus.TOO_MANY_REQUESTS,
     HTTPStatus.INTERNAL_SERVER_ERROR,
 )
 
@@ -105,6 +107,19 @@ async def _cenario_422(client: AsyncClient, admin: dict, caixa: RecordingEmailSe
     )
 
 
+async def _cenario_429(client: AsyncClient, _admin: dict, _caixa: RecordingEmailSender) -> Response:
+    """Pedidos de redefinição além do limite do minuto, com os números de fábrica (issue #425)."""
+    limite = Settings.model_fields["password_reset_account_limit"].default
+    # O dobro: o minuto pode virar no meio, e a contagem recomeça.
+    for _ in range(2 * limite + 1):
+        resposta = await client.post(
+            f"{API}/auth/password-reset-requests", json={"email": "ninguem@x.com"}
+        )
+        if resposta.status_code == HTTPStatus.TOO_MANY_REQUESTS:
+            break
+    return resposta
+
+
 async def _cenario_500(client: AsyncClient, admin: dict, caixa: RecordingEmailSender) -> Response:
     """O e-mail do convite não sai, com a conta já gravada (issue #170)."""
     caixa.start_failing(EmailSenderFailure("fora"))
@@ -121,6 +136,7 @@ CENARIOS: dict[
     HTTPStatus.NOT_FOUND: _cenario_404,
     HTTPStatus.CONFLICT: _cenario_409,
     HTTPStatus.UNPROCESSABLE_ENTITY: _cenario_422,
+    HTTPStatus.TOO_MANY_REQUESTS: _cenario_429,
     HTTPStatus.INTERNAL_SERVER_ERROR: _cenario_500,
 }
 

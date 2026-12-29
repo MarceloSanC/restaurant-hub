@@ -47,6 +47,7 @@ from restaurant_hub.features.identity.adapters.out.postgres.user_repository impo
 from restaurant_hub.features.identity.adapters.out.security.argon2_hasher import (
     Argon2PasswordHasher,
 )
+from restaurant_hub.features.identity.application.use_cases._attempt_limit import AttemptLimits
 from restaurant_hub.features.identity.application.use_cases.authenticate_user import (
     AuthenticateUserUseCase,
 )
@@ -530,3 +531,22 @@ def test_cada_provedor_do_router_e_ligado_ao_campo_de_mesmo_nome() -> None:
     for nome, provedor in provedores.items():
         campo = "identity_" + nome.removeprefix("_get_")
         assert overrides[provedor]() is getattr(deps, campo), nome  # type: ignore[index]
+
+
+def test_o_login_e_a_redefinicao_contam_separado_com_os_limites_da_configuracao() -> None:
+    """Issue #425 (ADR 0.0.0038)."""
+    deps = wire_dependencies(
+        Settings(
+            _env_file=None,
+            login_origin_limit=5,
+            login_account_limit=4,
+            password_reset_origin_limit=3,
+            password_reset_account_limit=1,
+        )
+    )
+    login = deps.identity_authenticate_user._attempts
+    redefinicao = deps.identity_request_password_reset._attempts
+
+    assert login._limits == AttemptLimits(per_origin=5, per_account=4)
+    assert redefinicao._limits == AttemptLimits(per_origin=3, per_account=1)
+    assert login._limiter is not redefinicao._limiter

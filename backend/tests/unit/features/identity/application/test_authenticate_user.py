@@ -9,7 +9,14 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     AuthenticateUserCommand,
 )
 from restaurant_hub.features.identity.application.dtos.identifiers import PasswordHash
-from restaurant_hub.features.identity.application.errors import InvalidCredentialsError
+from restaurant_hub.features.identity.application.errors import (
+    InvalidCredentialsError,
+    TooManyAttemptsError,
+)
+from restaurant_hub.features.identity.application.use_cases._attempt_limit import (
+    AttemptGate,
+    AttemptLimits,
+)
 from restaurant_hub.features.identity.application.use_cases.authenticate_user import (
     AuthenticateUserUseCase,
 )
@@ -19,7 +26,9 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     RestaurantId,
     UserId,
 )
+from restaurant_hub.features.identity.domain.value_objects.new_password import MIN_PASSWORD_LENGTH
 from restaurant_hub.features.identity.domain.value_objects.role import Role
+from tests.fakes.features.identity.attempts import ORIGIN, open_gate
 from tests.fakes.features.identity.fake_password_hasher import FakePasswordHasher
 from tests.fakes.features.identity.fake_token_issuer import FakeTokenIssuer
 from tests.fakes.features.identity.in_memory_session_repository import (
@@ -28,6 +37,7 @@ from tests.fakes.features.identity.in_memory_session_repository import (
 from tests.fakes.features.identity.in_memory_user_repository import InMemoryUserRepository
 from tests.fakes.shared.fake_clock import FakeClock
 from tests.fakes.shared.fake_id_generator import FakeIdGenerator
+from tests.fakes.shared.fake_request_limiter import RETRY_AFTER, FakeRequestLimiter
 
 pytestmark = pytest.mark.unit
 
@@ -40,7 +50,7 @@ _SENHA = "s3nha"
 
 
 class _Fixture:
-    def __init__(self, *, com_usuario: bool = True) -> None:
+    def __init__(self, *, com_usuario: bool = True, attempts: AttemptGate | None = None) -> None:
         self.users = InMemoryUserRepository()
         self.sessions = InMemorySessionRepository()
         self.hasher = FakePasswordHasher()
@@ -63,11 +73,12 @@ class _Fixture:
             self.clock,
             _ACCESS_TTL,
             _REFRESH_TTL,
+            open_gate() if attempts is None else attempts,
         )
 
 
 def _command(senha: str = _SENHA, email: str = "dono@x.com") -> AuthenticateUserCommand:
-    return AuthenticateUserCommand(email=Email(email), plain_password=senha)
+    return AuthenticateUserCommand(email=Email(email), plain_password=senha, origin=ORIGIN)
 
 
 def test_login_valido_emite_par_de_tokens() -> None:
@@ -245,3 +256,81 @@ def test_conta_reativada_entra_com_a_senha_que_tinha() -> None:
     fixture.users.update_active(fixture.user.reactivate())
 
     assert fixture.use_case.execute(_command()).user_id == _USER_ID
+
+
+# ---------------------------------------------------------------------------
+# Issue #425 — limite de tentativas (ADR 0.0.0038)
+# ---------------------------------------------------------------------------
+
+
+def _com_limite(per_origin: int = 100, per_account: int = 2, **kwargs: bool) -> _Fixture:
+    gate = AttemptGate(FakeRequestLimiter(), AttemptLimits(per_origin, per_account))
+    return _Fixture(attempts=gate, **kwargs)
+
+
+def _tenta(fixture: _Fixture, senha: str, email: str = "dono@x.com", origem: str = ORIGIN) -> str:
+    """O nome do que aconteceu: a exceção, ou `ok`."""
+    try:
+        fixture.use_case.execute(
+            AuthenticateUserCommand(email=Email(email), plain_password=senha, origin=origem)
+        )
+    except (InvalidCredentialsError, TooManyAttemptsError) as exc:
+        return f"{type(exc).__name__}: {exc}"
+    return "ok"
+
+
+def test_acima_do_limite_nem_a_senha_certa_entra_e_nada_e_conferido() -> None:
+    fixture = _com_limite()
+    for _ in range(2):
+        _tenta(fixture, "errada")
+    conferidas = fixture.hasher.verify_calls
+
+    with pytest.raises(TooManyAttemptsError) as recusa:
+        fixture.use_case.execute(_command())
+
+    assert recusa.value.retry_after == RETRY_AFTER
+    assert fixture.hasher.verify_calls == conferidas
+
+
+def test_a_sequencia_de_respostas_e_a_mesma_com_conta_e_sem() -> None:
+    com_conta, sem_conta = _com_limite(), _com_limite(com_usuario=False)
+
+    sequencias = [[_tenta(f, "errada") for _ in range(4)] for f in (com_conta, sem_conta)]
+
+    assert sequencias[0] == sequencias[1]
+    assert [s.partition(":")[0] for s in sequencias[0]] == [
+        "InvalidCredentialsError",
+        "InvalidCredentialsError",
+        "TooManyAttemptsError",
+        "TooManyAttemptsError",
+    ]
+
+
+def test_quem_so_sabe_o_email_nao_tranca_a_conta_de_outro_lugar() -> None:
+    fixture = _com_limite()
+    for _ in range(5):
+        _tenta(fixture, "errada", origem="198.51.100.9")
+
+    assert _tenta(fixture, _SENHA) == "ok"
+
+
+def test_o_email_em_outra_caixa_conta_como_o_mesmo() -> None:
+    fixture = _com_limite()
+    _tenta(fixture, "errada", email="DONO@x.com")
+    _tenta(fixture, "errada", email=" dono@X.com ")
+
+    assert _tenta(fixture, _SENHA).startswith("TooManyAttemptsError")
+
+
+def test_a_origem_no_limite_recusa_qualquer_email_e_nao_conta_o_que_recusou() -> None:
+    limiter = FakeRequestLimiter()
+    fixture = _Fixture(attempts=AttemptGate(limiter, AttemptLimits(per_origin=1, per_account=9)))
+    _tenta(fixture, "errada", email="um@x.com")
+
+    assert _tenta(fixture, _SENHA).startswith("TooManyAttemptsError")
+    assert not [chave for chave in limiter.hits if "dono@x.com" in chave]
+
+
+def test_quem_tem_senha_curta_de_antes_da_regra_continua_entrando() -> None:
+    assert len(_SENHA) < MIN_PASSWORD_LENGTH
+    assert _tenta(_Fixture(), _SENHA) == "ok"

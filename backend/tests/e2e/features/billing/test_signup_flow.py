@@ -213,4 +213,21 @@ async def test_desligada_a_rota_responde_como_a_que_nao_existe(desligada: AsyncC
         for metodo in ("POST", "GET", "OPTIONS"):
             resposta = await desligada.request(metodo, f"{API}{caminho}")
             assert (resposta.status_code, resposta.json()) == (404, inexistente.json())
-    assert not [c for c in (await desligada.get("/openapi.json")).json()["paths"] if "signup" in c]
+    caminhos = (await desligada.get("/openapi.json")).json()["paths"]
+    assert [c for c in caminhos if "signup" in c] == [f"{API}/signups/availability"]
+
+
+async def test_a_disponibilidade_responde_sem_login_aberto_e_fechado(
+    client: AsyncClient, desligada: AsyncClient
+) -> None:
+    """Issue #425 — a versão que a rota diz é a que o pedido aceita."""
+    aberto = await client.get(f"{API}/signups/availability")
+    fechado = await desligada.get(f"{API}/signups/availability")
+
+    assert (aberto.status_code, aberto.json()) == (
+        200,
+        {"is_open": True, "terms_version": "2027-01"},
+    )
+    assert (fechado.status_code, fechado.json()) == (200, {"is_open": False, "terms_version": None})
+    pedido = await _pede(client, _NOVO, accepted_terms_version=aberto.json()["terms_version"])
+    assert pedido.status_code == HTTPStatus.ACCEPTED

@@ -34,6 +34,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     RestaurantId,
     UserId,
 )
+from restaurant_hub.features.identity.domain.value_objects.new_password import NewPassword
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 from tests.fakes.features.identity.fake_password_hasher import FakePasswordHasher
 from tests.fakes.features.identity.fake_setup_token_issuer import FakeSetupTokenIssuer
@@ -206,7 +207,7 @@ class Cenario:
 
 
 def _comando(token: str = _VALOR, senha: str = _SENHA_NOVA) -> SetPasswordWithTokenCommand:
-    return SetPasswordWithTokenCommand(token=token, plain_password=senha)
+    return SetPasswordWithTokenCommand(token=token, new_password=NewPassword(senha))
 
 
 class TestCaminhoFeliz:

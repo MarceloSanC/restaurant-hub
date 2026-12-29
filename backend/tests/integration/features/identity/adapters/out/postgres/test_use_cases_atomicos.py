@@ -98,10 +98,12 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UnitId,
     UserId,
 )
+from restaurant_hub.features.identity.domain.value_objects.new_password import NewPassword
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 from restaurant_hub.features.identity.domain.value_objects.unit_membership import (
     UnitMembership,
 )
+from tests.fakes.features.identity.attempts import ORIGIN, open_gate
 from tests.fakes.features.identity.fake_password_hasher import FakePasswordHasher
 from tests.fakes.features.identity.fake_setup_token_issuer import FakeSetupTokenIssuer
 from tests.fakes.features.identity.fake_token_issuer import FakeTokenIssuer
@@ -338,11 +340,13 @@ class TestDefinirSenhaAtomico:
         registro = Registro()
 
         _definir_senha(com_link, registro).execute(
-            SetPasswordWithTokenCommand(token=_VALOR_DO_LINK, plain_password="nova")
+            SetPasswordWithTokenCommand(
+                token=_VALOR_DO_LINK, new_password=NewPassword("nova-senha-longa")
+            )
         )
 
         assert tuple(registro.escritas) == _ESCRITAS_DA_SENHA
-        assert _hash_gravado(com_link) == FakePasswordHasher().hash("nova")
+        assert _hash_gravado(com_link) == FakePasswordHasher().hash("nova-senha-longa")
 
     @pytest.mark.parametrize("n", range(1, len(_ESCRITAS_DA_SENHA) + 1))
     def test_falha_na_escrita_n_deixa_as_tabelas_identicas(self, com_link: Engine, n: int) -> None:
@@ -351,7 +355,9 @@ class TestDefinirSenhaAtomico:
 
         with pytest.raises(_FalhaInjetada):
             _definir_senha(com_link, registro).execute(
-                SetPasswordWithTokenCommand(token=_VALOR_DO_LINK, plain_password="nova")
+                SetPasswordWithTokenCommand(
+                    token=_VALOR_DO_LINK, new_password=NewPassword("nova-senha-longa")
+                )
             )
 
         assert tuple(registro.escritas) == _ESCRITAS_DA_SENHA[:n]
@@ -361,14 +367,18 @@ class TestDefinirSenhaAtomico:
         """O ganho visível da unidade: o link não é queimado pela tentativa que falhou."""
         with pytest.raises(_FalhaInjetada):
             _definir_senha(com_link, Registro(falhar_em=4)).execute(
-                SetPasswordWithTokenCommand(token=_VALOR_DO_LINK, plain_password="nova")
+                SetPasswordWithTokenCommand(
+                    token=_VALOR_DO_LINK, new_password=NewPassword("nova-senha-longa")
+                )
             )
 
         _definir_senha(com_link, Registro()).execute(
-            SetPasswordWithTokenCommand(token=_VALOR_DO_LINK, plain_password="nova")
+            SetPasswordWithTokenCommand(
+                token=_VALOR_DO_LINK, new_password=NewPassword("nova-senha-longa")
+            )
         )
 
-        assert _hash_gravado(com_link) == FakePasswordHasher().hash("nova")
+        assert _hash_gravado(com_link) == FakePasswordHasher().hash("nova-senha-longa")
 
 
 class _TokensQueSeguramAUnidade(PostgresPasswordSetupTokenRepository):
@@ -433,12 +443,16 @@ class TestRedencoesConcorrentes:
         segurador = _TokensQueSeguramAUnidade(com_link, falhar_depois=primeira_falha)
         primeira, erros_da_primeira = _em_thread(
             lambda: _definir_senha(com_link, Registro(), tokens=segurador).execute(
-                SetPasswordWithTokenCommand(token=_VALOR_DO_LINK, plain_password="da-primeira")
+                SetPasswordWithTokenCommand(
+                    token=_VALOR_DO_LINK, new_password=NewPassword("da-primeira-senha-longa")
+                )
             )
         )
         segunda, erros_da_segunda = _em_thread(
             lambda: _definir_senha(com_link, Registro()).execute(
-                SetPasswordWithTokenCommand(token=_VALOR_DO_LINK, plain_password="da-segunda")
+                SetPasswordWithTokenCommand(
+                    token=_VALOR_DO_LINK, new_password=NewPassword("da-segunda-senha-longa")
+                )
             )
         )
 
@@ -455,11 +469,11 @@ class TestRedencoesConcorrentes:
         if primeira_falha:
             assert [type(e) for e in erros_da_primeira] == [_FalhaInjetada]
             assert erros_da_segunda == []
-            assert _hash_gravado(com_link) == FakePasswordHasher().hash("da-segunda")
+            assert _hash_gravado(com_link) == FakePasswordHasher().hash("da-segunda-senha-longa")
         else:
             assert erros_da_primeira == []
             assert [type(e) for e in erros_da_segunda] == [InvalidSetupTokenError]
-            assert _hash_gravado(com_link) == FakePasswordHasher().hash("da-primeira")
+            assert _hash_gravado(com_link) == FakePasswordHasher().hash("da-primeira-senha-longa")
 
 
 # ---------------------------------------------------------------------------
@@ -807,6 +821,7 @@ def _pedir_redefinicao(
         reset_ttl=timedelta(minutes=30),
         base_url="https://app.exemplo.com",
         unit_of_work=PostgresUnitOfWork(engine),
+        attempts=open_gate(),
     )
     return use_case, sender
 
@@ -819,7 +834,7 @@ def _emissor_a_partir_de(n: int) -> FakeSetupTokenIssuer:
     return issuer
 
 
-_REDEFINIR = RequestPasswordResetCommand(email=Email("um@x.com"))
+_REDEFINIR = RequestPasswordResetCommand(email=Email("um@x.com"), origin=ORIGIN)
 
 
 class TestRedefinicaoAtomica:
