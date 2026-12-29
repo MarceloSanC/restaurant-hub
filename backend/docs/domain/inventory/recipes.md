@@ -12,6 +12,7 @@ references:
   - ./stock-ledger.md
   - ../catalog/products.md
   - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
+  - ../../adr/9_1_0002-manage-products-for-owner-and-manager.md
   - ../../adr/9_5_0001-a-recipe-is-replaced-whole-under-a-version-and-guarded-by-manage-products.md
 ---
 

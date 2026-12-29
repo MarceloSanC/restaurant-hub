@@ -162,20 +162,6 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.VIEW_USERS,
             Permission.DEACTIVATE_USERS,
             Permission.OPERATE_MENU,
-        }
-    ),
-    Role.EMPLOYEE: frozenset(
-        {
-            Permission.VIEW_OWN_SCHEDULE,
-            Permission.VIEW_SCHEDULE_SETTINGS,
-            Permission.OPERATE_MENU,
-            Permission.OPERATE_ORDERING,
-        }
-    ),
-    Role.EMPLOYEE: frozenset(
-        {
-            Permission.VIEW_OWN_SCHEDULE,
-            Permission.VIEW_SCHEDULE_SETTINGS,
             Permission.OPERATE_ORDERING,
             Permission.MANAGE_ATTENDANCE,
             Permission.VIEW_MODULE_SETTINGS,
@@ -185,6 +171,8 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
         {
             Permission.VIEW_OWN_SCHEDULE,
             Permission.VIEW_SCHEDULE_SETTINGS,
+            Permission.OPERATE_MENU,
+            Permission.OPERATE_ORDERING,
             Permission.VIEW_MODULE_SETTINGS,
         }
     ),

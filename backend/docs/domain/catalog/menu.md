@@ -11,6 +11,7 @@ subdomain: menu
 references:
   - ./products.md
   - ../identity/tenancy-and-access.md
+  - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
   - ../../adr/11_3_0001-menu-data-has-its-own-row-and-version-and-sold-out-is-a-row-per-unit.md
   - ../../adr/11_3_0002-price-under-manage-products-and-sold-out-under-operate-menu.md
 ---

@@ -989,14 +989,17 @@ def test_downgrade_da_0018_remove_so_as_tabelas_de_delivery(
     config = alembic_config(database_url)
     anterior = ScriptDirectory.from_config(config).get_revision("0018").down_revision
     assert isinstance(anterior, str)
-    antes = _tabelas(engine)
-    assert antes >= _TABELAS_DE_DELIVERY
+    no_head = _tabelas(engine)
     try:
+        # As tabelas das migrations seguintes saem antes, para medir só este passo.
+        command.downgrade(config, "0018")
+        antes = _tabelas(engine)
+        assert antes >= _TABELAS_DE_DELIVERY
         command.downgrade(config, anterior)
         assert antes - _tabelas(engine) == _TABELAS_DE_DELIVERY
     finally:
         command.upgrade(config, "head")
-    assert _tabelas(engine) == antes
+    assert _tabelas(engine) == no_head
 
 
 # ---------------------------------------------------------------------------

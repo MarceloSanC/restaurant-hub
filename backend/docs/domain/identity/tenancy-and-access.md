@@ -54,10 +54,12 @@ references:
   - ../../adr/4_1_0004-hr-reads-schedules-in-member-units.md
   - ../../adr/4_1_0005-unit-timezone-owned-by-identity.md
   - ../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md
+  - ../../adr/7_4_0002-attendance-permission-and-the-three-read-edges-of-timeclock.md
   - ../../adr/9_1_0002-manage-products-for-owner-and-manager.md
+  - ../../adr/9_5_0001-a-recipe-is-replaced-whole-under-a-version-and-guarded-by-manage-products.md
   - ../../adr/10_1_0003-manage-sales-for-owner-and-manager-per-unit.md
   - ../../adr/11_1_0002-every-restaurant-role-operates-ordering-and-managers-manage-tables.md
-  - ../../adr/7_4_0002-attendance-permission-and-the-three-read-edges-of-timeclock.md
+  - ../../adr/11_3_0002-price-under-manage-products-and-sold-out-under-operate-menu.md
   - ../../adr/12_2_0001-one-unit-permission-and-the-unit-calendar-day.md
   - ../../adr/13_6_0001-enabled-modules-are-a-versioned-choice-read-against-the-code-list.md
 ---

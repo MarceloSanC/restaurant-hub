@@ -165,22 +165,6 @@ def test_mapa_de_permissoes_e_total_sobre_todos_os_papeis() -> None:
                 Permission.VIEW_USERS,
                 Permission.DEACTIVATE_USERS,
                 Permission.OPERATE_MENU,
-            },
-        ),
-        (
-            Role.EMPLOYEE,
-            {
-                Permission.VIEW_OWN_SCHEDULE,
-                Permission.VIEW_SCHEDULE_SETTINGS,
-                Permission.OPERATE_MENU,
-                Permission.OPERATE_ORDERING,
-            },
-        ),
-        (
-            Role.EMPLOYEE,
-            {
-                Permission.VIEW_OWN_SCHEDULE,
-                Permission.VIEW_SCHEDULE_SETTINGS,
                 Permission.OPERATE_ORDERING,
                 Permission.MANAGE_ATTENDANCE,
                 Permission.VIEW_MODULE_SETTINGS,
@@ -191,6 +175,8 @@ def test_mapa_de_permissoes_e_total_sobre_todos_os_papeis() -> None:
             {
                 Permission.VIEW_OWN_SCHEDULE,
                 Permission.VIEW_SCHEDULE_SETTINGS,
+                Permission.OPERATE_MENU,
+                Permission.OPERATE_ORDERING,
                 Permission.VIEW_MODULE_SETTINGS,
             },
         ),
