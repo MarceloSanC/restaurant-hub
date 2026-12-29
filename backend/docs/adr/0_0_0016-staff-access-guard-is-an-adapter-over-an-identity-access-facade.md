@@ -5,7 +5,7 @@ when-use: Reference before placing a cross-BC translator in composition_root.py,
 keywords: [adr, transversal, composition-root, anticorruption-layer, open-host-service, facade, access-guard, authorization, authentication, tenant, bc-independence, issue-47]
 status: accepted
 created_at: 2026-11-02
-updated_at: 2026-11-02
+updated_at: 2026-12-28
 adr_id: "0.0.0016"
 decision: 'Staff''s AccessGuard is implemented by LocalAccessGuard in features/staff/adapters/out/identity/, importing only identity.application.facade: authorization goes through a new IdentityAccessFacade (primitive signature, the two leak translations shared with the HTTP guard via authorize_at_boundary), and authentication is an injected callable bound by the composition root to IdentityGuard.authenticate_principal, which returns the facade-published AccessPrincipal. The composition root keeps only wiring (Gate 1 allowlists emptied); the omitted-tenant resolution of ADR 0.0.0005 clause 3 moves with the translator.'
 context_stage: 0.0-global
@@ -155,3 +155,12 @@ rest of all three stands: the staff-owned port, its four laws (L-AG1..L-AG4), th
   `src/restaurant_hub/features/identity/application/facade.py`,
   `src/restaurant_hub/features/identity/application/use_cases/authorize_action.py`
 - Robert C. Martin, *Clean Architecture*, ch. 26; Eric Evans, *Domain-Driven Design*, ch. 14
+
+## Supersessão parcial
+
+**2026-12-28 — §Decision 2, no que `IdentityAccessFacade.authorize` confere antes de decidir, superada
+por [ADR 0.0.0037](./0_0_0037-only-identity-issues-actors-and-commands-act-as-a-system-actor.md)
+(issues #75 e #76).** A fachada recusa primeiro o ator que identity não emitiu
+(`ActorNotIssuedError`) e o alvo com identificador inválido (`InvalidIdentifierError`), e decide também
+para o ator de sistema. O `TypeError` da §Decision 4, para o que nem é um `AccessPrincipal`, continua
+no tradutor. Nota *append-only*; o corpo acima não foi editado.

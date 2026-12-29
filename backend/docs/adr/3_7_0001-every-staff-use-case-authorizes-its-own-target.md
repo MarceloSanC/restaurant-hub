@@ -5,7 +5,7 @@ when-use: Reference before adding a staff use case, changing a staff command, or
 keywords: [adr, staff, authorization, access-guard, application, fail-closed, defense-in-depth]
 status: accepted
 created_at: 2026-10-19
-updated_at: 2026-11-23
+updated_at: 2026-12-28
 adr_id: 3.7.0001
 decision: Every staff use case receives the AccessGuard by constructor and, before any other statement, authorizes the target its command declares — the tenant is confirmed, not derived — while the HTTP boundary keeps its own authorization as defense in depth
 context_stage: 3.7-application-authorization
@@ -303,3 +303,9 @@ varredura `test_use_cases_authorize.py` transcreve os três use cases da exceç�
 (`_LEEM_ANTES_DO_ALVO_DERIVADO`) e trava, pela AST, que o alvo derivado de renomear e apagar é a
 instrução seguinte à checagem de existência. O resto da decisão continua valendo. Nota
 *append-only*; o corpo acima não foi editado.
+
+**2026-12-28 — §Decision › "Threat model", *"An in-process driver that forges an `AuthenticatedActor`
+therefore passes"*, superada por [ADR 0.0.0037](./0_0_0037-only-identity-issues-actors-and-commands-act-as-a-system-actor.md)
+(issue #75).** A fachada de acesso recusa, com erro tipado, o ator que identity não emitiu, e o driver
+sem usuário recebe dela um ator de sistema. `actor=None` já era `TypeError` nomeado desde o ADR
+0.0.0016. Nota *append-only*; o corpo acima não foi editado.

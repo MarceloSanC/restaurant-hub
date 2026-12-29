@@ -19,6 +19,7 @@ references:
   - ../../adr/4_1_0006-termination-reconciled-on-read-and-guarded-delete-by-reverse-port.md
   - ../../adr/7_1_0001-time-records-come-from-the-afd-through-a-vendor-neutral-port.md
   - ../../adr/7_2_0001-attendance-is-computed-on-instants-from-effective-punches.md
+  - ../../adr/0_0_0037-only-identity-issues-actors-and-commands-act-as-a-system-actor.md
 ---
 
 # Domínio timeclock/attendance — marcações e previsto × realizado
@@ -381,11 +382,12 @@ registros pela fachada de staff. Não existem:
   ([ADR 3.5.0001](../../adr/3_5_0001-cross-bc-facade-and-gateway-edge.md) dá a forma);
 - a guarda de remoção de staff por port reverso (issue #194): o vínculo entra nela quando ela existir, e
   a 7.4 não a espera;
-- agendador: a sincronização automática é um comando chamado de fora, e o meio sai da Stage 6.2;
-- ator de sistema para esse comando (issue #75). O
-  [ADR 0.0.0020](../../adr/0_0_0020-identity-use-cases-authorize-their-own-target.md) cita justamente
-  esta sincronização e exige o ator ou uma exclusão registrada: quem decide é a 7.5. A sincronização
-  pelo botão tem usuário e não depende disso.
+- agendador: a sincronização automática é um comando chamado de fora, e o meio sai da Stage 6.2.
+
+O ator de sistema desse comando existe (issue #75,
+[ADR 0.0.0037](../../adr/0_0_0037-only-identity-issues-actors-and-commands-act-as-a-system-actor.md)):
+finalidade `timeclock_sync`, um restaurante por vez. A 7.5 lhe dá a permissão de sincronizar e monta a emissão. A sincronização pelo botão tem
+usuário e não depende disso.
 
 **Turno previsto que scheduling expõe:** id da alocação, id do funcionário, id da função, dia
 operacional, início e fim (relógio da unidade), intervalo efetivo e minutos previstos. O corte fotografado
