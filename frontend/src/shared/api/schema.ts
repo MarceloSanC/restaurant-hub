@@ -28,7 +28,10 @@ export type ChangeUnitTimezoneRequest = Schemas['ChangeUnitTimezoneRequest']
 export type CreateUserRequest = Schemas['CreateUserRequest']
 export type InviteUserRequest = Schemas['InviteUserRequest']
 export type UserResponse = Schemas['UserResponse']
-/** `pending` = convidado que ainda não definiu a senha. */
+/**
+ * `pending` = convidado que ainda não definiu a senha; `disabled` = conta desativada, e vence
+ * `pending` (issue #259 do backend, ADR 0.0.0036).
+ */
 export type AccountStatus = Schemas['AccountStatus']
 /**
  * Conta do restaurante — `GET /users` e a resposta do `PATCH` (backend #328, ADR 0.0.0035).
@@ -171,6 +174,29 @@ export type EvaluationResult = Omit<Schemas['EvaluationResponse'], 'schedule' | 
   warnings: Violation[]
 }
 export type CalendarResult = Schemas['CalendarResponse']
+
+// ── scheduling: auto-preenchimento (Stage 5.2 do backend, ADR 5.2.0001) ─────
+/** Alocação proposta: já é a operação `assign_employee`, com o id que volta igual na publicação. */
+export type ProposedAssignment = Omit<Schemas['ProposedAssignmentResponse'], 'op'> & { op: 'assign_employee' }
+
+/** Por que alguém com a função não cobre a vaga; `policies` só vem vazia quando `already_in_band`. */
+export type AutofillImpediment = Omit<Schemas['ImpedimentResponse'], 'policies'> & { policies: PolicyKind[] }
+
+/** `reason` sai como `string` no OpenAPI; no fio são estes dois códigos. */
+export type UnfilledDemand = Omit<Schemas['UnfilledDemandResponse'], 'reason' | 'impediments'> & {
+  reason: 'no_active_holder' | 'holders_impeded'
+  impediments: AutofillImpediment[]
+}
+
+/** A proposta sobre a escala gravada. Não grava: aplicar é publicar as `operations`. */
+export type AutofillPreview = Omit<Schemas['AutofillPreviewResponse'], 'operations' | 'unfilled'> & {
+  operations: ProposedAssignment[]
+  unfilled: UnfilledDemand[]
+}
+
+/** Teto de operações de um lote (`MAX_BATCH` do backend, ADR 4.5.0003): acima dele é 422. */
+export const MAX_BATCH_OPERATIONS = 500
+
 /** Turno de "minha escala" — a rota é por unidade (`GET /units/{u}/my-schedule`), o turno não repete a unidade. */
 export type MyShift = Schemas['MyShiftResponse']
 export type MySchedule = Schemas['MyScheduleResponse']
@@ -253,6 +279,10 @@ export interface SchedulingErrorPayload {
   id_type?: string
   value?: string
 }
+
+// ── servidor ────────────────────────────────────────────────────────────────
+/** `GET /health`, na raiz do servidor e sem credencial; `unavailable` vem com 503 (ADR 0.0.0033 do backend). */
+export type HealthResponse = Schemas['HealthResponse']
 
 /** Envelope de erro do backend (A.1). */
 export interface ErrorEnvelope {

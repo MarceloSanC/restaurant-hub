@@ -1,5 +1,5 @@
 import type { Role, MyUnitResponse, UpdateUserAccessRequest, UserSummary } from '@/shared/api/schema'
-import { grantableRoles } from '@/entities/session'
+import { canDeactivateRole, grantableRoles } from '@/entities/session'
 
 /** Nomes das unidades do usuário; as que o ator não enxerga viram uma contagem. */
 export function describeUnits(user: Pick<UserSummary, 'role' | 'unit_ids'>, units: MyUnitResponse[]): string {
@@ -24,6 +24,15 @@ export function lockReason(user: UserSummary, actor: { id: string; role: Role },
     if (user.unit_ids.some((id) => !units.some((u) => u.id === id))) return 'Só o dono altera: há unidades fora do seu acesso'
   }
   return null
+}
+
+/**
+ * Se o ator pode desativar e reativar esta conta. Espelha o servidor (ADR 0.0.0036 do backend): o
+ * alcance por unidade é o da edição, e o de papel é menor (o RH não alcança outro RH, e o gerente
+ * não desativa ninguém).
+ */
+export function canChangeStatus(user: UserSummary, actor: { id: string; role: Role }, units: MyUnitResponse[]): boolean {
+  return canDeactivateRole(actor.role, user.role) && lockReason(user, actor, units) === null
 }
 
 /**

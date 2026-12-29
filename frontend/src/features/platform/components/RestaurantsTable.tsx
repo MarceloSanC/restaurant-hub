@@ -11,6 +11,7 @@ import { InviteOwnerDialog } from './InviteOwnerDialog'
 const OWNER_STATUS: Record<AccountStatus, { label: string; variant: BadgeVariant }> = {
   active: { label: 'Ativo', variant: 'positive' },
   pending: { label: 'Convite pendente', variant: 'warning' },
+  disabled: { label: 'Desativado', variant: 'neutral' },
 }
 
 /** Listagem da plataforma (rota PREVISTA): restaurante, donos com o estado da conta e nº de unidades. */

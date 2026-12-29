@@ -1,11 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { UserSummary } from '@/shared/api/schema'
+import type { Role, UserSummary } from '@/shared/api/schema'
 import { getTransport, setTransport, type TransportRequest, type TransportResponse } from '@/shared/api/transport'
 import { DESKTOP_QUERY } from '@/shared/lib/useMediaQuery'
 import { renderPage, type TestAccount } from '@/test/render'
-import { accessChange, describeUnits, lockReason } from './access'
+import { accessChange, canChangeStatus, describeUnits, lockReason } from './access'
 import { buildNewUserSchema, resolveUnitIds } from './schemas'
 import { UsersSettingsPage } from './UsersSettingsPage'
 
@@ -311,10 +311,50 @@ describe('UsersSettingsPage', () => {
     expect(within(own).queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('não oferece desativar conta: a API ainda não tem a rota (issue #259)', async () => {
+  it('dono desativa e reativa uma conta, com confirmação, e a lista mostra a situação', async () => {
     await render()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Desativar conta de ana@bellavista.dev' }))
+    const confirm = await screen.findByRole('alertdialog', { name: 'Desativar a conta de ana@bellavista.dev?' })
+    expect(confirm).toHaveTextContent(/sai do sistema na hora.*cadastro em Equipe e os turnos dela não mudam/)
+    await user.click(within(confirm).getByRole('button', { name: 'Desativar conta' }))
+    await waitFor(() => expect(within(rowOf('ana@bellavista.dev')).getByText('Desativado')).toBeInTheDocument())
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+
+    await user.click(within(rowOf('ana@bellavista.dev')).getByRole('button', { name: 'Reativar conta de ana@bellavista.dev' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Reativar conta' }))
+    await waitFor(() => expect(within(rowOf('ana@bellavista.dev')).getByText('Ativo')).toBeInTheDocument())
+  })
+
+  it('RH desativa gerente e funcionário; gerente não desativa ninguém', async () => {
+    const offered = () => screen.queryAllByRole('button', { name: /^Desativar conta de/ }).map((b) => b.getAttribute('aria-label'))
+    const { unmount } = await render('hr')
     await screen.findByText('ana@bellavista.dev')
-    expect(screen.queryByRole('button', { name: /desativar/i })).not.toBeInTheDocument()
+    expect(offered()).toEqual(expect.arrayContaining(['Desativar conta de ana@bellavista.dev', 'Desativar conta de gerente@bellavista.dev']))
+    expect(offered()).not.toContain('Desativar conta de rh@bellavista.dev')
+    unmount()
+    await render('manager')
+    await screen.findByText('ana@bellavista.dev')
+    expect(offered()).toEqual([])
+  })
+
+  it('explica a recusa de desativar o último dono (409) e a conta fora do alcance (403) no diálogo', async () => {
+    await render()
+    const user = userEvent.setup()
+    const invite = await openNewUser(user)
+    await user.type(within(invite).getByLabelText(/^e-mail/i), 'socia@bellavista.dev')
+    await user.selectOptions(within(invite).getByLabelText(/papel/i), 'owner')
+    await user.click(within(invite).getByRole('button', { name: 'Enviar convite' }))
+    let refusal: TransportResponse = { status: 409, body: { detail: 'o restaurante ficaria sem dono com conta ativa', type: 'identity_error' } }
+    await user.click(await screen.findByRole('button', { name: 'Desativar conta de socia@bellavista.dev' }))
+    const real = getTransport()
+    setTransport(async (request) => (request.url.endsWith('/deactivation') ? refusal : real(request)))
+    const confirm = await screen.findByRole('alertdialog')
+    await user.click(within(confirm).getByRole('button', { name: 'Desativar conta' }))
+    expect(await within(confirm).findByRole('alert')).toHaveTextContent(/único dono com conta ativa/)
+    refusal = { status: 403, body: { detail: 'acesso negado', type: 'forbidden' } }
+    await user.click(within(confirm).getByRole('button', { name: 'Desativar conta' }))
+    await waitFor(() => expect(within(confirm).getByRole('alert')).toHaveTextContent(/fora do seu alcance/))
   })
 
   it('mostra o erro da listagem com a opção de tentar de novo', async () => {
@@ -376,6 +416,17 @@ describe('regras de acesso (puras)', () => {
     expect(lockReason(target({ unit_ids: ['u1', 'zz'] }), { id: 'me', role: 'owner' }, units)).toBeNull()
     expect(lockReason(target({ unit_ids: [] }), { id: 'me', role: 'manager' }, units)).toMatch(/não tem unidade/)
     expect(lockReason(target({ unit_ids: [] }), { id: 'me', role: 'owner' }, units)).toBeNull()
+  })
+
+  it('desativar: alcance por papel e, fora o dono, só contas inteiras nas próprias unidades', () => {
+    const by = (role: Role, over: Partial<UserSummary>) => canChangeStatus(target(over), { id: 'me', role }, units)
+    expect(by('owner', { role: 'owner', unit_ids: [] })).toBe(true)
+    expect(by('owner', { id: 'me', role: 'owner' })).toBe(false)
+    expect(by('hr', { role: 'manager' })).toBe(true)
+    expect(by('hr', { role: 'hr' })).toBe(false)
+    expect(by('hr', { unit_ids: ['u1', 'zz'] })).toBe(false)
+    expect(by('hr', { unit_ids: [] })).toBe(false)
+    expect(by('manager', {})).toBe(false)
   })
 
   it('o corpo da edição leva só o que mudou (a ordem das unidades não conta)', () => {

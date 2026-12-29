@@ -92,7 +92,7 @@ export function NewUserDialog({ actorRole, units }: { actorRole: Role; units: My
           'email',
           {
             message:
-              'Este e-mail já tem conta. Não é preciso convidar de novo: a pessoa recebe um link novo em “Esqueci minha senha”, na tela de login.',
+              'Este e-mail já tem conta. Não é preciso convidar de novo: a pessoa recebe um link novo em “Esqueci minha senha”, na tela de login. Se a conta estiver desativada, reative-a na lista de usuários.',
           },
           { shouldFocus: true },
         )

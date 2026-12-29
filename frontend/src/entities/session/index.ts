@@ -5,6 +5,7 @@ export {
   permissionsOf,
   isUnitScoped,
   grantableRoles,
+  canDeactivateRole,
   ROLE_LABELS,
   ROLE_DESCRIPTIONS,
   type Permission,

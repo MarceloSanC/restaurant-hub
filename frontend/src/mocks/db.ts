@@ -147,19 +147,8 @@ export function getDb(): MockDb {
   if (db) return db
   if (!seedFn) throw new Error('[mock] banco não configurado')
   const stored = persist ? readJson<MockDb | null>(KEY, null) : null
-  db = stored && stored.version === 1 ? dropDisabledAccounts(stored) : seedFn()
+  db = stored && stored.version === 1 ? stored : seedFn()
   return db
-}
-
-/**
- * Demo gravada antes da issue #342 pode ter conta "desativada", estado que o contrato real não
- * tem: ela volta a ativa (ou pendente, se nunca definiu a senha) em vez de quebrar a lista.
- */
-function dropDisabledAccounts(stored: MockDb): MockDb {
-  for (const user of stored.users) {
-    if ((user.status as string) === 'disabled') user.status = user.password === null ? 'pending' : 'active'
-  }
-  return stored
 }
 
 export function saveDb(): void {

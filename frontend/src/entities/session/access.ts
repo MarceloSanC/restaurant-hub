@@ -21,6 +21,11 @@ export type Permission =
   | 'view_own_schedule'
   | 'manage_schedule_settings'
   | 'view_schedule_settings'
+  // desativar e reativar contas (issue #259 do backend): dono e RH, não o gerente
+  | 'deactivate_users'
+  // produtos vendidos (Stage 9.1) e estoque de insumos (Stage 9.2): dono e gerente
+  | 'manage_products'
+  | 'manage_stock'
   // previstas sem nome no backend (lacuna da 7.x/8.x) — nomes provisórios da SPA
   | 'view_timeclock'
   | 'view_hub'
@@ -38,6 +43,9 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'view_own_schedule',
     'manage_schedule_settings',
     'view_schedule_settings',
+    'deactivate_users',
+    'manage_products',
+    'manage_stock',
     'view_timeclock',
     'view_hub',
   ],
@@ -50,10 +58,13 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'manage_schedule',
     'view_own_schedule',
     'view_schedule_settings',
+    'manage_products',
+    'manage_stock',
     'view_timeclock',
     'view_hub',
   ],
-  // RH = gerente em identity/staff; na escala só LÊ (ADR 4.1.0004).
+  // RH = gerente no cadastro da equipe; desativa contas, o que o gerente não faz (ADR 0.0.0036);
+  // na escala só LÊ (ADR 4.1.0004) e não alcança produtos nem estoque.
   hr: [
     'manage_users',
     'view_users',
@@ -62,6 +73,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'view_schedule',
     'view_own_schedule',
     'view_schedule_settings',
+    'deactivate_users',
     'view_timeclock',
   ],
   employee: ['view_own_schedule', 'view_schedule_settings'],
@@ -92,7 +104,7 @@ export const ROLE_DESCRIPTIONS: Record<Role, string> = {
   platform_admin: 'Gerencia restaurantes e donos. Não pertence a nenhum restaurante.',
   owner: 'Acesso total ao restaurante: todas as unidades, usuários, equipe, escala e configurações.',
   manager: 'Gerencia equipe, usuários e escala das unidades a que pertence.',
-  hr: 'Gerencia equipe e usuários das suas unidades e consulta a escala, sem editá-la.',
+  hr: 'Gerencia equipe e usuários das suas unidades, desativa contas e consulta a escala, sem editá-la.',
   employee: 'Consulta a própria escala.',
 }
 
@@ -109,6 +121,9 @@ const SERVER_PERMISSIONS: ReadonlySet<Permission> = new Set([
   'view_own_schedule',
   'manage_schedule_settings',
   'view_schedule_settings',
+  'deactivate_users',
+  'manage_products',
+  'manage_stock',
 ])
 
 const TENANT_ROLES: readonly Role[] = ['owner', 'manager', 'hr', 'employee']
@@ -116,15 +131,31 @@ const TENANT_ROLES: readonly Role[] = ['owner', 'manager', 'hr', 'employee']
 /**
  * Permissões que o ator concede sem deter — espelho de `GRANTABLE_WITHOUT_HOLDING` do backend
  * (`identity/application/ports/out/action_authorizer.py`, issue #269 do backend, ADR 4.5.0001
- * nota de 2026-12-02). Hoje só `manage_schedule`: é ela que deixa o RH criar gerente sem passar
- * a editar escala.
+ * nota de 2026-12-02). `manage_schedule`, `manage_products` e `manage_stock` deixam o RH criar
+ * gerente sem detê-las; `deactivate_users` deixa o gerente criar RH.
  *
  * **Lista explícita, não família derivada** (fail-closed, como no backend): isentar "as de
  * escala" em bloco isentaria também `manage_schedule_settings`, e o RH passaria a criar quem a
  * detém se ela um dia fosse alargada ao gerente, sem que ninguém o decidisse. Cada membro é
  * decisão deliberada, travada por teste com a lista esperada.
  */
-export const GRANTABLE_WITHOUT_HOLDING: ReadonlySet<Permission> = new Set<Permission>(['manage_schedule'])
+export const GRANTABLE_WITHOUT_HOLDING: ReadonlySet<Permission> = new Set<Permission>([
+  'manage_schedule',
+  'deactivate_users',
+  'manage_products',
+  'manage_stock',
+])
+
+/** De que papéis cada papel desativa e reativa a conta — espelho de `Role.can_deactivate` (ADR 0.0.0036 do backend). */
+const DEACTIVATION_REACH: Partial<Record<Role, readonly Role[]>> = {
+  owner: ['owner', 'manager', 'hr', 'employee'],
+  hr: ['manager', 'employee'],
+}
+
+/** `true` se o papel `actor` desativa e reativa contas do papel `target`. */
+export function canDeactivateRole(actor: Role, target: Role): boolean {
+  return DEACTIVATION_REACH[actor]?.includes(target) ?? false
+}
 
 /**
  * Papéis que o ator pode CRIAR — "não se concede o que não se detém" (A.3.9): o ator precisa
