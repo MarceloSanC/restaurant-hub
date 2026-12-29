@@ -177,9 +177,7 @@ function EntryRow({
                 : `Diferença de ${formatQuantity(entry.delta, item.measure, true)}`
               : `Saldo depois: ${formatQuantity(entry.balance_after, item.measure)}`}
           </span>
-          <span className="truncate" title={author}>
-            {author}
-          </span>
+          <span className="wrap-anywhere">{author}</span>
           <time dateTime={entry.recorded_at}>{formatInstant(entry.recorded_at)}</time>
           {entry.note && <span className="wrap-anywhere text-foreground">{entry.note}</span>}
         </div>
