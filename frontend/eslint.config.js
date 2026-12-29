@@ -27,6 +27,12 @@ const DEEP_ENTITY = {
   group: ['@/entities/*/*'],
   message: 'Importe uma entity pelo seu index público (@/entities/<nome>), não por arquivo interno (LAYOUT §2).',
 }
+/** A página do cliente na mesa é pública: nada da equipe pode entrar no pacote dela (ADR 11.2.0001). */
+const PUBLIC_PAGE = {
+  regex:
+    '^@/mocks|^@/entities/(?!table-orders$)|^@/features/(?!table-page$)|^react-router|/providers$|/router$|^@/shared/ui/(misc|not-found-page)$',
+  message: 'A página do cliente na mesa é pública e não leva sessão, roteador nem telas da equipe (ADR 11.2.0001).',
+}
 
 export default defineConfig([
   globalIgnores(['dist', 'coverage', 'src/shared/api/generated/**']),
@@ -80,6 +86,22 @@ export default defineConfig([
       'no-restricted-imports': ['error', { patterns: [
         deny(['app', 'features', 'mocks'], 'Uma feature não importa app, mocks nem outra feature — use imports relativos dentro da própria feature e componha features no app/ (LAYOUT §2).'),
         DEEP_ENTITY,
+        GENERATED,
+      ] }],
+    },
+  },
+  {
+    files: ['src/features/table-page/**/*.{ts,tsx}', 'src/app/TableApp.tsx'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [PUBLIC_PAGE, GENERATED] }] },
+  },
+  {
+    files: ['src/entities/table-orders/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [
+        deny(['app', 'features', 'mocks'], 'entities/ só importa shared/ e o index de outra entity (LAYOUT §2).'),
+        PUBLIC_PAGE,
         GENERATED,
       ] }],
     },

@@ -93,6 +93,9 @@ function payNextPeriod(tenantId: string): void {
   db.subscriptions = [...db.subscriptions.filter((s) => s.tenant_id !== tenantId), paid]
 }
 
+/** O restaurante só consulta hoje (a rota sem login não tem conta por onde perguntar). */
+export const onlyReads = (tenantId: string): boolean => describe(tenantId).read_only === true
+
 /** O portão das gravações do backend (`WriteGate`), por método, antes da permissão e do corpo. */
 export function refuseWriteWhenReadOnly(request: TransportRequest): TransportResponse | null {
   if (request.method === 'GET' || !getDb().billing.blocks_writes) return null

@@ -9,7 +9,8 @@ import { toast } from '@/shared/ui/misc'
 import { useSession } from '@/entities/session'
 import { installMock } from '@/test/render'
 import App from '../App'
-import { AppProviders, createQueryClient } from './providers'
+import { AppProviders } from './providers'
+import { createQueryClient } from './query-client'
 import { SETTINGS_SECTIONS } from './settings-sections'
 
 afterEach(() => {
