@@ -5,7 +5,7 @@ when-use: Consultar antes de escrever o concept.md de qualquer Stage que toque o
 keywords: [domain, identity, tenancy, tenant, restaurante, unidade, usuario, conta, rbac, papel, permissao, membership, vinculo, visibilidade, bypass, tenant-wide, autorizacao, fail-closed, provisionamento, platform-admin, sessao, refresh, rotacao, reuso, logout, fachada-de-acesso, convite, conta-pendente, token-de-setup, definicao-de-senha, redefinicao, enumeracao, unidade-de-trabalho, fachada, lingua-ubiqua]
 status: accepted
 created_at: 2026-11-02
-updated_at: 2026-12-28
+updated_at: 2026-12-29
 bounded_context: identity
 subdomain: tenancy-and-access
 references:
@@ -23,6 +23,7 @@ references:
   - ../../adr/0_0_0037-only-identity-issues-actors-and-commands-act-as-a-system-actor.md
   - ../../adr/11_4_0001-the-table-code-names-the-restaurant-and-opens-only-the-current-service.md
   - ../../adr/10_4_0001-scheduled-syncs-reread-the-last-closed-week-and-never-replace-a-file-day.md
+  - ../../adr/11_5_0001-table-orders-reach-the-pdv-through-a-stored-submission.md
   - ../../adr/2_1_0001-identity-aggregates-and-membership.md
   - ../../adr/2_1_0002-platform-admin-without-tenant.md
   - ../../adr/2_2_0001-revocable-refresh-session-port.md
@@ -377,7 +378,8 @@ repositório. Vale para todo BC, sem que o tradutor dele repita a regra.
 seu conjunto fixo e mínimo de permissões (`SystemPurpose`), que nunca inclui a plataforma, as contas
 nem o restaurante inteiro. Ele passa pelos eixos acima sem bypass nenhum, inclusive o de unidade. Não é
 conta nem papel, e a borda HTTP não o emite (idem). Quem o usa são os comandos `sync-sales` e
-`sync-timeclock` ([ADR 10.4.0001](../../adr/10_4_0001-scheduled-syncs-reread-the-last-closed-week-and-never-replace-a-file-day.md)).
+`sync-timeclock` ([ADR 10.4.0001](../../adr/10_4_0001-scheduled-syncs-reread-the-last-closed-week-and-never-replace-a-file-day.md))
+e `send-table-orders` ([ADR 11.5.0001](../../adr/11_5_0001-table-orders-reach-the-pdv-through-a-stored-submission.md)).
 
 **"Não se concede o que não se detém" — nas rotas de tenant.** Criar ou convidar um usuário de
 papel `P` exige do ator `manage_users` **mais todas as permissões de `P`**, derivado do mapa de

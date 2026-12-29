@@ -1,11 +1,11 @@
 ---
 title: Domínio pos/daily-sales — a venda diária do PDV (teoria canônica)
-description: Camada teórica do subdomínio daily-sales do BC pos — dia do caixa, código do PDV, substituição, arquivo no nosso modelo, ligação com o Eyemobile, acesso e o que os outros módulos leem
-when-use: Consultar antes de qualquer Stage que grave venda (10.2 a 10.4) ou que a leia (9.6 baixa de estoque, hub), e antes de mudar o modelo do arquivo
-keywords: [domain, pos, daily-sales, venda, faturamento, pdv, codigo-pdv, csv, arquivo-modelo, importacao, eyemobile, sincronizacao, chave, loja, lingua-ubiqua]
+description: Camada teórica do subdomínio daily-sales do BC pos — dia do caixa, código do PDV, substituição, arquivo no nosso modelo, ligação com o Eyemobile, acesso, o que os outros módulos leem e o pedido enviado ao PDV
+when-use: Consultar antes de qualquer Stage que grave venda (10.2 a 10.4) ou que a leia (9.6 baixa de estoque, hub), antes de enviar pedido ao PDV e antes de mudar o modelo do arquivo
+keywords: [domain, pos, daily-sales, venda, faturamento, pdv, codigo-pdv, csv, arquivo-modelo, importacao, eyemobile, sincronizacao, chave, loja, pedido, lingua-ubiqua]
 status: accepted
 created_at: 2026-12-28
-updated_at: 2026-12-28
+updated_at: 2026-12-29
 bounded_context: pos
 subdomain: daily-sales
 references:
@@ -17,6 +17,7 @@ references:
   - ../../adr/10_3_0002-the-owner-connects-the-shop-and-the-manager-syncs.md
   - ../../adr/10_4_0001-scheduled-syncs-reread-the-last-closed-week-and-never-replace-a-file-day.md
   - ../../adr/10_5_0001-pdv-products-are-previewed-then-created-or-linked-never-overwritten.md
+  - ../../adr/11_5_0001-table-orders-reach-the-pdv-through-a-stored-submission.md
   - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
 ---
 
@@ -120,6 +121,10 @@ Pela fachada de leitura (`application/facade.py`), que não autoriza (quem conso
   ([ADR 10.5.0001](../../adr/10_5_0001-pdv-products-are-previewed-then-created-or-linked-never-overwritten.md)).
   As chaves não saem do `pos`.
 
+Outra fachada, `PosOrderFacade`, **grava**: entrega ao PDV um pedido de mesa, para o `ordering`
+([ADR 11.5.0001](../../adr/11_5_0001-table-orders-reach-the-pdv-through-a-stored-submission.md)).
+Ela chama a rede, então não entra em transação, e responde o que se sabe do pedido: entrou, não entrou ou não se sabe.
+
 ## 7. A ligação com o Eyemobile
 
 1. **As chaves são do restaurante, e não voltam.** Ficam cifradas no banco; a tela só sabe que existem e
@@ -161,3 +166,19 @@ suposição, com o lugar dela no código (`adapters/out/eyemobile/assumptions.py
 
 Ao olhar uma resposta crua, lembrar que ela traz nome, CPF e telefone do cliente: não a guarde em
 arquivo do repositório, em issue nem em log.
+
+## 9. O pedido enviado ao PDV: o que só a chave real prova
+
+A especificação 1.10.0 tem `POST /orders`, e **não tem** rota para cancelar nem alterar o pedido. O que ela não diz
+está em `adapters/out/eyemobile/order_assumptions.py`. Conferir na Stage 10.6, **antes** de ligar
+`POS_ORDER_SENDING_ENABLED`, com um pedido de teste que alguém possa cancelar no caixa.
+
+| # | O que se supôs | Como conferir com a chave |
+|---|---|---|
+| P1 | Pedido de mesa é `delivery_type` 0 (TAG); a documentação só lista mais dois, retirada (1) e entrega (2) | Enviar um e ver onde ele aparece no caixa e se imprime na cozinha |
+| P2 | O evento do pedido é o único liberado (status 4) que tem a loja, no período de agora com um dia de folga (o fuso e a hora do fim não estão escritos); com nenhum ou com dois, não se envia | Listar os eventos da conta, o `start` e o `end` crus e as lojas de cada um |
+| P3 | Loja que não é do evento responde 400 ou 404 | Pedir a loja de outro evento |
+| P4 | 400, 404 e 422 são recusa; 401, 403 e 429 vêm antes de gravar; qualquer outro status não diz se entrou | Enviar com um produto inventado e com a chave errada, e olhar o caixa |
+| P5 | O produto vai em `product_id`, com o mesmo código da venda (E5) | O item aparece no caixa com o nome certo |
+| — | Dois pedidos com o mesmo `reference_key` são dois pedidos | Repetir o envio de teste; se o PDV recusar o segundo, a resposta perdida pode ser reenviada sozinha |
+| — | O pedido enviado e depois pago não conta duas vezes na venda do dia (E1) | Sincronizar o dia do teste |

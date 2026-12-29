@@ -452,3 +452,11 @@ cada uma, atrás de `IdentityAudienceFacade`, para inventory avisar do ponto de 
 livro de estoque, depois do commit, com as contas que ligaram o aviso. O inventário passa a trinta e
 dois use cases na pasta, treze afetados e dezenove exclusões nomeadas.
 Nota *append-only*; o corpo acima não foi editado.
+
+## Nota — `ListDueTillUnitsUseCase`, em ordering, entra como exclusão nomeada
+
+**2026-12-29 — Stage 11.5, issue #414 ([ADR 11.5.0001](./11_5_0001-table-orders-reach-the-pdv-through-a-stored-submission.md) §8).**
+O comando `send-table-orders` precisa saber quais unidades têm pedido por enviar antes de pedir o ator de cada
+restaurante. O use case fica **fora** pela mesma razão de `ListLinkedUnitsUseCase` (ADR 10.4.0001 §2): atravessa os
+restaurantes, devolve só endereços e não tem rota. Ler e enviar os pedidos de cada unidade é autorizado.
+`test_use_cases_authorize.py` de ordering o lista pelo nome. Nota *append-only*; o corpo acima não foi editado.
