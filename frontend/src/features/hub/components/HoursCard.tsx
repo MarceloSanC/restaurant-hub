@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts'
 import { DASH, formatMinutes, plural } from '@/shared/lib/format'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card'
@@ -19,6 +20,10 @@ const formatHours = (hours: number) => formatMinutes(Math.round(hours * 60))
 const formatBalance = (minutes: number | null) =>
   minutes === null ? DASH : minutes > 0 ? `+${formatMinutes(minutes)}` : formatMinutes(minutes)
 
+function Note({ children }: { children: ReactNode }) {
+  return <span className="block text-xs text-muted-foreground">{children}</span>
+}
+
 /** Horas contratadas × escaladas × cumpridas por pessoa. */
 export function HoursCard({
   rows,
@@ -33,7 +38,7 @@ export function HoursCard({
   const top = rows.slice(0, HOURS_TOP_N)
   const data = top.map((row) => ({
     name: row.display_name,
-    contracted: row.contracted_minutes === null ? 0 : toHours(row.contracted_minutes),
+    contracted: toHours(row.contracted_minutes),
     scheduled: toHours(row.scheduled_minutes),
     worked: toHours(row.worked_minutes),
   }))
@@ -45,8 +50,8 @@ export function HoursCard({
       <CardHeader>
         <CardTitle>Horas por pessoa</CardTitle>
         <CardDescription>
-          Carga contratada no período × horas escaladas × horas cumpridas segundo o ponto. Quem é sob demanda não tem carga
-          contratada.
+          Carga contratada (proporcional aos dias com escala) × horas escaladas × horas cumpridas segundo o ponto. Quem é sob
+          demanda não tem carga contratada.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -81,8 +86,8 @@ export function HoursCard({
           {rows.length > HOURS_TOP_N
             ? `O gráfico mostra as ${HOURS_TOP_N} pessoas com mais horas escaladas, de ${rows.length}. `
             : `${plural(rows.length, 'pessoa', 'pessoas')} no período. `}
-          {plural(over, 'está escalada acima', 'estão escaladas acima')} da carga contratada e{' '}
-          {plural(under, 'abaixo', 'abaixo')}.
+          {rows.some((row) => row.balance !== null) &&
+            `${plural(over, 'está escalada acima', 'estão escaladas acima')} da carga contratada e ${plural(under, 'abaixo', 'abaixo')}.`}
         </ChartSummary>
         <div className="max-h-80 overflow-y-auto rounded-md border border-border">
           <Table>
@@ -99,14 +104,24 @@ export function HoursCard({
             </TableHeader>
             <TableBody>
               {rows.map((row) => (
-                <TableRow key={row.employee_id}>
+                <TableRow key={`${row.unit_id}|${row.employee_id}`}>
                   <TableCell className="font-medium">{row.display_name}</TableCell>
                   {unitNames && <TableCell>{unitNames.get(row.unit_id) ?? DASH}</TableCell>}
                   <TableCell className="tabular text-right whitespace-nowrap">
-                    {row.contracted_minutes === null ? 'Sob demanda' : formatMinutes(row.contracted_minutes)}
+                    {row.on_demand ? 'Sob demanda' : formatMinutes(row.contracted_minutes)}
                   </TableCell>
-                  <TableCell className="tabular text-right">{formatMinutes(row.scheduled_minutes)}</TableCell>
-                  <TableCell className="tabular text-right">{formatMinutes(row.worked_minutes)}</TableCell>
+                  <TableCell className="tabular text-right whitespace-nowrap">
+                    {formatMinutes(row.scheduled_minutes)}
+                    {!row.on_demand && Boolean(row.extra_period_minutes) && (
+                      <Note>{formatMinutes(row.extra_period_minutes)} de período extra</Note>
+                    )}
+                  </TableCell>
+                  <TableCell className="tabular text-right whitespace-nowrap">
+                    {formatMinutes(row.worked_minutes)}
+                    {row.worked_minutes !== null && <Note>de {formatMinutes(row.compared_minutes)} previstas</Note>}
+                    {row.unknown_shifts > 0 && <Note>{plural(row.unknown_shifts, 'turno sem apuração', 'turnos sem apuração')}</Note>}
+                    {row.unscheduled_minutes !== null && <Note>mais {formatMinutes(row.unscheduled_minutes)} fora da escala</Note>}
+                  </TableCell>
                   <TableCell className="tabular text-right">{formatBalance(row.balance)}</TableCell>
                 </TableRow>
               ))}

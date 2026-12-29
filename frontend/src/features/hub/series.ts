@@ -1,32 +1,42 @@
-import type { AttendanceStatus, HoursSummaryRow, HubOverview } from '@/shared/api/planned'
+import type { AttendanceStatus, HubHours, HubOverview, HubUnit } from '@/shared/api/schema'
 import type { IsoDate } from '@/shared/lib/datetime'
-import { summarizeHub, type HubTotals } from '@/entities/hub'
+import { ratio, summarizeHub, sumKnown, type HubTotals } from '@/entities/hub'
 import { ATTENDANCE_STATUSES } from '@/entities/timeclock'
 
 /**
  * Séries dos gráficos do hub, derivadas da resposta do painel. Na Unidade Geral as linhas
- * de várias unidades no mesmo dia são somadas — o gráfico mostra o restaurante inteiro.
+ * de várias unidades no mesmo dia são somadas — o gráfico mostra o conjunto. O dia sem escala
+ * fica nulo; se só parte das unidades não tem, a soma é do que se sabe e o dia diz quantas faltam.
  */
-const ratio = (part: number, whole: number) => (whole > 0 ? part / whole : null)
-
-export interface CoverageDay {
+export interface DayKnowledge {
   day: IsoDate
-  demanded: number
-  filled: number
+  units: number
+  unitsWithoutSchedule: number
+}
+
+function byDay<T extends { operational_day: IsoDate }>(points: readonly T[], isUnknown: (point: T) => boolean) {
+  const days = new Map<IsoDate, T[]>()
+  for (const point of points) days.set(point.operational_day, [...(days.get(point.operational_day) ?? []), point])
+  return [...days.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([day, rows]) => ({
+      rows,
+      knowledge: { day, units: rows.length, unitsWithoutSchedule: rows.filter(isUnknown).length } satisfies DayKnowledge,
+    }))
+}
+
+export interface CoverageDay extends DayKnowledge {
+  demanded: number | null
+  filled: number | null
   coverage: number | null
 }
 
 export function coverageSeries(overview: HubOverview): CoverageDay[] {
-  const days = new Map<IsoDate, { demanded: number; filled: number }>()
-  for (const point of overview.coverage) {
-    const day = days.get(point.operational_day) ?? { demanded: 0, filled: 0 }
-    day.demanded += point.demanded_slots
-    day.filled += point.filled_slots
-    days.set(point.operational_day, day)
-  }
-  return [...days.entries()]
-    .sort(([a], [b]) => (a < b ? -1 : 1))
-    .map(([day, totals]) => ({ day, ...totals, coverage: ratio(totals.filled, totals.demanded) }))
+  return byDay(overview.coverage, (point) => point.demanded_slots === null).map(({ rows, knowledge }) => {
+    const demanded = sumKnown(rows.map((row) => row.demanded_slots))
+    const filled = sumKnown(rows.map((row) => row.filled_slots))
+    return { ...knowledge, demanded, filled, coverage: ratio(filled, demanded) }
+  })
 }
 
 /** Dia com a menor cobertura (empate: o mais antigo); `null` se nenhum dia tem demanda. */
@@ -39,39 +49,39 @@ export function worstCoverageDay(series: readonly CoverageDay[]): CoverageDay | 
   return worst
 }
 
-export interface UsageDay {
-  day: IsoDate
-  fixedMinutes: number
-  onDemandMinutes: number
-  share: number | null
+export interface UsageDay extends DayKnowledge {
+  fixedMinutes: number | null
+  onDemandMinutes: number | null
+  extraPeriodMinutes: number | null
 }
 
 export function usageSeries(overview: HubOverview): UsageDay[] {
-  const days = new Map<IsoDate, { fixedMinutes: number; onDemandMinutes: number }>()
-  for (const point of overview.on_demand) {
-    const day = days.get(point.operational_day) ?? { fixedMinutes: 0, onDemandMinutes: 0 }
-    day.fixedMinutes += point.fixed_minutes
-    day.onDemandMinutes += point.on_demand_minutes
-    days.set(point.operational_day, day)
-  }
-  return [...days.entries()]
-    .sort(([a], [b]) => (a < b ? -1 : 1))
-    .map(([day, totals]) => ({ day, ...totals, share: ratio(totals.onDemandMinutes, totals.fixedMinutes + totals.onDemandMinutes) }))
+  return byDay(overview.on_demand, (point) => point.fixed_minutes === null).map(({ rows, knowledge }) => ({
+    ...knowledge,
+    fixedMinutes: sumKnown(rows.map((row) => row.fixed_minutes)),
+    onDemandMinutes: sumKnown(rows.map((row) => row.on_demand_minutes)),
+    extraPeriodMinutes: sumKnown(rows.map((row) => row.extra_period_minutes)),
+  }))
 }
 
-export interface HoursRow extends HoursSummaryRow {
-  /** Escaladas − contratadas; `null` para quem é sob demanda (não há carga a comparar). */
+export interface HoursRow extends HubHours {
+  /** Escaladas dentro da carga − contratadas: o período extra não conta para a carga. `null` = não há o que comparar. */
   balance: number | null
 }
 
-/** Horas por pessoa, de quem mais foi escalado para quem menos. */
+/** Horas por pessoa, de quem mais foi escalado para quem menos; no fim, quem não se sabe. */
 export function hoursRows(overview: HubOverview): HoursRow[] {
   return overview.hours
     .map((row) => ({
       ...row,
-      balance: row.contracted_minutes === null ? null : row.scheduled_minutes - row.contracted_minutes,
+      balance:
+        row.contracted_minutes === null || row.scheduled_minutes === null
+          ? null
+          : row.scheduled_minutes - (row.extra_period_minutes ?? 0) - row.contracted_minutes,
     }))
-    .sort((a, b) => b.scheduled_minutes - a.scheduled_minutes || a.display_name.localeCompare(b.display_name, 'pt-BR'))
+    .sort(
+      (a, b) => (b.scheduled_minutes ?? -1) - (a.scheduled_minutes ?? -1) || a.display_name.localeCompare(b.display_name, 'pt-BR'),
+    )
 }
 
 export interface AttendanceSlice {
@@ -86,12 +96,11 @@ export function attendanceSeries(counts: Record<AttendanceStatus, number>): Atte
 }
 
 export interface UnitComparisonRow {
-  unitId: string
-  name: string
+  unit: HubUnit
   totals: HubTotals
 }
 
-/** Uma linha por unidade do restaurante, inclusive as que não têm escala no período. */
-export function unitComparison(overview: HubOverview, units: ReadonlyArray<{ id: string; name: string }>): UnitComparisonRow[] {
-  return units.map((unit) => ({ unitId: unit.id, name: unit.name, totals: summarizeHub(overview, unit.id) }))
+/** Uma linha por unidade que entrou na conta, na ordem da resposta, inclusive a que não tem escala no período. */
+export function unitComparison(overview: HubOverview): UnitComparisonRow[] {
+  return overview.units.map((unit) => ({ unit, totals: summarizeHub(overview, unit.unit_id) }))
 }

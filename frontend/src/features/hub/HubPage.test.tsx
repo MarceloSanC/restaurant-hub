@@ -2,29 +2,28 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { apiFetch } from '@/shared/api/client'
-import { env } from '@/shared/config/env'
 import { hubApi } from '@/entities/hub'
 import { workspaceApi } from '@/entities/workspace'
-import { IDS, renderPage, type TestAccount } from '@/test/render'
+import { spyOnTransport } from '@/test/helpers'
+import { getServerDb, IDS, renderPage, type TestAccount } from '@/test/render'
+import { syncEveryClock } from '@/test/timeclock'
 import { HubPage } from './HubPage'
 
 /** Quinta-feira, 19/11/2026, 14:00 — semana de 16 a 22/11. */
 const NOW = new Date(2026, 10, 19, 14, 0, 0)
-const mutableEnv = env as { apiMode: 'live' | 'mock' }
 
 function LocationProbe() {
   const location = useLocation()
   return <output aria-label="URL atual">{`${location.pathname}${location.search}`}</output>
 }
 
-function renderHub(options: { as?: TestAccount; search?: string; scenario?: 'nominal' | 'empty' } = {}) {
+function renderHub(options: { as?: TestAccount; search?: string; scenario?: 'nominal' | 'empty'; modules?: Record<string, boolean> } = {}) {
   return renderPage(
     <>
       <HubPage />
       <LocationProbe />
     </>,
-    { route: `/hub${options.search ?? ''}`, path: '/hub', as: options.as ?? 'owner', scenario: options.scenario },
+    { route: `/hub${options.search ?? ''}`, path: '/hub', as: options.as ?? 'owner', scenario: options.scenario, modules: options.modules },
   )
 }
 
@@ -41,7 +40,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
-  mutableEnv.apiMode = 'mock'
 })
 
 describe('HubPage', () => {
@@ -49,7 +47,6 @@ describe('HubPage', () => {
     await renderHub()
     expect(await screen.findByText('Cobertura da demanda')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Hub de análise' })).toBeInTheDocument()
-    expect(screen.getByText('Prévia com dados de demonstração')).toBeInTheDocument()
     expect(screen.getByLabelText('Unidade')).toHaveValue(IDS.centro)
     expect(screen.getByLabelText('Período')).toHaveValue('semana')
     expect(screen.getByText('16/11 – 22/11/2026')).toBeInTheDocument()
@@ -57,10 +54,9 @@ describe('HubPage', () => {
     expect(within(stat('Cobertura da demanda')).getByText('78%')).toBeInTheDocument()
     expect(within(stat('Cobertura da demanda')).getByText('58 de 74 vagas preenchidas')).toBeInTheDocument()
     expect(within(stat('Horas escaladas')).getByText('287h')).toBeInTheDocument()
-    expect(within(stat('Horas escaladas')).getByText('de 300h30 contratadas no período')).toBeInTheDocument()
-    expect(within(stat('Horas cumpridas')).getByText('Sem marcações de ponto importadas')).toBeInTheDocument()
-    expect(within(stat('Uso de extras')).getByText('14%')).toBeInTheDocument()
-    expect(within(stat('Uso de extras')).getByText('41h escaladas de pessoas sob demanda')).toBeInTheDocument()
+    expect(within(stat('Horas escaladas')).getByText('300h30 contratadas nos dias com escala')).toBeInTheDocument()
+    expect(within(stat('Horas cumpridas')).getByText('—')).toBeInTheDocument()
+    expect(within(stat('Horas sob demanda')).getByText('14%')).toBeInTheDocument()
     expect(within(stat('Pontualidade')).getByText('—')).toBeInTheDocument()
 
     // Cada gráfico tem título, frase-resumo e tabela — é isso que o leitor de tela lê.
@@ -70,8 +66,8 @@ describe('HubPage', () => {
     expect(within(screen.getByRole('table', { name: 'Cobertura da demanda por dia' })).getAllByRole('row')).toHaveLength(8)
 
     expect(screen.getByRole('heading', { level: 2, name: 'Jornada fixa × extras por dia' })).toBeInTheDocument()
-    expect(screen.getByText('Extras respondem por 14% das horas escaladas no período: 41h de 287h.')).toBeInTheDocument()
-    expect(within(screen.getByRole('table', { name: /jornada fixa e sob demanda por dia/ })).getAllByRole('row')).toHaveLength(8)
+    expect(screen.getByText(/Sob demanda: 14% das horas escaladas no período, 41h de 287h\. Período extra de quem tem jornada fixa: 0min\./)).toBeInTheDocument()
+    expect(within(screen.getByRole('table', { name: /jornada fixa, sob demanda e período extra/ })).getAllByRole('row')).toHaveLength(8)
 
     expect(screen.getByRole('heading', { level: 2, name: 'Horas por pessoa' })).toBeInTheDocument()
     const hours = screen.getByRole('table', { name: 'Horas contratadas, escaladas e cumpridas por pessoa' })
@@ -87,7 +83,10 @@ describe('HubPage', () => {
     expect(screen.getByText(/O gráfico mostra as 8 pessoas com mais horas escaladas, de 10\./)).toBeInTheDocument()
 
     // Sem ponto sincronizado, o previsto × realizado explica o que falta e aponta o caminho.
-    expect(screen.getByText('Sem marcações importadas no período')).toBeInTheDocument()
+    expect(screen.getByText('O ponto ainda não foi sincronizado')).toBeInTheDocument()
+    expect(within(screen.getByText('O que falta para os números ficarem completos').closest('[role=note]') as HTMLElement).getByRole('listitem')).toHaveTextContent(
+      'Centro: ponto nunca sincronizado.',
+    )
     expect(screen.getByRole('link', { name: 'Abrir o ponto' })).toHaveAttribute('href', `/u/${IDS.centro}/ponto`)
     expect(screen.queryByText('Comparativo entre unidades')).not.toBeInTheDocument()
   })
@@ -106,8 +105,12 @@ describe('HubPage', () => {
     expect(within(rows[1] as HTMLElement).getByText('58 de 74')).toBeInTheDocument()
     expect(within(rows[2] as HTMLElement).getByText('Shopping Norte')).toBeInTheDocument()
     expect(within(rows[2] as HTMLElement).getByText('Sem escala no período')).toBeInTheDocument()
+    expect(within(rows[2] as HTMLElement).queryByText(/^0/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Shopping Norte/, { selector: 'li span' }).closest('li')).toHaveTextContent(
+      'Shopping Norte: sem escala no período; sem relógio de ponto configurado.',
+    )
 
-    // A equipe do Shopping entra nas horas (contratadas, 0 escaladas) e a tabela ganha a coluna da unidade.
+    // A equipe do Shopping entra nas horas (sem saber quantas) e a tabela ganha a coluna da unidade.
     const hours = screen.getByRole('table', { name: 'Horas contratadas, escaladas e cumpridas por pessoa' })
     expect(within(hours).getByRole('columnheader', { name: 'Unidade' })).toBeInTheDocument()
     expect(within(hours).getAllByRole('row')).toHaveLength(15)
@@ -123,21 +126,21 @@ describe('HubPage', () => {
     const user = userEvent.setup()
     await renderHub()
     await screen.findByText('Cobertura da demanda')
-    await apiFetch(`/units/${IDS.centro}/time-records/sync`, { method: 'POST' })
+    await syncEveryClock(IDS.centro)
 
     await user.selectOptions(screen.getByLabelText('Período'), 'Últimas 4 semanas')
     expect(await screen.findByText('26/10 – 22/11/2026')).toBeInTheDocument()
     expect(screen.getByLabelText('URL atual')).toHaveTextContent('/hub?periodo=4-semanas')
 
-    await waitFor(() => expect(within(stat('Pontualidade')).getByText('64%')).toBeInTheDocument())
-    expect(within(stat('Pontualidade')).getByText('126 de 196 turnos apurados no horário')).toBeInTheDocument()
-    expect(within(stat('Horas cumpridas')).getByText('Segundo as marcações do ponto')).toBeInTheDocument()
-    expect(screen.getByText(/Pontualidade de 64%: 126 de 196 turnos já apurados/)).toBeInTheDocument()
+    await waitFor(() => expect(within(stat('Pontualidade')).getByText('63%')).toBeInTheDocument())
+    expect(within(stat('Pontualidade')).getByText('105 de 168 turnos apurados no horário; 4 batidas esquecidas fora da conta')).toBeInTheDocument()
+    expect(within(stat('Horas cumpridas')).getByText('735h42')).toBeInTheDocument()
+    expect(screen.getByText(/Pontualidade de 63%: 105 de 168 turnos já apurados/)).toBeInTheDocument()
 
     const attendance = screen.getByRole('table', { name: 'Turnos do período por status do ponto' })
     const absent = within(attendance).getByText('Faltas').closest('tr')
     if (!absent) throw new Error('linha de faltas ausente')
-    expect(within(absent).getByText('20')).toBeInTheDocument()
+    expect(within(absent).getByText('19')).toBeInTheDocument()
     expect(within(screen.getByRole('table', { name: 'Cobertura da demanda por dia' })).getAllByRole('row')).toHaveLength(29)
 
     await user.selectOptions(screen.getByLabelText('Período'), 'Esta semana')
@@ -164,19 +167,61 @@ describe('HubPage', () => {
     fireEvent.change(screen.getByLabelText('De'), { target: { value: '2026-11-09' } })
     fireEvent.change(screen.getByLabelText('Até'), { target: { value: '2026-11-15' } })
     expect(await screen.findByText('09/11 – 15/11/2026')).toBeInTheDocument()
-    expect(overview).toHaveBeenLastCalledWith(IDS.centro, '2026-11-09', '2026-11-15')
+    expect(overview).toHaveBeenLastCalledWith(IDS.centro, '2026-11-09', '2026-11-15', expect.anything())
   })
 
-  it('o gerente vê só a própria unidade e não consegue escolher a Unidade Geral', async () => {
+  it('gerente de uma unidade só vê a dele, sem a opção da Unidade Geral', async () => {
     const overview = vi.spyOn(hubApi, 'overview')
-    await renderHub({ as: 'manager', search: '?unidade=geral' })
+    await renderHub({ as: 'manager' })
     expect(await screen.findByText('Cobertura da demanda')).toBeInTheDocument()
-    expect(screen.getByLabelText('Unidade')).toHaveValue(IDS.centro)
-    expect(screen.queryByRole('option', { name: /Unidade Geral/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: 'Shopping Norte' })).not.toBeInTheDocument()
-    expect(screen.queryByText('Comparativo entre unidades')).not.toBeInTheDocument()
-    expect(overview).toHaveBeenCalledWith(IDS.centro, '2026-11-16', '2026-11-22')
-    expect(overview).not.toHaveBeenCalledWith('general', expect.anything(), expect.anything())
+    expect(within(screen.getByLabelText('Unidade')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Centro'])
+    expect(overview).toHaveBeenCalledWith(IDS.centro, '2026-11-16', '2026-11-22', expect.anything())
+  })
+
+  it('na Unidade Geral, o gerente só recebe as unidades dele', async () => {
+    await renderHub({ as: 'manager', search: '?unidade=geral' })
+    const comparison = await screen.findByRole('table', { name: 'Comparativo dos indicadores do hub entre as unidades' })
+    expect(within(comparison).getAllByRole('row')).toHaveLength(2)
+    expect(within(comparison).getByText('Centro')).toBeInTheDocument()
+    expect(screen.getByLabelText('Unidade')).toHaveDisplayValue('Unidade Geral (as suas unidades)')
+    expect(screen.queryByText('Shopping Norte')).not.toBeInTheDocument()
+  })
+
+  it('com o módulo Ponto desligado, não aponta para uma tela que não abre', async () => {
+    await renderHub({ modules: { timeclock: false } })
+    expect(await screen.findByText('O ponto ainda não foi sincronizado')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Abrir o ponto' })).not.toBeInTheDocument())
+  })
+
+  it('enquanto o hub calcula, os filtros continuam livres e a consulta abandonada é cancelada', async () => {
+    const user = userEvent.setup()
+    const page = renderHub()
+    await page
+    await screen.findByText('Cobertura da demanda')
+    const spy = spyOnTransport()
+    spy.intercept((request) => (request.url.includes('unit_id=general') ? new Promise(() => {}) : undefined))
+    await user.selectOptions(screen.getByLabelText('Unidade'), 'Unidade Geral (todas as unidades)')
+    expect(await screen.findByLabelText('Carregando o hub')).toBeInTheDocument()
+    expect(screen.getByText(/podem levar alguns segundos/)).toBeInTheDocument()
+
+    await user.selectOptions(screen.getByLabelText('Unidade'), 'Centro')
+    expect(await screen.findByText('Cobertura da demanda')).toBeInTheDocument()
+    expect(spy.requests.find((r) => r.url.includes('unit_id=general'))?.signal?.aborted).toBe(true)
+    spy.restore()
+  })
+
+  it('ponto batido numa semana sem escala ainda aparece, com a escala como desconhecida', async () => {
+    const db = getServerDb
+    await renderHub()
+    await screen.findByText('Cobertura da demanda')
+    await syncEveryClock(IDS.centro)
+    db().schedules = []
+    fireEvent.change(screen.getByLabelText('Período'), { target: { value: '4-semanas' } })
+    expect(await screen.findByText('26/10 – 22/11/2026')).toBeInTheDocument()
+    expect(within(stat('Cobertura da demanda')).getByText('—')).toBeInTheDocument()
+    expect(within(stat('Horas escaladas')).getByText('Sem escala no período')).toBeInTheDocument()
+    expect(screen.getAllByText('Nenhum dia do período tem escala.')).toHaveLength(2)
+    expect(screen.queryByText('Nenhuma escala no período')).not.toBeInTheDocument()
   })
 
   it.each(['hr', 'employee'] as const)('%s não entra no hub: acesso negado sem chamar a API', async (account) => {
@@ -223,14 +268,5 @@ describe('HubPage', () => {
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
     expect(await screen.findByText('Cobertura da demanda')).toBeInTheDocument()
     expect(overview).toHaveBeenCalledTimes(2)
-  })
-
-  it.each(['owner', 'manager'] as const)('modo live (%s): vira "Recurso em desenvolvimento" com a Stage', async (account) => {
-    mutableEnv.apiMode = 'live'
-    await renderHub({ as: account })
-    expect(await screen.findByText('Recurso em desenvolvimento')).toBeInTheDocument()
-    expect(screen.getByText('Stage 8.2')).toBeInTheDocument()
-    expect(screen.queryByText('Prévia com dados de demonstração')).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Unidade')).not.toBeInTheDocument()
   })
 })

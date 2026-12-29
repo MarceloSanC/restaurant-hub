@@ -22,5 +22,5 @@ export const BAR_SIZE = 14
 export const BAR_RADIUS_UP: [number, number, number, number] = [4, 4, 0, 0]
 export const BAR_RADIUS_RIGHT: [number, number, number, number] = [0, 4, 4, 0]
 
-/** Horas para o eixo: os dados trafegam em minutos, o eixo lê melhor em horas cheias. */
-export const toHours = (minutes: number) => Math.round((minutes / 60) * 100) / 100
+/** Horas para o eixo: os dados trafegam em minutos, o eixo lê melhor em horas cheias. Desconhecido não desenha barra. */
+export const toHours = (minutes: number | null) => (minutes === null ? null : Math.round((minutes / 60) * 100) / 100)

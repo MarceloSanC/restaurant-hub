@@ -3,8 +3,10 @@ import { formatDayShort, formatNumber, formatPercent, plural } from '@/shared/li
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { AXIS_LINE, AXIS_TICK, BAR_RADIUS_UP, BAR_SIZE, CURSOR_FILL, GRID_STROKE, seriesColor } from '../chart-theme'
+import { ratio, sumKnown } from '@/entities/hub'
 import { worstCoverageDay, type CoverageDay } from '../series'
 import { ChartFrame, ChartLegend, ChartSummary, ChartTooltip } from './chart-kit'
+import { DayCell } from './DayCell'
 
 const SERIES = [
   { key: 'demanded', label: 'Vagas pedidas', color: seriesColor(0) },
@@ -15,8 +17,8 @@ const formatSlots = (value: number) => plural(value, 'vaga', 'vagas')
 
 /** Cobertura da demanda por dia: vagas pedidas × preenchidas. */
 export function CoverageCard({ series, className }: { series: readonly CoverageDay[]; className?: string }) {
-  const demanded = series.reduce((sum, day) => sum + day.demanded, 0)
-  const filled = series.reduce((sum, day) => sum + day.filled, 0)
+  const demanded = sumKnown(series.map((day) => day.demanded))
+  const filled = sumKnown(series.map((day) => day.filled))
   const worst = worstCoverageDay(series)
   const data = series.map((day) => ({ ...day, label: formatDayShort(day.day) }))
 
@@ -55,7 +57,9 @@ export function CoverageCard({ series, className }: { series: readonly CoverageD
           )}
         </ChartFrame>
         <ChartSummary>
-          {formatNumber(filled)} de {formatSlots(demanded)} preenchidas no período ({formatPercent(demanded > 0 ? filled / demanded : null)}).
+          {demanded === null
+            ? 'Nenhum dia do período tem escala.'
+            : `${formatNumber(filled)} de ${formatSlots(demanded)} preenchidas no período (${formatPercent(ratio(filled, demanded))}).`}
           {worst && worst.coverage !== null && worst.coverage < 1 && (
             <>
               {' '}
@@ -78,7 +82,7 @@ export function CoverageCard({ series, className }: { series: readonly CoverageD
             <TableBody>
               {series.map((day) => (
                 <TableRow key={day.day}>
-                  <TableCell className="whitespace-nowrap">{formatDayShort(day.day)}</TableCell>
+                  <DayCell day={day} />
                   <TableCell className="tabular text-right">{formatNumber(day.demanded)}</TableCell>
                   <TableCell className="tabular text-right">{formatNumber(day.filled)}</TableCell>
                   <TableCell className="tabular text-right">{formatPercent(day.coverage)}</TableCell>
