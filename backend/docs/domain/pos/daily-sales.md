@@ -16,6 +16,7 @@ references:
   - ../../adr/10_3_0001-pdv-keys-are-stored-encrypted-with-a-named-server-key.md
   - ../../adr/10_3_0002-the-owner-connects-the-shop-and-the-manager-syncs.md
   - ../../adr/10_4_0001-scheduled-syncs-reread-the-last-closed-week-and-never-replace-a-file-day.md
+  - ../../adr/10_5_0001-pdv-products-are-previewed-then-created-or-linked-never-overwritten.md
   - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
 ---
 
@@ -113,7 +114,11 @@ Pela fachada de leitura (`application/facade.py`), que não autoriza (quem conso
   produtos antes de refazer, porque o reenvio pode trazer a mesma venda.
   Código sem produto no `catalog` é pendência, e não erro
   ([ADR 0.0.0034](../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md) §2);
-- **o faturamento por dia** num intervalo, para o hub.
+- **o faturamento por dia** num intervalo, para o hub;
+- **os produtos cadastrados no PDV** (código, nome e ativo), lidos na hora com as chaves do restaurante,
+  para o `catalog` os importar
+  ([ADR 10.5.0001](../../adr/10_5_0001-pdv-products-are-previewed-then-created-or-linked-never-overwritten.md)).
+  As chaves não saem do `pos`.
 
 ## 7. A ligação com o Eyemobile
 
