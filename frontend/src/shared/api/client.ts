@@ -12,10 +12,10 @@ export interface RequestOptions {
   body?: unknown
   query?: Record<string, QueryValue>
   signal?: AbortSignal
-  /** Cabeçalhos próprios da rota (o `Table-Code` do cliente na mesa). */
-  headers?: Record<string, string>
   /** `false` para rotas públicas (login, refresh, definir senha). Default: `true`. */
   auth?: boolean
+  /** Cabeçalho próprio da rota: a credencial das páginas sem login, que não pode ir na URL. */
+  headers?: Record<string, string>
   /** `true` para rota na raiz do servidor, fora de `/api/v1` (hoje só `GET /health`). */
   root?: boolean
   /**

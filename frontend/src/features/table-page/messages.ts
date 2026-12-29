@@ -6,7 +6,7 @@ import { errorCode, isApiError } from '@/shared/api/errors'
  */
 const BY_CODE: Record<string, string> = {
   table_ordering_paused: 'Não é possível pedir por aqui agora. Chame um atendente.',
-  table_service_closed: 'A conta desta mesa foi encerrada, e o pedido não foi feito. Chame um atendente.',
+  table_service_closed: 'A conta desta mesa foi encerrada. Para pedir, chame um atendente.',
   product_sold_out: 'Um dos produtos esgotou agora há pouco. Tire do pedido o que está marcado e envie de novo.',
   product_not_on_menu: 'Um dos produtos saiu do cardápio. Tire do pedido o que está marcado e envie de novo.',
   order_request_reused: 'Este pedido já tinha sido enviado. Confira em “Pedidos da mesa” antes de pedir mais.',

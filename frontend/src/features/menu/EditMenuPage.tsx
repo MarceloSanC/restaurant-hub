@@ -21,7 +21,8 @@ const FORBIDDEN = new ApiError({ status: 403, type: 'forbidden' })
 export function EditMenuPage() {
   const { can } = useSession()
   const allowed = can('manage_products')
-  const items = useQuery({ queryKey: menuKeys.items(), queryFn: menuApi.items, enabled: allowed })
+  // Sempre relido ao entrar: o produto recém-cadastrado tem de estar na lista.
+  const items = useQuery({ queryKey: menuKeys.items(), queryFn: menuApi.items, enabled: allowed, staleTime: 0 })
   const [editing, setEditing] = useState<MenuItem | null>(null)
   const { offered, hidden } = splitMenu(items.data ?? [])
 

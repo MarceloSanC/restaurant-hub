@@ -35,7 +35,7 @@ export function useTablePage(code: string) {
       const { visitId, lines } = visit
       let fresh: CustomerMenu
       try {
-        fresh = await queryClient.fetchQuery({ queryKey: tablePageKeys.menu, queryFn: api.menu, staleTime: 0, retry: false })
+        fresh = await queryClient.fetchQuery({ queryKey: tablePageKeys.menu, queryFn: api.menu, staleTime: 0, retry: false, networkMode: 'always' })
       } catch (error) {
         throw isUnconfirmed(error) ? new NothingSent() : error
       }

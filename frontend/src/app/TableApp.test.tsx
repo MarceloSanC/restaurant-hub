@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -53,6 +54,7 @@ beforeEach(async () => {
   connectStoredSessionAuth()
 })
 afterEach(() => {
+  onlineManager.setOnline(true)
   configureAuth(null)
   setTransport(fetchTransport)
   window.history.replaceState(null, '', '/')
@@ -355,6 +357,18 @@ describe('rede ruim', () => {
     expect(spy.requests.filter(isPost)).toHaveLength(0)
     expect(await screen.findByText('Sem conexão com o servidor')).toBeInTheDocument()
     expect(button('Enviar pedido')).toBeEnabled()
+  })
+
+  it('aparelho sem rede nenhuma: o envio diz que nada saiu, em vez de ficar esperando a rede voltar', async () => {
+    const { user } = open()
+    await pick(user, /Refrigerante lata/)
+    const spy = spyOnTransport()
+    spy.intercept(offline)
+    onlineManager.setOnline(false)
+    await user.click(button('Enviar pedido'))
+    expect(await within(cart()).findByRole('alert')).toHaveTextContent('Sem conexão: nada foi enviado')
+    onlineManager.setOnline(true)
+    expect(spy.requests.filter(isPost)).toHaveLength(0)
   })
 
   it.each([
