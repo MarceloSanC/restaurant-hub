@@ -12,6 +12,9 @@ const BY_CODE: Record<string, string> = {
   entry_precedes_count: 'Depois deste lançamento houve uma contagem, que já acertou o saldo. Se o saldo está errado, conte de novo.',
   entry_not_reversible: 'Contagem e estorno não se estornam. Conte de novo ou lance de novo.',
   entry_belongs_to_invoice: 'Este lançamento veio de uma nota de compra. Estorne a nota inteira em “Notas de compra”.',
+  entry_belongs_to_sales_day: 'Este lançamento veio da venda de um dia. Corrija a venda ou a ficha técnica e refaça a baixa do dia.',
+  sales_day_not_imported: 'A venda deste dia não está mais importada. Atualize a página.',
+  unit_timezone_unavailable: 'O fuso horário desta unidade não é válido. O dono o corrige em Configurações › Restaurante e unidades.',
   invalid_conversion_factor: 'Confira quanto vem em cada unidade da nota: precisa ser maior que zero e ter até seis casas depois da vírgula.',
   invoice_already_received: 'Esta nota já deu entrada no estoque do restaurante, e cada nota entra uma vez só.',
   invoice_items_pending: 'Alguém mudou uma ligação desta nota enquanto você conferia. Ligue o item que ficou pendente e lance de novo.',
@@ -42,6 +45,15 @@ const isUnconfirmed = (error: unknown): boolean => isApiError(error) && (error.t
 /** Nota e estorno dela não se repetem: o servidor recusa o segundo, então tentar de novo é seguro. */
 export function invoiceErrorMessage(error: unknown): string {
   if (isUnconfirmed(error)) return 'Não deu para confirmar se foi gravado. Pode tentar de novo: a mesma nota não conta duas vezes.'
+  return stockErrorMessage(error)
+}
+
+/** Baixar o dia de novo dá no mesmo: tentar outra vez é seguro. */
+export function depletionErrorMessage(error: unknown): string {
+  if (isUnconfirmed(error)) return 'Não deu para confirmar se a baixa foi gravada. Pode tentar de novo: o mesmo dia não baixa duas vezes.'
+  if (errorCode(error) === 'invalid_quantity') {
+    return 'A venda deste dia gastaria de algum insumo mais do que cabe em um lançamento. Confira a quantidade na ficha técnica e na venda.'
+  }
   return stockErrorMessage(error)
 }
 

@@ -116,6 +116,15 @@ describe('SalesPage: o dia', () => {
     expect(screen.getByTestId('location')).not.toHaveTextContent('dia=')
   })
 
+  it('leva à baixa do dia no estoque; com o Estoque desligado, não', async () => {
+    const { unmount } = await render('manager', { query: '?dia=2026-12-16' })
+    expect(await screen.findByRole('link', { name: 'Ver baixa no estoque' })).toHaveAttribute('href', `/u/${IDS.centro}/estoque/baixa?dia=2026-12-16`)
+    unmount()
+    await renderPage(ui, { route: `/u/${IDS.centro}/vendas?dia=2026-12-16`, path: '/u/:unitId/vendas', as: 'manager', modules: { inventory: false } })
+    expect(await screen.findByRole('list', { name: 'Produtos vendidos' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Ver baixa no estoque' })).toBeNull()
+  })
+
   it('dia sem venda e dia não importado dizem coisas diferentes', async () => {
     const { unmount } = await render('manager', { query: '?dia=2026-12-14' })
     expect(await screen.findByText('Sem venda neste dia')).toBeInTheDocument()

@@ -1,7 +1,8 @@
 import { Undo2 } from 'lucide-react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { StockEntry, StockItem } from '@/shared/api/schema'
-import { formatInstant } from '@/shared/lib/format'
+import { formatDate, formatInstant } from '@/shared/lib/format'
 import { cn } from '@/shared/lib/utils'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -10,14 +11,15 @@ import { Dialog, DialogHeader, SheetContent } from '@/shared/ui/dialog'
 import { toast } from '@/shared/ui/misc'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
-import { formatQuantity, useRefreshStock } from '@/entities/inventory'
+import { depletionPath, formatQuantity, useRefreshStock } from '@/entities/inventory'
 import { useSession } from '@/entities/session'
 import { useAuthorName } from '@/entities/users'
 import { stockApi } from '../api'
-import { useStockEntries } from '../hooks'
+import { useReorderPoints, useStockEntries } from '../hooks'
 import { reversalState } from '../lib/ledger'
 import { movementErrorMessage } from '../lib/messages'
 import { DeleteIngredientDialog, RenameIngredientDialog } from './IngredientDialogs'
+import { ReorderPointDialog, type ReorderTarget } from './ReorderPointDialog'
 
 /** O insumo aberto: saldo, o histórico de quem lançou o quê e quando, estorno e o cadastro. */
 export function HistorySheet({ unitId, item, onClose }: { unitId: string; item: StockItem | null; onClose: () => void }) {
@@ -58,6 +60,7 @@ function History({ unitId, item, onClose }: { unitId: string; item: StockItem; o
           </>
         }
       />
+      <ReorderPointLine unitId={unitId} item={item} />
       {(canRename || canDelete) && (
         <div className="flex flex-wrap gap-2">
           {canRename && <RenameIngredientDialog item={item} />}
@@ -78,7 +81,7 @@ function History({ unitId, item, onClose }: { unitId: string; item: StockItem; o
       ) : (
         <>
           <p className="text-xs text-muted-foreground">
-            Lançou errado? Estorne a entrada ou a perda; nota de compra sai inteira, em Notas de compra. Depois de uma contagem não é preciso: ela já acertou o saldo.
+            Lançou errado? Estorne a entrada ou a perda; nota de compra sai inteira, em Notas de compra, e a venda se corrige refazendo a baixa do dia. Depois de uma contagem não é preciso: ela já acertou o saldo.
           </p>
           <ol aria-label="Histórico" className="flex flex-col divide-y divide-border">
             {entries.map((entry) => (
@@ -97,6 +100,24 @@ function History({ unitId, item, onClose }: { unitId: string; item: StockItem; o
   )
 }
 
+function ReorderPointLine({ unitId, item }: { unitId: string; item: StockItem }) {
+  const points = useReorderPoints(unitId, true)
+  const [target, setTarget] = useState<ReorderTarget | null>(null)
+  if (!points.data) return null
+  const point = points.data.find((p) => p.ingredient_id === item.ingredient_id)
+  return (
+    <div className="flex items-center gap-2 text-sm">
+      <span className="tabular min-w-0 flex-1 text-muted-foreground">
+        {point ? `Repor quando chegar a ${formatQuantity(point.reorder_point, item.measure)}` : 'Sem ponto de reposição'}
+      </span>
+      <Button variant="outline" size="sm" className="h-9 shrink-0" onClick={() => setTarget({ item, point: point?.reorder_point ?? null })}>
+        {point ? 'Mudar ponto' : 'Definir ponto'}
+      </Button>
+      <ReorderPointDialog unitId={unitId} target={target} onClose={() => setTarget(null)} />
+    </div>
+  )
+}
+
 function titleOf(entry: StockEntry): string {
   switch (entry.kind) {
     case 'receipt':
@@ -109,8 +130,9 @@ function titleOf(entry: StockEntry): string {
       return `Estorno do nº ${entry.reverses}`
     case 'invoice':
       return 'Nota de compra'
+    case 'sale':
+      return `Venda de ${formatDate(entry.sales_day)}`
     default:
-      // A venda do dia traz tipo próprio (Stage 9.6 do backend).
       return 'Lançamento'
   }
 }
@@ -158,6 +180,13 @@ function EntryRow({
         {state === 'invoice' && (
           <Button asChild variant="ghost" size="sm" className="h-9 shrink-0">
             <Link to={`/u/${unitId}/estoque/notas`}>Ver notas</Link>
+          </Button>
+        )}
+        {entry.kind === 'sale' && entry.sales_day && (
+          <Button asChild variant="ghost" size="sm" className="h-9 shrink-0">
+            <Link to={depletionPath(unitId, entry.sales_day)} aria-label={`Ver a baixa de ${formatDate(entry.sales_day)}`}>
+              Ver o dia
+            </Link>
           </Button>
         )}
       </div>

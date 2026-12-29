@@ -1,4 +1,4 @@
-import { ClipboardList, Package, ReceiptText, SearchX } from 'lucide-react'
+import { ClipboardList, Package, PackageMinus, ReceiptText, SearchX, ShoppingCart } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError } from '@/shared/api/errors'
@@ -12,12 +12,14 @@ import { Page, PageHeader } from '@/shared/ui/page'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
 import { useStock } from '@/entities/inventory'
+import { useModules } from '@/entities/modules'
 import { useSession } from '@/entities/session'
 import { useCurrentUnit } from '@/entities/workspace'
 import { HistorySheet } from './components/HistorySheet'
 import { IngredientCard } from './components/IngredientCard'
 import { NewIngredientDialog } from './components/IngredientDialogs'
 import { MovementDialog, type Movement } from './components/MovementDialog'
+import { useReorderPoints } from './hooks'
 
 const FORBIDDEN = new ApiError({ status: 403, type: 'forbidden' })
 /** Busca, filtro e insumo aberto na URL: o link abre a mesma tela, e o "voltar" fecha o histórico. */
@@ -26,10 +28,13 @@ const PARAM = { search: 'q', negative: 'negativos', item: 'insumo' } as const
 /** `/u/:unitId/estoque` — os insumos com o saldo da unidade e o que se lança neles (Stage 9.2 do backend). */
 export function StockPage() {
   const { unitId = '' } = useParams()
-  const { can } = useSession()
+  const { can, tenantId } = useSession()
   const { unit } = useCurrentUnit()
   const allowed = can('manage_stock')
   const stock = useStock(unitId, allowed)
+  // Leitura à parte: se ela falhar, o estoque continua servindo, só sem a contagem no botão.
+  const toReplenish = useReorderPoints(unitId, allowed).data?.filter((point) => point.reached).length ?? 0
+  const salesOn = useModules(tenantId).preferences.pos
   const [params, setParams] = useSearchParams()
   const [movement, setMovement] = useState<Movement | null>(null)
 
@@ -79,6 +84,23 @@ export function StockPage() {
         actions={
           stock.isSuccess && (
             <>
+              {salesOn && (
+                <Button asChild variant="outline">
+                  <Link to={`/u/${unitId}/estoque/baixa`}>
+                    <PackageMinus aria-hidden />
+                    Baixa do dia
+                  </Link>
+                </Button>
+              )}
+              {total > 0 && (
+                <Button asChild variant="outline">
+                  <Link to={`/u/${unitId}/estoque/reposicao`}>
+                    <ShoppingCart aria-hidden />
+                    Reposição
+                    {toReplenish > 0 && ` (${formatNumber(toReplenish)})`}
+                  </Link>
+                </Button>
+              )}
               <Button asChild variant="outline">
                 <Link to={`/u/${unitId}/estoque/notas`}>
                   <ReceiptText aria-hidden />

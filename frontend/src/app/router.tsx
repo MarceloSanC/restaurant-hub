@@ -36,6 +36,8 @@ const TimeclockPage = page(() => import('@/features/timeclock'), 'TimeclockPage'
 const StockPage = page(() => import('@/features/stock'), 'StockPage')
 const StockCountPage = page(() => import('@/features/stock'), 'StockCountPage')
 const InvoicesPage = page(() => import('@/features/stock'), 'InvoicesPage')
+const SalesDepletionPage = page(() => import('@/features/stock'), 'SalesDepletionPage')
+const ReplenishmentPage = page(() => import('@/features/stock'), 'ReplenishmentPage')
 const ReceiveInvoicePage = page(() => import('@/features/stock'), 'ReceiveInvoicePage')
 const ProductsPage = page(() => import('@/features/products'), 'ProductsPage')
 const RecipePage = page(() => import('@/features/products'), 'RecipePage')
@@ -150,6 +152,8 @@ export const routes = [
               { path: 'contagem', element: <StockCountPage /> },
               { path: 'notas', element: <InvoicesPage /> },
               { path: 'notas/nova', element: <ReceiveInvoicePage /> },
+              { path: 'baixa', element: <SalesDepletionPage /> },
+              { path: 'reposicao', element: <ReplenishmentPage /> },
             ],
           },
           {
