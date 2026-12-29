@@ -227,6 +227,9 @@ class Settings(BaseSettings):
     billing_trial_days: int = 14
     # Quantos dias a assinatura vencida fica em atraso antes de suspensa.
     billing_overdue_grace_days: int = 7
+    # Se o restaurante suspenso ou cancelado fica só com a consulta (ADR 13.4.0001). Desligado
+    # até haver cobrança real.
+    billing_blocks_writes: bool = False
 
     @field_validator("billing_unit_price", mode="before")
     @classmethod

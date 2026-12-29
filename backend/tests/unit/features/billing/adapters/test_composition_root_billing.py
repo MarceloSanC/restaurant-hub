@@ -32,6 +32,7 @@ from restaurant_hub.features.billing.domain.exceptions.errors import (
 from restaurant_hub.features.billing.domain.value_objects.money import Money
 from restaurant_hub.features.billing.domain.value_objects.plan import Plan
 from restaurant_hub.shared.infrastructure.config.settings import Settings
+from restaurant_hub.shared.infrastructure.http.write_gate import WriteGate
 
 pytestmark = pytest.mark.unit
 
@@ -59,7 +60,7 @@ def _names() -> set[str]:
 def test_um_campo_por_use_case_e_o_guard() -> None:
     fields = {f for f in ApplicationDependencies.__dataclass_fields__ if f.startswith(_PREFIX)}
 
-    assert fields == {f"{_PREFIX}{name}" for name in _names() | {"access_guard"}}
+    assert fields == {f"{_PREFIX}{name}" for name in _names() | {"access_guard", "write_gate"}}
 
 
 def test_os_use_cases_partilham_os_adapters_e_o_guard(deps: ApplicationDependencies) -> None:
@@ -108,6 +109,16 @@ def test_o_plano_vem_da_configuracao(deps: ApplicationDependencies) -> None:
 def test_plano_impossivel_impede_o_boot(settings: dict[str, Any], error: type[Exception]) -> None:
     with pytest.raises(error):
         _wire(settings)
+
+
+def test_a_porta_da_escrita_so_existe_com_o_bloqueio_ligado(deps: ApplicationDependencies) -> None:
+    ligado = _wire({"billing_blocks_writes": True})
+
+    assert deps.billing_write_gate is None
+    assert build_http_wiring(deps).write_gate is None
+    assert isinstance(ligado.billing_write_gate, WriteGate)
+    assert build_http_wiring(ligado).write_gate is ligado.billing_write_gate
+    assert ligado.billing_get_subscription._plan.blocks_writes is True
 
 
 def test_o_router_e_o_mapa_de_erros_estao_montados(deps: ApplicationDependencies) -> None:

@@ -41,7 +41,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, Request
 
 # --- billing (Stage 13.2) — adapters, o guard e os três use cases, num bloco próprio
 from restaurant_hub.features.billing.adapters.inbound.http import (
@@ -62,6 +62,10 @@ from restaurant_hub.features.billing.adapters.out.identity.local_restaurant_dire
 from restaurant_hub.features.billing.adapters.out.postgres.subscription_repository import (
     PostgresSubscriptionRepository,
 )
+from restaurant_hub.features.billing.application.facade import (
+    BillingReadFacade,
+    BillingWriteAccessFacade,
+)
 from restaurant_hub.features.billing.application.ports.out.access_guard import (
     AccessGuard as BillingAccessGuard,
 )
@@ -74,6 +78,7 @@ from restaurant_hub.features.billing.application.use_cases.list_subscriptions im
 from restaurant_hub.features.billing.application.use_cases.record_payment import (
     RecordPaymentUseCase,
 )
+from restaurant_hub.features.billing.domain.exceptions.errors import SubscriptionReadOnlyError
 from restaurant_hub.features.billing.domain.value_objects.money import Money
 from restaurant_hub.features.billing.domain.value_objects.plan import Plan
 
@@ -298,6 +303,7 @@ from restaurant_hub.features.identity.application.use_cases.update_module_settin
 from restaurant_hub.features.identity.application.use_cases.update_user_access import (
     UpdateUserAccessUseCase,
 )
+from restaurant_hub.features.identity.domain.value_objects.permission import Permission
 
 # --- inventory (Stages 9.2 e 9.4) — adapters, o guard e os use cases, num bloco próprio
 from restaurant_hub.features.inventory.adapters.inbound.http import (
@@ -685,6 +691,7 @@ from restaurant_hub.shared.infrastructure.config.settings import Settings, get_s
 from restaurant_hub.shared.infrastructure.database.connection import build_engine
 from restaurant_hub.shared.infrastructure.database.health_check import DatabaseHealthCheck
 from restaurant_hub.shared.infrastructure.email.console_sender import ConsoleSender
+from restaurant_hub.shared.infrastructure.http.write_gate import WriteGate
 from restaurant_hub.shared.infrastructure.uuid_generator.uuid4_generator import (
     Uuid4Generator,
 )
@@ -870,6 +877,9 @@ class ApplicationDependencies:
     billing_record_payment: RecordPaymentUseCase
     # Anotado com o port, como o guard dos outros BCs.
     billing_access_guard: BillingAccessGuard
+    # Stage 13.4: o ponto único que fecha a escrita do restaurante suspenso; `None` com o
+    # bloqueio desligado na configuração (ADR 13.4.0001).
+    billing_write_gate: WriteGate | None
 
     # --- timeclock (Stage 7.4) -----------------------------------------------
     timeclock_get_attendance: GetAttendanceUseCase
@@ -934,6 +944,8 @@ class HttpWiring:
     routers: tuple[APIRouter, ...]
     register_error_handlers: tuple[Callable[[FastAPI], None], ...]
     dependency_overrides: dict[Callable[..., Any], Callable[..., Any]]
+    # Stage 13.4: roda antes de toda rota dos routers acima; `None` desligado.
+    write_gate: WriteGate | None
 
 
 def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
@@ -1123,8 +1135,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
 
     # Billing (Stage 13.2): o repositório sobre o **mesmo** `Engine`, o `AccessGuard` sobre a
     # mesma decisão de acesso, e os restaurantes pela fachada de identity, sobre os **mesmos**
-    # repositórios das rotas dela. O plano é a configuração, conferida pelo domínio no boot. A
-    # `BillingReadFacade` não é montada aqui: o primeiro consumidor é a Stage 13.4.
+    # repositórios das rotas dela. O plano é a configuração, conferida pelo domínio no boot.
     billing_subscriptions = PostgresSubscriptionRepository(engine)
     billing_restaurants = LocalRestaurantDirectory(
         IdentityRestaurantFacade(ReadRestaurantDirectoryUseCase(restaurants, units))
@@ -1133,10 +1144,33 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         unit_price=Money(cfg.billing_unit_price) if cfg.billing_unit_price is not None else None,
         trial_days=cfg.billing_trial_days,
         overdue_grace_days=cfg.billing_overdue_grace_days,
+        blocks_writes=cfg.billing_blocks_writes,
     )
     billing_access_guard = BillingLocalAccessGuard(
         access=IdentityAccessFacade(authorize_action=authorize_action),
         authenticate_request=guard.authenticate_principal,
+    )
+
+    # Stage 13.4: o restaurante é o do token, lido pelo **mesmo** guard das rotas, e quem responde
+    # se ele grava é billing. Desligado, não existe porta: nem a leitura da assinatura acontece.
+    billing_write_access = BillingWriteAccessFacade(
+        BillingReadFacade(billing_subscriptions, billing_plan, clock)
+    )
+
+    def confirm_restaurant_account(request: Request) -> None:
+        """401 se a conta não vale mais. A permissão é a que todo papel do restaurante detém."""
+        actor = guard.authenticate(request)
+        guard.authorize(actor, Permission.VIEW_MODULE_SETTINGS, tenant_id=actor.claims.tenant_id)
+
+    billing_write_gate = (
+        WriteGate(
+            tenant_of=lambda request: guard.authenticate_principal(request).tenant_id,
+            accepts_writes=billing_write_access.accepts_writes,
+            confirm_account=confirm_restaurant_account,
+            refusal=SubscriptionReadOnlyError,
+        )
+        if billing_plan.blocks_writes
+        else None
     )
 
     # Timeclock (Stage 7.4): três repositórios sobre o **mesmo** `Engine`, o relógio do RHiD sobre
@@ -1634,6 +1668,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             guard=billing_access_guard,
         ),
         billing_access_guard=billing_access_guard,
+        billing_write_gate=billing_write_gate,
         timeclock_get_attendance=GetAttendanceUseCase(
             schedule=timeclock_schedule,
             staff=timeclock_staff,
@@ -2032,4 +2067,5 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             delivery_error_handlers_module.register_delivery_error_handlers,
         ),
         dependency_overrides=overrides,
+        write_gate=deps.billing_write_gate,
     )
