@@ -14988,7 +14988,7 @@
       "description": "Cada m\u00f3dulo do produto e se fica ligado.",
       "examples": [
        {
-        "delivery": false,
+        "delivery": true,
         "hub": true,
         "inventory": true,
         "ordering": false,

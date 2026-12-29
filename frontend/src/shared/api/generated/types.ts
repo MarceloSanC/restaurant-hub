@@ -6110,7 +6110,7 @@ export interface components {
              * Modules
              * @description Cada módulo do produto e se fica ligado.
              * @example {
-             *       "delivery": false,
+             *       "delivery": true,
              *       "hub": true,
              *       "inventory": true,
              *       "ordering": false,
