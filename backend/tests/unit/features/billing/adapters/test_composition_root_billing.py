@@ -106,7 +106,7 @@ def test_os_use_cases_partilham_os_adapters_e_o_guard(deps: ApplicationDependenc
 
     assert isinstance(one._subscriptions, PostgresSubscriptionRepository)
     assert isinstance(one._restaurants, LocalRestaurantDirectory)
-    assert one._subscriptions._engine is deps.inventory_list_stock._entries._engine  # type: ignore[attr-defined]
+    assert one._subscriptions._engine is deps.inventory.list_stock._entries._engine  # type: ignore[attr-defined]
     for name in ("_subscriptions", "_restaurants", "_plan", "_clock"):
         assert {id(getattr(u, name)) for u in use_cases} == {id(getattr(one, name))}
     assert {id(u._guard) for u in use_cases} == {id(deps.billing_access_guard)}

@@ -7,6 +7,7 @@ import pytest
 from cryptography.fernet import Fernet
 from pydantic import SecretStr
 
+from restaurant_hub.composition.pos import PosDependencies
 from restaurant_hub.composition_root import (
     ApplicationDependencies,
     build_http_wiring,
@@ -48,25 +49,25 @@ def _names() -> set[str]:
 
 
 def test_um_campo_por_use_case_e_o_guard() -> None:
-    fields = {f for f in ApplicationDependencies.__dataclass_fields__ if f.startswith(_PREFIX)}
+    fields = set(PosDependencies.__dataclass_fields__)
 
-    assert fields == {f"{_PREFIX}{name}" for name in _names() | {"access_guard"}}
+    assert fields == _names() | {"access_guard"}
 
 
 def test_os_use_cases_partilham_o_repositorio_e_o_guard(deps: ApplicationDependencies) -> None:
-    use_cases = [getattr(deps, f"{_PREFIX}{name}") for name in _names()]
-    sales = deps.pos_import_sales_file._sales
+    use_cases = [getattr(deps.pos, name) for name in _names()]
+    sales = deps.pos.import_sales_file._sales
     shared = {
         name: {id(vars(case)[name]) for case in use_cases if name in vars(case)}
         for name in ("_sales", "_credentials", "_links", "_feed", "_guard")
     }
 
     assert isinstance(sales, PostgresSalesDayRepository)
-    assert sales._engine is deps.inventory_record_count._entries._engine  # type: ignore[attr-defined]
+    assert sales._engine is deps.inventory.record_count._entries._engine  # type: ignore[attr-defined]
     assert shared["_sales"] == {id(sales)}
-    assert shared["_guard"] == {id(deps.pos_access_guard)}
+    assert shared["_guard"] == {id(deps.pos.access_guard)}
     assert {
-        name for name in _names() if "_guard" not in vars(getattr(deps, f"{_PREFIX}{name}"))
+        name for name in _names() if "_guard" not in vars(getattr(deps.pos, name))
     } == _WITHOUT_GUARD
     assert {name: len(found) for name, found in shared.items()} == dict.fromkeys(shared, 1)
 
@@ -78,7 +79,7 @@ def test_a_ligacao_usa_o_endereco_e_as_chaves_da_configuracao() -> None:
         eyemobile_base_url="http://127.0.0.1:9/v1",
         pos_credential_keys=SecretStr(f"2026:{key}"),
     )
-    sync = wire_dependencies(settings).pos_sync_sales
+    sync = wire_dependencies(settings).pos.sync_sales
 
     assert sync._feed._client.base_url == "http://127.0.0.1:9/v1"  # type: ignore[attr-defined]
     assert set(sync._credentials._cipher._keys) == {"2026"}  # type: ignore[attr-defined]
@@ -94,11 +95,11 @@ def test_a_chave_de_cifragem_malformada_derruba_o_boot_sem_aparecer() -> None:
 
 
 def test_o_endereco_padrao_e_o_da_especificacao(deps: ApplicationDependencies) -> None:
-    assert deps.pos_sync_sales._feed._client.base_url == EYEMOBILE_BASE_URL  # type: ignore[attr-defined]
+    assert deps.pos.sync_sales._feed._client.base_url == EYEMOBILE_BASE_URL  # type: ignore[attr-defined]
 
 
 def test_a_decisao_de_acesso_e_a_mesma_dos_outros_bcs(deps: ApplicationDependencies) -> None:
-    ours, theirs = deps.pos_access_guard, deps.scheduling.access_guard
+    ours, theirs = deps.pos.access_guard, deps.scheduling.access_guard
 
     assert isinstance(ours, LocalAccessGuard)
     assert ours._access._authorize_action is theirs._access._authorize_action  # type: ignore[attr-defined]
@@ -124,7 +125,7 @@ def test_todo_provedor_da_borda_tem_o_seu_objeto(deps: ApplicationDependencies) 
     for name, provider in providers.items():
         with pytest.raises(RuntimeError, match=f"{_PREFIX}{name}"):
             provider()
-        assert overrides[provider]() is getattr(deps, f"{_PREFIX}{name}")
+        assert overrides[provider]() is getattr(deps.pos, name)
     with pytest.raises(RuntimeError, match="pos_access_guard"):
         dependencies.get_access_guard()
-    assert overrides[dependencies.get_access_guard]() is deps.pos_access_guard
+    assert overrides[dependencies.get_access_guard]() is deps.pos.access_guard

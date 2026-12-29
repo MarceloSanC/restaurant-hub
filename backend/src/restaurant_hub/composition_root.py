@@ -44,12 +44,25 @@ from typing import Any
 from fastapi import APIRouter, FastAPI
 from sqlalchemy import Engine
 
+from restaurant_hub.composition.catalog import CatalogDependencies, wire_catalog, wire_catalog_http
 from restaurant_hub.composition.common import wire_common
 from restaurant_hub.composition.identity import (
     IdentityDependencies,
     wire_identity,
     wire_identity_command,
     wire_identity_http,
+)
+from restaurant_hub.composition.inventory import (
+    InventoryDependencies,
+    wire_inventory,
+    wire_inventory_http,
+)
+from restaurant_hub.composition.pos import (
+    PosDependencies,
+    SalesSyncJob,
+    wire_pos,
+    wire_pos_command,
+    wire_pos_http,
 )
 from restaurant_hub.composition.scheduling import (
     SchedulingDependencies,
@@ -147,53 +160,6 @@ from restaurant_hub.features.billing.domain.value_objects.signup_limits import (
 )
 
 # --- catalog (Stage 9.1) — adapters, o guard e os três use cases, num bloco próprio
-from restaurant_hub.features.catalog.adapters.inbound.http import (
-    dependencies as catalog_dependencies_module,
-)
-from restaurant_hub.features.catalog.adapters.inbound.http import (
-    error_handlers as catalog_error_handlers_module,
-)
-from restaurant_hub.features.catalog.adapters.inbound.http import (
-    router as catalog_router_module,
-)
-from restaurant_hub.features.catalog.adapters.out.identity.local_access_guard import (
-    LocalAccessGuard as CatalogLocalAccessGuard,
-)
-from restaurant_hub.features.catalog.adapters.out.pos.local_pos_product_reader import (
-    LocalPosProductReader,
-)
-from restaurant_hub.features.catalog.adapters.out.postgres.menu_repository import (
-    PostgresMenuRepository,
-)
-from restaurant_hub.features.catalog.adapters.out.postgres.product_repository import (
-    PostgresProductRepository,
-)
-from restaurant_hub.features.catalog.application.facade import CatalogReadFacade
-from restaurant_hub.features.catalog.application.ports.out.access_guard import (
-    AccessGuard as CatalogAccessGuard,
-)
-from restaurant_hub.features.catalog.application.use_cases.create_product import (
-    CreateProductUseCase,
-)
-from restaurant_hub.features.catalog.application.use_cases.edit_menu_item import (
-    EditMenuItemUseCase,
-)
-from restaurant_hub.features.catalog.application.use_cases.get_unit_menu import GetUnitMenuUseCase
-from restaurant_hub.features.catalog.application.use_cases.import_pos_products import (
-    ImportPosProductsUseCase,
-)
-from restaurant_hub.features.catalog.application.use_cases.list_menu_items import (
-    ListMenuItemsUseCase,
-)
-from restaurant_hub.features.catalog.application.use_cases.list_products import ListProductsUseCase
-from restaurant_hub.features.catalog.application.use_cases.preview_pos_import import (
-    PreviewPosImportUseCase,
-)
-from restaurant_hub.features.catalog.application.use_cases.set_sold_out import SetSoldOutUseCase
-from restaurant_hub.features.catalog.application.use_cases.update_product import (
-    UpdateProductUseCase,
-)
-
 # --- delivery: o link do entregador (Stage 12.4), num bloco próprio
 from restaurant_hub.features.delivery.adapters.inbound.http import (
     courier_router as delivery_courier_router_module,
@@ -351,147 +317,7 @@ from restaurant_hub.features.hub.application.use_cases.get_hub_overview import (
 )
 
 # --- inventory (Stages 9.2 e 9.4) — adapters, o guard e os use cases, num bloco próprio
-from restaurant_hub.features.inventory.adapters.inbound.http import (
-    dependencies as inventory_dependencies_module,
-)
-from restaurant_hub.features.inventory.adapters.inbound.http import (
-    error_handlers as inventory_error_handlers_module,
-)
-from restaurant_hub.features.inventory.adapters.inbound.http import (
-    invoices_router as inventory_invoices_router_module,
-)
-
 # --- inventory, ponto de reposição e aviso (Stage 9.7)
-from restaurant_hub.features.inventory.adapters.inbound.http import (
-    replenishment_router as inventory_replenishment_router_module,
-)
-from restaurant_hub.features.inventory.adapters.inbound.http import (
-    router as inventory_router_module,
-)
-from restaurant_hub.features.inventory.adapters.inbound.http import (
-    sales_depletions_router as inventory_sales_depletions_router_module,
-)
-from restaurant_hub.features.inventory.adapters.out.catalog.local_product_read_adapter import (
-    LocalProductReadAdapter,
-)
-from restaurant_hub.features.inventory.adapters.out.identity.local_access_guard import (
-    LocalAccessGuard as InventoryLocalAccessGuard,
-)
-from restaurant_hub.features.inventory.adapters.out.identity.local_alert_audience import (
-    LocalAlertAudienceDirectory,
-)
-from restaurant_hub.features.inventory.adapters.out.identity.local_author_names import (
-    LocalAuthorNames as InventoryLocalAuthorNames,
-)
-from restaurant_hub.features.inventory.adapters.out.identity.local_unit_timezone_reader import (
-    LocalUnitTimezoneReader as InventoryUnitTimezoneReader,
-)
-from restaurant_hub.features.inventory.adapters.out.nfe.xml_invoice_reader import XmlInvoiceReader
-from restaurant_hub.features.inventory.adapters.out.pos.local_sales_read_adapter import (
-    LocalSalesReadAdapter,
-)
-from restaurant_hub.features.inventory.adapters.out.postgres.ingredient_repository import (
-    PostgresIngredientRepository,
-)
-from restaurant_hub.features.inventory.adapters.out.postgres.invoice_repository import (
-    PostgresInvoiceRepository,
-)
-from restaurant_hub.features.inventory.adapters.out.postgres.recipe_repository import (
-    PostgresRecipeRepository,
-)
-from restaurant_hub.features.inventory.adapters.out.postgres.reorder_point_repository import (
-    PostgresReorderPointRepository,
-)
-from restaurant_hub.features.inventory.adapters.out.postgres.sales_depletion_repository import (
-    PostgresSalesDepletionRepository,
-)
-from restaurant_hub.features.inventory.adapters.out.postgres.stock_alert_repository import (
-    PostgresStockAlertRepository,
-)
-from restaurant_hub.features.inventory.adapters.out.postgres.stock_entry_repository import (
-    PostgresStockEntryRepository,
-)
-from restaurant_hub.features.inventory.adapters.out.postgres.supplier_item_link_repository import (
-    PostgresSupplierItemLinkRepository,
-)
-from restaurant_hub.features.inventory.application.ports.out.access_guard import (
-    AccessGuard as InventoryAccessGuard,
-)
-from restaurant_hub.features.inventory.application.use_cases._replenishment_notice import (
-    ReplenishmentNotifier,
-)
-from restaurant_hub.features.inventory.application.use_cases.clear_reorder_point import (
-    ClearReorderPointUseCase,
-)
-from restaurant_hub.features.inventory.application.use_cases.create_ingredient import (
-    CreateIngredientUseCase,
-)
-from restaurant_hub.features.inventory.application.use_cases.delete_ingredient import (
-    DeleteIngredientUseCase,
-)
-from restaurant_hub.features.inventory.application.use_cases.deplete_sales_day import (
-    DepleteSalesDayUseCase,
-)
-from restaurant_hub.features.inventory.application.use_cases.get_recipe import GetRecipeUseCase
-from restaurant_hub.features.inventory.application.use_cases.get_sales_depletion import (
-    GetSalesDepletionUseCase,
-)
-from restaurant_hub.features.inventory.application.use_cases.get_stock_alert import (
-    GetStockAlertUseCase,
-)
-from restaurant_hub.features.inventory.application.use_cases.link_supplier_item import (
-    LinkSupplierItemUseCase,
-)
-from restaurant_hub.features.inventory.application.use_cases.list_invoices import (
-    ListInvoicesUseCase,
-)
-from restaurant_hub.features.inventory.application.use_cases.list_products_without_recipe import (
-    ListProductsWithoutRecipeUseCase,
-)
-from restaurant_hub.features.inventory.application.use_cases.list_reorder_points import (
-    ListReorderPointsUseCase,
-)
-from restaurant_hub.features.inventory.application.use_cases.list_stock import (
-    ListStockUseCase,
-)
-from restaurant_hub.features.inventory.application.use_cases.list_stock_entries import (
-    ListStockEntriesUseCase,
-)
-from restaurant_hub.features.inventory.application.use_cases.preview_invoice import (
-    PreviewInvoiceUseCase,
-)
-from restaurant_hub.features.inventory.application.use_cases.receive_invoice import (
-    ReceiveInvoiceUseCase,
-)
-from restaurant_hub.features.inventory.application.use_cases.record_count import (
-    RecordCountUseCase,
-)
-from restaurant_hub.features.inventory.application.use_cases.record_loss import (
-    RecordLossUseCase,
-)
-from restaurant_hub.features.inventory.application.use_cases.record_receipt import (
-    RecordReceiptUseCase,
-)
-from restaurant_hub.features.inventory.application.use_cases.rename_ingredient import (
-    RenameIngredientUseCase,
-)
-from restaurant_hub.features.inventory.application.use_cases.reverse_entry import (
-    ReverseEntryUseCase,
-)
-from restaurant_hub.features.inventory.application.use_cases.reverse_invoice import (
-    ReverseInvoiceUseCase,
-)
-from restaurant_hub.features.inventory.application.use_cases.save_recipe import SaveRecipeUseCase
-from restaurant_hub.features.inventory.application.use_cases.set_not_stock import (
-    SetNotStockUseCase,
-)
-from restaurant_hub.features.inventory.application.use_cases.set_reorder_point import (
-    SetReorderPointUseCase,
-)
-from restaurant_hub.features.inventory.application.use_cases.set_stock_alert import (
-    SetStockAlertUseCase,
-)
-
 # --- ordering, o envio ao caixa (Stage 11.5)
 from restaurant_hub.features.ordering.adapters.inbound.cli.send_orders_job import (
     SendTableOrdersJob,
@@ -614,89 +440,6 @@ from restaurant_hub.features.ordering.application.use_cases.update_table import 
 )
 
 # --- pos (Stages 10.1 e 10.3) — adapters, o guard e os use cases, num bloco próprio
-from restaurant_hub.features.pos.adapters.inbound.cli.sales_sync_job import SalesSyncJob
-from restaurant_hub.features.pos.adapters.inbound.http import (
-    dependencies as pos_dependencies_module,
-)
-from restaurant_hub.features.pos.adapters.inbound.http import (
-    error_handlers as pos_error_handlers_module,
-)
-from restaurant_hub.features.pos.adapters.inbound.http import (
-    router as pos_router_module,
-)
-from restaurant_hub.features.pos.adapters.out.eyemobile.eyemobile_client import EyemobileClient
-from restaurant_hub.features.pos.adapters.out.eyemobile.eyemobile_delivery_orders import (
-    EyemobileDeliveryOrders,
-)
-from restaurant_hub.features.pos.adapters.out.eyemobile.eyemobile_order_intake import (
-    EyemobileOrderIntake,
-)
-from restaurant_hub.features.pos.adapters.out.eyemobile.eyemobile_sales_feed import (
-    EyemobileSalesFeed,
-)
-from restaurant_hub.features.pos.adapters.out.fernet.credential_cipher import CredentialCipher
-from restaurant_hub.features.pos.adapters.out.identity.local_access_guard import (
-    LocalAccessGuard as PosLocalAccessGuard,
-)
-from restaurant_hub.features.pos.adapters.out.identity.local_author_names import (
-    LocalAuthorNames as PosLocalAuthorNames,
-)
-from restaurant_hub.features.pos.adapters.out.identity.local_unit_timezone_reader import (
-    LocalUnitTimezoneReader as PosLocalUnitTimezoneReader,
-)
-from restaurant_hub.features.pos.adapters.out.postgres.pos_credential_repository import (
-    PostgresPosCredentialRepository,
-)
-from restaurant_hub.features.pos.adapters.out.postgres.sales_day_repository import (
-    PostgresSalesDayRepository,
-)
-from restaurant_hub.features.pos.adapters.out.postgres.shop_link_repository import (
-    PostgresShopLinkRepository,
-)
-from restaurant_hub.features.pos.application.facade import (
-    PosDeliveryOrderFacade,
-    PosOrderFacade,
-    PosProductFacade,
-    SalesReadFacade,
-)
-from restaurant_hub.features.pos.application.ports.out.access_guard import (
-    AccessGuard as PosAccessGuard,
-)
-from restaurant_hub.features.pos.application.use_cases.delete_pos_credentials import (
-    DeletePosCredentialsUseCase,
-)
-from restaurant_hub.features.pos.application.use_cases.import_sales_file import (
-    ImportSalesFileUseCase,
-)
-from restaurant_hub.features.pos.application.use_cases.link_unit_shop import (
-    LinkUnitShopUseCase,
-)
-from restaurant_hub.features.pos.application.use_cases.list_linked_units import (
-    ListLinkedUnitsUseCase,
-)
-from restaurant_hub.features.pos.application.use_cases.list_pos_shops import (
-    ListPosShopsUseCase,
-)
-from restaurant_hub.features.pos.application.use_cases.read_pos_connection import (
-    ReadPosConnectionUseCase,
-)
-from restaurant_hub.features.pos.application.use_cases.read_sales_day import ReadSalesDayUseCase
-from restaurant_hub.features.pos.application.use_cases.read_sales_month import (
-    ReadSalesMonthUseCase,
-)
-from restaurant_hub.features.pos.application.use_cases.save_pos_credentials import (
-    SavePosCredentialsUseCase,
-)
-from restaurant_hub.features.pos.application.use_cases.sync_recent_sales import (
-    SyncRecentSalesUseCase,
-)
-from restaurant_hub.features.pos.application.use_cases.sync_sales import (
-    SyncSalesUseCase,
-)
-from restaurant_hub.features.pos.application.use_cases.unlink_unit_shop import (
-    UnlinkUnitShopUseCase,
-)
-
 # --- scheduling (Stages 4.4 e 4.5) — adapters, o guard e os sete use cases, num bloco próprio
 # --- timeclock (Stage 7.4) — adapters, o guard e os use cases, num bloco próprio; a borda HTTP
 # é da Stage 7.5
@@ -797,55 +540,9 @@ class ApplicationDependencies:
     identity: IdentityDependencies
     staff: StaffDependencies
     scheduling: SchedulingDependencies
-
-    # --- catalog (Stage 9.1) -------------------------------------------------
-    catalog_create_product: CreateProductUseCase
-    catalog_list_products: ListProductsUseCase
-    catalog_update_product: UpdateProductUseCase
-    # Stage 11.3: o cardápio.
-    catalog_edit_menu_item: EditMenuItemUseCase
-    catalog_get_unit_menu: GetUnitMenuUseCase
-    catalog_list_menu_items: ListMenuItemsUseCase
-    catalog_set_sold_out: SetSoldOutUseCase
-    # Stage 10.5: a importação dos produtos do PDV.
-    catalog_import_pos_products: ImportPosProductsUseCase
-    catalog_preview_pos_import: PreviewPosImportUseCase
-    # Anotado com o **port**, como os guards de staff e de scheduling.
-    catalog_access_guard: CatalogAccessGuard
-
-    # --- inventory (Stage 9.2) -----------------------------------------------
-    inventory_create_ingredient: CreateIngredientUseCase
-    inventory_delete_ingredient: DeleteIngredientUseCase
-    inventory_list_stock: ListStockUseCase
-    inventory_list_stock_entries: ListStockEntriesUseCase
-    inventory_record_count: RecordCountUseCase
-    inventory_record_loss: RecordLossUseCase
-    inventory_record_receipt: RecordReceiptUseCase
-    inventory_rename_ingredient: RenameIngredientUseCase
-    inventory_reverse_entry: ReverseEntryUseCase
-    # Stage 9.5: a ficha técnica.
-    inventory_get_recipe: GetRecipeUseCase
-    inventory_list_products_without_recipe: ListProductsWithoutRecipeUseCase
-    inventory_save_recipe: SaveRecipeUseCase
-    # Anotado com o port, como o guard dos outros BCs: é o consumido pela borda.
-    inventory_access_guard: InventoryAccessGuard
-
-    # --- pos (Stage 10.1) ----------------------------------------------------
-    pos_import_sales_file: ImportSalesFileUseCase
-    pos_read_sales_day: ReadSalesDayUseCase
-    pos_read_sales_month: ReadSalesMonthUseCase
-    pos_delete_pos_credentials: DeletePosCredentialsUseCase
-    pos_link_unit_shop: LinkUnitShopUseCase
-    pos_list_pos_shops: ListPosShopsUseCase
-    pos_read_pos_connection: ReadPosConnectionUseCase
-    pos_save_pos_credentials: SavePosCredentialsUseCase
-    pos_sync_sales: SyncSalesUseCase
-    pos_unlink_unit_shop: UnlinkUnitShopUseCase
-    # Stage 10.4: sem rota; quem os usa é o comando agendado (`CommandDependencies`).
-    pos_list_linked_units: ListLinkedUnitsUseCase
-    pos_sync_recent_sales: SyncRecentSalesUseCase
-    # Anotado com o port, como o guard dos outros BCs: é o consumido pela borda.
-    pos_access_guard: PosAccessGuard
+    pos: PosDependencies
+    catalog: CatalogDependencies
+    inventory: InventoryDependencies
 
     # --- ordering (Stage 11.2) -----------------------------------------------
     ordering_change_order_status: ChangeOrderStatusUseCase
@@ -937,30 +634,11 @@ class ApplicationDependencies:
     # Anotado com o port, como o guard dos outros BCs.
     hub_access_guard: HubAccessGuard
 
-    # --- inventory, nota de compra (Stage 9.4) --------------------------------
-    inventory_link_supplier_item: LinkSupplierItemUseCase
-    inventory_list_invoices: ListInvoicesUseCase
-    inventory_preview_invoice: PreviewInvoiceUseCase
-    inventory_receive_invoice: ReceiveInvoiceUseCase
-    inventory_reverse_invoice: ReverseInvoiceUseCase
-    # Issue #445 — o item da nota que não é estoque.
-    inventory_set_not_stock: SetNotStockUseCase
     # Stage 13.3 — a cobrança pelo provedor. As duas de baixo são `None` sem credencial, e a
     # rota do aviso então não existe.
     billing_issue_charge: IssueChargeUseCase
     billing_handle_payment_notice: HandlePaymentNoticeUseCase | None
     billing_notice_authenticator: NoticeAuthenticator | None
-
-    # --- inventory, baixa pela venda do dia (Stage 9.6) -----------------------
-    inventory_deplete_sales_day: DepleteSalesDayUseCase
-    inventory_get_sales_depletion: GetSalesDepletionUseCase
-
-    # --- inventory, ponto de reposição e aviso (Stage 9.7) ---------------------
-    inventory_clear_reorder_point: ClearReorderPointUseCase
-    inventory_get_stock_alert: GetStockAlertUseCase
-    inventory_list_reorder_points: ListReorderPointsUseCase
-    inventory_set_reorder_point: SetReorderPointUseCase
-    inventory_set_stock_alert: SetStockAlertUseCase
 
     # --- operação (issue #329) -----------------------------------------------
     # A sonda do `GET /health`, com `Engine` próprio (ADR 0.0.0033).
@@ -1045,67 +723,11 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     shared = identity.facades
     staff = wire_staff(common, shared)
     scheduling = wire_scheduling(common, shared, staff=staff.read)
+    pos = wire_pos(common, shared)
+    catalog = wire_catalog(common, shared, pos_catalog=pos.products)
+    inventory = wire_inventory(common, shared, catalog=catalog.read, pos_sales=pos.sales)
 
-    # Catalog (Stage 9.1): o repositório sobre o **mesmo** `Engine`, e o `AccessGuard` sobre a
-    # mesma decisão de acesso e a mesma autenticação dos outros BCs.
-    catalog_products = PostgresProductRepository(common.engine)
-    catalog_menu = PostgresMenuRepository(common.engine)
-    catalog_access_guard = CatalogLocalAccessGuard(
-        access=shared.access,
-        authenticate_request=shared.authenticate_request,
-    )
-
-    inventory_authors = InventoryLocalAuthorNames(shared.account_names)
     ordering_authors = OrderingLocalAuthorNames(shared.account_names)
-    pos_authors = PosLocalAuthorNames(shared.account_names)
-
-    # Inventory (Stage 9.2): os dois repositórios sobre o **mesmo** `Engine`, e o `AccessGuard`
-    # sobre o **mesmo** `AuthorizeActionUseCase` e o **mesmo** `IdentityGuard` dos outros BCs.
-    inventory_ingredients = PostgresIngredientRepository(common.engine)
-    # Ponto de reposição (Stage 9.7): o aviso ouve todo repositório que lança no livro (L-SE7).
-    inventory_points = PostgresReorderPointRepository(common.engine)
-    inventory_alerts = PostgresStockAlertRepository(common.engine)
-    inventory_notifier = ReplenishmentNotifier(
-        points=inventory_points,
-        alerts=inventory_alerts,
-        ingredients=inventory_ingredients,
-        audience=LocalAlertAudienceDirectory(shared.audience),
-        email_sender=common.email_sender,
-    )
-    inventory_entries = PostgresStockEntryRepository(
-        common.engine, inventory_notifier.entries_recorded
-    )
-    inventory_access_guard = InventoryLocalAccessGuard(
-        access=shared.access,
-        authenticate_request=shared.authenticate_request,
-    )
-    # Ficha técnica (Stage 9.5): o produto vem da fachada de catalog, sobre a **mesma** instância
-    # de repositório das rotas de catalog.
-    inventory_recipes = PostgresRecipeRepository(common.engine)
-    inventory_products = LocalProductReadAdapter(
-        CatalogReadFacade(products=catalog_products, menu=catalog_menu)
-    )
-
-    # Pos (Stage 10.1): o repositório da venda e o `AccessGuard`, sobre os mesmos `Engine`,
-    # `AuthorizeActionUseCase` e `IdentityGuard` dos outros BCs.
-    pos_sales = PostgresSalesDayRepository(common.engine)
-    pos_access_guard = PosLocalAccessGuard(
-        access=shared.access,
-        authenticate_request=shared.authenticate_request,
-    )
-    # A ligação com o PDV (Stage 10.3): a cifra lê as chaves do servidor aqui, e a malformada
-    # derruba o boot; sem nenhuma, só a ligação fica de fora (ADR 10.3.0001).
-    pos_credentials = PostgresPosCredentialRepository(
-        common.engine, CredentialCipher(cfg.pos_credential_keys.get_secret_value())
-    )
-    pos_shop_links = PostgresShopLinkRepository(common.engine)
-    pos_timezones = PosLocalUnitTimezoneReader(shared.units)
-    pos_feed = EyemobileSalesFeed(EyemobileClient(base_url=cfg.eyemobile_base_url))
-    # Catalog lê os produtos do PDV pela fachada de pos (Stage 10.5), com as mesmas chaves e o
-    # mesmo cliente da sincronização.
-    catalog_pos_products = LocalPosProductReader(
-        PosProductFacade(credentials=pos_credentials, feed=pos_feed)
-    )
 
     # Ordering (Stage 11.2): os três repositórios sobre o **mesmo** `Engine`, e o `AccessGuard`
     # sobre a mesma decisão de acesso dos outros BCs.
@@ -1121,23 +743,12 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     # O cliente na mesa (Stage 11.4): o cardápio da fachada de catalog, sobre os **mesmos**
     # repositórios das rotas dele, e a entrada pelo código da mesa. O limitador é um só para as
     # três rotas: é ele que guarda a contagem.
-    ordering_menu = LocalMenu(CatalogReadFacade(products=catalog_products, menu=catalog_menu))
+    ordering_menu = LocalMenu(catalog.read)
     # O caixa (Stage 11.5): o código do produto em catalog e o envio pela fachada de pos, com as
     # mesmas chaves e ligações das rotas dele.
     ordering_submissions = PostgresTillSubmissionRepository(common.engine)
-    ordering_product_codes = LocalProductCodes(
-        CatalogReadFacade(products=catalog_products, menu=catalog_menu)
-    )
-    ordering_till = LocalTill(
-        PosOrderFacade(
-            credentials=pos_credentials,
-            links=pos_shop_links,
-            intake=EyemobileOrderIntake(
-                EyemobileClient(base_url=cfg.eyemobile_base_url), common.clock
-            ),
-            enabled=cfg.pos_order_sending_enabled,
-        )
-    )
+    ordering_product_codes = LocalProductCodes(catalog.read)
+    ordering_till = LocalTill(pos.orders)
 
     # Billing (Stage 13.2): o repositório sobre o **mesmo** `Engine`, o `AccessGuard` sobre a
     # mesma decisão de acesso, e os restaurantes pela fachada de identity, sobre os **mesmos**
@@ -1263,20 +874,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         ),
     )
     # Os pedidos do PDV (Stage 12.5), pela fachada de pos, com as chaves e a loja da unidade.
-    delivery_pos_orders = LocalPosOrderReader(
-        PosDeliveryOrderFacade(
-            credentials=pos_credentials,
-            links=pos_shop_links,
-            feed=EyemobileDeliveryOrders(EyemobileClient(base_url=cfg.eyemobile_base_url)),
-        )
-    )
-
-    # Nota de compra (Stage 9.4): os repositórios sobre o mesmo `Engine`, e o leitor do XML.
-    inventory_invoices = PostgresInvoiceRepository(
-        common.engine, inventory_notifier.entries_recorded
-    )
-    inventory_links = PostgresSupplierItemLinkRepository(common.engine)
-    inventory_invoice_reader = XmlInvoiceReader()
+    delivery_pos_orders = LocalPosOrderReader(pos.delivery_orders)
 
     # Cadastro público (Stage 13.5): os cadastros sobre o **mesmo** `Engine`, e a conta do dono pela
     # fachada de identity, sobre os **mesmos** repositórios e a mesma unidade de trabalho das rotas
@@ -1285,160 +883,13 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     billing_signup_links = Sha256SignupLinkIssuer()
     billing_owner_accounts = LocalOwnerAccounts(shared.signup)
 
-    # Baixa pela venda do dia (Stage 9.6): a venda vem da fachada de pos, sobre a **mesma**
-    # instância de repositório das rotas de pos, e o fuso, da fachada da unidade.
-    inventory_sales = LocalSalesReadAdapter(SalesReadFacade(sales=pos_sales))
-    inventory_timezones = InventoryUnitTimezoneReader(shared.units)
-    inventory_depletions = PostgresSalesDepletionRepository(
-        common.engine, inventory_notifier.entries_recorded
-    )
-
     return ApplicationDependencies(
         identity=identity.container,
         staff=staff.container,
         scheduling=scheduling.container,
-        catalog_create_product=CreateProductUseCase(
-            products=catalog_products, guard=catalog_access_guard, id_generator=common.id_generator
-        ),
-        catalog_list_products=ListProductsUseCase(
-            products=catalog_products, guard=catalog_access_guard
-        ),
-        catalog_update_product=UpdateProductUseCase(
-            products=catalog_products, guard=catalog_access_guard
-        ),
-        catalog_edit_menu_item=EditMenuItemUseCase(
-            products=catalog_products, menu=catalog_menu, guard=catalog_access_guard
-        ),
-        catalog_get_unit_menu=GetUnitMenuUseCase(menu=catalog_menu, guard=catalog_access_guard),
-        catalog_list_menu_items=ListMenuItemsUseCase(
-            products=catalog_products, menu=catalog_menu, guard=catalog_access_guard
-        ),
-        catalog_set_sold_out=SetSoldOutUseCase(
-            products=catalog_products, menu=catalog_menu, guard=catalog_access_guard
-        ),
-        catalog_import_pos_products=ImportPosProductsUseCase(
-            products=catalog_products, guard=catalog_access_guard, id_generator=common.id_generator
-        ),
-        catalog_preview_pos_import=PreviewPosImportUseCase(
-            products=catalog_products,
-            pos_products=catalog_pos_products,
-            guard=catalog_access_guard,
-        ),
-        catalog_access_guard=catalog_access_guard,
-        inventory_create_ingredient=CreateIngredientUseCase(
-            ingredients=inventory_ingredients,
-            ids=common.id_generator,
-            guard=inventory_access_guard,
-        ),
-        inventory_delete_ingredient=DeleteIngredientUseCase(
-            ingredients=inventory_ingredients,
-            products=inventory_products,
-            guard=inventory_access_guard,
-        ),
-        inventory_list_stock=ListStockUseCase(
-            ingredients=inventory_ingredients,
-            entries=inventory_entries,
-            guard=inventory_access_guard,
-        ),
-        inventory_list_stock_entries=ListStockEntriesUseCase(
-            ingredients=inventory_ingredients,
-            entries=inventory_entries,
-            authors=inventory_authors,
-            guard=inventory_access_guard,
-        ),
-        inventory_record_count=RecordCountUseCase(
-            ingredients=inventory_ingredients,
-            entries=inventory_entries,
-            clock=common.clock,
-            guard=inventory_access_guard,
-        ),
-        inventory_record_loss=RecordLossUseCase(
-            ingredients=inventory_ingredients,
-            entries=inventory_entries,
-            clock=common.clock,
-            guard=inventory_access_guard,
-        ),
-        inventory_record_receipt=RecordReceiptUseCase(
-            ingredients=inventory_ingredients,
-            entries=inventory_entries,
-            clock=common.clock,
-            guard=inventory_access_guard,
-        ),
-        inventory_rename_ingredient=RenameIngredientUseCase(
-            ingredients=inventory_ingredients,
-            guard=inventory_access_guard,
-        ),
-        inventory_reverse_entry=ReverseEntryUseCase(
-            ingredients=inventory_ingredients,
-            entries=inventory_entries,
-            clock=common.clock,
-            guard=inventory_access_guard,
-        ),
-        inventory_get_recipe=GetRecipeUseCase(
-            recipes=inventory_recipes,
-            ingredients=inventory_ingredients,
-            products=inventory_products,
-            guard=inventory_access_guard,
-        ),
-        inventory_list_products_without_recipe=ListProductsWithoutRecipeUseCase(
-            recipes=inventory_recipes,
-            products=inventory_products,
-            guard=inventory_access_guard,
-        ),
-        inventory_save_recipe=SaveRecipeUseCase(
-            recipes=inventory_recipes,
-            ingredients=inventory_ingredients,
-            products=inventory_products,
-            guard=inventory_access_guard,
-        ),
-        inventory_access_guard=inventory_access_guard,
-        pos_import_sales_file=ImportSalesFileUseCase(
-            sales=pos_sales, clock=common.clock, guard=pos_access_guard
-        ),
-        pos_read_sales_day=ReadSalesDayUseCase(
-            sales=pos_sales, authors=pos_authors, guard=pos_access_guard
-        ),
-        pos_read_sales_month=ReadSalesMonthUseCase(sales=pos_sales, guard=pos_access_guard),
-        pos_delete_pos_credentials=DeletePosCredentialsUseCase(
-            credentials=pos_credentials, guard=pos_access_guard
-        ),
-        pos_link_unit_shop=LinkUnitShopUseCase(
-            credentials=pos_credentials,
-            links=pos_shop_links,
-            feed=pos_feed,
-            clock=common.clock,
-            guard=pos_access_guard,
-        ),
-        pos_list_pos_shops=ListPosShopsUseCase(
-            credentials=pos_credentials, feed=pos_feed, guard=pos_access_guard
-        ),
-        pos_read_pos_connection=ReadPosConnectionUseCase(
-            credentials=pos_credentials, links=pos_shop_links, guard=pos_access_guard
-        ),
-        pos_save_pos_credentials=SavePosCredentialsUseCase(
-            credentials=pos_credentials, clock=common.clock, guard=pos_access_guard
-        ),
-        pos_sync_sales=SyncSalesUseCase(
-            credentials=pos_credentials,
-            links=pos_shop_links,
-            timezones=pos_timezones,
-            feed=pos_feed,
-            sales=pos_sales,
-            clock=common.clock,
-            guard=pos_access_guard,
-        ),
-        pos_list_linked_units=ListLinkedUnitsUseCase(links=pos_shop_links),
-        pos_sync_recent_sales=SyncRecentSalesUseCase(
-            credentials=pos_credentials,
-            links=pos_shop_links,
-            timezones=pos_timezones,
-            feed=pos_feed,
-            sales=pos_sales,
-            clock=common.clock,
-            guard=pos_access_guard,
-        ),
-        pos_unlink_unit_shop=UnlinkUnitShopUseCase(links=pos_shop_links, guard=pos_access_guard),
-        pos_access_guard=pos_access_guard,
+        pos=pos.container,
+        catalog=catalog.container,
+        inventory=inventory,
         ordering_change_order_status=ChangeOrderStatusUseCase(
             orders=ordering_orders,
             clock=common.clock,
@@ -1746,41 +1197,6 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         delivery_access_guard=delivery_access_guard,
         hub_get_hub_overview=hub_get_hub_overview,
         hub_access_guard=hub_access_guard,
-        inventory_link_supplier_item=LinkSupplierItemUseCase(
-            links=inventory_links,
-            ingredients=inventory_ingredients,
-            guard=inventory_access_guard,
-        ),
-        inventory_list_invoices=ListInvoicesUseCase(
-            invoices=inventory_invoices,
-            authors=inventory_authors,
-            guard=inventory_access_guard,
-        ),
-        inventory_preview_invoice=PreviewInvoiceUseCase(
-            reader=inventory_invoice_reader,
-            invoices=inventory_invoices,
-            links=inventory_links,
-            ingredients=inventory_ingredients,
-            guard=inventory_access_guard,
-        ),
-        inventory_receive_invoice=ReceiveInvoiceUseCase(
-            reader=inventory_invoice_reader,
-            invoices=inventory_invoices,
-            links=inventory_links,
-            ingredients=inventory_ingredients,
-            ids=common.id_generator,
-            clock=common.clock,
-            guard=inventory_access_guard,
-        ),
-        inventory_reverse_invoice=ReverseInvoiceUseCase(
-            invoices=inventory_invoices,
-            clock=common.clock,
-            guard=inventory_access_guard,
-        ),
-        inventory_set_not_stock=SetNotStockUseCase(
-            links=inventory_links,
-            guard=inventory_access_guard,
-        ),
         billing_request_signup=RequestSignupUseCase(
             signups=billing_signups,
             accounts=billing_owner_accounts,
@@ -1833,52 +1249,6 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             if cfg.asaas_webhook_token is not None
             else None
         ),
-        inventory_deplete_sales_day=DepleteSalesDayUseCase(
-            sales=inventory_sales,
-            products=inventory_products,
-            recipes=inventory_recipes,
-            ingredients=inventory_ingredients,
-            timezones=inventory_timezones,
-            depletions=inventory_depletions,
-            clock=common.clock,
-            guard=inventory_access_guard,
-        ),
-        inventory_get_sales_depletion=GetSalesDepletionUseCase(
-            sales=inventory_sales,
-            products=inventory_products,
-            recipes=inventory_recipes,
-            ingredients=inventory_ingredients,
-            timezones=inventory_timezones,
-            depletions=inventory_depletions,
-            authors=inventory_authors,
-            clock=common.clock,
-            guard=inventory_access_guard,
-        ),
-        inventory_clear_reorder_point=ClearReorderPointUseCase(
-            points=inventory_points,
-            ingredients=inventory_ingredients,
-            guard=inventory_access_guard,
-        ),
-        inventory_get_stock_alert=GetStockAlertUseCase(
-            alerts=inventory_alerts,
-            guard=inventory_access_guard,
-        ),
-        inventory_list_reorder_points=ListReorderPointsUseCase(
-            points=inventory_points,
-            ingredients=inventory_ingredients,
-            entries=inventory_entries,
-            guard=inventory_access_guard,
-        ),
-        inventory_set_reorder_point=SetReorderPointUseCase(
-            points=inventory_points,
-            ingredients=inventory_ingredients,
-            entries=inventory_entries,
-            guard=inventory_access_guard,
-        ),
-        inventory_set_stock_alert=SetStockAlertUseCase(
-            alerts=inventory_alerts,
-            guard=inventory_access_guard,
-        ),
         database_health_check=DatabaseHealthCheck(cfg.database_url),
     )
 
@@ -1893,10 +1263,8 @@ def wire_command_dependencies(settings: Settings) -> CommandDependencies:
     deps = wire_dependencies(settings, email_sender=RefusingSender(), engine=engine)
     system_actors = wire_identity_command(engine)
     return CommandDependencies(
-        sales_sync=SalesSyncJob(
-            list_units=deps.pos_list_linked_units,
-            sync_sales=deps.pos_sync_recent_sales,
-            issue_actor=lambda tenant_id: system_actors.issue("sales_sync", tenant_id=tenant_id),
+        sales_sync=wire_pos_command(
+            deps.pos, lambda tenant_id: system_actors.issue("sales_sync", tenant_id=tenant_id)
         ),
         time_record_sync=TimeRecordSyncJob(
             clocks=tuple(
@@ -1933,78 +1301,10 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
     identity = wire_identity_http(deps.identity)
     staff = wire_staff_http(deps.staff)
     scheduling = wire_scheduling_http(deps.scheduling)
+    catalog = wire_catalog_http(deps.catalog)
+    stock, invoices, depletion_and_replenishment = wire_inventory_http(deps.inventory)
+    pos = wire_pos_http(deps.pos)
     overrides: dict[Callable[..., Any], Callable[..., Any]] = {}
-
-    # Catalog (Stages 9.1 e 11.3): o guard e os use cases, um a um.
-    overrides.update(
-        {
-            catalog_dependencies_module.get_access_guard: lambda: deps.catalog_access_guard,
-            catalog_router_module._get_create_product: lambda: deps.catalog_create_product,
-            catalog_router_module._get_list_products: lambda: deps.catalog_list_products,
-            catalog_router_module._get_update_product: lambda: deps.catalog_update_product,
-            catalog_router_module._get_edit_menu_item: lambda: deps.catalog_edit_menu_item,
-            catalog_router_module._get_get_unit_menu: lambda: deps.catalog_get_unit_menu,
-            catalog_router_module._get_list_menu_items: lambda: deps.catalog_list_menu_items,
-            catalog_router_module._get_set_sold_out: lambda: deps.catalog_set_sold_out,
-            catalog_router_module._get_import_pos_products: (
-                lambda: deps.catalog_import_pos_products
-            ),
-            catalog_router_module._get_preview_pos_import: (
-                lambda: deps.catalog_preview_pos_import
-            ),
-        }
-    )
-
-    # Inventory (Stage 9.2): o guard e os use cases, um a um.
-    overrides.update(
-        {
-            inventory_dependencies_module.get_access_guard: lambda: deps.inventory_access_guard,
-            inventory_router_module._get_create_ingredient: lambda: (
-                deps.inventory_create_ingredient
-            ),
-            inventory_router_module._get_delete_ingredient: lambda: (
-                deps.inventory_delete_ingredient
-            ),
-            inventory_router_module._get_list_stock: lambda: deps.inventory_list_stock,
-            inventory_router_module._get_list_stock_entries: lambda: (
-                deps.inventory_list_stock_entries
-            ),
-            inventory_router_module._get_record_count: lambda: deps.inventory_record_count,
-            inventory_router_module._get_record_loss: lambda: deps.inventory_record_loss,
-            inventory_router_module._get_record_receipt: lambda: deps.inventory_record_receipt,
-            inventory_router_module._get_rename_ingredient: lambda: (
-                deps.inventory_rename_ingredient
-            ),
-            inventory_router_module._get_reverse_entry: lambda: deps.inventory_reverse_entry,
-        }
-    )
-    # Inventory, ficha técnica (Stage 9.5).
-    overrides.update(
-        {
-            inventory_router_module._get_get_recipe: lambda: deps.inventory_get_recipe,
-            inventory_router_module._get_list_products_without_recipe: lambda: (
-                deps.inventory_list_products_without_recipe
-            ),
-            inventory_router_module._get_save_recipe: lambda: deps.inventory_save_recipe,
-        }
-    )
-
-    # Pos (Stage 10.1): o guard e os três use cases.
-    overrides.update(
-        {
-            pos_dependencies_module.get_access_guard: lambda: deps.pos_access_guard,
-            pos_router_module._get_import_sales_file: lambda: deps.pos_import_sales_file,
-            pos_router_module._get_read_sales_day: lambda: deps.pos_read_sales_day,
-            pos_router_module._get_read_sales_month: lambda: deps.pos_read_sales_month,
-            pos_router_module._get_delete_pos_credentials: lambda: deps.pos_delete_pos_credentials,
-            pos_router_module._get_link_unit_shop: lambda: deps.pos_link_unit_shop,
-            pos_router_module._get_list_pos_shops: lambda: deps.pos_list_pos_shops,
-            pos_router_module._get_read_pos_connection: lambda: deps.pos_read_pos_connection,
-            pos_router_module._get_save_pos_credentials: lambda: deps.pos_save_pos_credentials,
-            pos_router_module._get_sync_sales: lambda: deps.pos_sync_sales,
-            pos_router_module._get_unlink_unit_shop: lambda: deps.pos_unlink_unit_shop,
-        }
-    )
 
     # Ordering (Stage 11.2): o guard e os use cases, um a um.
     overrides.update(
@@ -2120,30 +1420,6 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         }
     )
 
-    # Inventory, nota de compra (Stage 9.4).
-    overrides.update(
-        {
-            inventory_invoices_router_module._get_link_supplier_item: lambda: (
-                deps.inventory_link_supplier_item
-            ),
-            inventory_invoices_router_module._get_list_invoices: lambda: (
-                deps.inventory_list_invoices
-            ),
-            inventory_invoices_router_module._get_preview_invoice: lambda: (
-                deps.inventory_preview_invoice
-            ),
-            inventory_invoices_router_module._get_receive_invoice: lambda: (
-                deps.inventory_receive_invoice
-            ),
-            inventory_invoices_router_module._get_reverse_invoice: lambda: (
-                deps.inventory_reverse_invoice
-            ),
-            inventory_invoices_router_module._get_set_not_stock: lambda: (
-                deps.inventory_set_not_stock
-            ),
-        }
-    )
-
     overrides[billing_signup_availability_router_module._get_get_signup_availability] = lambda: (
         deps.billing_get_signup_availability
     )
@@ -2203,39 +1479,6 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         }
     )
 
-    # Inventory, baixa pela venda do dia (Stage 9.6).
-    overrides.update(
-        {
-            inventory_sales_depletions_router_module._get_deplete_sales_day: lambda: (
-                deps.inventory_deplete_sales_day
-            ),
-            inventory_sales_depletions_router_module._get_get_sales_depletion: lambda: (
-                deps.inventory_get_sales_depletion
-            ),
-        }
-    )
-
-    # Inventory, ponto de reposição e aviso (Stage 9.7).
-    overrides.update(
-        {
-            inventory_replenishment_router_module._get_clear_reorder_point: lambda: (
-                deps.inventory_clear_reorder_point
-            ),
-            inventory_replenishment_router_module._get_get_stock_alert: lambda: (
-                deps.inventory_get_stock_alert
-            ),
-            inventory_replenishment_router_module._get_list_reorder_points: lambda: (
-                deps.inventory_list_reorder_points
-            ),
-            inventory_replenishment_router_module._get_set_reorder_point: lambda: (
-                deps.inventory_set_reorder_point
-            ),
-            inventory_replenishment_router_module._get_set_stock_alert: lambda: (
-                deps.inventory_set_stock_alert
-            ),
-        }
-    )
-
     # Hub (Stage 8.2): o guard e o use case.
     overrides.update(
         {
@@ -2248,6 +1491,11 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         identity,
         staff,
         scheduling,
+        catalog,
+        stock,
+        invoices,
+        depletion_and_replenishment,
+        pos,
     ):
         overrides.update(block.dependency_overrides)
 
@@ -2256,9 +1504,9 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             *identity.routers,
             *staff.routers,
             *scheduling.routers,
-            catalog_router_module.router,
-            inventory_router_module.router,
-            pos_router_module.router,
+            *catalog.routers,
+            *stock.routers,
+            *pos.routers,
             ordering_router_module.router,
             # Sem login (Stage 11.4, ADR 11.4.0001).
             ordering_public_router_module.router,
@@ -2267,14 +1515,13 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             delivery_router_module.router,
             # Sem login (Stage 12.4, ADR 12.4.0001).
             delivery_courier_router_module.router,
-            inventory_invoices_router_module.router,
+            *invoices.routers,
             billing_signup_availability_router_module.router,
             *optional_routers,
             billing_payment_router_module.router,
             *billing_notice_routers,
             timeclock_router_module.router,
-            inventory_sales_depletions_router_module.router,
-            inventory_replenishment_router_module.router,
+            *depletion_and_replenishment.routers,
             hub_router_module.router,
             delivery_pos_import_router_module.router,
         ),
@@ -2282,9 +1529,9 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             *identity.register_error_handlers,
             *staff.register_error_handlers,
             *scheduling.register_error_handlers,
-            catalog_error_handlers_module.register_catalog_error_handlers,
-            inventory_error_handlers_module.register_inventory_error_handlers,
-            pos_error_handlers_module.register_pos_error_handlers,
+            *catalog.register_error_handlers,
+            *stock.register_error_handlers,
+            *pos.register_error_handlers,
             ordering_error_handlers_module.register_ordering_error_handlers,
             billing_error_handlers_module.register_billing_error_handlers,
             delivery_error_handlers_module.register_delivery_error_handlers,

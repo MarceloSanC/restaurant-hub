@@ -181,7 +181,7 @@ def test_os_pedidos_do_pdv_usam_as_chaves_e_a_loja_de_pos(deps: ApplicationDepen
     use_case = deps.delivery_import_pos_orders
     facade = use_case._pos._facade  # type: ignore[attr-defined]
 
-    assert facade._credentials is deps.pos_sync_sales._credentials
-    assert facade._links is deps.pos_sync_sales._links
+    assert facade._credentials is deps.pos.sync_sales._credentials
+    assert facade._links is deps.pos.sync_sales._links
     engine = deps.delivery_create_delivery._deliveries._engine  # type: ignore[attr-defined]
     assert use_case._orders._engine is engine  # type: ignore[attr-defined]

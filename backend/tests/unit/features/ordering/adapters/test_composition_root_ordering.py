@@ -153,7 +153,7 @@ def test_o_cardapio_do_pedido_e_o_das_rotas_de_catalog(deps: ApplicationDependen
     menu = deps.ordering_place_order._menu
 
     assert isinstance(menu, LocalMenu)
-    assert menu._facade._menu is deps.catalog_get_unit_menu._menu
+    assert menu._facade._menu is deps.catalog.get_unit_menu._menu
 
 
 @pytest.mark.parametrize("enabled", [False, True])
@@ -164,11 +164,11 @@ def test_o_caixa_e_o_pdv_das_rotas_de_pos_e_so_envia_com_a_chave_ligada(enabled:
 
     assert isinstance(till, LocalTill)
     assert till._facade._enabled is enabled
-    assert till._facade._credentials is deps.pos_sync_sales._credentials
-    assert till._facade._links is deps.pos_sync_sales._links
+    assert till._facade._credentials is deps.pos.sync_sales._credentials
+    assert till._facade._links is deps.pos.sync_sales._links
     codes = deps.ordering_send_due_orders._product_codes
     assert isinstance(codes, LocalProductCodes)
-    assert codes._facade._products is deps.catalog_create_product._products
+    assert codes._facade._products is deps.catalog.create_product._products
 
 
 def test_o_envio_ao_pdv_nasce_desligado() -> None:

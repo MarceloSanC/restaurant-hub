@@ -5,6 +5,7 @@ import pathlib
 
 import pytest
 
+from restaurant_hub.composition.inventory import InventoryDependencies
 from restaurant_hub.composition_root import (
     ApplicationDependencies,
     build_http_wiring,
@@ -76,15 +77,15 @@ def _names() -> set[str]:
 
 
 def test_um_campo_por_use_case_e_o_guard() -> None:
-    fields = {f for f in ApplicationDependencies.__dataclass_fields__ if f.startswith(_PREFIX)}
+    fields = set(InventoryDependencies.__dataclass_fields__)
 
-    assert fields == {f"{_PREFIX}{name}" for name in _names() | {"access_guard"}}
+    assert fields == _names() | {"access_guard"}
 
 
 def test_os_use_cases_partilham_os_adapters_e_o_guard(deps: ApplicationDependencies) -> None:
-    use_cases = [getattr(deps, f"{_PREFIX}{name}") for name in _names()]
-    entries = deps.inventory_record_count._entries
-    ingredients = deps.inventory_record_count._ingredients
+    use_cases = [getattr(deps.inventory, name) for name in _names()]
+    entries = deps.inventory.record_count._entries
+    ingredients = deps.inventory.record_count._ingredients
 
     assert isinstance(ingredients, PostgresIngredientRepository)
     assert isinstance(entries, PostgresStockEntryRepository)
@@ -93,55 +94,55 @@ def test_os_use_cases_partilham_os_adapters_e_o_guard(deps: ApplicationDependenc
         id(ingredients)
     }
     assert {id(u._entries) for u in use_cases if hasattr(u, "_entries")} == {id(entries)}
-    assert {id(u._guard) for u in use_cases} == {id(deps.inventory_access_guard)}
+    assert {id(u._guard) for u in use_cases} == {id(deps.inventory.access_guard)}
 
 
 def test_os_use_cases_da_nota_partilham_o_engine_e_o_leitor(deps: ApplicationDependencies) -> None:
-    receive, preview = deps.inventory_receive_invoice, deps.inventory_preview_invoice
+    receive, preview = deps.inventory.receive_invoice, deps.inventory.preview_invoice
     invoices, links = receive._invoices, receive._links
 
     assert isinstance(invoices, PostgresInvoiceRepository)
     assert isinstance(links, PostgresSupplierItemLinkRepository)
     assert isinstance(receive._reader, XmlInvoiceReader)
     assert preview._reader is receive._reader
-    ledger = deps.inventory_record_count._entries
+    ledger = deps.inventory.record_count._entries
     assert isinstance(ledger, PostgresStockEntryRepository)
     assert invoices._engine is links._engine is ledger._engine
-    others = (preview, deps.inventory_list_invoices, deps.inventory_reverse_invoice)
+    others = (preview, deps.inventory.list_invoices, deps.inventory.reverse_invoice)
     assert {id(u._invoices) for u in others} == {id(invoices)}
-    of_links = (preview, deps.inventory_link_supplier_item, deps.inventory_set_not_stock)
+    of_links = (preview, deps.inventory.link_supplier_item, deps.inventory.set_not_stock)
     assert {id(u._links) for u in of_links} == {id(links)}
 
 
 def test_a_ficha_le_o_produto_pelo_repositorio_das_rotas_de_catalog(
     deps: ApplicationDependencies,
 ) -> None:
-    use_cases = [getattr(deps, f"{_PREFIX}{name}") for name in _names()]
-    products = deps.inventory_save_recipe._products
-    recipes = deps.inventory_save_recipe._recipes
+    use_cases = [getattr(deps.inventory, name) for name in _names()]
+    products = deps.inventory.save_recipe._products
+    recipes = deps.inventory.save_recipe._recipes
 
     assert isinstance(products, LocalProductReadAdapter)
-    assert products._facade._products is deps.catalog_list_products._products
+    assert products._facade._products is deps.catalog.list_products._products
     assert {id(u._products) for u in use_cases if hasattr(u, "_products")} == {id(products)}
     assert isinstance(recipes, PostgresRecipeRepository)
-    assert recipes._engine is deps.inventory_record_count._entries._engine  # type: ignore[attr-defined]
+    assert recipes._engine is deps.inventory.record_count._entries._engine  # type: ignore[attr-defined]
     assert {id(u._recipes) for u in use_cases if hasattr(u, "_recipes")} == {id(recipes)}
 
 
 def test_a_baixa_do_dia_le_a_venda_pelo_repositorio_das_rotas_de_pos(
     deps: ApplicationDependencies,
 ) -> None:
-    for use_case in (deps.inventory_deplete_sales_day, deps.inventory_get_sales_depletion):
+    for use_case in (deps.inventory.deplete_sales_day, deps.inventory.get_sales_depletion):
         sources, depletions = use_case._sources, use_case._depletions
 
         assert isinstance(sources.sales, LocalSalesReadAdapter)
-        assert sources.sales._facade._sales is deps.pos_read_sales_day._sales
+        assert sources.sales._facade._sales is deps.pos.read_sales_day._sales
         assert isinstance(sources.timezones, LocalUnitTimezoneReader)
-        assert sources.products is deps.inventory_save_recipe._products
-        assert sources.recipes is deps.inventory_save_recipe._recipes
-        assert sources.ingredients is deps.inventory_record_count._ingredients
+        assert sources.products is deps.inventory.save_recipe._products
+        assert sources.recipes is deps.inventory.save_recipe._recipes
+        assert sources.ingredients is deps.inventory.record_count._ingredients
         assert isinstance(depletions, PostgresSalesDepletionRepository)
-        assert depletions._engine is deps.inventory_record_count._entries._engine  # type: ignore[attr-defined]
+        assert depletions._engine is deps.inventory.record_count._entries._engine  # type: ignore[attr-defined]
 
 
 def test_todo_repositorio_que_lanca_no_livro_avisa_o_mesmo_ouvinte(
@@ -149,9 +150,7 @@ def test_todo_repositorio_que_lanca_no_livro_avisa_o_mesmo_ouvinte(
 ) -> None:
     """L-SE7: um repositório novo com `LedgerWriter` próprio e outro ouvinte reprova aqui."""
     ports = {
-        id(port): port
-        for name in _names()
-        for port in vars(getattr(deps, f"{_PREFIX}{name}")).values()
+        id(port): port for name in _names() for port in vars(getattr(deps.inventory, name)).values()
     }
     listeners = [port._ledger._on_recorded for port in ports.values() if hasattr(port, "_ledger")]
     minimum = 3  # o lançamento avulso, a nota e a venda do dia
@@ -160,13 +159,13 @@ def test_todo_repositorio_que_lanca_no_livro_avisa_o_mesmo_ouvinte(
     notifier = listeners[0].__self__
     assert isinstance(notifier, ReplenishmentNotifier)
     assert all(listener == notifier.entries_recorded for listener in listeners)
-    assert notifier._points is deps.inventory_set_reorder_point._points
-    assert notifier._alerts is deps.inventory_set_stock_alert._alerts
+    assert notifier._points is deps.inventory.set_reorder_point._points
+    assert notifier._alerts is deps.inventory.set_stock_alert._alerts
     assert notifier._email_sender is deps.identity.request_password_reset._email_sender
 
 
 def test_a_decisao_de_acesso_e_a_mesma_dos_outros_bcs(deps: ApplicationDependencies) -> None:
-    ours, theirs = deps.inventory_access_guard, deps.scheduling.access_guard
+    ours, theirs = deps.inventory.access_guard, deps.scheduling.access_guard
 
     assert isinstance(ours, LocalAccessGuard)
     assert ours._access._authorize_action is theirs._access._authorize_action  # type: ignore[attr-defined]
@@ -196,7 +195,7 @@ def test_todo_provedor_da_borda_tem_o_seu_objeto(deps: ApplicationDependencies) 
     for name, provider in providers.items():
         with pytest.raises(RuntimeError, match=f"{_PREFIX}{name}"):
             provider()
-        assert overrides[provider]() is getattr(deps, f"{_PREFIX}{name}")
+        assert overrides[provider]() is getattr(deps.inventory, name)
     with pytest.raises(RuntimeError, match="inventory_access_guard"):
         dependencies.get_access_guard()
-    assert overrides[dependencies.get_access_guard]() is deps.inventory_access_guard
+    assert overrides[dependencies.get_access_guard]() is deps.inventory.access_guard
