@@ -59,8 +59,8 @@ Stage cita.
 | Restaurante | unidades, usuários e acessos | API real |
 | Equipe | funções de trabalho, funcionários (jornada, preferência, indisponibilidades, login, ciclo de vida) | API real |
 | Escala | criar semana, editor com validações ao vivo, publicar, calendário, impressão, minha escala, auto-preenchimento | API real |
-| Estoque | saldo por unidade, entrada, perda, contagem (inclusive no celular), histórico e estorno, insumos | API real |
-| Produtos | cadastro do que o restaurante vende, com grupo e código do caixa | API real |
+| Estoque | saldo por unidade, entrada, perda, contagem (inclusive no celular), histórico e estorno, insumos, nota de compra pelo XML do fornecedor | API real |
+| Produtos | cadastro do que o restaurante vende, com grupo e código do caixa, e a ficha técnica de cada um | API real |
 | Ponto | sincronizar Control iD, previsto × realizado, tolerâncias | prévia |
 | Hub | painéis por unidade e Unidade Geral | prévia |
 | Configurações | validações da escala, módulos, aparência, conta, sistema | — |
