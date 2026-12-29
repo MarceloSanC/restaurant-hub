@@ -95,20 +95,24 @@ function RecipeForm({ recipe, productName, back }: { recipe: Recipe; productName
   const [conflict, setConflict] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
 
   const dirty = !sameAs(lines, base)
+  // Gravou: enquanto a lista de produtos carrega esta tela ainda está montada, e fechar não perde nada.
+  const unsaved = dirty && !saved
   useEffect(() => {
-    if (!dirty) return
+    if (!unsaved) return
     const warn = (event: BeforeUnloadEvent) => event.preventDefault()
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty])
+  }, [unsaved])
 
   const available = stock.data?.filter((item) => !lines.some((line) => line.ingredient_id === item.ingredient_id))
   const isGone = (line: RecipeLine) => stock.isSuccess && !stock.data.some((item) => item.ingredient_id === line.ingredient_id)
 
   function done() {
+    setSaved(true)
     toast.success(lines.length > 0 ? `Ficha de ${productName} salva.` : `Ficha de ${productName} esvaziada.`)
     void queryClient.invalidateQueries({ queryKey: productsKeys.all })
     void navigate(back)

@@ -134,7 +134,7 @@ function LinkForm({ unitId, supplierTaxId, item, onClose, onLinked }: Omit<LinkI
             <Field
               id="link-factor"
               label={
-                <span className="wrap-anywhere">
+                <span className="leading-snug wrap-anywhere">
                   Quanto de {chosen.name} vem em 1 {item.item_unit}?
                 </span>
               }

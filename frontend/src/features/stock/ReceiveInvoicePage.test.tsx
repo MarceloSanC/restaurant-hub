@@ -51,7 +51,7 @@ describe('ReceiveInvoicePage', () => {
     expect(screen.getByText(/Confira se é o seu restaurante/)).toBeInTheDocument()
     expect(screen.getByText('Nada entra no estoque até você lançar')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Sair sem lançar' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Falta 1 item' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Falta ligar 1 item' })).toBeDisabled()
 
     await user.click(screen.getByRole('button', { name: 'Ligar TOMATE ITALIANO CX 20KG' }))
     const dialog = within(await screen.findByRole('dialog', { name: 'Ligar item a um insumo' }))
@@ -180,7 +180,7 @@ describe('ReceiveInvoicePage', () => {
     await link('0.001', FLOUR)
     await user.click(await launch())
     expect(await screen.findByText(/Alguém mudou uma ligação desta nota/)).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Falta 1 item' })).toBeDisabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Falta ligar 1 item' })).toBeDisabled())
     expect(screen.getByText(/a quantidade não cabe no estoque\. Corrija a conversão/)).toBeInTheDocument()
   })
 

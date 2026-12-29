@@ -104,11 +104,11 @@ function InvoiceCard({
           Nota nº {invoice.number}, série {invoice.series} · {formatTaxId(invoice.supplier_tax_id)}
         </p>
         <p className="text-xs wrap-anywhere text-muted-foreground">
-          Lançada em <time dateTime={invoice.received_at}>{formatInstant(invoice.received_at)}</time> por {authorName(invoice.received_by)}
+          Lançada em <time dateTime={invoice.received_at}>{formatInstant(invoice.received_at)}</time> · {authorName(invoice.received_by)}
         </p>
         {reversed_at && reversed_by && (
           <p className="text-xs wrap-anywhere text-muted-foreground">
-            Estornada em <time dateTime={reversed_at}>{formatInstant(reversed_at)}</time> por {authorName(reversed_by)}
+            Estornada em <time dateTime={reversed_at}>{formatInstant(reversed_at)}</time> · {authorName(reversed_by)}
           </p>
         )}
       </div>

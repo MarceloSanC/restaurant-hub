@@ -72,8 +72,6 @@ function FilePicker({ file, onRead }: { file: InvoiceFile | null; onRead: (file:
         setProblem('Não deu para abrir o arquivo. Escolha de novo.')
       }
     }
-    // Sem limpar, escolher o mesmo arquivo de novo não dispara nada.
-    input.value = ''
   }
 
   return (
@@ -94,6 +92,10 @@ function FilePicker({ file, onRead }: { file: InvoiceFile | null; onRead: (file:
           type="file"
           accept=".xml,text/xml,application/xml"
           className="h-11 cursor-pointer py-1.5 file:mr-3 file:h-8 file:cursor-pointer file:rounded-md file:border-0 file:bg-muted file:px-3 file:text-sm file:font-medium file:text-foreground"
+          // Sem limpar antes, escolher o mesmo arquivo de novo não dispara nada.
+          onClick={(event) => {
+            event.currentTarget.value = ''
+          }}
           onChange={(event) => void pick(event.currentTarget)}
           {...aria}
         />
@@ -210,7 +212,7 @@ function Conference({ unitId, file, invoice, onReread }: ConferenceProps) {
         {!invoice.already_received && (
           <Button pending={receiving} disabled={pending.length > 0} onClick={() => void receive()}>
             <FileUp aria-hidden />
-            {pending.length > 0 ? `${pending.length === 1 ? 'Falta' : 'Faltam'} ${plural(pending.length, 'item', 'itens')}` : 'Lançar no estoque'}
+            {pending.length > 0 ? `Falta ligar ${plural(pending.length, 'item', 'itens')}` : 'Lançar no estoque'}
           </Button>
         )}
       </CardFooter>
