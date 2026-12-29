@@ -1,0 +1,109 @@
+---
+title: Domínio pos/daily-sales — a venda diária do PDV (teoria canônica)
+description: Camada teórica do subdomínio daily-sales do BC pos — dia do caixa, código do PDV, substituição, arquivo no nosso modelo, acesso e o que os outros módulos leem
+when-use: Consultar antes de qualquer Stage que grave venda (10.2 a 10.4) ou que a leia (9.6 baixa de estoque, hub), e antes de mudar o modelo do arquivo
+keywords: [domain, pos, daily-sales, venda, faturamento, pdv, codigo-pdv, csv, arquivo-modelo, importacao, eyemobile, lingua-ubiqua]
+status: accepted
+created_at: 2026-12-28
+updated_at: 2026-12-28
+bounded_context: pos
+subdomain: daily-sales
+references:
+  - ../../adr/10_1_0001-a-sales-day-is-replaced-whole-under-a-unit-lock.md
+  - ../../adr/10_1_0002-the-sales-file-is-hostile-input.md
+  - ../../adr/10_1_0003-manage-sales-for-owner-and-manager-per-unit.md
+  - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
+---
+
+# Domínio pos/daily-sales — a venda diária
+
+> **Camada teórica**: o *o quê* e o *porquê*. As decisões estão nos ADRs
+> [10.1.0001](../../adr/10_1_0001-a-sales-day-is-replaced-whole-under-a-unit-lock.md) (dia e
+> substituição), [10.1.0002](../../adr/10_1_0002-the-sales-file-is-hostile-input.md) (arquivo) e
+> [10.1.0003](../../adr/10_1_0003-manage-sales-for-owner-and-manager-per-unit.md) (acesso).
+
+## 1. Propósito e escopo
+
+Saber o que cada unidade vendeu em cada dia, por produto, e quanto faturou. A venda acontece no PDV;
+o Restaurant Hub guarda o resumo do dia, e não cada cupom.
+
+Fica fora: pagamento, cupom fiscal, cancelamento e **qualquer dado do cliente final**. O produto é do
+`catalog`, e a baixa do estoque, do `inventory`.
+
+## 2. Língua ubíqua
+
+| Termo | Definição |
+|---|---|
+| **Dia** | O dia do caixa: a venda de 1h da manhã pertence ao dia em que o turno abriu. |
+| **Código no PDV** | O código com que o caixa identifica o produto. É por ele, e só por ele, que a venda nomeia o produto. |
+| **Venda do dia** | Os produtos vendidos num dia numa unidade, um item por código, com a quantidade e o valor do dia inteiro. |
+| **Valor total** | O que foi cobrado pela quantidade toda, já com desconto. Não é o preço unitário. |
+| **Faturamento** | A soma dos valores totais, do dia ou do mês. |
+| **Origem** | Arquivo enviado por uma pessoa, ou sincronização com o PDV (Stage 10.2). |
+
+## 3. Regras da venda
+
+1. **Importar o dia de novo substitui o dia inteiro.** O produto que saiu do arquivo corrigido deixa
+   de estar vendido. Os outros dias não mudam.
+2. **De dois envios ao mesmo tempo, vale inteiro o que entrou por último.** Nunca a soma, nunca metade
+   de cada.
+3. **Dia sem venda não é dia sem importação.** O primeiro é zero; o segundo não se sabe. O total do mês
+   soma só os dias importados, e a lista mostra quais são.
+4. Quantidade é maior que zero, com até três casas (venda por peso). Valor é zero ou mais, com duas
+   casas; zero é a cortesia. Casa a mais é recusada, não arredondada.
+5. O código é comparado exatamente: `001` e `1` são produtos diferentes, como no
+   [`catalog`](../catalog/products.md) §3.
+6. O nome é o que o PDV usou naquele dia. Mudar o nome no `catalog` não reescreve a venda.
+7. Dia no futuro é recusado. "Futuro" é o dia que ainda não começou em lugar nenhum do mundo: a data
+   de amanhã passa a partir das 7h de Brasília (ADR 10.1.0001).
+8. Dia importado por engano se corrige com outro envio; não há como apagá-lo nem zerá-lo por arquivo.
+
+## 4. O arquivo
+
+O modelo é nosso: [`daily-sales-template.csv`](./daily-sales-template.csv), com dados fictícios.
+
+| Coluna | O que é | Exemplo |
+|---|---|---|
+| `dia` | `dd/mm/aaaa` (ou `aaaa-mm-dd`) | `01/12/2026` |
+| `codigo` | código no PDV, até 60 caracteres | `205` |
+| `nome` | nome do produto, até 120 caracteres | `Filé à parmegiana` |
+| `quantidade` | vírgula decimal, até três casas | `27,845` |
+| `valor_total` | vírgula decimal, até duas casas, sem `R$` | `1078,20` |
+
+1. Separador `;`, em UTF-8 ou Windows-1252: o que o Excel brasileiro grava. As colunas podem vir em
+   outra ordem; coluna a mais ou a menos recusa o arquivo. O espaço em volta da célula é ignorado.
+2. Um arquivo é de **uma unidade** e pode ter vários dias. Até 2 MB e 20 mil linhas de venda.
+3. **Uma linha com defeito recusa o arquivo inteiro.** A resposta diz a linha, a coluna e o motivo de
+   todos os defeitos (os 50 primeiros), sem repetir o conteúdo da célula. Aspas que não fecham e o
+   limite de linhas encerram a leitura ali.
+4. O mesmo código duas vezes no mesmo dia é defeito: a linha colada duas vezes dobraria a venda sem
+   ninguém ver.
+5. O Excel apaga o zero à esquerda (`007` vira `7`) e não há como perceber depois. A coluna `codigo`
+   precisa estar formatada como **texto**. O código longo que ele troca por `7,89E+12` é recusado.
+6. Nome que uma planilha leria como fórmula (`+ Bacon`) entra como veio. Quem um dia exportar planilha
+   neutraliza (ADR 10.1.0002 §4).
+
+## 5. Quem pode
+
+| | Dono | Gerente, nas unidades dele | RH, funcionário, admin da plataforma |
+|---|---|---|---|
+| Ver o faturamento, importar a venda | sim | sim | não |
+
+O admin da plataforma alcança a venda quando entra no restaurante como dono.
+
+## 6. O que os outros módulos leem
+
+Pela fachada de leitura (`application/facade.py`), que não autoriza (quem consome já autorizou):
+
+- **a venda de um dia**, por código no PDV, com o instante da importação. A baixa de estoque (9.6)
+  guarda esse instante com o que calculou: se ele mudou, o dia foi enviado de novo, e ela compara os
+  produtos antes de refazer, porque o reenvio pode trazer a mesma venda.
+  Código sem produto no `catalog` é pendência, e não erro
+  ([ADR 0.0.0034](../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md) §2);
+- **o faturamento por dia** num intervalo, para o hub.
+
+## 7. A fonte automática
+
+A sincronização (cliente na 10.2, gravação a partir da 10.3) grava pelo mesmo caminho, com origem própria e sem autor. É dela calcular o dia
+do caixa, somar o mesmo código, aparar o espaço em volta dos textos (o domínio o recusa) e deixar de fora a venda cancelada e os dados do cliente. O que acontece
+quando arquivo e sincronização trazem o mesmo dia se decide na 10.3; hoje, vale o último a gravar.

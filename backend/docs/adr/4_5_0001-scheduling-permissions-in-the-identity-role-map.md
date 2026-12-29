@@ -226,3 +226,12 @@ decisão da issue #269: o `hr` segue criando `manager`. A frase "segue `{manage_
 anterior vale até esta data. Base e alternativas:
 [ADR 9.2.0002](./9_2_0002-one-unit-permission-covers-stock-and-renaming-is-the-owners.md) §3. Nota
 *append-only*; o corpo acima não foi editado.
+
+## Nota — a isenção ganha `manage_sales`
+
+**2026-12-28 — Stage 10.1 (issue #353).** O `manager` passou a deter `manage_sales` (ver o faturamento
+e importar a venda), que o `hr` não detém; a isenção a inclui, em caráter provisório, para o `hr` seguir criando `manager`: a decisão do sponsor
+não a cobre.
+A lista vigente é a de `GRANTABLE_WITHOUT_HOLDING`, no código. Base:
+[ADR 10.1.0003](./10_1_0003-manage-sales-for-owner-and-manager-per-unit.md) §2. Nota *append-only*; o
+corpo acima não foi editado.
