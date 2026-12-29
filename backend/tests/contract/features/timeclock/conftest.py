@@ -19,6 +19,10 @@ from restaurant_hub.features.timeclock.adapters.out.controlid.rhid_time_record_s
     RhidSourceConfig,
     RhidTimeRecordSource,
 )
+from restaurant_hub.features.timeclock.application.errors import (
+    TimeRecordSourceCredentialsRefusedError,
+    TimeRecordSourceUnavailableError,
+)
 from restaurant_hub.features.timeclock.application.ports.out.time_record_source import (
     ClockPerson,
     ClockSourceRef,
@@ -26,8 +30,6 @@ from restaurant_hub.features.timeclock.application.ports.out.time_record_source 
     LineIssueReason,
     RawTimeRecord,
     TimeRecordSource,
-    TimeRecordSourceCredentialsRefusedError,
-    TimeRecordSourceUnavailableError,
 )
 from tests.fakes.features.timeclock import afd_builder as afd
 from tests.fakes.features.timeclock.in_memory_time_record_source import (

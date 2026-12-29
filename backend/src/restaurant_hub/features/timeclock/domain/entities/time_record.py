@@ -4,6 +4,7 @@ Não diz se é entrada ou saída: o arquivo não traz direção, e quem decide �
 (`attendance.md` §3.1 e §4).
 """
 
+import re
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -16,6 +17,8 @@ from restaurant_hub.features.timeclock.domain.value_objects.identifiers import (
     PersonRef,
     TenantId,
 )
+
+_CPF = re.compile(r"[0-9]{11}")
 
 
 @dataclass(frozen=True)
@@ -43,6 +46,10 @@ class TimeRecord:
             raise InvalidIdentifierError("fonte de marcações")
         if not self.person_ref.strip():
             raise InvalidIdentifierError("pessoa no relógio")
+        # Onze dígitos são um CPF em claro. Recusar aqui, sem citar o valor, impede que ele
+        # chegue ao banco ou ao texto de um erro do driver (ADR 7.1.0001 §Decision 6).
+        if _CPF.fullmatch(self.person_ref):
+            raise InvalidTimeRecordError("pessoa no relógio não pode ser um documento")
         if self.sequence <= 0:
             raise InvalidTimeRecordError("NSR deve ser maior que zero")
         if self.punched_at.utcoffset() is None:

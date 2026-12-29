@@ -4,12 +4,14 @@ from dataclasses import replace
 
 import pytest
 
-from restaurant_hub.features.timeclock.application.ports.out.time_record_source import (
-    LineIssueReason,
-    RawTimeRecord,
+from restaurant_hub.features.timeclock.application.errors import (
     TimeRecordSourceCredentialsRefusedError,
     TimeRecordSourceNotConfiguredError,
     TimeRecordSourceUnavailableError,
+)
+from restaurant_hub.features.timeclock.application.ports.out.time_record_source import (
+    LineIssueReason,
+    RawTimeRecord,
 )
 from tests.contract.features.timeclock.conftest import ClockWorld
 
