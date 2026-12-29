@@ -1732,6 +1732,23 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     ("features/timeclock/application/ports/out/unit_timezone_port.py", "UnitTimezonePort"): {
         "find_timezone": _NAO_GRAVA,
     },
+    # Stage 8.1: o hub só lê, dos quatro vizinhos (ADR 8.1.0001).
+    ("features/hub/application/ports/out/access_guard.py", "AccessGuard"): {
+        "authenticate": _NAO_GRAVA,
+        "authorize": _NAO_GRAVA,
+    },
+    ("features/hub/application/ports/out/attendance_read_port.py", "AttendanceReadPort"): {
+        "read_attendance": _NAO_GRAVA,
+    },
+    ("features/hub/application/ports/out/schedule_read_port.py", "ScheduleReadPort"): {
+        "read_staffing": _NAO_GRAVA,
+    },
+    ("features/hub/application/ports/out/staff_read_port.py", "StaffReadPort"): {
+        "list_team": _NAO_GRAVA,
+    },
+    ("features/hub/application/ports/out/unit_directory.py", "UnitDirectory"): {
+        "visible_units": _NAO_GRAVA,
+    },
     # Stage 9.3: o XML da nota de compra, lido em memória.
     ("features/inventory/application/ports/out/invoice_reader.py", "InvoiceReader"): {
         "read": _NAO_GRAVA,

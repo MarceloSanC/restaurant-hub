@@ -175,7 +175,7 @@ graph LR
 | 5 | Auto-preenchimento | Escala se monta sozinha respeitando regras e justiça distributiva; gerente só ajusta | in_progress | 5.1 → 5.2 |
 | 6 | Implantação piloto | Sistema no ar para o restaurante piloto usar no dia a dia | in_progress | 6.1 → 6.3 |
 | 7 | Ponto (Control iD) | Previsto × realizado visível sem conferência manual | in_progress | 7.1 → 7.5 |
-| 8 | Hub v1 | Diretores analisam a operação (cobertura, cumprimento, extras) por unidade e na Unidade Geral | not_started | 8.1 → 8.2 |
+| 8 | Hub v1 | Diretores analisam a operação (cobertura, cumprimento, extras) por unidade e na Unidade Geral | in_progress | 8.1 → 8.2 |
 | 9 | Estoque de insumos | Entrada por NF, baixa por fechamento × ficha técnica, alertas de reposição | in_progress | 9.1 → 9.7 |
 | 10 | Integração Eyemobile | Fechamento de caixa entra sozinho no sistema | in_progress | 10.1 → 10.6 |
 | 11 | Pedidos em mesa | Cliente pede por tablet na mesa ou QR code | in_progress | 11.1 → 11.5 |
@@ -226,8 +226,8 @@ graph LR
 | `7.3-controlid-adapter` | Adapter Control iD (leitura do AFD pela nuvem do RHiD) | adapters/out/controlid | done | `7.1-controlid-spike` |
 | `7.4-timeclock-delivery` | Use cases e persistência do previsto × realizado | application + adapters/out/postgres | done | `7.2-timeclock-domain` |
 | `7.5-timeclock-http` | API de ponto: sincronizar, previsto × realizado, tolerâncias | adapters/inbound/http | done | `7.4-timeclock-delivery` |
-| `8.1-hub-read-models` | Read models do hub | application | draft | `7.5-timeclock-http`, `5.2-autofill-delivery` |
-| `8.2-hub-http` | API dos painéis + Unidade Geral | adapters/inbound/http | draft | `8.1-hub-read-models` |
+| `8.1-hub-read-models` | Read models do hub | application | done | `7.5-timeclock-http`, `5.2-autofill-delivery` |
+| `8.2-hub-http` | API dos painéis + Unidade Geral | adapters/inbound/http | done | `8.1-hub-read-models` |
 | `9.1-catalog-products` | Produtos vendidos do restaurante | vertical (catalog) | done | `2.7-identity-application-authorization` |
 | `9.2-inventory-ledger` | Insumos, lançamentos, contagem e saldo por unidade | vertical (inventory) | done | `2.7-identity-application-authorization` |
 | `9.3-nfe-xml-reader` | Leitura do XML da NF-e | application (port) + adapters/out/nfe | done | — |

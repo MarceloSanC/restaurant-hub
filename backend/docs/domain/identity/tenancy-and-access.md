@@ -67,6 +67,7 @@ references:
   - ../../adr/12_2_0001-one-unit-permission-and-the-unit-calendar-day.md
   - ../../adr/13_5_0001-self-signup-is-a-pending-record-until-the-email-is-confirmed.md
   - ../../adr/13_6_0001-enabled-modules-are-a-versioned-choice-read-against-the-code-list.md
+  - ../../adr/8_2_0001-view-hub-per-unit-and-the-general-unit-is-what-the-actor-sees.md
 ---
 
 # Domínio identity/tenancy-and-access — restaurante, acesso e credenciais
@@ -249,6 +250,9 @@ e `operate_menu`, nos ADRs 9.2.0002 e 11.3.0002):
 - **A ligação com o PDV é só do dono.** `manage_pos_connection` (Stage 10.3) cobre as chaves do Eyemobile e a
   loja de cada unidade; o gerente só sincroniza a venda das unidades dele, com `manage_sales`
   ([ADR 10.3.0002](../../adr/10_3_0002-the-owner-connects-the-shop-and-the-manager-syncs.md)).
+- **O hub é do dono e do gerente, por unidade.** `view_hub` (Stage 8.2) abre os painéis; a Unidade Geral
+  são todas as unidades que a pessoa enxerga, cada uma autorizada
+  ([ADR 8.2.0001](../../adr/8_2_0001-view-hub-per-unit-and-the-general-unit-is-what-the-actor-sees.md)).
 
 - **`manager` e `hr` coincidem em staff e, em identity, divergem só em desativar conta** (acima). A
   outra divergência é de **família de operação** e mora na escala: o RH mexe no cadastro e **lê** a escala das unidades de que é
@@ -393,6 +397,7 @@ Desde a Stage 10.1, `manage_sales` (ver o faturamento) também, com a mesma perg
 ([ADR 10.1.0003](../../adr/10_1_0003-manage-sales-for-owner-and-manager-per-unit.md) §2).
 Desde a Stage 11.1, `manage_tables` também é isenta
 ([ADR 11.1.0002](../../adr/11_1_0002-every-restaurant-role-operates-ordering-and-managers-manage-tables.md) §3).
+Desde a Stage 8.2, `view_hub` também ([ADR 8.2.0001](../../adr/8_2_0001-view-hub-per-unit-and-the-general-unit-is-what-the-actor-sees.md) §1).
 Desde a Stage 12.2, `manage_deliveries`, por unidade, também é isenta
 ([ADR 12.2.0001](../../adr/12_2_0001-one-unit-permission-and-the-unit-calendar-day.md)).
 Daí: o dono cria

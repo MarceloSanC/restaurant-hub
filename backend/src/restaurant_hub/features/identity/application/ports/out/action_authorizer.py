@@ -72,6 +72,8 @@ class ActionAuthorizer(Protocol):
 # **`manage_tables` (Stage 11.1, ADR 11.1.0002 §3)** entra pelo mesmo motivo, e é por unidade.
 #
 # **`manage_deliveries` (Stage 12.2, ADR 12.2.0001)** entra pelo mesmo motivo; é por unidade.
+#
+# **`view_hub` (Stage 8.2, ADR 8.2.0001)** entra pelo mesmo motivo, e é por unidade.
 GRANTABLE_WITHOUT_HOLDING: frozenset[Permission] = frozenset(
     {
         Permission.MANAGE_SCHEDULE,
@@ -81,6 +83,7 @@ GRANTABLE_WITHOUT_HOLDING: frozenset[Permission] = frozenset(
         Permission.MANAGE_SALES,
         Permission.MANAGE_TABLES,
         Permission.MANAGE_DELIVERIES,
+        Permission.VIEW_HUB,
     }
 )
 

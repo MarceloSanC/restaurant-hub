@@ -256,6 +256,38 @@ from restaurant_hub.features.delivery.application.use_cases.update_delivery impo
 from restaurant_hub.features.delivery.application.use_cases.update_run import (
     UpdateRunUseCase,
 )
+
+# --- hub (Stages 8.1 e 8.2) — os quatro gateways, o use case e a borda, num bloco próprio
+from restaurant_hub.features.hub.adapters.inbound.http import (
+    dependencies as hub_dependencies_module,
+)
+from restaurant_hub.features.hub.adapters.inbound.http import (
+    error_handlers as hub_error_handlers_module,
+)
+from restaurant_hub.features.hub.adapters.inbound.http import (
+    router as hub_router_module,
+)
+from restaurant_hub.features.hub.adapters.out.identity.local_access_guard import (
+    LocalAccessGuard as HubLocalAccessGuard,
+)
+from restaurant_hub.features.hub.adapters.out.identity.local_unit_directory import (
+    LocalUnitDirectory,
+)
+from restaurant_hub.features.hub.adapters.out.scheduling.local_schedule_read_adapter import (
+    LocalScheduleReadAdapter as HubLocalScheduleReadAdapter,
+)
+from restaurant_hub.features.hub.adapters.out.staff.local_staff_read_adapter import (
+    LocalStaffReadAdapter as HubLocalStaffReadAdapter,
+)
+from restaurant_hub.features.hub.adapters.out.timeclock.local_attendance_read_adapter import (
+    LocalAttendanceReadAdapter,
+)
+from restaurant_hub.features.hub.application.ports.out.access_guard import (
+    AccessGuard as HubAccessGuard,
+)
+from restaurant_hub.features.hub.application.use_cases.get_hub_overview import (
+    GetHubOverviewUseCase,
+)
 from restaurant_hub.features.identity.adapters.inbound.http import (
     dependencies as dependencies_module,
 )
@@ -302,6 +334,7 @@ from restaurant_hub.features.identity.application.facade import (
     IdentitySignupFacade,
     IdentitySystemActorFacade,
     IdentityUnitFacade,
+    IdentityVisibleUnitsFacade,
 )
 from restaurant_hub.features.identity.application.use_cases.authenticate_user import (
     AuthenticateUserUseCase,
@@ -890,6 +923,7 @@ from restaurant_hub.features.timeclock.adapters.out.scheduling.local_schedule_re
 from restaurant_hub.features.timeclock.adapters.out.staff.local_staff_read_adapter import (
     LocalStaffReadAdapter as TimeclockLocalStaffReadAdapter,
 )
+from restaurant_hub.features.timeclock.application.facade import AttendanceReadFacade
 from restaurant_hub.features.timeclock.application.ports.out.access_guard import (
     AccessGuard as TimeclockAccessGuard,
 )
@@ -1171,6 +1205,11 @@ class ApplicationDependencies:
     delivery_update_run: UpdateRunUseCase
     # Anotado com o port, como o guard dos outros BCs.
     delivery_access_guard: DeliveryAccessGuard
+
+    # --- hub (Stages 8.1 e 8.2) -----------------------------------------------
+    hub_get_hub_overview: GetHubOverviewUseCase
+    # Anotado com o port, como o guard dos outros BCs.
+    hub_access_guard: HubAccessGuard
 
     # --- inventory, nota de compra (Stage 9.4) --------------------------------
     inventory_link_supplier_item: LinkSupplierItemUseCase
@@ -1552,6 +1591,37 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         authenticate_request=guard.authenticate_principal,
     )
 
+    # Hub (Stages 8.1 e 8.2): não tem banco. Lê os quatro vizinhos pelas fachadas (ADR 8.1.0001), e
+    # o ponto e a conta do ator pelos **mesmos** use cases que servem as rotas deles.
+    timeclock_get_attendance = GetAttendanceUseCase(
+        schedule=timeclock_schedule,
+        staff=timeclock_staff,
+        records=timeclock_records,
+        links=timeclock_links,
+        catalog=timeclock_catalog,
+        config=timeclock_config,
+        timezones=timeclock_timezones,
+        guard=timeclock_access_guard,
+    )
+    identity_get_my_account = GetMyAccountUseCase(users=users, restaurants=restaurants, units=units)
+    hub_access_guard = HubLocalAccessGuard(
+        access=IdentityAccessFacade(authorize_action=authorize_action),
+        authenticate_request=guard.authenticate_principal,
+    )
+    hub_get_hub_overview = GetHubOverviewUseCase(
+        schedule=HubLocalScheduleReadAdapter(
+            ScheduleReadFacade(schedules=scheduling_schedules, config=scheduling_settings)
+        ),
+        staff=HubLocalStaffReadAdapter(
+            StaffReadFacade(employees=staff_employees, job_functions=staff_job_functions)
+        ),
+        attendance=LocalAttendanceReadAdapter(AttendanceReadFacade(timeclock_get_attendance)),
+        units=LocalUnitDirectory(
+            IdentityVisibleUnitsFacade(get_my_account=identity_get_my_account)
+        ),
+        guard=hub_access_guard,
+    )
+
     # Delivery (Stage 12.2): os dois repositórios sobre o **mesmo** `Engine`, o `AccessGuard` como
     # o dos outros BCs, e o fuso da unidade lido de identity, sobre o mesmo repositório de unidades.
     delivery_couriers = PostgresCourierRepository(engine)
@@ -1646,9 +1716,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         identity_change_unit_timezone=ChangeUnitTimezoneUseCase(
             units=units, authorizer=authorize_action
         ),
-        identity_get_my_account=GetMyAccountUseCase(
-            users=users, restaurants=restaurants, units=units
-        ),
+        identity_get_my_account=identity_get_my_account,
         identity_start_impersonation=StartImpersonationUseCase(
             users=users,
             restaurants=restaurants,
@@ -2119,16 +2187,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         ),
         billing_access_guard=billing_access_guard,
         billing_write_gate=billing_write_gate,
-        timeclock_get_attendance=GetAttendanceUseCase(
-            schedule=timeclock_schedule,
-            staff=timeclock_staff,
-            records=timeclock_records,
-            links=timeclock_links,
-            catalog=timeclock_catalog,
-            config=timeclock_config,
-            timezones=timeclock_timezones,
-            guard=timeclock_access_guard,
-        ),
+        timeclock_get_attendance=timeclock_get_attendance,
         timeclock_get_tolerances=GetTolerancesUseCase(
             config=timeclock_config, guard=timeclock_access_guard
         ),
@@ -2263,6 +2322,8 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             guard=delivery_access_guard,
         ),
         delivery_access_guard=delivery_access_guard,
+        hub_get_hub_overview=hub_get_hub_overview,
+        hub_access_guard=hub_access_guard,
         inventory_link_supplier_item=LinkSupplierItemUseCase(
             links=inventory_links,
             ingredients=inventory_ingredients,
@@ -2789,6 +2850,14 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         }
     )
 
+    # Hub (Stage 8.2): o guard e o use case.
+    overrides.update(
+        {
+            hub_dependencies_module.get_access_guard: lambda: deps.hub_access_guard,
+            hub_router_module._get_get_hub_overview: lambda: deps.hub_get_hub_overview,
+        }
+    )
+
     return HttpWiring(
         routers=(
             router_module.router,
@@ -2809,6 +2878,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             timeclock_router_module.router,
             inventory_sales_depletions_router_module.router,
             inventory_replenishment_router_module.router,
+            hub_router_module.router,
         ),
         register_error_handlers=(
             error_handlers_module.register_identity_error_handlers,
@@ -2821,6 +2891,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             billing_error_handlers_module.register_billing_error_handlers,
             delivery_error_handlers_module.register_delivery_error_handlers,
             timeclock_error_handlers_module.register_timeclock_error_handlers,
+            hub_error_handlers_module.register_hub_error_handlers,
         ),
         dependency_overrides=overrides,
         write_gate=deps.billing_write_gate,

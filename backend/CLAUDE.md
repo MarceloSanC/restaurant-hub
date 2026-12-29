@@ -13,7 +13,7 @@ PostgreSQL/SQLAlchemy 2 (Core)/Alembic, Python 3.12. Bounded contexts hoje: `ide
 `scheduling` (escala de funcionários), `timeclock` (ponto), `catalog` (produtos vendidos),
 `inventory` (estoque de insumos), `pos` (venda diária do PDV),
 `ordering` (pedidos em mesa), `billing` (assinatura do restaurante na plataforma),
-`delivery` (entregas próprias).
+`delivery` (entregas próprias), `hub` (painéis da operação; só lê).
 
 **Como trabalhar numa tarefa: [docs/COMO-TRABALHAMOS.md](docs/COMO-TRABALHAMOS.md).** Leia antes
 de começar uma Stage ou issue.
