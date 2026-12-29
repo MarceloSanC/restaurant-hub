@@ -4,6 +4,7 @@ import {
   CalendarCog,
   Fingerprint,
   Palette,
+  Receipt,
   ServerCog,
   UserRound,
   Users,
@@ -19,6 +20,7 @@ const UnitsSettingsPage = page(() => import('@/features/units'), 'UnitsSettingsP
 const UsersSettingsPage = page(() => import('@/features/users'), 'UsersSettingsPage')
 const SchedulingSettingsPage = page(() => import('@/features/scheduling-settings'), 'SchedulingSettingsPage')
 const TimeclockSettingsPage = page(() => import('@/features/timeclock'), 'TimeclockSettingsPage')
+const EyemobileSettingsPage = page(() => import('@/features/sales'), 'EyemobileSettingsPage')
 const ModulesSettingsPage = page(() => import('@/features/settings'), 'ModulesSettingsPage')
 const AppearancePage = page(() => import('@/features/settings'), 'AppearancePage')
 const AccountPage = page(() => import('@/features/settings'), 'AccountPage')
@@ -35,6 +37,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { path: 'usuarios', label: 'Usuários e acessos', icon: Users, element: <UsersSettingsPage />, permission: 'manage_users', group: 'Restaurante' },
   { path: 'escala', label: 'Escala e validações', icon: CalendarCog, element: <SchedulingSettingsPage />, permission: 'view_schedule', group: 'Restaurante' },
   { path: 'ponto', label: 'Ponto', icon: Fingerprint, element: <TimeclockSettingsPage />, permission: 'view_timeclock', group: 'Restaurante', badge: 'Prévia' },
+  { path: 'eyemobile', label: 'Eyemobile', icon: Receipt, element: <EyemobileSettingsPage />, permission: 'manage_pos_connection', module: 'pos', group: 'Restaurante' },
   { path: 'modulos', label: 'Módulos', icon: Blocks, element: <ModulesSettingsPage />, permission: 'manage_tenant', group: 'Restaurante' },
   { path: 'aparencia', label: 'Aparência', icon: Palette, element: <AppearancePage />, group: 'Pessoal' },
   { path: 'conta', label: 'Minha conta', icon: UserRound, element: <AccountPage />, group: 'Pessoal' },

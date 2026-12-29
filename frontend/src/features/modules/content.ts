@@ -183,13 +183,17 @@ export const MODULE_DETAILS: Record<ModuleId, ModuleDetails> = {
   },
   pos: {
     summary:
-      'A venda de cada dia, por produto, com o total do dia e do mês. Entra por um arquivo no nosso modelo. Enviar um dia de novo substitui o que havia, e a tela mostra o total anterior e o novo antes de gravar.',
+      'A venda de cada dia, por produto, com o total do dia e do mês. Vem do Eyemobile, a pedido, ou de um arquivo no nosso modelo. Trazer um dia de novo substitui o que havia, e a tela avisa antes, com o total que está gravado.',
     businessResult: 'O dono e o gerente veem quanto cada unidade vendeu e quais dias ainda faltam.',
-    stages: 'Stage 10.1',
+    stages: 'Stages 10.1 → 10.2',
     dependencies: [
       {
         label: 'Produtos com o código do caixa',
         reason: 'É pelo código que o vendido se liga ao produto cadastrado; o que não tem código aparece como “sem produto ligado”.',
+      },
+      {
+        label: 'Chaves do Eyemobile, para sincronizar',
+        reason: 'O suporte do Eyemobile as entrega ao restaurante; sem elas, a venda entra por arquivo.',
       },
     ],
     links: [
@@ -206,6 +210,13 @@ export const MODULE_DETAILS: Record<ModuleId, ModuleDetails> = {
         to: (unitId) => `/u/${unitId}/vendas/importar`,
         needsUnit: true,
         permission: 'manage_sales',
+      },
+      {
+        label: 'Ligação com o Eyemobile',
+        description: 'Chaves do restaurante e a loja de cada unidade.',
+        to: () => '/configuracoes/eyemobile',
+        needsUnit: false,
+        permission: 'manage_pos_connection',
       },
     ],
   },

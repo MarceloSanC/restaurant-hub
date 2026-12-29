@@ -3,7 +3,7 @@ import { useCallback } from 'react'
 import type { SalesDayTotal } from '@/shared/api/schema'
 import type { IsoDate } from '@/shared/lib/datetime'
 import { listAllProducts, productListKey } from '@/entities/products'
-import { salesApi, salesKeys } from './api'
+import { posApi, posKeys, salesApi, salesKeys } from './api'
 
 export function useSalesMonth(unitId: string, month: string, enabled: boolean) {
   return useQuery({
@@ -32,6 +32,15 @@ export function useLinkedCodes() {
   })
 }
 const codesOf = (products: Awaited<ReturnType<typeof listAllProducts>>) => new Set(products.flatMap((product) => product.pos_code ?? []))
+
+export function usePosConnection(enabled: boolean) {
+  return useQuery({ queryKey: posKeys.connection, queryFn: posApi.connection, enabled })
+}
+
+/** As lojas da conta. Sem repetir: cada leitura vai ao Eyemobile, que limita os pedidos. */
+export function usePosShops(enabled: boolean) {
+  return useQuery({ queryKey: posKeys.shops, queryFn: posApi.shops, enabled, retry: false })
+}
 
 export interface StoredTotals {
   status: 'pending' | 'error' | 'ready'

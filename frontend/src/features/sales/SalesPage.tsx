@@ -13,6 +13,7 @@ import { ErrorState } from '@/shared/ui/states'
 import { useSession } from '@/entities/session'
 import { useCurrentUnit } from '@/entities/workspace'
 import { DaySheet } from './components/DaySheet'
+import { SyncDialog } from './components/SyncDialog'
 import { useSalesMonth } from './hooks'
 
 const FORBIDDEN = new ApiError({ status: 403, type: 'forbidden' })
@@ -76,12 +77,16 @@ export function SalesPage() {
         title="Vendas"
         description={unit ? `O que a unidade ${unit.name} vendeu em cada dia, pelo caixa.` : 'O que a unidade vendeu em cada dia, pelo caixa.'}
         actions={
-          <Button asChild>
-            <Link to={`/u/${unitId}/vendas/importar`}>
-              <Upload aria-hidden />
-              Importar arquivo
-            </Link>
-          </Button>
+          <>
+            {/* Trocar de unidade fecha o diálogo: o resultado aberto é da outra. */}
+            <SyncDialog key={unitId} unitId={unitId} now={now} />
+            <Button asChild>
+              <Link to={`/u/${unitId}/vendas/importar`}>
+                <Upload aria-hidden />
+                Importar arquivo
+              </Link>
+            </Button>
+          </>
         }
       />
 

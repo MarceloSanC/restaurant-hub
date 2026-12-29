@@ -97,11 +97,12 @@ export const MODULES: readonly ProductModule[] = [
     description: 'O que cada unidade vendeu, por dia e por produto, a partir do caixa.',
     icon: Receipt,
     step: 10,
-    // A venda por arquivo e os totais (Stage 10.1) são reais. O que falta entra aqui com a tela.
+    // Venda por arquivo (Stage 10.1) e Eyemobile (10.3) reais. O que falta entra aqui com a tela.
     availability: 'live',
     optional: true,
     capabilities: [
       'Venda do dia por arquivo, com modelo para baixar',
+      'Sincronização com o Eyemobile, até 7 dias de uma vez',
       'Total de cada dia e do mês, e os dias que faltam importar',
       'O que foi vendido sem produto cadastrado',
     ],

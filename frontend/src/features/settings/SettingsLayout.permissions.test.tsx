@@ -3,7 +3,8 @@ import { Blocks, Palette, UserRound, Users } from 'lucide-react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
 import { fetchTransport, setTransport } from '@/shared/api/transport'
-import { installMock, loginAs, Providers, type TestAccount } from '@/test/render'
+import { setModuleEnabled } from '@/entities/modules'
+import { IDS, installMock, loginAs, Providers, type TestAccount } from '@/test/render'
 import { SettingsLayout, type SettingsSection } from './SettingsLayout'
 
 const SECTIONS: SettingsSection[] = [
@@ -11,6 +12,7 @@ const SECTIONS: SettingsSection[] = [
   { path: 'usuarios', label: 'Usuários e acessos', icon: Users, element: <p>Tela de usuários</p>, permission: 'manage_users', group: 'Restaurante' },
   { path: 'escala', label: 'Escala e validações', icon: Blocks, element: <p>Tela de escala</p>, permission: 'view_schedule', group: 'Restaurante', badge: 'Prévia' },
   { path: 'ponto', label: 'Ponto', icon: Blocks, element: <p>Tela de ponto</p>, permission: 'manage_schedule_settings', group: 'Restaurante' },
+  { path: 'eyemobile', label: 'Eyemobile', icon: Blocks, element: <p>Tela do Eyemobile</p>, permission: 'manage_pos_connection', module: 'pos', group: 'Restaurante' },
   { path: 'aparencia', label: 'Aparência', icon: Palette, element: <p>Tela de aparência</p>, group: 'Pessoal' },
   { path: 'conta', label: 'Minha conta', icon: UserRound, element: <p>Tela de conta</p>, group: 'Pessoal' },
 ]
@@ -46,7 +48,18 @@ afterEach(() => {
 describe('SettingsLayout — seções por permissão', () => {
   it('dono vê tudo', async () => {
     await renderSettings('owner')
-    expect(sectionLabels()).toEqual(['Restaurante e unidades', 'Usuários e acessos', 'Escala e validaçõesPrévia', 'Ponto', 'Aparência', 'Minha conta'])
+    expect(sectionLabels()).toEqual(['Restaurante e unidades', 'Usuários e acessos', 'Escala e validaçõesPrévia', 'Ponto', 'Eyemobile', 'Aparência', 'Minha conta'])
+  })
+
+  it('módulo desligado: a seção dele some do menu', async () => {
+    setModuleEnabled(IDS.restaurant, 'pos', false)
+    try {
+      await renderSettings('owner')
+      expect(sectionLabels()).not.toContain('Eyemobile')
+      expect(sectionLabels()).toContain('Ponto')
+    } finally {
+      setModuleEnabled(IDS.restaurant, 'pos', true)
+    }
   })
 
   it('gerente: usuários e escala, sem unidades nem ponto (só do dono)', async () => {

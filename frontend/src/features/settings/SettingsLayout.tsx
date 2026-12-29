@@ -1,9 +1,11 @@
 import type { LucideIcon } from 'lucide-react'
 import { Suspense, type ReactNode } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
+import type { ModuleId } from '@/shared/api/planned'
 import { cn } from '@/shared/lib/utils'
 import { Page, PageHeader } from '@/shared/ui/page'
 import { PageSkeleton } from '@/shared/ui/skeleton'
+import { useModulePreferences } from '@/entities/modules'
 import { useSession, type Permission } from '@/entities/session'
 
 export interface SettingsSection {
@@ -13,14 +15,17 @@ export interface SettingsSection {
   element: ReactNode
   /** Sem permissão = seção pessoal, visível a todos. */
   permission?: Permission
+  /** Seção de um módulo: some do menu quando o restaurante o desliga. */
+  module?: ModuleId
   group: string
   badge?: string
 }
 
 /** Configurações: navegação por seção à esquerda (acima no mobile) + conteúdo. */
 export function SettingsLayout({ sections }: { sections: SettingsSection[] }) {
-  const { can } = useSession()
-  const visible = sections.filter((s) => !s.permission || can(s.permission))
+  const { can, tenantId } = useSession()
+  const { preferences } = useModulePreferences(tenantId)
+  const visible = sections.filter((s) => (!s.permission || can(s.permission)) && (!s.module || preferences[s.module] !== false))
   const groups = [...new Set(visible.map((s) => s.group))]
 
   return (
