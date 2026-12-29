@@ -55,6 +55,9 @@ from restaurant_hub.features.billing.adapters.inbound.http import (
     router as billing_router_module,
 )
 from restaurant_hub.features.billing.adapters.inbound.http import (
+    signup_availability_router as billing_signup_availability_router_module,
+)
+from restaurant_hub.features.billing.adapters.inbound.http import (
     signup_router as billing_signup_router_module,
 )
 from restaurant_hub.features.billing.adapters.out.identity.local_access_guard import (
@@ -3037,7 +3040,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         }
     )
 
-    overrides[billing_signup_router_module._get_get_signup_availability] = lambda: (
+    overrides[billing_signup_availability_router_module._get_get_signup_availability] = lambda: (
         deps.billing_get_signup_availability
     )
 
@@ -3154,7 +3157,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             # Sem login (Stage 12.4, ADR 12.4.0001).
             delivery_courier_router_module.router,
             inventory_invoices_router_module.router,
-            billing_signup_router_module.availability_router,
+            billing_signup_availability_router_module.router,
             *optional_routers,
             billing_payment_router_module.router,
             *billing_notice_routers,

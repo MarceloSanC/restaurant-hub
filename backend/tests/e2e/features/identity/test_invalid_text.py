@@ -19,7 +19,10 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Response
 
-from restaurant_hub.features.billing.adapters.inbound.http import signup_router
+from restaurant_hub.features.billing.adapters.inbound.http import (
+    signup_availability_router,
+    signup_router,
+)
 from restaurant_hub.features.identity.adapters.inbound.http import router as identity_router
 from restaurant_hub.features.identity.domain.entities.user import User
 from restaurant_hub.shared.infrastructure.config.settings import Settings
@@ -149,7 +152,7 @@ def test_toda_rota_dos_dois_routers_esta_na_varredura() -> None:
         for router in (
             identity_router.router,
             signup_router.router,
-            signup_router.availability_router,
+            signup_availability_router.router,
         )
         for rota in router.routes
         for metodo in rota.methods  # type: ignore[attr-defined]
