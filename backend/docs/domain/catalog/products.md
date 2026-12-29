@@ -9,6 +9,7 @@ updated_at: 2026-12-28
 bounded_context: catalog
 subdomain: products
 references:
+  - ./menu.md
   - ../identity/tenancy-and-access.md
   - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
   - ../../adr/9_1_0001-products-are-deactivated-never-deleted-and-edited-under-a-version.md
@@ -24,8 +25,8 @@ em que estoque, cardápio, pedido e venda do PDV se encontram, e nenhum deles é
 ([ADR 0.0.0034](../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md)).
 
 Não é daqui: **insumo e ficha técnica** (`inventory`), **venda e credencial do PDV** (`pos`),
-**pedido** (`ordering`). **Preço, ordem e esgotado por unidade** são do `catalog`, mas entram com o
-cardápio (Stage 11.3).
+**pedido** (`ordering`). **Preço, ordem e esgotado por unidade** são do `catalog`, no cardápio:
+[`menu.md`](./menu.md).
 
 ## 2. Língua ubíqua
 
@@ -70,11 +71,12 @@ responde igual ao que não existe.
 
 ## 5. O que os outros módulos leem
 
-Pela fachada de leitura (`application/facade.py`), que não autoriza (quem consome já autorizou) e
-traz também os desativados:
+Pela fachada de leitura (`application/facade.py`), que não autoriza (quem consome já autorizou). As
+leituras de produto trazem também os desativados:
 
 - **por id** — quem guarda o id do produto (a ficha técnica);
 - **por código no PDV** — para casar a venda com o produto. Código sem produto não vem na resposta,
   e quem consome o lista como pendente.
 
-O que o cardápio, o pedido e a importação do PDV precisarem entra com a Stage de cada um.
+O cardápio, que o pedido consome, é outra leitura da mesma fachada ([`menu.md`](./menu.md) §5). O que
+a importação do PDV precisar entra com a Stage dela.
