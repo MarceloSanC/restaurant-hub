@@ -37,6 +37,9 @@ from restaurant_hub.features.identity.application.dtos.setup_tokens import (
     PasswordSetupToken,
     SetupTokenPurpose,
 )
+from restaurant_hub.features.identity.application.ports.out.module_settings_repository import (
+    VersionedModuleSettings,
+)
 from restaurant_hub.features.identity.domain.entities.restaurant import Restaurant
 from restaurant_hub.features.identity.domain.entities.unit import Unit
 from restaurant_hub.features.identity.domain.entities.user import User
@@ -46,6 +49,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UnitId,
     UserId,
 )
+from restaurant_hub.features.identity.domain.value_objects.module_settings import ModuleSettings
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 from restaurant_hub.features.identity.domain.value_objects.unit_membership import (
     UnitMembership,
@@ -252,4 +256,20 @@ def row_to_setup_token(row: Row) -> PasswordSetupToken:
         issued_at=_to_utc(row.issued_at),
         expires_at=_to_utc(row.expires_at),
         consumed_at=_to_utc(row.consumed_at) if row.consumed_at is not None else None,
+    )
+
+
+# ---------------------------------------------------------------------------
+# ModuleSettings (Stage 13.6)
+# ---------------------------------------------------------------------------
+
+
+def module_settings_to_row(settings: ModuleSettings) -> dict[str, Any]:
+    return {"modules": settings.choices()}
+
+
+def row_to_module_settings(row: Row) -> VersionedModuleSettings:
+    """Pelo leitor tolerante do domínio: a linha pode ser anterior a um módulo de hoje."""
+    return VersionedModuleSettings(
+        settings=ModuleSettings.from_stored(row.modules), version=row.version
     )

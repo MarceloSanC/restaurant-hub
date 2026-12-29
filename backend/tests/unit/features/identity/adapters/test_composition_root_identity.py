@@ -471,6 +471,9 @@ _QUE_AUTORIZAM = (
     "identity_update_user_access",
     # Issue #259 (ADR 0.0.0036) — desativar e reativar conta.
     "identity_change_account_status",
+    # Stage 13.6 (ADR 13.6.0001) — ler e trocar os módulos ligados.
+    "identity_get_module_settings",
+    "identity_update_module_settings",
 )
 
 

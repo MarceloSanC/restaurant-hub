@@ -122,6 +122,10 @@ ROTAS_DE_TODO_PAPEL_DO_RESTAURANTE: dict[tuple[str, str], str] = {
         "lê a configuração de escala do restaurante do token com `view_schedule_settings`, que "
         "todo papel do restaurante detém: as telas de escala de todos calculam a semana por ela"
     ),
+    ("GET", f"{API}/module-settings"): (
+        "lê os módulos ligados do restaurante do token com `view_module_settings`, que todo "
+        "papel do restaurante detém: o menu de todos depende deles (ADR 13.6.0001)"
+    ),
 }
 
 # Corpos escritos à mão para rotas cujo schema a síntese não cobre. A síntese é
@@ -477,7 +481,10 @@ def test_a_allowlist_de_rotas_do_proprio_ator_nao_tem_entrada_morta_nem_motivo_c
 
 def test_a_allowlist_de_rotas_de_todo_papel_do_restaurante_nao_cresceu() -> None:
     """Rota que todo papel do restaurante alcança reprova aqui até ser deliberada (#319)."""
-    assert set(ROTAS_DE_TODO_PAPEL_DO_RESTAURANTE) == {("GET", f"{API}/scheduling-settings")}
+    assert set(ROTAS_DE_TODO_PAPEL_DO_RESTAURANTE) == {
+        ("GET", f"{API}/scheduling-settings"),
+        ("GET", f"{API}/module-settings"),
+    }
     assert set(ROTAS_DE_TODO_PAPEL_DO_RESTAURANTE).isdisjoint(ROTAS_PUBLICAS)
     assert set(ROTAS_DE_TODO_PAPEL_DO_RESTAURANTE).isdisjoint(ROTAS_DO_PROPRIO_ATOR)
 

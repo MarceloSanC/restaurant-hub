@@ -36,7 +36,7 @@ def _constraint_names(table: object) -> set[str]:
     return {c.name for c in table.constraints if c.name is not None}  # type: ignore[attr-defined]
 
 
-def test_metadata_declara_exatamente_as_seis_tabelas() -> None:
+def test_metadata_declara_exatamente_as_tabelas_esperadas() -> None:
     """Tabela nova ou removida força revisão consciente — e da migration junto."""
     assert set(identity_metadata.tables) == {
         "restaurants",
@@ -47,6 +47,8 @@ def test_metadata_declara_exatamente_as_seis_tabelas() -> None:
         # Stage 2.5 — o registro que torna o uso único do token de definição de
         # senha uma garantia do banco (ADR 2.5.0002).
         "password_setup_tokens",
+        # Stage 13.6 — os módulos ligados por restaurante (ADR 13.6.0001).
+        "module_settings",
     }
 
 

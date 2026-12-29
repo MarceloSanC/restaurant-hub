@@ -27,6 +27,7 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     ChangeUnitTimezoneCommand,
     CreateUnitCommand,
     CreateUserCommand,
+    GetModuleSettingsCommand,
     GetMyAccountCommand,
     InviteOwnerCommand,
     InviteUserCommand,
@@ -38,10 +39,12 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     RevokeSessionCommand,
     SetPasswordWithTokenCommand,
     StartImpersonationCommand,
+    UpdateModuleSettingsCommand,
     UpdateUserAccessCommand,
 )
 from restaurant_hub.features.identity.application.dtos.results import (
     AuthenticationResult,
+    ModuleSettingsResult,
     MyAccountResult,
     PlatformRestaurantResult,
     ProvisionedRestaurantResult,
@@ -66,6 +69,9 @@ from restaurant_hub.features.identity.application.use_cases.create_unit import (
 )
 from restaurant_hub.features.identity.application.use_cases.create_user import (
     CreateUserUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.get_module_settings import (
+    GetModuleSettingsUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.get_my_account import (
     GetMyAccountUseCase,
@@ -100,6 +106,9 @@ from restaurant_hub.features.identity.application.use_cases.set_password_with_to
 from restaurant_hub.features.identity.application.use_cases.start_impersonation import (
     StartImpersonationUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.update_module_settings import (
+    UpdateModuleSettingsUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.update_user_access import (
     UpdateUserAccessUseCase,
 )
@@ -109,6 +118,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UnitId,
     UserId,
 )
+from restaurant_hub.features.identity.domain.value_objects.module_settings import ModuleSettings
 from restaurant_hub.features.identity.domain.value_objects.permission import Permission
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 
@@ -124,6 +134,7 @@ from .schemas import (
     LoginRequest,
     LogoutRequest,
     MeResponse,
+    ModuleSettingsResponse,
     MyRestaurantResponse,
     MyUnitResponse,
     PlatformRestaurantResponse,
@@ -135,6 +146,7 @@ from .schemas import (
     SetPasswordRequest,
     TokenResponse,
     UnitResponse,
+    UpdateModuleSettingsRequest,
     UpdateUserAccessRequest,
     UserResponse,
     UserSummaryResponse,
@@ -216,6 +228,14 @@ def _get_start_impersonation() -> StartImpersonationUseCase:
 
 def _get_list_platform_restaurants() -> ListPlatformRestaurantsUseCase:
     _not_wired("list_platform_restaurants")
+
+
+def _get_get_module_settings() -> GetModuleSettingsUseCase:
+    _not_wired("get_module_settings")
+
+
+def _get_update_module_settings() -> UpdateModuleSettingsUseCase:
+    _not_wired("update_module_settings")
 
 
 def _get_guard() -> IdentityGuard:
@@ -304,6 +324,10 @@ def _platform_restaurant_response(result: PlatformRestaurantResult) -> PlatformR
             PlatformUnitResponse(id=u.id, name=u.name, timezone=u.timezone) for u in result.units
         ],
     )
+
+
+def _module_settings_response(result: ModuleSettingsResult) -> ModuleSettingsResponse:
+    return ModuleSettingsResponse(modules=result.settings.choices(), version=result.version)
 
 
 def _provisioned_restaurant_response(
@@ -917,3 +941,55 @@ def set_password(
         )
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---------------------------------------------------------------------------
+# Módulos ligados do restaurante (Stage 13.6, ADR 13.6.0001)
+# ---------------------------------------------------------------------------
+
+
+@router.get("/module-settings", response_model=ModuleSettingsResponse)
+def get_module_settings(
+    actor: Annotated[AuthenticatedActor, Depends(_authenticated_actor)],
+    guard: Annotated[IdentityGuard, Depends(_get_guard)],
+    use_case: Annotated[GetModuleSettingsUseCase, Depends(_get_get_module_settings)],
+) -> ModuleSettingsResponse:
+    """Os módulos do restaurante do **ator** e se cada um está ligado — todo papel lê.
+
+    Restaurante que nunca gravou recebe o default, na versão 0.
+    """
+    guard.authorize(actor, Permission.VIEW_MODULE_SETTINGS, tenant_id=actor.claims.tenant_id)
+
+    result = use_case.execute(
+        GetModuleSettingsCommand(
+            actor_id=actor.claims.subject,
+            tenant_id=actor.claims.tenant_id,
+            acting_tenant_id=actor.acting_tenant_id,
+        )
+    )
+    return _module_settings_response(result)
+
+
+@router.put("/module-settings", response_model=ModuleSettingsResponse)
+def update_module_settings(
+    payload: UpdateModuleSettingsRequest,
+    actor: Annotated[AuthenticatedActor, Depends(_authenticated_actor)],
+    guard: Annotated[IdentityGuard, Depends(_get_guard)],
+    use_case: Annotated[UpdateModuleSettingsUseCase, Depends(_get_update_module_settings)],
+) -> ModuleSettingsResponse:
+    """O dono liga e desliga os módulos; 409 se outra edição entrou antes.
+
+    Desligar tira o módulo do menu e só: as rotas do módulo continuam respondendo.
+    """
+    guard.authorize(actor, Permission.MANAGE_TENANT, tenant_id=actor.claims.tenant_id)
+
+    result = use_case.execute(
+        UpdateModuleSettingsCommand(
+            actor_id=actor.claims.subject,
+            tenant_id=actor.claims.tenant_id,
+            settings=ModuleSettings.from_choices(payload.modules),
+            expected_version=payload.expected_version,
+            acting_tenant_id=actor.acting_tenant_id,
+        )
+    )
+    return _module_settings_response(result)

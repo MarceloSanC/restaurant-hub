@@ -30,6 +30,9 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 
 from restaurant_hub.features.identity.application.ports.out.unit_of_work import UnitOfWork
+from tests.fakes.features.identity.in_memory_module_settings_repository import (
+    InMemoryModuleSettingsRepository,
+)
 from tests.fakes.features.identity.in_memory_password_setup_token_repository import (
     InMemoryPasswordSetupTokenRepository,
 )
@@ -49,6 +52,7 @@ _ESTADO_PERSISTIDO: dict[type, tuple[str, ...]] = {
     InMemoryUserRepository: ("users", "password_hashes", "memberships", "emails"),
     InMemorySessionRepository: ("sessions",),
     InMemoryPasswordSetupTokenRepository: ("tokens",),
+    InMemoryModuleSettingsRepository: ("module_settings",),
 }
 
 _unidade_aberta: ContextVar[bool] = ContextVar("unidade_em_memoria_aberta", default=False)

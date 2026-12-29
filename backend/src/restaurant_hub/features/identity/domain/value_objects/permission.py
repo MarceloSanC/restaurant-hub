@@ -35,6 +35,10 @@ por unidade só desativa conta cujas unidades são todas suas. Quais papéis cad
 
 `MANAGE_STOCK` (estoque de insumos, Stage 9.2, ADR 9.2.0002) é **unit-scoped**: o saldo é da
 unidade.
+
+`VIEW_MODULE_SETTINGS` (ler os módulos ligados, Stage 13.6, ADR 13.6.0001) é **tenant-wide**: a
+configuração é do restaurante, e o menu de todo papel depende dela. Ligar e desligar é
+`MANAGE_TENANT`.
 """
 
 from enum import StrEnum
@@ -57,6 +61,7 @@ class Permission(StrEnum):
     DEACTIVATE_USERS = "deactivate_users"
     MANAGE_PRODUCTS = "manage_products"
     MANAGE_STOCK = "manage_stock"
+    VIEW_MODULE_SETTINGS = "view_module_settings"
 
 
 # Permissões cujo alvo é o **restaurante**, não a unidade — o critério de entrada
@@ -79,6 +84,7 @@ class Permission(StrEnum):
 # é do restaurante; ela só **lê**, e a visibilidade filtra o que volta (ADR 0.0.0035).
 # `MANAGE_PRODUCTS` (Stage 9.1) entra porque o produto vendido é do restaurante, não da unidade
 # (ADR 9.1.0002).
+# `VIEW_MODULE_SETTINGS` (Stage 13.6) entra porque os módulos ligados são do restaurante.
 TENANT_WIDE_PERMISSIONS: frozenset[Permission] = frozenset(
     {
         Permission.MANAGE_JOB_FUNCTIONS,
@@ -86,5 +92,6 @@ TENANT_WIDE_PERMISSIONS: frozenset[Permission] = frozenset(
         Permission.VIEW_SCHEDULE_SETTINGS,
         Permission.VIEW_USERS,
         Permission.MANAGE_PRODUCTS,
+        Permission.VIEW_MODULE_SETTINGS,
     }
 )

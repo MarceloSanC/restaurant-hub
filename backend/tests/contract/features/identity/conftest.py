@@ -25,6 +25,9 @@ from dataclasses import dataclass
 import pytest
 from sqlalchemy import Engine
 
+from restaurant_hub.features.identity.adapters.out.postgres.module_settings_repository import (
+    PostgresModuleSettingsRepository,
+)
 from restaurant_hub.features.identity.adapters.out.postgres.password_setup_token_repository import (
     PostgresPasswordSetupTokenRepository,
 )
@@ -43,6 +46,9 @@ from restaurant_hub.features.identity.adapters.out.postgres.unit_repository impo
 from restaurant_hub.features.identity.adapters.out.postgres.user_repository import (
     PostgresUserRepository,
 )
+from restaurant_hub.features.identity.application.ports.out.module_settings_repository import (
+    ModuleSettingsRepository,
+)
 from restaurant_hub.features.identity.application.ports.out.password_setup_token_repository import (
     PasswordSetupTokenRepository,
 )
@@ -60,6 +66,9 @@ from restaurant_hub.features.identity.application.ports.out.user_repository impo
     UserRepository,
 )
 from tests.conftest import truncar_tudo
+from tests.fakes.features.identity.in_memory_module_settings_repository import (
+    InMemoryModuleSettingsRepository,
+)
 from tests.fakes.features.identity.in_memory_password_setup_token_repository import (
     InMemoryPasswordSetupTokenRepository,
 )
@@ -95,6 +104,8 @@ class Repositorios:
     # Stage 2.6. A unidade guarda os MESMOS repositórios do pacote — no fake, por
     # referência; no Postgres, pelo mesmo `Engine` (concept 2.6 R7).
     unidade_de_trabalho: UnitOfWork
+    # Stage 13.6 — a tabela tem FK para `restaurants`, que o teste semeia pelo port.
+    modulos: ModuleSettingsRepository
 
 
 @pytest.fixture(params=["fake", "postgres"])
@@ -111,6 +122,7 @@ def repos(request: pytest.FixtureRequest) -> Repositorios:
         usuarios = InMemoryUserRepository()
         sessoes = InMemorySessionRepository()
         tokens = InMemoryPasswordSetupTokenRepository()
+        modulos = InMemoryModuleSettingsRepository()
         return Repositorios(
             restaurantes=restaurantes,
             unidades=unidades,
@@ -118,8 +130,9 @@ def repos(request: pytest.FixtureRequest) -> Repositorios:
             sessoes=sessoes,
             tokens_de_setup=tokens,
             unidade_de_trabalho=InMemoryUnitOfWork(
-                restaurantes, unidades, usuarios, sessoes, tokens
+                restaurantes, unidades, usuarios, sessoes, tokens, modulos
             ),
+            modulos=modulos,
         )
 
     # `engine` vem do conftest de integração, que exige Postgres real e falha alto
@@ -133,4 +146,5 @@ def repos(request: pytest.FixtureRequest) -> Repositorios:
         sessoes=PostgresSessionRepository(engine),
         tokens_de_setup=PostgresPasswordSetupTokenRepository(engine),
         unidade_de_trabalho=PostgresUnitOfWork(engine),
+        modulos=PostgresModuleSettingsRepository(engine),
     )

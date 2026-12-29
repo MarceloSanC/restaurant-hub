@@ -351,3 +351,19 @@ class RoleNotProvisionableError(IdentityApplicationError):
     def __init__(self, role: str) -> None:
         super().__init__(f"papel {role!r} não é provisionável por esta entrada")
         self.role = role
+
+
+class ModuleSettingsVersionConflictError(IdentityApplicationError):
+    """A versão dos módulos ligados que o editor viu não é a gravada (Stage 13.6).
+
+    A forma do ADR 4.8.0001 §2: a versão 0 é "nunca gravada", e a resposta é reler antes de
+    gravar de novo.
+    """
+
+    def __init__(self, expected_version: int, current_version: int) -> None:
+        super().__init__(
+            f"os módulos do restaurante mudaram: versão esperada {expected_version}, "
+            f"versão atual {current_version}"
+        )
+        self.expected_version = expected_version
+        self.current_version = current_version

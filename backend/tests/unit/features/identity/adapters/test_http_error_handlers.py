@@ -129,6 +129,11 @@ def test_o_mapa_nao_tem_entrada_orfa() -> None:
         (domain_errors.InvalidTimezoneError("Lua/Base"), 422),
         # Stage 2.7 — papel válido que a fachada não provisiona (ADR 2.7.0001).
         (application_errors.RoleNotProvisionableError("owner"), 422),
+        # Stage 13.6 — a escolha de módulos (ADR 13.6.0001).
+        (domain_errors.UnknownModuleError("x"), 422),
+        (domain_errors.MissingModuleError("hub"), 422),
+        (domain_errors.RequiredModuleError("scheduling"), 422),
+        (application_errors.ModuleSettingsVersionConflictError(1, 2), 409),
         # Issue #170 — a conta foi gravada e o e-mail não saiu: culpa do servidor.
         (application_errors.InvitationNotSentError("u"), 500),
     ],
@@ -266,6 +271,11 @@ def test_corpo_exato_por_faixa_para_toda_classe_das_duas_raizes(classe: type[Exc
     exige ver.
     """
     excecao = _instancia_com_mensagem(classe)
+    versoes = {}
+    if isinstance(excecao, application_errors.ModuleSettingsVersionConflictError):
+        # Stage 13.6 — a única com campos a mais: as duas versões, para o cliente reler.
+        excecao.expected_version, excecao.current_version = 1, 2
+        versoes = {"expected_version": 1, "current_version": 2}
     assert isinstance(excecao, IdentityError | IdentityApplicationError)
     resposta = handlers.build_error_response(excecao)
     corpo = json.loads(resposta.body)
@@ -283,7 +293,7 @@ def test_corpo_exato_por_faixa_para_toda_classe_das_duas_raizes(classe: type[Exc
         assert _MENSAGEM_PLANTADA not in resposta.body.decode()
         assert "WWW-Authenticate" not in resposta.headers
     else:
-        assert corpo == {"detail": _MENSAGEM_PLANTADA, "type": "identity_error"}
+        assert corpo == {"detail": _MENSAGEM_PLANTADA, "type": "identity_error", **versoes}
         assert "WWW-Authenticate" not in resposta.headers
 
 

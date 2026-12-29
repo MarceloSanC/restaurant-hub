@@ -26,6 +26,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UnitId,
     UserId,
 )
+from restaurant_hub.features.identity.domain.value_objects.module_settings import ModuleSettings
 from restaurant_hub.features.identity.domain.value_objects.permission import Permission
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 
@@ -453,3 +454,33 @@ class RequestPasswordResetCommand:
     """
 
     email: Email
+
+
+@dataclass(frozen=True)
+class GetModuleSettingsCommand:
+    """Os módulos ligados do restaurante do ator (Stage 13.6, ADR 13.6.0001).
+
+    `tenant_id` vem do token, nunca do pedido (ADR 0.0.0005).
+    """
+
+    actor_id: UserId
+    tenant_id: RestaurantId | None
+    acting_tenant_id: RestaurantId | None = None
+
+
+@dataclass(frozen=True)
+class UpdateModuleSettingsCommand:
+    """A escolha inteira de módulos do restaurante do ator (Stage 13.6, ADR 13.6.0001).
+
+    Attributes:
+        actor_id: quem edita — o ator que o use case autoriza.
+        tenant_id: o restaurante do ator, vindo do token.
+        settings: os módulos ligados depois da edição.
+        expected_version: a versão que o editor leu; 0 quando o restaurante nunca gravou.
+    """
+
+    actor_id: UserId
+    tenant_id: RestaurantId | None
+    settings: ModuleSettings
+    expected_version: int
+    acting_tenant_id: RestaurantId | None = None
