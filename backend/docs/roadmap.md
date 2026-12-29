@@ -253,7 +253,7 @@ graph LR
 | `12.5-delivery-orders-from-pos` | Entregas trazidas do PDV | vertical (delivery) + pos (fachada) | draft | `10.3-eyemobile-connection`, `12.2-delivery-http` |
 | `13.1-billing-domain` | Plano e assinatura | domain + application (billing) | done | — |
 | `13.2-billing-http` | API da assinatura e pagamento marcado pelo admin | adapters/out/postgres + adapters/inbound/http (billing) | done | `13.1-billing-domain` |
-| `13.3-payment-gateway-adapter` | Cobrança pelo provedor de pagamento | vertical (billing) | draft | `13.2-billing-http` |
+| `13.3-payment-gateway-adapter` | Cobrança pelo provedor de pagamento | vertical (billing) | done | `13.2-billing-http` |
 | `13.4-overdue-access-policy` | Acesso do restaurante em atraso | vertical (billing) + shared/infrastructure/http | draft | `13.2-billing-http` |
 | `13.5-self-signup` | Cadastro público do restaurante | vertical (billing) + identity (fachada) | draft | `13.2-billing-http` |
 | `13.6-module-settings` | Módulos ligados por restaurante | vertical (identity) | draft | `2.7-identity-application-authorization` |
@@ -609,6 +609,7 @@ esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que em
 | 2026-12-28 | Stage `9.2-inventory-ledger` concluída (`done`): cria o BC `inventory` com insumos, livro de lançamentos só de acréscimo, contagem, estorno e saldo por unidade; doc de domínio `inventory/stock-ledger.md`, ADRs 9.2.0001 e 9.2.0002 | Execução da Stage 9.2 — issue #341 |
 | 2026-12-28 | Stage `13.1-billing-domain` concluída (`done`): cria o BC `billing` com plano, assinatura, período e pagamento, o estado calculado pelas datas, a fachada de leitura do estado e o port do provedor de cobrança (cartão, Pix e boleto) com fake e leis; doc de domínio `billing/subscription.md`, ADRs 13.1.0001 a 13.1.0003. Step 13 passa a `in_progress` | Execução da Stage 13.1 — issue #356 |
 | 2026-12-28 | Stage `13.2-billing-http` concluída (`done`): o dono vê a assinatura, o admin da plataforma lista todas e marca pagamento recebido por fora, com o período pago no endereço; migration `0019` sem preencher linha para quem já existia, `IdentityRestaurantFacade` em identity e preço só por configuração; ADR 13.2.0001 | Execução da Stage 13.2 — issue #356 |
+| 2026-12-28 | Stage `13.3-payment-gateway-adapter` concluída (`done`), **faltando a validação com a conta real do Asaas**: o dono pede a cobrança do período por cartão, Pix ou boleto e paga na página do provedor; o aviso de pagamento é autenticado pelo token e conferido no provedor antes de estender a assinatura; sem credencial a rota do aviso não existe e o admin segue marcando; migration `0025`. O que só a conta prova está em `billing/subscription.md` §7. ADRs 13.3.0001 (substitui o 13.1.0003) e 13.3.0002 | Execução da Stage 13.3 — issue #369 |
 
 ## Próxima revisão de roadmap
 
