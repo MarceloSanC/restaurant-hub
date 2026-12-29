@@ -47,6 +47,7 @@ const TablesPage = page(() => import('@/features/table-orders'), 'TablesPage')
 const TableServicePage = page(() => import('@/features/table-orders'), 'TableServicePage')
 const NewOrderPage = page(() => import('@/features/table-orders'), 'NewOrderPage')
 const TableCodesPage = page(() => import('@/features/table-orders'), 'TableCodesPage')
+const TillOrdersPage = page(() => import('@/features/table-orders'), 'TillOrdersPage')
 const UnitMenuPage = page(() => import('@/features/menu'), 'UnitMenuPage')
 const EditMenuPage = page(() => import('@/features/menu'), 'EditMenuPage')
 const KitchenPage = page(() => import('@/features/table-orders'), 'KitchenPage')
@@ -189,6 +190,7 @@ export const routes = [
           },
           { path: 'mesas', element: <TablesPage /> },
           { path: 'mesas/qr-codes', element: <TableCodesPage /> },
+          { path: 'mesas/caixa', element: <TillOrdersPage /> },
           { path: 'mesas/atendimento/:serviceId', element: <TableServicePage /> },
           { path: 'mesas/atendimento/:serviceId/novo-pedido', element: <NewOrderPage /> },
           { path: 'cozinha', element: <KitchenPage /> },

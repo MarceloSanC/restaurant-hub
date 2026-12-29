@@ -1,4 +1,4 @@
-import { Plus, QrCode, UtensilsCrossed } from 'lucide-react'
+import { Plus, QrCode, Receipt, UtensilsCrossed } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { TableOverview } from '@/shared/api/schema'
@@ -17,6 +17,7 @@ import { tableOrdersApi } from './api'
 import { OrderingGate } from './components/OrderingGate'
 import { TableCard, type TableAction } from './components/TableCard'
 import { TableDialog, type TableTarget } from './components/TableDialog'
+import { TillNotice } from './components/TillNotice'
 import { useNow, useRefreshTableOrders, useTables } from './hooks'
 import { tableOrdersErrorMessage } from './lib/messages'
 
@@ -69,24 +70,31 @@ function Tables({ unitId }: { unitId: string }) {
         title="Mesas"
         description={unit ? `Atendimento nas mesas da unidade ${unit.name}.` : 'Atendimento nas mesas desta unidade.'}
         actions={
-          canManage &&
-          tables.data &&
-          tables.data.length > 0 && (
-            <>
-              {active.length > 0 && (
-                <Button asChild variant="outline">
-                  <Link to={`/u/${unitId}/mesas/qr-codes`}>
-                    <QrCode aria-hidden />
-                    Imprimir QR codes
-                  </Link>
-                </Button>
-              )}
-              {newTable}
-            </>
-          )
+          <>
+            <Button asChild variant="outline">
+              <Link to={`/u/${unitId}/mesas/caixa`}>
+                <Receipt aria-hidden />
+                Pedidos para o caixa
+              </Link>
+            </Button>
+            {canManage && tables.data && tables.data.length > 0 && (
+              <>
+                {active.length > 0 && (
+                  <Button asChild variant="outline">
+                    <Link to={`/u/${unitId}/mesas/qr-codes`}>
+                      <QrCode aria-hidden />
+                      Imprimir QR codes
+                    </Link>
+                  </Button>
+                )}
+                {newTable}
+              </>
+            )}
+          </>
         }
       />
       <ConnectionNotice polled={tables} what="A lista abaixo é a" />
+      <TillNotice unitId={unitId} />
 
       {tables.failure ? (
         <ErrorState error={tables.failure} onRetry={tables.retry} />
