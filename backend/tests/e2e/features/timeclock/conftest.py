@@ -12,7 +12,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import Engine
 
-from restaurant_hub import composition_root
+from restaurant_hub.composition import timeclock as timeclock_composition
 from restaurant_hub.features.scheduling.adapters.out.postgres.schedule_repository import (
     PostgresScheduleRepository,
 )
@@ -125,7 +125,7 @@ async def ponto(  # noqa: PLR0913 — fixtures: a app sem ponto, o banco e o rel
             sleep=lambda _: None,
         )
 
-    monkeypatch.setattr(composition_root, "RhidClient", local_client)
+    monkeypatch.setattr(timeclock_composition, "RhidClient", local_client)
     source = {
         "tenant_id": cenario.restaurante_id,
         "unit_id": cenario.unidade_a,

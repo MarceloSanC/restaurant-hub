@@ -6,6 +6,7 @@ import pathlib
 import pytest
 from pydantic import ValidationError
 
+from restaurant_hub.composition.ordering import OrderingDependencies
 from restaurant_hub.composition_root import (
     ApplicationDependencies,
     build_http_wiring,
@@ -83,13 +84,13 @@ def _names() -> set[str]:
 
 
 def test_um_campo_por_use_case_e_o_guard() -> None:
-    fields = {f for f in ApplicationDependencies.__dataclass_fields__ if f.startswith(_PREFIX)}
+    fields = set(OrderingDependencies.__dataclass_fields__)
 
-    assert fields == {f"{_PREFIX}{name}" for name in _names() | {"access_guard"}}
+    assert fields == _names() | {"access_guard"}
 
 
 def test_os_use_cases_partilham_os_adapters_e_o_guard(deps: ApplicationDependencies) -> None:
-    use_cases = [getattr(deps, f"{_PREFIX}{name}") for name in _names()]
+    use_cases = [getattr(deps.ordering, name) for name in _names()]
     adapters = {
         "_tables": PostgresDiningTableRepository,
         "_services": PostgresTableServiceRepository,
@@ -106,13 +107,13 @@ def test_os_use_cases_partilham_os_adapters_e_o_guard(deps: ApplicationDependenc
         used = [getattr(u, attribute) for u in use_cases if hasattr(u, attribute)]
         assert {type(u) for u in used} == {adapter}
         assert len({id(u) for u in used}) == 1
-    detail = deps.ordering_get_table_service
+    detail = deps.ordering.get_table_service
     engines = {id(r._engine) for r in (detail._tables, detail._services, detail._orders)}  # type: ignore[union-attr]
     assert len(engines) == 1
-    guarded = {name for name in _names() if hasattr(getattr(deps, f"{_PREFIX}{name}"), "_guard")}
+    guarded = {name for name in _names() if hasattr(getattr(deps.ordering, name), "_guard")}
     assert guarded == _names() - _CUSTOMER - _WITHOUT_ACTOR
-    assert {id(getattr(deps, f"{_PREFIX}{name}")._guard) for name in guarded} == {
-        id(deps.ordering_access_guard)
+    assert {id(getattr(deps.ordering, name)._guard) for name in guarded} == {
+        id(deps.ordering.access_guard)
     }
 
 
@@ -125,9 +126,9 @@ def test_o_acesso_pelo_codigo_usa_os_repositorios_da_equipe_e_os_limites_da_conf
         table_ordering_order_limit=3,
     )
     deps = wire_dependencies(settings)
-    access = deps.ordering_get_customer_menu._access
+    access = deps.ordering.get_customer_menu._access
 
-    assert access._tables is deps.ordering_list_tables._tables
+    assert access._tables is deps.ordering.list_tables._tables
     assert isinstance(access._limiter, InMemoryRequestLimiter)
     assert access._limits == PublicLimits(
         per_origin=7, refused_per_origin=6, per_table=5, orders_per_table=3
@@ -135,40 +136,40 @@ def test_o_acesso_pelo_codigo_usa_os_repositorios_da_equipe_e_os_limites_da_conf
     # O módulo desligado na rota de identity é o que fecha esta: o mesmo repositório.
     assert isinstance(access._modules, LocalModuleSwitch)
     read = access._modules._facade._read_module_settings
-    assert read._module_settings is deps.identity_update_module_settings._module_settings
+    assert read._module_settings is deps.identity.update_module_settings._module_settings
 
 
 def test_o_pedido_sem_login_pergunta_a_billing_como_o_ponto_unico_da_api() -> None:
     settings = Settings(_env_file=None, billing_blocks_writes=True)  # type: ignore[call-arg]
     deps = wire_dependencies(settings)
-    permit = deps.ordering_place_customer_order._access._permit
+    permit = deps.ordering.place_customer_order._access._permit
 
     assert isinstance(permit, LocalWritePermit)
-    assert deps.billing_write_gate is not None
-    gate_owner = deps.billing_write_gate._accepts_writes.__self__  # type: ignore[attr-defined]
+    assert deps.billing.write_gate is not None
+    gate_owner = deps.billing.write_gate._accepts_writes.__self__  # type: ignore[attr-defined]
     assert permit._facade is gate_owner
 
 
 def test_o_cardapio_do_pedido_e_o_das_rotas_de_catalog(deps: ApplicationDependencies) -> None:
-    menu = deps.ordering_place_order._menu
+    menu = deps.ordering.place_order._menu
 
     assert isinstance(menu, LocalMenu)
-    assert menu._facade._menu is deps.catalog_get_unit_menu._menu
+    assert menu._facade._menu is deps.catalog.get_unit_menu._menu
 
 
 @pytest.mark.parametrize("enabled", [False, True])
 def test_o_caixa_e_o_pdv_das_rotas_de_pos_e_so_envia_com_a_chave_ligada(enabled: bool) -> None:
     settings = Settings(_env_file=None, pos_order_sending_enabled=enabled)  # type: ignore[call-arg]
     deps = wire_dependencies(settings)
-    till = deps.ordering_send_due_orders._till
+    till = deps.ordering.send_due_orders._till
 
     assert isinstance(till, LocalTill)
     assert till._facade._enabled is enabled
-    assert till._facade._credentials is deps.pos_sync_sales._credentials
-    assert till._facade._links is deps.pos_sync_sales._links
-    codes = deps.ordering_send_due_orders._product_codes
+    assert till._facade._credentials is deps.pos.sync_sales._credentials
+    assert till._facade._links is deps.pos.sync_sales._links
+    codes = deps.ordering.send_due_orders._product_codes
     assert isinstance(codes, LocalProductCodes)
-    assert codes._facade._products is deps.catalog_create_product._products
+    assert codes._facade._products is deps.catalog.create_product._products
 
 
 def test_o_envio_ao_pdv_nasce_desligado() -> None:
@@ -183,7 +184,7 @@ def test_limite_zero_ou_negativo_impede_o_boot(limit: str) -> None:
 
 
 def test_a_decisao_de_acesso_e_a_mesma_dos_outros_bcs(deps: ApplicationDependencies) -> None:
-    ours, theirs = deps.ordering_access_guard, deps.scheduling_access_guard
+    ours, theirs = deps.ordering.access_guard, deps.scheduling.access_guard
 
     assert isinstance(ours, LocalAccessGuard)
     assert ours._access._authorize_action is theirs._access._authorize_action  # type: ignore[attr-defined]
@@ -212,7 +213,7 @@ def test_todo_provedor_da_borda_tem_o_seu_objeto(deps: ApplicationDependencies) 
     for name, provider in providers.items():
         with pytest.raises(RuntimeError, match=f"{_PREFIX}{name}"):
             provider()
-        assert overrides[provider]() is getattr(deps, f"{_PREFIX}{name}")
+        assert overrides[provider]() is getattr(deps.ordering, name)
     with pytest.raises(RuntimeError, match="ordering_access_guard"):
         dependencies.get_access_guard()
-    assert overrides[dependencies.get_access_guard]() is deps.ordering_access_guard
+    assert overrides[dependencies.get_access_guard]() is deps.ordering.access_guard

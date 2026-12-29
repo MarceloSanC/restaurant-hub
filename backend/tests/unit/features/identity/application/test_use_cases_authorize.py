@@ -771,7 +771,7 @@ _FACADE_ONLY = frozenset(
 _IMPORTADORES_PERMITIDOS = frozenset(
     {
         _SRC / "features" / "identity" / "application" / "facade.py",
-        _SRC / "composition_root.py",
+        _SRC / "composition" / "identity.py",
     }
 )
 
@@ -816,7 +816,7 @@ _FORMA_R3: dict[str, tuple[str, str, str | None]] = {
 # Issue #258 (ADR 0.0.0026 §4) — o use case que não autoriza porque o alvo é o próprio
 # ator confia em quem monta o command a partir de um token verificado. Não é
 # facade-only (o driver é a rota), mas o alcance é vigiado do mesmo jeito: só a rota
-# de identity e o composition root o nomeiam. Um segundo driver entra por decisão.
+# de identity e a montagem dele o nomeiam. Um segundo driver entra por decisão.
 _SO_O_ATOR = "get_my_account"
 _NOMEIAM_O_USE_CASE_DO_ATOR = frozenset(
     {
@@ -825,7 +825,7 @@ _NOMEIAM_O_USE_CASE_DO_ATOR = frozenset(
         # O segundo driver, por decisão (ADR 8.2.0001): a fachada das unidades que o ator enxerga
         # monta o command só de um ator emitido por identity.
         _SRC / "features" / "identity" / "application" / "facade.py",
-        _SRC / "composition_root.py",
+        _SRC / "composition" / "identity.py",
     }
 )
 
@@ -844,7 +844,7 @@ def _nomeiam_o_use_case_do_ator(raiz: pathlib.Path) -> list[pathlib.Path]:
     )
 
 
-def test_so_a_rota_a_fachada_e_o_composition_root_nomeiam_o_use_case_do_proprio_ator() -> None:
+def test_so_a_rota_a_fachada_e_a_montagem_nomeiam_o_use_case_do_proprio_ator() -> None:
     """Igualdade, e não subconjunto: uma varredura que não achasse nada (raiz errada,
     módulo renomeado) passaria vazia com `<=`."""
     achados = _nomeiam_o_use_case_do_ator(_SRC)
@@ -855,7 +855,7 @@ def test_so_a_rota_a_fachada_e_o_composition_root_nomeiam_o_use_case_do_proprio_
     assert _SO_O_ATOR in _EXCLUSOES
 
 
-def test_so_a_rota_e_o_composition_root_nomeiam_a_troca_do_proprio_nome() -> None:
+def test_so_a_rota_e_a_montagem_nomeiam_a_troca_do_proprio_nome() -> None:
     """Issue #437 — a escrita sobre o próprio ator tem alcance ainda mais estreito que a leitura:
     a fachada não a expõe."""
     achados = {
@@ -868,7 +868,7 @@ def test_so_a_rota_e_o_composition_root_nomeiam_a_troca_do_proprio_nome() -> Non
     assert achados == {
         "features/identity/application/use_cases/change_my_name.py",
         "features/identity/adapters/inbound/http/router.py",
-        "composition_root.py",
+        "composition/identity.py",
     }
 
 
@@ -1483,7 +1483,7 @@ def test_a_varredura_resolve_o_relativo_pelo_caminho_do_arquivo(tmp_path: pathli
     }
 
 
-def test_os_facade_only_so_sao_importados_pela_fachada_e_pelo_composition_root() -> None:
+def test_os_facade_only_so_sao_importados_pela_fachada_e_pela_montagem_de_identity() -> None:
     """CA14 — os facade-only não autorizam, então um terceiro importador reabre a
     decisão (ADR 0.0.0020). Desde a issue #211 o papel de `ProvisionAccountUseCase`
     não depende mais deste alcance: o use case recusa sozinho todo papel fora de

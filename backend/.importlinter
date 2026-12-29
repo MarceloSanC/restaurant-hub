@@ -8,8 +8,8 @@
 #
 # Regras de LAYOUT NÃO expressáveis como contrato de import (ficam com
 # scripts/check_layout.py + revisão manual):
-#   - "wiring apenas no composition_root" (LAYOUT §6) — regra de
-#     instanciação, não de import;
+#   - "wiring apenas na montagem" (LAYOUT §6) — regra de instanciação, não de
+#     import; a parte que é import está em `adapters-wired-by-composition`;
 #   - "adapters não importam outros adapters exceto via port" — a exceção
 #     "via port" não é modelável em contrato estático.
 #
@@ -92,15 +92,15 @@ forbidden_modules =
 # repositórios Postgres de identity.
 #
 # A cadeia real é INDIRETA: shared/infrastructure/http/app.py importa o
-# composition_root, que importa features.identity.adapters. Nenhum módulo de
+# composition_root, que importa composition/<módulo>.py, que importa os adapters
+# dele. Nenhum módulo de
 # `shared` importa uma feature diretamente — a regra de ouro segue valendo no
 # sentido em que foi escrita.
 #
 # A supressão é a mais estreita possível: só este par, só nesta direção. Ela NÃO
 # libera `shared -> features` em geral; um import direto de feature dentro de
-# shared continua reprovando. O que ela deixa de cobrir — que nada além do
-# composition_root instancie adapter — é coberto por teste mecânico em
-# tests/unit/features/identity/adapters/test_composition_root_identity.py.
+# shared continua reprovando. O que ela deixa de cobrir — que nada além da
+# montagem importe adapter — é o contrato `adapters-wired-by-composition`, abaixo.
 ignore_imports =
     restaurant_hub.shared.infrastructure.http.app -> restaurant_hub.composition_root
 
@@ -751,7 +751,7 @@ unmatched_ignore_imports_alerting = error
 # `test_a_lista_do_contrato_facade_only_e_a_do_ca14` (mesmo arquivo do CA14) trava a
 # igualdade. Use case facade-only novo => entra nas duas no mesmo commit.
 [importlinter:contract:identity-facade-only-reach]
-name = use cases facade-only de identity so sao importados pela fachada e pelo composition_root (ADR 0.0.0020)
+name = use cases facade-only de identity so sao importados pela fachada e pela montagem dele (ADR 0.0.0020)
 type = protected
 protected_modules =
     restaurant_hub.features.identity.application.use_cases.find_account_by_email
@@ -770,7 +770,7 @@ protected_modules =
     restaurant_hub.features.identity.application.use_cases.read_account_names
 allowed_importers =
     restaurant_hub.features.identity.application.facade
-    restaurant_hub.composition_root
+    restaurant_hub.composition.identity
 
 # Quem emite ator (issue #75, ADR 0.0.0037): o guard da borda HTTP, para o usuario do token, e o
 # use case do ator de sistema. A fachada so confere a marca e re-exporta o tipo aos outros BCs.
@@ -783,3 +783,26 @@ allowed_importers =
     restaurant_hub.features.identity.application.facade
     restaurant_hub.features.identity.application.use_cases.issue_system_actor
     restaurant_hub.features.identity.adapters.inbound.http.dependencies
+
+# A montagem dividida por módulo (issue #380, ADR 0.0.0042). Só o pacote `composition` importa
+# adapter de feature, e só o `composition_root` importa o pacote. O curinga alcança o módulo
+# novo sem linha nova aqui.
+#
+# O contrato libera o pacote inteiro: que `composition/staff.py` só importe os adapters de
+# staff é a regra 6 do `scripts/check_layout.py`, porque o par arquivo × módulo não cabe num
+# curinga. `test_o_contrato_da_montagem_e_exato` (tests/unit/test_check_layout.py) trava os dois.
+[importlinter:contract:adapters-wired-by-composition]
+name = so a montagem importa adapter de feature (LAYOUT §6)
+type = protected
+protected_modules =
+    restaurant_hub.features.*.adapters
+allowed_importers =
+    restaurant_hub.composition
+
+[importlinter:contract:composition-only-by-root]
+name = so o composition_root importa a montagem dos modulos (LAYOUT §6)
+type = protected
+protected_modules =
+    restaurant_hub.composition
+allowed_importers =
+    restaurant_hub.composition_root

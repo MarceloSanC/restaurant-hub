@@ -19,7 +19,9 @@ def _wire(monkeypatch: pytest.MonkeyPatch, execute: object) -> list[EmailSender]
 
     def wire(_settings: object, *, email_sender: EmailSender) -> SimpleNamespace:
         senders.append(email_sender)
-        return SimpleNamespace(delivery_erase_customer_data=SimpleNamespace(execute=execute))
+        return SimpleNamespace(
+            delivery=SimpleNamespace(erase_customer_data=SimpleNamespace(execute=execute))
+        )
 
     monkeypatch.setattr(script, "wire_dependencies", wire)
     return senders

@@ -13,7 +13,7 @@ outro agregado — **nada mais no repositório reclama**. Este arquivo é o úni
 lugar onde esse erro é visível antes da 3.4.
 
 Por isso as asserções são sobre **o que foi injetado**, não sobre o tipo do use
-case: `isinstance(deps.staff_create_employee, CreateEmployeeUseCase)` é
+case: `isinstance(deps.staff.create_employee, CreateEmployeeUseCase)` é
 verdadeiro por construção do `dataclass` e não prova nada que o type-checker já
 não provasse.
 
@@ -40,6 +40,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 
+from restaurant_hub.composition.identity import IdentityDependencies
+from restaurant_hub.composition.staff import StaffDependencies
 from restaurant_hub.composition_root import (
     ApplicationDependencies,
     build_http_wiring,
@@ -86,33 +88,34 @@ _SRC = pathlib.Path(__file__).resolve().parents[5] / "src" / "restaurant_hub"
 _PACOTE_DE_ADAPTERS = _SRC / "features" / "staff" / "adapters"
 _MODULO_DE_ADAPTERS = "restaurant_hub.features.staff.adapters"
 _COMPOSITION_ROOT = _SRC / "composition_root.py"
+_MONTAGEM = _SRC / "composition" / "staff.py"
 
 # Os 16 de `features/staff/application/use_cases/`, na forma como o contêiner os
 # expõe. A lista é **explícita** e não derivada por varredura de pasta de
 # propósito: derivada, ela se ajustaria sozinha a um use case que alguém
 # esquecesse de wirar, e o teste passaria a confirmar o esquecimento.
 _USE_CASES_DE_STAFF = (
-    "staff_create_job_function",
-    "staff_rename_job_function",
-    "staff_delete_job_function",
-    "staff_list_job_functions",
-    "staff_set_job_function_units",
-    "staff_create_employee",
-    "staff_rename_employee",
-    "staff_list_employees",
-    "staff_delete_employee",
-    "staff_assign_job_functions",
-    "staff_change_workload_profile",
-    "staff_declare_shift_preference",
-    "staff_register_unavailability",
-    "staff_remove_unavailability",
-    "staff_deactivate_employee",
-    "staff_reactivate_employee",
-    "staff_copy_employee_to_unit",
-    "staff_create_login_for_employee",
-    "staff_link_existing_login",
-    "staff_unlink_login",
-    "staff_relink_login",
+    "create_job_function",
+    "rename_job_function",
+    "delete_job_function",
+    "list_job_functions",
+    "set_job_function_units",
+    "create_employee",
+    "rename_employee",
+    "list_employees",
+    "delete_employee",
+    "assign_job_functions",
+    "change_workload_profile",
+    "declare_shift_preference",
+    "register_unavailability",
+    "remove_unavailability",
+    "deactivate_employee",
+    "reactivate_employee",
+    "copy_employee_to_unit",
+    "create_login_for_employee",
+    "link_existing_login",
+    "unlink_login",
+    "relink_login",
 )
 
 # 16 até a 3.4; a Stage 3.5 acrescenta `create_login_for_employee` (R17); a Stage
@@ -137,7 +140,7 @@ def test_ca18_todos_os_use_cases_de_staff_estao_no_conteiner() -> None:
     deps = _dependencias()
 
     assert len(_USE_CASES_DE_STAFF) == _TOTAL_DE_USE_CASES
-    ausentes = [nome for nome in _USE_CASES_DE_STAFF if getattr(deps, nome, None) is None]
+    ausentes = [nome for nome in _USE_CASES_DE_STAFF if getattr(deps.staff, nome, None) is None]
     assert ausentes == [], f"use cases de staff não montados: {ausentes}"
 
 
@@ -157,7 +160,7 @@ def test_ca18_a_lista_deste_teste_cobre_a_pasta_de_use_cases_inteira() -> None:
     # único de `EmployeeResult`, que a Stage 3.5 criou como `_results.py`, mora
     # em `dtos/results.py` desde a sincronização com a issue #45.
     na_pasta = {arquivo.stem for arquivo in pasta.glob("*.py") if not arquivo.stem.startswith("_")}
-    na_lista = {nome.removeprefix("staff_") for nome in _USE_CASES_DE_STAFF}
+    na_lista = set(_USE_CASES_DE_STAFF)
 
     assert na_pasta == na_lista, (
         f"a lista deste teste divergiu da pasta — só na pasta: {sorted(na_pasta - na_lista)}; "
@@ -174,11 +177,11 @@ def test_ca18_os_use_cases_recebem_os_adapters_postgres_e_nao_fakes() -> None:
     """
     deps = _dependencias()
 
-    assert isinstance(deps.staff_create_employee._employees, PostgresEmployeeRepository)
-    assert isinstance(deps.staff_create_employee._job_functions, PostgresJobFunctionRepository)
-    assert isinstance(deps.staff_list_job_functions._job_functions, PostgresJobFunctionRepository)
-    assert isinstance(deps.staff_delete_job_function._employees, PostgresEmployeeRepository)
-    assert isinstance(deps.staff_copy_employee_to_unit._employees, PostgresEmployeeRepository)
+    assert isinstance(deps.staff.create_employee._employees, PostgresEmployeeRepository)
+    assert isinstance(deps.staff.create_employee._job_functions, PostgresJobFunctionRepository)
+    assert isinstance(deps.staff.list_job_functions._job_functions, PostgresJobFunctionRepository)
+    assert isinstance(deps.staff.delete_job_function._employees, PostgresEmployeeRepository)
+    assert isinstance(deps.staff.copy_employee_to_unit._employees, PostgresEmployeeRepository)
 
 
 def test_ca08_todo_use_case_de_staff_recebe_o_mesmo_guard_das_rotas() -> None:
@@ -194,7 +197,7 @@ def test_ca08_todo_use_case_de_staff_recebe_o_mesmo_guard_das_rotas() -> None:
     diferentes = [
         nome
         for nome in _USE_CASES_DE_STAFF
-        if getattr(deps, nome)._guard is not deps.staff_access_guard
+        if getattr(deps.staff, nome)._guard is not deps.staff.access_guard
     ]
     assert diferentes == []
 
@@ -210,11 +213,11 @@ def test_os_dois_ports_cruzados_compartilham_a_mesma_instancia_de_repositorio() 
     """
     deps = _dependencias()
 
-    assert deps.staff_create_employee._employees is deps.staff_delete_employee._employees
+    assert deps.staff.create_employee._employees is deps.staff.delete_employee._employees
     assert (
-        deps.staff_create_employee._job_functions is deps.staff_delete_job_function._job_functions
+        deps.staff.create_employee._job_functions is deps.staff.delete_job_function._job_functions
     )
-    assert deps.staff_delete_job_function._employees is deps.staff_list_employees._employees
+    assert deps.staff.delete_job_function._employees is deps.staff.list_employees._employees
 
 
 def test_duas_chamadas_devolvem_grafos_de_staff_independentes() -> None:
@@ -222,8 +225,8 @@ def test_duas_chamadas_devolvem_grafos_de_staff_independentes() -> None:
     primeiro = _dependencias()
     segundo = _dependencias()
 
-    assert primeiro.staff_create_employee is not segundo.staff_create_employee
-    assert primeiro.staff_create_employee._employees is not segundo.staff_create_employee._employees
+    assert primeiro.staff.create_employee is not segundo.staff.create_employee
+    assert primeiro.staff.create_employee._employees is not segundo.staff.create_employee._employees
 
 
 def _modulos_que_importam_adapters_de_staff() -> set[str]:
@@ -250,17 +253,16 @@ def _modulos_que_importam_adapters_de_staff() -> set[str]:
     return culpados
 
 
-def test_so_o_composition_root_importa_os_adapters_de_staff() -> None:
-    """A regra que o import-linter não cobre, como asserção mecânica.
+def test_so_a_montagem_de_staff_importa_os_adapters_dele() -> None:
+    """Só o arquivo de staff, e não o pacote `composition/` inteiro.
 
-    `bc-independence` compara `features.identity` contra `features.staff`, e o
-    composition root não pertence a nenhum dos dois — então nada nos contratos
-    impede um **outro** módulo de importar os adapters de staff direto. Este
-    teste fecha a janela pelo lado do consumidor, como o de identity faz.
+    O contrato `adapters-wired-by-composition` do import-linter libera o pacote; a
+    montagem de um módulo importar os adapters de outro é a regra 6 do
+    `check_layout.py` que reprova, e este teste confere o resultado das duas.
     """
-    esperado = {str(_COMPOSITION_ROOT.relative_to(_SRC))}
+    esperado = {str(_MONTAGEM.relative_to(_SRC))}
     assert _modulos_que_importam_adapters_de_staff() == esperado, (
-        f"apenas composition_root.py pode importar {_MODULO_DE_ADAPTERS}; "
+        f"apenas composition/staff.py pode importar {_MODULO_DE_ADAPTERS}; "
         f"receba o repositório por injeção (LAYOUT §6)"
     )
 
@@ -312,12 +314,12 @@ def test_ca07_o_gateway_de_identity_e_o_local_sobre_a_fachada_das_rotas() -> Non
     """
     deps = _dependencias()
 
-    assert isinstance(deps.staff_identity_gateway, LocalIdentityGateway)
-    fachada = deps.staff_identity_gateway._facade
+    assert isinstance(deps.staff.identity_gateway, LocalIdentityGateway)
+    fachada = deps.staff.identity_gateway._facade
     assert isinstance(fachada, IdentityFacade)
 
     provisao = fachada._provision_account
-    convite = deps.identity_invite_user
+    convite = deps.identity.invite_user
     assert provisao._users is convite._users
     assert provisao._restaurants is convite._restaurants
     assert provisao._units is convite._units
@@ -326,8 +328,8 @@ def test_ca07_o_gateway_de_identity_e_o_local_sobre_a_fachada_das_rotas() -> Non
     assert provisao._token_issuer is convite._token_issuer
     assert provisao._clock is convite._clock
     assert fachada._send_invitation._email_sender is convite._email_sender
-    assert fachada._revoke_all_sessions._sessions is deps.identity_revoke_session._sessions
-    assert fachada._revoke_all_sessions._clock is deps.identity_revoke_session._clock
+    assert fachada._revoke_all_sessions._sessions is deps.identity.revoke_session._sessions
+    assert fachada._revoke_all_sessions._clock is deps.identity.revoke_session._clock
     # Stage 3.8 — a consulta do papel lê o **mesmo** `users` que cria as contas:
     # um segundo repositório responderia "desconhecido" ao login recém-criado,
     # e o desligamento nunca revogaria (ADR 3.8.0001 §3).
@@ -337,18 +339,14 @@ def test_ca07_o_gateway_de_identity_e_o_local_sobre_a_fachada_das_rotas() -> Non
 def test_o_conteiner_de_staff_tem_exatamente_os_campos_declarados() -> None:
     """Os 17 use cases mais os dois ports consumidos — nenhum campo entra de carona.
 
-    Como `staff_access_guard` na 3.4, `staff_identity_gateway` é anotado com o
+    Como `access_guard` na 3.4, `identity_gateway` é anotado com o
     **port**, não com a classe. Este teste trava o conjunto para que um campo
     novo entre por decisão.
     """
-    campos_de_staff = {
-        nome for nome in ApplicationDependencies.__dataclass_fields__ if nome.startswith("staff_")
-    }
+    campos = StaffDependencies.__dataclass_fields__
 
-    assert campos_de_staff == {*_USE_CASES_DE_STAFF, "staff_access_guard", "staff_identity_gateway"}
-    assert ApplicationDependencies.__dataclass_fields__["staff_identity_gateway"].type is (
-        IdentityGateway
-    )
+    assert set(campos) == {*_USE_CASES_DE_STAFF, "access_guard", "identity_gateway"}
+    assert campos["identity_gateway"].type is IdentityGateway
 
 
 # ---------------------------------------------------------------------------
@@ -439,19 +437,25 @@ def test_ca15_o_access_guard_de_staff_e_o_local_sobre_a_fachada_de_acesso() -> N
     `AccessGuard` é `Protocol`, então `isinstance` contra o port não responde; a
     forma é cobrada em `test_local_access_guard.py`. O que se assere aqui é a
     troca da issue #47: o campo é preenchido pelo adapter de staff, e nenhuma
-    classe que não seja contêiner sobrou no `composition_root`.
+    classe que não seja contêiner sobrou no `composition_root` nem na montagem de staff.
     """
     deps = _dependencias()
 
-    assert isinstance(deps.staff_access_guard, LocalAccessGuard)
-    assert isinstance(deps.staff_access_guard._access, IdentityAccessFacade)
-    assert ApplicationDependencies.__dataclass_fields__["staff_access_guard"].type is AccessGuard
-    classes_do_root = {
-        no.name
-        for no in ast.parse(_COMPOSITION_ROOT.read_text(encoding="utf-8")).body
-        if isinstance(no, ast.ClassDef)
+    assert isinstance(deps.staff.access_guard, LocalAccessGuard)
+    assert isinstance(deps.staff.access_guard._access, IdentityAccessFacade)
+    assert StaffDependencies.__dataclass_fields__["access_guard"].type is AccessGuard
+    classes = {
+        arquivo: {
+            no.name
+            for no in ast.parse(arquivo.read_text(encoding="utf-8")).body
+            if isinstance(no, ast.ClassDef)
+        }
+        for arquivo in (_COMPOSITION_ROOT, _MONTAGEM)
     }
-    assert classes_do_root == {"ApplicationDependencies", "CommandDependencies", "HttpWiring"}
+    assert classes == {
+        _COMPOSITION_ROOT: {"ApplicationDependencies", "CommandDependencies", "HttpWiring"},
+        _MONTAGEM: {"StaffDependencies", "StaffModule"},
+    }
 
 
 def test_ca15_o_guard_de_staff_decide_sobre_o_mesmo_grafo_das_rotas_de_identity() -> None:
@@ -464,19 +468,19 @@ def test_ca15_o_guard_de_staff_decide_sobre_o_mesmo_grafo_das_rotas_de_identity(
     para o log (#26) — e autorizar tem de passar pelo **mesmo** use case.
     """
     deps = _dependencias()
-    guard = deps.staff_access_guard
+    guard = deps.staff.access_guard
     assert isinstance(guard, LocalAccessGuard)
 
-    assert guard._access._authorize_action is deps.identity_authorize_action
-    assert deps.identity_guard._authorize_action is deps.identity_authorize_action
+    assert guard._access._authorize_action is deps.identity.authorize_action
+    assert deps.identity.guard._authorize_action is deps.identity.authorize_action
     autenticar = guard._authenticate_request
-    assert getattr(autenticar, "__self__", None) is deps.identity_guard
+    assert getattr(autenticar, "__self__", None) is deps.identity.guard
     assert getattr(autenticar, "__func__", None) is IdentityGuard.authenticate_principal
 
 
-def test_o_campo_identity_guard_e_tipado_desde_a_47() -> None:
+def test_o_campo_do_guard_de_identity_e_tipado_desde_a_47() -> None:
     """Era `Any` (herança do pacote `in`); a #47, que moveu o consumidor, o anotou."""
-    assert ApplicationDependencies.__dataclass_fields__["identity_guard"].type is IdentityGuard
+    assert IdentityDependencies.__dataclass_fields__["guard"].type is IdentityGuard
 
 
 def _app_do_wiring() -> FastAPI:
@@ -634,12 +638,12 @@ def test_ca30_cada_override_de_staff_devolve_a_dependencia_montada() -> None:
     wiring = build_http_wiring(deps)
 
     assert wiring.dependency_overrides[staff_dependencies.get_access_guard]() is (
-        deps.staff_access_guard
+        deps.staff.access_guard
     )
     for nome, provedor in vars(staff_router_module).items():
         if not nome.startswith("_get_") or not callable(provedor):
             continue
-        esperado = getattr(deps, f"staff_{nome.removeprefix('_get_')}")
+        esperado = getattr(deps.staff, nome.removeprefix("_get_"))
         assert wiring.dependency_overrides[provedor]() is esperado, nome
 
 
@@ -719,23 +723,23 @@ def test_ca07_deactivate_e_create_login_recebem_a_mesma_instancia_do_gateway() -
     """Um gateway, uma fachada, um grafo — identidade de objeto nos dois consumidores."""
     deps = _dependencias()
 
-    assert deps.staff_deactivate_employee._gateway is deps.staff_identity_gateway
-    assert deps.staff_create_login_for_employee._gateway is deps.staff_identity_gateway
+    assert deps.staff.deactivate_employee._gateway is deps.staff.identity_gateway
+    assert deps.staff.create_login_for_employee._gateway is deps.staff.identity_gateway
     assert (
-        deps.staff_create_login_for_employee._employees is deps.staff_deactivate_employee._employees
+        deps.staff.create_login_for_employee._employees is deps.staff.deactivate_employee._employees
     )
 
 
 @pytest.mark.parametrize(
     ("campo", "recebe_gateway"),
     [
-        pytest.param("staff_create_login_for_employee", True, id="create-login"),
-        pytest.param("staff_relink_login", True, id="relink_login"),
-        pytest.param("staff_unlink_login", True, id="unlink_login"),
-        pytest.param("staff_link_existing_login", True, id="link_existing_login"),
-        pytest.param("staff_deactivate_employee", True, id="deactivate"),
-        pytest.param("staff_delete_employee", False, id="delete"),
-        pytest.param("staff_reactivate_employee", False, id="reactivate"),
+        pytest.param("create_login_for_employee", True, id="create-login"),
+        pytest.param("relink_login", True, id="relink_login"),
+        pytest.param("unlink_login", True, id="unlink_login"),
+        pytest.param("link_existing_login", True, id="link_existing_login"),
+        pytest.param("deactivate_employee", True, id="deactivate"),
+        pytest.param("delete_employee", False, id="delete"),
+        pytest.param("reactivate_employee", False, id="reactivate"),
     ],
 )
 def test_so_r13_e_r17_recebem_o_gateway(campo: str, recebe_gateway: bool) -> None:
@@ -746,6 +750,6 @@ def test_so_r13_e_r17_recebem_o_gateway(campo: str, recebe_gateway: bool) -> Non
     rejeitada no ADR.
     """
     deps = _dependencias()
-    parametros = inspect.signature(type(getattr(deps, campo)).__init__).parameters
+    parametros = inspect.signature(type(getattr(deps.staff, campo)).__init__).parameters
 
     assert ("gateway" in parametros) is recebe_gateway

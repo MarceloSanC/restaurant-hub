@@ -24,7 +24,8 @@ de começar uma Stage ou issue.
   dependência e nomes: [docs/LAYOUT.md](docs/LAYOUT.md) (consulte antes de criar arquivo ou
   import). O import-linter e o `scripts/check_layout.py` barram a violação.
 - Adapters de entrada em `adapters/inbound/` (import estático normal).
-- `composition_root.py` é o único lugar que instancia classe concreta.
+- Só a montagem instancia classe concreta: `composition/<módulo>.py`, um por módulo, ligados na ordem
+  pelo `composition_root.py` (LAYOUT §6).
 - Use case recebe e devolve DTO; entidade de domínio não sai da camada application.
 - O tenant vem do token, salvo quando ele é o próprio recurso
   ([ADR 0.0.0005](docs/adr/0_0_0005-tenant-comes-from-the-token-unless-it-is-the-resource.md)).

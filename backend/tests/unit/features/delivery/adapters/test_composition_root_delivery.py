@@ -6,6 +6,7 @@ import pathlib
 import pytest
 from pydantic import ValidationError
 
+from restaurant_hub.composition.delivery import DeliveryDependencies
 from restaurant_hub.composition_root import (
     ApplicationDependencies,
     build_http_wiring,
@@ -74,16 +75,16 @@ def _routed() -> set[str]:
 
 
 def test_um_campo_por_use_case_e_o_guard() -> None:
-    fields = {f for f in ApplicationDependencies.__dataclass_fields__ if f.startswith(_PREFIX)}
+    fields = set(DeliveryDependencies.__dataclass_fields__)
 
-    assert fields == {f"{_PREFIX}{name}" for name in _names() | {"access_guard"}}
+    assert fields == _names() | {"access_guard"}
 
 
 def test_os_use_cases_partilham_os_adapters_e_o_guard(deps: ApplicationDependencies) -> None:
-    use_cases = [getattr(deps, f"{_PREFIX}{name}") for name in _names()]
-    deliveries = deps.delivery_dispatch_delivery._deliveries
-    couriers = deps.delivery_dispatch_delivery._couriers
-    runs = deps.delivery_dispatch_delivery._runs
+    use_cases = [getattr(deps.delivery, name) for name in _names()]
+    deliveries = deps.delivery.dispatch_delivery._deliveries
+    couriers = deps.delivery.dispatch_delivery._couriers
+    runs = deps.delivery.dispatch_delivery._runs
 
     assert isinstance(couriers, PostgresCourierRepository)
     assert isinstance(deliveries, PostgresDeliveryRepository)
@@ -93,12 +94,12 @@ def test_os_use_cases_partilham_os_adapters_e_o_guard(deps: ApplicationDependenc
     assert {id(u._couriers) for u in use_cases if hasattr(u, "_couriers")} == {id(couriers)}
     assert {id(u._deliveries) for u in use_cases if hasattr(u, "_deliveries")} == {id(deliveries)}
     assert {id(u._guard) for u in use_cases if hasattr(u, "_guard")} == {
-        id(deps.delivery_access_guard)
+        id(deps.delivery.access_guard)
     }
 
 
 def test_so_o_do_comando_e_os_do_entregador_nao_tem_guard(deps: ApplicationDependencies) -> None:
-    without = {n for n in _names() if not hasattr(getattr(deps, f"{_PREFIX}{n}"), "_guard")}
+    without = {n for n in _names() if not hasattr(getattr(deps.delivery, n), "_guard")}
 
     assert without == {_WITHOUT_ROUTE} | _COURIER
 
@@ -111,9 +112,9 @@ def test_o_link_que_a_equipe_gera_e_o_que_o_entregador_apresenta() -> None:
         courier_link_run_limit=5,
     )
     deps = wire_dependencies(settings)
-    issue, access = deps.delivery_issue_courier_link, deps.delivery_get_courier_run._access
+    issue, access = deps.delivery.issue_courier_link, deps.delivery.get_courier_run._access
 
-    assert access is deps.delivery_record_courier_outcome._access
+    assert access is deps.delivery.record_courier_outcome._access
     assert isinstance(access._links, PostgresCourierLinkRepository)
     assert isinstance(access._issuer, Sha256CourierLinkIssuer)
     assert (access._links, access._issuer, access._runs) == (
@@ -123,7 +124,7 @@ def test_o_link_que_a_equipe_gera_e_o_que_o_entregador_apresenta() -> None:
     )
     assert access._limits == CourierLimits(per_origin=7, refused_per_origin=6, per_run=5)
     # Contagens separadas: as chaves de origem são as mesmas nos dois.
-    assert access._limiter is not deps.ordering_get_customer_menu._access._limiter
+    assert access._limiter is not deps.ordering.get_customer_menu._access._limiter
 
 
 @pytest.mark.parametrize("limit", ["origin", "run"])
@@ -134,14 +135,14 @@ def test_limite_zero_ou_negativo_impede_o_boot(limit: str) -> None:
 
 
 def test_o_fuso_vem_do_repositorio_de_unidades_de_identity(deps: ApplicationDependencies) -> None:
-    reader = deps.delivery_list_deliveries._timezones
+    reader = deps.delivery.list_deliveries._timezones
 
     assert isinstance(reader, LocalUnitTimezoneReader)
-    assert reader._units._get_unit_timezone._units is deps.identity_authorize_action._units
+    assert reader._units._get_unit_timezone._units is deps.identity.authorize_action._units
 
 
 def test_a_decisao_de_acesso_e_a_mesma_dos_outros_bcs(deps: ApplicationDependencies) -> None:
-    ours, theirs = deps.delivery_access_guard, deps.scheduling_access_guard
+    ours, theirs = deps.delivery.access_guard, deps.scheduling.access_guard
 
     assert isinstance(ours, LocalAccessGuard)
     assert ours._access._authorize_action is theirs._access._authorize_action  # type: ignore[attr-defined]
@@ -170,18 +171,18 @@ def test_todo_provedor_da_borda_tem_o_seu_objeto(deps: ApplicationDependencies) 
     for name, provider in providers.items():
         with pytest.raises(RuntimeError, match=f"{_PREFIX}{name}"):
             provider()
-        assert overrides[provider]() is getattr(deps, f"{_PREFIX}{name}")
+        assert overrides[provider]() is getattr(deps.delivery, name)
     with pytest.raises(RuntimeError, match="delivery_access_guard"):
         dependencies.get_access_guard()
-    assert overrides[dependencies.get_access_guard]() is deps.delivery_access_guard
+    assert overrides[dependencies.get_access_guard]() is deps.delivery.access_guard
 
 
 def test_os_pedidos_do_pdv_usam_as_chaves_e_a_loja_de_pos(deps: ApplicationDependencies) -> None:
     """Stage 12.5 — a mesma ligação da sincronização, e o mesmo banco das entregas."""
-    use_case = deps.delivery_import_pos_orders
+    use_case = deps.delivery.import_pos_orders
     facade = use_case._pos._facade  # type: ignore[attr-defined]
 
-    assert facade._credentials is deps.pos_sync_sales._credentials
-    assert facade._links is deps.pos_sync_sales._links
-    engine = deps.delivery_create_delivery._deliveries._engine  # type: ignore[attr-defined]
+    assert facade._credentials is deps.pos.sync_sales._credentials
+    assert facade._links is deps.pos.sync_sales._links
+    engine = deps.delivery.create_delivery._deliveries._engine  # type: ignore[attr-defined]
     assert use_case._orders._engine is engine  # type: ignore[attr-defined]

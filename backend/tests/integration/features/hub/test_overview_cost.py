@@ -207,7 +207,7 @@ def test_o_painel_manda_os_mesmos_comandos_com_poucas_ou_muitas_pessoas(
     deps: ApplicationDependencies, engine: Engine
 ) -> None:
     def overview() -> HubOverviewResult:
-        return deps.hub_get_hub_overview.execute(
+        return deps.hub.get_hub_overview.execute(
             GetHubOverviewQuery(
                 actor=OWNER, unit_id=None, first_day=MONDAY, last_day=MONDAY + timedelta(days=6)
             )

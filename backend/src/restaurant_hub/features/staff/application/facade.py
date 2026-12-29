@@ -23,7 +23,7 @@ Três propriedades a definem:
    o e-mail da publicação da escala vai ao e-mail de login (ADR 3.1.0002; ADR 4.6.0001). Desde
    a Stage 5.2 sai também a preferência de turno, insumo do auto-preenchimento (ADR 5.1.0001).
 
-Montada uma vez, no `composition_root`, sobre as **mesmas** instâncias de repositório que
+Montada uma vez, em `composition/staff.py`, sobre as **mesmas** instâncias de repositório que
 servem as rotas de staff.
 """
 

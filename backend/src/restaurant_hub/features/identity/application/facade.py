@@ -100,7 +100,7 @@ razão das outras. Enxergar a unidade não é poder agir nela: quem consome aind
 de quem lançou, para as leituras de inventory, ordering e pos que guardam só o id da conta. Uma
 chamada por página. Valem as mesmas três propriedades.
 
-A fachada é montada **uma vez**, no `composition_root`, sobre os **mesmos
+A fachada é montada **uma vez**, em `composition/identity.py`, sobre os **mesmos
 repositórios, `EmailSender` e `Clock`** que servem as rotas de identity — um
 grafo, não dois. Os três primeiros use cases por baixo dela nasceram na Stage
 3.5; o quarto, `GetAccountRoleUseCase`, na 3.8 (ADR 3.8.0001 §3), o quinto,

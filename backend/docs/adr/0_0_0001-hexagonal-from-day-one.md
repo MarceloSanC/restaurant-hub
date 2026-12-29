@@ -102,3 +102,9 @@ See [`docs/LAYOUT.md`](../LAYOUT.md) for the full layer rules and `scripts/check
 - Cosmic Python (Percival & Gregory), chapters on ports and adapters
 - Hexagonal Architecture (Alistair Cockburn, 2005)
 - Related ADRs: none yet
+
+## Nota — a montagem é dividida por bounded context
+
+**2026-12-29 — issue #380 ([ADR 0.0.0042](./0_0_0042-each-bounded-context-is-wired-in-its-own-file.md)).**
+O `composition_root.py` continua o ponto de montagem, mas quem instancia os adapters de cada módulo é
+`composition/<módulo>.py`. Nota *append-only*; o corpo acima não foi editado.

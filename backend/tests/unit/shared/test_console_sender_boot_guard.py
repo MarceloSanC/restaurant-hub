@@ -53,15 +53,15 @@ def test_sender_injetado_sobe_em_production() -> None:
 
     deps = wire_dependencies(Settings(_env_file=None, app_env="production"), email_sender=outro)
 
-    assert deps.identity_invite_user._email_sender is outro
+    assert deps.identity.invite_user._email_sender is outro
 
 
 @pytest.mark.parametrize("ambiente", ["development", "test"])
 def test_development_e_test_continuam_com_o_console_sender(ambiente: str) -> None:
     deps = wire_dependencies(Settings(_env_file=None, app_env=ambiente))  # type: ignore[arg-type]
 
-    assert isinstance(deps.identity_invite_user._email_sender, ConsoleSender)
-    assert isinstance(deps.identity_request_password_reset._email_sender, ConsoleSender)
+    assert isinstance(deps.identity.invite_user._email_sender, ConsoleSender)
+    assert isinstance(deps.identity.request_password_reset._email_sender, ConsoleSender)
 
 
 @pytest.mark.parametrize("ambiente", ["production", "staging", ""])

@@ -22,6 +22,7 @@ from types import ModuleType
 
 import pytest
 
+from restaurant_hub.composition.scheduling import SchedulingDependencies
 from restaurant_hub.composition_root import (
     ApplicationDependencies,
     build_http_wiring,
@@ -92,23 +93,23 @@ _REPO = pathlib.Path(__file__).resolve().parents[5]
 _SRC = _REPO / "src" / "restaurant_hub"
 _PACOTE_DE_ADAPTERS = _SRC / "features" / "scheduling" / "adapters"
 _MODULO_DE_ADAPTERS = "restaurant_hub.features.scheduling.adapters"
-_COMPOSITION_ROOT = _SRC / "composition_root.py"
+_MONTAGEM = _SRC / "composition" / "scheduling.py"
 _LAYOUT = _REPO / "docs" / "LAYOUT.md"
 _USE_CASES = _SRC / "features" / "scheduling" / "application" / "use_cases"
 
 # O contêiner de scheduling, transcrito: campo → tipo.
 _CAMPOS: dict[str, type] = {
-    "scheduling_create_schedule": CreateScheduleUseCase,
-    "scheduling_get_schedule": GetScheduleUseCase,
-    "scheduling_evaluate_schedule": EvaluateScheduleUseCase,
-    "scheduling_publish_schedule": PublishScheduleUseCase,
-    "scheduling_get_calendar": GetCalendarUseCase,
-    "scheduling_list_past_schedules": ListPastSchedulesUseCase,
-    "scheduling_get_my_schedule": GetMyScheduleUseCase,
-    "scheduling_get_scheduling_settings": GetSchedulingSettingsUseCase,
-    "scheduling_update_scheduling_settings": UpdateSchedulingSettingsUseCase,
-    "scheduling_preview_autofill": PreviewAutofillUseCase,
-    "scheduling_access_guard": AccessGuard,
+    "create_schedule": CreateScheduleUseCase,
+    "get_schedule": GetScheduleUseCase,
+    "evaluate_schedule": EvaluateScheduleUseCase,
+    "publish_schedule": PublishScheduleUseCase,
+    "get_calendar": GetCalendarUseCase,
+    "list_past_schedules": ListPastSchedulesUseCase,
+    "get_my_schedule": GetMyScheduleUseCase,
+    "get_scheduling_settings": GetSchedulingSettingsUseCase,
+    "update_scheduling_settings": UpdateSchedulingSettingsUseCase,
+    "preview_autofill": PreviewAutofillUseCase,
+    "access_guard": AccessGuard,
 }
 _PROVISORIOS = ("scheduling_schedules", "scheduling_settings", "scheduling_staff_read")
 
@@ -120,34 +121,31 @@ def _dependencias() -> ApplicationDependencies:
 
 def test_o_conteiner_tem_os_dez_use_cases_e_o_guard_e_nenhum_port_de_dados() -> None:
     campos = {
-        nome: campo.type
-        for nome, campo in ApplicationDependencies.__dataclass_fields__.items()
-        if nome.startswith("scheduling_")
+        nome: campo.type for nome, campo in SchedulingDependencies.__dataclass_fields__.items()
     }
     assert campos == _CAMPOS
-    assert not set(_PROVISORIOS) & set(ApplicationDependencies.__dataclass_fields__)
 
 
 def test_um_campo_por_modulo_de_use_case() -> None:
     """Totalidade: todo módulo público de `use_cases/` tem o seu campo no contêiner."""
     modulos = {p.stem for p in _USE_CASES.glob("*.py") if not p.stem.startswith("_")}
-    campos = {nome.removeprefix("scheduling_") for nome in _CAMPOS} - {"access_guard"}
+    campos = set(_CAMPOS) - {"access_guard"}
     assert modulos == campos
 
 
 def test_os_use_cases_sobre_os_adapters_reais_e_o_mesmo_grafo() -> None:
     deps = _dependencias()
-    guard = deps.scheduling_access_guard
+    guard = deps.scheduling.access_guard
     assert isinstance(guard, LocalAccessGuard)
 
-    publicar = deps.scheduling_publish_schedule
+    publicar = deps.scheduling.publish_schedule
     escalas, configuracao, leitura = publicar._schedules, publicar._config, publicar._staff
     assert isinstance(escalas, PostgresScheduleRepository)
     assert isinstance(configuracao, PostgresScheduleConfigRepository)
     assert isinstance(leitura, LocalStaffReadAdapter)
 
-    funcionarios = deps.staff_list_employees._employees
-    funcoes = deps.staff_list_job_functions._job_functions
+    funcionarios = deps.staff.list_employees._employees
+    funcoes = deps.staff.list_job_functions._job_functions
     assert escalas._engine is funcionarios._engine
     assert configuracao._engine is funcionarios._engine
     fachada = leitura._facade
@@ -156,9 +154,9 @@ def test_os_use_cases_sobre_os_adapters_reais_e_o_mesmo_grafo() -> None:
     assert fachada._job_functions is funcoes
 
     for nome in _CAMPOS:
-        if nome == "scheduling_access_guard":
+        if nome == "access_guard":
             continue
-        use_case = getattr(deps, nome)
+        use_case = getattr(deps.scheduling, nome)
         assert use_case._guard is guard, nome
         # Os da configuração (Stage 4.8) não leem escalas; quem tem o port tem o mesmo.
         for atributo, esperado in (
@@ -174,14 +172,14 @@ def test_o_guard_decide_sobre_o_mesmo_authorize_action_e_autentica_pelo_mesmo_id
     None
 ):
     deps = _dependencias()
-    guard = deps.scheduling_access_guard
+    guard = deps.scheduling.access_guard
     assert isinstance(guard, LocalAccessGuard)
     fachada = guard._access
     assert isinstance(fachada, IdentityAccessFacade)
-    assert fachada._authorize_action is deps.identity_authorize_action
+    assert fachada._authorize_action is deps.identity.authorize_action
     autenticar = guard._authenticate_request
-    assert getattr(autenticar, "__self__", None) is deps.identity_guard
-    assert getattr(autenticar, "__func__", None) is type(deps.identity_guard).authenticate_principal
+    assert getattr(autenticar, "__self__", None) is deps.identity.guard
+    assert getattr(autenticar, "__func__", None) is type(deps.identity.guard).authenticate_principal
 
 
 def test_o_aviso_le_os_emails_pela_mesma_fachada_de_identity_do_gateway_de_staff() -> None:
@@ -192,19 +190,19 @@ def test_o_aviso_le_os_emails_pela_mesma_fachada_de_identity_do_gateway_de_staff
     responderia "sem login" ao funcionário recém-provisionado, e o aviso não sairia.
     """
     deps = _dependencias()
-    diretorio = deps.scheduling_publish_schedule._login_emails
+    diretorio = deps.scheduling.publish_schedule._login_emails
     assert isinstance(diretorio, LocalLoginEmailDirectory)
     fachada = diretorio._identity
     assert isinstance(fachada, IdentityFacade)
-    gateway = deps.staff_identity_gateway
+    gateway = deps.staff.identity_gateway
     assert fachada is getattr(gateway, "_facade", None)
-    assert fachada._get_login_emails._users is deps.identity_invite_user._users
+    assert fachada._get_login_emails._users is deps.identity.invite_user._users
 
 
 def test_duas_chamadas_devolvem_grafos_independentes() -> None:
     primeiro, segundo = _dependencias(), _dependencias()
     for nome in _CAMPOS:
-        assert getattr(primeiro, nome) is not getattr(segundo, nome), nome
+        assert getattr(primeiro.scheduling, nome) is not getattr(segundo.scheduling, nome), nome
 
 
 # ---------------------------------------------------------------------------
@@ -238,18 +236,18 @@ def test_todo_provedor_da_borda_de_scheduling_tem_override() -> None:
 def test_cada_override_devolve_o_objeto_do_conteiner() -> None:
     deps = _dependencias()
     overrides = build_http_wiring(deps).dependency_overrides
-    assert overrides[scheduling_dependencies.get_access_guard]() is deps.scheduling_access_guard
+    assert overrides[scheduling_dependencies.get_access_guard]() is deps.scheduling.access_guard
     por_provedor = {
-        "_get_create_schedule": deps.scheduling_create_schedule,
-        "_get_get_schedule": deps.scheduling_get_schedule,
-        "_get_evaluate_schedule": deps.scheduling_evaluate_schedule,
-        "_get_publish_schedule": deps.scheduling_publish_schedule,
-        "_get_calendar": deps.scheduling_get_calendar,
-        "_get_list_past_schedules": deps.scheduling_list_past_schedules,
-        "_get_my_schedule": deps.scheduling_get_my_schedule,
-        "_get_get_scheduling_settings": deps.scheduling_get_scheduling_settings,
-        "_get_update_scheduling_settings": deps.scheduling_update_scheduling_settings,
-        "_get_preview_autofill": deps.scheduling_preview_autofill,
+        "_get_create_schedule": deps.scheduling.create_schedule,
+        "_get_get_schedule": deps.scheduling.get_schedule,
+        "_get_evaluate_schedule": deps.scheduling.evaluate_schedule,
+        "_get_publish_schedule": deps.scheduling.publish_schedule,
+        "_get_calendar": deps.scheduling.get_calendar,
+        "_get_list_past_schedules": deps.scheduling.list_past_schedules,
+        "_get_my_schedule": deps.scheduling.get_my_schedule,
+        "_get_get_scheduling_settings": deps.scheduling.get_scheduling_settings,
+        "_get_update_scheduling_settings": deps.scheduling.update_scheduling_settings,
+        "_get_preview_autofill": deps.scheduling.preview_autofill,
     }
     for nome, esperado in por_provedor.items():
         assert overrides[getattr(scheduling_router_module, nome)]() is esperado, nome
@@ -263,7 +261,7 @@ def test_o_wiring_registra_o_router_e_o_registrador_de_scheduling() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Só o composition root importa os adapters de scheduling
+# Só a montagem de scheduling importa os adapters dele
 # ---------------------------------------------------------------------------
 
 
@@ -288,8 +286,8 @@ def _importadores_dos_adapters() -> set[str]:
     return culpados
 
 
-def test_so_o_composition_root_importa_os_adapters_de_scheduling() -> None:
-    assert _importadores_dos_adapters() == {_COMPOSITION_ROOT.relative_to(_SRC).as_posix()}
+def test_so_a_montagem_de_scheduling_importa_os_adapters_dele() -> None:
+    assert _importadores_dos_adapters() == {_MONTAGEM.relative_to(_SRC).as_posix()}
 
 
 @pytest.mark.parametrize(

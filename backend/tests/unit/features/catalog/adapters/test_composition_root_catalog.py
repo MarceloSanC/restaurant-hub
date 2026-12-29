@@ -1,10 +1,11 @@
-"""O wiring de catalog: o mesmo grafo dos outros BCs, e só o composition root vê os adapters."""
+"""O wiring de catalog: o mesmo grafo dos outros BCs, e só a montagem dele vê os adapters."""
 
 import ast
 import pathlib
 
 import pytest
 
+from restaurant_hub.composition.catalog import CatalogDependencies
 from restaurant_hub.composition_root import (
     ApplicationDependencies,
     build_http_wiring,
@@ -42,11 +43,7 @@ def _dependencias() -> ApplicationDependencies:
 
 
 def test_um_campo_por_use_case_mais_o_guard_e_nenhum_repositorio() -> None:
-    campos = {
-        nome.removeprefix("catalog_")
-        for nome in ApplicationDependencies.__dataclass_fields__
-        if nome.startswith("catalog_")
-    }
+    campos = set(CatalogDependencies.__dataclass_fields__)
     modulos = {
         p.stem
         for p in (_CATALOG / "application" / "use_cases").glob("*.py")
@@ -57,59 +54,59 @@ def test_um_campo_por_use_case_mais_o_guard_e_nenhum_repositorio() -> None:
 
 def test_os_use_cases_dividem_os_repositorios_o_engine_e_a_decisao_de_acesso() -> None:
     deps = _dependencias()
-    guard = deps.catalog_access_guard
+    guard = deps.catalog.access_guard
     assert isinstance(guard, LocalAccessGuard)
-    assert guard._access._authorize_action is deps.identity_authorize_action
-    assert getattr(guard._authenticate_request, "__self__", None) is deps.identity_guard
+    assert guard._access._authorize_action is deps.identity.authorize_action
+    assert getattr(guard._authenticate_request, "__self__", None) is deps.identity.guard
 
-    produtos = deps.catalog_create_product._products
+    produtos = deps.catalog.create_product._products
     assert isinstance(produtos, PostgresProductRepository)
-    assert produtos._engine is deps.staff_list_employees._employees._engine  # type: ignore[attr-defined]
+    assert produtos._engine is deps.staff.list_employees._employees._engine  # type: ignore[attr-defined]
     for use_case in (
-        deps.catalog_create_product,
-        deps.catalog_list_products,
-        deps.catalog_update_product,
-        deps.catalog_edit_menu_item,
-        deps.catalog_list_menu_items,
-        deps.catalog_set_sold_out,
-        deps.catalog_import_pos_products,
-        deps.catalog_preview_pos_import,
+        deps.catalog.create_product,
+        deps.catalog.list_products,
+        deps.catalog.update_product,
+        deps.catalog.edit_menu_item,
+        deps.catalog.list_menu_items,
+        deps.catalog.set_sold_out,
+        deps.catalog.import_pos_products,
+        deps.catalog.preview_pos_import,
     ):
         assert use_case._products is produtos
         assert use_case._guard is guard
 
-    cardapio = deps.catalog_edit_menu_item._menu
+    cardapio = deps.catalog.edit_menu_item._menu
     assert isinstance(cardapio, PostgresMenuRepository)
     assert cardapio._engine is produtos._engine
     for do_cardapio in (
-        deps.catalog_get_unit_menu,
-        deps.catalog_list_menu_items,
-        deps.catalog_set_sold_out,
+        deps.catalog.get_unit_menu,
+        deps.catalog.list_menu_items,
+        deps.catalog.set_sold_out,
     ):
         assert do_cardapio._menu is cardapio
-    assert deps.catalog_get_unit_menu._guard is guard
+    assert deps.catalog.get_unit_menu._guard is guard
 
     # Stage 10.5: as chaves e o cliente do PDV são os da sincronização.
-    leitor = deps.catalog_preview_pos_import._pos_products
+    leitor = deps.catalog.preview_pos_import._pos_products
     assert isinstance(leitor, LocalPosProductReader)
-    assert leitor._facade._credentials is deps.pos_sync_sales._credentials
-    assert leitor._facade._feed is deps.pos_sync_sales._feed
+    assert leitor._facade._credentials is deps.pos.sync_sales._credentials
+    assert leitor._facade._feed is deps.pos.sync_sales._feed
 
 
 def test_cada_provedor_da_borda_entrega_o_objeto_do_conteiner() -> None:
     deps = _dependencias()
     wiring = build_http_wiring(deps)
     esperado = {
-        dependencies.get_access_guard: deps.catalog_access_guard,
-        router_module._get_create_product: deps.catalog_create_product,
-        router_module._get_list_products: deps.catalog_list_products,
-        router_module._get_update_product: deps.catalog_update_product,
-        router_module._get_edit_menu_item: deps.catalog_edit_menu_item,
-        router_module._get_get_unit_menu: deps.catalog_get_unit_menu,
-        router_module._get_list_menu_items: deps.catalog_list_menu_items,
-        router_module._get_set_sold_out: deps.catalog_set_sold_out,
-        router_module._get_import_pos_products: deps.catalog_import_pos_products,
-        router_module._get_preview_pos_import: deps.catalog_preview_pos_import,
+        dependencies.get_access_guard: deps.catalog.access_guard,
+        router_module._get_create_product: deps.catalog.create_product,
+        router_module._get_list_products: deps.catalog.list_products,
+        router_module._get_update_product: deps.catalog.update_product,
+        router_module._get_edit_menu_item: deps.catalog.edit_menu_item,
+        router_module._get_get_unit_menu: deps.catalog.get_unit_menu,
+        router_module._get_list_menu_items: deps.catalog.list_menu_items,
+        router_module._get_set_sold_out: deps.catalog.set_sold_out,
+        router_module._get_import_pos_products: deps.catalog.import_pos_products,
+        router_module._get_preview_pos_import: deps.catalog.preview_pos_import,
     }
     for provedor, objeto in esperado.items():
         assert wiring.dependency_overrides[provedor]() is objeto
@@ -123,7 +120,7 @@ def test_o_router_e_o_registrador_de_erros_estao_no_wiring() -> None:
     assert register_catalog_error_handlers in wiring.register_error_handlers
 
 
-def test_so_o_composition_root_importa_os_adapters_de_catalog() -> None:
+def test_so_a_montagem_de_catalog_importa_os_adapters_dele() -> None:
     importadores = set()
     for arquivo in _SRC.rglob("*.py"):
         if arquivo.is_relative_to(_CATALOG / "adapters"):
@@ -134,4 +131,4 @@ def test_so_o_composition_root_importa_os_adapters_de_catalog() -> None:
                 alvos = [alias.name for alias in no.names]
             if any(alvo.startswith(_ADAPTERS) for alvo in alvos):
                 importadores.add(arquivo.relative_to(_SRC).as_posix())
-    assert importadores == {"composition_root.py"}
+    assert importadores == {"composition/catalog.py"}

@@ -89,7 +89,12 @@ _MODULO_DE_ADAPTERS = "restaurant_hub.features.identity.adapters"
 # pega, porque `shared/infrastructure` é importável de qualquer lugar por regra.
 _MODULO_DE_ADAPTERS_COMPARTILHADOS = "restaurant_hub.shared.infrastructure.email"
 _PREFIXOS_DE_ADAPTERS = (_MODULO_DE_ADAPTERS, _MODULO_DE_ADAPTERS_COMPARTILHADOS)
-_COMPOSITION_ROOT = _SRC / "composition_root.py"
+# Quem pode importar cada prefixo: os adapters de identity, só a montagem dele; os de e-mail, quem
+# escolhe o sender da API (`common.py`) e o dos comandos (`composition_root.py`).
+_IMPORTADORES = {
+    _MODULO_DE_ADAPTERS: {"composition/identity.py"},
+    _MODULO_DE_ADAPTERS_COMPARTILHADOS: {"composition/common.py", "composition_root.py"},
+}
 
 
 def test_wire_dependencies_monta_os_use_cases() -> None:
@@ -105,14 +110,14 @@ def test_wire_dependencies_monta_os_use_cases() -> None:
     deps = wire_dependencies(Settings(_env_file=None))
 
     assert isinstance(deps, ApplicationDependencies)
-    assert isinstance(deps.identity_authenticate_user, AuthenticateUserUseCase)
-    assert isinstance(deps.identity_refresh_session, RefreshSessionUseCase)
-    assert isinstance(deps.identity_create_user, CreateUserUseCase)
-    assert isinstance(deps.identity_invite_user, InviteUserUseCase)
-    assert isinstance(deps.identity_invite_owner, InviteOwnerUseCase)
-    assert isinstance(deps.identity_request_password_reset, RequestPasswordResetUseCase)
-    assert isinstance(deps.identity_set_password_with_token, SetPasswordWithTokenUseCase)
-    assert deps.identity_guard is not None
+    assert isinstance(deps.identity.authenticate_user, AuthenticateUserUseCase)
+    assert isinstance(deps.identity.refresh_session, RefreshSessionUseCase)
+    assert isinstance(deps.identity.create_user, CreateUserUseCase)
+    assert isinstance(deps.identity.invite_user, InviteUserUseCase)
+    assert isinstance(deps.identity.invite_owner, InviteOwnerUseCase)
+    assert isinstance(deps.identity.request_password_reset, RequestPasswordResetUseCase)
+    assert isinstance(deps.identity.set_password_with_token, SetPasswordWithTokenUseCase)
+    assert deps.identity.guard is not None
 
 
 def test_o_adapter_de_email_do_grafo_e_o_console_sender() -> None:
@@ -125,9 +130,9 @@ def test_o_adapter_de_email_do_grafo_e_o_console_sender() -> None:
     """
     deps = wire_dependencies(Settings(_env_file=None))
 
-    assert isinstance(deps.identity_invite_user._email_sender, ConsoleSender)
-    assert isinstance(deps.identity_request_password_reset._email_sender, ConsoleSender)
-    assert isinstance(deps.identity_provision_restaurant._email_sender, ConsoleSender)
+    assert isinstance(deps.identity.invite_user._email_sender, ConsoleSender)
+    assert isinstance(deps.identity.request_password_reset._email_sender, ConsoleSender)
+    assert isinstance(deps.identity.provision_restaurant._email_sender, ConsoleSender)
 
 
 def test_costura_de_email_sender_substitui_apenas_o_envio() -> None:
@@ -141,10 +146,10 @@ def test_costura_de_email_sender_substitui_apenas_o_envio() -> None:
 
     deps = wire_dependencies(Settings(_env_file=None), email_sender=outro)
 
-    assert deps.identity_invite_user._email_sender is outro
-    assert deps.identity_provision_restaurant._email_sender is outro
-    assert isinstance(deps.identity_authenticate_user._users, PostgresUserRepository)
-    assert isinstance(deps.identity_invite_user._hasher, Argon2PasswordHasher)
+    assert deps.identity.invite_user._email_sender is outro
+    assert deps.identity.provision_restaurant._email_sender is outro
+    assert isinstance(deps.identity.authenticate_user._users, PostgresUserRepository)
+    assert isinstance(deps.identity.invite_user._hasher, Argon2PasswordHasher)
 
 
 def test_os_adapters_concretos_continuam_sendo_os_do_postgres() -> None:
@@ -154,15 +159,15 @@ def test_os_adapters_concretos_continuam_sendo_os_do_postgres() -> None:
     despercebido: o teste acima só veria "é um use case".
     """
     deps = wire_dependencies(Settings(_env_file=None))
-    use_case = deps.identity_authenticate_user
+    use_case = deps.identity.authenticate_user
 
     assert isinstance(use_case._users, PostgresUserRepository)
     assert isinstance(use_case._sessions, PostgresSessionRepository)
-    assert isinstance(deps.identity_create_unit._units, PostgresUnitRepository)
-    assert isinstance(deps.identity_create_unit._restaurants, PostgresRestaurantRepository)
-    assert isinstance(deps.identity_update_unit._units, PostgresUnitRepository)
+    assert isinstance(deps.identity.create_unit._units, PostgresUnitRepository)
+    assert isinstance(deps.identity.create_unit._restaurants, PostgresRestaurantRepository)
+    assert isinstance(deps.identity.update_unit._units, PostgresUnitRepository)
     # Issue #258 — a leitura da própria conta, sobre os mesmos repositórios.
-    me = deps.identity_get_my_account
+    me = deps.identity.get_my_account
     assert isinstance(me._users, PostgresUserRepository)
     assert isinstance(me._restaurants, PostgresRestaurantRepository)
     assert isinstance(me._units, PostgresUnitRepository)
@@ -174,61 +179,61 @@ def test_os_adapters_concretos_continuam_sendo_os_do_postgres() -> None:
 # engine, e o teste continuaria verde.
 _COM_UNIDADE: dict[str, tuple[Callable[[ApplicationDependencies], object], set[str]]] = {
     "set_password_with_token": (
-        lambda d: d.identity_set_password_with_token,
+        lambda d: d.identity.set_password_with_token,
         {"_users", "_sessions", "_tokens"},
     ),
     "invite_user": (
-        lambda d: d.identity_invite_user,
+        lambda d: d.identity.invite_user,
         {"_users", "_restaurants", "_units", "_tokens"},
     ),
     # Stage 2.7 — o convite de dono pela plataforma ganhou use case próprio.
     "invite_owner": (
-        lambda d: d.identity_invite_owner,
+        lambda d: d.identity.invite_owner,
         {"_users", "_restaurants", "_tokens"},
     ),
     # O da fachada, dentro do gateway de staff — o caminho da travessia entre BCs.
     "provision_account": (
-        lambda d: d.staff_identity_gateway._facade._provision_account,
+        lambda d: d.staff.identity_gateway._facade._provision_account,
         {"_users", "_restaurants", "_units", "_tokens"},
     ),
     # Issue #67 — restaurante e dono (ADR 0.0.0014); #114 — e o token do convite
     # do dono (ADR 0.0.0018).
     "provision_restaurant": (
-        lambda d: d.identity_provision_restaurant,
+        lambda d: d.identity.provision_restaurant,
         {"_restaurants", "_users", "_tokens"},
     ),
     "request_password_reset": (
-        lambda d: d.identity_request_password_reset,
+        lambda d: d.identity.request_password_reset,
         {"_users", "_tokens"},
     ),
     "refresh_session": (
-        lambda d: d.identity_refresh_session,
+        lambda d: d.identity.refresh_session,
         {"_users", "_sessions"},
     ),
     # Issue #328 (ADR 0.0.0035) — papel, vínculos e sessões de uma conta.
     "update_user_access": (
-        lambda d: d.identity_update_user_access,
+        lambda d: d.identity.update_user_access,
         {"_users", "_units", "_sessions", "_tokens"},
     ),
     # Issue #259 (ADR 0.0.0036) — situação e sessões de uma conta.
     "change_account_status": (
-        lambda d: d.identity_change_account_status,
+        lambda d: d.identity.change_account_status,
         {"_users", "_sessions", "_tokens"},
     ),
     # Issue #451 (ADR 0.0.0040) — o e-mail e o convite de um dono pendente.
     "correct_owner_email": (
-        lambda d: d.identity_correct_owner_email,
+        lambda d: d.identity.correct_owner_email,
         {"_users", "_tokens"},
     ),
     # Issue #451 — nome e fuso da unidade, uma escrita por campo.
-    "update_unit": (lambda d: d.identity_update_unit, {"_units"}),
+    "update_unit": (lambda d: d.identity.update_unit, {"_units"}),
     "reissue_setup_link": (
-        lambda d: d.identity_reissue_setup_link,
+        lambda d: d.identity.reissue_setup_link,
         {"_users", "_tokens"},
     ),
     # Stage 13.5 (ADR 13.5.0001) — o da fachada de cadastro, dentro do gateway de billing.
     "open_restaurant": (
-        lambda d: d.billing_confirm_signup._accounts._signup._open_restaurant,
+        lambda d: d.billing.confirm_signup._accounts._signup._open_restaurant,
         {"_restaurants", "_users", "_tokens"},
     ),
 }
@@ -303,9 +308,9 @@ def test_ttl_dos_tokens_vem_da_configuracao() -> None:
 
     deps = wire_dependencies(cfg)
 
-    assert deps.identity_authenticate_user._access_token_ttl == timedelta(minutes=7)
-    assert deps.identity_authenticate_user._refresh_token_ttl == timedelta(days=3)
-    assert deps.identity_refresh_session._access_token_ttl == timedelta(minutes=7)
+    assert deps.identity.authenticate_user._access_token_ttl == timedelta(minutes=7)
+    assert deps.identity.authenticate_user._refresh_token_ttl == timedelta(days=3)
+    assert deps.identity.refresh_session._access_token_ttl == timedelta(minutes=7)
 
 
 def test_ttls_do_token_de_setup_vem_da_configuracao() -> None:
@@ -325,10 +330,10 @@ def test_ttls_do_token_de_setup_vem_da_configuracao() -> None:
 
     deps = wire_dependencies(cfg)
 
-    assert deps.identity_invite_user._invitation_ttl == timedelta(hours=5)
-    assert deps.identity_invite_owner._invitation_ttl == timedelta(hours=5)
-    assert deps.identity_provision_restaurant._invitation_ttl == timedelta(hours=5)
-    assert deps.identity_request_password_reset._reset_ttl == timedelta(minutes=11)
+    assert deps.identity.invite_user._invitation_ttl == timedelta(hours=5)
+    assert deps.identity.invite_owner._invitation_ttl == timedelta(hours=5)
+    assert deps.identity.provision_restaurant._invitation_ttl == timedelta(hours=5)
+    assert deps.identity.request_password_reset._reset_ttl == timedelta(minutes=11)
 
 
 def test_ttls_de_provisao_vem_da_configuracao_com_valores_distintos() -> None:
@@ -348,10 +353,10 @@ def test_ttls_de_provisao_vem_da_configuracao_com_valores_distintos() -> None:
 
     deps = wire_dependencies(cfg)
 
-    provisao = deps.staff_identity_gateway._facade._provision_account
+    provisao = deps.staff.identity_gateway._facade._provision_account
     assert provisao._invitation_ttl == timedelta(hours=5)
     assert provisao._handover_ttl == timedelta(hours=9)
-    assert provisao._invitation_ttl == deps.identity_invite_user._invitation_ttl
+    assert provisao._invitation_ttl == deps.identity.invite_user._invitation_ttl
 
 
 def test_base_url_do_link_vem_da_configuracao() -> None:
@@ -360,14 +365,14 @@ def test_base_url_do_link_vem_da_configuracao() -> None:
 
     deps = wire_dependencies(cfg)
 
-    assert deps.identity_invite_user._base_url == "https://app.exemplo.com"
-    assert deps.identity_invite_owner._base_url == "https://app.exemplo.com"
-    assert deps.identity_request_password_reset._base_url == "https://app.exemplo.com"
+    assert deps.identity.invite_user._base_url == "https://app.exemplo.com"
+    assert deps.identity.invite_owner._base_url == "https://app.exemplo.com"
+    assert deps.identity.request_password_reset._base_url == "https://app.exemplo.com"
     assert (
-        deps.staff_identity_gateway._facade._provision_account._base_url
+        deps.staff.identity_gateway._facade._provision_account._base_url
         == "https://app.exemplo.com"
     )
-    assert deps.scheduling_publish_schedule._base_url == "https://app.exemplo.com"
+    assert deps.scheduling.publish_schedule._base_url == "https://app.exemplo.com"
 
 
 def test_duas_chamadas_devolvem_grafos_independentes() -> None:
@@ -381,11 +386,11 @@ def test_duas_chamadas_devolvem_grafos_independentes() -> None:
     segundo = wire_dependencies(Settings(_env_file=None))
 
     assert primeiro is not segundo
-    assert primeiro.identity_authenticate_user is not segundo.identity_authenticate_user
+    assert primeiro.identity.authenticate_user is not segundo.identity.authenticate_user
 
 
-def _modulos_que_importam_adapters() -> set[str]:
-    """Varre `src/` por imports do pacote de adapters Postgres de identity.
+def _modulos_que_importam(prefixo: str) -> set[str]:
+    """Varre `src/` por imports do pacote `prefixo`.
 
     Ignora os arquivos **de dentro do próprio pacote**: um repositório importar
     `mappers`, `tables` ou `integrity_errors` do vizinho é coesão interna, não a
@@ -404,24 +409,23 @@ def _modulos_que_importam_adapters() -> set[str]:
                 alvo = no.module
             elif isinstance(no, ast.Import):
                 alvo = " ".join(alias.name for alias in no.names)
-            if any(prefixo in alvo for prefixo in _PREFIXOS_DE_ADAPTERS):
-                culpados.add(str(arquivo.relative_to(_SRC)))
+            if prefixo in alvo:
+                culpados.add(arquivo.relative_to(_SRC).as_posix())
     return culpados
 
 
-def test_so_o_composition_root_importa_os_adapters_de_identity() -> None:
+@pytest.mark.parametrize("prefixo", _PREFIXOS_DE_ADAPTERS)
+def test_so_a_montagem_importa_os_adapters(prefixo: str) -> None:
     """A regra que o `ignore_imports` deixou de cobrir, como asserção mecânica.
 
-    O contrato `shared-independence` do import-linter ganhou uma supressão para o
-    par `shared.infrastructure.http.app -> composition_root` (LAYOUT §6). A
-    supressão é estreita, mas ainda assim abre uma janela: nada no import-linter
-    impediria um **outro** módulo de importar os adapters direto. Este teste fecha
-    a janela pelo lado do consumidor.
+    O contrato `shared-independence` do import-linter tem uma supressão para o par
+    `shared.infrastructure.http.app -> composition_root` (LAYOUT §6). O contrato
+    `adapters-wired-by-composition` fecha a janela no grafo, para o pacote
+    `composition/` inteiro; este teste diz qual arquivo dele importa cada prefixo, e
+    alcança o e-mail, que mora em `shared/` e está fora daquele contrato.
     """
-    esperado = {str(_COMPOSITION_ROOT.relative_to(_SRC))}
-    assert _modulos_que_importam_adapters() == esperado, (
-        "apenas composition_root.py pode importar "
-        f"{_MODULO_DE_ADAPTERS}; receba o repositório por injeção (LAYOUT §6)"
+    assert _modulos_que_importam(prefixo) == _IMPORTADORES[prefixo], (
+        f"receba o adapter de {prefixo} por injeção (LAYOUT §6)"
     )
 
 
@@ -473,28 +477,28 @@ def test_um_import_proibido_plantado_reprova() -> None:
 
 # Stage 2.7 (concept CA07) — os use cases que agem por um ator, pelo campo do contêiner.
 _QUE_AUTORIZAM = (
-    "identity_provision_restaurant",
-    "identity_create_unit",
+    "provision_restaurant",
+    "create_unit",
     # Issue #236 — o dono altera o fuso de uma unidade.
-    "identity_update_unit",
-    "identity_create_user",
-    "identity_invite_user",
-    "identity_invite_owner",
+    "update_unit",
+    "create_user",
+    "invite_user",
+    "invite_owner",
     # Issue #282 (ADR 0.0.0029) — as duas ações de plataforma do acesso como dono.
-    "identity_start_impersonation",
-    "identity_list_platform_restaurants",
+    "start_impersonation",
+    "list_platform_restaurants",
     # Issue #328 (ADR 0.0.0035) — listar as contas e editar o acesso de uma.
-    "identity_list_users",
-    "identity_update_user_access",
+    "list_users",
+    "update_user_access",
     # Issue #259 (ADR 0.0.0036) — desativar e reativar conta.
-    "identity_change_account_status",
+    "change_account_status",
     # Issue #451 (ADR 0.0.0040) — a plataforma corrige o e-mail de um dono pendente.
-    "identity_correct_owner_email",
+    "correct_owner_email",
     # Issue #451 (ADR 0.0.0040) — outro link para uma conta pendente.
-    "identity_reissue_setup_link",
+    "reissue_setup_link",
     # Stage 13.6 (ADR 13.6.0001) — ler e trocar os módulos ligados.
-    "identity_get_module_settings",
-    "identity_update_module_settings",
+    "get_module_settings",
+    "update_module_settings",
 )
 
 
@@ -505,21 +509,30 @@ def test_o_autorizador_dos_use_cases_e_o_mesmo_do_guard(campo: str) -> None:
     tipo e faria a borda e a application decidirem sobre estados diferentes."""
     deps = wire_dependencies(Settings(_env_file=None))
 
-    assert getattr(deps, campo)._authorizer is deps.identity_authorize_action
-    assert deps.identity_guard._authorize_action is deps.identity_authorize_action
+    assert getattr(deps.identity, campo)._authorizer is deps.identity.authorize_action
+    assert deps.identity.guard._authorize_action is deps.identity.authorize_action
 
 
 def test_a_lista_dos_que_autorizam_cobre_todo_use_case_com_autorizador() -> None:
-    """A totalidade de `_QUE_AUTORIZAM`: todo use case do contêiner que tem
-    `_authorizer` está na conferência acima."""
+    """A totalidade de `_QUE_AUTORIZAM`: todo use case do contêiner, de qualquer
+    módulo, que tem `_authorizer` está na conferência acima."""
     deps = wire_dependencies(Settings(_env_file=None))
-    com_autorizador = {
-        campo.name
+    modulos = {
+        campo.name: getattr(deps, campo.name)
         for campo in dataclasses.fields(deps)
-        if hasattr(getattr(deps, campo.name), "_authorizer")
+        if dataclasses.is_dataclass(campo.type)
+    }
+    com_autorizador = {
+        (modulo, campo.name)
+        for modulo, conteiner in modulos.items()
+        for campo in dataclasses.fields(conteiner)
+        if hasattr(getattr(conteiner, campo.name), "_authorizer")
     }
 
-    assert com_autorizador == set(_QUE_AUTORIZAM)
+    assert set(modulos) == {
+        p.name for p in (_SRC / "features").iterdir() if (p / "domain").is_dir()
+    }
+    assert com_autorizador == {("identity", nome) for nome in _QUE_AUTORIZAM}
 
 
 def _provedores_do_router() -> dict[str, object]:
@@ -532,7 +545,7 @@ def _provedores_do_router() -> dict[str, object]:
 
 
 def test_cada_provedor_do_router_e_ligado_ao_campo_de_mesmo_nome() -> None:
-    """`build_http_wiring` liga `_get_<x>` a `deps.identity_<x>` — todos, pelo nome.
+    """`build_http_wiring` liga `_get_<x>` a `deps.identity.<x>` — todos, pelo nome.
 
     Fecha o que só o e2e pegava (auditoria de testes da 2.7): o override de
     `_get_invite_owner` ausente, ou apontando para o use case do convite de tenant,
@@ -544,8 +557,8 @@ def test_cada_provedor_do_router_e_ligado_ao_campo_de_mesmo_nome() -> None:
 
     assert "_get_invite_owner" in provedores
     for nome, provedor in provedores.items():
-        campo = "identity_" + nome.removeprefix("_get_")
-        assert overrides[provedor]() is getattr(deps, campo), nome  # type: ignore[index]
+        campo = nome.removeprefix("_get_")
+        assert overrides[provedor]() is getattr(deps.identity, campo), nome  # type: ignore[index]
 
 
 def test_o_login_e_a_redefinicao_contam_separado_com_os_limites_da_configuracao() -> None:
@@ -559,8 +572,8 @@ def test_o_login_e_a_redefinicao_contam_separado_com_os_limites_da_configuracao(
             password_reset_account_limit=1,
         )
     )
-    login = deps.identity_authenticate_user._attempts
-    redefinicao = deps.identity_request_password_reset._attempts
+    login = deps.identity.authenticate_user._attempts
+    redefinicao = deps.identity.request_password_reset._attempts
 
     assert login._limits == AttemptLimits(per_origin=5, per_account=4)
     assert redefinicao._limits == AttemptLimits(per_origin=3, per_account=1)
