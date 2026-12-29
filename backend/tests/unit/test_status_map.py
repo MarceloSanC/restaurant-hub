@@ -537,6 +537,13 @@ def test_o_mapa_do_bc_nao_tem_entrada_orfa(bc: str) -> None:
 # reprovando, e uma entrada daqui que deixar de existir no mapa também.
 _FORA_DA_FAMILIA_4XX: dict[str, dict[str, int]] = {
     "identity": {"InvitationNotSentError": 500},
+    # Stage 7.5 (ADR 7.5.0001): o pedido está certo e quem falhou foi o serviço do relógio.
+    "timeclock": {
+        "TimeRecordSourceError": 502,
+        "TimeRecordSourceCredentialsRefusedError": 502,
+        "TimeRecordSourceUnexpectedAnswerError": 502,
+        "TimeRecordSourceUnavailableError": 503,
+    },
 }
 
 
