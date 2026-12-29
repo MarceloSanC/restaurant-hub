@@ -221,6 +221,9 @@ alcança**:
 - **Produtos vendidos são do dono e do gerente.** `manage_products` (Stage 9.1) é ler e editar o
   cadastro do restaurante; RH e funcionário não têm acesso
   ([ADR 9.1.0002](../../adr/9_1_0002-manage-products-for-owner-and-manager.md)).
+- **Ponto é do dono, do gerente e do RH, por unidade.** `manage_attendance` (Stage 7.4) é ver o
+  previsto × realizado e sincronizar o relógio; funcionário e admin da plataforma não têm acesso
+  ([ADR 7.4.0002](../../adr/7_4_0002-attendance-permission-and-the-three-read-edges-of-timeclock.md)).
 
 - **`manager` e `hr` coincidem em staff e, em identity, divergem só em desativar conta** (acima). A
   outra divergência é de **família de operação** e mora na escala: o RH mexe no cadastro e **lê** a escala das unidades de que é
@@ -648,9 +651,9 @@ sua âncora de origem.
   ([`shift-scheduling.md`](../scheduling/shift-scheduling.md) §4).
 - **Fuso da unidade** — `Unit.timezone` entrou pela issue #198 (§3.9;
   [ADR 4.1.0005](../../adr/4_1_0005-unit-timezone-owned-by-identity.md), nota 2026-11-23). O que
-  sobra é do consumidor: o port de leitura do fuso no BC que o usa e a montagem da
-  `IdentityUnitFacade` no `composition_root` nascem com o primeiro (e-mail da 4.6, ponto do Step 7,
-  hub); editar o fuso de uma unidade já criada não tem rota.
+  sobra é do consumidor: o port de leitura do fuso no BC que o usa. O primeiro é timeclock, que
+  montou a `IdentityUnitFacade` no `composition_root` (Stage 7.4, ADR 7.4.0002); editar o fuso de
+  uma unidade já criada tem use case e rota desde a issue #236.
 - **Distinguir a causa da revogação** — logout reapresentado conta como reuso porque a sessão não
   guarda causa nem linhagem; distinguir exige campo novo (concept 2.4 §5 regra 6).
 - **Link perdido sem e-mail** — para quem não tem e-mail, link em mãos perdido ou vencido é beco sem

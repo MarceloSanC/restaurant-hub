@@ -224,7 +224,7 @@ graph LR
 | `7.1-controlid-spike` | Spike API Control iD (ASSUM-1) | bootstrap | done | `1.2-ci` |
 | `7.2-timeclock-domain` | Domínio de ponto e conciliação | domain | done | `7.1-controlid-spike`, `4.5-scheduling-http` |
 | `7.3-controlid-adapter` | Adapter Control iD (leitura do AFD pela nuvem do RHiD) | adapters/out/controlid | done | `7.1-controlid-spike` |
-| `7.4-timeclock-delivery` | Use cases e persistência do previsto × realizado | application + adapters/out/postgres | draft | `7.2-timeclock-domain` |
+| `7.4-timeclock-delivery` | Use cases e persistência do previsto × realizado | application + adapters/out/postgres | done | `7.2-timeclock-domain` |
 | `7.5-timeclock-http` | API de ponto: sincronizar, previsto × realizado, tolerâncias | adapters/inbound/http | draft | `7.4-timeclock-delivery` |
 | `8.1-hub-read-models` | Read models do hub | application | draft | `7.5-timeclock-http`, `5.2-autofill-delivery` |
 | `8.2-hub-http` | API dos painéis + Unidade Geral | adapters/inbound/http | draft | `8.1-hub-read-models` |

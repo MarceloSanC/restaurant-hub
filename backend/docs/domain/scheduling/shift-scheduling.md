@@ -900,6 +900,9 @@ A forma exata (tipos, DTO do port) é do concept da 4.3.
   que valia naquele dia", a fonte é a trilha de auditoria (4.4) — decisão do concept da 7.2, com
   a 4.4 avisada. Forma exata → 7.2. **Registros inativos não são expostos** (limite (2) de F7,
   §3.4) até a página de histórico de funcionários — lacuna de escopo para o gate do Step 7.
+- **Fechada pela Stage 7.4** ([ADR 7.4.0002](../../adr/7_4_0002-attendance-permission-and-the-three-read-edges-of-timeclock.md)): a leitura é a
+  `ScheduleReadFacade`, com o intervalo efetivo, os minutos previstos e o corte de cada dia. Ela
+  devolve a alocação de registro inativo, e quem a omite é o ponto, que lê o cadastro.
 
 #### 3.10.4 Hub (Step 8) — grandezas que a escala produz
 
