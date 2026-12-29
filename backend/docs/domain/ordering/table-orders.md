@@ -1,0 +1,97 @@
+---
+title: Domínio ordering/table-orders — mesa, atendimento, pedido e fila da cozinha (teoria canônica)
+description: Camada teórica do BC ordering — mesa e código do QR code, atendimento aberto e encerrado pela equipe, pedido com nome e preço copiados, estados, fila da cozinha, conta e acesso
+when-use: Consultar antes de escrever qualquer Stage do Step 11 (11.4 pedido pelo código da mesa, 11.5 envio ao PDV) e antes de mudar estado de pedido, regra de encerramento ou quem opera a cozinha
+keywords: [domain, ordering, mesa, qr-code, atendimento, pedido, fila-da-cozinha, estado, conta, cardapio, lingua-ubiqua]
+status: accepted
+created_at: 2026-12-28
+updated_at: 2026-12-28
+bounded_context: ordering
+subdomain: table-orders
+references:
+  - ../../adr/11_1_0001-orders-hang-from-an-attendant-opened-service-and-never-change-their-items.md
+  - ../../adr/11_1_0002-every-restaurant-role-operates-ordering-and-managers-manage-tables.md
+  - ../../adr/11_2_0001-one-row-lock-per-table-and-service-and-a-partial-unique-index.md
+  - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
+---
+
+# Domínio ordering/table-orders — mesa, atendimento, pedido e fila
+
+> **Camada teórica**: o *o quê* e o *porquê*. Tabela, rota e código moram na Stage. As decisões
+> estão no [ADR 11.1.0001](../../adr/11_1_0001-orders-hang-from-an-attendant-opened-service-and-never-change-their-items.md)
+> (pedido e atendimento), no
+> [ADR 11.1.0002](../../adr/11_1_0002-every-restaurant-role-operates-ordering-and-managers-manage-tables.md)
+> (acesso) e no [ADR 11.2.0001](../../adr/11_2_0001-one-row-lock-per-table-and-service-and-a-partial-unique-index.md)
+> (concorrência e código).
+
+## 1. Propósito e escopo
+
+Saber o que cada mesa pediu, em que ponto está e quanto a conta soma.
+
+Ficam fora: pagamento, divisão de conta, impressora, juntar ou trocar mesas. O cardápio é do BC
+`catalog`; o envio ao caixa, do `pos`
+([ADR 0.0.0034](../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md)).
+
+## 2. Língua ubíqua
+
+| Termo | Definição |
+|---|---|
+| **Mesa** (`DiningTable`) | Lugar físico de uma unidade, com o nome que a equipe usa ("12", "Varanda 3"). |
+| **Código da mesa** (`TableCode`) | O que o QR code colado na mesa carrega. Sorteado e trocável; não é o id da mesa. |
+| **Atendimento** (`TableService`) | O período em que um grupo ocupa a mesa: abre com o atendente, encerra na conta. |
+| **Pedido** (`Order`) | O que a mesa pediu **de uma vez**. Um atendimento tem quantos forem. |
+| **Item** (`OrderItem`) | Um produto do pedido: nome, preço, quantidade e observação para a cozinha. |
+| **Autor** (`OrderAuthor`) | Quem fez o pedido: o atendente, com a conta dele, ou a mesa. |
+| **Fila da cozinha** | Os pedidos pendentes de uma unidade, do mais antigo para o mais novo. |
+| **Pendente** | Recebido, em preparo ou pronto: ainda falta algo. |
+| **Conta** | A soma dos pedidos do atendimento, sem os cancelados. |
+
+## 3. Mesa
+
+1. O nome é obrigatório, até 40 caracteres, e único na unidade, contando as desativadas.
+2. **Mesa não se apaga, desativa-se**, e pode voltar: os atendimentos passados apontam para ela.
+   Desativada, não abre atendimento. Com atendimento aberto, não se desativa.
+3. O código é sorteado no cadastro. Ele não se deduz do nome, do id nem do código anterior.
+4. Trocar o código invalida o QR code impresso na hora, inclusive com a mesa aberta. O atendimento em
+   curso continua.
+
+## 4. Atendimento
+
+1. **Quem abre é a equipe.** É o que impede pedido falso de quem guardou a foto do QR code: sem
+   atendimento aberto, a mesa não recebe pedido.
+2. **Uma mesa tem no máximo um atendimento aberto**, mesmo que duas pessoas abram ao mesmo tempo.
+3. Encerrar exige que nenhum pedido esteja pendente: entrega-se ou cancela-se antes. Assim a conta não
+   fecha com prato na cozinha.
+4. Encerrado, não recebe pedido e não reabre. O grupo seguinte é outro atendimento.
+5. Quem abriu, quem encerrou e quando ficam gravados.
+
+## 5. Pedido
+
+1. Um pedido tem de 1 a 50 itens; cada item, de 1 a 99 unidades. O preço é decimal exato, em reais, com
+   duas casas; casa a mais é recusada. Preço zero vale (cortesia).
+2. **Nome e preço são copiados do cardápio na hora do pedido.** Mudar o cardápio depois não altera pedido
+   já feito.
+3. **Os itens não mudam.** Quem quer mais faz outro pedido; quem desistiu cancela.
+4. Os estados andam um passo de cada vez, sem volta:
+
+   | De | Para |
+   |---|---|
+   | recebido | em preparo, cancelado |
+   | em preparo | pronto, cancelado |
+   | pronto | entregue, cancelado |
+   | entregue, cancelado | — (finais) |
+
+5. **Duas pessoas mudando o mesmo pedido:** vale a primeira. A segunda é recusada, relê e decide de novo.
+   Sem isso, o cancelamento do salão e o "em preparo" da cozinha se apagariam.
+6. Fica gravado quem mudou o estado por último, e quando.
+7. O pedido feito pela mesa não tem conta de usuário: a autoria dele é a mesa do atendimento.
+
+## 6. Quem pode
+
+| | Dono | Gerente | RH | Funcionário | Admin da plataforma |
+|---|---|---|---|---|---|
+| Ver mesas, abrir, encerrar, lançar pedido, tocar a fila | sim | nas unidades dele | nas unidades dele | nas unidades dele | não |
+| Cadastrar, editar e desativar mesa, trocar o código | sim | nas unidades dele | não | não | não |
+
+O admin da plataforma opera quando entra no restaurante como dono. O cliente, pelo código da mesa, é da
+Stage 11.4.

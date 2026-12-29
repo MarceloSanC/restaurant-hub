@@ -268,6 +268,68 @@ from restaurant_hub.features.pos.application.use_cases.read_sales_month import (
     ReadSalesMonthUseCase,
 )
 
+# --- ordering (Stage 11.2) — adapters, o guard e os use cases, num bloco próprio
+from restaurant_hub.features.ordering.adapters.inbound.http import (
+    dependencies as ordering_dependencies_module,
+)
+from restaurant_hub.features.ordering.adapters.inbound.http import (
+    error_handlers as ordering_error_handlers_module,
+)
+from restaurant_hub.features.ordering.adapters.inbound.http import (
+    router as ordering_router_module,
+)
+from restaurant_hub.features.ordering.adapters.out.identity.local_access_guard import (
+    LocalAccessGuard as OrderingLocalAccessGuard,
+)
+from restaurant_hub.features.ordering.adapters.out.menu.informed_menu import (
+    InformedMenu,
+)
+from restaurant_hub.features.ordering.adapters.out.postgres.dining_table_repository import (
+    PostgresDiningTableRepository,
+)
+from restaurant_hub.features.ordering.adapters.out.postgres.order_repository import (
+    PostgresOrderRepository,
+)
+from restaurant_hub.features.ordering.adapters.out.postgres.table_service_repository import (
+    PostgresTableServiceRepository,
+)
+from restaurant_hub.features.ordering.adapters.out.security.random_table_code_generator import (
+    RandomTableCodeGenerator,
+)
+from restaurant_hub.features.ordering.application.ports.out.access_guard import (
+    AccessGuard as OrderingAccessGuard,
+)
+from restaurant_hub.features.ordering.application.use_cases.change_order_status import (
+    ChangeOrderStatusUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.close_table_service import (
+    CloseTableServiceUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.create_table import (
+    CreateTableUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.get_table_service import (
+    GetTableServiceUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.list_kitchen_queue import (
+    ListKitchenQueueUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.list_tables import (
+    ListTablesUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.open_table_service import (
+    OpenTableServiceUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.place_order import (
+    PlaceOrderUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.rotate_table_code import (
+    RotateTableCodeUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.update_table import (
+    UpdateTableUseCase,
+)
+
 # --- scheduling (Stages 4.4 e 4.5) — adapters, o guard e os sete use cases, num bloco próprio
 from restaurant_hub.features.scheduling.adapters.inbound.http import (
     dependencies as scheduling_dependencies_module,
@@ -582,6 +644,20 @@ class ApplicationDependencies:
     # Anotado com o port, como o guard dos outros BCs: é o consumido pela borda.
     pos_access_guard: PosAccessGuard
 
+    # --- ordering (Stage 11.2) -----------------------------------------------
+    ordering_change_order_status: ChangeOrderStatusUseCase
+    ordering_close_table_service: CloseTableServiceUseCase
+    ordering_create_table: CreateTableUseCase
+    ordering_get_table_service: GetTableServiceUseCase
+    ordering_list_kitchen_queue: ListKitchenQueueUseCase
+    ordering_list_tables: ListTablesUseCase
+    ordering_open_table_service: OpenTableServiceUseCase
+    ordering_place_order: PlaceOrderUseCase
+    ordering_rotate_table_code: RotateTableCodeUseCase
+    ordering_update_table: UpdateTableUseCase
+    # Anotado com o port, como o guard dos outros BCs: é o consumido pela borda.
+    ordering_access_guard: OrderingAccessGuard
+
     # --- operação (issue #329) -----------------------------------------------
     # A sonda do `GET /health`, com `Engine` próprio (ADR 0.0.0033).
     database_health_check: DatabaseHealthCheck
@@ -777,6 +853,18 @@ def wire_dependencies(
     # `AuthorizeActionUseCase` e `IdentityGuard` dos outros BCs.
     pos_sales = PostgresSalesDayRepository(engine)
     pos_access_guard = PosLocalAccessGuard(
+        access=IdentityAccessFacade(authorize_action=authorize_action),
+        authenticate_request=guard.authenticate_principal,
+    )
+
+    # Ordering (Stage 11.2): os três repositórios sobre o **mesmo** `Engine`, e o `AccessGuard`
+    # sobre a mesma decisão de acesso dos outros BCs. O `InformedMenu` é provisório: a Stage 11.4 o
+    # troca pelo adapter sobre a fachada de catalog (ADR 11.1.0001 §5).
+    ordering_tables = PostgresDiningTableRepository(engine)
+    ordering_services = PostgresTableServiceRepository(engine)
+    ordering_orders = PostgresOrderRepository(engine)
+    ordering_codes = RandomTableCodeGenerator()
+    ordering_access_guard = OrderingLocalAccessGuard(
         access=IdentityAccessFacade(authorize_action=authorize_action),
         authenticate_request=guard.authenticate_principal,
     )
@@ -1134,6 +1222,61 @@ def wire_dependencies(
         pos_read_sales_day=ReadSalesDayUseCase(sales=pos_sales, guard=pos_access_guard),
         pos_read_sales_month=ReadSalesMonthUseCase(sales=pos_sales, guard=pos_access_guard),
         pos_access_guard=pos_access_guard,
+        ordering_change_order_status=ChangeOrderStatusUseCase(
+            orders=ordering_orders,
+            clock=clock,
+            guard=ordering_access_guard,
+        ),
+        ordering_close_table_service=CloseTableServiceUseCase(
+            services=ordering_services,
+            clock=clock,
+            guard=ordering_access_guard,
+        ),
+        ordering_create_table=CreateTableUseCase(
+            tables=ordering_tables,
+            codes=ordering_codes,
+            ids=id_generator,
+            guard=ordering_access_guard,
+        ),
+        ordering_get_table_service=GetTableServiceUseCase(
+            services=ordering_services,
+            tables=ordering_tables,
+            orders=ordering_orders,
+            guard=ordering_access_guard,
+        ),
+        ordering_list_kitchen_queue=ListKitchenQueueUseCase(
+            orders=ordering_orders,
+            tables=ordering_tables,
+            guard=ordering_access_guard,
+        ),
+        ordering_list_tables=ListTablesUseCase(
+            tables=ordering_tables,
+            services=ordering_services,
+            guard=ordering_access_guard,
+        ),
+        ordering_open_table_service=OpenTableServiceUseCase(
+            services=ordering_services,
+            ids=id_generator,
+            clock=clock,
+            guard=ordering_access_guard,
+        ),
+        ordering_place_order=PlaceOrderUseCase(
+            orders=ordering_orders,
+            menu=InformedMenu(),
+            ids=id_generator,
+            clock=clock,
+            guard=ordering_access_guard,
+        ),
+        ordering_rotate_table_code=RotateTableCodeUseCase(
+            tables=ordering_tables,
+            codes=ordering_codes,
+            guard=ordering_access_guard,
+        ),
+        ordering_update_table=UpdateTableUseCase(
+            tables=ordering_tables,
+            guard=ordering_access_guard,
+        ),
+        ordering_access_guard=ordering_access_guard,
         database_health_check=DatabaseHealthCheck(cfg.database_url),
     )
 
@@ -1301,6 +1444,31 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         }
     )
 
+    # Ordering (Stage 11.2): o guard e os use cases, um a um.
+    overrides.update(
+        {
+            ordering_dependencies_module.get_access_guard: lambda: deps.ordering_access_guard,
+            ordering_router_module._get_change_order_status: lambda: (
+                deps.ordering_change_order_status
+            ),
+            ordering_router_module._get_close_table_service: lambda: (
+                deps.ordering_close_table_service
+            ),
+            ordering_router_module._get_create_table: lambda: deps.ordering_create_table,
+            ordering_router_module._get_get_table_service: lambda: deps.ordering_get_table_service,
+            ordering_router_module._get_list_kitchen_queue: lambda: (
+                deps.ordering_list_kitchen_queue
+            ),
+            ordering_router_module._get_list_tables: lambda: deps.ordering_list_tables,
+            ordering_router_module._get_open_table_service: lambda: (
+                deps.ordering_open_table_service
+            ),
+            ordering_router_module._get_place_order: lambda: deps.ordering_place_order,
+            ordering_router_module._get_rotate_table_code: lambda: deps.ordering_rotate_table_code,
+            ordering_router_module._get_update_table: lambda: deps.ordering_update_table,
+        }
+    )
+
     return HttpWiring(
         routers=(
             router_module.router,
@@ -1309,6 +1477,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             catalog_router_module.router,
             inventory_router_module.router,
             pos_router_module.router,
+            ordering_router_module.router,
         ),
         register_error_handlers=(
             error_handlers_module.register_identity_error_handlers,
@@ -1317,6 +1486,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             catalog_error_handlers_module.register_catalog_error_handlers,
             inventory_error_handlers_module.register_inventory_error_handlers,
             pos_error_handlers_module.register_pos_error_handlers,
+            ordering_error_handlers_module.register_ordering_error_handlers,
         ),
         dependency_overrides=overrides,
     )

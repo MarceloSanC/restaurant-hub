@@ -54,6 +54,8 @@ A Stage 10.1 acrescentou a `0016_pos_sales`: as duas tabelas do BC pos (ADR 10.1
 
 A Stage 11.3 acrescentou a `0021_catalog_menu`: as duas tabelas do cardápio e a chave
 `(tenant_id, id)` de `products` (ADR 11.3.0001). O produto que já existia fica fora do cardápio.
+
+A Stage 11.2 acrescentou a `0017_ordering`: as quatro tabelas do BC ordering (ADR 11.2.0001).
 """
 
 import logging
@@ -841,4 +843,31 @@ def test_0021_cria_o_cardapio_preserva_o_produto_e_o_downgrade_desfaz(
     finally:
         with engine.begin() as conexao:
             conexao.execute(text("DELETE FROM products WHERE id = 'p-0021'"))
+        command.upgrade(config, "head")
+
+
+# ---------------------------------------------------------------------------
+# Stage 11.2 — `0017_ordering` (ADR 11.2.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_0017_cria_as_tabelas_de_ordering_e_o_downgrade_remove_so_elas(
+    engine: Engine, database_url: str
+) -> None:
+    """A partir da própria revisão, e não do `head`: outras migrations podem vir depois dela."""
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0017").down_revision
+    assert isinstance(anterior, str), anterior
+    try:
+        command.downgrade(config, "0017")
+        com_ordering = _tabelas(engine)
+        command.downgrade(config, anterior)
+        assert com_ordering - _tabelas(engine) == {
+            "dining_tables",
+            "table_services",
+            "orders",
+            "order_items",
+        }
+    finally:
         command.upgrade(config, "head")

@@ -61,6 +61,8 @@ _MODULO_STAFF = "restaurant_hub.features.staff"
 _MODULO_TIMECLOCK = "restaurant_hub.features.timeclock"
 _MODULO_CATALOG = "restaurant_hub.features.catalog"
 _MODULO_POS = "restaurant_hub.features.pos"
+# Stage 11.1.
+_MODULO_ORDERING = "restaurant_hub.features.ordering"
 
 # A única aresta (ADR 3.5.0001 §3): **qual** pacote de staff pode importar
 # identity, **qual** módulo de identity ele pode importar, e o par tal como o
@@ -97,6 +99,11 @@ _PAR_DE_INVENTORY_IDENTITY = (
 # Stage 10.1 (ADR 10.1.0003): o `AccessGuard` de pos sobre a fachada de identity.
 _PAR_DE_POS = (
     "restaurant_hub.features.pos.adapters.out.identity.* -> "
+    "restaurant_hub.features.identity.application.facade"
+)
+# Stage 11.2 (ADR 11.1.0002): o `AccessGuard` de ordering sobre a fachada de identity.
+_PAR_DE_ORDERING_IDENTITY = (
+    "restaurant_hub.features.ordering.adapters.out.identity.* -> "
     "restaurant_hub.features.identity.application.facade"
 )
 _GATEWAY = _STAFF / "adapters" / "out" / "identity" / "local_identity_gateway.py"
@@ -270,6 +277,7 @@ def test_ca13_o_contrato_bc_independence_tem_exatamente_os_pares_das_fachadas() 
         _PAR_DE_CATALOG,
         _PAR_DE_INVENTORY_IDENTITY,
         _PAR_DE_POS,
+        _PAR_DE_ORDERING_IDENTITY,
     ], (
         f"o contrato `bc-independence` tem outra lista de supressões: {pares}. "
         "As arestas entre os BCs são `staff.adapters.out.identity.* -> "
@@ -305,6 +313,7 @@ def test_ca13_o_contrato_continua_sendo_independencia_entre_os_bcs() -> None:
             _MODULO_IDENTITY,
             _MODULO_INVENTORY,
             _MODULO_POS,
+            _MODULO_ORDERING,
             _MODULO_SCHEDULING,
             _MODULO_STAFF,
             _MODULO_TIMECLOCK,

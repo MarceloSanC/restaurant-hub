@@ -92,6 +92,10 @@ class Role(StrEnum):
 # `operate_menu` (Stage 11.3) é de **todo** papel do restaurante, nas unidades de que é membro:
 # quem está no salão ou na cozinha é quem vê o prato acabar. Preço e ordem do cardápio seguem em
 # `manage_products` (ADR 11.3.0002).
+#
+# Pedido em mesa (Stage 11.1, ADR 11.1.0002): `operate_ordering` é de **todo** papel do restaurante,
+# nas unidades de que é membro, porque quem atende e quem cozinha têm login de funcionário.
+# `manage_tables` é do dono e do gerente.
 _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.PLATFORM_ADMIN: frozenset({Permission.MANAGE_PLATFORM}),
     Role.OWNER: frozenset(
@@ -111,6 +115,8 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.MANAGE_STOCK,
             Permission.MANAGE_SALES,
             Permission.OPERATE_MENU,
+            Permission.MANAGE_TABLES,
+            Permission.OPERATE_ORDERING,
         }
     ),
     Role.MANAGER: frozenset(
@@ -127,6 +133,8 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.MANAGE_STOCK,
             Permission.MANAGE_SALES,
             Permission.OPERATE_MENU,
+            Permission.MANAGE_TABLES,
+            Permission.OPERATE_ORDERING,
         }
     ),
     Role.HR: frozenset(
@@ -147,6 +155,14 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.VIEW_OWN_SCHEDULE,
             Permission.VIEW_SCHEDULE_SETTINGS,
             Permission.OPERATE_MENU,
+            Permission.OPERATE_ORDERING,
+        }
+    ),
+    Role.EMPLOYEE: frozenset(
+        {
+            Permission.VIEW_OWN_SCHEDULE,
+            Permission.VIEW_SCHEDULE_SETTINGS,
+            Permission.OPERATE_ORDERING,
         }
     ),
 }

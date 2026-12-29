@@ -346,6 +346,7 @@ def test_unidade_de_outro_tenant_tambem_e_recusada() -> None:
                 Permission.VIEW_OWN_SCHEDULE,
                 Permission.VIEW_SCHEDULE_SETTINGS,
                 Permission.OPERATE_MENU,
+                Permission.OPERATE_ORDERING,
             },
         ),
         (
@@ -358,6 +359,7 @@ def test_unidade_de_outro_tenant_tambem_e_recusada() -> None:
                 Permission.VIEW_OWN_SCHEDULE,
                 Permission.VIEW_SCHEDULE_SETTINGS,
                 Permission.OPERATE_MENU,
+                Permission.OPERATE_ORDERING,
                 Permission.VIEW_USERS,
             },
         ),
@@ -371,6 +373,7 @@ def test_unidade_de_outro_tenant_tambem_e_recusada() -> None:
                 Permission.VIEW_OWN_SCHEDULE,
                 Permission.VIEW_SCHEDULE_SETTINGS,
                 Permission.OPERATE_MENU,
+                Permission.OPERATE_ORDERING,
                 Permission.VIEW_USERS,
             },
         ),
@@ -386,6 +389,7 @@ def test_unidade_de_outro_tenant_tambem_e_recusada() -> None:
                 Permission.MANAGE_SCHEDULE_SETTINGS,
                 Permission.VIEW_SCHEDULE_SETTINGS,
                 Permission.OPERATE_MENU,
+                Permission.OPERATE_ORDERING,
                 Permission.VIEW_USERS,
             },
         ),
@@ -430,6 +434,7 @@ def test_a_isencao_da_regra_e_a_lista_explicita_decidida() -> None:
             Permission.MANAGE_PRODUCTS,
             Permission.MANAGE_STOCK,
             Permission.MANAGE_SALES,
+            Permission.MANAGE_TABLES,
         }
     )
     assert esperada == GRANTABLE_WITHOUT_HOLDING

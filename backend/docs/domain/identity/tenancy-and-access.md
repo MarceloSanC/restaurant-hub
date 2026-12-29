@@ -56,6 +56,7 @@ references:
   - ../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md
   - ../../adr/9_1_0002-manage-products-for-owner-and-manager.md
   - ../../adr/10_1_0003-manage-sales-for-owner-and-manager-per-unit.md
+  - ../../adr/11_1_0002-every-restaurant-role-operates-ordering-and-managers-manage-tables.md
 ---
 
 # Domínio identity/tenancy-and-access — restaurante, acesso e credenciais
@@ -227,6 +228,10 @@ e `operate_menu`, nos ADRs 9.2.0002 e 11.3.0002):
   o cardápio e marcar o que esgotou: dono, gerente, RH e funcionário, cada um nas suas unidades. Preço
   e ordem seguem em `manage_products`
   ([ADR 11.3.0002](../../adr/11_3_0002-price-under-manage-products-and-sold-out-under-operate-menu.md)).
+- **Pedido em mesa** (Stage 11.1), por unidade: `operate_ordering`, de abrir mesa a tocar a fila da
+  cozinha, é de **todo** papel do restaurante, inclusive `employee`; `manage_tables` é do dono e do
+  gerente
+  ([ADR 11.1.0002](../../adr/11_1_0002-every-restaurant-role-operates-ordering-and-managers-manage-tables.md)).
 
 - **`manager` e `hr` coincidem em staff e, em identity, divergem só em desativar conta** (acima). A
   outra divergência é de **família de operação** e mora na escala: o RH mexe no cadastro e **lê** a escala das unidades de que é
@@ -349,7 +354,10 @@ mexe na escala nem no estoque, mas cria quem mexe. Desde a Stage 9.1, `manage_pr
 isenta, em caráter provisório: a decisão do sponsor não a cobre e a pergunta está aberta
 ([ADR 9.1.0002](../../adr/9_1_0002-manage-products-for-owner-and-manager.md)).
 Desde a Stage 10.1, `manage_sales` (ver o faturamento) também, com a mesma pergunta aberta
-([ADR 10.1.0003](../../adr/10_1_0003-manage-sales-for-owner-and-manager-per-unit.md) §2). Daí: o dono cria
+([ADR 10.1.0003](../../adr/10_1_0003-manage-sales-for-owner-and-manager-per-unit.md) §2).
+Desde a Stage 11.1, `manage_tables` também é isenta
+([ADR 11.1.0002](../../adr/11_1_0002-every-restaurant-role-operates-ordering-and-managers-manage-tables.md) §3).
+Daí: o dono cria
 qualquer papel de restaurante; gerente e RH
 criam gerente, RH e funcionário, mas não dono; ninguém cria `platform_admin` por essa rota. A edição de acesso usa a mesma regra (§3.5). **Não é propriedade
 universal do sistema**: vale para essas rotas (ADR 2.4.0003 §2).

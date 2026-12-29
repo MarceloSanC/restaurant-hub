@@ -380,6 +380,8 @@ _PACOTE_HTTP_SCHEDULING = "restaurant_hub.features.scheduling.adapters.inbound.h
 _PACOTE_HTTP_CATALOG = "restaurant_hub.features.catalog.adapters.inbound.http"
 _PACOTE_HTTP_INVENTORY = "restaurant_hub.features.inventory.adapters.inbound.http"
 _PACOTE_HTTP_POS = "restaurant_hub.features.pos.adapters.inbound.http"
+# Stage 11.2.
+_PACOTE_HTTP_ORDERING = "restaurant_hub.features.ordering.adapters.inbound.http"
 _PREFIXO_DA_API = "/api/v1"
 
 # O inventário de identity, **literal**, como o cliente o alcança. Transcrito e
@@ -640,6 +642,7 @@ def test_ca30_todas_as_rotas_de_staff_ficam_montadas_sob_o_prefixo() -> None:
         | _pares_do_router(_PACOTE_HTTP_CATALOG)
         | _pares_do_router(_PACOTE_HTTP_INVENTORY)
         | _pares_do_router(_PACOTE_HTTP_POS)
+        | _pares_do_router(_PACOTE_HTTP_ORDERING)
     )
     assert montadas - de_staff - de_outros == _ROTAS_DE_IDENTITY
     assert all(path.startswith(_PREFIXO_DA_API) for _, path in montadas)
@@ -673,6 +676,7 @@ def test_ca30_o_inventario_de_identity_nao_regrediu() -> None:
         - _pares_do_router(_PACOTE_HTTP_CATALOG)
         - _pares_do_router(_PACOTE_HTTP_INVENTORY)
         - _pares_do_router(_PACOTE_HTTP_POS)
+        - _pares_do_router(_PACOTE_HTTP_ORDERING)
     )
 
     assert de_identity == _ROTAS_DE_IDENTITY
