@@ -12,6 +12,9 @@
   do atendimento, do mais antigo para o mais novo; no empate, pelo id.
 - **L-OR6** — um atendimento tem no máximo um pedido por `request_key`, também sob concorrência:
   `place` com chave já gravada nele não grava, e devolve o pedido que a tem.
+- **L-OR7** — `place` com `to_till` grava o envio ao caixa (`TillSubmission.of`) junto com o pedido:
+  os dois, ou nenhum. O pedido repetido não ganha outro.
+- **L-OR8** — `list_by_ids` traz os pedidos pedidos que são da unidade, na ordem de L-OR5.
 """
 
 from collections.abc import Callable
@@ -36,8 +39,12 @@ class OrderRepository(Protocol):
         unit_id: UnitId,
         service_id: TableServiceId,
         decide: Callable[[TableService], Order],
+        *,
+        to_till: bool = False,
     ) -> Order:
         """Grava o pedido que `decide(atendimento)` devolver (L-OR1), ou devolve o repetido (L-OR6).
+
+        `to_till` registra também o envio ao caixa (L-OR7).
 
         Raises:
             TableServiceNotFoundError: a unidade não tem este atendimento.
@@ -67,6 +74,12 @@ class OrderRepository(Protocol):
         self, tenant_id: TenantId, unit_id: UnitId, service_id: TableServiceId
     ) -> tuple[Order, ...]:
         """Os pedidos do atendimento, inclusive entregues e cancelados (L-OR5)."""
+        ...
+
+    def list_by_ids(
+        self, tenant_id: TenantId, unit_id: UnitId, order_ids: frozenset[OrderId]
+    ) -> tuple[Order, ...]:
+        """Os pedidos com estes ids (L-OR8)."""
         ...
 
     def list_pending(self, tenant_id: TenantId, unit_id: UnitId) -> tuple[Order, ...]:

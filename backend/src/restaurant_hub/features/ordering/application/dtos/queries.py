@@ -51,3 +51,12 @@ class GetCustomerOrdersQuery:
     """Os pedidos do atendimento aberto na mesa, para o cliente."""
 
     credential: TableCredential
+
+
+@dataclass(frozen=True)
+class ListTillOrdersQuery:
+    """O que a equipe tem de ver ou fazer no caixa da unidade."""
+
+    actor: Actor
+    tenant_id: TenantId
+    unit_id: UnitId

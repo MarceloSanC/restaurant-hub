@@ -3,11 +3,13 @@
 Uso (na imagem de produção ou, com `uv run`, em `backend/`):
     python -m restaurant_hub.cli sync-sales       # a venda do PDV, de todas as unidades ligadas
     python -m restaurant_hub.cli sync-timeclock   # as marcações de todos os relógios configurados
+    python -m restaurant_hub.cli send-table-orders  # os pedidos das mesas, ao PDV (a cada minuto)
 
 Imprime uma linha por unidade ou relógio e um resumo. A falha de um não impede os outros. O texto
 nunca traz credencial, dado de pessoa nem valor de venda.
 
-Repetir é seguro, também com dois comandos ao mesmo tempo.
+Repetir é seguro, também com dois comandos ao mesmo tempo. No `send-table-orders`, o PDV fora do ar
+não é falha: o pedido espera, e a equipe o vê na lista do caixa (ADR 11.5.0001).
 
 Exit codes:
   0  tudo sincronizado (ou nada ligado)
@@ -48,6 +50,7 @@ class Job(Protocol):
 _JOBS: Final[dict[str, Callable[[CommandDependencies], Job]]] = {
     "sync-sales": lambda commands: commands.sales_sync,
     "sync-timeclock": lambda commands: commands.time_record_sync,
+    "send-table-orders": lambda commands: commands.table_order_sending,
 }
 
 

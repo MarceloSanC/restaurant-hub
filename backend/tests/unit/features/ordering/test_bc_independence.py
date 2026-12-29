@@ -1,6 +1,6 @@
-"""Ordering só conhece identity, catalog e billing, e só pela fachada de cada um.
+"""Ordering só conhece identity, catalog, billing e pos, e só pela fachada de cada um.
 
-ADRs 11.1.0002, 11.4.0001 e 13.4.0001.
+ADRs 11.1.0002, 11.4.0001, 13.4.0001 e 11.5.0001.
 
 O contrato `bc-independence` cobra o import; aqui se cobra que o contrato não foi afrouxado e
 que o BC não nomeia o vocabulário de decisão de identity. A forma é a de scheduling.
@@ -24,6 +24,9 @@ _MENU = "adapters/out/catalog/local_menu.py"
 _CATALOG_FACADE = "restaurant_hub.features.catalog.application.facade"
 _PERMIT = "adapters/out/billing/local_write_permit.py"
 _BILLING_FACADE = "restaurant_hub.features.billing.application.facade"
+_CODES = "adapters/out/catalog/local_product_codes.py"
+_TILL = "adapters/out/pos/local_till.py"
+_POS_FACADE = "restaurant_hub.features.pos.application.facade"
 
 
 def _trees() -> dict[str, ast.Module]:
@@ -58,6 +61,8 @@ def test_so_os_adapters_nomeados_importam_vizinho_e_so_a_fachada() -> None:
         (_MODULES, _FACADE),
         (_MENU, _CATALOG_FACADE),
         (_PERMIT, _BILLING_FACADE),
+        (_CODES, _CATALOG_FACADE),
+        (_TILL, _POS_FACADE),
     }
 
 
@@ -73,7 +78,7 @@ def test_nenhum_modulo_nomeia_papel_ou_permissao_de_identity() -> None:
     assert named == set()
 
 
-def test_os_pares_suprimidos_sao_os_das_tres_fachadas() -> None:
+def test_os_pares_suprimidos_sao_os_das_quatro_fachadas() -> None:
     parser = configparser.ConfigParser()
     parser.read(_REPO / ".importlinter", encoding="utf-8")
     contract = parser["importlinter:contract:bc-independence"]
@@ -84,4 +89,5 @@ def test_os_pares_suprimidos_sao_os_das_tres_fachadas() -> None:
         f"{_FEATURES}ordering.adapters.out.identity.* -> {_FACADE}",
         f"{_FEATURES}ordering.adapters.out.catalog.* -> {_CATALOG_FACADE}",
         f"{_FEATURES}ordering.adapters.out.billing.* -> {_BILLING_FACADE}",
+        f"{_FEATURES}ordering.adapters.out.pos.* -> {_POS_FACADE}",
     ]

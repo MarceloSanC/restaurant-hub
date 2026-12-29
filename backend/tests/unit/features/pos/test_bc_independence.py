@@ -75,4 +75,6 @@ def test_pos_so_importa_pelo_guard_e_so_a_fachada_dele_e_importada() -> None:
         f"{_FEATURES}inventory.adapters.out.pos.* -> {_FEATURES}pos.application.facade",
         # Stage 10.5: a importação lê os produtos do PDV.
         f"{_FEATURES}catalog.adapters.out.pos.* -> {_FEATURES}pos.application.facade",
+        # Stage 11.5: o pedido da mesa vai ao PDV.
+        f"{_FEATURES}ordering.adapters.out.pos.* -> {_FEATURES}pos.application.facade",
     ]

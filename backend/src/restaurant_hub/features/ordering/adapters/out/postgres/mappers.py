@@ -9,6 +9,10 @@ from sqlalchemy import Row
 from restaurant_hub.features.ordering.domain.entities.dining_table import DiningTable
 from restaurant_hub.features.ordering.domain.entities.order import Order, StatusChange
 from restaurant_hub.features.ordering.domain.entities.table_service import TableService
+from restaurant_hub.features.ordering.domain.entities.till_submission import (
+    TillSettlement,
+    TillSubmission,
+)
 from restaurant_hub.features.ordering.domain.value_objects.identifiers import (
     DiningTableId,
     OrderId,
@@ -25,6 +29,11 @@ from restaurant_hub.features.ordering.domain.value_objects.order_item import Ord
 from restaurant_hub.features.ordering.domain.value_objects.order_status import OrderStatus
 from restaurant_hub.features.ordering.domain.value_objects.price import Price
 from restaurant_hub.features.ordering.domain.value_objects.table_code import TableCode
+from restaurant_hub.features.ordering.domain.value_objects.till import (
+    TillProblem,
+    TillState,
+    TillTask,
+)
 
 # O psycopg devolve `timestamptz` no fuso da sessão; por isso o `astimezone(UTC)` das leituras.
 
@@ -152,4 +161,49 @@ def rows_to_order(row: Row[Any], item_rows: Iterable[Row[Any]]) -> Order:
         ),
         version=row.version,
         request_key=row.request_key,
+    )
+
+
+def submission_to_row(submission: TillSubmission) -> dict[str, Any]:
+    """`TillSubmission` → colunas de `till_submissions`."""
+    settled = submission.settlement
+    return {
+        "order_id": submission.order_id,
+        "tenant_id": submission.tenant_id,
+        "unit_id": submission.unit_id,
+        "state": submission.state.value,
+        "due_at": submission.due_at,
+        "expires_at": submission.expires_at,
+        "attempts": submission.attempts,
+        "problem": None if submission.problem is None else submission.problem.value,
+        "left_out": list(submission.left_out),
+        "till_order_id": submission.till_order_id,
+        "settled_task": None if settled is None else settled.task.value,
+        "settled_by": None if settled is None else settled.settled_by,
+        "settled_at": None if settled is None else settled.settled_at,
+        "version": submission.version,
+    }
+
+
+def row_to_submission(row: Row[Any]) -> TillSubmission:
+    """Linha de `till_submissions` → `TillSubmission`, com os instantes em UTC."""
+    return TillSubmission(
+        order_id=OrderId(row.order_id),
+        tenant_id=TenantId(row.tenant_id),
+        unit_id=UnitId(row.unit_id),
+        state=TillState(row.state),
+        due_at=None if row.due_at is None else row.due_at.astimezone(UTC),
+        expires_at=row.expires_at.astimezone(UTC),
+        attempts=row.attempts,
+        problem=None if row.problem is None else TillProblem(row.problem),
+        left_out=tuple(row.left_out),
+        till_order_id=row.till_order_id,
+        settlement=(
+            None
+            if row.settled_task is None
+            else TillSettlement(
+                TillTask(row.settled_task), row.settled_by, row.settled_at.astimezone(UTC)
+            )
+        ),
+        version=row.version,
     )

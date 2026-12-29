@@ -1,6 +1,6 @@
 """O comando agendado: uma falha não impede as outras, o código de saída e o que se imprime.
 
-As duas sincronizações de verdade estão em `tests/integration/test_cli.py`.
+Os comandos de verdade estão em `tests/integration/test_cli.py` e `test_cli_table_orders.py`.
 """
 
 import logging
@@ -12,6 +12,9 @@ from sqlalchemy.exc import OperationalError
 
 from restaurant_hub import cli
 from restaurant_hub.composition_root import wire_command_dependencies
+from restaurant_hub.features.ordering.adapters.inbound.cli.send_orders_job import (
+    SendTableOrdersJob,
+)
 from restaurant_hub.features.pos.adapters.inbound.cli.sales_sync_job import SalesSyncJob
 from restaurant_hub.features.timeclock.adapters.inbound.cli.time_record_sync_job import (
     ClockAddress,
@@ -75,7 +78,12 @@ def test_nada_a_fazer_e_sucesso(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 @pytest.mark.parametrize(
-    ("argument", "field"), [("sync-sales", "sales_sync"), ("sync-timeclock", "time_record_sync")]
+    ("argument", "field"),
+    [
+        ("sync-sales", "sales_sync"),
+        ("sync-timeclock", "time_record_sync"),
+        ("send-table-orders", "table_order_sending"),
+    ],
 )
 def test_cada_nome_roda_o_seu_trabalho(
     monkeypatch: pytest.MonkeyPatch,
@@ -83,7 +91,8 @@ def test_cada_nome_roda_o_seu_trabalho(
     argument: str,
     field: str,
 ) -> None:
-    jobs = {name: _Job((name, lambda: "feito")) for name in ("sales_sync", "time_record_sync")}
+    names = ("sales_sync", "time_record_sync", "table_order_sending")
+    jobs = {name: _Job((name, lambda: "feito")) for name in names}
     monkeypatch.setattr(cli, "wire_command_dependencies", lambda _: SimpleNamespace(**jobs))
 
     assert cli.main([argument]) == 0
@@ -139,3 +148,7 @@ def test_o_wiring_dos_comandos_partilha_o_engine_e_le_os_relogios_da_configuraca
     assert commands.time_record_sync._clocks == (ClockAddress("t1", "u1", "clock-1"),)
     sales, records = commands.sales_sync._sync_sales, commands.time_record_sync._sync_time_records
     assert sales._sales._engine is records._records._engine  # type: ignore[attr-defined]
+    assert isinstance(commands.table_order_sending, SendTableOrdersJob)
+    submissions = commands.table_order_sending._send_orders._submissions
+    assert submissions is commands.table_order_sending._list_units._submissions
+    assert submissions._engine is sales._sales._engine  # type: ignore[attr-defined]

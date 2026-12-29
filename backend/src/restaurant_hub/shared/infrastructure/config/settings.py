@@ -293,6 +293,11 @@ class Settings(BaseSettings):
     # O endereço da API do Eyemobile. Só muda nos testes, para um servidor local.
     eyemobile_base_url: str = "https://api.eyemobile.com.br/v1"
 
+    # Enviar ao PDV o pedido feito na mesa (Stage 11.5, ADR 11.5.0001). Desligado até a validação
+    # com a chave real (Stage 10.6): o pedido criado lá não se desfaz pela API. Desligado, a
+    # unidade ligada ao PDV usa as mesas como se não estivesse.
+    pos_order_sending_enabled: bool = False
+
     # ---------------------------------------------------------------------------
     # Pedido do cliente na mesa, sem login (Stage 11.4, ADR 11.4.0001 §6)
     # ---------------------------------------------------------------------------

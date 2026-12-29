@@ -1,5 +1,6 @@
 """Results do BC ordering — o que sai da camada application, sem entidade de domínio."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -8,6 +9,10 @@ from restaurant_hub.features.ordering.application.ports.out.menu import MenuGrou
 from restaurant_hub.features.ordering.domain.entities.dining_table import DiningTable
 from restaurant_hub.features.ordering.domain.entities.order import Order
 from restaurant_hub.features.ordering.domain.entities.table_service import TableService
+from restaurant_hub.features.ordering.domain.entities.till_submission import TillSubmission
+from restaurant_hub.features.ordering.domain.value_objects.identifiers import ProductId
+from restaurant_hub.features.ordering.domain.value_objects.order_status import OrderStatus
+from restaurant_hub.features.ordering.domain.value_objects.till import TillState
 
 
 @dataclass(frozen=True)
@@ -137,6 +142,68 @@ class CustomerOrdersResult:
     total: Decimal
 
 
+@dataclass(frozen=True)
+class TillOrderItemResult:
+    """Um item, como se digita no caixa.
+
+    Attributes:
+        pos_code: o código de agora no PDV; `None` se o produto ainda não tem.
+        left_out: `True` se o pedido foi ao PDV sem ele.
+    """
+
+    name: str
+    pos_code: str | None
+    unit_price: Decimal
+    quantity: int
+    total: Decimal
+    left_out: bool
+
+
+@dataclass(frozen=True)
+class TillOrderResult:
+    """Um pedido que a equipe precisa ver no caixa.
+
+    Attributes:
+        state: `TillState`; `task`: `TillTask`, ou `None` se só espera a próxima tentativa.
+        problem: `TillProblem`; `None` quando o que falta é só cancelar lá.
+        next_attempt_at: quando o comando tenta de novo, se vai tentar.
+        till_order_id: o id do pedido no PDV, se ele confirmou.
+        version: a versão a informar para acertar ou reenviar.
+    """
+
+    order_id: str
+    service_id: str
+    table_name: str
+    placed_at: datetime
+    order_status: str
+    items: tuple[TillOrderItemResult, ...]
+    total: Decimal
+    state: str
+    task: str | None
+    problem: str | None
+    attempts: int
+    next_attempt_at: datetime | None
+    till_order_id: str | None
+    version: int
+
+
+@dataclass(frozen=True)
+class DueUnitResult:
+    """O endereço de uma unidade com pedido por enviar."""
+
+    tenant_id: str
+    unit_id: str
+
+
+@dataclass(frozen=True)
+class SendDueOrdersResult:
+    """Quantos pedidos entraram no PDV, quantos vão esperar e quantos uma pessoa tem de ver."""
+
+    sent: int
+    waiting: int
+    to_check: int
+
+
 def to_table_result(table: DiningTable) -> DiningTableResult:
     """`DiningTable` → result."""
     return DiningTableResult(
@@ -201,4 +268,37 @@ def to_customer_order_result(order: Order) -> CustomerOrderResult:
         total=order.total,
         placed_at=order.placed_at,
         status=order.status.value,
+    )
+
+
+def to_till_order_result(
+    submission: TillSubmission, order: Order, table_name: str, codes: Mapping[ProductId, str]
+) -> TillOrderResult:
+    """O envio e o pedido dele → result."""
+    task = submission.task(cancelled=order.status is OrderStatus.CANCELLED)
+    return TillOrderResult(
+        order_id=order.id,
+        service_id=order.service_id,
+        table_name=table_name,
+        placed_at=order.placed_at,
+        order_status=order.status.value,
+        items=tuple(
+            TillOrderItemResult(
+                name=item.name,
+                pos_code=codes.get(item.product_id),
+                unit_price=item.unit_price.amount,
+                quantity=item.quantity,
+                total=item.total,
+                left_out=position in submission.left_out,
+            )
+            for position, item in enumerate(order.items, start=1)
+        ),
+        total=order.total,
+        state=submission.state.value,
+        task=task.value if task is not None else None,
+        problem=submission.problem.value if submission.problem is not None else None,
+        attempts=submission.attempts,
+        next_attempt_at=submission.due_at if submission.state is TillState.PENDING else None,
+        till_order_id=submission.till_order_id,
+        version=submission.version,
     )

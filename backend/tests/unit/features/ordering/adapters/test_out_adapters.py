@@ -11,6 +11,7 @@ import pytest
 from restaurant_hub.features.catalog.application.facade import (
     CatalogMenuGroup,
     CatalogMenuProduct,
+    CatalogProduct,
     CatalogReadFacade,
 )
 from restaurant_hub.features.identity.application.facade import IdentityModuleFacade
@@ -20,12 +21,16 @@ from restaurant_hub.features.identity.application.use_cases.read_module_settings
 from restaurant_hub.features.identity.domain.value_objects.identifiers import RestaurantId
 from restaurant_hub.features.identity.domain.value_objects.module_settings import ModuleSettings
 from restaurant_hub.features.ordering.adapters.out.catalog.local_menu import LocalMenu
+from restaurant_hub.features.ordering.adapters.out.catalog.local_product_codes import (
+    LocalProductCodes,
+)
 from restaurant_hub.features.ordering.adapters.out.identity.local_module_switch import (
     LocalModuleSwitch,
 )
 from restaurant_hub.features.ordering.adapters.out.limits.in_memory_request_limiter import (
     InMemoryRequestLimiter,
 )
+from restaurant_hub.features.ordering.adapters.out.pos.local_till import LocalTill
 from restaurant_hub.features.ordering.adapters.out.security.random_table_code_generator import (
     RandomTableCodeGenerator,
 )
@@ -39,10 +44,27 @@ from restaurant_hub.features.ordering.application.ports.out.request_limiter impo
 from restaurant_hub.features.ordering.application.ports.out.table_code_generator import (
     TableCodeGenerator,
 )
+from restaurant_hub.features.ordering.application.ports.out.till import (
+    Till,
+    TillAnswer,
+    TillLine,
+    TillOrder,
+    TillOutcome,
+)
 from restaurant_hub.features.ordering.domain.value_objects.identifiers import (
+    OrderId,
     ProductId,
     TenantId,
     UnitId,
+)
+from restaurant_hub.features.ordering.domain.value_objects.till import TillProblem
+from restaurant_hub.features.pos.application.facade import (
+    IntakeAnswer,
+    IntakeOutcome,
+    IntakeProblem,
+    PosOrder,
+    PosOrderFacade,
+    PosOrderLine,
 )
 from tests.fakes.features.identity.in_memory_module_settings_repository import (
     InMemoryModuleSettingsRepository,
@@ -169,3 +191,74 @@ def test_l_tc1_o_codigo_sai_do_sorteio_seguro_com_128_bits(
     monkeypatch.setattr(secrets, "token_urlsafe", token)
     assert codes.next_code().value == "k" * 22
     assert pedidos == [16]
+
+
+def test_o_codigo_no_pdv_e_o_do_cadastro_e_quem_nao_tem_fica_de_fora() -> None:
+    asked: list[tuple[str, frozenset[str]]] = []
+
+    class _Facade:
+        def list_products(self, tenant_id: str, ids: frozenset[str]) -> tuple[CatalogProduct, ...]:
+            asked.append((tenant_id, ids))
+            return (_product("p1", "PDV-1", active=False), _product("p2", None))
+
+    codes = LocalProductCodes(cast("CatalogReadFacade", _Facade()))
+    wanted = frozenset({ProductId("p1"), ProductId("p2")})
+
+    assert codes.read(TenantId("t1"), wanted) == {"p1": "PDV-1"}
+    assert asked == [("t1", wanted)]
+
+
+class _PosFacade:
+    """A fachada de pos que responde `answer` e guarda o que recebeu."""
+
+    def __init__(self, answer: IntakeAnswer) -> None:
+        self.answer = answer
+        self.received: list[tuple[str, str, PosOrder]] = []
+
+    def takes_orders(self, tenant_id: str, unit_id: str) -> bool:
+        return (tenant_id, unit_id) == ("t1", "u1")
+
+    def send_order(self, tenant_id: str, unit_id: str, order: PosOrder) -> IntakeAnswer:
+        self.received.append((tenant_id, unit_id, order))
+        return self.answer
+
+
+def test_l_tl1_a_ligacao_e_a_da_fachada_de_pos() -> None:
+    facade = _PosFacade(IntakeAnswer(IntakeOutcome.ACCEPTED))
+    till: Till = LocalTill(cast("PosOrderFacade", facade))
+
+    assert till.is_connected(TenantId("t1"), UnitId("u1"))
+    assert not till.is_connected(TenantId("t1"), UnitId("u2"))
+    assert facade.received == []
+
+
+def test_l_tl2_o_pedido_vai_com_a_mesa_o_codigo_e_o_preco() -> None:
+    facade = _PosFacade(IntakeAnswer(IntakeOutcome.ACCEPTED, pos_order_id="pdv-1"))
+    order = TillOrder(OrderId("o1"), "12", (TillLine("PDV-1", Decimal("89.90"), 2),))
+
+    answer = LocalTill(cast("PosOrderFacade", facade)).send(TenantId("t1"), UnitId("u1"), order)
+
+    assert answer == TillAnswer(TillOutcome.ACCEPTED, till_order_id="pdv-1")
+    assert facade.received == [
+        ("t1", "u1", PosOrder("o1", "Mesa 12", (PosOrderLine("PDV-1", Decimal("89.90"), 2),)))
+    ]
+
+
+def test_l_tl3_todo_resultado_e_motivo_do_pdv_tem_o_seu_aqui() -> None:
+    order = TillOrder(OrderId("o1"), "12", ())
+    for outcome in IntakeOutcome:
+        for problem in IntakeProblem:
+            facade = _PosFacade(IntakeAnswer(outcome, problem=problem))
+            till = LocalTill(cast("PosOrderFacade", facade))
+            answer = till.send(TenantId("t1"), UnitId("u1"), order)
+            assert (answer.outcome.name, answer.problem and answer.problem.name) == (
+                outcome.name,
+                problem.name,
+            )
+    assert {o.value for o in TillOutcome} == {o.value for o in IntakeOutcome}
+    ours = {TillProblem.NO_POS_CODE, TillProblem.LATE}
+    assert {p.value for p in set(TillProblem) - ours} == {p.value for p in IntakeProblem}
+
+
+def _product(id_: str, pos_code: str | None, *, active: bool = True) -> CatalogProduct:
+    return CatalogProduct(id_, f"Produto {id_}", active, pos_code)

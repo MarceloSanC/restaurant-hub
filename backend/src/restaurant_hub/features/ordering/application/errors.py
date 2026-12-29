@@ -102,3 +102,20 @@ class TableAlreadyOpenError(OrderingError):
 
     def __init__(self, table_id: str) -> None:
         super().__init__(f"a mesa já tem atendimento aberto: {table_id!r}")
+
+
+# --- o envio ao caixa (Stage 11.5) ---
+
+
+class TillSubmissionNotFoundError(OrderingApplicationError):
+    """O pedido não existe na unidade, ou não era de ir ao caixa."""
+
+    def __init__(self, order_id: str) -> None:
+        super().__init__(f"pedido sem envio ao caixa: {order_id!r}")
+
+
+class TillSubmissionConflictError(OrderingApplicationError):
+    """O envio andou depois que esta pessoa viu a lista; ela relê e decide de novo."""
+
+    def __init__(self) -> None:
+        super().__init__("o envio deste pedido mudou; atualize a lista do caixa")

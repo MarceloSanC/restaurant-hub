@@ -15,6 +15,7 @@ from restaurant_hub.features.ordering.adapters.inbound.http import (
     dependencies,
     public_router,
     router,
+    till_router,
 )
 from restaurant_hub.features.ordering.adapters.inbound.http.error_handlers import (
     register_ordering_error_handlers,
@@ -23,6 +24,9 @@ from restaurant_hub.features.ordering.adapters.out.billing.local_write_permit im
     LocalWritePermit,
 )
 from restaurant_hub.features.ordering.adapters.out.catalog.local_menu import LocalMenu
+from restaurant_hub.features.ordering.adapters.out.catalog.local_product_codes import (
+    LocalProductCodes,
+)
 from restaurant_hub.features.ordering.adapters.out.identity.local_access_guard import (
     LocalAccessGuard,
 )
@@ -32,6 +36,7 @@ from restaurant_hub.features.ordering.adapters.out.identity.local_module_switch 
 from restaurant_hub.features.ordering.adapters.out.limits.in_memory_request_limiter import (
     InMemoryRequestLimiter,
 )
+from restaurant_hub.features.ordering.adapters.out.pos.local_till import LocalTill
 from restaurant_hub.features.ordering.adapters.out.postgres.dining_table_repository import (
     PostgresDiningTableRepository,
 )
@@ -40,6 +45,9 @@ from restaurant_hub.features.ordering.adapters.out.postgres.order_repository imp
 )
 from restaurant_hub.features.ordering.adapters.out.postgres.table_service_repository import (
     PostgresTableServiceRepository,
+)
+from restaurant_hub.features.ordering.adapters.out.postgres.till_submission_repository import (
+    PostgresTillSubmissionRepository,
 )
 from restaurant_hub.features.ordering.adapters.out.security.random_table_code_generator import (
     RandomTableCodeGenerator,
@@ -55,6 +63,9 @@ pytestmark = pytest.mark.unit
 _PREFIX = "ordering_"
 # Os que entram pelo código da mesa, e não pelo guard (ADR 11.4.0001).
 _CUSTOMER = {"get_customer_menu", "get_customer_orders", "place_customer_order"}
+# O comando agendado (ADR 11.5.0001): os dois não têm rota, e o primeiro não tem ator.
+_WITHOUT_ACTOR = {"list_due_till_units"}
+_WITHOUT_ROUTE = {"list_due_till_units", "send_due_orders"}
 _USE_CASES = (
     pathlib.Path(__file__).resolve().parents[5]
     / "src/restaurant_hub/features/ordering/application/use_cases"
@@ -86,6 +97,9 @@ def test_os_use_cases_partilham_os_adapters_e_o_guard(deps: ApplicationDependenc
         "_codes": RandomTableCodeGenerator,
         "_menu": LocalMenu,
         "_access": TableAccess,
+        "_submissions": PostgresTillSubmissionRepository,
+        "_product_codes": LocalProductCodes,
+        "_till": LocalTill,
     }
 
     for attribute, adapter in adapters.items():
@@ -96,7 +110,7 @@ def test_os_use_cases_partilham_os_adapters_e_o_guard(deps: ApplicationDependenc
     engines = {id(r._engine) for r in (detail._tables, detail._services, detail._orders)}  # type: ignore[union-attr]
     assert len(engines) == 1
     guarded = {name for name in _names() if hasattr(getattr(deps, f"{_PREFIX}{name}"), "_guard")}
-    assert guarded == _names() - _CUSTOMER
+    assert guarded == _names() - _CUSTOMER - _WITHOUT_ACTOR
     assert {id(getattr(deps, f"{_PREFIX}{name}")._guard) for name in guarded} == {
         id(deps.ordering_access_guard)
     }
@@ -139,6 +153,25 @@ def test_o_cardapio_do_pedido_e_o_das_rotas_de_catalog(deps: ApplicationDependen
     assert menu._facade._menu is deps.catalog_get_unit_menu._menu
 
 
+@pytest.mark.parametrize("enabled", [False, True])
+def test_o_caixa_e_o_pdv_das_rotas_de_pos_e_so_envia_com_a_chave_ligada(enabled: bool) -> None:
+    settings = Settings(_env_file=None, pos_order_sending_enabled=enabled)  # type: ignore[call-arg]
+    deps = wire_dependencies(settings)
+    till = deps.ordering_send_due_orders._till
+
+    assert isinstance(till, LocalTill)
+    assert till._facade._enabled is enabled
+    assert till._facade._credentials is deps.pos_sync_sales._credentials
+    assert till._facade._links is deps.pos_sync_sales._links
+    codes = deps.ordering_send_due_orders._product_codes
+    assert isinstance(codes, LocalProductCodes)
+    assert codes._facade._products is deps.catalog_create_product._products
+
+
+def test_o_envio_ao_pdv_nasce_desligado() -> None:
+    assert Settings(_env_file=None).pos_order_sending_enabled is False  # type: ignore[call-arg]
+
+
 @pytest.mark.parametrize("limit", ["origin", "table", "order"])
 def test_limite_zero_ou_negativo_impede_o_boot(limit: str) -> None:
     for value in (0, -1):
@@ -159,6 +192,7 @@ def test_o_router_e_o_mapa_de_erros_estao_montados(deps: ApplicationDependencies
 
     assert router.router in wiring.routers
     assert public_router.router in wiring.routers
+    assert till_router.router in wiring.routers
     assert register_ordering_error_handlers in wiring.register_error_handlers
 
 
@@ -166,12 +200,12 @@ def test_todo_provedor_da_borda_tem_o_seu_objeto(deps: ApplicationDependencies) 
     overrides = build_http_wiring(deps).dependency_overrides
     providers = {
         name.removeprefix("_get_"): provider
-        for module in (router, public_router)
+        for module in (router, public_router, till_router)
         for name, provider in inspect.getmembers(module, inspect.isfunction)
         if name.startswith("_get_")
     }
 
-    assert set(providers) == _names()
+    assert set(providers) == _names() - _WITHOUT_ROUTE
     for name, provider in providers.items():
         with pytest.raises(RuntimeError, match=f"{_PREFIX}{name}"):
             provider()

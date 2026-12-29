@@ -30,6 +30,8 @@ from restaurant_hub.features.ordering.application.errors import (
     TableNotAvailableError,
     TableOrderingPausedError,
     TableServiceNotFoundError,
+    TillSubmissionConflictError,
+    TillSubmissionNotFoundError,
     TooManyRequestsError,
 )
 from restaurant_hub.features.ordering.domain.exceptions.errors import (
@@ -42,10 +44,13 @@ from restaurant_hub.features.ordering.domain.exceptions.errors import (
     InvalidTableCodeError,
     InvalidTableNameError,
     InvalidTableServiceError,
+    InvalidTillSubmissionError,
     OrderingError,
     PendingOrdersError,
     TableOccupiedError,
     TableServiceClosedError,
+    TillResendRefusedError,
+    TillTaskChangedError,
 )
 
 type OrderingFailure = OrderingError | OrderingApplicationError
@@ -84,6 +89,12 @@ ORDERING_ERROR_STATUS: Final[dict[type[OrderingFailure], int]] = {
     ProductSoldOutError: HTTP_CONFLICT,
     OrderRequestReusedError: HTTP_CONFLICT,
     TooManyRequestsError: HTTP_TOO_MANY_REQUESTS,
+    # Stage 11.5 — o envio ao caixa. O inválido entra por totalidade: ele é montado aqui.
+    TillSubmissionNotFoundError: HTTP_NOT_FOUND,
+    TillSubmissionConflictError: HTTP_CONFLICT,
+    TillTaskChangedError: HTTP_CONFLICT,
+    TillResendRefusedError: HTTP_CONFLICT,
+    InvalidTillSubmissionError: HTTP_UNPROCESSABLE,
 }
 
 _CAMEL_BOUNDARY: Final = re.compile(r"(?<!^)(?=[A-Z])")

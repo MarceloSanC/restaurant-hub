@@ -1369,6 +1369,8 @@ def test_regra10_a_allowlist_nao_cresceu() -> None:
         "ConfirmSignupUseCase",
         # Stage 13.3 — o efeito no provedor de cobrança fica entre as escritas (ADR 13.3.0001).
         "IssueChargeUseCase",
+        # Stage 11.5 — a rede fica entre as duas gravações do envio (ADR 11.5.0001).
+        "SendDueOrdersUseCase",
     }
 
 
@@ -1458,6 +1460,8 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         "TableServiceRepository.close",
         "OrderRepository.place",
         "OrderRepository.update_status",
+        # Stage 11.5: o envio do pedido ao caixa.
+        "TillSubmissionRepository.save",
         # Stage 13.1: a assinatura e o pagamento, numa transação do adapter (L-SU2).
         "SubscriptionRepository.record_payment",
         "TimeRecordRepository.import_records",
@@ -1652,6 +1656,13 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
         "next_code": _NAO_GRAVA,
     },
     # Stage 11.5: o envio ao caixa, pela fachada de pos.
+    ("features/ordering/application/ports/out/till.py", "Till"): {
+        "is_connected": _NAO_GRAVA,
+        "send": _GRAVA,
+    },
+    ("features/ordering/application/ports/out/product_codes.py", "ProductCodes"): {
+        "read": _NAO_GRAVA,
+    },
     ("features/pos/application/ports/out/order_intake.py", "OrderIntake"): {
         "send": _GRAVA,
     },

@@ -14,6 +14,7 @@ from restaurant_hub.features.ordering.application.ports.out.order_repository imp
 from restaurant_hub.features.ordering.application.ports.out.table_service_repository import (
     TableServiceRepository,
 )
+from restaurant_hub.features.ordering.application.ports.out.till import Till
 from restaurant_hub.features.ordering.application.use_cases._priced_items import priced_items
 from restaurant_hub.features.ordering.application.use_cases._table_access import TableAccess
 from restaurant_hub.features.ordering.domain.entities.dining_table import DiningTable
@@ -28,7 +29,7 @@ from restaurant_hub.shared.application.ports.out.id_generator import IdGenerator
 class PlaceCustomerOrderUseCase:
     """Lança o pedido em nome da mesa, uma vez por `request_key`."""
 
-    def __init__(  # noqa: PLR0913 — a entrada, os dois repositórios, o cardápio, o id e a hora
+    def __init__(  # noqa: PLR0913 — a entrada, os dois repositórios, o cardápio, o id, a hora e o caixa
         self,
         access: TableAccess,
         services: TableServiceRepository,
@@ -36,6 +37,7 @@ class PlaceCustomerOrderUseCase:
         menu: Menu,
         ids: IdGenerator,
         clock: Clock,
+        till: Till,
     ) -> None:
         self._access = access
         self._services = services
@@ -43,6 +45,7 @@ class PlaceCustomerOrderUseCase:
         self._menu = menu
         self._ids = ids
         self._clock = clock
+        self._till = till
 
     def execute(self, command: PlaceCustomerOrderCommand) -> CustomerOrderResult:
         """Lança e devolve o pedido; o envio repetido devolve o que já foi lançado.
@@ -88,6 +91,8 @@ class PlaceCustomerOrderUseCase:
                 at=now,
                 request_key=command.request_key,
             ),
+            # O envio fica gravado com o pedido; quem o leva ao PDV é o comando (ADR 11.5.0001).
+            to_till=self._till.is_connected(table.tenant_id, table.unit_id),
         )
 
 

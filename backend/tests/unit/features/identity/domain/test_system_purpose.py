@@ -12,13 +12,18 @@ pytestmark = pytest.mark.unit
 _EXPECTED: dict[SystemPurpose, frozenset[Permission]] = {
     SystemPurpose.TIMECLOCK_SYNC: frozenset({Permission.MANAGE_ATTENDANCE}),
     SystemPurpose.SALES_SYNC: frozenset({Permission.MANAGE_SALES}),
+    SystemPurpose.TABLE_ORDER_SENDING: frozenset({Permission.OPERATE_ORDERING}),
 }
 
 _NEVER = frozenset({Permission.MANAGE_PLATFORM, Permission.MANAGE_TENANT, Permission.MANAGE_USERS})
 
 
 def test_conjunto_fechado_e_mapa_total() -> None:
-    assert {purpose.value for purpose in SystemPurpose} == {"timeclock_sync", "sales_sync"}
+    assert {purpose.value for purpose in SystemPurpose} == {
+        "timeclock_sync",
+        "sales_sync",
+        "table_order_sending",
+    }
     assert {purpose: purpose.permissions for purpose in SystemPurpose} == _EXPECTED
 
 

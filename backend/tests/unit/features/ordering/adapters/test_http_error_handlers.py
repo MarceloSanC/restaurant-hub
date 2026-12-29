@@ -26,6 +26,7 @@ _FAIXAS = {
         "table_service_not_found",
         "order_not_found",
         "table_not_available",
+        "till_submission_not_found",
     },
     409: {
         "table_ordering_paused",
@@ -40,11 +41,15 @@ _FAIXAS = {
         "product_not_on_menu",
         "product_sold_out",
         "order_request_reused",
+        "till_submission_conflict",
+        "till_task_changed",
+        "till_resend_refused",
     },
     422: {
         "invalid_identifier",
         "invalid_table_name",
         "invalid_table_code",
+        "invalid_till_submission",
         "invalid_table_service",
         "invalid_price",
         "invalid_order_item",

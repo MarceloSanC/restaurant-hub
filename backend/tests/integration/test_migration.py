@@ -89,6 +89,9 @@ livro (ADR 9.6.0001).
 
 A Stage 9.7 acrescentou a `0029_replenishment`: o ponto de reposição e quem recebe o aviso, sem
 backfill (ADR 9.7.0001).
+
+A Stage 11.5 acrescentou a `0033_till_submissions`: o envio de cada pedido ao caixa, sem backfill
+(ADR 11.5.0001).
 """
 
 import logging
@@ -1374,6 +1377,36 @@ def test_0029_cria_as_tabelas_de_reposicao_e_o_downgrade_remove_so_elas(
         antes = _tabelas(engine)
         command.downgrade(config, anterior)
         assert antes - _tabelas(engine) == _TABELAS_DE_REPOSICAO
+    finally:
+        command.upgrade(config, "head")
+    assert _tabelas(engine) == no_head
+
+
+# ---------------------------------------------------------------------------
+# Stage 11.5 — `0033_till_submissions` (ADR 11.5.0001)
+# ---------------------------------------------------------------------------
+
+_UNICA_DE_ORDERS = "SELECT count(*) FROM pg_constraint WHERE conname = 'uq_orders_unit_id'"
+
+
+@pytest.mark.slow
+def test_a_0033_cria_o_envio_vazio_e_o_downgrade_remove_so_ele(
+    engine: Engine, database_url: str
+) -> None:
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0033").down_revision
+    assert isinstance(anterior, str), anterior
+    no_head = _tabelas(engine)
+    try:
+        command.downgrade(config, "0033")
+        antes = _tabelas(engine)
+        command.downgrade(config, anterior)
+        assert antes - _tabelas(engine) == {"till_submissions"}
+        with engine.connect() as conexao:
+            assert conexao.execute(text(_UNICA_DE_ORDERS)).scalar_one() == 0
+        command.upgrade(config, "0033")
+        with engine.connect() as conexao:
+            assert conexao.execute(text(_UNICA_DE_ORDERS)).scalar_one() == 1
     finally:
         command.upgrade(config, "head")
     assert _tabelas(engine) == no_head

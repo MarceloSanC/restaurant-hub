@@ -105,6 +105,8 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     # Stage 10.1 — BC pos: os produtos vendidos antes do dia, a que pertencem.
     "sales_day_products",
     "sales_days",
+    # Stage 11.5 — o envio ao caixa, antes do pedido que ele referencia.
+    "till_submissions",
     # Stage 11.2 — BC ordering: do item para a mesa, cada um antes do que referencia.
     "order_items",
     "orders",

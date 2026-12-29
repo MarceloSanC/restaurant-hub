@@ -99,3 +99,27 @@ class InvalidStatusTransitionError(OrderingError):
 
     def __init__(self, current: str, target: str) -> None:
         super().__init__(f"o pedido está em {current!r} e não pode passar para {target!r}")
+
+
+# --- o envio ao caixa (Stage 11.5) ---
+
+
+class InvalidTillSubmissionError(OrderingError):
+    """Envio ao caixa incoerente, ou numa passagem que o estado dele não permite."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"envio ao caixa inválido: {reason}")
+
+
+class TillTaskChangedError(OrderingError):
+    """O que falta fazer no caixa não é mais o que a pessoa viu na tela."""
+
+    def __init__(self, task: str) -> None:
+        super().__init__(f"não é {task!r} o que falta neste pedido; atualize a lista do caixa")
+
+
+class TillResendRefusedError(OrderingError):
+    """Só se reenvia o pedido que falhou ou ficou sem certeza, e que não foi cancelado."""
+
+    def __init__(self) -> None:
+        super().__init__("este pedido não pode ser reenviado ao caixa; atualize a lista do caixa")

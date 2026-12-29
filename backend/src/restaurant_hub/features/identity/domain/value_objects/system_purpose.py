@@ -16,6 +16,7 @@ class SystemPurpose(StrEnum):
 
     TIMECLOCK_SYNC = "timeclock_sync"
     SALES_SYNC = "sales_sync"
+    TABLE_ORDER_SENDING = "table_order_sending"
 
     @property
     def permissions(self) -> frozenset[Permission]:
@@ -33,4 +34,6 @@ class SystemPurpose(StrEnum):
 _PURPOSE_PERMISSIONS: dict[SystemPurpose, frozenset[Permission]] = {
     SystemPurpose.TIMECLOCK_SYNC: frozenset({Permission.MANAGE_ATTENDANCE}),
     SystemPurpose.SALES_SYNC: frozenset({Permission.MANAGE_SALES}),
+    # Stage 11.5: levar ao PDV o pedido da mesa.
+    SystemPurpose.TABLE_ORDER_SENDING: frozenset({Permission.OPERATE_ORDERING}),
 }
