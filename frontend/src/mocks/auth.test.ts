@@ -288,7 +288,7 @@ describe('tenantOf / visibleUnitIds / toUserResponse', () => {
   it('toUserResponse expõe só o contrato (sem senha nem status) e copia a lista de unidades', () => {
     const manager = user('manager')
     const response = toUserResponse(manager)
-    expect(response).toEqual({ id: IDS.users.manager, email: 'gerente@bellavista.dev', role: 'manager', tenant_id: IDS.restaurant, unit_ids: [IDS.centro] })
+    expect(response).toEqual({ id: IDS.users.manager, email: 'gerente@bellavista.dev', name: 'Rafael Torres', role: 'manager', tenant_id: IDS.restaurant, unit_ids: [IDS.centro] })
     expect(response.unit_ids).not.toBe(manager.unit_ids)
   })
 })

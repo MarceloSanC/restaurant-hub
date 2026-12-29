@@ -58,7 +58,7 @@ describe('nota de compra', () => {
     const invoice = await receive(nfeXml())
     expect(await balance(TOMATO)).toBe('62.500')
     expect((await entries(TOMATO))[0]).toMatchObject({ kind: 'invoice', delta: '40.000', invoice_id: invoice.invoice_id })
-    expect((await list())[0]).toMatchObject({ invoice_id: invoice.invoice_id, received_by: IDS.users.manager, reversed_at: null })
+    expect((await list())[0]).toMatchObject({ invoice_id: invoice.invoice_id, received_by: IDS.users.manager, received_by_name: 'Rafael Torres', reversed_at: null, reversed_by_name: null })
 
     await loginAs('owner')
     for (const unit of [IDS.centro, IDS.shopping]) {
@@ -69,6 +69,7 @@ describe('nota de compra', () => {
     expect(await failure(alone)).toMatchObject({ status: 409, code: 'entry_belongs_to_invoice' })
 
     expect(await reverse(invoice.invoice_id)).toMatchObject({ reversed_by: IDS.users.owner })
+    expect((await list())[0]).toMatchObject({ received_by_name: 'Rafael Torres', reversed_by_name: 'Sílvio Barros' })
     expect(await balance(TOMATO)).toBe('22.500')
     expect(await failure(reverse(invoice.invoice_id))).toMatchObject({ status: 409, code: 'invoice_already_reversed' })
     await receive(nfeXml())

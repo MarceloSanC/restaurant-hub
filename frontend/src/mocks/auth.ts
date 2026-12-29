@@ -268,8 +268,12 @@ export function tenantOf(user: MockUser): string {
 }
 
 export function toUserResponse(user: MockUser): UserResponse {
-  return { id: user.id, email: user.email, role: user.role, tenant_id: user.tenant_id, unit_ids: [...user.unit_ids] }
+  return { id: user.id, email: user.email, name: user.name ?? null, role: user.role, tenant_id: user.tenant_id, unit_ids: [...user.unit_ids] }
 }
+
+/** O nome de quem lançou, para as leituras: nulo sem nome, ou se a conta não é do restaurante (ADR 0.0.0039). */
+export const authorNameOf = (tenantId: string | null, accountId: string | null): string | null =>
+  getDb().users.find((user) => user.id === accountId && user.tenant_id === tenantId)?.name ?? null
 
 /** Unidades que o ator enxerga (dono: todas do tenant; escopados: as de membro). */
 export function visibleUnitIds(user: MockUser): string[] {

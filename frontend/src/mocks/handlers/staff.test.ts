@@ -709,7 +709,7 @@ describe('POST …/login (criar login do funcionário)', () => {
     expect(result.setup_link).toBeNull()
     expect(result.employee).toMatchObject({ id: BRUNO, user_id: expect.any(String) as string })
     const account = getDb().users.find((u) => u.id === result.employee.user_id)
-    expect(account).toMatchObject({ email: 'bruno@bellavista.dev', role: 'employee', tenant_id: IDS.restaurant, unit_ids: [IDS.centro], status: 'pending', password: null })
+    expect(account).toMatchObject({ email: 'bruno@bellavista.dev', name: 'Bruno Lima', role: 'employee', tenant_id: IDS.restaurant, unit_ids: [IDS.centro], status: 'pending', password: null })
     const [mail] = await outbox()
     expect(mail?.to).toBe('bruno@bellavista.dev')
     const record = getDb().setupTokens.find((t) => t.token === tokenOf(mail?.link))

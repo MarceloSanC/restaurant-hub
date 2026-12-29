@@ -15,6 +15,7 @@ const failure = async (promise: Promise<unknown>) => {
   return { status, type, code: (payload as { code?: string }).code }
 }
 const COURIER = '16000000-0000-4000-8000-000000000001'
+const KEY = '0c0f2f0e-6a53-4f0a-9d0a-0000000000ab'
 const RETIRED = '16000000-0000-4000-8000-000000000003'
 const body = (over: Record<string, unknown> = {}) => ({ customer_name: 'Cliente', address: 'Rua A, 1', customer_phone: null, amount_due: '10.00', note: null, ...over })
 const create = (over = {}) => post<Delivery>('/deliveries', body(over))
@@ -56,6 +57,18 @@ describe('entregadores', () => {
     })
   })
 
+  it('a mesma chave devolve o já cadastrado, como está agora; com outro conteúdo é 409', async () => {
+    const send = (over = {}) => post<Courier>('/couriers', { name: 'Ana', phone: '(11) 91234-5678', request_id: KEY, ...over })
+    const first = await send()
+    expect(first).not.toHaveProperty('request_key')
+    await expect(send({ request_id: KEY.toUpperCase() })).resolves.toEqual(first)
+    expect(await failure(send({ name: 'Bia' }))).toEqual({ status: 409, type: 'delivery_error', code: 'courier_request_reused' })
+    expect(await failure(send({ request_id: 'abc' }))).toMatchObject({ status: 422, type: 'validation_error' })
+    const changed = await put<Courier>(`/couriers/${first.courier_id}`, { name: 'Ana Reis', phone: first.phone, active: true, expected_version: 1 })
+    await expect(send()).resolves.toEqual(changed)
+    expect(await get<Courier[]>('/couriers')).toHaveLength(3)
+  })
+
   it('recusas do cadastro', async () => {
     expect(await failure(post('/couriers', { name: ' ', phone: '11912345678' }))).toMatchObject({ status: 422, code: 'invalid_courier_name' })
     for (const phone of ['1234567', '119123456789 ramal 2', '1'.repeat(16)]) {
@@ -70,6 +83,19 @@ describe('entregas', () => {
     expect(delivery).toMatchObject({ status: 'pending', amount_due: '45.90', version: 1 })
     await expect(put(`/deliveries/${delivery.delivery_id}`, body({ address: 'Rua B', expected_version: 1 }))).resolves.toMatchObject({ version: 2, customer: { address: 'Rua B' } })
     expect(await failure(put(`/deliveries/${delivery.delivery_id}`, body({ expected_version: 1 })))).toMatchObject({ code: 'delivery_version_conflict' })
+  })
+
+  it('a mesma chave devolve a entrega já criada, como está agora; com outro conteúdo é 409', async () => {
+    const first = await create({ request_id: KEY })
+    expect(first).not.toHaveProperty('request_key')
+    await expect(create({ request_id: KEY, amount_due: '10' })).resolves.toEqual(first)
+    for (const over of [{ note: 'Troco' }, { address: 'Rua B' }, { amount_due: '11' }, { customer_name: 'Outro' }, { customer_phone: '1133334444' }]) {
+      expect(await failure(create({ request_id: KEY, ...over }))).toEqual({ status: 409, type: 'delivery_error', code: 'delivery_request_reused' })
+    }
+    const changed = await put<Delivery>(`/deliveries/${first.delivery_id}`, body({ address: 'Rua C', expected_version: 1 }))
+    await expect(create({ request_id: KEY })).resolves.toEqual(changed)
+    expect((await get<DeliveryDay>('/deliveries')).deliveries.filter((d) => d.customer?.name === 'Cliente')).toHaveLength(1)
+    expect(await failure(put(`/deliveries/${first.delivery_id}`, body({ request_id: KEY, expected_version: 2 })))).toMatchObject({ status: 422 })
   })
 
   it.each(['-1', '1,50', '1.234', '100000000', 'abc'])('recusa o valor %s', async (amount_due) => {

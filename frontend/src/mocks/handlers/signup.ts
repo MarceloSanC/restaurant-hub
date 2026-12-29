@@ -41,7 +41,7 @@ export function registerSignupHandlers(router: MockRouter): void {
 
     const taken = db.users.some((u) => u.email === email)
     const token = crypto.randomUUID().replace(/-/g, '')
-    if (!taken) db.signups.push({ token, restaurant_name: restaurantName.trim(), email })
+    if (!taken) db.signups.push({ token, restaurant_name: restaurantName.trim(), owner_name: ownerName.trim(), email })
     db.outbox.unshift({
       id: crypto.randomUUID(),
       to: email,
@@ -68,6 +68,7 @@ export function registerSignupHandlers(router: MockRouter): void {
     const owner: MockUser = {
       id: crypto.randomUUID(),
       email: signup.email,
+      name: signup.owner_name ?? null,
       role: 'owner',
       tenant_id: tenantId,
       unit_ids: [],

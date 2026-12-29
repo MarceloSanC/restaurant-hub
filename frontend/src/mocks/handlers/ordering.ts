@@ -3,6 +3,7 @@ import type {
   CustomerOrder,
   CustomerOrders,
   DiningTable,
+  ListedTableOrder,
   OrderStatus,
   QueuedOrder,
   TableOrder,
@@ -11,7 +12,7 @@ import type {
   TableServiceDetail,
 } from '@/shared/api/schema'
 import { compareBytes } from '@/shared/lib/utils'
-import { actorOf, authorize } from '../auth'
+import { actorOf, authorize, authorNameOf } from '../auth'
 import { getDb, type MockDiningTable, type MockTableOrder, type MockTableService } from '../db'
 import { asObject, conflict, created, invalidRequest, notFound, ok, optStr, optUuid, str, unprocessable, type MockRequest, type MockRouter } from '../http'
 import { menuGroups, offeredProducts } from '../menu'
@@ -68,6 +69,10 @@ const toOrder = ({ unit_id: _unit, request_key: _key, ...order }: MockTableOrder
   items: order.items.map((item) => ({ ...item, unit_price: reais(item.unit_price), total: reais(item.unit_price * item.quantity) })),
   total: reais(totalOf(order)),
 })
+/** O pedido lido, com o nome de quem o lançou; o feito pela mesa não tem. */
+const listed =
+  (tenantId: string | null) =>
+  (order: MockTableOrder): ListedTableOrder => ({ ...toOrder(order), author_name: authorNameOf(tenantId, order.author_id) })
 const byAge = (a: MockTableOrder, b: MockTableOrder) => a.placed_at.localeCompare(b.placed_at) || compareBytes(a.order_id, b.order_id)
 
 // ── o que o path endereça: o de outra unidade é indistinguível do inexistente ─
@@ -306,14 +311,14 @@ export function registerOrderingHandlers(router: MockRouter): void {
   })
 
   router.get('/units/:unitId/table-services/:serviceId', (req) => {
-    const { unitId, allow } = operate(req)
+    const { actor, unitId, allow } = operate(req)
     allow()
     const service = serviceOf(unitId, req.params.serviceId)
     const orders = ordersOf(service)
     return ok({
       service: toService(service),
       table_name: tableOf(unitId, service.table_id).name,
-      orders: orders.map(toOrder),
+      orders: orders.map(listed(actor.tenant_id)),
       total: billOf(orders),
     } satisfies TableServiceDetail)
   })
@@ -343,12 +348,12 @@ export function registerOrderingHandlers(router: MockRouter): void {
   })
 
   router.get('/units/:unitId/kitchen-queue', (req) => {
-    const { unitId, allow } = operate(req)
+    const { actor, unitId, allow } = operate(req)
     allow()
     const queue = getDb()
       .tableOrders.filter((o) => o.unit_id === unitId && isPending(o))
       .sort(byAge)
-    return ok(queue.map<QueuedOrder>((order) => ({ table_name: tableOf(unitId, order.table_id).name, order: toOrder(order) })))
+    return ok(queue.map<QueuedOrder>((order) => ({ table_name: tableOf(unitId, order.table_id).name, order: listed(actor.tenant_id)(order) })))
   })
 
   router.patch('/units/:unitId/orders/:orderId', (req) => {
