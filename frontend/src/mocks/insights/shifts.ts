@@ -1,4 +1,4 @@
-import { minutesBetween, type IsoDate, type NaiveDateTime } from '@/shared/lib/datetime'
+import { dateRange, minutesBetween, type IsoDate, type NaiveDateTime } from '@/shared/lib/datetime'
 import { compareBytes } from '@/shared/lib/utils'
 import type { MockDb, MockSchedule } from '../db'
 
@@ -12,6 +12,7 @@ export interface PlannedShift {
   unit_id: string
   employee_id: string
   display_name: string
+  job_function_id: string
   operational_day: IsoDate
   start: NaiveDateTime
   end: NaiveDateTime
@@ -19,8 +20,10 @@ export interface PlannedShift {
   break_minutes: number
   /** Minutos previstos = duração da faixa − intervalo efetivo (C.1). */
   planned_minutes: number
-  /** Extra: pessoa sob demanda ou alocação que não conta para a carga contratada. */
+  /** A pessoa trabalha sob demanda. */
   on_demand: boolean
+  /** Falso no período extra de quem tem jornada fixa. */
+  counts_toward_workload: boolean
 }
 
 export function unitSchedules(db: MockDb, unitId: string): MockSchedule[] {
@@ -52,12 +55,14 @@ export function plannedShifts(db: MockDb, unitId: string, firstDay?: IsoDate, la
             unit_id: unitId,
             employee_id: employee.id,
             display_name: employee.name,
+            job_function_id: demand.job_function_id,
             operational_day: band.operational_day,
             start,
             end,
             break_minutes: breakMinutes,
             planned_minutes: Math.max(0, minutesBetween(start, end) - breakMinutes),
-            on_demand: employee.workload_profile.type === 'on_demand' || !assignment.counts_toward_workload,
+            on_demand: employee.workload_profile.type === 'on_demand',
+            counts_toward_workload: assignment.counts_toward_workload,
           })
         }
       }
@@ -66,6 +71,12 @@ export function plannedShifts(db: MockDb, unitId: string, firstDay?: IsoDate, la
   return shifts.sort(
     (a, b) => compareBytes(a.start, b.start) || compareBytes(a.display_name, b.display_name) || compareBytes(a.assignment_id, b.assignment_id),
   )
+}
+
+/** Os dias do período que têm escala; fora deles não se sabe nada, o que não é zero. */
+export function scheduledDays(db: MockDb, unitId: string, firstDay: IsoDate, lastDay: IsoDate): Set<IsoDate> {
+  const schedules = unitSchedules(db, unitId).map((s) => s.summary)
+  return new Set(dateRange(firstDay, lastDay).filter((day) => schedules.some((s) => s.first_day <= day && day <= s.last_day)))
 }
 
 /** Vagas pedidas × preenchidas por dia operacional (preenchida nunca passa da pedida). */

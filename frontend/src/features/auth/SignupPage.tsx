@@ -3,28 +3,56 @@ import { Store } from 'lucide-react'
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { Link } from 'react-router-dom'
-import { env } from '@/shared/config/env'
+import { errorCode } from '@/shared/api/errors'
 import { Button } from '@/shared/ui/button'
 import { Callout } from '@/shared/ui/callout'
 import { Checkbox } from '@/shared/ui/controls'
 import { Field, FieldGroup, FormError, Label } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
+import { Skeleton } from '@/shared/ui/skeleton'
+import { ErrorState } from '@/shared/ui/states'
 import { AuthLayout } from './AuthLayout'
 import { SIGNUP_NAME_MAX, signupSchema, type SignupValues } from './schemas'
 import { SignupClosed } from './SignupClosed'
 import { isSignupClosed, signupApi, signupErrorMessage } from './signup-api'
+import { useSignupAvailability } from './useSignupAvailability'
+
+const TITLE = 'Cadastre seu restaurante'
 
 /**
  * Cadastro público de um restaurante. A resposta é a mesma com ou sem conta no e-mail (ADR 13.5.0002 do
  * backend): o que aconteceu vai na mensagem, e a tela não sugere qual foi o caso.
  */
 export function SignupPage() {
-  const [closed, setClosed] = useState(env.signupTermsVersion === null)
-  if (closed || !env.signupTermsVersion) return <SignupClosed />
-  return <SignupForm termsVersion={env.signupTermsVersion} onClosed={() => setClosed(true)} />
+  const [closed, setClosed] = useState(false)
+  const { data, error, refetch } = useSignupAvailability()
+  if (closed || (data && !data.terms_version)) return <SignupClosed />
+  if (data?.terms_version) {
+    return <SignupForm termsVersion={data.terms_version} onClosed={() => setClosed(true)} onTermsChanged={() => void refetch()} />
+  }
+  return (
+    <AuthLayout title={TITLE}>
+      {error ? (
+        <ErrorState error={error} onRetry={() => void refetch()} />
+      ) : (
+        <div aria-busy="true" aria-label="Carregando" className="flex flex-col gap-5">
+          <Skeleton className="h-14 w-full" />
+          <Skeleton className="h-14 w-full" />
+          <Skeleton className="h-14 w-full" />
+        </div>
+      )}
+    </AuthLayout>
+  )
 }
 
-function SignupForm({ termsVersion, onClosed }: { termsVersion: string; onClosed: () => void }) {
+interface SignupFormProps {
+  termsVersion: string
+  onClosed: () => void
+  /** A versão aceita já não é a atual: buscar a nova. */
+  onTermsChanged: () => void
+}
+
+function SignupForm({ termsVersion, onClosed, onTermsChanged }: SignupFormProps) {
   const [sentTo, setSentTo] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const form = useForm<SignupValues>({
@@ -44,8 +72,13 @@ function SignupForm({ termsVersion, onClosed }: { termsVersion: string; onClosed
       })
       setSentTo(email)
     } catch (error) {
-      if (isSignupClosed(error)) onClosed()
-      else setProblem(signupErrorMessage(error))
+      if (isSignupClosed(error)) return onClosed()
+      setProblem(signupErrorMessage(error))
+      if (errorCode(error) === 'terms_version_outdated') {
+        // O aceite era do texto anterior.
+        form.setValue('acceptsTerms', false)
+        onTermsChanged()
+      }
     }
   }
 
@@ -67,7 +100,7 @@ function SignupForm({ termsVersion, onClosed }: { termsVersion: string; onClosed
   }
 
   return (
-    <AuthLayout title="Cadastre seu restaurante" description="Você confirma o e-mail, define a senha e já entra como dono.">
+    <AuthLayout title={TITLE} description="Você confirma o e-mail, define a senha e já entra como dono.">
       <form onSubmit={form.handleSubmit(submit)} noValidate className="flex flex-col gap-5">
         <FieldGroup>
           <Field id="restaurant-name" label="Nome do restaurante" error={errors.restaurantName?.message} required>

@@ -23,6 +23,8 @@ export interface TransportResponse {
   status: number
   /** Corpo já decodificado de JSON (ou `null`/texto quando não for JSON). */
   body: unknown
+  /** `Retry-After` em segundos; ausente quando o servidor não o manda ou o CORS não deixa lê-lo. */
+  retryAfter?: number
 }
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
@@ -39,12 +41,14 @@ export const fetchTransport: Transport = async ({ method, url, headers, body, si
   if (response.status === 204 || response.status === 202) {
     return { status: response.status, body: null }
   }
+  const retryAfter = response.headers.get('Retry-After') ?? ''
+  const head = { status: response.status, ...(/^\d+$/.test(retryAfter) && { retryAfter: Number(retryAfter) }) }
   const text = await response.text()
-  if (!text) return { status: response.status, body: null }
+  if (!text) return { ...head, body: null }
   try {
-    return { status: response.status, body: JSON.parse(text) as unknown }
+    return { ...head, body: JSON.parse(text) as unknown }
   } catch {
-    return { status: response.status, body: text }
+    return { ...head, body: text }
   }
 }
 

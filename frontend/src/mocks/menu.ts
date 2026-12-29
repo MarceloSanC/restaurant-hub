@@ -1,3 +1,4 @@
+import type { MenuProduct, UnitMenu } from '@/shared/api/schema'
 import { compareBytes } from '@/shared/lib/utils'
 import { getDb, type MockMenuItem, type MockProduct } from './db'
 
@@ -20,4 +21,15 @@ export function offeredProducts(tenantId: string | null, unitId: string): Offere
       return [{ product, item, price: item.price, sold_out }]
     })
     .sort((a, b) => a.item.position - b.item.position || compareBytes(a.product.name, b.product.name))
+}
+
+/** O cardápio como ele aparece: os grupos saem pela ordem do primeiro produto de cada um. */
+export function menuGroups(tenantId: string | null, unitId: string): UnitMenu['groups'] {
+  const groups = new Map<string | null, MenuProduct[]>()
+  for (const { product, item, price, sold_out } of offeredProducts(tenantId, unitId)) {
+    const { id: product_id, name, group } = product
+    const offered: MenuProduct = { product_id, name, description: item.description, price: (price / 100).toFixed(2), sold_out }
+    groups.set(group, [...(groups.get(group) ?? []), offered])
+  }
+  return [...groups].map(([name, products]) => ({ name, products }))
 }

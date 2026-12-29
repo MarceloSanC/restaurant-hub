@@ -23,6 +23,8 @@ export type ServerErrorType =
   | 'billing_error'
   | 'pos_error'
   | 'delivery_error'
+  | 'timeclock_error'
+  | 'hub_error'
   | 'validation_error'
   | 'domain_error'
   | 'internal_error'
@@ -45,6 +47,8 @@ export interface ApiErrorInit {
   /** Corpo inteiro da resposta — ex.: violações de escala num 409. */
   payload?: unknown
   planned?: PlannedRef
+  /** Em quantos segundos o servidor aceita de novo (429), quando ele diz. */
+  retryAfter?: number
 }
 
 export class ApiError extends Error {
@@ -53,6 +57,7 @@ export class ApiError extends Error {
   readonly detail: string | undefined
   readonly payload: unknown
   readonly planned: PlannedRef | undefined
+  readonly retryAfter: number | undefined
 
   constructor(init: ApiErrorInit) {
     super(messageFor(init))
@@ -62,6 +67,7 @@ export class ApiError extends Error {
     this.detail = init.detail
     this.payload = init.payload
     this.planned = init.planned
+    this.retryAfter = init.retryAfter
   }
 
   get isUnauthorized(): boolean {

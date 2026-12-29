@@ -123,17 +123,19 @@ const SERVER_TYPES: ReadonlySet<string> = new Set([
   'billing_error',
   'pos_error',
   'delivery_error',
+  'timeclock_error',
+  'hub_error',
   'validation_error',
   'domain_error',
   'internal_error',
 ])
 
-function toApiError({ status, body }: TransportResponse, planned?: PlannedRef): ApiError {
+function toApiError({ status, body, retryAfter }: TransportResponse, planned?: PlannedRef): ApiError {
   const envelope = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {}
   const rawType = typeof envelope.type === 'string' ? envelope.type : undefined
   const detail = typeof envelope.detail === 'string' ? envelope.detail : undefined
   const type: ApiErrorType = rawType && SERVER_TYPES.has(rawType) ? (rawType as ApiErrorType) : fallbackType(status)
-  return new ApiError({ status, type, detail, payload: body, planned })
+  return new ApiError({ status, type, detail, payload: body, planned, retryAfter })
 }
 
 function fallbackType(status: number): ApiErrorType {

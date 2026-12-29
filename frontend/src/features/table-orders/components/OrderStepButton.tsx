@@ -2,10 +2,11 @@ import { useMutation } from '@tanstack/react-query'
 import type { TableOrder } from '@/shared/api/schema'
 import { Button } from '@/shared/ui/button'
 import { toast } from '@/shared/ui/misc'
+import { STATUS_LABELS, tableTitle } from '@/entities/table-orders'
 import { tableOrdersApi } from '../api'
 import { useRefreshTableOrders } from '../hooks'
 import { isStaleOrder, tableOrdersErrorMessage } from '../lib/messages'
-import { isPending, NEXT_STEP, STATUS_LABELS, tableTitle } from '../lib/status'
+import { isPending, NEXT_STEP } from '../lib/status'
 
 /**
  * Leva o pedido ao próximo ponto da fila. Uma mutação por botão, para dois pedidos tocados em seguida

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { elapsedSince, isPending, NEXT_STEP, tableTitle } from './status'
 import { isLocalOrigin } from '@/shared/lib/origin'
+import { elapsedSince, isPending, NEXT_STEP } from './status'
 import { tableLink } from './table-link'
 
 describe('status', () => {
@@ -18,11 +18,6 @@ describe('status', () => {
     expect(elapsedSince(at, plus(12))).toBe('há 12min')
     expect(elapsedSince(at, plus(75))).toBe('há 1h15')
     expect(elapsedSince(at, plus(-5))).toBe('agora')
-  })
-
-  it('mesa só com número ganha a palavra; a que já tem nome fica como está', () => {
-    expect(tableTitle('5')).toBe('Mesa 5')
-    expect(tableTitle('Varanda 1')).toBe('Varanda 1')
   })
 })
 

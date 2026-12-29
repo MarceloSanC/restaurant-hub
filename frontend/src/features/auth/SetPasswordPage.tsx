@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { errorMessage, isApiError } from '@/shared/api/errors'
+import { PASSWORD_MIN } from '@/shared/lib/password'
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
 import { Callout } from '@/shared/ui/callout'
@@ -12,7 +13,7 @@ import { Input } from '@/shared/ui/input'
 import { toast } from '@/shared/ui/misc'
 import { authApi, useSession } from '@/entities/session'
 import { AuthLayout } from './AuthLayout'
-import { passwordStrength, PASSWORD_MIN, setPasswordSchema, type SetPasswordValues } from './schemas'
+import { passwordStrength, setPasswordSchema, type SetPasswordValues } from './schemas'
 
 const STRENGTH = ['Fraca', 'Razoável', 'Boa', 'Forte'] as const
 

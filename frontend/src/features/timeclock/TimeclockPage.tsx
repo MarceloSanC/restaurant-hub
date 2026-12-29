@@ -1,15 +1,15 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarRange, ChevronLeft, ChevronRight, Fingerprint, RefreshCw, SearchX } from 'lucide-react'
-import { useMemo } from 'react'
+import { CalendarRange, ChevronLeft, ChevronRight, Fingerprint, RefreshCw, SearchX, Unplug, Users } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ApiError, errorMessage, isApiError } from '@/shared/api/errors'
-import { PLANNED, type AttendanceStatus } from '@/shared/api/planned'
+import { ApiError } from '@/shared/api/errors'
+import type { AttendanceStatus } from '@/shared/api/schema'
 import { addDays, startOfWeek, today, type IsoDate } from '@/shared/lib/datetime'
 import { formatDateRange, formatInstant, formatMinutes, formatPercent, plural } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/button'
-import { Callout, PreviewBadge, PreviewNotice } from '@/shared/ui/callout'
+import { Callout } from '@/shared/ui/callout'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card'
-import { FormError, Label } from '@/shared/ui/field'
+import { Label } from '@/shared/ui/field'
 import { toast } from '@/shared/ui/misc'
 import { Grid, Page, PageHeader, Stat } from '@/shared/ui/page'
 import { Select } from '@/shared/ui/select'
@@ -23,6 +23,9 @@ import { ATTENDANCE_STATUSES, ATTENDANCE_STATUS_INFO } from '@/entities/timecloc
 import { useCurrentUnit } from '@/entities/workspace'
 import { timeclockApi, timeclockKeys } from './api'
 import { AttendanceTable } from './components/AttendanceTable'
+import { ReportGaps } from './components/ReportGaps'
+import { clockProblem } from './lib/messages'
+import { syncClocks } from './lib/sync-clocks'
 import { summarize } from './summary'
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -34,11 +37,16 @@ const isStatus = (value: string | null): value is AttendanceStatus =>
 /** `/u/:unitId/ponto` — previsto × realizado da unidade, semana a semana (Step 7). */
 export function TimeclockPage() {
   const { unitId = '' } = useParams()
+  // Trocar de unidade recomeça a tela: o resultado de uma sincronização é da unidade em que ela foi pedida.
+  return <UnitTimeclock key={unitId} unitId={unitId} />
+}
+
+function UnitTimeclock({ unitId }: { unitId: string }) {
   const { can } = useSession()
   const { unit } = useCurrentUnit()
   const [params, setParams] = useSearchParams()
   const queryClient = useQueryClient()
-  const allowed = can('view_timeclock')
+  const allowed = can('manage_attendance')
 
   // A semana do ponto é a da escala: começa no dia configurado pelo restaurante.
   const calendar = useSchedulingSettings()
@@ -60,19 +68,21 @@ export function TimeclockPage() {
     enabled: allowed && Boolean(unitId) && !calendar.isPending,
     placeholderData: keepPreviousData,
   })
-  const settings = useQuery({ queryKey: timeclockKeys.settings(), queryFn: timeclockApi.getSettings, enabled: allowed })
+  const sources = report.data?.sources ?? []
 
+  const [progress, setProgress] = useState(0)
   const sync = useMutation({
-    mutationFn: () => timeclockApi.sync(unitId),
-    onSuccess: (result) => {
+    mutationFn: () => {
+      setProgress(0)
+      return syncClocks(unitId, sources, setProgress)
+    },
+    onSuccess: ({ imported, failures }) => {
+      // Mesmo com um relógio fora do ar, o que os outros trouxeram já está gravado.
       void queryClient.invalidateQueries({ queryKey: timeclockKeys.unit(unitId) })
       // Horas cumpridas e pontualidade do hub (e do início) saem destas marcações.
       void queryClient.invalidateQueries({ queryKey: hubKeys.all })
-      toast.success(
-        result.imported_records > 0
-          ? `${plural(result.imported_records, 'marcação importada', 'marcações importadas')} do Control iD.`
-          : 'Nenhuma marcação nova no Control iD.',
-      )
+      if (imported > 0) toast.success(`${plural(imported, 'marcação importada', 'marcações importadas')} do Control iD.`)
+      else if (failures.length === 0) toast.success('Nenhuma marcação nova no Control iD.')
     },
   })
 
@@ -96,8 +106,8 @@ export function TimeclockPage() {
 
   const unitName = unit?.name ?? 'esta unidade'
   const synced = report.data ? report.data.last_sync_at !== null : false
-  // Modo live: a rota ainda não existe — a tela inteira vira "em desenvolvimento".
-  const unavailable = report.isError && isApiError(report.error) && report.error.isNotAvailable
+  const hasClock = sources.length > 0
+  const tolerances = report.data?.tolerances
   const syncButton = (variant: 'default' | 'outline' = 'default') => (
     <Button variant={variant} pending={sync.isPending} onClick={() => sync.mutate()}>
       {!sync.isPending && <RefreshCw aria-hidden />}
@@ -109,31 +119,38 @@ export function TimeclockPage() {
     <Page>
       <PageHeader
         title="Ponto"
-        eyebrow={
-          <div>
-            <PreviewBadge planned={PLANNED.timeclock} />
-          </div>
-        }
         description={`Previsto × realizado de ${unitName}: a escala publicada comparada com as marcações do relógio Control iD.`}
         actions={
-          report.data && (
+          report.data &&
+          hasClock && (
             <div className="flex flex-col gap-1.5 sm:items-end">
-              {syncButton()}
+              <div className="flex flex-wrap gap-2 sm:justify-end">
+                {can('manage_staff') && (
+                  <Button asChild variant="outline">
+                    <Link to={`/u/${unitId}/ponto/pessoas`}>
+                      <Users aria-hidden />
+                      Pessoas do relógio
+                    </Link>
+                  </Button>
+                )}
+                {syncButton()}
+              </div>
               <p className="text-xs text-muted-foreground" aria-live="polite">
-                {report.data.last_sync_at
-                  ? `Última sincronização: ${formatInstant(report.data.last_sync_at)}`
-                  : 'Nenhuma sincronização ainda'}
+                {sync.isPending
+                  ? progress > 0
+                    ? `Lendo o relógio: ${plural(progress, 'marcação importada', 'marcações importadas')} até agora…`
+                    : 'Lendo o relógio. Pode levar até um minuto…'
+                  : report.data.last_sync_at
+                    ? `Última sincronização: ${formatInstant(report.data.last_sync_at)}`
+                    : 'Nenhuma sincronização ainda'}
               </p>
             </div>
           )
         }
       />
-      <PreviewNotice planned={PLANNED.timeclock} />
 
       {!allowed ? (
         <ErrorState error={FORBIDDEN} />
-      ) : unavailable ? (
-        <ErrorState error={report.error} />
       ) : (
         <>
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
@@ -188,7 +205,25 @@ export function TimeclockPage() {
             </div>
           </div>
 
-          <FormError message={sync.isError ? `Não foi possível sincronizar. ${errorMessage(sync.error)}` : null} />
+          {sync.data?.failures.map(({ source, error }) => {
+            const problem = clockProblem(error)
+            return (
+              <Callout key={source.source_id} tone="negative" title={sources.length > 1 ? `${source.name}: ${problem.title}` : problem.title}>
+                {problem.todo}
+              </Callout>
+            )
+          })}
+          {sync.data && sync.data.unfinished.length > 0 && (
+            <Callout tone="warning" title="Ainda há marcações no relógio">
+              A leitura foi longa e parou no meio. Sincronize de novo para continuar de onde parou.
+            </Callout>
+          )}
+          {sync.data && sync.data.skipped > 0 && (
+            <Callout tone="warning" title={`${plural(sync.data.skipped, 'marcação ficou', 'marcações ficaram')} de fora`}>
+              O relógio mandou marcações que não deu para aproveitar. Se um turno aparecer sem marcação e a pessoa trabalhou, avise o
+              suporte do Restaurant Hub.
+            </Callout>
+          )}
 
           {report.isError ? (
             <ErrorState error={report.error} onRetry={() => void report.refetch()} />
@@ -201,6 +236,11 @@ export function TimeclockPage() {
               </Grid>
               <Skeleton className="h-72 w-full" />
             </div>
+          ) : !hasClock && !synced ? (
+            <EmptyState icon={Unplug} title="Sem relógio de ponto nesta unidade">
+              O previsto × realizado sai das marcações do relógio Control iD, pelo RHiD. Quem liga o relógio ao sistema é o suporte do
+              Restaurant Hub: peça a eles, dizendo que é para {unitName}.
+            </EmptyState>
           ) : !synced ? (
             <EmptyState icon={Fingerprint} title="Nenhuma marcação importada ainda" action={syncButton('outline')}>
               Sincronize com o Control iD para trazer as marcações do relógio e comparar com a escala de {unitName}.
@@ -223,6 +263,11 @@ export function TimeclockPage() {
             </EmptyState>
           ) : (
             <div className="flex flex-col gap-6" aria-busy={report.isPlaceholderData || undefined}>
+              <ReportGaps
+                report={report.data}
+                unlinkedEmployees={summary.unlinkedEmployees}
+                peopleHref={can('manage_staff') && hasClock ? `/u/${unitId}/ponto/pessoas` : undefined}
+              />
               <Grid className="lg:grid-cols-3 xl:grid-cols-6">
                 <Stat
                   label={ATTENDANCE_STATUS_INFO.on_time.plural}
@@ -234,9 +279,7 @@ export function TimeclockPage() {
                   label={ATTENDANCE_STATUS_INFO.late.plural}
                   value={summary.counts.late}
                   tone={summary.counts.late > 0 ? 'warning' : 'default'}
-                  hint={
-                    settings.data ? `Tolerância de ${formatMinutes(settings.data.late_tolerance_minutes)}` : 'Além da tolerância'
-                  }
+                  hint={`Tolerância de ${formatMinutes(tolerances?.late_tolerance_minutes)}`}
                 />
                 <Stat
                   label={ATTENDANCE_STATUS_INFO.absent.plural}
@@ -248,11 +291,7 @@ export function TimeclockPage() {
                   label={ATTENDANCE_STATUS_INFO.early_leave.plural}
                   value={summary.counts.early_leave}
                   tone={summary.counts.early_leave > 0 ? 'warning' : 'default'}
-                  hint={
-                    settings.data
-                      ? `Tolerância de ${formatMinutes(settings.data.early_leave_tolerance_minutes)}`
-                      : 'Além da tolerância'
-                  }
+                  hint={`Tolerância de ${formatMinutes(tolerances?.early_leave_tolerance_minutes)}`}
                 />
                 <Stat
                   label={ATTENDANCE_STATUS_INFO.unscheduled.plural}
@@ -264,11 +303,15 @@ export function TimeclockPage() {
                   value={formatMinutes(summary.workedMinutes)}
                   hint={
                     <>
-                      de {formatMinutes(summary.settledPlannedMinutes)} previstas nos turnos apurados
-                      {summary.settledPlannedMinutes > 0 &&
+                      {summary.workedMinutes === null
+                        ? 'Nenhum turno apurado ainda'
+                        : `de ${formatMinutes(summary.settledPlannedMinutes)} previstas nos turnos apurados`}
+                      {summary.workedMinutes !== null &&
+                        summary.settledPlannedMinutes > 0 &&
                         ` (${formatPercent(summary.workedMinutes / summary.settledPlannedMinutes)})`}
                       {' · '}
                       {formatMinutes(summary.plannedMinutes)} na semana
+                      {summary.unscheduledMinutes > 0 && ` · mais ${formatMinutes(summary.unscheduledMinutes)} fora da escala`}
                     </>
                   }
                 />
@@ -281,7 +324,9 @@ export function TimeclockPage() {
                     {plural(visibleRows.length, 'registro', 'registros')}
                     {status && ` com status “${ATTENDANCE_STATUS_INFO[status].label}”`} de {formatDateRange(firstDay, lastDay)}.
                     {summary.counts.pending > 0 &&
-                      ` ${plural(summary.counts.pending, 'turno ainda pendente', 'turnos ainda pendentes')} (futuros ou em andamento).`}
+                      ` ${plural(summary.counts.pending, 'turno ainda pendente', 'turnos ainda pendentes')} (futuros, em andamento ou à espera do relógio).`}
+                    {summary.counts.incomplete > 0 &&
+                      ` ${plural(summary.counts.incomplete, 'batida esquecida', 'batidas esquecidas')}: não se sabe quanto a pessoa trabalhou.`}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -301,6 +346,7 @@ export function TimeclockPage() {
                   ) : (
                     <AttendanceTable
                       rows={visibleRows}
+                      tolerances={report.data.tolerances}
                       caption={`Previsto × realizado de ${unitName}, ${formatDateRange(firstDay, lastDay)}`}
                     />
                   )}
@@ -309,9 +355,9 @@ export function TimeclockPage() {
             </div>
           )}
 
-          <Callout title="Nesta versão o ponto é apenas relatório">
-            Sem alertas em tempo real e sem valores monetários — horas extras, banco de horas e folha ficam fora da v1.
-            {can('manage_schedule_settings') && (
+          <Callout title="O ponto é apenas relatório">
+            Sem alertas em tempo real e sem valores monetários — horas extras, banco de horas e folha ficam fora.
+            {can('manage_tenant') && (
               <>
                 {' '}
                 As tolerâncias de atraso e de saída antecipada ficam em{' '}

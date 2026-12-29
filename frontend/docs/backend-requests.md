@@ -20,7 +20,6 @@ tem dono lá na issue #272 (rota composta de "minha escala").
 |---|---|---|---|---|
 | 5 | **Listar restaurantes** (admin da plataforma) | Admin provisiona e não vê o que existe; "convidar dono extra" exige o id | lista da sessão atual + campo para informar o id | `GET /restaurants` |
 | 6 | **Refresh token em cookie httpOnly + SameSite** (ou equivalente) | O refresh vai no corpo JSON e a SPA precisa guardá-lo em storage legível por script — não atende plenamente o ASVS 4.0.3 V3.2.3 | localStorage com mitigação (ADR 0.0.0006) | o backend oferecer transporte por cookie |
-| 7 | **Política de senha no servidor** | Hoje aceita senha vazia; a SPA impõe 12 caracteres (ASVS V2.1.1), mas outro cliente não | validação só no cliente (ADR 0.0.0002) | validação no use case de definir senha |
 | 10 | **`GET` de um funcionário por id** | A tela de detalhe lê a lista inteira da unidade (com desligados) para achar um | lê da listagem em cache | rota de leitura |
 | 11 | **Reemitir o link entregue em mãos** | O `setup_link` sai uma vez; quem não tem e-mail e perde o link fica sem caminho | a tela avisa que não dá para mostrar de novo | rota de reemissão (gatilho da issue #82) |
 | 12 | **Renomear unidade** (a troca do fuso foi atendida, ver abaixo) | O `PATCH` da unidade só aceita `timezone`; o ADR 0.0.0032 do backend prevê um campo `name` opcional no mesmo corpo | nada: a tela só oferece trocar o fuso | campo `name` no `PATCH /restaurants/{r}/units/{u}` |
@@ -29,7 +28,6 @@ tem dono lá na issue #272 (rota composta de "minha escala").
 | 19 | **Quem lançou, com nome**, no histórico do estoque e nas notas de compra | `recorded_by`, `received_by` e `reversed_by` são só o id da conta, e o `GET /users` do gerente não traz a do dono: o gerente vê o lançamento do dono sem saber de quem é. **Segue aberto depois da issue #426:** a conta não tem nome em identity (ADR 13.5.0001 do backend); falta criá-lo, o que muda convite, cadastro e tela | resolve o id pelo `GET /users`; sem a conta, escreve "Conta fora do seu acesso" | nome ou e-mail do autor em `GET …/stock/{i}/entries` e `GET …/invoices` |
 | 21 | **CNPJ da unidade (ou do restaurante)**, comparado com o destinatário da nota de compra | O sistema não guarda o CNPJ, então o servidor aceita a nota emitida para outra empresa (limite declarado no ADR 9.3.0001 do backend, §4) | mostra na conferência para quem a nota foi emitida, lido do XML no navegador, e pede que a pessoa confira | campo de CNPJ no cadastro e recusa própria na prévia e na entrada |
 | 23 | **Quem lançou o pedido da mesa, com nome** | `author_id` é só o id da conta, e a funcionária não lê `GET /users`. **Segue aberto depois da issue #426:** a conta não tem nome em identity (ADR 13.5.0001 do backend); falta criá-lo, o que muda convite, cadastro e tela | escreve "Lançado por você" ou "Lançado pela equipe" | nome do autor em `TableOrderResponse` |
-| 25 | **Dizer se o cadastro público está aberto, e a versão dos termos** | A SPA só descobre que o cadastro está desligado depois do envio, e a versão dos termos vive em duas configurações que têm de mudar juntas | `VITE_SIGNUP_TERMS_VERSION` igual à `SIGNUP_TERMS_VERSION`; vazia, esconde o cadastro | rota pública de leitura com as duas informações |
 | 26 | **Quem importou ou sincronizou a venda, com nome** | `imported_by` é só o id da conta, e o `GET /users` do gerente não traz a do dono (o mesmo caso do #19). **Segue aberto depois da issue #426:** a conta não tem nome em identity (ADR 13.5.0001 do backend); falta criá-lo, o que muda convite, cadastro e tela | resolve o id pelo `GET /users`; sem a conta, escreve "Conta fora do seu acesso" | nome ou e-mail do autor em `GET …/sales/days/{day}` |
 | 409a | **Chave de idempotência ao criar entrega e entregador** | Se a resposta se perde, repetir cria a segunda (o mesmo caso do #20) | avisa para conferir a lista antes de enviar de novo | id gerado pelo cliente, aceito no `POST` |
 
@@ -43,20 +41,23 @@ tem dono lá na issue #272 (rota composta de "minha escala").
 
 ## Atendidos
 
-Fechados na Stage 3.1 do frontend (backend `211d02be`), na Stage 2.1 (backend `294d3463`) e nas issues #13 (backend #282, PR #284), #342, #361, #365, #389, #391 e #402.
+Fechados na Stage 3.1 do frontend (backend `211d02be`), na Stage 2.1 (backend `294d3463`) e nas issues #13 (backend #282, PR #284), #342, #361, #365, #389, #391, #402, #420 e #438.
 
 | Stage do backend | Recurso | Rota real | Diferença para o previsto |
 |---|---|---|---|
-| issue #426 (pedido #20) | chave do envio na entrada e na perda | `POST /units/{u}/stock/{i}/receipts` e `…/losses` com `request_id` | campo opcional do corpo, um UUID sorteado por envio, e não o id do lançamento; a repetição é 201 com o lançamento já gravado, e não avisa de novo do ponto de reposição; a mesma chave com outro tipo, quantidade ou observação é 409 `entry_request_reused`; sem a chave, cada envio lança. **A tela ainda não a manda** |
-| issue #426 (pedido #24) | chave do envio no pedido da equipe | `POST /units/{u}/table-services/{s}/orders` com `request_id` | opcional; a regra da 11.4: a repetição é 201 com o pedido como está agora, também com o produto esgotado ou a conta encerrada; com outros itens é 409 `order_request_reused`. **A tela ainda não a manda** |
-| issue #426 (pedido #22) | motivo da nota recusada | `reason` no 422 `invoice_not_accepted` da prévia e da entrada | o `code` não mudou, o motivo vem ao lado: `unsupported_layout`, `consumer_receipt`, `other_document`, `test_environment`, `canceled`, `not_authorized`, `complement`, `adjustment`, `return`, `other_purpose`, `inbound`. **A tela ainda relê o XML** |
+| issue #425 (pedido #25) | cadastro público aberto e versão dos termos | `GET /signups/availability`, sem login → `{is_open, terms_version}` | responde também com o cadastro desligado, e aí `terms_version` é `null`. Consumido na issue #438: saiu a `VITE_SIGNUP_TERMS_VERSION` |
+| issue #425 (pedido #7) | política de senha e limite de tentativas | senha nova de 12 a 128 caracteres em `POST /auth/password` e `POST /users`; 429 em `POST /auth/login` e `POST /auth/password-reset-requests` | fora do tamanho é 422 `identity_error` com a frase, antes de o link ser lido; conta caracteres, não unidades UTF-16; o 429 traz `Retry-After` em segundos, que o CORS expõe à SPA de outra origem (pedido #438a). Consumido na issue #438 |
+| issue #426 (pedido #20) | chave do envio na entrada e na perda | `POST /units/{u}/stock/{i}/receipts` e `…/losses` com `request_id` | campo opcional do corpo, um UUID sorteado por envio, e não o id do lançamento; a repetição é 201 com o lançamento já gravado, e não avisa de novo do ponto de reposição; a mesma chave com outro tipo, quantidade ou observação é 409 `entry_request_reused`; sem a chave, cada envio lança. Consumido na issue #438; a contagem e o estorno seguem sem chave |
+| issue #426 (pedido #24) | chave do envio no pedido da equipe | `POST /units/{u}/table-services/{s}/orders` com `request_id` | opcional; a regra da 11.4: a repetição é 201 com o pedido como está agora, também com o produto esgotado ou a conta encerrada; com outros itens é 409 `order_request_reused`. Consumido na issue #438 |
+| issue #426 (pedido #22) | motivo da nota recusada | `reason` no 422 `invoice_not_accepted` da prévia e da entrada | o `code` não mudou, o motivo vem ao lado: `unsupported_layout`, `consumer_receipt`, `other_document`, `test_environment`, `canceled`, `not_authorized`, `complement`, `adjustment`, `return`, `other_purpose`, `inbound`. Arquivo que não é a nota segue `unreadable_invoice`, sem motivo. Consumido na issue #438; o XML só é lido no navegador para mostrar o destinatário (#21) |
 | 9.7 | ponto de reposição e aviso | `GET /units/{u}/reorder-points`, `PUT`/`DELETE /units/{u}/stock/{i}/reorder-point`, `GET`/`PUT /units/{u}/stock-alert`, todos com `manage_stock` | não havia contrato previsto; zero vale como ponto; a lista vem na ordem do cadastro, e a SPA põe na frente o que está mais longe do ponto, em proporção a ele; o aviso é de quem pergunta, nesta unidade. Consumido na issue #408 |
 | 9.6 | baixa da venda do dia | `GET`/`PUT /units/{u}/sales-depletions/{day}` com `manage_stock` | não havia contrato previsto; o `GET` é a prévia e não grava; o `PUT` baixa ou refaz, e repetir não soma; dia que ninguém importou é 404 `sales_day_not_imported`, e o importado sem venda responde com as listas vazias; o lançamento `sale` traz `sales_day` e não se estorna sozinho (409 `entry_belongs_to_sales_day`). Consumido na issue #408 |
 | 12.2 a 12.4 | entregadores, entregas, saídas e link do entregador | `GET`/`POST /units/{u}/couriers`, `PUT …/couriers/{c}`; `GET`/`POST /units/{u}/deliveries`, `PUT …/deliveries/{d}`, `POST …/completion` e `…/failure`; `GET`/`POST /units/{u}/runs`, `GET`/`PUT …/runs/{r}`, `POST …/departure`, `…/cancellation` e `…/stops/{d}/completion` e `…/failure`; `GET`/`POST`/`DELETE …/runs/{r}/courier-link`; tudo com `manage_deliveries` (dono e gerente) | não havia contrato previsto; `day` é o dia de criação no fuso da unidade; o `PUT` da saída leva o entregador e a lista inteira, com a versão de cada entrega; versão velha é 409; o desfecho pela parada não leva versão e a já marcada é 409 `stop_already_settled`; `courier_token` só sai ao gerar, e o endereço é `{origem}/entrega#{código}`. A SPA não usa `POST …/deliveries/{d}/dispatch`: saída de uma entrega é uma saída como as outras. Consumido na issue #409 |
 | 9.5 | ficha técnica | `GET`/`PUT /products/{p}/recipe` e `GET /products-without-recipe` com `manage_products` | não havia contrato previsto; versão 0 é "nunca gravada"; `expected_version` velho é 409 `recipe_version_conflict`; o `PUT` leva a ficha inteira, e a vazia volta para os sem ficha; insumo em ficha não se apaga (409 `ingredient_in_recipe`, com os produtos). Consumido na issue #389 |
 | 9.3 e 9.4 | nota de compra | `POST /units/{u}/invoices/preview` e `POST /units/{u}/invoices` com o XML no corpo (`application/xml`, até 1 MiB), `GET …/invoices?before&limit`, `POST …/invoices/{n}/reversals`, `PUT /units/{u}/supplier-items`, todos com `manage_stock` | não havia contrato previsto; nada fica guardado entre a prévia e a entrada; a ligação item → insumo é por unidade; a nota entra uma vez no restaurante inteiro, e a estornada pode entrar de novo; cancelamento posterior na SEFAZ não chega ao sistema. Consumido na issue #389 |
-| 11.1 e 11.2 | mesas, atendimento e cozinha | `GET`/`POST /units/{u}/tables`, `PATCH …/tables/{t}`, `POST …/tables/{t}/code`, `POST …/tables/{t}/services`, `GET /units/{u}/table-services/{s}`, `POST …/{s}/close` e `…/{s}/orders`, `GET /units/{u}/kitchen-queue`, `PATCH /units/{u}/orders/{o}` | não havia contrato previsto; `operate_ordering` (dono, gerente, RH, funcionário), e cadastrar mesa ou trocar o código é `manage_tables` (dono e gerente); mesa já aberta é 409 `table_already_open`; mudar pedido leva `expected_version`; encerrar com pendência é 409. **A 11.4 tira `name` e `unit_price` do item lançado**: a SPA já manda sem eles e só repete com eles se o servidor for anterior (`placeOrder`, em `features/table-orders/api.ts`). Consumido na issue #391 |
-| 11.3 | cardápio da unidade (leitura) | `GET /units/{u}/menu` com `operate_menu` | a tela lê o cardápio para lançar pedido; montar o cardápio (preço, grupo, esgotado) é da Stage 11.2 do frontend. Consumido na issue #391 |
+| 11.1 e 11.2 | mesas, atendimento e cozinha | `GET`/`POST /units/{u}/tables`, `PATCH …/tables/{t}`, `POST …/tables/{t}/code`, `POST …/tables/{t}/services`, `GET /units/{u}/table-services/{s}`, `POST …/{s}/close` e `…/{s}/orders`, `GET /units/{u}/kitchen-queue`, `PATCH /units/{u}/orders/{o}` | não havia contrato previsto; `operate_ordering` (dono, gerente, RH, funcionário), e cadastrar mesa ou trocar o código é `manage_tables` (dono e gerente); mesa já aberta é 409 `table_already_open`; mudar pedido leva `expected_version`; encerrar com pendência é 409. o item lançado leva só produto, quantidade e observação (nome e preço são do servidor desde a 11.4). Consumido na issue #391 |
+| 11.4 | o cliente na mesa, sem login | `GET /table-ordering/menu`, `GET`/`POST /table-ordering/orders`, com o código no cabeçalho `Table-Code` | não havia contrato previsto; todo código que não abre nada é o mesmo 404 `table_not_available`; o pedido leva `visit_id` (o atendimento aberto) e `request_id` (UUID do aparelho), e a chave repetida devolve o pedido já feito; 409 `table_service_closed`, `table_ordering_paused` e `order_request_reused`; 429 por mesa e por endereço. Consumido na issue #420 |
+| 11.3 | cardápio | `GET /units/{u}/menu` e `PUT …/menu/{p}/sold-out` com `operate_menu`; `GET /menu/items` e `PUT /menu/items/{p}` com `manage_products` | não havia contrato previsto; preço, descrição, ordem e presença valem em todas as unidades, e o esgotado, em uma; versão 0 é "nunca gravado", e a velha é 409 `menu_item_version_conflict`; nome e grupo são do cadastro de produtos. Leitura consumida na issue #391; edição e esgotado, na #420 |
 | 13.5 | cadastro público | `POST /signups` → 202 sem corpo; `POST /signups/confirmations` `{token}` → `{setup_link}`; sem credencial | não havia contrato previsto; com `SIGNUP_ENABLED=false` as rotas não existem (404 sem `type`) e a SPA explica; a resposta é a mesma com ou sem conta; 429 `too_many_signups` pede uma hora; o link do e-mail abre `/confirmar-cadastro?token=`, que pede um clique. Consumido na Stage 13.2 (issue #401) |
 | 13.2 a 13.4 | assinatura, cobrança e só consulta | `GET /subscription` e `POST /subscription/charges` com `manage_tenant`; `GET /platform/subscriptions` e `PUT …/{tenant}/payments/{período}` com `manage_platform` | não havia contrato previsto; valores são texto decimal; `read_only*` só vêm preenchidos com `BILLING_BLOCKS_WRITES`; a gravação do restaurante que só consulta é 403 `billing_error` com `code: subscription_read_only`, para todo papel, e a SPA a distingue da falta de permissão. Consumido na Stage 13.1 (issue #401) |
 | 13.6 | módulos ligados do restaurante | `GET /module-settings` (todo papel do restaurante) → `{modules, version}`; `PUT` `{modules, expected_version}` com `manage_tenant` | não havia contrato previsto; o módulo de mesas é `ordering` na API e `table-orders` na SPA; a gravação leva todos os módulos; versão velha é 409 e lista diferente da do produto é 422, os dois `identity_error` sem `code`. Consumido na Stage 13.3 (issue #401) |
@@ -83,7 +84,7 @@ Fechados na Stage 3.1 do frontend (backend `211d02be`), na Stage 2.1 (backend `2
 ## Endereço do QR code da mesa
 
 `{origem da SPA}/mesa#{código}` (ADR 11.1.0001). O código vai no fragmento, que não chega a servidor nem a
-log de acesso; a página do cliente (Stage 11.2 do frontend) o lê e o manda no cabeçalho `Table-Code` das
+log de acesso; a página do cliente (`features/table-page`) o lê e o manda no cabeçalho `Table-Code` das
 rotas `/table-ordering`. A origem é a de onde a folha foi aberta, então a impressão sai do endereço
 publicado. **Está no papel: mudar o endereço invalida todo QR code já impresso.**
 
@@ -94,13 +95,13 @@ forma, o diff do `openapi.snapshot.json` mostra o que ajustar.
 
 | Stage do backend | Recurso | Rotas assumidas |
 |---|---|---|
-| 7.5 | ponto | **já entregue** (issue #373), com diferenças: ver "Ponto: do contrato previsto ao real" |
-| 8.2 | hub | **já entregue** (issue #399), com diferenças: ver "Hub: do contrato previsto ao real" |
+| 7.5 | ponto | **já entregue** (issue #373), com diferenças: ver "Ponto: do contrato previsto ao real". Consumido na issue #421 |
+| 8.2 | hub | **já entregue** (issue #399), com diferenças: ver "Hub: do contrato previsto ao real". Consumido na issue #421 |
 
 ## Ponto: do contrato previsto ao real
 
-A Stage 7.5 do backend (issue #373, ADRs 7.5.0001 e 7.5.0002 de lá) entregou as rotas. A tela, o hub e o
-mock ainda usam o contrato previsto. Caminhos sob `/api/v1`.
+A Stage 7.5 do backend (issue #373, ADRs 7.5.0001 e 7.5.0002 de lá) entregou as rotas, e a issue #421 levou
+a tela, o hub e o mock para elas. A coluna da esquerda fica como registro. Caminhos sob `/api/v1`.
 
 | Rota | Quem | O que muda para a SPA |
 |---|---|---|
@@ -111,7 +112,7 @@ mock ainda usam o contrato previsto. Caminhos sob `/api/v1`.
 | `DELETE /units/{u}/employees/{e}/clock-link` | dono, gerente, RH | **nova**, 204 |
 | `GET`/`PUT /timeclock-settings` | **só o dono**, também para ler | só `late_tolerance_minutes` e `early_leave_tolerance_minutes`, padrão 5 e 5. O `PUT` recusa campo a mais (422): tirar `auto_sync` |
 
-| Hoje na SPA | No contrato real |
+| No contrato previsto | No contrato real |
 |---|---|
 | Seis situações | Sete: entra `incomplete` (batida esquecida; horas nulas). Precisa de rótulo, contagem e filtro |
 | `worked_minutes: number` | `number \| null`; nulo = não se sabe, e fica fora das somas. O previsto da linha também sai da base da comparação (`attendance.md` §9.1 do backend) |
@@ -139,9 +140,9 @@ mensagem genérica de `errors.ts` esconde o motivo: a tela decide pelo `code`.
 
 A Stage 8.2 do backend (issue #399, ADRs 8.1.0001 e 8.2.0001 de lá) entregou
 `GET /hub/overview?unit_id=<id>|general&first_day&last_day`, com `view_hub`: dono, e gerente nas unidades
-dele. Até 42 dias. A tela e o mock ainda usam o contrato previsto.
+dele. Até 42 dias. A issue #421 levou a tela, o início e o mock para o contrato real.
 
-| Hoje na SPA | No contrato real |
+| No contrato previsto | No contrato real |
 |---|---|
 | "Unidade Geral" só para o dono | O gerente também pode pedir `general`: soma só as unidades dele. RH e funcionário recebem 403 |
 | Nada sobre quais unidades entraram | `units: [{unit_id, name, timezone, days_without_schedule, has_clock, covered_until, last_sync_at}]`. É o que diz quem entrou na soma e o que falta saber de cada uma |

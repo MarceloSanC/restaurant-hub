@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { newPasswordField, passwordStrength, PASSWORD_MAX, PASSWORD_MIN } from './schemas'
+import { newPasswordField, PASSWORD_MAX, PASSWORD_MIN } from '@/shared/lib/password'
+import { passwordStrength } from './schemas'
 
 /** OWASP ASVS 4.0.3 V2.1.1 (≥ 12), V2.1.2 (aceita até 128) e V2.1.9 (sem regra de composição). */
 describe('política de senha do cliente', () => {
@@ -18,6 +19,12 @@ describe('política de senha do cliente', () => {
   it('aceita até 128 caracteres e recusa 129', () => {
     expect(newPasswordField.safeParse('x'.repeat(PASSWORD_MAX)).success).toBe(true)
     expect(newPasswordField.safeParse('x'.repeat(PASSWORD_MAX + 1)).success).toBe(false)
+  })
+
+  it('conta caracteres, como o servidor, e não unidades UTF-16', () => {
+    expect(newPasswordField.safeParse('🍕'.repeat(6)).success).toBe(false)
+    expect(newPasswordField.safeParse('🍕'.repeat(PASSWORD_MAX)).success).toBe(true)
+    expect(passwordStrength('🍕'.repeat(6))).toBe(0)
   })
 
   it('o medidor de força depende só do comprimento', () => {

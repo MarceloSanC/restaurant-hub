@@ -60,6 +60,7 @@ describe('NewOrderPage', () => {
           { product_id: PRODUCT(2), quantity: 1, note: 'Sem cebola' },
           { product_id: PRODUCT(7), quantity: 2, note: null },
         ],
+        request_id: expect.stringMatching(/^[0-9a-f-]{36}$/) as string,
       },
     ])
     expect((await placed()).at(-1)).toMatchObject({ status: 'received', total: '78.90', author_id: IDS.users.employee })
@@ -76,24 +77,6 @@ describe('NewOrderPage', () => {
     expect(leave()).toBe(false)
   })
 
-  it('servidor anterior à Stage 11.4 recusa a forma nova sem gravar: vai uma vez com nome e preço do cardápio', async () => {
-    const user = await open()
-    await pick(user, /Suco de laranja/)
-    const spy = spyOnTransport()
-    spy.intercept((r) => {
-      if (!isPost(r)) return undefined
-      const { items } = r.body as { items: Array<Record<string, unknown>> }
-      const old = items.every((i) => 'name' in i && 'unit_price' in i)
-      return old ? { status: 201, body: {} } : { status: 422, body: { detail: 'corpo inválido', type: 'validation_error' } }
-    })
-    await user.click(send())
-    await screen.findByTestId('onde')
-    expect(spy.requests.filter(isPost).map((r) => r.body)).toEqual([
-      { items: [{ product_id: PRODUCT(7), quantity: 1, note: null }] },
-      { items: [{ product_id: PRODUCT(7), quantity: 1, note: null, name: 'Suco de laranja', unit_price: '12.00' }] },
-    ])
-  })
-
   it('esgotado não entra no pedido; o que esgota no meio é marcado e bloqueia o envio até sair', async () => {
     const user = await open()
     expect(within(await menu()).getByRole('button', { name: /Nhoque ao sugo/ })).toBeDisabled()
@@ -108,24 +91,47 @@ describe('NewOrderPage', () => {
     expect(send()).toBeEnabled()
   })
 
-  it('a resposta se perde: não diz que falhou, e mostra o pedido que entrou antes de alguém repetir', async () => {
-    const user = await open()
-    const count = (await placed()).length
-    await pick(user, /Refrigerante lata/)
-    let lost = false
+  /** O servidor grava o próximo pedido, e só a resposta não chega. */
+  function loseNextAnswer() {
     const spy = spyOnTransport()
+    let lost = false
     spy.intercept((r) => {
       if (!isPost(r) || lost) return undefined
       lost = true
-      // O servidor grava, e só a resposta não chega.
       return apiFetch(`${SERVICE_PATH}/orders`, { method: 'POST', body: r.body }).then(() => {
         throw new Error('sem rede')
       })
     })
+  }
+
+  it('a resposta se perde: mostra o pedido que entrou, e enviar de novo não o dobra, mesmo com o produto esgotado', async () => {
+    const user = await open()
+    const count = (await placed()).length
+    await pick(user, /Refrigerante lata/)
+    loseNextAnswer()
     await user.click(send())
-    expect(await within(draft()).findByRole('alert')).toHaveTextContent('Não deu para confirmar se o pedido foi lançado')
+    expect(await within(draft()).findByRole('alert')).toHaveTextContent('o mesmo pedido não entra duas vezes')
     expect(await within(draft()).findByText(new RegExp(`Já lançados nesta mesa: ${count + 1} pedidos`))).toBeInTheDocument()
-    expect(within(draft()).getByRole('textbox', { name: 'Observação: Refrigerante lata' })).toBeInTheDocument()
+    getDb().soldOut.push({ unit_id: IDS.centro, product_id: PRODUCT(6) })
+    act(() => void window.dispatchEvent(new Event('visibilitychange')))
+    expect(await within(draft()).findByText('Esgotado agora')).toBeInTheDocument()
+    await user.click(send())
+    expect(await screen.findByTestId('onde')).toHaveTextContent(BASE)
+    expect(await placed()).toHaveLength(count + 1)
+  })
+
+  it('mudar o pedido depois da dúvida é outro envio, e a tela avisa que ele soma', async () => {
+    const user = await open()
+    const count = (await placed()).length
+    await pick(user, /Refrigerante lata/)
+    loseNextAnswer()
+    await user.click(send())
+    await within(draft()).findByText(/o mesmo pedido não entra duas vezes/)
+    await user.click(within(draft()).getByRole('button', { name: 'Mais um: Refrigerante lata' }))
+    expect(within(draft()).getByRole('alert')).toHaveTextContent('pode ter sido lançado, e este soma a ele')
+    await user.click(send())
+    expect(await screen.findByTestId('onde')).toHaveTextContent(BASE)
+    expect(await placed()).toHaveLength(count + 2)
   })
 
   it('a mesa é encerrada por outra pessoa enquanto se anota: explica e não oferece enviar', async () => {
@@ -154,5 +160,6 @@ describe('NewOrderPage', () => {
     })
     expect(await screen.findByText('O cardápio desta unidade está vazio')).toBeInTheDocument()
     expect(screen.getByText(/Fale com o gerente ou com o dono/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Montar o cardápio' })).toBeNull()
   })
 })

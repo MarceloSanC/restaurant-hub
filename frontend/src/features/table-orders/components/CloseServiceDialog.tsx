@@ -7,10 +7,11 @@ import { Button } from '@/shared/ui/button'
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog'
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader } from '@/shared/ui/dialog'
 import { toast } from '@/shared/ui/misc'
+import { STATUS_BADGE, STATUS_LABELS, tableTitle } from '@/entities/table-orders'
 import { tableOrdersApi } from '../api'
 import { useRefreshTableOrders } from '../hooks'
 import { tableOrdersErrorMessage } from '../lib/messages'
-import { isPending, STATUS_BADGE, STATUS_LABELS, tableTitle } from '../lib/status'
+import { isPending } from '../lib/status'
 
 /**
  * Encerrar a mesa. Com pedido por entregar, mostra quais faltam em vez de deixar o servidor recusar;

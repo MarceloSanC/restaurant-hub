@@ -1,7 +1,7 @@
-import type { ConfirmSignupResponse } from '@/shared/api/schema'
+import type { ConfirmSignupResponse, SignupAvailability } from '@/shared/api/schema'
 import { addDays, today } from '@/shared/lib/datetime'
 import { getDb, type MockUser } from '../db'
-import { accepted, asObject, conflict, created, HttpError, str, unprocessable, type MockRouter } from '../http'
+import { accepted, asObject, conflict, created, HttpError, ok, str, unprocessable, type MockRouter } from '../http'
 import { sendSetupLink } from './identity'
 
 /**
@@ -20,6 +20,11 @@ function ensureOpen(): void {
 }
 
 export function registerSignupHandlers(router: MockRouter): void {
+  router.get('/signups/availability', () => {
+    const { signup_enabled: open, terms_version: version } = getDb().billing
+    return ok({ is_open: open, terms_version: open ? version : null } satisfies SignupAvailability)
+  })
+
   router.post('/signups', (req) => {
     ensureOpen()
     const body = asObject(req.body)

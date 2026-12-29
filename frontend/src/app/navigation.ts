@@ -8,6 +8,7 @@ import {
   Home,
   LayoutGrid,
   LogIn,
+  NotebookPen,
   Package,
   Receipt,
   Settings,
@@ -82,8 +83,8 @@ export function buildNavigation({ role, unitId, unitName, modules, impersonating
     if (can(role, 'view_schedule') && moduleOn(modules, 'scheduling')) {
       items.push({ to: `${u}/escala`, label: 'Escala', icon: CalendarRange })
     }
-    if (can(role, 'view_timeclock') && moduleOn(modules, 'timeclock')) {
-      items.push({ to: `${u}/ponto`, label: 'Ponto', icon: Fingerprint, badge: 'Prévia' })
+    if (can(role, 'manage_attendance') && moduleOn(modules, 'timeclock')) {
+      items.push({ to: `${u}/ponto`, label: 'Ponto', icon: Fingerprint })
     }
     if (can(role, 'manage_stock') && moduleOn(modules, 'inventory')) {
       items.push({ to: `${u}/estoque`, label: 'Estoque', icon: Package })
@@ -94,6 +95,9 @@ export function buildNavigation({ role, unitId, unitName, modules, impersonating
     if (can(role, 'operate_ordering') && moduleOn(modules, 'table-orders')) {
       items.push({ to: `${u}/mesas`, label: 'Mesas', icon: UtensilsCrossed })
       items.push({ to: `${u}/cozinha`, label: 'Cozinha', icon: ChefHat })
+    }
+    if (can(role, 'operate_menu') && moduleOn(modules, 'table-orders')) {
+      items.push({ to: `${u}/cardapio`, label: 'Cardápio', icon: NotebookPen })
     }
     if (can(role, 'manage_deliveries') && moduleOn(modules, 'delivery')) {
       items.push({ to: `${u}/entregas`, label: 'Entregas', icon: Truck })
@@ -107,12 +111,12 @@ export function buildNavigation({ role, unitId, unitName, modules, impersonating
       items.push({ to: '/minha-escala', label: 'Minha escala', icon: ClipboardList })
     }
     if (can(role, 'manage_job_functions')) items.push({ to: '/funcoes', label: 'Funções', icon: LayoutGrid })
-    // O cadastro de produtos chega com o Step 9 e só ele o usa hoje: some junto com o Estoque.
-    if (can(role, 'manage_products') && moduleOn(modules, 'inventory')) {
+    // O cadastro de produtos serve ao Estoque (ficha técnica) e ao cardápio: some só sem os dois.
+    if (can(role, 'manage_products') && (moduleOn(modules, 'inventory') || moduleOn(modules, 'table-orders'))) {
       items.push({ to: '/produtos', label: 'Produtos', icon: Tag })
     }
     if (can(role, 'view_hub') && moduleOn(modules, 'hub')) {
-      items.push({ to: '/hub', label: 'Hub de análise', icon: BarChart3, badge: 'Prévia' })
+      items.push({ to: '/hub', label: 'Hub de análise', icon: BarChart3 })
     }
     if (items.length) sections.push({ title: 'Restaurante', items })
   }

@@ -310,6 +310,7 @@ export type StockItem = Schemas['StockItemResponse']
 export type StockEntryKind = 'receipt' | 'loss' | 'count' | 'reversal' | 'invoice' | 'sale'
 /** Um lançamento do livro; na contagem, `balance_after` é o contado e `delta`, a diferença. */
 export type StockEntry = Omit<Schemas['StockEntryResponse'], 'kind'> & { kind: StockEntryKind }
+/** `request_id` é sorteado na tela a cada envio: repetir com o mesmo devolve o lançamento já gravado. */
 export type RecordMovementRequest = Schemas['RecordMovementRequest']
 export type RecordCountRequest = Schemas['RecordCountRequest']
 export type ReverseEntryRequest = Schemas['ReverseEntryRequest']
@@ -340,6 +341,10 @@ export type StockAlert = Schemas['StockAlertResponse']
 /** Só o produto ativo, posto no cardápio e com preço; o esgotado vem marcado. Preço em texto decimal (`"12.50"`). */
 export type UnitMenu = Schemas['UnitMenuResponse']
 export type MenuProduct = Schemas['OfferedProductResponse']
+/** O cardápio de um produto, para quem edita; vale em todas as unidades. Versão 0 é "nunca gravado". */
+export type MenuItem = Schemas['MenuItemResponse']
+export type MenuItemPage = Schemas['MenuItemPageResponse']
+export type EditMenuItemRequest = Schemas['EditMenuItemRequest']
 
 // ── identity: módulos ligados (Stage 13.6 do backend) ───────────────────────
 /** Cada módulo do produto e se está ligado; `version` volta na edição como `expected_version`. */
@@ -358,9 +363,21 @@ export type TableServiceDetail = Schemas['TableServiceDetailResponse']
 export type OrderStatus = Schemas['OrderStatus']
 /** `version` volta na mudança de estado como `expected_version`. */
 export type TableOrder = Schemas['OrderResponse']
+/** Um item a lançar; nome e preço quem põe é o servidor. */
 export type OrderItemRequest = Schemas['OrderItemRequest']
+/** `request_id` é sorteado na tela a cada envio: repetir com o mesmo devolve o pedido já lançado. */
+export type PlaceOrderRequest = Schemas['PlaceOrderRequest']
 export type ChangeOrderStatusRequest = Schemas['ChangeOrderStatusRequest']
 export type QueuedOrder = Schemas['QueuedOrderResponse']
+
+// ── ordering: o cliente na mesa, sem login (Stage 11.4 do backend) ──────────
+/** `visit_id` é o atendimento aberto e volta no pedido; nulo enquanto a equipe não abre a mesa. */
+export type CustomerMenu = Schemas['CustomerMenuResponse']
+/** Só os pedidos do atendimento aberto agora; `total` é a conta, sem os cancelados. */
+export type CustomerOrders = Schemas['CustomerOrdersResponse']
+export type CustomerOrder = Schemas['CustomerOrderResponse']
+/** `request_id` é sorteado no aparelho a cada envio: repetir com o mesmo não cria outro pedido. */
+export type PlaceCustomerOrderRequest = Schemas['PlaceCustomerOrderRequest']
 
 // ── billing: assinatura do restaurante e cobrança (Stages 13.2 e 13.3 do backend) ──
 // Dinheiro viaja em texto decimal com ponto e duas casas (`"150.00"`), nos dois sentidos.
@@ -373,7 +390,9 @@ export type IssueChargeRequest = Schemas['IssueChargeRequest']
 export type Charge = Schemas['ChargeResponse']
 export type RecordPaymentRequest = Schemas['RecordPaymentRequest']
 
-// ── billing: cadastro público (Stage 13.5 do backend; as rotas só existem com ele ligado) ──
+// ── billing: cadastro público (Stage 13.5 do backend; pedir e confirmar só existem com ele ligado) ──
+/** Responde sempre; fechado, `terms_version` é `null`. */
+export type SignupAvailability = Schemas['SignupAvailabilityResponse']
 /** 202 com corpo vazio, haja conta com o e-mail ou não (ADR 13.5.0002 do backend). */
 export type SignupRequest = Schemas['SignupRequest']
 export type ConfirmSignupRequest = Schemas['ConfirmSignupRequest']
@@ -442,6 +461,31 @@ export type UpdateRunRequest = Schemas['UpdateRunRequest']
 /** Desde quando o link da saída vale; `null` se nenhum vale. O valor só sai ao gerar. */
 export type CourierLink = Schemas['CourierLinkResponse']
 export type IssuedCourierLink = Schemas['IssuedCourierLinkResponse']
+
+// ── timeclock: previsto × realizado e pessoas do relógio (Stage 7.5 do backend) ──
+// Desconhecido é `null`, nunca zero nem falta (ADR 7.5.0001 do backend).
+export type AttendanceStatus = Schemas['AttendanceStatus']
+/** `covered_until` nulo = não se sabe até quando há marcação: nenhuma linha é falta. */
+export type AttendanceReport = Schemas['AttendanceResponse']
+/** Horários no relógio da unidade, sem fuso; `linked: false` é sempre `pending`. */
+export type AttendanceRow = Schemas['AttendanceRowResponse']
+export type ClockSource = Schemas['ClockSourceResponse']
+export type SyncTimeRecordsRequest = Schemas['SyncTimeRecordsRequest']
+/** Uma página da leitura do relógio; com `has_more`, chamar de novo. */
+export type SyncTimeRecordsResponse = Schemas['SyncResponse']
+export type ClockPeople = Schemas['ClockPeopleResponse']
+export type ClockPerson = Schemas['ClockPersonResponse']
+export type LinkClockPersonRequest = Schemas['LinkClockPersonRequest']
+/** Só o dono as lê e grava aqui; os outros papéis as leem em `tolerances`, no relatório. */
+export type TimeclockSettings = Schemas['TimeclockSettingsResponse']
+export type UpdateTimeclockSettingsRequest = Schemas['TimeclockSettingsRequest']
+
+// ── hub: painéis da operação (Stage 8.2 do backend) ─────────────────────────
+/** Uma linha por dia e unidade, nula no dia sem escala; `units` diz quais unidades entraram. */
+export type HubOverview = Schemas['HubOverviewResponse']
+export type HubUnit = Schemas['HubUnitResponse']
+/** `worked_minutes` se compara com `compared_minutes`, o previsto dos mesmos turnos. */
+export type HubHours = Schemas['HubHoursResponse']
 
 // ── servidor ────────────────────────────────────────────────────────────────
 /** `GET /health`, na raiz do servidor e sem credencial; `unavailable` vem com 503 (ADR 0.0.0033 do backend). */

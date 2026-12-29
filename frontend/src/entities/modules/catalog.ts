@@ -56,12 +56,18 @@ export const MODULES: readonly ProductModule[] = [
   {
     id: 'timeclock',
     label: 'Ponto',
-    description: 'Marcações do Control iD e previsto × realizado sem conferência manual.',
+    description: 'Marcações do relógio Control iD e previsto × realizado sem conferência manual.',
     icon: Fingerprint,
     step: 7,
-    availability: 'preview',
+    // Sincronização pelo botão, previsto × realizado, pessoas do relógio e tolerâncias (Stage 7.5) são reais.
+    availability: 'live',
     optional: true,
-    capabilities: ['Sincronização com o Control iD Cloud', 'Atrasos, faltas e extras', 'Tolerâncias configuráveis'],
+    capabilities: [
+      'Leitura do relógio Control iD pelo RHiD, a pedido',
+      'Atrasos, faltas, batidas esquecidas e marcações fora da escala',
+      'Ligação de cada pessoa do relógio ao funcionário',
+      'Tolerâncias configuráveis',
+    ],
   },
   {
     id: 'hub',
@@ -69,9 +75,15 @@ export const MODULES: readonly ProductModule[] = [
     description: 'Painéis para a direção: cobertura, horas e uso de extras, por unidade e na Unidade Geral.',
     icon: BarChart3,
     step: 8,
-    availability: 'preview',
+    // Os quatro painéis por unidade e na Unidade Geral (Stages 8.1 e 8.2) são reais.
+    availability: 'live',
     optional: true,
-    capabilities: ['Cobertura da demanda', 'Horas contratadas × escaladas × cumpridas', 'Comparativo entre unidades'],
+    capabilities: [
+      'Cobertura da demanda',
+      'Horas contratadas × escaladas × cumpridas',
+      'Horas sob demanda e período extra da jornada fixa, cada um no seu número',
+      'Comparativo entre unidades',
+    ],
   },
   {
     id: 'inventory',
@@ -112,17 +124,18 @@ export const MODULES: readonly ProductModule[] = [
   {
     id: 'table-orders',
     label: 'Pedidos em mesa',
-    description: 'As mesas do salão, os pedidos de cada uma e a fila da cozinha. O pedido do cliente pelo QR code vem depois.',
+    description: 'As mesas do salão, o cardápio, os pedidos de cada mesa, feitos pela equipe ou pelo cliente, e a fila da cozinha.',
     icon: UtensilsCrossed,
     step: 11,
-    // Mesas, atendimento e fila (Stages 11.1 e 11.2 do backend) são reais. A página do cliente e a
-    // edição do cardápio entram aqui com a tela (Stage 11.2 do frontend).
+    // Mesas, atendimento, fila, cardápio e a página do cliente (Stages 11.1 a 11.4 do backend) são reais.
     availability: 'live',
     optional: true,
     capabilities: [
       'Mesas da unidade, com QR code para imprimir',
       'Pedidos e conta de cada atendimento',
       'Fila da cozinha, na tela fixa ou no celular',
+      'Cardápio com preço, descrição e ordem, e o esgotado de cada unidade',
+      'Pedido do cliente pelo QR code da mesa, sem baixar nada nem criar conta',
     ],
   },
   {

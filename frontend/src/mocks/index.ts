@@ -83,7 +83,7 @@ export function createMockTransport(options: MockOptions = {}): Transport {
     if (request.method !== 'GET') saveDb()
     // `undefined` não existe em JSON: handler sem corpo responde `null`, como um 204.
     const empty = response.body === null || response.body === undefined
-    return { status: response.status, body: empty ? null : (JSON.parse(JSON.stringify(response.body)) as unknown) }
+    return { ...response, body: empty ? null : (JSON.parse(JSON.stringify(response.body)) as unknown) }
   }
 }
 

@@ -142,6 +142,20 @@ describe('LoginPage', () => {
     expect(await screen.findByText(/^início \| \//)).toBeInTheDocument()
   })
 
+  it.each<[number | undefined, string]>([
+    [42, 'Espere 42 segundos antes da próxima, mesmo com a senha certa.'],
+    [1, 'Espere 1 segundo antes'],
+    [undefined, 'Espere um minuto antes'],
+  ])('tentativas demais, com espera de %s: diz quanto esperar, e não que a senha está errada', async (retryAfter, text) => {
+    await renderLogin()
+    spyOnTransport().intercept(() => ({ status: 429, body: { detail: 'muitas tentativas', type: 'identity_error' }, retryAfter }))
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText(/e-mail/i), TEST_ACCOUNTS.owner)
+    await user.type(screen.getByLabelText(/senha/i), 'demo1234')
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(text)
+  })
+
   it('link para "esqueci minha senha"', async () => {
     await renderLogin()
     await userEvent.setup().click(screen.getByRole('link', { name: 'Esqueci minha senha' }))
@@ -193,6 +207,13 @@ describe('ForgotPasswordPage', () => {
     expect(note).toHaveTextContent('Verifique seu e-mail')
     expect(note).toHaveTextContent(`Se existir uma conta para ${TEST_ACCOUNTS.manager}, o link chega em instantes. Ele vale 30 minutos.`)
     expect((await outbox()).map((m) => m.to)).toEqual([TEST_ACCOUNTS.manager])
+  })
+
+  it('pedidos demais: manda olhar o e-mail e diz quanto esperar', async () => {
+    await renderForgot()
+    spyOnTransport().intercept(() => ({ status: 429, body: { detail: 'muitas tentativas', type: 'identity_error' }, retryAfter: 30 }))
+    await submit(TEST_ACCOUNTS.manager)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Veja se o link já chegou por e-mail; se não, espere 30 segundos e peça de novo.')
   })
 
   it('conta INEXISTENTE: exatamente a mesma confirmação (não revela se o e-mail tem cadastro)', async () => {

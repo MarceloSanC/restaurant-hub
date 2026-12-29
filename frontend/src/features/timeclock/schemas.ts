@@ -12,6 +12,5 @@ const tolerance = z
 export const timeclockSettingsSchema = z.object({
   late_tolerance_minutes: tolerance,
   early_leave_tolerance_minutes: tolerance,
-  auto_sync: z.boolean(),
 })
 export type TimeclockSettingsValues = z.infer<typeof timeclockSettingsSchema>

@@ -123,7 +123,7 @@ describe('ReceiveInvoicePage', () => {
   it.each<[string, () => File, RegExp]>([
     ['cancelada', () => xml([{}], { status: '101' }), /foi cancelada pelo fornecedor/],
     ['de devolução', () => xml([{}], { purpose: '4' }), /é de devolução, não de compra/],
-    ['PDF', () => new File(['%PDF-1.7'], 'danfe.xml'), /PDF da nota \(DANFE\) não serve/],
+    ['PDF', () => new File(['%PDF-1.7'], 'danfe.xml'), /o PDF \(DANFE\) e o aviso de cancelamento não servem/],
   ])('recusa explicada: nota %s', async (_, file, reason) => {
     const user = await render()
     await choose(user, file())

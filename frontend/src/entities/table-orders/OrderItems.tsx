@@ -2,8 +2,10 @@ import type { TableOrder } from '@/shared/api/schema'
 import { formatCurrency } from '@/shared/lib/format'
 import { cn } from '@/shared/lib/utils'
 
+type Item = Pick<TableOrder['items'][number], 'name' | 'quantity' | 'note' | 'total'>
+
 /** Os itens do pedido. A observação vai logo abaixo do item e em destaque: é o que muda o prato. */
-export function OrderItems({ items, prices = false, large = false }: { items: TableOrder['items']; prices?: boolean; large?: boolean }) {
+export function OrderItems({ items, prices = false, large = false }: { items: readonly Item[]; prices?: boolean; large?: boolean }) {
   return (
     <ul aria-label="Itens" className={cn('flex flex-col gap-2', large ? 'text-xl' : 'text-sm')}>
       {items.map((item, index) => (

@@ -70,6 +70,15 @@ describe('fetchTransport', () => {
     })
   })
 
+  it.each<[string, number | undefined]>([
+    ['42', 42],
+    ['Wed, 30 Dec 2026 10:00:00 GMT', undefined],
+  ])('`Retry-After: %s` chega em segundos ou não chega', async (value, expected) => {
+    stubFetch(new Response('{}', { status: 429, headers: { 'Retry-After': value } }))
+    const response = await fetchTransport({ method: 'POST', url: '/x', headers: {}, body: undefined })
+    expect(response.retryAfter).toBe(expected)
+  })
+
   it('corpo que não é JSON (500 em texto) volta como texto', async () => {
     stubFetch(new Response('Internal Server Error', { status: 500 }))
     await expect(fetchTransport({ method: 'GET', url: '/x', headers: {}, body: undefined })).resolves.toEqual({

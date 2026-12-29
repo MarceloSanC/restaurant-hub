@@ -86,6 +86,8 @@ async def test_cors_libera_a_previa_local(probe_client: AsyncClient) -> None:
     preflight = await probe_client.options("/docs", headers=_preflight(origin))
 
     assert simple.headers["access-control-allow-origin"] == origin
+    # Sem isto o navegador esconde da SPA quanto esperar depois de um 429.
+    assert simple.headers["access-control-expose-headers"] == "Retry-After"
     assert preflight.status_code == HTTPStatus.OK
     assert preflight.headers["access-control-allow-origin"] == origin
     assert "PATCH" in preflight.headers["access-control-allow-methods"]

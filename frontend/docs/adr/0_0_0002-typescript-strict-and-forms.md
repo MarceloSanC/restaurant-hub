@@ -53,3 +53,7 @@ Configuração candidata: mínimo por restaurante quando o backend ganhar polít
 
 - **Formulário controlado à mão**: 25 formulários × estado, erro e acessibilidade repetidos.
 - **TanStack Form**: equivalente; `react-hook-form` tem o ecossistema shadcn e menos re-render.
+
+> **Nota de 2026-12-29 (issue #438):** o backend ganhou a política de senha (ADR 0.0.0038 dele), com os
+> mesmos números. As constantes de §Decisão 4 saíram de `features/auth` e `features/users` para
+> `shared/lib/password.ts`, e o tamanho é contado em caracteres, como lá.

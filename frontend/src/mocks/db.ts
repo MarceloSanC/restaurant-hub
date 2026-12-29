@@ -1,4 +1,3 @@
-import type { TimeclockSettings } from '@/shared/api/planned'
 import type {
   AccountStatus,
   CourierStop,
@@ -18,6 +17,7 @@ import type {
   ShopLink,
   StockEntryKind,
   TableService,
+  TimeclockSettings,
   TimeRange,
 } from '@/shared/api/schema'
 import type { IsoDate, NaiveDateTime } from '@/shared/lib/datetime'
@@ -119,11 +119,38 @@ export interface MockSchedule {
   changes: MockScheduleChange[]
 }
 
-export interface MockTimeRecord {
-  employee_id: string
+/** Relógio de uma unidade. No backend é configuração do servidor; os instantes são da leitura. */
+export interface MockClock {
+  source_id: string
   unit_id: string
+  name: string
+  last_sync_at: string | null
+  covered_until: string | null
+}
+
+/**
+ * Pessoa cadastrada no relógio. `punches_as` diz de que funcionário a demonstração copia as batidas
+ * dela; nenhuma rota conta isso, porque ligar uma ponta à outra é trabalho de gente.
+ */
+export interface MockClockPerson {
+  person_ref: string
+  source_id: string
+  name: string
+  registration: string | null
+  punches_as: string | null
+}
+
+export interface MockClockLink {
+  unit_id: string
+  person_ref: string
+  employee_id: string
+}
+
+/** Uma batida: o relógio não diz se é entrada ou saída. */
+export interface MockPunch {
+  source_id: string
+  person_ref: string
   at: NaiveDateTime
-  kind: 'in' | 'out'
 }
 
 export type MockProduct = Product & { tenant_id: string }
@@ -147,6 +174,8 @@ export interface MockStockEntry {
   recorded_at: string
   note: string | null
   reverses: number | null
+  /** A chave do envio da entrada ou da perda; não sai em resposta nenhuma. */
+  request_key?: string
   /** Ausente no banco salvo pelo navegador antes da nota de compra existir. */
   invoice_id?: string | null
   /** O dia vendido, só na baixa (`sale`). Ausente no banco salvo antes da baixa existir. */
@@ -206,6 +235,8 @@ export interface MockMenuItem {
   description: string | null
   position: number
   on_menu: boolean
+  /** Ausente no banco salvo pelo navegador antes da edição do cardápio existir. */
+  version?: number
 }
 
 /** Módulos ligados (Stage 13.6); restaurante sem linha aqui nunca gravou a escolha. */
@@ -232,6 +263,8 @@ export interface MockTableOrder {
   service_id: string
   table_id: string
   author_id: string | null
+  /** A chave do envio, do cliente ou da equipe; não sai em resposta nenhuma. */
+  request_key?: string
   items: Array<{ product_id: string; name: string; unit_price: number; quantity: number; note: string | null }>
   placed_at: string
   status: OrderStatus
@@ -336,8 +369,12 @@ export interface MockDb {
   employees: Employee[]
   schedules: MockSchedule[]
   settings: Record<string, SchedulingSettings>
-  timeclock: Record<string, TimeclockSettings & { last_sync_at: string | null }>
-  timeRecords: MockTimeRecord[]
+  /** Restaurante sem linha aqui usa as tolerâncias padrão. */
+  tolerances: Record<string, TimeclockSettings>
+  clocks: MockClock[]
+  clockPeople: MockClockPerson[]
+  clockLinks: MockClockLink[]
+  punches: MockPunch[]
   products: MockProduct[]
   ingredients: MockIngredient[]
   stockEntries: MockStockEntry[]

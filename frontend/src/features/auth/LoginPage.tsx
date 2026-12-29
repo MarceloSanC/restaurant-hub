@@ -6,17 +6,21 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { isApiError } from '@/shared/api/errors'
 import { branding } from '@/shared/config/branding'
 import { demoAccounts } from '@/shared/config/demo'
-import { env } from '@/shared/config/env'
 import { Button } from '@/shared/ui/button'
 import { Field, FieldGroup, FormError } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
 import { safeFrom, useSession } from '@/entities/session'
 import { AuthLayout } from './AuthLayout'
+import { waitBeforeRetry } from './attempt-limit'
 import { loginSchema, type LoginValues } from './schemas'
+import { useSignupAvailability } from './useSignupAvailability'
 
 function loginErrorMessage(error: unknown): string {
   if (isApiError(error) && error.status === 401) {
     return 'E-mail ou senha incorretos. Se você recebeu um convite, defina sua senha pelo link do e-mail antes de entrar.'
+  }
+  if (isApiError(error) && error.status === 429) {
+    return `Foram muitas tentativas de entrar. Espere ${waitBeforeRetry(error)} antes da próxima, mesmo com a senha certa.`
   }
   return error instanceof Error ? error.message : 'Não foi possível entrar.'
 }
@@ -28,6 +32,7 @@ export function LoginPage() {
   const from = safeFrom(location.state)
   const [serverError, setServerError] = useState<string | null>(null)
   const demo = demoAccounts()
+  const signup = useSignupAvailability()
 
   const form = useForm<LoginValues>({ resolver: zodResolver(loginSchema), defaultValues: { email: '', password: '' } })
   const { errors, isSubmitting } = form.formState
@@ -92,7 +97,7 @@ export function LoginPage() {
         <Link to="/esqueci-senha" className="text-center text-sm text-accent underline-offset-4 hover:underline">
           Esqueci minha senha
         </Link>
-        {env.signupTermsVersion && (
+        {signup.data?.is_open && (
           <p className="text-center text-sm text-muted-foreground">
             Ainda não usa o {branding.appName}?{' '}
             <Link to="/cadastro" className="text-accent underline-offset-4 hover:underline">

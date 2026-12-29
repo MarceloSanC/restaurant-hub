@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { apiFetch, configureAuth } from '@/shared/api/client'
-import type { PosImportPreview, PosImportResult, Product, ProductPage } from '@/shared/api/schema'
+import type { MenuItem, MenuItemPage, PosImportPreview, PosImportResult, Product, ProductPage, UnitMenu } from '@/shared/api/schema'
 import { fetchTransport, setTransport } from '@/shared/api/transport'
 import { compareBytes } from '@/shared/lib/utils'
 import { apiFailure, connectStoredSessionAuth, getDb } from '@/test/helpers'
-import { installMock, loginAs } from '@/test/render'
+import { IDS, installMock, loginAs } from '@/test/render'
 
 /** catalog — `/products` contra o contrato da Stage 9.1 do backend. Semente: 9 produtos, 1 desativado. */
 const page = (query?: Record<string, string | number | boolean>) => apiFetch<ProductPage>('/products', { query })
@@ -131,5 +131,54 @@ describe('/products/pos-import', () => {
     await loginAs('hr')
     expect(await failure(apiFetch('/products/pos-import'))).toMatchObject({ status: 403 })
     expect(await failure(bring({ create: [item('x')] }))).toMatchObject({ status: 403 })
+  })
+})
+
+describe('cardápio: `/menu/items` e o esgotado da unidade', () => {
+  const items = async () => (await apiFetch<MenuItemPage>('/menu/items')).items
+  const SODA = '11000000-0000-4000-8000-000000000006'
+  const edit = (body: object, id = SODA) => apiFetch<MenuItem>(`/menu/items/${id}`, { method: 'PUT', body })
+  const body = { price: '9.90', description: 'Bem gelado', position: 2, on_menu: true, expected_version: 1 }
+  const mark = (sold_out: unknown, id = SODA) => apiFetch(`/units/${IDS.centro}/menu/${id}/sold-out`, { method: 'PUT', body: { sold_out } })
+  const soldOutIn = async (unitId: string) =>
+    (await apiFetch<UnitMenu>(`/units/${unitId}/menu`)).groups.flatMap((g) => g.products).find((p) => p.product_id === SODA)?.sold_out
+
+  it('lista todo produto ativo, com a versão zero de quem nunca foi gravado', async () => {
+    await loginAs('manager')
+    const { id } = await create({ name: 'Taxa de rolha' })
+    const all = await items()
+    expect(all).toHaveLength(9)
+    expect(all.find((i) => i.product_id === id)).toMatchObject({ price: null, description: null, position: 0, on_menu: false, version: 0 })
+    expect(await edit({ ...body, expected_version: 0 }, id)).toMatchObject({ price: '9.90', version: 1 })
+  })
+
+  it('grava os dados inteiros sobre a versão lida; a versão velha é 409', async () => {
+    await loginAs('manager')
+    expect(await edit(body)).toMatchObject({ name: 'Refrigerante lata', price: '9.90', description: 'Bem gelado', position: 2, version: 2 })
+    expect(await failure(edit(body))).toMatchObject({ status: 409, code: 'menu_item_version_conflict' })
+  })
+
+  it.each([
+    [{ price: '100000.00' }, 'invalid_price'],
+    [{ price: '1.999' }, 'invalid_price'],
+    [{ position: 10_000 }, 'invalid_menu_position'],
+    [{ description: 'x'.repeat(501) }, 'invalid_menu_description'],
+  ])('%o é recusado com %s', async (change, code) => {
+    await loginAs('manager')
+    expect(await failure(edit({ ...body, ...change }))).toMatchObject({ status: 422, code })
+  })
+
+  it('o esgotado vale na unidade, e todo papel dela o marca; editar o cardápio, não', async () => {
+    await loginAs('employee')
+    await mark(true)
+    await mark(true)
+    expect(await soldOutIn(IDS.centro)).toBe(true)
+    expect(await failure(edit(body))).toMatchObject({ status: 403, type: 'forbidden' })
+    expect(await failure(mark('sim'))).toMatchObject({ status: 422, type: 'validation_error' })
+    await loginAs('owner')
+    expect(await soldOutIn(IDS.shopping)).toBe(false)
+    await mark(false)
+    expect(await soldOutIn(IDS.centro)).toBe(false)
+    expect(await failure(mark(true, '11000000-0000-4000-8000-00000000ffff'))).toMatchObject({ status: 404, code: 'product_not_found' })
   })
 })

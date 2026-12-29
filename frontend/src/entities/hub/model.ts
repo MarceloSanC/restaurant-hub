@@ -1,58 +1,71 @@
-import type { AttendanceStatus, HubOverview } from '@/shared/api/planned'
+import type { AttendanceStatus, HubOverview } from '@/shared/api/schema'
 import { emptyAttendanceCounts, punctualityOf } from '@/entities/timeclock'
 
-/** Indicadores do hub para um recorte (uma unidade ou todas as linhas da resposta). */
+/**
+ * Indicadores do hub para um recorte (uma unidade ou todas as linhas da resposta). `null` é "não se sabe",
+ * e nunca vira zero (`panels.md` §2 do backend).
+ */
 export interface HubTotals {
-  demandedSlots: number
-  filledSlots: number
-  /** Vagas preenchidas ÷ vagas pedidas; `null` quando não há demanda no período. */
+  demandedSlots: number | null
+  filledSlots: number | null
+  /** Vagas preenchidas ÷ vagas pedidas; `null` sem escala ou sem vaga pedida. */
   coverage: number | null
-  /** Soma das cargas de quem tem jornada fixa, proporcional ao período. */
-  contractedMinutes: number
-  scheduledMinutes: number
-  workedMinutes: number
-  fixedMinutes: number
-  onDemandMinutes: number
-  /** Horas escaladas de extras ÷ horas escaladas; `null` sem horas escaladas. */
+  /** Soma das cargas de quem tem jornada fixa, proporcional aos dias com escala. */
+  contractedMinutes: number | null
+  scheduledMinutes: number | null
+  workedMinutes: number | null
+  /** O previsto dos mesmos turnos de `workedMinutes`: é com ele que se compara. */
+  comparedMinutes: number
+  /** Turnos fora de `workedMinutes` e de `comparedMinutes`, porque não se sabe quanto a pessoa trabalhou. */
+  unknownShifts: number
+  /** Trabalho fora da escala, à parte. */
+  unscheduledMinutes: number | null
+  /** As três partes do escalado, que não se repetem. As duas últimas nunca se somam num número de "extra". */
+  fixedMinutes: number | null
+  extraPeriodMinutes: number | null
+  onDemandMinutes: number | null
+  /** Horas de quem é sob demanda ÷ horas escaladas; `null` sem horas escaladas. */
   onDemandShare: number | null
   attendance: Record<AttendanceStatus, number>
-  /** Turnos cumpridos no horário ÷ turnos apurados; `null` sem ponto importado. */
+  /** Turnos cumpridos no horário ÷ turnos apurados; `null` sem turno apurado. */
   punctuality: number | null
 }
 
-const ratio = (part: number, whole: number) => (whole > 0 ? part / whole : null)
+export const ratio = (part: number | null, whole: number | null) => (part !== null && whole ? part / whole : null)
+
+/** Soma o que se sabe; `null` quando não se sabe nada. */
+export function sumKnown(values: ReadonlyArray<number | null>): number | null {
+  const known = values.filter((value) => value !== null)
+  return known.length === 0 ? null : known.reduce((total, value) => total + value, 0)
+}
 
 /** Totais do painel. Com `unitId`, considera só as linhas daquela unidade (comparativo). */
 export function summarizeHub(overview: HubOverview, unitId?: string): HubTotals {
   const of = <T extends { unit_id: string }>(rows: readonly T[]) => (unitId ? rows.filter((r) => r.unit_id === unitId) : rows)
-  const totals = {
-    demandedSlots: 0,
-    filledSlots: 0,
-    contractedMinutes: 0,
-    scheduledMinutes: 0,
-    workedMinutes: 0,
-    fixedMinutes: 0,
-    onDemandMinutes: 0,
-  }
-  for (const day of of(overview.coverage)) {
-    totals.demandedSlots += day.demanded_slots
-    totals.filledSlots += day.filled_slots
-  }
-  for (const row of of(overview.hours)) {
-    totals.contractedMinutes += row.contracted_minutes ?? 0
-    totals.scheduledMinutes += row.scheduled_minutes
-    totals.workedMinutes += row.worked_minutes
-  }
-  for (const day of of(overview.on_demand)) {
-    totals.fixedMinutes += day.fixed_minutes
-    totals.onDemandMinutes += day.on_demand_minutes
-  }
+  const [coverage, hours, usage] = [of(overview.coverage), of(overview.hours), of(overview.on_demand)]
+
+  const demandedSlots = sumKnown(coverage.map((day) => day.demanded_slots))
+  const filledSlots = sumKnown(coverage.map((day) => day.filled_slots))
+  const fixedMinutes = sumKnown(usage.map((day) => day.fixed_minutes))
+  const extraPeriodMinutes = sumKnown(usage.map((day) => day.extra_period_minutes))
+  const onDemandMinutes = sumKnown(usage.map((day) => day.on_demand_minutes))
+  const scheduledMinutes = sumKnown([fixedMinutes, extraPeriodMinutes, onDemandMinutes])
   const attendance = emptyAttendanceCounts()
   for (const entry of of(overview.attendance)) attendance[entry.status] += entry.count
   return {
-    ...totals,
-    coverage: ratio(totals.filledSlots, totals.demandedSlots),
-    onDemandShare: ratio(totals.onDemandMinutes, totals.fixedMinutes + totals.onDemandMinutes),
+    demandedSlots,
+    filledSlots,
+    coverage: ratio(filledSlots, demandedSlots),
+    contractedMinutes: sumKnown(hours.map((row) => row.contracted_minutes)),
+    scheduledMinutes,
+    workedMinutes: sumKnown(hours.map((row) => row.worked_minutes)),
+    comparedMinutes: hours.reduce((total, row) => total + row.compared_minutes, 0),
+    unknownShifts: hours.reduce((total, row) => total + row.unknown_shifts, 0),
+    unscheduledMinutes: sumKnown(hours.map((row) => row.unscheduled_minutes)),
+    fixedMinutes,
+    extraPeriodMinutes,
+    onDemandMinutes,
+    onDemandShare: ratio(onDemandMinutes, scheduledMinutes),
     attendance,
     punctuality: punctualityOf(attendance),
   }

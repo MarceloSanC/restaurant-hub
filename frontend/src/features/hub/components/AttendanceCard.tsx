@@ -1,33 +1,60 @@
 import { Bar, BarChart, LabelList, Tooltip, XAxis, YAxis } from 'recharts'
 import { Link } from 'react-router-dom'
-import type { AttendanceStatus } from '@/shared/api/planned'
+import type { AttendanceStatus, HubUnit } from '@/shared/api/schema'
 import { formatNumber, formatPercent, plural } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/button'
 import { Callout } from '@/shared/ui/callout'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
-import { ATTENDANCE_STATUS_INFO, punctualityOf } from '@/entities/timeclock'
+import { ATTENDANCE_STATUS_INFO, punctualityOf, settledShifts } from '@/entities/timeclock'
 import { AXIS_TICK, BAR_RADIUS_RIGHT, BAR_SIZE, CURSOR_FILL, seriesColor } from '../chart-theme'
 import { attendanceSeries } from '../series'
 import { ChartFrame, ChartSummary, ChartTooltip } from './chart-kit'
 
 const formatShifts = (value: number) => plural(value, 'turno', 'turnos')
 
+/** Por que nenhum turno do período tem desfecho, e o que fazer. */
+function whyNothingSettled(units: readonly HubUnit[]): { title: string; text: string; openTimeclock: boolean } {
+  const clocked = units.filter((unit) => unit.has_clock)
+  if (clocked.length === 0) {
+    return {
+      title: 'Sem relógio de ponto configurado',
+      text: 'O realizado sai das marcações do relógio, e quem o configura é o suporte do Restaurant Hub.',
+      openTimeclock: false,
+    }
+  }
+  if (clocked.every((unit) => unit.last_sync_at === null)) {
+    return {
+      title: 'O ponto ainda não foi sincronizado',
+      text: 'O realizado aparece depois da primeira sincronização, na tela de Ponto da unidade.',
+      openTimeclock: true,
+    }
+  }
+  return {
+    title: 'Nenhum turno apurado no período',
+    text: 'Os turnos ainda vão acontecer, ou as marcações do relógio ainda não chegaram até eles.',
+    openTimeclock: true,
+  }
+}
+
 /** Previsto × realizado do período: quantos turnos caíram em cada status do ponto. */
 export function AttendanceCard({
   counts,
+  units,
   timeclockHref,
   className,
 }: {
   counts: Record<AttendanceStatus, number>
-  /** Link para o ponto da unidade (ausente na Unidade Geral). */
+  units: readonly HubUnit[]
+  /** Link para o ponto da unidade (ausente na Unidade Geral e com o módulo Ponto desligado). */
   timeclockHref?: string
   className?: string
 }) {
   const slices = attendanceSeries(counts)
-  const settled = counts.on_time + counts.late + counts.early_leave + counts.absent
+  const settled = settledShifts(counts)
   const punctuality = punctualityOf(counts)
-  const imported = settled + counts.unscheduled > 0
+  const known = settled + counts.unscheduled + counts.incomplete > 0
+  const missing = whyNothingSettled(units)
   const data = slices.map((slice) => ({ label: ATTENDANCE_STATUS_INFO[slice.status].plural, count: slice.count }))
 
   return (
@@ -37,11 +64,12 @@ export function AttendanceCard({
         <CardDescription>Como os turnos do período ficaram segundo as marcações do ponto.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        {!imported ? (
+        {!known ? (
           <Callout
             tone="warning"
-            title="Sem marcações importadas no período"
+            title={missing.title}
             action={
+              missing.openTimeclock &&
               timeclockHref && (
                 <Button asChild variant="outline" size="sm">
                   <Link to={timeclockHref}>Abrir o ponto</Link>
@@ -49,8 +77,7 @@ export function AttendanceCard({
               )
             }
           >
-            O realizado aparece depois de sincronizar o ponto da unidade com o Control iD. Por enquanto os{' '}
-            {formatShifts(counts.pending)} do período estão pendentes.
+            {missing.text} {counts.pending > 0 && `Por enquanto, ${formatShifts(counts.pending)} sem desfecho no período.`}
           </Callout>
         ) : (
           <>
@@ -72,8 +99,11 @@ export function AttendanceCard({
               )}
             </ChartFrame>
             <ChartSummary>
-              Pontualidade de {formatPercent(punctuality)}: {formatNumber(counts.on_time)} de {formatShifts(settled)} já apurados
-              foram cumpridos no horário.
+              {settled > 0
+                ? `Pontualidade de ${formatPercent(punctuality)}: ${formatNumber(counts.on_time)} de ${formatShifts(settled)} já apurados foram cumpridos no horário.`
+                : 'Nenhum turno escalado foi apurado ainda.'}
+              {counts.incomplete > 0 &&
+                ` Fora da conta: ${plural(counts.incomplete, 'batida esquecida', 'batidas esquecidas')}, que o relógio não deixa apurar.`}
             </ChartSummary>
           </>
         )}

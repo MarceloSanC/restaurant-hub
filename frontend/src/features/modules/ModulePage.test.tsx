@@ -69,19 +69,19 @@ describe('ModulePage', () => {
     await renderModule('timeclock', 'owner')
     expect(screen.getByRole('heading', { level: 1, name: 'Ponto' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Escala' })).toHaveAttribute('href', '/modulos/scheduling')
-    expect(screen.getByText(/spike da Stage 7\.1/)).toBeInTheDocument()
+    expect(screen.getByText(/O suporte do Restaurant Hub configura o relógio de cada unidade/)).toBeInTheDocument()
     expect(await screen.findByText('Ligado: aparece no menu.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Desligar em Configurações → Módulos' })).toHaveAttribute('href', '/configuracoes/modulos')
     const card = await screens()
     await within(card).findByText(/abrem em Centro/)
-    expect(linkTargets(card)).toEqual([`/u/${IDS.centro}/ponto`, '/configuracoes/ponto'])
+    expect(linkTargets(card)).toEqual([`/u/${IDS.centro}/ponto`, `/u/${IDS.centro}/ponto/pessoas`, '/configuracoes/ponto'])
   })
 
   it('Ponto: o RH abre o relatório, mas não as tolerâncias', async () => {
     await renderModule('timeclock', 'hr')
     const card = await screens()
     await within(card).findByText(/abrem em Centro/)
-    expect(linkTargets(card)).toEqual([`/u/${IDS.centro}/ponto`])
+    expect(linkTargets(card)).toEqual([`/u/${IDS.centro}/ponto`, `/u/${IDS.centro}/ponto/pessoas`])
     expect(screen.queryByRole('link', { name: /Configurações → Módulos/ })).not.toBeInTheDocument()
   })
 
@@ -144,10 +144,10 @@ describe('ModulePage', () => {
     expect(within(card).queryByRole('link')).not.toBeInTheDocument()
   })
 
-  it('Pedidos em mesa para o funcionário: Mesas e Cozinha da unidade', async () => {
+  it('Pedidos em mesa para o funcionário: Mesas, Cozinha e Cardápio da unidade', async () => {
     await renderModule('table-orders', 'employee')
     const card = await screens()
-    expect(linkTargets(card)).toEqual([`/u/${IDS.centro}/mesas`, `/u/${IDS.centro}/cozinha`])
+    expect(linkTargets(card)).toEqual([`/u/${IDS.centro}/mesas`, `/u/${IDS.centro}/cozinha`, `/u/${IDS.centro}/cardapio`])
   })
 
   it('Vendas: leva às telas da unidade; para o RH, nenhuma', async () => {

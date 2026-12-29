@@ -3,14 +3,22 @@ import { MailCheck } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link } from 'react-router-dom'
-import { errorMessage } from '@/shared/api/errors'
+import { errorMessage, isApiError } from '@/shared/api/errors'
 import { Button } from '@/shared/ui/button'
 import { Callout } from '@/shared/ui/callout'
 import { Field, FormError } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
 import { authApi } from '@/entities/session'
 import { AuthLayout } from './AuthLayout'
+import { waitBeforeRetry } from './attempt-limit'
 import { forgotSchema, type ForgotValues } from './schemas'
+
+function resetErrorMessage(error: unknown): string {
+  if (isApiError(error) && error.status === 429) {
+    return `Foram muitos pedidos seguidos. Veja se o link já chegou por e-mail; se não, espere ${waitBeforeRetry(error)} e peça de novo.`
+  }
+  return errorMessage(error)
+}
 
 /**
  * Pedido de redefinição. O backend responde 202 SEMPRE (não revela se a conta existe),
@@ -29,7 +37,7 @@ export function ForgotPasswordPage() {
       await authApi.requestPasswordReset({ email: values.email })
       setSentTo(values.email)
     } catch (error) {
-      setServerError(errorMessage(error))
+      setServerError(resetErrorMessage(error))
     }
   }
 

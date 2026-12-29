@@ -92,9 +92,9 @@ export const MODULE_DETAILS: Record<ModuleId, ModuleDetails> = {
   },
   timeclock: {
     summary:
-      'Traz as marcações do relógio Control iD (sincronização agendada ou pelo botão) e compara com a escala publicada: para cada turno, o previsto, o realizado e o status — pontual, atraso, saída antecipada, falta ou marcação fora da escala —, com tolerâncias configuráveis. Na v1 é só relatório: sem alertas em tempo real e sem valores monetários.',
+      'Traz as marcações do relógio Control iD, pelo botão da tela, e compara com a escala publicada: para cada turno, o previsto, o realizado e o status — pontual, atraso, saída antecipada, falta, batida esquecida ou marcação fora da escala —, com tolerâncias configuráveis. É só relatório: sem alertas em tempo real e sem valores monetários.',
     businessResult: 'O previsto × realizado fica visível por funcionário e por dia, sem conferência manual.',
-    stages: 'Stages 7.1 → 7.4',
+    stages: 'Stages 7.1 → 7.5',
     dependencies: [
       {
         label: 'Escala',
@@ -102,8 +102,8 @@ export const MODULE_DETAILS: Record<ModuleId, ModuleDetails> = {
         moduleId: 'scheduling',
       },
       {
-        label: 'Conta do Control iD Cloud',
-        reason: 'A integração com a API em nuvem do relógio é validada no spike da Stage 7.1, com a conta real do piloto.',
+        label: 'Relógio Control iD ligado ao RHiD',
+        reason: 'O suporte do Restaurant Hub configura o relógio de cada unidade com a conta do RHiD do restaurante.',
       },
     ],
     links: [
@@ -112,27 +112,34 @@ export const MODULE_DETAILS: Record<ModuleId, ModuleDetails> = {
         description: 'Previsto × realizado da unidade, semana a semana.',
         to: (unitId) => `/u/${unitId}/ponto`,
         needsUnit: true,
-        permission: 'view_timeclock',
+        permission: 'manage_attendance',
+      },
+      {
+        label: 'Pessoas do relógio',
+        description: 'Qual funcionário é cada pessoa cadastrada no relógio.',
+        to: (unitId) => `/u/${unitId}/ponto/pessoas`,
+        needsUnit: true,
+        permission: 'manage_staff',
       },
       {
         label: 'Tolerâncias do ponto',
-        description: 'Conexão com o relógio, tolerâncias de atraso e de saída antecipada.',
+        description: 'Quantos minutos de atraso e de saída antecipada não contam.',
         to: () => '/configuracoes/ponto',
         needsUnit: false,
-        permission: 'manage_schedule_settings',
+        permission: 'manage_tenant',
       },
     ],
   },
   hub: {
     summary:
-      'Os painéis da direção sobre a escala: cobertura da demanda, horas contratadas × escaladas × cumpridas, uso de extras e pontualidade. Cada unidade tem a sua visão e o dono tem a Unidade Geral, que soma e compara as unidades do restaurante.',
+      'Os painéis da direção sobre a escala: cobertura da demanda, horas contratadas × escaladas × cumpridas, horas sob demanda, período extra e pontualidade. Cada unidade tem a sua visão, e a Unidade Geral soma e compara as unidades: todas para o dono, as suas para o gerente.',
     businessResult:
       'Os diretores analisam a operação — cobertura, cumprimento e extras — por unidade e na Unidade Geral.',
     stages: 'Stages 8.1 → 8.2',
     dependencies: [
       {
         label: 'Escala',
-        reason: 'Cobertura, horas escaladas e uso de extras saem da escala publicada.',
+        reason: 'Cobertura, horas escaladas, sob demanda e período extra saem da escala publicada.',
         moduleId: 'scheduling',
       },
       {
@@ -243,9 +250,9 @@ export const MODULE_DETAILS: Record<ModuleId, ModuleDetails> = {
   },
   'table-orders': {
     summary:
-      'As mesas de cada unidade: abrir o atendimento, lançar os pedidos pelo cardápio, ver a conta e encerrar. Cada pedido cai na fila da cozinha, que anda de recebido a entregue numa tela fixa ou no celular. Cada mesa tem um QR code para imprimir; a página em que o cliente pede sozinho vem na próxima entrega.',
+      'As mesas de cada unidade: abrir o atendimento, lançar os pedidos pelo cardápio, ver a conta e encerrar. Cada pedido cai na fila da cozinha, que anda de recebido a entregue numa tela fixa ou no celular. Cada mesa tem um QR code para imprimir: com a mesa aberta pela equipe, o cliente vê o cardápio, pede e acompanha pelo próprio celular.',
     businessResult: 'O pedido chega à cozinha sem papel, e todo mundo vê a mesma conta da mesa.',
-    stages: 'Stages 11.1 a 11.4 do backend; a página do cliente e a edição do cardápio vêm na 11.2 do frontend',
+    stages: 'Stages 11.1 a 11.4 do backend',
     dependencies: [
       {
         label: 'Cardápio com preço',
@@ -270,6 +277,20 @@ export const MODULE_DETAILS: Record<ModuleId, ModuleDetails> = {
         to: (unitId) => `/u/${unitId}/cozinha`,
         needsUnit: true,
         permission: 'operate_ordering',
+      },
+      {
+        label: 'Cardápio da unidade',
+        description: 'O que está à venda, para marcar o que esgotou.',
+        to: (unitId) => `/u/${unitId}/cardapio`,
+        needsUnit: true,
+        permission: 'operate_menu',
+      },
+      {
+        label: 'Editar o cardápio',
+        description: 'Preço, descrição, ordem e o que aparece, em todas as unidades.',
+        to: () => '/cardapio',
+        needsUnit: false,
+        permission: 'manage_products',
       },
     ],
   },

@@ -27,11 +27,13 @@ interface Route {
 export class HttpError extends Error {
   readonly status: number
   readonly body: unknown
+  readonly retryAfter: number | undefined
 
-  constructor(status: number, body: unknown) {
+  constructor(status: number, body: unknown, retryAfter?: number) {
     super(typeof body === 'object' && body && 'detail' in body ? String((body as { detail: unknown }).detail) : `HTTP ${status}`)
     this.status = status
     this.body = body
+    this.retryAfter = retryAfter
   }
 }
 
@@ -56,6 +58,8 @@ type Bc =
   | 'billing_error'
   | 'pos_error'
   | 'delivery_error'
+  | 'timeclock_error'
+  | 'hub_error'
 export const notFound = (type: Bc, detail: string, extra: Record<string, unknown> = {}) =>
   new HttpError(404, { detail, type, ...extra })
 export const conflict = (type: Bc, detail: string, extra: Record<string, unknown> = {}) =>
@@ -122,7 +126,7 @@ export class MockRouter {
           headers: request.headers,
         })
       } catch (error) {
-        if (error instanceof HttpError) return { status: error.status, body: error.body }
+        if (error instanceof HttpError) return { status: error.status, body: error.body, retryAfter: error.retryAfter }
         console.error('[mock] handler lançou erro não tratado', error)
         return { status: 500, body: 'Internal Server Error' }
       }
@@ -151,6 +155,15 @@ export function optStr(obj: Record<string, unknown>, key: string): string | unde
   if (value === undefined || value === null) return undefined
   if (typeof value !== 'string') throw invalidRequest()
   return value
+}
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+
+/** A chave do envio, na forma em que o backend a guarda. */
+export function optUuid(obj: Record<string, unknown>, key: string): string | undefined {
+  const value = optStr(obj, key)
+  if (value !== undefined && !UUID.test(value)) throw invalidRequest()
+  return value?.toLowerCase()
 }
 
 export function strList(obj: Record<string, unknown>, key: string, fallback?: string[]): string[] {

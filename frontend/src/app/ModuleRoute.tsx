@@ -34,12 +34,13 @@ function ModuleOff({ label }: { label: string }) {
 /**
  * Rotas de um módulo que o restaurante pode desligar: desligado, o link antigo cai aqui em vez de abrir
  * a tela. Não é controle de acesso: o backend segue respondendo a quem tem a permissão (ADR 13.6.0001
- * §4 do backend). Com `children`, serve a uma seção que já tem página em volta (Configurações).
+ * §4 do backend). Com `children`, serve a uma seção que já tem página em volta (Configurações). `or` é outro
+ * módulo que também usa a tela: basta um dos dois ligado.
  */
-export function ModuleRoute({ id, children }: { id: ModuleId; children?: ReactNode }) {
+export function ModuleRoute({ id, or, children }: { id: ModuleId; or?: ModuleId; children?: ReactNode }) {
   const { tenantId } = useSession()
   const { preferences, loading } = useModules(tenantId)
-  if (preferences[id]) return children ?? <Outlet />
+  if (preferences[id] || (or && preferences[or])) return children ?? <Outlet />
   const label = getModule(id)?.label ?? id
   const state = loading ? <PageSkeleton rows={3} /> : <ModuleOff label={label} />
   if (children) return state

@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
+import { createResend } from '@/shared/api/request-id'
 import type { StockEntry, StockItem } from '@/shared/api/schema'
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
@@ -75,12 +76,14 @@ function MovementForm({ unitId, movement, onClose }: { unitId: string; movement:
   const [note, setNote] = useState('')
   const [submitted, setSubmitted] = useState(false)
 
+  const [resend] = useState(createResend)
+
   const parsed = parseQuantity(quantity, item.measure, { zeroAllowed: kind === 'count' })
+  const typed = { quantity: parsed.ok ? parsed.value : null, note: note.trim() || null }
   const save = useMutation({
-    mutationFn: (value: string) => {
-      const body = { note: note.trim() || null }
-      if (kind === 'count') return stockApi.count(unitId, item.ingredient_id, { ...body, counted_quantity: value })
-      return stockApi[kind](unitId, item.ingredient_id, { ...body, quantity: value })
+    mutationFn: (body: { quantity: string; note: string | null }) => {
+      if (kind === 'count') return stockApi.count(unitId, item.ingredient_id, { counted_quantity: body.quantity, note: body.note })
+      return resend(body, (request_id) => stockApi[kind](unitId, item.ingredient_id, { ...body, request_id }))
     },
     // Também na falha: se o lançamento entrou sem a resposta chegar, o saldo novo aparece.
     onSettled: refresh,
@@ -90,13 +93,16 @@ function MovementForm({ unitId, movement, onClose }: { unitId: string; movement:
     event.preventDefault()
     setSubmitted(true)
     if (!parsed.ok || save.isPending) return
-    save.mutate(parsed.value, {
+    save.mutate({ ...typed, quantity: parsed.value }, {
       onSuccess: (entry) => {
         announce(movement, entry)
         onClose()
       },
     })
   }
+
+  const edited = JSON.stringify(save.variables) !== JSON.stringify(typed)
+  const problem = kind === 'count' ? stockErrorMessage(save.error) : movementErrorMessage(save.error, edited)
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
@@ -134,7 +140,7 @@ function MovementForm({ unitId, movement, onClose }: { unitId: string; movement:
           )}
         </Field>
       </FieldGroup>
-      <FormError message={save.isError ? (kind === 'count' ? stockErrorMessage : movementErrorMessage)(save.error) : null} />
+      <FormError message={save.isError ? problem : null} />
       <DialogFooter>
         <DialogClose asChild>
           <Button variant="outline">Cancelar</Button>
