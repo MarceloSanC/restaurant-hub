@@ -1,12 +1,16 @@
 import type { TimeclockSettings } from '@/shared/api/planned'
 import type {
   AccountStatus,
+  Courier,
+  Delivery,
+  DeliveryRun,
   Employee,
   Measure,
   OperationalCalendar,
   OrderStatus,
   Product,
   Role,
+  RunStop,
   SalesSource,
   ScheduleSummary,
   SchedulingSettings,
@@ -269,6 +273,23 @@ export interface MockPosConnection {
 
 export type MockShopLink = ShopLink & { tenant_id: string }
 
+export type MockCourier = Courier & { unit_id: string }
+
+/** Valor em centavos inteiros: soma exata. */
+export type MockDelivery = Omit<Delivery, 'amount_due'> & { unit_id: string; amount_due: number }
+
+/** A parada guarda a cópia do desfecho; a entrega e o link do mapa saem na leitura. */
+export type MockRunStop = Omit<RunStop, 'delivery' | 'map_url'> & { delivery_id: string }
+export type MockDeliveryRun = Omit<DeliveryRun, 'stops'> & { unit_id: string; stops: MockRunStop[] }
+
+/** O link da saída, do entregador que ela tinha ao gerá-lo; no máximo um por saída. */
+export interface MockCourierLink {
+  run_id: string
+  courier_id: string
+  token: string
+  issued_at: string
+}
+
 export interface MockEmail {
   id: string
   to: string
@@ -309,6 +330,10 @@ export interface MockDb {
   salesDays: MockSalesDay[]
   posConnections: MockPosConnection[]
   shopLinks: MockShopLink[]
+  couriers: MockCourier[]
+  deliveries: MockDelivery[]
+  deliveryRuns: MockDeliveryRun[]
+  courierLinks: MockCourierLink[]
   outbox: MockEmail[]
 }
 

@@ -3,6 +3,7 @@ import type { Transport } from '@/shared/api/transport'
 import { configureDb, getDb, saveDb } from './db'
 import { refuseWriteWhenReadOnly, registerBillingHandlers } from './handlers/billing'
 import { registerCatalogHandlers } from './handlers/catalog'
+import { registerDeliveryHandlers } from './handlers/delivery'
 import { registerHubHandlers } from './handlers/hub'
 import { registerIdentityHandlers } from './handlers/identity'
 import { registerInventoryHandlers } from './handlers/inventory'
@@ -49,6 +50,7 @@ export function buildMockRouter(): MockRouter {
   registerBillingHandlers(router)
   registerSignupHandlers(router)
   registerPosHandlers(router)
+  registerDeliveryHandlers(router)
   return router
 }
 
