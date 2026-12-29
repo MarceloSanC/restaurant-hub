@@ -472,6 +472,28 @@ def test_a_lista_e_a_do_dia_da_unidade(world: World) -> None:
     assert _day(world, date(2026, 12, 29)).runs == ()
 
 
+def test_a_saida_das_23h_ainda_na_rua_esta_na_lista_de_hoje_as_00h01(world: World) -> None:
+    """Issue #440. Em São Paulo, 23h do dia 28 é 2h UTC do dia 29."""
+    world.clock.advance(datetime(2026, 12, 29, 2, tzinfo=UTC) - NOW)
+    left = _depart(world, _create(world, "d1"))
+    planned = _create(world, "d2")
+    cancelled = _create(world, "d3")
+    _run(world, "cancel_run", CancelRunCommand, RunId(cancelled.run_id), cancelled.version)
+    world.clock.advance(timedelta(hours=1, minutes=1))
+
+    today = _day(world, None)
+
+    assert (today.day, today.runs) == (date(2026, 12, 29), ())
+    assert today.open_from_previous_days == (left, planned)
+    assert today.open_from_previous_days_total == len(today.open_from_previous_days)
+    assert _day(world, date(2026, 12, 29)) == today
+    # A do dia em que ela foi aberta não muda, nem a de amanhã a traz.
+    yesterday = _day(world, date(2026, 12, 28))
+    assert [run.run_id for run in yesterday.runs[:2]] == [left.run_id, planned.run_id]
+    for other in (yesterday, _day(world, date(2026, 12, 30))):
+        assert (other.open_from_previous_days, other.open_from_previous_days_total) == ((), 0)
+
+
 def test_o_endereco_apagado_deixa_a_parada_sem_link(world: World) -> None:
     run = _create(world, "d1")
     world.deliveries.erase_customer_data(NOW)

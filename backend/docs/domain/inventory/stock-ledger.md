@@ -145,7 +145,9 @@ O admin da plataforma alcança o estoque quando entra no restaurante como dono.
    não o dia inteiro como na nota (§8.5), porque refazer é uma operação só e nada entra duas vezes.
 5. O dia acaba às 05:00 da manhã seguinte, no fuso da unidade. **Contagem feita no fechamento, antes
    disso, não é reconhecida**, e a primeira baixa tira o consumo por cima dela; a contagem seguinte
-   acerta. Se o dia foi baixado antes de acabar, vale o instante dessa primeira baixa.
+   acerta. Se o dia foi baixado antes de acabar, vale o instante dessa primeira baixa: o insumo contado
+   depois dela fica como a contagem deixou, sem desconto em dobro, e o que ele gastar até o fim do dia só
+   entra na contagem seguinte. A tela avisa que a baixa é parcial.
 6. O que foi vendido sem produto ligado ao código, ou sem ficha, não baixa e **vem listado com o
    motivo**. Não derruba o dia.
 7. Dia que ninguém importou não se baixa. Dia importado sem venda desfaz a baixa que houver.

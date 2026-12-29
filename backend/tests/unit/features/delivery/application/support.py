@@ -105,7 +105,7 @@ from tests.unit.features.delivery.domain.support import T1, U1, courier, deliver
 NOW = datetime(2026, 12, 28, 22, tzinfo=UTC)
 DETAILS = DeliveryDetails("Ana", "Rua B, 2", "11 90000-0000", Decimal("12.5"), "Sem cebola")
 
-LIMITS = CourierLimits(per_origin=40, per_run=20)
+LIMITS = CourierLimits(per_origin=40, refused_per_origin=15, per_run=20)
 
 
 @dataclass

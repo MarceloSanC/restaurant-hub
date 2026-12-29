@@ -3600,6 +3600,9 @@ export interface components {
         /**
          * DeliveryDayResponse
          * @description As entregas digitadas num dia da unidade; `day` diz qual, no calendário dela.
+         *
+         *     `open_from_previous_days` só vem preenchida na lista de hoje: as digitadas antes que ainda não
+         *     terminaram, no máximo as 50 mais recentes. O total conta todas.
          */
         DeliveryDayResponse: {
             /**
@@ -3609,6 +3612,10 @@ export interface components {
             day: string;
             /** Deliveries */
             deliveries: components["schemas"]["DeliveryResponse"][];
+            /** Open From Previous Days */
+            open_from_previous_days: components["schemas"]["DeliveryResponse"][];
+            /** Open From Previous Days Total */
+            open_from_previous_days_total: number;
         };
         /**
          * DeliveryResponse
@@ -5208,6 +5215,9 @@ export interface components {
         /**
          * RunDayResponse
          * @description As saídas abertas num dia da unidade; `day` diz qual, no calendário dela.
+         *
+         *     `open_from_previous_days` só vem preenchida na lista de hoje: as de dias anteriores ainda em
+         *     montagem ou em rota, no máximo as 50 mais recentes. O total conta todas.
          */
         RunDayResponse: {
             /**
@@ -5217,6 +5227,10 @@ export interface components {
             day: string;
             /** Runs */
             runs: components["schemas"]["RunResponse"][];
+            /** Open From Previous Days */
+            open_from_previous_days: components["schemas"]["RunResponse"][];
+            /** Open From Previous Days Total */
+            open_from_previous_days_total: number;
         };
         /**
          * RunResponse

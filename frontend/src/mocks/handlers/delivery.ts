@@ -207,8 +207,15 @@ function assemble(unitId: string, plan: Plan, current: readonly string[]): MockR
   return ids.map((delivery_id) => ({ delivery_id, outcome: null, not_delivered_reason: null, finished_at: null, settled_by: null }))
 }
 
-/** O dia pedido, ou hoje, no fuso da unidade; e o que foi criado nele, por hora. */
-function dayOf<T extends { unit_id: string; created_at: string }>(req: MockRequest, unitId: string, rows: readonly T[]): { day: string; found: T[] } {
+/** Quantas de dias anteriores a lista de hoje traz: as mais recentes. */
+const MAX_OPEN_FROM_PREVIOUS_DAYS = 50
+
+/** O dia pedido, ou hoje, no fuso da unidade; o que foi criado nele, por hora; e, só hoje, o que ficou aberto antes. */
+function dayOf<T extends { unit_id: string; created_at: string; finished_at: string | null }>(
+  req: MockRequest,
+  unitId: string,
+  rows: readonly T[],
+): { day: string; found: T[]; earlier: T[] } {
   const timeZone = getDb().units.find((unit) => unit.id === unitId)?.timezone ?? 'America/Sao_Paulo'
   const calendar = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
   const asked = req.query.get('day')
@@ -219,11 +226,15 @@ function dayOf<T extends { unit_id: string; created_at: string }>(req: MockReque
       throw invalidRequest()
     }
   }
-  const day = asked ?? calendar.format(new Date())
-  const found = rows
-    .filter((row) => row.unit_id === unitId && calendar.format(new Date(row.created_at)) === day)
-    .sort((a, b) => a.created_at.localeCompare(b.created_at))
-  return { day, found }
+  const today = calendar.format(new Date())
+  const day = asked ?? today
+  const ofUnit = rows.filter((row) => row.unit_id === unitId).sort((a, b) => a.created_at.localeCompare(b.created_at))
+  const createdOn = (row: T) => calendar.format(new Date(row.created_at))
+  return {
+    day,
+    found: ofUnit.filter((row) => createdOn(row) === day),
+    earlier: day === today ? ofUnit.filter((row) => row.finished_at === null && createdOn(row) < day) : [],
+  }
 }
 
 /** 256 bits em base64url, como o sorteio do backend. */
@@ -275,8 +286,13 @@ export function registerDeliveryHandlers(router: MockRouter): void {
 
   // ── entregas ──
   router.get('/units/:unitId/deliveries', (req) => {
-    const { day, found } = dayOf(req, allow(req), getDb().deliveries)
-    return ok({ day, deliveries: found.map(toDelivery) } satisfies DeliveryDay)
+    const { day, found, earlier } = dayOf(req, allow(req), getDb().deliveries)
+    return ok({
+      day,
+      deliveries: found.map(toDelivery),
+      open_from_previous_days: earlier.slice(-MAX_OPEN_FROM_PREVIOUS_DAYS).map(toDelivery),
+      open_from_previous_days_total: earlier.length,
+    } satisfies DeliveryDay)
   })
 
   router.post('/units/:unitId/deliveries', (req) => {
@@ -324,8 +340,13 @@ export function registerDeliveryHandlers(router: MockRouter): void {
 
   // ── saídas ──
   router.get('/units/:unitId/runs', (req) => {
-    const { day, found } = dayOf(req, allow(req), getDb().deliveryRuns)
-    return ok({ day, runs: found.map(toRun) } satisfies RunDay)
+    const { day, found, earlier } = dayOf(req, allow(req), getDb().deliveryRuns)
+    return ok({
+      day,
+      runs: found.map(toRun),
+      open_from_previous_days: earlier.slice(-MAX_OPEN_FROM_PREVIOUS_DAYS).map(toRun),
+      open_from_previous_days_total: earlier.length,
+    } satisfies RunDay)
   })
 
   router.post('/units/:unitId/runs', (req) => {

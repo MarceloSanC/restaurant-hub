@@ -33,6 +33,9 @@ from restaurant_hub.features.delivery.application.errors import (
     InvalidDeliveryDayError,
     UnitTimezoneUnavailableError,
 )
+from restaurant_hub.features.delivery.application.use_cases._day import (
+    MAX_OPEN_FROM_PREVIOUS_DAYS,
+)
 from restaurant_hub.features.delivery.application.use_cases.erase_customer_data import (
     EraseCustomerDataUseCase,
 )
@@ -263,6 +266,40 @@ def test_hoje_e_o_dia_do_relogio_da_unidade(world: World) -> None:
     assert [d.delivery_id for d in today.deliveries] == ["d1", "d2"]
     assert [d.delivery_id for d in _day(world, date(2026, 12, 27)).deliveries] == ["d0"]
     assert [d.delivery_id for d in _day(world, date(2026, 12, 29)).deliveries] == ["d3"]
+
+
+def test_a_entrega_de_ontem_que_nao_terminou_vem_a_parte_na_lista_de_hoje(world: World) -> None:
+    """Issue #440: a pendente e a em rota; a encerrada fica no dia dela."""
+    _dispatch(world)
+    for id_, minute in (("d2", 1), ("d3", 2)):
+        created_at = NOW + timedelta(minutes=minute)
+        world.deliveries.add(delivery(id_, created_at=created_at))
+    _run(world, "fail_delivery", FailDeliveryCommand, DeliveryId("d3"), NotDeliveredReason.OTHER, 1)
+    _at(world, datetime(2026, 12, 29, 3, 1, tzinfo=UTC))
+    world.deliveries.add(delivery("d4", created_at=world.clock.now()))
+
+    today = _day(world, None)
+
+    assert [d.delivery_id for d in today.deliveries] == ["d4"]
+    assert [d.delivery_id for d in today.open_from_previous_days] == ["d1", "d2"]
+    assert today.open_from_previous_days_total == len(today.open_from_previous_days)
+    yesterday = _day(world, date(2026, 12, 28))
+    assert [d.delivery_id for d in yesterday.deliveries] == ["d1", "d2", "d3"]
+    assert (yesterday.open_from_previous_days, yesterday.open_from_previous_days_total) == ((), 0)
+
+
+def test_o_esquecido_ha_semanas_nao_enche_a_lista_nem_some_em_silencio(world: World) -> None:
+    for number in range(MAX_OPEN_FROM_PREVIOUS_DAYS):
+        created_at = NOW + timedelta(seconds=number + 1)
+        world.deliveries.add(delivery(f"e{number:02}", created_at=created_at))
+    _at(world, NOW + timedelta(days=40))
+
+    today = _day(world, None)
+
+    # `d1`, a mais antiga, ficou de fora, e o total a conta.
+    shown = [d.delivery_id for d in today.open_from_previous_days]
+    assert shown == [f"e{number:02}" for number in range(MAX_OPEN_FROM_PREVIOUS_DAYS)]
+    assert today.open_from_previous_days_total == MAX_OPEN_FROM_PREVIOUS_DAYS + 1
 
 
 def test_dia_impossivel_e_unidade_sem_fuso_sao_recusados(world: World) -> None:

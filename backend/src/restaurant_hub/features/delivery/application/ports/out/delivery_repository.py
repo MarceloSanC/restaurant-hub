@@ -14,6 +14,8 @@
   fica. Repetir não muda nada.
 - **L-DE5 — nenhuma falha mostra a linha.** A mensagem e a cadeia da exceção não levam dado do
   cliente (ADR 12.1.0002).
+- **L-DE6 — o que ficou aberto** é o não encerrado criado **antes** do instante. Voltam as `limit`
+  mais recentes, na ordem de L-DE3, e o total, que conta também as que não couberam.
 """
 
 from collections.abc import Collection
@@ -60,6 +62,12 @@ class DeliveryRepository(Protocol):
         self, tenant_id: TenantId, unit_id: UnitId, start: datetime, end: datetime
     ) -> tuple[Delivery, ...]:
         """As entregas da unidade criadas em `[start, end)` (L-DE3)."""
+        ...
+
+    def list_open_created_before(
+        self, tenant_id: TenantId, unit_id: UnitId, before: datetime, limit: int
+    ) -> tuple[tuple[Delivery, ...], int]:
+        """As criadas antes do instante e ainda não encerradas, e quantas são ao todo (L-DE6)."""
         ...
 
     def erase_customer_data(self, created_until: datetime) -> int:

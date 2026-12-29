@@ -13,7 +13,7 @@ import { toast } from '@/shared/ui/misc'
 import { formatQuantity, stockKeys, useRefreshStock } from '@/entities/inventory'
 import { useAuthorName } from '@/entities/users'
 import { stockApi } from '../api'
-import { balanceAfter, isClosedByCount, isDayOpen, isPending, statusOf, type DepletionStatus } from '../lib/depletion'
+import { balanceAfter, isClosedByCount, isDayOpen, isPending, isSalePartial, statusOf, type DepletionStatus } from '../lib/depletion'
 import { depletionErrorMessage } from '../lib/messages'
 
 const STATUS: Record<DepletionStatus, { label: string; tone: 'warning' | 'positive' | 'neutral'; text: string }> = {
@@ -79,15 +79,28 @@ export function DepletionSummary({ unitId, depletion, timezone }: { unitId: stri
             </Button>
           )}
         </div>
-        {actionable && timezone && isDayOpen(depletion.day, timezone) && (
-          <Callout tone="warning" title="Este dia ainda não acabou">
-            Ele vai até as 05:00 da manhã seguinte. Se baixar agora, refaça depois de importar o resto da venda; o insumo que for contado
-            nesse meio-tempo não se corrige mais.
-          </Callout>
-        )}
+        {timezone && status !== 'nothing' && <OpenDayNotice depletion={depletion} timezone={timezone} depleted={!actionable} />}
         <FormError message={save.isError ? depletionErrorMessage(save.error) : null} />
       </CardContent>
     </Card>
+  )
+}
+
+/** A baixa de um dia aberto vale só para a venda que já chegou: diz isso antes e depois de baixar. */
+function OpenDayNotice({ depletion, timezone, depleted }: { depletion: SalesDepletion; timezone: string; depleted: boolean }) {
+  if (isDayOpen(depletion.day, timezone)) {
+    return (
+      <Callout tone="warning" title={depleted ? 'Baixa parcial: este dia ainda não acabou' : 'Este dia ainda não acabou'}>
+        Ele vai até as 05:00 da manhã seguinte. {depleted ? 'Refaça' : 'Se baixar agora, refaça'} depois de importar o resto da venda. O insumo
+        que for contado entre a baixa e a venda completa fica com o saldo da contagem: o que ele gastar depois não sai do estoque sozinho.
+      </Callout>
+    )
+  }
+  if (!isSalePartial(depletion, timezone)) return null
+  return (
+    <Callout tone="info" title="A venda foi importada antes de o dia acabar">
+      Ela chegou em {formatInstant(depletion.sales_imported_at)}. Se a casa ainda vendeu depois disso, importe a venda de novo e refaça a baixa.
+    </Callout>
   )
 }
 

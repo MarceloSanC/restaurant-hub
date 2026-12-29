@@ -305,7 +305,7 @@ async def test_esgotado_fora_do_cardapio_e_preco_enviado_sao_recusados(
 
 async def test_o_limite_por_origem(engine: Engine, settings_e2e: Settings) -> None:
     """O da mesa é medido no use case; aqui, que a configuração chega à borda de verdade."""
-    limites = settings_e2e.model_copy(update={"table_ordering_origin_limit": 5})
+    limites = settings_e2e.model_copy(update={"table_ordering_refused_limit": 5})
     app = create_app(limites)
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as um:
         respostas = [await _ve(um, "n" * 22) for _ in range(7)]

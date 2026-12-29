@@ -105,7 +105,7 @@ T1, U1 = TenantId("t1"), UnitId("u1")
 FREE, BUSY, OFF = DiningTableId("m1"), DiningTableId("m2"), DiningTableId("m3")
 S1, O1 = TableServiceId("s1"), OrderId("o1")
 NOW = datetime(2026, 12, 28, 20, tzinfo=UTC)
-LIMITS = PublicLimits(per_origin=50, per_table=40, orders_per_table=10)
+LIMITS = PublicLimits(per_origin=50, refused_per_origin=45, per_table=40, orders_per_table=10)
 
 
 def line(product: str = "p1", quantity: int = 1, note: str | None = None) -> OrderLine:

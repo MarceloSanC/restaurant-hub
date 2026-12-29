@@ -21,7 +21,7 @@ export function CandidatePicker({
   return (
     <div className="flex flex-col gap-2">
       <ul aria-label="Entregas que podem ir" className="flex max-h-80 flex-col divide-y divide-border overflow-y-auto rounded-md border border-border">
-        {candidates.map(({ delivery, fromYesterday }) => {
+        {candidates.map(({ delivery, fromDay }) => {
           const { delivery_id: id } = delivery
           const position = chosen.indexOf(delivery)
           const reason = delivery.not_delivered_reason ?? attempts.get(id)?.reason
@@ -37,7 +37,7 @@ export function CandidatePicker({
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium wrap-anywhere text-foreground">
                     {customerName(delivery)}
                     {reason && <Badge variant="negative">Não entregue antes: {REASON_LABELS[reason].toLowerCase()}</Badge>}
-                    {fromYesterday && <Badge>De ontem</Badge>}
+                    {fromDay && <Badge>{fromDay}</Badge>}
                   </span>
                   <span className="wrap-anywhere text-muted-foreground">{delivery.customer?.address}</span>
                 </span>

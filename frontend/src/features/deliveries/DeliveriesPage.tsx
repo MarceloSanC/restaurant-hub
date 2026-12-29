@@ -90,8 +90,14 @@ function Deliveries({ unitId }: { unitId: string }) {
   const knownRuns = [...new Map([...recent.runs, ...(runs.data?.runs ?? [])].map((run) => [run.run_id, run])).values()]
   const heldBy = openRunByDelivery(knownRuns)
   const attempts = failedAttempts(knownRuns)
-  const left = day === null ? recent.deliveries.yesterday.filter((d) => d.status === 'pending' || d.status === 'en_route').length : 0
-  const all = deliveries.data?.deliveries ?? []
+  // O servidor só as manda na lista de hoje.
+  const leftOpen = deliveries.data?.open_from_previous_days_total ?? 0
+  const olderDeliveries = leftOpen - (deliveries.data?.open_from_previous_days.length ?? 0)
+  const olderRuns = (runs.data?.open_from_previous_days_total ?? 0) - (runs.data?.open_from_previous_days.length ?? 0)
+  const allRuns = [...(runs.data?.open_from_previous_days ?? []), ...(runs.data?.runs ?? [])]
+  const all = [...(deliveries.data?.open_from_previous_days ?? []), ...(deliveries.data?.deliveries ?? [])]
+  // Num dia passado, tudo é do dia escolhido.
+  const fromDay = (createdAt: string) => (day === null ? recent.dayLabel(createdAt) : null)
   const shown = status ? all.filter((delivery) => delivery.status === status) : all
 
   return (
@@ -138,17 +144,14 @@ function Deliveries({ unitId }: { unitId: string }) {
       </div>
 
       <ConnectionNotice polled={deliveries} what="A lista abaixo é a" />
-      {left > 0 && (
+      {leftOpen > 0 && (
         <Callout
           tone="warning"
-          title={`${plural(left, 'entrega', 'entregas')} de ontem ainda ${left === 1 ? 'está aberta' : 'estão abertas'}`}
-          action={
-            <Button variant="outline" size="sm" onClick={() => goTo(addDays(now, -1))}>
-              Ver ontem
-            </Button>
-          }
+          title={`${plural(leftOpen, 'entrega', 'entregas')} de dias anteriores ainda ${leftOpen === 1 ? 'está aberta' : 'estão abertas'}`}
         >
-          As pendentes de ontem também podem entrar numa saída de hoje.
+          {olderDeliveries > 0
+            ? `Na lista abaixo estão as mais recentes. ${olderDeliveries === 1 ? 'A outra aparece' : `As outras ${olderDeliveries} aparecem`} quando você encerrar estas.`
+            : 'Elas estão na lista abaixo, com o dia de cada uma. As pendentes podem entrar numa saída de hoje.'}
         </Callout>
       )}
 
@@ -162,17 +165,22 @@ function Deliveries({ unitId }: { unitId: string }) {
             <h2 id="runs" className="text-base font-semibold text-foreground">
               Saídas
             </h2>
-            {runs.data?.runs.length === 0 ? (
+            {allRuns.length === 0 ? (
               <p className="text-sm text-muted-foreground">Nenhuma saída {day === null ? 'hoje' : 'neste dia'}.</p>
             ) : (
               <ul aria-label="Saídas" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {[...(runs.data?.runs ?? [])]
+                {[...allRuns]
                   .reverse()
                   .sort((a, b) => Number(isOpenRun(b)) - Number(isOpenRun(a)))
                   .map((run) => (
-                    <RunCard key={run.run_id} unitId={unitId} run={run} courierName={courierName(run.courier_id)} />
+                    <RunCard key={run.run_id} unitId={unitId} run={run} courierName={courierName(run.courier_id)} fromDay={fromDay(run.created_at)} />
                   ))}
               </ul>
+            )}
+            {olderRuns > 0 && (
+              <p className="text-sm text-muted-foreground">
+                Há mais {plural(olderRuns, 'saída aberta', 'saídas abertas')} de dias anteriores: aparecem quando você encerrar estas.
+              </p>
             )}
           </section>
 
@@ -207,6 +215,7 @@ function Deliveries({ unitId }: { unitId: string }) {
                     run={heldBy.get(delivery.delivery_id)}
                     attempt={attempts.get(delivery.delivery_id)}
                     courierName={courierName}
+                    fromDay={fromDay(delivery.created_at)}
                     onEdit={(target) => setEditing({ delivery: target })}
                     onOutcome={setOutcome}
                   />
@@ -220,7 +229,10 @@ function Deliveries({ unitId }: { unitId: string }) {
       <DeliveryDialog
         unitId={unitId}
         target={editing}
-        onReload={async (id) => (await deliveriesApi.deliveries(unitId, day)).deliveries.find((delivery) => delivery.delivery_id === id)}
+        onReload={async (id) => {
+          const read = await deliveriesApi.deliveries(unitId, day)
+          return [...read.deliveries, ...read.open_from_previous_days].find((delivery) => delivery.delivery_id === id)
+        }}
         onCreated={() => {
           // A nova é de hoje e pendente: a lista vai para onde ela aparece.
           if (day !== null || (status !== null && status !== 'pending')) setParams({})

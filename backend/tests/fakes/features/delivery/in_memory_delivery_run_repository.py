@@ -72,6 +72,21 @@ class InMemoryDeliveryRunRepository:
         ]
         return tuple(sorted(found, key=lambda r: (r.created_at, r.id)))
 
+    def list_open_created_before(
+        self, tenant_id: TenantId, unit_id: UnitId, before: datetime, limit: int
+    ) -> tuple[tuple[DeliveryRun, ...], int]:
+        found = sorted(
+            (
+                d
+                for d in self._runs.values()
+                if (d.tenant_id, d.unit_id) == (tenant_id, unit_id)
+                and d.created_at < before
+                and d.status.is_open
+            ),
+            key=lambda d: (d.created_at, d.id),
+        )
+        return tuple(found[-limit:]), len(found)
+
     def _open_runs(self) -> list[DeliveryRun]:
         return [run for run in self._runs.values() if run.status.is_open]
 

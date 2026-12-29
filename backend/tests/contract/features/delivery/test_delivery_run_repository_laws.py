@@ -1,4 +1,4 @@
-"""As leis de `DeliveryRunRepository` (L-RU1 a L-RU5), contra o fake e contra o Postgres.
+"""As leis de `DeliveryRunRepository` (L-RU1 a L-RU6), contra o fake e contra o Postgres.
 
 As que só existem com duas conexões estão em
 `tests/integration/features/delivery/adapters/out/postgres/test_run_concurrency.py`.
@@ -275,3 +275,31 @@ def test_a_lista_e_o_intervalo_semiaberto_por_criacao_e_id(world: World) -> None
         ("b", ("b-2", "b-1")),
         ("last", ("last-2", "last-1")),
     ]
+
+
+def test_a_que_ficou_aberta_antes_do_instante_as_mais_recentes_e_o_total(world: World) -> None:
+    """L-RU6 — o corte é em saídas, com as paradas inteiras; a vazia em montagem também volta."""
+    for id_, ticks in (
+        ("route", 4),
+        ("empty", 3),
+        ("b", 2),
+        ("B", 2),
+        ("cancelled", 1),
+        ("now", 0),
+    ):
+        for number in (1, 2):
+            world.deliveries.add(delivery(f"{id_}-{number}"))
+        planned = run(f"{id_}-2", f"{id_}-1", id_=id_, created_at=CREATED - ticks * _TICK)
+        world.runs.add(planned, ())
+    world.runs.update(_run(world, "route").depart(courier(), LEFT), ())
+    world.runs.update(_run(world, "empty").replan(courier(), []), ())
+    world.runs.update(_run(world, "cancelled").cancel(ENDED), ())
+
+    def listed(limit: int) -> tuple[list[tuple[str, int]], int]:
+        found, total = world.runs.list_open_created_before(T1, U1, CREATED, limit)
+        return [(r.id, len(r.stops)) for r in found], total
+
+    assert listed(9) == ([("route", 2), ("empty", 0), ("B", 2), ("b", 2)], 4)
+    assert listed(2) == ([("B", 2), ("b", 2)], 4)
+    for tenant, unit in ((T1, U2), (T2, U1)):
+        assert world.runs.list_open_created_before(tenant, unit, CREATED, 9) == ((), 0)

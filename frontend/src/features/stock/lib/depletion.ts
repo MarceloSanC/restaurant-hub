@@ -21,4 +21,8 @@ export const balanceAfter = ({ balance, consumed, depleted }: IngredientDepletio
   addQuantities(String(addQuantities(balance, depleted)), consumed, -1)
 
 /** O dia de venda vai até as 05:00 da manhã seguinte, no relógio da unidade (stock-ledger §9.5 do backend). */
-export const isDayOpen = (day: IsoDate, timezone: string): boolean => naiveIn(timezone) < combine(day, '05:00', 1)
+export const isDayOpen = (day: IsoDate, timezone: string, at: Date = new Date()): boolean => naiveIn(timezone, at) < combine(day, '05:00', 1)
+
+/** A venda usada na conta chegou com o dia aberto: pode faltar o que se vendeu depois. */
+export const isSalePartial = ({ day, sales_imported_at }: Pick<SalesDepletion, 'day' | 'sales_imported_at'>, timezone: string): boolean =>
+  isDayOpen(day, timezone, new Date(sales_imported_at))

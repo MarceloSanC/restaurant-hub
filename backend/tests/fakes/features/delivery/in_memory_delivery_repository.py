@@ -64,6 +64,21 @@ class InMemoryDeliveryRepository:
         ]
         return tuple(sorted(found, key=lambda d: (d.created_at, d.id)))
 
+    def list_open_created_before(
+        self, tenant_id: TenantId, unit_id: UnitId, before: datetime, limit: int
+    ) -> tuple[tuple[Delivery, ...], int]:
+        found = sorted(
+            (
+                d
+                for d in self._deliveries.values()
+                if (d.tenant_id, d.unit_id) == (tenant_id, unit_id)
+                and d.created_at < before
+                and not d.status.is_finished
+            ),
+            key=lambda d: (d.created_at, d.id),
+        )
+        return tuple(found[-limit:]), len(found)
+
     def erase_customer_data(self, created_until: datetime) -> int:
         expired = [
             d

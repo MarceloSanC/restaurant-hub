@@ -78,3 +78,20 @@ Configuração candidata: cutoff hour per restaurant · Reversível: sim (nothin
 - Issue #355; `docs/domain/delivery/own-deliveries.md` §5 and §6.
 - [ADR 0.0.0020](./0_0_0020-identity-use-cases-authorize-their-own-target.md),
   [ADR 3.3.0002](./3_3_0002-no-cross-bounded-context-foreign-keys.md).
+
+## Nota — a lista de hoje traz o que ficou aberto antes
+
+**2026-12-29 — issue #440.** Muda §3 e a primeira frase de §Consequences ("Around midnight, an open delivery is
+in yesterday's list; the screen has to ask for it"): quem atende depois da meia-noite perdia de vista a saída que
+estava na rua. A resposta das duas listas, entregas e saídas, ganhou `open_from_previous_days` e
+`open_from_previous_days_total`, preenchidos só quando o dia é o corrente da unidade. O dia de cada uma não muda,
+e a lista de um dia passado continua a mesma.
+
+- **À parte, e não misturado:** quem soma o dia continua somando só `deliveries` ou `runs`, e a objeção registrada
+  em `delivery-day` (a mesma entrega em duas listas) fica visível para quem lê.
+- **Sem prazo, com teto:** voltam as 50 mais recentes e o total de todas. Um corte por idade faria sumir em
+  silêncio a esquecida há semanas; sem teto, ela encheria a lista. É por isso que §5 (sem paginação) continua.
+- Sem migration: a leitura usa `ix_deliveries_unit_created` e `ix_delivery_runs_unit_created`. Se o histórico de
+  uma unidade pesar, o próximo passo é um índice parcial em `finished_at IS NULL`.
+
+Nota *append-only*; o corpo acima não foi editado.

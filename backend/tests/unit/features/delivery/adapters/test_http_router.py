@@ -1,6 +1,7 @@
 """As rotas de delivery sobre os use cases reais e os fakes, sem banco."""
 
 from collections.abc import Callable, Iterator
+from datetime import timedelta
 from http import HTTPStatus
 from typing import Any
 
@@ -38,6 +39,7 @@ _ROUTERS = (router_module, pos_import_module)
 _PLAN = {"courier_id": "c1", "stops": [{"delivery_id": "d1", "expected_version": 1}]}
 
 # (método, caminho, corpo, status)
+_NOTHING_OPEN = {"open_from_previous_days": [], "open_from_previous_days_total": 0}
 _ROUTES: dict[str, tuple[str, str, Any, HTTPStatus]] = {
     "list_couriers": ("GET", "/units/u1/couriers", None, HTTPStatus.OK),
     "create_courier": ("POST", "/units/u1/couriers", _NEW_COURIER, HTTPStatus.CREATED),
@@ -235,7 +237,7 @@ def test_a_entrega_pela_borda(client: TestClient) -> None:
     assert (dispatched["status"], dispatched["courier_id"]) == ("en_route", "c1")
     assert dispatched["dispatched_at"] == "2026-12-28T22:00:00Z"
     assert (delivered["status"], delivered["finished_at"]) == ("delivered", "2026-12-28T22:00:00Z")
-    assert listed == {"day": "2026-12-28", "deliveries": [delivered, created]}
+    assert listed == {"day": "2026-12-28", "deliveries": [delivered, created], **_NOTHING_OPEN}
 
 
 def test_a_entrega_que_nao_aconteceu_leva_o_motivo(client: TestClient) -> None:
@@ -256,7 +258,26 @@ def test_o_dado_vencido_sai_nulo_e_a_entrega_continua(client: TestClient, world:
 def test_o_dia_pedido_vai_ao_use_case(client: TestClient) -> None:
     response = client.get("/units/u1/deliveries?day=2026-12-27", headers=_ANA)
 
-    assert response.json() == {"day": "2026-12-27", "deliveries": []}
+    assert response.json() == {"day": "2026-12-27", "deliveries": [], **_NOTHING_OPEN}
+
+
+def test_o_que_ficou_aberto_ontem_sai_a_parte_na_lista_de_hoje(
+    client: TestClient, world: World
+) -> None:
+    run = _call(client, "create_run")
+    (delivery_,) = (stop["delivery"] for stop in run["stops"])
+    world.clock.advance(timedelta(days=1))
+
+    for name, field, still_open in (
+        ("list_deliveries", "deliveries", delivery_),
+        ("list_runs", "runs", run),
+    ):
+        assert _call(client, name) == {
+            "day": "2026-12-29",
+            field: [],
+            "open_from_previous_days": [still_open],
+            "open_from_previous_days_total": 1,
+        }
 
 
 @pytest.mark.parametrize("day", ["9999-12-31", "hoje", "2026-02-30"])
@@ -330,7 +351,7 @@ def test_a_saida_pela_borda(client: TestClient, world: World) -> None:
         ("not_delivered", "customer_absent", "team"),
         ("delivered", None, "team"),
     ]
-    assert listed == {"day": "2026-12-28", "runs": [ended]}
+    assert listed == {"day": "2026-12-28", "runs": [ended], **_NOTHING_OPEN}
 
 
 @pytest.mark.parametrize(
