@@ -5,7 +5,7 @@ when-use: Reference before adding character validation to a verbatim name field,
 keywords: [adr, domain, validation, nul-byte, dataerror, verbatim, fake-parity, layer-expansion, staff, enum]
 status: accepted
 created_at: 2026-08-12
-updated_at: 2026-08-12
+updated_at: 2026-12-29
 adr_id: 3.4.0003
 decision: Employee and JobFunction reject names containing the NUL byte in the domain (Stage 3.1 layer expansion), so fake and Postgres agree by construction instead of the boundary translating psycopg.DataError; and DayPeriod gains from_string raising InvalidDayPeriodError, so text-to-enum conversion fails as a domain error rather than a 500
 context_stage: 3.4-staff-access-scope
@@ -161,3 +161,10 @@ stated acceptance criterion.
   translation), ADR 3.2.0005 (precedent for a later Stage amending 3.1's domain)
 - `src/restaurant_hub/features/identity/domain/value_objects/role.py`
   (`from_string`)
+
+## Nota — o nome novo de staff tem teto (issue #451)
+
+**2026-12-29 — [ADR 0.0.0041](./0_0_0041-every-input-has-a-limit-checked-on-the-way-in.md) §1 e §3.** A
+Decisão 2 mantinha válidas as strings longas. O nome **novo** de funcionário e de função passa a ter até 120
+caracteres, conferidos ao criar e ao renomear, e não no construtor: o nome gravado antes do teto continua
+legível e é copiado para outra unidade como está. Nota *append-only*; o corpo acima não foi editado.

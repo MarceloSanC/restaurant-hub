@@ -42,6 +42,7 @@ from restaurant_hub.features.staff.application.use_cases._unit_enablement import
 )
 from restaurant_hub.features.staff.domain.entities.job_function import JobFunction
 from restaurant_hub.features.staff.domain.value_objects.identifiers import JobFunctionId
+from restaurant_hub.features.staff.domain.value_objects.new_name import assert_new_name
 from restaurant_hub.shared.application.ports.out.id_generator import IdGenerator
 
 
@@ -79,6 +80,7 @@ class CreateJobFunctionUseCase:
         # (1) Construção: o domínio rejeita o nome vazio e o conjunto de unidades
         # vazio aqui, antes do port. A habilitação é passada **sempre** explícita —
         # o default da entidade é o da migration, não uma escolha deste use case.
+        assert_new_name("função", command.name)
         job_function = JobFunction(
             id=JobFunctionId(str(self._id_generator.next_id())),
             tenant_id=command.tenant_id,

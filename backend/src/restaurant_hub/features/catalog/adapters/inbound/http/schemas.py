@@ -31,6 +31,7 @@ from restaurant_hub.features.catalog.application.use_cases.import_pos_products i
     MAX_IMPORT_ITEMS,
 )
 from restaurant_hub.features.catalog.domain.exceptions.errors import InvalidPriceError
+from restaurant_hub.shared.application.input_limits import MAX_ID_LENGTH
 
 # Só dígitos ASCII, ponto decimal e sinal. `Decimal()` aceitaria também `1_000`, `1e3`, `NaN`,
 # espaço em volta e dígitos de outros alfabetos.
@@ -157,7 +158,7 @@ class PosProductLinkRequest(BaseModel):
     """O código do PDV de um produto já cadastrado sem código."""
 
     pos_code: str
-    product_id: str
+    product_id: str = Field(max_length=MAX_ID_LENGTH)
 
 
 class ImportPosProductsRequest(BaseModel):

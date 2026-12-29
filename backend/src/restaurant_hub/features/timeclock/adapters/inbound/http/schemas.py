@@ -14,7 +14,7 @@ Os requests recusam campo desconhecido, para que um nome errado não vire ausên
 from collections import Counter
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
 from restaurant_hub.features.timeclock.application.dtos.results import (
     AttendanceResult,
@@ -29,6 +29,7 @@ from restaurant_hub.features.timeclock.application.ports.out.time_record_source 
     LineIssueReason,
 )
 from restaurant_hub.features.timeclock.domain.value_objects.attendance import AttendanceStatus
+from restaurant_hub.shared.application.input_limits import MAX_ID_LENGTH
 
 
 class _Request(BaseModel):
@@ -38,7 +39,7 @@ class _Request(BaseModel):
 class SyncTimeRecordsRequest(_Request):
     """Qual relógio da unidade ler; os da unidade vêm em `sources`, no relatório."""
 
-    source_id: str
+    source_id: str = Field(max_length=MAX_ID_LENGTH)
 
 
 class LinkClockPersonRequest(_Request):
@@ -47,7 +48,7 @@ class LinkClockPersonRequest(_Request):
     `before_first_punch` aceita quem ainda não marcou o ponto na unidade; só o dono.
     """
 
-    person_ref: str
+    person_ref: str = Field(max_length=MAX_ID_LENGTH)
     before_first_punch: StrictBool = False
 
 

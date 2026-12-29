@@ -55,6 +55,12 @@ from restaurant_hub.features.identity.domain.value_objects.new_password import (
 from restaurant_hub.features.identity.domain.value_objects.person_name import (
     MAX_PERSON_NAME_LENGTH,
 )
+from restaurant_hub.shared.application.input_limits import (
+    MAX_ID_LENGTH,
+    MAX_LIST_ITEMS,
+    MAX_SECRET_LENGTH,
+    MAX_WORD_LENGTH,
+)
 
 # Campo de resposta que carrega credencial (nota 4 do módulo). A anotação do campo
 # continua `str` — a marca vai para o `FieldInfo` e para o JSON Schema, não para o
@@ -64,7 +70,12 @@ Credential = Annotated[str, Field(json_schema_extra={"x-credential": True})]
 
 # Identificador vindo do pedido que vai ao banco como veio: sem byte NUL, que o Postgres
 # recusa em texto — o pedido malformado vira 422 aqui, não 500 lá.
-RequestedId = Annotated[str, Field(pattern=r"^[^\x00]+$")]
+RequestedId = Annotated[str, Field(pattern=r"^[^\x00]+$", max_length=MAX_ID_LENGTH)]
+
+# Lista de identificadores, valor de um conjunto fechado e segredo apresentado, com os tetos comuns.
+RequestedIds = Annotated[list[RequestedId], Field(max_length=MAX_LIST_ITEMS)]
+Word = Annotated[str, Field(max_length=MAX_WORD_LENGTH)]
+Secret = Annotated[SecretStr, Field(max_length=MAX_SECRET_LENGTH)]
 
 # A senha que alguém escolhe. A regra é do domínio (`NewPassword`), que diz no 422 o que faltou;
 # aqui ela só aparece no contrato, sem ser conferida.
@@ -85,19 +96,19 @@ class LoginRequest(BaseModel):
     """Credenciais de login."""
 
     email: str
-    password: SecretStr
+    password: Secret
 
 
 class RefreshRequest(BaseModel):
     """Pedido de rotação do par de tokens."""
 
-    refresh_token: SecretStr
+    refresh_token: Secret
 
 
 class LogoutRequest(BaseModel):
     """Pedido de encerramento da sessão do refresh token apresentado."""
 
-    refresh_token: SecretStr
+    refresh_token: Secret
 
 
 class TokenResponse(BaseModel):
@@ -128,7 +139,7 @@ class CreateUnitRequest(BaseModel):
     """
 
     name: str
-    timezone: str = Field(
+    timezone: Word = Field(
         default=DEFAULT_TIMEZONE,
         description="Chave IANA do fuso da unidade (ex.: America/Manaus).",
         examples=["America/Sao_Paulo"],
@@ -144,7 +155,7 @@ class UpdateUnitRequest(BaseModel):
     """
 
     name: str | None = Field(default=None, description="O novo nome da unidade.")
-    timezone: str | None = Field(
+    timezone: Word | None = Field(
         default=None,
         description="Chave IANA do novo fuso da unidade (ex.: America/Manaus).",
         examples=["America/Manaus"],
@@ -304,8 +315,8 @@ class CreateUserRequest(BaseModel):
 
     email: str
     password: ChosenPassword
-    role: str
-    unit_ids: list[RequestedId] = Field(default_factory=list)
+    role: Word
+    unit_ids: RequestedIds = Field(default_factory=list)
     name: GivenName = None
 
 
@@ -345,8 +356,8 @@ class UpdateUserAccessRequest(BaseModel):
     do módulo), sem e-mail e sem senha: nenhum dos três muda por aqui.
     """
 
-    role: str | None = None
-    unit_ids: list[RequestedId] | None = None
+    role: Word | None = None
+    unit_ids: RequestedIds | None = None
 
     @model_validator(mode="after")
     def _something_to_change(self) -> Self:
@@ -380,8 +391,8 @@ class InviteUserRequest(BaseModel):
     """
 
     email: str
-    role: str
-    unit_ids: list[RequestedId] = Field(default_factory=list)
+    role: Word
+    unit_ids: RequestedIds = Field(default_factory=list)
     name: GivenName = None
 
 
@@ -407,7 +418,7 @@ class SetPasswordRequest(BaseModel):
     em claro. Nenhum dos dois pode aparecer num traceback com `--showlocals`.
     """
 
-    token: SecretStr
+    token: Secret
     password: ChosenPassword
 
 
@@ -423,6 +434,7 @@ class UpdateModuleSettingsRequest(BaseModel):
     """
 
     modules: dict[str, StrictBool] = Field(
+        max_length=MAX_LIST_ITEMS,
         description="Cada módulo do produto e se fica ligado.",
         examples=[ModuleSettings.default().choices()],
     )

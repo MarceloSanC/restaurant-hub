@@ -14,7 +14,10 @@ from restaurant_hub.features.identity.domain.exceptions.errors import (
     InvalidIdentifierError,
     InvalidNameError,
 )
-from restaurant_hub.features.identity.domain.value_objects._text import is_storable_text
+from restaurant_hub.features.identity.domain.value_objects._text import (
+    assert_name_length,
+    is_storable_text,
+)
 from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     RestaurantId,
 )
@@ -31,6 +34,20 @@ class Restaurant:
 
     id: RestaurantId
     name: str
+
+    @classmethod
+    def create(cls, *, id: RestaurantId, name: str) -> "Restaurant":
+        """Restaurante novo, com o teto do nome.
+
+        O teto é da entrada, não do construtor: um nome gravado antes dele continua legível (ADR
+        0.0.0041).
+
+        Raises:
+            InvalidIdentifierError, InvalidNameError: id vazio; nome vazio, longo demais ou com
+                caractere que o banco não guarda.
+        """
+        assert_name_length("restaurante", name)
+        return cls(id=id, name=name)
 
     def __post_init__(self) -> None:
         if not self.id.strip():

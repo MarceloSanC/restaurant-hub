@@ -146,7 +146,7 @@ class ProvisionRestaurantUseCase:
             acting_tenant_id=command.acting_tenant_id,
         )
 
-        restaurant = Restaurant(
+        restaurant = Restaurant.create(
             id=RestaurantId(str(self._id_generator.next_id())),
             name=command.name,
         )
