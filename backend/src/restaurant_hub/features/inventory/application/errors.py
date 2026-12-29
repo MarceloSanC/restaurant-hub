@@ -6,6 +6,7 @@ revela descende de `InventoryError`; recurso inexistente e pedido malformado, de
 """
 
 from datetime import date
+from enum import StrEnum
 
 from restaurant_hub.features.inventory.application.ports.out.product_read_port import ProductRecord
 from restaurant_hub.features.inventory.domain.exceptions.errors import InventoryError
@@ -76,11 +77,32 @@ class UnreadableInvoiceError(InventoryApplicationError):
         super().__init__(f"não foi possível ler a nota: {reason}")
 
 
-class InvoiceNotAcceptedError(InventoryApplicationError):
-    """NF-e legível que não é compra de mercadoria com valor fiscal."""
+class InvoiceRefusal(StrEnum):
+    """Por que uma NF-e legível não dá entrada. O cliente decide por ele o que dizer."""
 
-    def __init__(self, reason: str) -> None:
-        super().__init__(f"a nota não dá entrada no estoque: {reason}")
+    UNSUPPORTED_LAYOUT = "unsupported_layout"
+    CONSUMER_RECEIPT = "consumer_receipt"
+    OTHER_DOCUMENT = "other_document"
+    TEST_ENVIRONMENT = "test_environment"
+    CANCELED = "canceled"
+    NOT_AUTHORIZED = "not_authorized"
+    COMPLEMENT = "complement"
+    ADJUSTMENT = "adjustment"
+    RETURN = "return"
+    OTHER_PURPOSE = "other_purpose"
+    INBOUND = "inbound"
+
+
+class InvoiceNotAcceptedError(InventoryApplicationError):
+    """NF-e legível que não é compra de mercadoria com valor fiscal.
+
+    Attributes:
+        reason: o motivo, em valor estável; a frase da mensagem pode mudar.
+    """
+
+    def __init__(self, reason: InvoiceRefusal, explanation: str) -> None:
+        super().__init__(f"a nota não dá entrada no estoque: {explanation}")
+        self.reason = reason
 
 
 class InvoiceNotFoundError(InventoryApplicationError):

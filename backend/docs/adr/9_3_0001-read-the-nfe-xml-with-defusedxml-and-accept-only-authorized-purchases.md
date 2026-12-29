@@ -5,7 +5,7 @@ when-use: Reference before changing the XML parser, the size limit or the accept
 keywords: [adr, inventory, nfe, invoice, xml, xxe, defusedxml, security, layout-4.00]
 status: accepted
 created_at: 2026-12-28
-updated_at: 2026-12-28
+updated_at: 2026-12-29
 adr_id: 9.3.0001
 decision: 'The port InvoiceReader turns the bytes of a file into a PurchaseInvoice; its adapter parses the NF-e distribution file (nfeProc, layout 4.00) with defusedxml and forbid_dtd=True, refuses more than 1 MiB before parsing, reads quantity and value as exact Decimal, and accepts only model 55, production, authorized (cStat 100 or 150), outgoing and normal invoices; the digital signature is not checked.'
 context_stage: 9.3-nfe-xml-reader
@@ -94,3 +94,13 @@ Configuração candidata: other purposes of invoice (finNFe) · Reversível: sim
   https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html.
 - PYTHON SOFTWARE FOUNDATION. **XML Processing Modules**, Python 3.12. Available at:
   https://docs.python.org/3.12/library/xml.html.
+
+## Nota — um motivo por recusa
+
+**2026-12-29 — issue #426.** A recusa `invoice_not_accepted` (422) leva também `reason`, um valor por
+motivo da §2: `unsupported_layout`, `consumer_receipt` (modelo 65), `other_document`,
+`test_environment`, `canceled` (`cStat` 101, 151 e 155), `not_authorized`, `complement`, `adjustment`,
+`return`, `other_purpose` e `inbound` (`tpNF` 0 de finalidade normal). O `code` não mudou, porque a tela
+de hoje decide por ele. O que se recusa também não mudou: a cancelada já era recusada, só que com a
+frase da não autorizada. Os três `cStat` de cancelamento vieram de fontes de terceiros, e não da tabela
+oficial; código que falte ali sai como `not_authorized`, e continua recusado. Nota *append-only*; o corpo acima não foi editado.

@@ -15,6 +15,8 @@ from restaurant_hub.features.inventory.application.errors import (
     IngredientInUseError,
     IngredientNotFoundError,
     InventoryApplicationError,
+    InvoiceNotAcceptedError,
+    InvoiceRefusal,
     RecipeVersionConflictError,
 )
 from restaurant_hub.features.inventory.application.ports.out.product_read_port import ProductRecord
@@ -90,6 +92,12 @@ def test_a_subclasse_herda_a_faixa_e_a_raiz_nunca_e_500() -> None:
     [
         (IngredientNotFoundError("i1"), 404, "ingredient_not_found", {}),
         (IngredientInUseError("i1"), 409, "ingredient_in_use", {}),
+        (
+            InvoiceNotAcceptedError(InvoiceRefusal.CANCELED, "cancelada"),
+            422,
+            "invoice_not_accepted",
+            {"reason": "canceled"},
+        ),
         (
             RecipeVersionConflictError(1, 3),
             409,

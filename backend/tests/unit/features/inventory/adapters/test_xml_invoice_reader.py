@@ -3,12 +3,14 @@
 import time
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Final
 
 import pytest
 
 from restaurant_hub.features.inventory.adapters.out.nfe.xml_invoice_reader import XmlInvoiceReader
 from restaurant_hub.features.inventory.application.errors import (
     InvoiceNotAcceptedError,
+    InvoiceRefusal,
     InvoiceTooLargeError,
     UnreadableInvoiceError,
 )
@@ -171,27 +173,48 @@ def test_a_nota_sem_o_protocolo_da_sefaz_nao_serve() -> None:
 # ---- L-IR2: só nota que dá entrada ----------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    ("de", "para", "motivo"),
-    [
-        ('<infNFe versao="4.00"', '<infNFe versao="3.10"', "leiaute"),
-        ("<mod>55<", "<mod>65<", "modelo 55"),
-        ("<tpAmb>1</tpAmb><finNFe>", "<tpAmb>2</tpAmb><finNFe>", "teste"),
-        ("<infProt><tpAmb>1<", "<infProt><tpAmb>2<", "teste"),
-        ("<cStat>100<", "<cStat>110<", "SEFAZ"),
-        ("<cStat>100<", "<cStat>101<", "SEFAZ"),
-        ("<tpNF>1<", "<tpNF>0<", "venda normal"),
-        *((("<finNFe>1<"), f"<finNFe>{outra}<", "venda normal") for outra in "23456"),
-    ],
-)
+_NORMAL = "<finNFe>1<"
+_RECUSAS: Final = [
+    ('<infNFe versao="4.00"', '<infNFe versao="3.10"', "unsupported_layout", "leiaute"),
+    ("<mod>55<", "<mod>65<", "consumer_receipt", "modelo 55"),
+    ("<mod>55<", "<mod>57<", "other_document", "modelo 55"),
+    ("<tpAmb>1</tpAmb><finNFe>", "<tpAmb>2</tpAmb><finNFe>", "test_environment", "teste"),
+    ("<infProt><tpAmb>1<", "<infProt><tpAmb>2<", "test_environment", "teste"),
+    *(("<cStat>100<", f"<cStat>{c}<", "canceled", "cancelada") for c in ("101", "151", "155")),
+    ("<cStat>100<", "<cStat>110<", "not_authorized", "SEFAZ não autorizou"),
+    ("<tpNF>1<", "<tpNF>0<", "inbound", "venda normal"),
+    (_NORMAL, "<finNFe>2<", "complement", "venda normal"),
+    (_NORMAL, "<finNFe>3<", "adjustment", "venda normal"),
+    (_NORMAL, "<finNFe>4<", "return", "venda normal"),
+    (_NORMAL, "<finNFe>5<", "other_purpose", "venda normal"),
+    (_NORMAL, "<finNFe>6<", "other_purpose", "venda normal"),
+]
+
+
+@pytest.mark.parametrize(("de", "para", "motivo", "frase"), _RECUSAS)
 def test_l_ir2_nota_que_nao_e_compra_e_recusada_com_o_motivo(
-    de: str, para: str, motivo: str
+    de: str, para: str, motivo: str, frase: str
 ) -> None:
     xml = nfe()
     assert xml.count(de) == 1
 
-    with pytest.raises(InvoiceNotAcceptedError, match=motivo):
+    with pytest.raises(InvoiceNotAcceptedError, match=frase) as excinfo:
         _read(xml.replace(de, para))
+
+    assert excinfo.value.reason == motivo
+
+
+def test_todo_motivo_de_recusa_tem_a_sua_nota() -> None:
+    assert {motivo for _, _, motivo, _ in _RECUSAS} == set(InvoiceRefusal)
+
+
+def test_a_devolucao_que_e_nota_de_entrada_e_devolucao() -> None:
+    xml = nfe().replace("<tpNF>1<", "<tpNF>0<").replace(_NORMAL, "<finNFe>4<")
+
+    with pytest.raises(InvoiceNotAcceptedError) as excinfo:
+        _read(xml)
+
+    assert excinfo.value.reason is InvoiceRefusal.RETURN
 
 
 @pytest.mark.parametrize(
