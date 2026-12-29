@@ -39,6 +39,7 @@ describe('RestaurantsPage', () => {
     await render()
     expect(await screen.findByText('Cantina Bella Vista')).toBeInTheDocument()
     expect(screen.getByText('dono@bellavista.dev')).toBeInTheDocument()
+    expect(screen.getByText('Sílvio Barros')).toBeInTheDocument()
     expect(screen.getByText('Ativo')).toBeInTheDocument()
     expect(screen.getByText('2 unidades')).toBeInTheDocument()
     expect(screen.queryByText(/prévia|em desenvolvimento/i)).not.toBeInTheDocument()
