@@ -43,7 +43,7 @@ describe('TillOrdersPage', () => {
     expect(todo).toHaveTextContent('Para fazer no caixa (5)')
     expect(todo).toHaveTextContent('O caixa recebeu o pedido e recusou.')
     expect(todo).toHaveTextContent('a resposta do caixa se perdeu')
-    expect(todo).toHaveTextContent('Se não foi você, pergunte antes de digitar.')
+    expect(todo).toHaveTextContent('Pergunte quem ficou com ele antes de digitar.')
     const waiting = screen.getByRole('region', { name: 'Ainda no envio' })
     expect(waiting).toHaveTextContent(/O caixa não respondeu\. Nova tentativa às \d\d:\d\d/)
     expect(waiting).toHaveTextContent('o envio automático pode estar parado')

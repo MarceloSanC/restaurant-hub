@@ -44,7 +44,7 @@ const PROBLEM: Record<TillProblem, string> = {
   answer_lost: 'O pedido saiu daqui, mas a resposta do caixa se perdeu. Ele pode estar lá ou não.',
   no_pos_code: 'Nenhum item deste pedido tem código do caixa no cadastro de produtos.',
   late: 'O pedido esperou tempo demais e não foi enviado.',
-  held: 'Alguém da equipe parou o envio para digitar este pedido. Se não foi você, pergunte antes de digitar.',
+  held: 'Alguém da equipe parou o envio para digitar este pedido.',
 }
 
 /** Já devia ter saído, e ninguém o levou. Sem hora marcada, uma tentativa começou e não terminou. */

@@ -33,6 +33,15 @@ export function TillOrderCard({ unitId, order, now, mine, onHeld, onSettle, onRe
   const time = formatInstantTime(order.placed_at)
   const task = order.task && TILL_TASK[order.task]
   const overdue = isOverdue(order, now)
+  const held = order.task === 'type_order' && order.problem === 'held'
+  const todo =
+    held && !mine
+      ? 'Pergunte quem ficou com ele antes de digitar. Marque aqui só depois de digitado.'
+      : task
+        ? task.todo
+        : canHold(order)
+          ? 'Não digite ainda: ele pode entrar duas vezes. Para não esperar, pare o envio primeiro.'
+          : 'Não digite ainda.'
   const old = now - new Date(order.placed_at).getTime() > TODAY_MS
 
   // Ao parar o envio o cartão troca de lista: o foco o acompanha, senão a pessoa o perde no celular.
@@ -58,19 +67,15 @@ export function TillOrderCard({ unitId, order, now, mine, onHeld, onSettle, onRe
             {title}
           </Link>
         </h3>
-        <Badge variant={task ? task.variant : overdue ? 'warning' : 'neutral'}>{task ? task.badge : overdue ? 'Envio parado' : 'Esperando o envio'}</Badge>
+        <Badge variant={task ? task.variant : overdue ? 'warning' : 'neutral'}>{task ? task.badge : overdue ? 'Envio atrasado' : 'Esperando o envio'}</Badge>
         <span className="tabular text-sm text-muted-foreground">
           Pedido {old ? `de ${formatInstant(order.placed_at)}` : `das ${time}, ${elapsedSince(order.placed_at, now)}`}
         </span>
       </div>
 
       <div className="flex flex-col gap-1 text-sm">
-        <p className="text-muted-foreground">
-          {mine && order.problem === 'held' ? 'Você parou o envio: este pedido não vai mais sozinho.' : tillReason(order, now)}
-        </p>
-        <p className="font-medium text-foreground">
-          {task ? task.todo : canHold(order) ? 'Não digite ainda: ele pode entrar duas vezes. Para não esperar, pare o envio primeiro.' : 'Não digite ainda.'}
-        </p>
+        <p className="text-muted-foreground">{held && mine ? 'Você parou o envio: este pedido não vai mais sozinho.' : tillReason(order, now)}</p>
+        <p className="font-medium text-foreground">{todo}</p>
       </div>
 
       <Items order={order} />

@@ -89,7 +89,7 @@ function TillOrders({ unitId }: { unitId: string }) {
         <EmptyState icon={Receipt} title="Nenhum pedido nesta lista">
           <p>Ela só mostra o pedido que devia ir sozinho para o caixa e não foi.</p>
           <p className="mt-2 font-medium text-foreground">
-            Se nesta unidade os pedidos não vão sozinhos para o caixa, ela fica sempre vazia: digite lá cada pedido.
+            Se nesta unidade os pedidos não vão sozinhos para o caixa, ela fica vazia: digite lá cada pedido.
           </p>
         </EmptyState>
       )}
