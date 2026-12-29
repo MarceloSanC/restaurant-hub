@@ -68,6 +68,7 @@ class OrderResult:
         status_changed_by: a conta que mudou o estado por último; `None` enquanto recebido.
         status_changed_at: quando.
         version: a versão a informar para mudar o estado.
+        author_name: o nome do atendente, só nas leituras (ADR 0.0.0039); `None` sem nome.
     """
 
     order_id: str
@@ -82,6 +83,7 @@ class OrderResult:
     status_changed_by: str | None
     status_changed_at: datetime | None
     version: int
+    author_name: str | None = None
 
 
 @dataclass(frozen=True)

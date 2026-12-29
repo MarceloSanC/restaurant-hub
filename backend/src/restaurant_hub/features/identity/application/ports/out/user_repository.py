@@ -15,7 +15,7 @@ contrato e mudá-lo depois custa caro:
    de terceiro não abre buraco de visibilidade, e o teste prova isso.
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import Protocol
 
 from restaurant_hub.features.identity.application.dtos.credentials import UserCredentials
@@ -131,6 +131,17 @@ class UserRepository(Protocol):
         criar conta também não.
 
         Fora de uma unidade não protege nada: a vez dura só a própria chamada.
+        """
+        ...
+
+    def list_names(
+        self, tenant_id: RestaurantId, user_ids: Collection[UserId]
+    ) -> Mapping[UserId, PersonName]:
+        """O nome das contas pedidas que são do restaurante e têm nome (issue #437, ADR 0.0.0039).
+
+        Uma leitura só, qualquer que seja o número de contas. A desativada entra: o histórico
+        segue dizendo quem lançou. Conta sem nome, inexistente, de outro restaurante ou de
+        restaurante nenhum fica de fora, sem distinção.
         """
         ...
 

@@ -91,11 +91,16 @@ async def test_da_entrada_a_contagem_com_autor_e_instante(
     assert corpo["recorded_by"] == eu["user_id"]
     assert corpo["recorded_at"].endswith("Z")
 
+    # O dono lê o nome de quem lançou; o gerente não veria a conta do dono (issue #437).
+    nomeado = await client.put(
+        f"{API}/me/name", json={"name": "Zé Ø"}, headers=auth(cenario.manager)
+    )
+    assert nomeado.status_code == HTTPStatus.NO_CONTENT, nomeado.text
     historico = await client.get(
         f"{API}/units/{cenario.unidade_a}/stock/{insumo}/entries", headers=auth(cenario.owner)
     )
     assert [e["number"] for e in historico.json()] == [6, 5, 4, 3, 2, 1]
-    assert historico.json()[0] == corpo
+    assert historico.json()[0] == {**corpo, "recorded_by_name": "Zé Ø"}
 
     # O insumo é do restaurante; o saldo é da unidade.
     na_a = await _estoque(client, cenario, cenario.unidade_a)

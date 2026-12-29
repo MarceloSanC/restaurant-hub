@@ -394,3 +394,10 @@ class UnitAudienceResult:
 
     unit_name: str
     emails: Mapping[UserId, Email]
+
+
+@dataclass(frozen=True)
+class AccountNamesResult:
+    """O nome das contas pedidas que o têm; a ausente não se distingue da sem nome (issue #437)."""
+
+    names: Mapping[UserId, PersonName]

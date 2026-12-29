@@ -96,6 +96,10 @@ unidade. Quem pergunta é inventory. Valem as mesmas três propriedades.
 quais são é identity. É a leitura do `GET /me`, sobre o mesmo use case. Classe própria pela mesma
 razão das outras. Enxergar a unidade não é poder agir nela: quem consome ainda autoriza cada uma.
 
+**A fachada dos nomes (`IdentityAccountNameFacade`, issue #437, ADR 0.0.0039)** é a décima: o nome
+de quem lançou, para as leituras de inventory, ordering e pos que guardam só o id da conta. Uma
+chamada por página. Valem as mesmas três propriedades.
+
 A fachada é montada **uma vez**, no `composition_root`, sobre os **mesmos
 repositórios, `EmailSender` e `Clock`** que servem as rotas de identity — um
 grafo, não dois. Os três primeiros use cases por baixo dela nasceram na Stage
@@ -126,6 +130,7 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     IssueSystemActorCommand,
     OpenRestaurantCommand,
     ProvisionAccountCommand,
+    ReadAccountNamesCommand,
     ReadModuleSettingsCommand,
     ReadRestaurantDirectoryCommand,
     ReadUnitAudienceCommand,
@@ -170,6 +175,9 @@ from restaurant_hub.features.identity.application.use_cases.open_restaurant impo
 from restaurant_hub.features.identity.application.use_cases.provision_account import (
     PROVISIONABLE_ROLES,
     ProvisionAccountUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.read_account_names import (
+    ReadAccountNamesUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.read_module_settings import (
     ReadModuleSettingsUseCase,
@@ -742,3 +750,23 @@ class IdentityAudienceFacade:
             unit_name=result.unit_name,
             emails={user_id: email.value for user_id, email in result.emails.items()},
         )
+
+
+class IdentityAccountNameFacade:
+    """O nome de quem lançou, em primitivos (issue #437, ADR 0.0.0039)."""
+
+    def __init__(self, read_names: ReadAccountNamesUseCase) -> None:
+        self._read_names = read_names
+
+    def account_names(self, *, tenant_id: str, user_ids: Iterable[str]) -> dict[str, str]:
+        """`user_id` → nome, só das contas do restaurante que têm nome.
+
+        A conta desativada entra. A falha do repositório sobe como é.
+        """
+        result = self._read_names.execute(
+            ReadAccountNamesCommand(
+                tenant_id=RestaurantId(tenant_id),
+                user_ids=frozenset(UserId(user_id) for user_id in user_ids),
+            )
+        )
+        return {user_id: name.value for user_id, name in result.names.items()}

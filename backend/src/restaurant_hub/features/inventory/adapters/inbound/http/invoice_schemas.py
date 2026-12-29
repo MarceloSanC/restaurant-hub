@@ -168,3 +168,20 @@ class ReceivedInvoiceResponse(BaseModel):
             reversed_by=result.reversed_by,
             reversed_at=result.reversed_at,
         )
+
+
+class ListedInvoiceResponse(ReceivedInvoiceResponse):
+    """Uma nota da lista; os nomes são nulos quando a conta não tem nome."""
+
+    received_by_name: str | None = None
+    reversed_by_name: str | None = None
+
+    @classmethod
+    def from_result(cls, result: ReceivedInvoiceResult) -> "ListedInvoiceResponse":
+        """Result → resposta."""
+        invoice = ReceivedInvoiceResponse.from_result(result)
+        return cls(
+            **invoice.model_dump(),
+            received_by_name=result.received_by_name,
+            reversed_by_name=result.reversed_by_name,
+        )

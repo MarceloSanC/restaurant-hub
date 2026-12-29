@@ -115,8 +115,11 @@ def test_a_tabela_cobre_o_router() -> None:
     assert routes == set(_ROUTES)
 
 
-def test_o_caminho_feliz_com_dinheiro_e_quantidade_em_texto(client: TestClient) -> None:
+def test_o_caminho_feliz_com_dinheiro_e_quantidade_em_texto(
+    world: World, client: TestClient
+) -> None:
     imported = _call(client, "import_sales_file")
+    world.authors.set_name(T1, "ana", "Ana")
     day = _call(client, "read_sales_day")
     month = _call(client, "read_sales_month")
 
@@ -128,6 +131,7 @@ def test_o_caminho_feliz_com_dinheiro_e_quantidade_em_texto(client: TestClient) 
         "day": "2026-12-01",
         "source": "file",
         "imported_by": "ana",
+        "imported_by_name": "Ana",
         "imported_at": "2026-12-28T09:30:15.123456Z",
         "amount": "14.00",
         "products": [

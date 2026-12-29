@@ -51,6 +51,7 @@ class SalesDayResult:
     Attributes:
         source: `file` ou `sync`.
         imported_by: a conta que enviou o arquivo ou pediu a sincronização; `None` na agendada.
+        imported_by_name: o nome dela (ADR 0.0.0039); `None` sem conta ou sem nome.
     """
 
     day: date
@@ -59,6 +60,7 @@ class SalesDayResult:
     imported_at: datetime
     amount: Decimal
     products: tuple[SoldProductResult, ...]
+    imported_by_name: str | None = None
 
 
 @dataclass(frozen=True)

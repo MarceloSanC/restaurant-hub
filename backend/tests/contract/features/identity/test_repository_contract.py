@@ -1004,6 +1004,27 @@ def test_a_conta_criada_com_nome_e_lida_com_nome_e_a_edicao_o_guarda(repos: Repo
     assert (lido.name, lido.is_active) == (PersonName("Ana"), False)
 
 
+def test_list_names_so_traz_a_conta_pedida_do_restaurante_que_tem_nome(
+    repos: Repositorios,
+) -> None:
+    """Issue #437 — a desativada entra; a sem nome, a alheia e a do admin, não."""
+    _dois_tenants_com_vinculos(repos)
+    for conta in ("ger-a", "adm"):
+        repos.usuarios.set_name(UserId(conta), PersonName("Zé Ø"))
+    gerente = repos.usuarios.find_by_id(UserId("ger-a"))
+    assert gerente is not None
+    repos.usuarios.update_active(gerente.deactivate())
+    todas = {UserId(conta) for conta in ("ger-a", "dono-a", "adm", "fantasma")}
+
+    def nomes(tenant: str, contas: set[UserId]) -> dict[UserId, PersonName]:
+        return dict(repos.usuarios.list_names(RestaurantId(tenant), contas))
+
+    assert nomes("rest-a", todas) == {UserId("ger-a"): PersonName("Zé Ø")}
+    assert nomes("rest-a", {UserId("dono-a")}) == {}
+    assert nomes("rest-a", set()) == {}
+    assert nomes("rest-b", todas) == {}
+
+
 def test_set_name_de_conta_inexistente_levanta_e_nao_cria_linha(repos: Repositorios) -> None:
     with pytest.raises(UserNotFoundError):
         repos.usuarios.set_name(UserId("fantasma"), PersonName("Ana"))

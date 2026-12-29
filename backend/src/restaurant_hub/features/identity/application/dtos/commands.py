@@ -602,3 +602,11 @@ class ReadUnitAudienceCommand:
     unit_id: UnitId
     permission: Permission
     user_ids: frozenset[UserId]
+
+
+@dataclass(frozen=True)
+class ReadAccountNamesCommand:
+    """O nome de quem lançou o que uma página mostra (issue #437, ADR 0.0.0039)."""
+
+    tenant_id: RestaurantId
+    user_ids: frozenset[UserId]

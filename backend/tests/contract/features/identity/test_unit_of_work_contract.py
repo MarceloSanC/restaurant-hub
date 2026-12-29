@@ -365,6 +365,11 @@ _LEITURAS: dict[str, _Leitura] = {
     "usuarios.find_by_id": _Leitura(
         _vincular_user_2, lambda r: r.usuarios.find_by_id(UserId("user-2")) is not None
     ),
+    # Issue #437 — o nome de quem lançou, em lote.
+    "usuarios.list_names": _Leitura(
+        _ESCRITAS["usuarios.set_name"],
+        lambda r: bool(r.usuarios.list_names(RestaurantId("rest-a"), {UserId("user-1")})),
+    ),
     "usuarios.exists_by_email": _Leitura(
         _vincular_user_2, lambda r: r.usuarios.exists_by_email(Email("dois@x.com"))
     ),

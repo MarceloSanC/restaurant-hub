@@ -372,6 +372,7 @@ from restaurant_hub.features.identity.adapters.out.security.setup_token_issuer i
 )
 from restaurant_hub.features.identity.application.facade import (
     IdentityAccessFacade,
+    IdentityAccountNameFacade,
     IdentityAudienceFacade,
     IdentityFacade,
     IdentityModuleFacade,
@@ -451,6 +452,9 @@ from restaurant_hub.features.identity.application.use_cases.provision_account im
 from restaurant_hub.features.identity.application.use_cases.provision_restaurant import (
     ProvisionRestaurantUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.read_account_names import (
+    ReadAccountNamesUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.read_module_settings import (
     ReadModuleSettingsUseCase,
 )
@@ -518,6 +522,9 @@ from restaurant_hub.features.inventory.adapters.out.identity.local_access_guard 
 )
 from restaurant_hub.features.inventory.adapters.out.identity.local_alert_audience import (
     LocalAlertAudienceDirectory,
+)
+from restaurant_hub.features.inventory.adapters.out.identity.local_author_names import (
+    LocalAuthorNames as InventoryLocalAuthorNames,
 )
 from restaurant_hub.features.inventory.adapters.out.identity.local_unit_timezone_reader import (
     LocalUnitTimezoneReader as InventoryUnitTimezoneReader,
@@ -656,6 +663,9 @@ from restaurant_hub.features.ordering.adapters.out.catalog.local_product_codes i
 from restaurant_hub.features.ordering.adapters.out.identity.local_access_guard import (
     LocalAccessGuard as OrderingLocalAccessGuard,
 )
+from restaurant_hub.features.ordering.adapters.out.identity.local_author_names import (
+    LocalAuthorNames as OrderingLocalAuthorNames,
+)
 from restaurant_hub.features.ordering.adapters.out.identity.local_module_switch import (
     LocalModuleSwitch,
 )
@@ -764,6 +774,9 @@ from restaurant_hub.features.pos.adapters.out.eyemobile.eyemobile_sales_feed imp
 from restaurant_hub.features.pos.adapters.out.fernet.credential_cipher import CredentialCipher
 from restaurant_hub.features.pos.adapters.out.identity.local_access_guard import (
     LocalAccessGuard as PosLocalAccessGuard,
+)
+from restaurant_hub.features.pos.adapters.out.identity.local_author_names import (
+    LocalAuthorNames as PosLocalAuthorNames,
 )
 from restaurant_hub.features.pos.adapters.out.identity.local_unit_timezone_reader import (
     LocalUnitTimezoneReader as PosLocalUnitTimezoneReader,
@@ -1548,6 +1561,12 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         authenticate_request=guard.authenticate_principal,
     )
 
+    # O nome de quem lançou, lido por inventory, ordering e pos (issue #437, ADR 0.0.0039).
+    account_names = IdentityAccountNameFacade(ReadAccountNamesUseCase(users=users))
+    inventory_authors = InventoryLocalAuthorNames(account_names)
+    ordering_authors = OrderingLocalAuthorNames(account_names)
+    pos_authors = PosLocalAuthorNames(account_names)
+
     # Inventory (Stage 9.2): os dois repositórios sobre o **mesmo** `Engine`, e o `AccessGuard`
     # sobre o **mesmo** `AuthorizeActionUseCase` e o **mesmo** `IdentityGuard` dos outros BCs.
     inventory_ingredients = PostgresIngredientRepository(engine)
@@ -2162,6 +2181,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         inventory_list_stock_entries=ListStockEntriesUseCase(
             ingredients=inventory_ingredients,
             entries=inventory_entries,
+            authors=inventory_authors,
             guard=inventory_access_guard,
         ),
         inventory_record_count=RecordCountUseCase(
@@ -2213,7 +2233,9 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         pos_import_sales_file=ImportSalesFileUseCase(
             sales=pos_sales, clock=clock, guard=pos_access_guard
         ),
-        pos_read_sales_day=ReadSalesDayUseCase(sales=pos_sales, guard=pos_access_guard),
+        pos_read_sales_day=ReadSalesDayUseCase(
+            sales=pos_sales, authors=pos_authors, guard=pos_access_guard
+        ),
         pos_read_sales_month=ReadSalesMonthUseCase(sales=pos_sales, guard=pos_access_guard),
         pos_delete_pos_credentials=DeletePosCredentialsUseCase(
             credentials=pos_credentials, guard=pos_access_guard
@@ -2275,11 +2297,13 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             services=ordering_services,
             tables=ordering_tables,
             orders=ordering_orders,
+            authors=ordering_authors,
             guard=ordering_access_guard,
         ),
         ordering_list_kitchen_queue=ListKitchenQueueUseCase(
             orders=ordering_orders,
             tables=ordering_tables,
+            authors=ordering_authors,
             guard=ordering_access_guard,
         ),
         ordering_list_tables=ListTablesUseCase(
@@ -2564,6 +2588,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         ),
         inventory_list_invoices=ListInvoicesUseCase(
             invoices=inventory_invoices,
+            authors=inventory_authors,
             guard=inventory_access_guard,
         ),
         inventory_preview_invoice=PreviewInvoiceUseCase(

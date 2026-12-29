@@ -11,7 +11,7 @@ persistência real:
   `user_id` **e** `unit_id` é o domínio.
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import replace
 
 from restaurant_hub.features.identity.application.dtos.credentials import UserCredentials
@@ -131,6 +131,15 @@ class InMemoryUserRepository:
         # Sem transação nem concorrência em memória: a fila só existe no Postgres, e o
         # teste de corrida é de integração.
         return
+
+    def list_names(
+        self, tenant_id: RestaurantId, user_ids: Collection[UserId]
+    ) -> Mapping[UserId, PersonName]:
+        return {
+            u.id: u.name
+            for u in self.list_by_tenant(tenant_id)
+            if u.id in user_ids and u.name is not None
+        }
 
     def update_access(self, user: User, memberships: Sequence[UnitMembership]) -> None:
         gravado = self.users.get(user.id)

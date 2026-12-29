@@ -20,6 +20,7 @@ _FEATURES = "restaurant_hub.features."
 _GUARD = "adapters/out/identity/local_access_guard.py"
 _FACADE = "restaurant_hub.features.identity.application.facade"
 _MODULES = "adapters/out/identity/local_module_switch.py"
+_AUTHORS = "adapters/out/identity/local_author_names.py"
 _MENU = "adapters/out/catalog/local_menu.py"
 _CATALOG_FACADE = "restaurant_hub.features.catalog.application.facade"
 _PERMIT = "adapters/out/billing/local_write_permit.py"
@@ -59,6 +60,7 @@ def test_so_os_adapters_nomeados_importam_vizinho_e_so_a_fachada() -> None:
     assert neighbours == {
         (_GUARD, _FACADE),
         (_MODULES, _FACADE),
+        (_AUTHORS, _FACADE),  # issue #437
         (_MENU, _CATALOG_FACADE),
         (_PERMIT, _BILLING_FACADE),
         (_CODES, _CATALOG_FACADE),

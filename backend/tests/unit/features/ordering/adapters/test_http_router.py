@@ -19,7 +19,7 @@ from tests.fakes.features.ordering.in_memory_access_guard import (
     FakeAuthenticationRejected,
     FakeAuthorizationRejected,
 )
-from tests.unit.features.ordering.application.support import World
+from tests.unit.features.ordering.application.support import T1, World
 
 pytestmark = pytest.mark.unit
 
@@ -168,7 +168,7 @@ def test_sem_credencial_ou_sem_permissao_a_recusa_sobe_e_nada_e_gravado(
     assert repr(vars(world.store)) == repr(before)
 
 
-def test_o_fluxo_pela_borda(client: TestClient) -> None:
+def test_o_fluxo_pela_borda(world: World, client: TestClient) -> None:
     mesa = _json(client, "POST", "/tables", {"name": "9"})
     assert set(mesa) == {"table_id", "name", "code", "active"}
     aberto = _json(client, "POST", f"/tables/{mesa['table_id']}/services")
@@ -197,7 +197,9 @@ def test_o_fluxo_pela_borda(client: TestClient) -> None:
         "status_changed_at": None,
         "version": 1,
     }
-    assert {"table_name": "9", "order": pedido} in _json(client, "GET", "/kitchen-queue")
+    world.authors.set_name(T1, "ana", "Ana")
+    lido = {**pedido, "author_name": "Ana"}
+    assert {"table_name": "9", "order": lido} in _json(client, "GET", "/kitchen-queue")
 
     for versao, estado in enumerate(("preparing", "ready", "delivered"), start=1):
         mudado = _json(
@@ -211,7 +213,7 @@ def test_o_fluxo_pela_borda(client: TestClient) -> None:
     assert _json(client, "GET", conta) == {
         "service": aberto,
         "table_name": "9",
-        "orders": [mudado],
+        "orders": [{**mudado, "author_name": "Ana"}],
         "total": "179.80",
     }
 

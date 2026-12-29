@@ -1,5 +1,6 @@
 """Use case: o histórico de um insumo na unidade (Stage 9.2)."""
 
+from dataclasses import replace
 from typing import Final
 
 from restaurant_hub.features.inventory.application.dtos.queries import ListStockEntriesQuery
@@ -12,6 +13,7 @@ from restaurant_hub.features.inventory.application.ports.out.access_guard import
     PERMISSION_MANAGE_STOCK,
     AccessGuard,
 )
+from restaurant_hub.features.inventory.application.ports.out.author_names import AuthorNames
 from restaurant_hub.features.inventory.application.ports.out.ingredient_repository import (
     IngredientRepository,
 )
@@ -30,10 +32,15 @@ class ListStockEntriesUseCase:
     """Quem lançou o quê e quando, do mais recente para o mais antigo, em páginas."""
 
     def __init__(
-        self, ingredients: IngredientRepository, entries: StockEntryRepository, guard: AccessGuard
+        self,
+        ingredients: IngredientRepository,
+        entries: StockEntryRepository,
+        authors: AuthorNames,
+        guard: AccessGuard,
     ) -> None:
         self._ingredients = ingredients
         self._entries = entries
+        self._authors = authors
         self._guard = guard
 
     def execute(self, query: ListStockEntriesQuery) -> tuple[StockEntryResult, ...]:
@@ -56,7 +63,14 @@ class ListStockEntriesUseCase:
             raise InvalidStockRequestError("before começa em 1")
         ingredient = existing_ingredient(self._ingredients, query.tenant_id, query.ingredient_id)
         address = StockAddress(query.tenant_id, query.unit_id, ingredient.id)
-        return tuple(
+        page = [
             to_stock_entry_result(entry, ingredient.measure)
             for entry in self._entries.list_entries(address, before=query.before, limit=query.limit)
+        ]
+        # Uma leitura por página, com as contas dela (ADR 0.0.0039 §5).
+        names = self._authors.names_of(
+            query.tenant_id, frozenset(entry.recorded_by for entry in page)
+        )
+        return tuple(
+            replace(entry, recorded_by_name=names.get(entry.recorded_by)) for entry in page
         )

@@ -19,6 +19,7 @@ from restaurant_hub.features.inventory.adapters.inbound.http.dependencies import
 from restaurant_hub.features.inventory.adapters.inbound.http.invoice_schemas import (
     InvoicePreviewResponse,
     LinkSupplierItemRequest,
+    ListedInvoiceResponse,
     ReceivedInvoiceResponse,
     ReverseInvoiceRequest,
     SupplierItemLinkResponse,
@@ -139,7 +140,7 @@ def receive_invoice(
     return ReceivedInvoiceResponse.from_result(result)
 
 
-@router.get("/units/{unit_id}/invoices", response_model=list[ReceivedInvoiceResponse])
+@router.get("/units/{unit_id}/invoices", response_model=list[ListedInvoiceResponse])
 def list_invoices(  # noqa: PLR0913 — unidade + página (2) + ator, guard e use case
     unit_id: str,
     actor: CurrentActor,
@@ -147,7 +148,7 @@ def list_invoices(  # noqa: PLR0913 — unidade + página (2) + ator, guard e us
     use_case: Annotated[ListInvoicesUseCase, Depends(_get_list_invoices)],
     before: str | None = None,
     limit: int = 50,
-) -> list[ReceivedInvoiceResponse]:
+) -> list[ListedInvoiceResponse]:
     """As notas da unidade, da mais recente; `before` é a última nota da página anterior."""
     unit = validate_identifier(unit_id, entity=_UNIT)
     cursor = None if before is None else InvoiceId(validate_identifier(before, entity=_INVOICE))
@@ -161,7 +162,7 @@ def list_invoices(  # noqa: PLR0913 — unidade + página (2) + ator, guard e us
             limit=limit,
         )
     )
-    return [ReceivedInvoiceResponse.from_result(invoice) for invoice in result]
+    return [ListedInvoiceResponse.from_result(invoice) for invoice in result]
 
 
 @router.post(

@@ -1800,6 +1800,16 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     ): {
         "audience_of": _NAO_GRAVA,
     },
+    # Issue #437: o nome de quem lançou, lido de identity.
+    ("features/inventory/application/ports/out/author_names.py", "AuthorNames"): {
+        "names_of": _NAO_GRAVA,
+    },
+    ("features/ordering/application/ports/out/author_names.py", "AuthorNames"): {
+        "names_of": _NAO_GRAVA,
+    },
+    ("features/pos/application/ports/out/author_names.py", "AuthorNames"): {
+        "names_of": _NAO_GRAVA,
+    },
     ("shared/application/ports/out/clock.py", "Clock"): {"now": _NAO_GRAVA},
     # E-mail depois do commit: fora da contagem por propósito (ADR 2.6.0002 §3).
     ("shared/application/ports/out/email_sender.py", "EmailSender"): {"send": _NAO_GRAVA},

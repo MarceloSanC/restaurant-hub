@@ -106,8 +106,8 @@ async def test_o_funcionario_atende_a_mesa_do_inicio_ao_fim(
 
     fila = await _ok(client, garcom, unidade, "GET", "/kitchen-queue")
     assert fila == [
-        {"table_name": "12", "order": primeiro},
-        {"table_name": "12", "order": segundo},
+        {"table_name": "12", "order": {**primeiro, "author_name": None}},
+        {"table_name": "12", "order": {**segundo, "author_name": None}},
     ]
     pendente = await _pede(client, garcom, unidade, "POST", f"{conta}/close")
     assert (pendente.status_code, pendente.json()["code"]) == (409, "pending_orders")
@@ -130,8 +130,13 @@ async def test_o_funcionario_atende_a_mesa_do_inicio_ao_fim(
         {"status": "cancelled", "expected_version": 1},
     )
     assert await _ok(client, garcom, unidade, "GET", "/kitchen-queue") == []
+    # O nome vale também para o que já estava lançado (issue #437).
+    await client.put(f"{API}/me/name", json={"name": "Gil"}, headers=auth(garcom))
     detalhe = await _ok(client, garcom, unidade, "GET", conta)
-    assert [o["status"] for o in detalhe["orders"]] == ["delivered", "cancelled"]
+    assert [(o["status"], o["author_name"]) for o in detalhe["orders"]] == [
+        ("delivered", "Gil"),
+        ("cancelled", "Gil"),
+    ]
     assert (detalhe["total"], detalhe["orders"][0]["items"]) == ("184.80", primeiro["items"])
 
     fechado = await _ok(client, garcom, unidade, "POST", f"{conta}/close")
