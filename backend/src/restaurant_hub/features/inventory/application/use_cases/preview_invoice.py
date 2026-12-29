@@ -27,7 +27,7 @@ from restaurant_hub.features.inventory.application.use_cases._invoice_items impo
 
 
 class PreviewInvoiceUseCase:
-    """Lê a nota e diz, item a item, o que entraria e o que falta ligar."""
+    """Lê a nota e diz, item a item, o que entraria, o que falta decidir e o que não é estoque."""
 
     def __init__(
         self,
@@ -88,5 +88,6 @@ def _to_item_result(matched: MatchedItem) -> InvoiceItemPreviewResult:
         ingredient=None if ingredient is None else to_ingredient_result(ingredient),
         factor=None if link is None else link.factor.value,
         quantity=None if matched.quantity is None else matched.quantity.amount,
-        pending=matched.quantity is None,
+        pending=matched.pending,
+        not_stock=matched.not_stock,
     )

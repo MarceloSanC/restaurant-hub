@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { apiFetch, configureAuth } from '@/shared/api/client'
-import type { InvoicePreview, ReceivedInvoice, StockEntry, StockItem, SupplierItemLink } from '@/shared/api/schema'
+import type { InvoicePreview, NotStockMark, ReceivedInvoice, StockEntry, StockItem, SupplierItemLink } from '@/shared/api/schema'
 import { fetchTransport, setTransport } from '@/shared/api/transport'
 import { apiFailure, connectStoredSessionAuth } from '@/test/helpers'
 import { nfeXml, type NfeOptions } from '@/test/nfe'
@@ -73,6 +73,30 @@ describe('nota de compra', () => {
     expect(await failure(reverse(invoice.invoice_id))).toMatchObject({ status: 409, code: 'invoice_already_reversed' })
     await receive(nfeXml())
     expect(await balance(TOMATO)).toBe('62.500')
+  })
+
+  it('item marcado como fora do estoque fica na nota e não lança; ligação e marca se substituem', async () => {
+    const mark = (not_stock: unknown, extra = {}) =>
+      apiFetch<NotStockMark>(`${unitPath()}/supplier-items/not-stock`, {
+        method: 'PUT',
+        body: { supplier_tax_id: '11222333000181', item_code: 'TOM-01', item_unit: 'CX', not_stock, ...extra },
+      })
+    const item = async () => (await preview(nfeXml())).items[0]
+    await link('20')
+    expect(await mark(true)).toEqual({ supplier_tax_id: '11222333000181', item_code: 'TOM-01', item_unit: 'CX', not_stock: true })
+    expect(await item()).toMatchObject({ not_stock: true, pending: false, ingredient: null, factor: null, quantity: null })
+    const invoice = await receive(nfeXml())
+    expect(invoice.not_stock_items).toMatchObject([{ item_number: 1, item_code: 'TOM-01', sold_quantity: '2.0000' }])
+    expect(await balance(TOMATO)).toBe('22.500')
+    expect((await reverse(invoice.invoice_id)).not_stock_items).toEqual(invoice.not_stock_items)
+
+    await mark(false)
+    expect(await item()).toMatchObject({ not_stock: false, pending: true })
+    await mark(true)
+    await link('20')
+    await mark(false)
+    expect(await item()).toMatchObject({ not_stock: false, pending: false, quantity: '40.000' })
+    for (const bad of [mark('true'), mark(true, { ingredient_id: TOMATO })]) expect(await failure(bad)).toMatchObject({ status: 422 })
   })
 
   it('contada depois da entrada, não se estorna', async () => {

@@ -628,6 +628,9 @@ from restaurant_hub.features.inventory.application.use_cases.reverse_invoice imp
     ReverseInvoiceUseCase,
 )
 from restaurant_hub.features.inventory.application.use_cases.save_recipe import SaveRecipeUseCase
+from restaurant_hub.features.inventory.application.use_cases.set_not_stock import (
+    SetNotStockUseCase,
+)
 from restaurant_hub.features.inventory.application.use_cases.set_reorder_point import (
     SetReorderPointUseCase,
 )
@@ -1347,6 +1350,8 @@ class ApplicationDependencies:
     inventory_preview_invoice: PreviewInvoiceUseCase
     inventory_receive_invoice: ReceiveInvoiceUseCase
     inventory_reverse_invoice: ReverseInvoiceUseCase
+    # Issue #445 — o item da nota que não é estoque.
+    inventory_set_not_stock: SetNotStockUseCase
     # Stage 13.3 — a cobrança pelo provedor. As duas de baixo são `None` sem credencial, e a
     # rota do aviso então não existe.
     billing_issue_charge: IssueChargeUseCase
@@ -2618,6 +2623,10 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             clock=clock,
             guard=inventory_access_guard,
         ),
+        inventory_set_not_stock=SetNotStockUseCase(
+            links=inventory_links,
+            guard=inventory_access_guard,
+        ),
         billing_request_signup=RequestSignupUseCase(
             signups=billing_signups,
             accounts=billing_owner_accounts,
@@ -3070,6 +3079,9 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             ),
             inventory_invoices_router_module._get_reverse_invoice: lambda: (
                 deps.inventory_reverse_invoice
+            ),
+            inventory_invoices_router_module._get_set_not_stock: lambda: (
+                deps.inventory_set_not_stock
             ),
         }
     )

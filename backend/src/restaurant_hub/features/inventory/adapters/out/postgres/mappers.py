@@ -1,5 +1,6 @@
 """Domínio ↔ linha das tabelas de inventory; a reidratação passa pelos construtores."""
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -16,7 +17,11 @@ from restaurant_hub.features.inventory.domain.entities.stock_entry import (
     EntryStamp,
     StockEntry,
 )
-from restaurant_hub.features.inventory.domain.entities.supplier_item_link import SupplierItemLink
+from restaurant_hub.features.inventory.domain.entities.supplier_item_link import (
+    NotStockItem,
+    SupplierItemDecision,
+    SupplierItemLink,
+)
 from restaurant_hub.features.inventory.domain.value_objects.conversion_factor import (
     ConversionFactor,
 )
@@ -27,6 +32,7 @@ from restaurant_hub.features.inventory.domain.value_objects.identifiers import (
 )
 from restaurant_hub.features.inventory.domain.value_objects.invoice import (
     AccessKey,
+    InvoiceItem,
     Supplier,
     SupplierItem,
 )
@@ -109,27 +115,60 @@ def _utc(instant: datetime) -> datetime:
 # --- nota de compra (Stage 9.4) --------------------------------------------------------------
 
 
-def link_to_row(link: SupplierItemLink) -> dict[str, Any]:
-    """`SupplierItemLink` → colunas de `supplier_item_links`."""
+def decision_to_row(decision: SupplierItemDecision) -> dict[str, Any]:
+    """`SupplierItemDecision` → colunas de `supplier_item_links`; a marca não tem insumo."""
+    link = decision if isinstance(decision, SupplierItemLink) else None
     return {
-        "tenant_id": link.tenant_id,
-        "unit_id": link.unit_id,
-        "supplier_tax_id": link.supplier_item.supplier_tax_id,
-        "item_code": link.supplier_item.code,
-        "item_unit": link.supplier_item.unit,
-        "ingredient_id": link.ingredient_id,
-        "factor": link.factor.value,
+        "tenant_id": decision.tenant_id,
+        "unit_id": decision.unit_id,
+        "supplier_tax_id": decision.supplier_item.supplier_tax_id,
+        "item_code": decision.supplier_item.code,
+        "item_unit": decision.supplier_item.unit,
+        "ingredient_id": None if link is None else link.ingredient_id,
+        "factor": None if link is None else link.factor.value,
     }
 
 
-def row_to_link(row: Row[Any]) -> SupplierItemLink:
-    """Linha de `supplier_item_links` → `SupplierItemLink`."""
+def row_to_decision(row: Row[Any]) -> SupplierItemDecision:
+    """Linha de `supplier_item_links` → a ligação, ou a marca quando não há insumo."""
+    tenant_id, unit_id = TenantId(row.tenant_id), UnitId(row.unit_id)
+    supplier_item = SupplierItem(row.supplier_tax_id, row.item_code, row.item_unit)
+    if row.ingredient_id is None:
+        return NotStockItem(tenant_id, unit_id, supplier_item)
     return SupplierItemLink(
-        tenant_id=TenantId(row.tenant_id),
-        unit_id=UnitId(row.unit_id),
-        supplier_item=SupplierItem(row.supplier_tax_id, row.item_code, row.item_unit),
+        tenant_id=tenant_id,
+        unit_id=unit_id,
+        supplier_item=supplier_item,
         ingredient_id=IngredientId(row.ingredient_id),
         factor=ConversionFactor(row.factor),
+    )
+
+
+def not_stock_items_to_rows(invoice: ReceivedInvoice) -> list[dict[str, Any]]:
+    """Os itens da nota que não são estoque → linhas de `invoice_not_stock_items`."""
+    return [
+        {
+            "tenant_id": invoice.tenant_id,
+            "unit_id": invoice.unit_id,
+            "invoice_id": invoice.id,
+            "item_number": item.number,
+            "item_code": item.supplier_item.code,
+            "item_unit": item.supplier_item.unit,
+            "description": item.description,
+            "sold_quantity": item.quantity,
+            "total": item.total,
+        }
+        for item in invoice.not_stock_items
+    ]
+
+
+def _row_to_not_stock_item(row: Row[Any], supplier_tax_id: str) -> InvoiceItem:
+    return InvoiceItem(
+        number=row.item_number,
+        supplier_item=SupplierItem(supplier_tax_id, row.item_code, row.item_unit),
+        description=row.description,
+        quantity=row.sold_quantity,
+        total=row.total,
     )
 
 
@@ -151,8 +190,11 @@ def invoice_to_row(invoice: ReceivedInvoice) -> dict[str, Any]:
     }
 
 
-def row_to_invoice(row: Row[Any]) -> ReceivedInvoice:
-    """Linha de `invoices` → `ReceivedInvoice`. A observação do estorno fica nos lançamentos."""
+def row_to_invoice(row: Row[Any], not_stock_rows: Sequence[Row[Any]]) -> ReceivedInvoice:
+    """Linha de `invoices`, com as de `invoice_not_stock_items` dela → `ReceivedInvoice`.
+
+    A observação do estorno fica nos lançamentos.
+    """
     return ReceivedInvoice(
         id=InvoiceId(row.id),
         tenant_id=TenantId(row.tenant_id),
@@ -164,6 +206,9 @@ def row_to_invoice(row: Row[Any]) -> ReceivedInvoice:
         reversal=None
         if row.reversed_at is None
         else EntryStamp(row.reversed_by, _utc(row.reversed_at)),
+        not_stock_items=tuple(
+            _row_to_not_stock_item(item, row.supplier_tax_id) for item in not_stock_rows
+        ),
     )
 
 

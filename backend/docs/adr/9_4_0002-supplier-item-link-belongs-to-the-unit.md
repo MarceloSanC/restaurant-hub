@@ -5,7 +5,7 @@ when-use: Reference before sharing supplier item links between units, before cha
 keywords: [adr, inventory, invoice, supplier-item, link, conversion-factor, manage-stock, unit-scope]
 status: accepted
 created_at: 2026-12-28
-updated_at: 2026-12-28
+updated_at: 2026-12-29
 adr_id: 9.4.0002
 decision: 'A link maps (unit, supplier tax id, item code, item unit) to an ingredient and a conversion factor; it belongs to the unit, so manage_stock is enough to create or replace it; replacing it affects only later invoices; deleting the ingredient deletes its links, in every unit.'
 context_stage: 9.4-invoice-receiving
@@ -20,6 +20,10 @@ bounded_context: inventory
 
 `accepted` — 2026-12-28 (Stage 9.4, issue #352). §2 (per unit) is a product question: the recommended
 option was applied, it is reversible, and it is listed in the PR for the owner.
+
+Its declared limit was closed by
+[ADR 9.4.0003](./9_4_0003-an-item-that-is-not-stock-is-marked-kept-on-the-invoice-and-never-posted.md)
+(the mark "not stock").
 
 ## Context
 

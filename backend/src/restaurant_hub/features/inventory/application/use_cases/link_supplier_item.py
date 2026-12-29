@@ -30,6 +30,8 @@ from restaurant_hub.features.inventory.domain.value_objects.invoice import Suppl
 class LinkSupplierItemUseCase:
     """Guarda a ligação para esta nota e as próximas; a anterior do mesmo item é substituída.
 
+    A marca de "não é estoque" também: ligar é a forma de dizer que o item é estoque, afinal.
+
     O que já entrou não muda: a ligação só vale para a entrada seguinte.
     """
 

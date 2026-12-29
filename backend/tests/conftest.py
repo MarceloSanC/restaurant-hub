@@ -96,6 +96,8 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     # Stage 9.6 — os dias baixados, depois dos lançamentos que os apontam.
     "sales_depletions",
     # Stage 9.4 — as notas, depois dos lançamentos que as apontam, e as ligações de item.
+    # Issue #445 — os itens da nota que não são estoque, antes dela (`RESTRICT`).
+    "invoice_not_stock_items",
     "invoices",
     "supplier_item_links",
     # Stage 9.7 — o ponto de reposição (FK `CASCADE` para o insumo) e quem recebe o aviso.

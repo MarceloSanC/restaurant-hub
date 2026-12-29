@@ -1489,6 +1489,8 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         "InvoiceRepository.receive",
         "InvoiceRepository.reverse",
         "SupplierItemLinkRepository.save",
+        # Issue #445: marcar o item como "não é estoque", ou desfazer.
+        "SupplierItemLinkRepository.save_mark",
         # Stage 13.6: grava os módulos ligados sob a versão esperada.
         "ModuleSettingsRepository.save",
         # Stage 9.5: a ficha técnica do produto, substituída inteira.

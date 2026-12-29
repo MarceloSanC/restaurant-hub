@@ -1,4 +1,4 @@
-"""Fake in-memory de `InvoiceRepository`; obedece L-NF1 a L-NF5 (suíte de contrato).
+"""Fake in-memory de `InvoiceRepository`; obedece L-NF1 a L-NF6 (suíte de contrato).
 
 Escreve no mesmo `ledger` do fake de `StockEntryRepository`, e lê a posição e a história por ele.
 """
@@ -55,7 +55,7 @@ class InMemoryInvoiceRepository:
         decided = decide({i: self._entries.position(_at(invoice, i)) for i in ingredient_ids})
         self._append(decided)
         self._invoices[invoice.id] = invoice
-        self._entries.on_recorded(decided)
+        self._notify(decided)
 
     def reverse(
         self,
@@ -81,7 +81,7 @@ class InMemoryInvoiceRepository:
         )
         self._append(decided)
         self._invoices[invoice_id] = reversed_invoice
-        self._entries.on_recorded(decided)
+        self._notify(decided)
         return reversed_invoice
 
     def find_active(self, tenant_id: TenantId, access_key: AccessKey) -> ReceivedInvoice | None:
@@ -119,6 +119,11 @@ class InMemoryInvoiceRepository:
         if invoice is None or (invoice.tenant_id, invoice.unit_id) != (tenant_id, unit_id):
             raise InvoiceNotFoundError(invoice_id)
         return invoice
+
+    def _notify(self, entries: tuple[StockEntry, ...]) -> None:
+        # Nota só com itens que não são estoque: nada lançado, nada a avisar (L-NF6).
+        if entries:
+            self._entries.on_recorded(entries)
 
     def _append(self, entries: tuple[StockEntry, ...]) -> None:
         for entry in entries:

@@ -1,4 +1,8 @@
-"""A ligação de um item de fornecedor a um insumo, lembrada na próxima nota da unidade."""
+"""O que a unidade decidiu sobre um item de fornecedor, lembrado na próxima nota dela.
+
+Ou o item é um insumo (`SupplierItemLink`), ou não é estoque (`NotStockItem`): são dois tipos, e não
+um com campos opcionais, para que o item ligado e marcado ao mesmo tempo não se escreva.
+"""
 
 from dataclasses import dataclass
 
@@ -36,3 +40,26 @@ class SupplierItemLink:
         ):
             if not value.strip():
                 raise InvalidIdentifierError(entity)
+
+
+@dataclass(frozen=True)
+class NotStockItem:
+    """A marca de que o item não é estoque (frete, limpeza, utensílio): ele nunca lança no livro.
+
+    A identidade e o alcance são os da ligação, e uma substitui a outra (ADR 9.4.0003).
+    """
+
+    tenant_id: TenantId
+    unit_id: UnitId
+    supplier_item: SupplierItem
+
+    def __post_init__(self) -> None:
+        for value, entity in (
+            (self.tenant_id, "restaurante da marca"),
+            (self.unit_id, "unidade da marca"),
+        ):
+            if not value.strip():
+                raise InvalidIdentifierError(entity)
+
+
+type SupplierItemDecision = SupplierItemLink | NotStockItem

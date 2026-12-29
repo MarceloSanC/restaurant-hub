@@ -1,4 +1,4 @@
-"""Adapter Postgres de `InvoiceRepository` — L-NF1 a L-NF5 (ADR 9.4.0001).
+"""Adapter Postgres de `InvoiceRepository` — L-NF1 a L-NF6 (ADRs 9.4.0001 e 9.4.0003).
 
 **A nota e os lançamentos dela são uma transação.** A ordem dos bloqueios é sempre a mesma: a
 linha da nota, os insumos, e os livros em ordem de insumo. Duas notas com os mesmos insumos em
@@ -8,9 +8,10 @@ ordem trocada, ou uma nota e o estorno de outra, esperam em vez de se travarem.
 envio simultâneo espera no `INSERT` da nota até o primeiro terminar, e então é recusado.
 """
 
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
+from typing import Any
 
-from sqlalchemy import Connection, Engine, select, tuple_
+from sqlalchemy import Connection, Engine, Row, select, tuple_
 from sqlalchemy.exc import IntegrityError
 
 from restaurant_hub.features.inventory.adapters.out.postgres import mappers
@@ -23,6 +24,7 @@ from restaurant_hub.features.inventory.adapters.out.postgres.stock_entry_reposit
 )
 from restaurant_hub.features.inventory.adapters.out.postgres.tables import (
     UQ_INVOICES_ACTIVE_ACCESS_KEY,
+    invoice_not_stock_items,
     invoices,
     stock_entries,
 )
@@ -69,6 +71,10 @@ class PostgresInvoiceRepository:
             with self._ledger.transaction() as ledger:
                 connection = ledger.connection
                 connection.execute(invoices.insert().values(mappers.invoice_to_row(invoice)))
+                if invoice.not_stock_items:  # lista vazia inseriria uma linha de valores padrão
+                    connection.execute(
+                        invoice_not_stock_items.insert(), mappers.not_stock_items_to_rows(invoice)
+                    )
                 hold_ingredients(connection, invoice.tenant_id, ingredient_ids)
                 ledger.append(decide(_positions(connection, invoice, ingredient_ids)))
         except IntegrityError as error:
@@ -97,7 +103,7 @@ class PostgresInvoiceRepository:
             ).one_or_none()
             if row is None:
                 raise InvoiceNotFoundError(invoice_id)
-            invoice = mappers.row_to_invoice(row)
+            (invoice,) = _with_items(connection, [row])
             entered = connection.execute(
                 select(stock_entries.c.ingredient_id, stock_entries.c.number)
                 .where(stock_entries.c.invoice_id == invoice_id)
@@ -134,7 +140,7 @@ class PostgresInvoiceRepository:
                     invoices.c.reversed_at.is_(None),
                 )
             ).one_or_none()
-        return None if row is None else mappers.row_to_invoice(row)
+            return None if row is None else _with_items(connection, [row])[0]
 
     def list_by_unit(
         self, tenant_id: TenantId, unit_id: UnitId, *, before: InvoiceId | None, limit: int
@@ -154,7 +160,21 @@ class PostgresInvoiceRepository:
             rows = connection.execute(
                 statement.order_by(*(column.desc() for column in order)).limit(limit)
             ).all()
-        return tuple(mappers.row_to_invoice(row) for row in rows)
+            return _with_items(connection, rows)
+
+
+def _with_items(connection: Connection, rows: Sequence[Row[Any]]) -> tuple[ReceivedInvoice, ...]:
+    """As notas com os itens que não são estoque (L-NF6), numa leitura só para a página toda."""
+    items: dict[str, list[Row[Any]]] = {row.id: [] for row in rows}
+    if items:
+        found = connection.execute(
+            select(invoice_not_stock_items)
+            .where(invoice_not_stock_items.c.invoice_id.in_(items))
+            .order_by(invoice_not_stock_items.c.item_number)
+        )
+        for item in found:
+            items[item.invoice_id].append(item)
+    return tuple(mappers.row_to_invoice(row, items[row.id]) for row in rows)
 
 
 def _positions(

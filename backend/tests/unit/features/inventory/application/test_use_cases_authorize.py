@@ -28,6 +28,7 @@ from restaurant_hub.features.inventory.application.dtos.invoice_commands import 
     LinkSupplierItemCommand,
     ReceiveInvoiceCommand,
     ReverseInvoiceCommand,
+    SetNotStockCommand,
 )
 from restaurant_hub.features.inventory.application.dtos.invoice_queries import (
     ListInvoicesQuery,
@@ -92,6 +93,11 @@ _CASES: dict[str, tuple[Callable[[Any], Any], str]] = {
     "rename_ingredient": (lambda a: RenameIngredientCommand(a, T1, I1, "Outro"), _TENANT_CALL),
     "reverse_entry": (lambda a: ReverseEntryCommand(a, T1, U1, I1, 1), _UNIT_CALL),
     "save_recipe": (lambda a: SaveRecipeCommand(a, T1, P1, (), 0), _RECIPE_CALL),
+    # Issue #445.
+    "set_not_stock": (
+        lambda a: SetNotStockCommand(a, T1, U1, SUPPLIER, "FRETE", "UN", True),
+        _UNIT_CALL,
+    ),
     # Stage 9.7.
     "clear_reorder_point": (lambda a: ClearReorderPointCommand(a, T1, U1, I1), _UNIT_CALL),
     "get_stock_alert": (lambda a: GetStockAlertQuery(a, T1, U1), _UNIT_CALL),

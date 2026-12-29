@@ -1,9 +1,10 @@
 """Rotas da nota de compra (Stage 9.4), num router próprio, montado ao lado do de `router.py`.
 
-O caminho da tela: `POST …/invoices/preview` mostra a nota e o que falta ligar; `PUT
-…/supplier-items` liga cada item pendente, e a ligação fica para a próxima nota; `POST
-…/invoices` dá entrada na nota inteira. O arquivo é enviado de novo na entrada: nada fica
-guardado entre um pedido e outro (ADR 9.4.0001 §1).
+O caminho da tela: `POST …/invoices/preview` mostra a nota e o que falta decidir; `PUT
+…/supplier-items` liga o item a um insumo, e `PUT …/supplier-items/not-stock` marca o que não é
+estoque; as duas escolhas ficam para a próxima nota; `POST …/invoices` dá entrada na nota inteira.
+O arquivo é enviado de novo na entrada: nada fica guardado entre um pedido e outro (ADR 9.4.0001
+§1).
 """
 
 from typing import Annotated, Any, Final
@@ -20,8 +21,10 @@ from restaurant_hub.features.inventory.adapters.inbound.http.invoice_schemas imp
     InvoicePreviewResponse,
     LinkSupplierItemRequest,
     ListedInvoiceResponse,
+    NotStockResponse,
     ReceivedInvoiceResponse,
     ReverseInvoiceRequest,
+    SetNotStockRequest,
     SupplierItemLinkResponse,
     invoice_content,
 )
@@ -30,6 +33,7 @@ from restaurant_hub.features.inventory.application.dtos.invoice_commands import 
     LinkSupplierItemCommand,
     ReceiveInvoiceCommand,
     ReverseInvoiceCommand,
+    SetNotStockCommand,
 )
 from restaurant_hub.features.inventory.application.dtos.invoice_queries import (
     ListInvoicesQuery,
@@ -52,6 +56,9 @@ from restaurant_hub.features.inventory.application.use_cases.receive_invoice imp
 )
 from restaurant_hub.features.inventory.application.use_cases.reverse_invoice import (
     ReverseInvoiceUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.set_not_stock import (
+    SetNotStockUseCase,
 )
 from restaurant_hub.features.inventory.domain.value_objects.identifiers import IngredientId, UnitId
 from restaurant_hub.features.inventory.domain.value_objects.invoice_origin import InvoiceId
@@ -91,6 +98,10 @@ def _get_receive_invoice() -> ReceiveInvoiceUseCase:
 
 def _get_reverse_invoice() -> ReverseInvoiceUseCase:
     not_wired("inventory_reverse_invoice")
+
+
+def _get_set_not_stock() -> SetNotStockUseCase:
+    not_wired("inventory_set_not_stock")
 
 
 @router.post(
@@ -202,7 +213,7 @@ def link_supplier_item(
     guard: InventoryAccessGuard,
     use_case: Annotated[LinkSupplierItemUseCase, Depends(_get_link_supplier_item)],
 ) -> SupplierItemLinkResponse:
-    """Liga o item do fornecedor a um insumo; a ligação anterior do mesmo item é substituída."""
+    """Liga o item do fornecedor a um insumo; a ligação ou a marca anterior dele é substituída."""
     unit = validate_identifier(unit_id, entity=_UNIT)
     ingredient = validate_identifier(payload.ingredient_id, entity=_INGREDIENT)
     scope = guard.authorize(actor, PERMISSION_MANAGE_STOCK, unit_id=unit)
@@ -219,3 +230,28 @@ def link_supplier_item(
         )
     )
     return SupplierItemLinkResponse.from_result(result)
+
+
+@router.put("/units/{unit_id}/supplier-items/not-stock", response_model=NotStockResponse)
+def set_not_stock(
+    unit_id: str,
+    payload: SetNotStockRequest,
+    actor: CurrentActor,
+    guard: InventoryAccessGuard,
+    use_case: Annotated[SetNotStockUseCase, Depends(_get_set_not_stock)],
+) -> NotStockResponse:
+    """Marca o item do fornecedor como "não é estoque", no lugar da ligação, ou desfaz a marca."""
+    unit = validate_identifier(unit_id, entity=_UNIT)
+    scope = guard.authorize(actor, PERMISSION_MANAGE_STOCK, unit_id=unit)
+    result = use_case.execute(
+        SetNotStockCommand(
+            actor=actor,
+            tenant_id=scope.tenant_id,
+            unit_id=UnitId(unit),
+            supplier_tax_id=payload.supplier_tax_id,
+            item_code=payload.item_code,
+            item_unit=payload.item_unit,
+            not_stock=payload.not_stock,
+        )
+    )
+    return NotStockResponse.from_result(result)

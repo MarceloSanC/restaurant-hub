@@ -2463,9 +2463,29 @@ export interface paths {
         get?: never;
         /**
          * Link Supplier Item
-         * @description Liga o item do fornecedor a um insumo; a ligação anterior do mesmo item é substituída.
+         * @description Liga o item do fornecedor a um insumo; a ligação ou a marca anterior dele é substituída.
          */
         put: operations["link_supplier_item_api_v1_units__unit_id__supplier_items_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/supplier-items/not-stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Not Stock
+         * @description Marca o item do fornecedor como "não é estoque", no lugar da ligação, ou desfaz a marca.
+         */
+        put: operations["set_not_stock_api_v1_units__unit_id__supplier_items_not_stock_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4237,6 +4257,8 @@ export interface components {
         /**
          * InvoiceItemPreviewResponse
          * @description Um item da nota; `pending` diz que falta ligá-lo, ou ligá-lo com um fator que sirva.
+         *
+         *     Com `not_stock`, alguém marcou que ele não é estoque: não lança e não está pendente.
          */
         InvoiceItemPreviewResponse: {
             /** Item Number */
@@ -4258,6 +4280,8 @@ export interface components {
             quantity: string | null;
             /** Pending */
             pending: boolean;
+            /** Not Stock */
+            not_stock: boolean;
         };
         /**
          * InvoicePreviewResponse
@@ -4410,6 +4434,8 @@ export interface components {
             reversed_by: string | null;
             /** Reversed At */
             reversed_at: string | null;
+            /** Not Stock Items */
+            not_stock_items: components["schemas"]["NotStockItemResponse"][];
             /** Received By Name */
             received_by_name?: string | null;
             /** Reversed By Name */
@@ -4721,6 +4747,38 @@ export interface components {
             reason: components["schemas"]["NotDepletedReason"];
             /** Product Id */
             product_id: string | null;
+        };
+        /**
+         * NotStockItemResponse
+         * @description Um item que a nota trouxe e que não lançou no estoque.
+         */
+        NotStockItemResponse: {
+            /** Item Number */
+            item_number: number;
+            /** Item Code */
+            item_code: string;
+            /** Description */
+            description: string;
+            /** Item Unit */
+            item_unit: string;
+            /** Sold Quantity */
+            sold_quantity: string;
+            /** Total */
+            total: string;
+        };
+        /**
+         * NotStockResponse
+         * @description A escolha gravada; sem a marca, vale a ligação do item, se houver.
+         */
+        NotStockResponse: {
+            /** Supplier Tax Id */
+            supplier_tax_id: string;
+            /** Item Code */
+            item_code: string;
+            /** Item Unit */
+            item_unit: string;
+            /** Not Stock */
+            not_stock: boolean;
         };
         /**
          * OfferedProductResponse
@@ -5134,6 +5192,8 @@ export interface components {
         /**
          * ReceivedInvoiceResponse
          * @description Uma nota no estoque da unidade; estornada, traz quem estornou e quando.
+         *
+         *     `not_stock_items` são os que estavam marcados como não sendo estoque quando ela entrou.
          */
         ReceivedInvoiceResponse: {
             /** Invoice Id */
@@ -5164,6 +5224,8 @@ export interface components {
             reversed_by: string | null;
             /** Reversed At */
             reversed_at: string | null;
+            /** Not Stock Items */
+            not_stock_items: components["schemas"]["NotStockItemResponse"][];
         };
         /**
          * RecipeItemRequest
@@ -5631,6 +5693,20 @@ export interface components {
         SetJobFunctionUnitsRequest: {
             /** Unit Ids */
             unit_ids: string[] | null;
+        };
+        /**
+         * SetNotStockRequest
+         * @description Marcar o item como "não é estoque" ou desfazer; os três primeiros vêm da prévia.
+         */
+        SetNotStockRequest: {
+            /** Supplier Tax Id */
+            supplier_tax_id: string;
+            /** Item Code */
+            item_code: string;
+            /** Item Unit */
+            item_unit: string;
+            /** Not Stock */
+            not_stock: boolean;
         };
         /**
          * SetPasswordRequest
@@ -10800,6 +10876,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupplierItemLinkResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_not_stock_api_v1_units__unit_id__supplier_items_not_stock_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetNotStockRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotStockResponse"];
                 };
             };
             /** @description Validation Error */

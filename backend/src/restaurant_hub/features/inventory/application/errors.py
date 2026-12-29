@@ -120,11 +120,14 @@ class InvoiceAlreadyReceivedError(InventoryError):
 
 
 class InvoiceItemsPendingError(InventoryError):
-    """Há item sem ligação que sirva, e a nota não entra pela metade."""
+    """Há item sem ligação que sirva e sem a marca "não é estoque"; a nota não entra pela metade."""
 
     def __init__(self, item_numbers: list[int]) -> None:
         items = ", ".join(str(number) for number in item_numbers)
-        super().__init__(f"ligue os itens pendentes a um insumo antes de dar entrada: {items}")
+        super().__init__(
+            "ligue os itens pendentes a um insumo, ou marque-os como fora do estoque, antes de dar "
+            f"entrada: {items}"
+        )
 
 
 # Stage 9.5 — ficha técnica.

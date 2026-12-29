@@ -16,6 +16,9 @@ insumos da nota travados.
   nota de outra unidade ou restaurante é `InvoiceNotFoundError`.
 - **L-NF5** — `list_by_unit` traz as mais recentes primeiro, em ordem total, no máximo `limit`;
   com `before`, só as que vêm depois dela na lista.
+- **L-NF6** — os itens que não são estoque são gravados com a nota e voltam em toda leitura dela, na
+  ordem da nota e com os números como a nota os escreveu. A nota só com eles entra sem lançamento, e
+  sem aviso do livro (L-SE7).
 """
 
 from collections.abc import Callable, Mapping

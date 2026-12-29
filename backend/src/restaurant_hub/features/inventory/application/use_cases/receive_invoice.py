@@ -40,7 +40,10 @@ from restaurant_hub.shared.application.ports.out.id_generator import IdGenerator
 
 
 class ReceiveInvoiceUseCase:
-    """Lança a nota inteira no estoque da unidade, ou nada dela."""
+    """Lança a nota inteira no estoque da unidade, ou nada dela.
+
+    O item marcado como não sendo estoque fica guardado na nota e não lança (ADR 9.4.0003).
+    """
 
     def __init__(  # noqa: PLR0913 — cinco ports de saída, o relógio e o gerador de id
         self,
@@ -69,7 +72,7 @@ class ReceiveInvoiceUseCase:
             InvoiceNotAcceptedError: é NF-e, mas não de compra com valor fiscal.
             InvalidInvoiceError: um dado está fora do que a NF-e admite.
             InvoiceAlreadyReceivedError: a nota já está no estoque do restaurante.
-            InvoiceItemsPendingError: há item sem ligação que sirva.
+            InvoiceItemsPendingError: há item sem ligação que sirva e sem a marca.
             IngredientNotFoundError: um insumo foi apagado durante a entrada.
         """
         # Autorização do alvo antes de tudo (ADR 0.0.0020).
@@ -84,9 +87,10 @@ class ReceiveInvoiceUseCase:
         # ligar o item. A garantia é a do port, dentro da transação (L-NF1).
         if self._invoices.find_active(command.tenant_id, invoice.access_key) is not None:
             raise InvoiceAlreadyReceivedError(invoice.access_key.value)
-        lines = _lines(
-            match_items(self._links, self._ingredients, command.tenant_id, command.unit_id, invoice)
+        matched = match_items(
+            self._links, self._ingredients, command.tenant_id, command.unit_id, invoice
         )
+        lines = _lines(matched)
         received = ReceivedInvoice(
             id=InvoiceId(str(self._ids.next_id())),
             tenant_id=command.tenant_id,
@@ -95,6 +99,7 @@ class ReceiveInvoiceUseCase:
             supplier=invoice.supplier,
             issued_at=invoice.issued_at,
             received=EntryStamp(scope.user_id, self._clock.now()),
+            not_stock_items=tuple(m.item for m in matched if m.not_stock),
         )
         self._invoices.receive(
             received,
@@ -105,12 +110,12 @@ class ReceiveInvoiceUseCase:
 
 
 def _lines(matched: tuple[MatchedItem, ...]) -> tuple[InvoiceLine, ...]:
-    """As linhas da nota inteira, ou a recusa com os itens pendentes."""
-    lines = tuple(
+    """As linhas dos itens que são estoque, ou a recusa com os pendentes."""
+    pending = [m.item.number for m in matched if m.pending]
+    if pending:
+        raise InvoiceItemsPendingError(pending)
+    return tuple(
         InvoiceLine(m.item.number, m.ingredient.id, m.quantity)
         for m in matched
         if m.ingredient is not None and m.quantity is not None
     )
-    if len(lines) != len(matched):
-        raise InvoiceItemsPendingError([m.item.number for m in matched if m.quantity is None])
-    return lines

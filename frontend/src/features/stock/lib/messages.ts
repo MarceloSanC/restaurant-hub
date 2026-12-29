@@ -38,7 +38,7 @@ const BY_CODE: Record<string, string> = {
   unreadable_invoice:
     'Este arquivo não é o XML autorizado de uma nota de compra (NF-e). Peça ao fornecedor o .xml que ele envia ao contador: o PDF (DANFE) e o aviso de cancelamento não servem.',
   invoice_already_received: 'Esta nota já deu entrada no estoque do restaurante, e cada nota entra uma vez só.',
-  invoice_items_pending: 'Alguém mudou uma ligação desta nota enquanto você conferia. Ligue o item que ficou pendente e lance de novo.',
+  invoice_items_pending: 'Alguém mudou uma ligação desta nota enquanto você conferia. Resolva o item que ficou pendente e lance de novo.',
   invoice_not_found: 'Esta nota não foi encontrada. Atualize a página e confira a lista.',
   invoice_already_reversed: 'Esta nota já foi estornada por outra pessoa. Feche para ver a lista atualizada.',
   invoice_precedes_count:

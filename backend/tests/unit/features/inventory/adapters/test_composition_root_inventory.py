@@ -109,7 +109,8 @@ def test_os_use_cases_da_nota_partilham_o_engine_e_o_leitor(deps: ApplicationDep
     assert invoices._engine is links._engine is ledger._engine
     others = (preview, deps.inventory_list_invoices, deps.inventory_reverse_invoice)
     assert {id(u._invoices) for u in others} == {id(invoices)}
-    assert {id(u._links) for u in (preview, deps.inventory_link_supplier_item)} == {id(links)}
+    of_links = (preview, deps.inventory_link_supplier_item, deps.inventory_set_not_stock)
+    assert {id(u._links) for u in of_links} == {id(links)}
 
 
 def test_a_ficha_le_o_produto_pelo_repositorio_das_rotas_de_catalog(
