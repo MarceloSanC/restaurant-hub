@@ -15,6 +15,7 @@ import { Select } from '@/shared/ui/select'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
 import { parseQuantity, QuantityInput, useRefreshStock, useStock } from '@/entities/inventory'
+import type { ProductsOrigin } from '@/entities/products'
 import { useSession } from '@/entities/session'
 import { useCurrentUnit, useWorkspace } from '@/entities/workspace'
 import { productsApi, productsKeys } from './api'
@@ -23,18 +24,13 @@ import { isRecipeConflict, productErrorMessage } from './messages'
 
 const FORBIDDEN = new ApiError({ status: 403, type: 'forbidden' })
 
-/** O filtro da lista de produtos viaja no estado do link, para o "voltar" cair onde a pessoa estava. */
-export interface FromProducts {
-  search?: string
-}
-
 /** `/produtos/:productId/ficha` — o que cada porção vendida tira do estoque (Stage 9.5 do backend). */
 export function RecipePage() {
   const { productId = '' } = useParams()
   const { can } = useSession()
   const allowed = can('manage_products')
-  const from = useLocation().state as FromProducts | null
-  const back = `/produtos${from?.search ?? ''}`
+  const origin = useLocation().state as ProductsOrigin | null
+  const { path: back, label: backLabel } = origin?.returnTo ?? { path: `/produtos${origin?.search ?? ''}`, label: 'Produtos' }
 
   const products = useQuery({ queryKey: productsKeys.list(true), queryFn: () => productsApi.listAll(true), enabled: allowed })
   const recipe = useQuery({
@@ -51,7 +47,7 @@ export function RecipePage() {
     <Page className="max-w-2xl gap-4">
       <PageHeader
         title="Ficha técnica"
-        eyebrow={<BackLink to={back}>Produtos</BackLink>}
+        eyebrow={<BackLink to={back}>{backLabel}</BackLink>}
         description={
           <>
             {product && <strong className="block text-base wrap-anywhere text-foreground">{product.name}</strong>}
@@ -180,8 +176,8 @@ function RecipeForm({ recipe, productName, back }: { recipe: Recipe; productName
           <Callout tone="warning" title="Outra pessoa mudou esta ficha enquanto você editava">
             <p className="wrap-anywhere">Ela gravou: {describeRecipe(base)}.</p>
             <p>
-              O que você mudou continua abaixo; o que você não mexeu ficou como ela deixou. Confira e salve, ou volte para Produtos para
-              deixar a ficha dela.
+              O que você mudou continua abaixo; o que você não mexeu ficou como ela deixou. Confira e salve, ou cancele para deixar a
+              ficha dela.
             </p>
           </Callout>
         )}

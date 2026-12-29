@@ -79,8 +79,8 @@ export const MODULES: readonly ProductModule[] = [
     description: 'Quanto há de cada insumo em cada unidade, com nota de compra, perdas e contagens, e os produtos vendidos com a ficha técnica.',
     icon: Package,
     step: 9,
-    // Produtos, insumos, lançamentos, contagem, nota de compra e ficha técnica (Stages 9.1 a 9.5) são
-    // reais. As entregas que faltam (baixa pela venda, reposição) entram aqui com a tela.
+    // Reais: produtos, insumos, lançamentos, contagem, nota de compra, ficha técnica, baixa pela venda e
+    // reposição (Stages 9.1 a 9.7).
     availability: 'live',
     optional: true,
     capabilities: [
@@ -89,6 +89,8 @@ export const MODULES: readonly ProductModule[] = [
       'Estorno do que foi lançado errado',
       'Nota de compra pelo XML do fornecedor, com caixa virando quilo ou peça',
       'Cadastro dos produtos vendidos, com o código do caixa e a ficha técnica',
+      'Baixa da venda do dia pela ficha técnica, com o que ficou de fora e por quê',
+      'Ponto de reposição, lista do que falta e aviso por e-mail',
     ],
   },
   {

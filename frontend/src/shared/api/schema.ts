@@ -298,7 +298,7 @@ export type PosImportResult = Schemas['PosImportResponse']
 /** O item que ficou de fora; `product` é o que impediu, como está agora. */
 export type SkippedPosProduct = Schemas['SkippedPosProductResponse']
 
-// ── inventory: insumos, livro de estoque, nota de compra e ficha técnica (Stages 9.2 a 9.5 do backend) ──
+// ── inventory: insumos, livro de estoque, nota de compra e ficha técnica (Stages 9.2 a 9.7 do backend) ──
 // Quantidade viaja em texto decimal com ponto (`"12.500"`), nos dois sentidos.
 export type Measure = Schemas['Measure']
 export type IngredientResponse = Schemas['IngredientResponse']
@@ -306,8 +306,8 @@ export type CreateIngredientRequest = Schemas['CreateIngredientRequest']
 export type RenameIngredientRequest = Schemas['RenameIngredientRequest']
 /** Um insumo do restaurante e o saldo dele na unidade. */
 export type StockItem = Schemas['StockItemResponse']
-/** `kind` sai como `string` no OpenAPI; no fio são estes. `invoice` traz `invoice_id` e só sai com a nota inteira. */
-export type StockEntryKind = 'receipt' | 'loss' | 'count' | 'reversal' | 'invoice'
+/** `kind` sai como `string` no OpenAPI; no fio são estes. `invoice` traz `invoice_id` e só sai com a nota inteira; `sale` traz `sales_day` e só muda refazendo o dia. */
+export type StockEntryKind = 'receipt' | 'loss' | 'count' | 'reversal' | 'invoice' | 'sale'
 /** Um lançamento do livro; na contagem, `balance_after` é o contado e `delta`, a diferença. */
 export type StockEntry = Omit<Schemas['StockEntryResponse'], 'kind'> & { kind: StockEntryKind }
 export type RecordMovementRequest = Schemas['RecordMovementRequest']
@@ -325,6 +325,16 @@ export type InvoiceItemPreview = Schemas['InvoiceItemPreviewResponse']
 export type ReceivedInvoice = Schemas['ReceivedInvoiceResponse']
 export type LinkSupplierItemRequest = Schemas['LinkSupplierItemRequest']
 export type SupplierItemLink = Schemas['SupplierItemLinkResponse']
+/** A baixa de um dia de venda ao lado do que ele baixaria agora; antes da primeira, é a prévia dela. */
+export type SalesDepletion = Schemas['SalesDepletionResponse']
+/** `consumed` é o que a venda gasta pelas fichas de agora; `depleted`, o que está baixado. */
+export type IngredientDepletion = Schemas['IngredientDepletionResponse']
+export type NotDepleted = Schemas['NotDepletedResponse']
+/** Insumo com ponto de reposição na unidade; `shortfall` é do saldo até o ponto. */
+export type ReorderPoint = Schemas['ReorderPointResponse']
+export type SetReorderPointRequest = Schemas['SetReorderPointRequest']
+/** O aviso por e-mail, da própria pessoa e desta unidade. */
+export type StockAlert = Schemas['StockAlertResponse']
 
 // ── catalog: cardápio da unidade (Stage 11.3 do backend) ────────────────────
 /** Só o produto ativo, posto no cardápio e com preço; o esgotado vem marcado. Preço em texto decimal (`"12.50"`). */

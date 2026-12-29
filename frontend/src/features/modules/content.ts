@@ -153,9 +153,9 @@ export const MODULE_DETAILS: Record<ModuleId, ModuleDetails> = {
   },
   inventory: {
     summary:
-      'O estoque de insumos de cada unidade: o que chegou, o que se perdeu e o que há na prateleira, com quem lançou e quando. A compra entra pelo XML da nota do fornecedor. A contagem pode ser feita no celular, um insumo por linha. O cadastro de produtos vendidos fica ao lado, com o mesmo código do caixa e a ficha técnica de cada um.',
+      'O estoque de insumos de cada unidade: o que chegou, o que se perdeu e o que há na prateleira, com quem lançou e quando. A compra entra pelo XML da nota do fornecedor. A venda do dia dá baixa pela ficha técnica, e cada insumo tem o saldo em que precisa ser reposto. A contagem pode ser feita no celular, um insumo por linha. O cadastro de produtos vendidos fica ao lado, com o mesmo código do caixa e a ficha técnica de cada um.',
     businessResult: 'O restaurante sabe quanto há de cada insumo, em cada unidade, e por que há essa quantidade.',
-    stages: 'Stages 9.1 → 9.5; baixa pela venda e reposição vêm nas 9.6 e 9.7',
+    stages: 'Stages 9.1 → 9.7',
     dependencies: [],
     links: [
       {
@@ -169,6 +169,20 @@ export const MODULE_DETAILS: Record<ModuleId, ModuleDetails> = {
         label: 'Contar estoque',
         description: 'Um insumo por linha, para contar com o celular na mão.',
         to: (unitId) => `/u/${unitId}/estoque/contagem`,
+        needsUnit: true,
+        permission: 'manage_stock',
+      },
+      {
+        label: 'Baixa do dia',
+        description: 'O que a venda de um dia tira do estoque, e o que ficou de fora.',
+        to: (unitId) => `/u/${unitId}/estoque/baixa`,
+        needsUnit: true,
+        permission: 'manage_stock',
+      },
+      {
+        label: 'Reposição',
+        description: 'O que precisa ser comprado e o aviso por e-mail.',
+        to: (unitId) => `/u/${unitId}/estoque/reposicao`,
         needsUnit: true,
         permission: 'manage_stock',
       },

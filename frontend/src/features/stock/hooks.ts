@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import type { ReceivedInvoice, StockEntry } from '@/shared/api/schema'
+import type { IsoDate } from '@/shared/lib/datetime'
 import { stockKeys } from '@/entities/inventory'
 import { INVOICES_PAGE_SIZE, stockApi } from './api'
 import type { InvoiceFile } from './lib/invoice-file'
@@ -34,5 +35,26 @@ export function useInvoicePreview(unitId: string, file: InvoiceFile) {
     queryKey: ['invoice-preview', unitId, file.id],
     queryFn: () => stockApi.previewInvoice(unitId, file.body),
     gcTime: 0,
+  })
+}
+
+/**
+ * A baixa de um dia. Relê a cada visita: a venda, o produto e a ficha que ela usa mudam em outras telas,
+ * e é voltando de uma delas que a pessoa confere se a pendência sumiu.
+ */
+export function useSalesDepletion(unitId: string, day: IsoDate, enabled: boolean) {
+  return useQuery({
+    queryKey: stockKeys.depletion(unitId, day),
+    queryFn: () => stockApi.depletion(unitId, day),
+    enabled: enabled && unitId !== '',
+    refetchOnMount: 'always',
+  })
+}
+
+export function useReorderPoints(unitId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: stockKeys.reorderPoints(unitId),
+    queryFn: () => stockApi.reorderPoints(unitId),
+    enabled: enabled && unitId !== '',
   })
 }

@@ -166,6 +166,18 @@ export function operationalDayOf(value: NaiveDateTime, dayCutoff = '05:00'): Iso
   return timeOf(value) < dayCutoff ? addDays(date, -1) : date
 }
 
+/** O relógio da parede num fuso, agora ou no instante dado: `2026-12-18T23:30:00`. */
+export function naiveIn(timezone: string, instant: Date = new Date()): NaiveDateTime {
+  try {
+    // `sv-SE` escreve `AAAA-MM-DD HH:mm:ss`.
+    return new Intl.DateTimeFormat('sv-SE', { timeZone: timezone, dateStyle: 'short', timeStyle: 'medium' })
+      .format(instant)
+      .replace(' ', 'T')
+  } catch {
+    return toNaive(instant) // fuso que este navegador não conhece
+  }
+}
+
 /** Hoje no fuso da unidade: quem abre a tela de longe não vê o dia do próprio relógio. */
 export function todayIn(timezone: string): IsoDate {
   try {

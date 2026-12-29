@@ -3,8 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { apiFetch } from '@/shared/api/client'
 import type { StockEntry } from '@/shared/api/schema'
+import { addDays, todayIn } from '@/shared/lib/datetime'
+import { formatDate } from '@/shared/lib/format'
 import { getTransport, setTransport, type TransportRequest, type TransportResponse } from '@/shared/api/transport'
-import { IDS, renderPage, type TestAccount } from '@/test/render'
+import { getServerDb, IDS, renderPage, type TestAccount } from '@/test/render'
 import { StockPage } from './StockPage'
 
 // Modo LIVE: rota ainda marcada como prevista falharia com "em desenvolvimento"; o mock com o
@@ -96,6 +98,17 @@ describe('StockPage — lista', () => {
     expect(screen.getByText('Nenhum insumo encontrado')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Limpar filtros' }))
     expect(names()).toHaveLength(8)
+  })
+
+  it('leva à baixa do dia e à reposição, com quantos há para repor; com Vendas desligado, sem a baixa', async () => {
+    const { unmount } = await render()
+    await ready()
+    expect(await screen.findByRole('link', { name: 'Baixa do dia' })).toHaveAttribute('href', `${BASE}/baixa`)
+    expect(await screen.findByRole('link', { name: 'Reposição (2)' })).toHaveAttribute('href', `${BASE}/reposicao`)
+    unmount()
+    await renderPage(<StockPage />, { route: BASE, path: '/u/:unitId/estoque', as: 'manager', modules: { pos: false } })
+    expect(await screen.findByRole('link', { name: 'Reposição (2)' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Baixa do dia' })).toBeNull()
   })
 
   it('o saldo é de cada unidade', async () => {
@@ -201,6 +214,37 @@ describe('StockPage — histórico e estorno', () => {
     expect(rows[1]).toHaveTextContent(/nº 3.*Contagem.*12,5 kg.*Diferença de -6 kg.*Você/)
     expect(rows[2]).toHaveTextContent('Amassados na entrega')
     expect(rows[0]?.querySelector('time')).toHaveAttribute('datetime')
+  })
+
+  it('a baixa da venda aparece com o dia, leva a ele e não se estorna sozinha', async () => {
+    const user = userEvent.setup()
+    await render()
+    await ready()
+    const day = addDays(todayIn('America/Sao_Paulo'), -1)
+    const [sold] = getServerDb().salesDays
+    if (!sold) throw new Error('sem venda na semente')
+    const pizza = { product_code: '101', product_name: 'Pizza margherita', quantity: '10.000', amount: 49900 }
+    getServerDb().salesDays = [{ ...sold, unit_id: IDS.centro, day, products: [pizza] }]
+    await apiFetch(`/units/${IDS.centro}/sales-depletions/${day}`, { method: 'PUT' })
+
+    const sheet = await openHistory(user, 'Muçarela')
+    const [row] = within(within(sheet).getByRole('list', { name: 'Histórico' })).getAllByRole('listitem') as [HTMLElement]
+    expect(row).toHaveTextContent(`Venda de ${formatDate(day)}-1,8 kg`)
+    expect(within(row).getByRole('link', { name: `Ver a baixa de ${formatDate(day)}` })).toHaveAttribute('href', `${BASE}/baixa?dia=${day}`)
+    expect(within(row).queryByRole('button')).toBeNull()
+  })
+
+  it('mostra o ponto de reposição do insumo e deixa mudar ali', async () => {
+    const user = userEvent.setup()
+    await render()
+    const sheet = await openHistory(user, 'Tomate italiano')
+    expect(await within(sheet).findByText('Repor quando chegar a 30 kg')).toBeInTheDocument()
+    await user.click(within(sheet).getByRole('button', { name: 'Mudar ponto' }))
+    const field = await screen.findByLabelText(/Repor quando o saldo/)
+    await user.clear(field)
+    await user.type(field, '12,5')
+    await user.click(screen.getByRole('button', { name: 'Salvar ponto' }))
+    expect(await screen.findByText('Repor quando chegar a 12,5 kg')).toBeInTheDocument()
   })
 
   it('o dono vê o e-mail de quem lançou', async () => {

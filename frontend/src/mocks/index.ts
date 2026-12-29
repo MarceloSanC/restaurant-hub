@@ -4,11 +4,13 @@ import { configureDb, getDb, saveDb } from './db'
 import { refuseWriteWhenReadOnly, registerBillingHandlers } from './handlers/billing'
 import { registerCatalogHandlers } from './handlers/catalog'
 import { registerCourierRunHandlers } from './handlers/courier-run'
+import { registerDepletionHandlers } from './handlers/depletions'
 import { registerHubHandlers } from './handlers/hub'
 import { registerIdentityHandlers } from './handlers/identity'
 import { registerInventoryHandlers } from './handlers/inventory'
 import { registerInvoiceHandlers } from './handlers/invoices'
 import { registerRecipeHandlers } from './handlers/recipes'
+import { registerReplenishmentHandlers } from './handlers/replenishment'
 import { registerModuleHandlers } from './handlers/modules'
 import { registerOrderingHandlers } from './handlers/ordering'
 import { registerPosHandlers } from './handlers/pos'
@@ -45,6 +47,8 @@ export function buildMockRouter(): MockRouter {
   registerInventoryHandlers(router)
   registerRecipeHandlers(router)
   registerInvoiceHandlers(router)
+  registerDepletionHandlers(router)
+  registerReplenishmentHandlers(router)
   registerModuleHandlers(router)
   registerOrderingHandlers(router)
   registerBillingHandlers(router)

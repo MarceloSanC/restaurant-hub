@@ -24,6 +24,9 @@ export function formatQuantity(value: string | number, measure: Measure, signed 
   return `${formatDecimal(value, SCALE[measure], signed)} ${unit}`
 }
 
+/** Quantidade do fio como se digita (`"0.120"` → `0,12`), sem ponto de milhar, que o campo recusaria. */
+export const toTyped = (quantity: string): string => String(Number(quantity)).replace('.', ',')
+
 /** Soma dois decimais do fio em milésimos inteiros, sem o resíduo do ponto flutuante. */
 export function addQuantities(a: string, b: string, sign: 1 | -1 = 1): number {
   return (Math.round(Number(a) * 1000) + sign * Math.round(Number(b) * 1000)) / 1000

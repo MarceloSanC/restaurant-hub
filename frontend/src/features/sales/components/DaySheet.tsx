@@ -1,4 +1,4 @@
-import { CalendarOff, CalendarX2, CheckCircle2, Upload } from 'lucide-react'
+import { CalendarOff, CalendarX2, CheckCircle2, PackageMinus, Upload } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { errorCode } from '@/shared/api/errors'
@@ -14,6 +14,9 @@ import { Dialog, DialogHeader, SheetContent } from '@/shared/ui/dialog'
 import { Label } from '@/shared/ui/field'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
+import { depletionPath } from '@/entities/inventory'
+import { useModules } from '@/entities/modules'
+import { useSession } from '@/entities/session'
 import { useAuthorName } from '@/entities/users'
 import { useLinkedCodes, useSalesDay } from '../hooks'
 
@@ -34,10 +37,21 @@ function DayDetail({ unitId, day }: { unitId: string; day: IsoDate }) {
   const sales = useSalesDay(unitId, day)
   const authorName = useAuthorName()
   const notImported = errorCode(sales.error) === 'sales_day_not_found'
+  const { can, tenantId } = useSession()
+  const hasStock = useModules(tenantId).preferences.inventory && can('manage_stock')
 
   return (
     <>
       <DialogHeader title={formatDayLong(day)} description={sales.data ? originOf(sales.data, authorName) : undefined} />
+      {/* O dia que passou a "sem venda" também se refaz lá: a baixa anterior volta ao estoque. */}
+      {hasStock && sales.data && !notImported && (
+        <Button asChild variant="outline" size="sm" className="h-9 self-start">
+          <Link to={depletionPath(unitId, day)}>
+            <PackageMinus aria-hidden />
+            Ver baixa no estoque
+          </Link>
+        </Button>
+      )}
       {sales.isPending ? (
         <div className="flex flex-col gap-2" aria-busy="true" aria-label="Carregando a venda do dia">
           <Skeleton className="h-10 w-full" />
