@@ -390,3 +390,13 @@ conta) só se conhece depois de lê-la, e é pedido ao mesmo autorizador dentro 
 antes de qualquer escrita. Entra em `CENARIOS`, `_MATRIZ_R3` e `_FORMA_R3` de
 `test_use_cases_authorize.py`. O inventário passa a vinte e cinco use cases na pasta, onze afetados e
 catorze exclusões nomeadas. Nota *append-only*; o corpo acima não foi editado.
+
+## Nota — `ReadRestaurantDirectoryUseCase` entra no inventário como facade-only
+
+**2026-12-28 — Stage 13.2 ([ADR 13.2.0001](./13_2_0001-billing-http-access-and-restaurant-directory.md)).**
+A leitura de nome e número de unidades dos restaurantes, atrás de `IdentityRestaurantFacade`, para
+billing cobrar por unidade. Fica **fora**, facade-only, pela mesma razão das anteriores: quem chama a
+fachada responde pela autorização do seu lado, e os três use cases de billing autorizam antes de
+ler. É a primeira leitura da fachada que devolve mais de um restaurante; o consumidor só a pede
+inteira depois de autorizar `manage_platform`. O inventário passa a vinte e seis use cases na pasta,
+onze afetados e quinze exclusões nomeadas. Nota *append-only*; o corpo acima não foi editado.

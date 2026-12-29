@@ -12,6 +12,7 @@ references:
   - ../../adr/13_1_0001-subscription-status-is-computed-from-stored-dates.md
   - ../../adr/13_1_0002-a-payment-is-identified-by-the-period-it-pays.md
   - ../../adr/13_1_0003-payment-provider-port-speaks-of-collections-and-charges.md
+  - ../../adr/13_2_0001-billing-http-access-and-restaurant-directory.md
   - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
 ---
 
@@ -87,6 +88,8 @@ O provedor cobra por cartão, Pix e boleto, e o restaurante paga na **página de
 4. **Mudar o valor vale para a próxima cobrança**, não para a que já saiu.
 
 ## 6. Acesso
+
+Decidido no [ADR 13.2.0001](../../adr/13_2_0001-billing-http-access-and-restaurant-directory.md).
 
 - O **dono** vê a assinatura do restaurante dele. Gerente, RH e funcionário não.
 - O **admin da plataforma** vê todas e marca pagamento. Quando entra como dono de um restaurante,
