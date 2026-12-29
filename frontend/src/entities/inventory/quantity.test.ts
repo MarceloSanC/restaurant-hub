@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Measure } from '@/shared/api/schema'
-import { addQuantities, convertSold, formatQuantity, parseFactor, parseQuantity } from './quantity'
+import { addQuantities, convertSold, fitsLedger, formatQuantity, parseFactor, parseQuantity } from './quantity'
 
 const value = (raw: string, measure: Measure = 'kg', zeroAllowed = false) => {
   const parsed = parseQuantity(raw, measure, { zeroAllowed })
@@ -91,4 +91,13 @@ describe('parseFactor e convertSold', () => {
     expect(convertSold('2.0000', '20', 'kg')).toBe('40.000')
     expect(convertSold('2.0000', '0.1', 'g')).toBe('0')
   })
+})
+
+describe('fitsLedger', () => {
+  it.each([
+    ['40.000', true],
+    ['99999999.000', true],
+    ['100000000.000', false],
+    ['0.000', false],
+  ])('%s → %s', (value, fits) => expect(fitsLedger(value)).toBe(fits))
 })

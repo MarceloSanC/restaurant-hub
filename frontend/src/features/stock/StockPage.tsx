@@ -1,4 +1,4 @@
-import { ClipboardList, Package, SearchX } from 'lucide-react'
+import { ClipboardList, Package, ReceiptText, SearchX } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError } from '@/shared/api/errors'
@@ -79,6 +79,12 @@ export function StockPage() {
         actions={
           stock.isSuccess && (
             <>
+              <Button asChild variant="outline">
+                <Link to={`/u/${unitId}/estoque/notas`}>
+                  <ReceiptText aria-hidden />
+                  Notas de compra
+                </Link>
+              </Button>
               {total > 0 && (
                 <Button asChild variant="outline">
                   <Link to={`/u/${unitId}/estoque/contagem`}>

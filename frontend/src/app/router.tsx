@@ -31,6 +31,8 @@ const MySchedulePage = page(() => import('@/features/my-schedule'), 'MyScheduleP
 const TimeclockPage = page(() => import('@/features/timeclock'), 'TimeclockPage')
 const StockPage = page(() => import('@/features/stock'), 'StockPage')
 const StockCountPage = page(() => import('@/features/stock'), 'StockCountPage')
+const InvoicesPage = page(() => import('@/features/stock'), 'InvoicesPage')
+const ReceiveInvoicePage = page(() => import('@/features/stock'), 'ReceiveInvoicePage')
 const ProductsPage = page(() => import('@/features/products'), 'ProductsPage')
 const RecipePage = page(() => import('@/features/products'), 'RecipePage')
 const HubPage = page(() => import('@/features/hub'), 'HubPage')
@@ -116,6 +118,8 @@ export const routes = [
             children: [
               { index: true, element: <StockPage /> },
               { path: 'contagem', element: <StockCountPage /> },
+              { path: 'notas', element: <InvoicesPage /> },
+              { path: 'notas/nova', element: <ReceiveInvoicePage /> },
             ],
           },
         ],

@@ -2,17 +2,25 @@ import { apiFetch } from '@/shared/api/client'
 import type {
   CreateIngredientRequest,
   IngredientResponse,
+  InvoicePreview,
+  LinkSupplierItemRequest,
+  ReceivedInvoice,
   RecordCountRequest,
   RecordMovementRequest,
   ReverseEntryRequest,
   StockEntry,
+  SupplierItemLink,
 } from '@/shared/api/schema'
 
 const unitPath = (unitId: string) => `/units/${encodeURIComponent(unitId)}`
+const invoicesPath = (unitId: string) => `${unitPath(unitId)}/invoices`
 const ledgerPath = (unitId: string, ingredientId: string) => `${unitPath(unitId)}/stock/${encodeURIComponent(ingredientId)}`
 
 /** Lançamentos por página do histórico (o default do backend; o teto é 200). */
 export const ENTRIES_PAGE_SIZE = 50
+
+/** Notas por página, idem. */
+export const INVOICES_PAGE_SIZE = 50
 
 /** O que se lança no estoque (Stage 9.2 do backend): `manage_stock` na unidade; renomear é do dono. A lista é da entity. */
 export const stockApi = {
@@ -37,4 +45,18 @@ export const stockApi = {
   /** Só sem lançamento em nenhuma unidade (409). */
   deleteIngredient: (unitId: string, ingredientId: string) =>
     apiFetch<void>(`${unitPath(unitId)}/ingredients/${encodeURIComponent(ingredientId)}`, { method: 'DELETE' }),
+
+  /** Lê a nota e diz o que cada item vira; não grava nada. O corpo é o próprio XML (Stages 9.3 e 9.4 do backend). */
+  previewInvoice: (unitId: string, xml: Blob) =>
+    apiFetch<InvoicePreview>(`${invoicesPath(unitId)}/preview`, { method: 'POST', body: xml }),
+  /** Tudo ou nada, com o XML de novo: o servidor não guarda a prévia. */
+  receiveInvoice: (unitId: string, xml: Blob) => apiFetch<ReceivedInvoice>(invoicesPath(unitId), { method: 'POST', body: xml }),
+  /** Da mais recente para a mais antiga; `before` é a última nota da página anterior. */
+  invoices: (unitId: string, before?: string) =>
+    apiFetch<ReceivedInvoice[]>(invoicesPath(unitId), { query: { before, limit: INVOICES_PAGE_SIZE } }),
+  reverseInvoice: (unitId: string, invoiceId: string) =>
+    apiFetch<ReceivedInvoice>(`${invoicesPath(unitId)}/${encodeURIComponent(invoiceId)}/reversals`, { method: 'POST', body: {} }),
+  /** Vale para as próximas notas do mesmo fornecedor nesta unidade; gravar de novo troca. */
+  linkSupplierItem: (unitId: string, body: LinkSupplierItemRequest) =>
+    apiFetch<SupplierItemLink>(`${unitPath(unitId)}/supplier-items`, { method: 'PUT', body }),
 }

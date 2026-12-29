@@ -2,7 +2,8 @@
 /**
  * Roteiro de validação LIVE por papel (issue #293): o que a tela mostra ou esconde para o admin da
  * plataforma, o dono, o gerente, o RH e a funcionária, nas rotas reais de hoje (login, início,
- * equipe, funções, escalas, estoque, produtos, minha escala, configurações).
+ * equipe, funções, escalas, estoque, notas de compra, produtos, ficha técnica, minha escala,
+ * configurações). Só lê; o que grava está em `invoice-and-recipe.mjs`.
  *
  * O esperado de cada papel é DERIVADO do mapa papel → permissões do backend
  * (`backend/src/restaurant_hub/features/identity/domain/value_objects/role.py`), espelhado em
@@ -339,6 +340,12 @@ async function runAccount(account) {
         const live = !/Prévia|em desenvolvimento|Acesso negado|Não foi possível carregar/.test(text)
         report(live && (await hasButton(page, 'Novo insumo')), label, 'estoque: saldo da rota real, com "Novo insumo", sem selo de prévia', text.slice(0, 160))
 
+        await visit(page, `${path}/notas`, 'Notas de compra')
+        const invoices = await mainText(page)
+        const listed = /Nenhuma nota lançada|Nota nº/.test(invoices) && (await hasButton(page, 'Lançar nota'))
+        report(listed, label, 'notas de compra: lista da rota real, com "Lançar nota"', invoices.slice(0, 160))
+        await visit(page, path, 'Estoque')
+
         const history = 'estoque: histórico do insumo carrega'
         const rename = `estoque: "Renomear" ${can('manage_tenant') ? 'presente' : 'ausente'}`
         const count = 'estoque: contagem com um campo numérico por insumo'
@@ -376,6 +383,15 @@ async function runAccount(account) {
         if (can('manage_products')) {
           const live = !/Prévia|em desenvolvimento|Acesso negado|Não foi possível carregar/.test(text)
           report(live && (await hasButton(page, 'Novo produto')), label, 'produtos: lista da rota real, com "Novo produto", sem selo de prévia', text.slice(0, 160))
+          const recipe = 'ficha técnica: abre a partir do produto'
+          const href = await page.evaluate(() => document.querySelector('main a[aria-label^="Ficha técnica de "]')?.getAttribute('href') ?? null)
+          if (!href) {
+            emit('PULADO', label, recipe, 'o restaurante não tem produto ativo')
+            return
+          }
+          await visit(page, href, 'Ficha técnica')
+          const form = await mainText(page)
+          report((await hasButton(page, 'Salvar ficha')) && !/Acesso negado|Não foi possível carregar/.test(form), label, recipe, form.slice(0, 160))
         } else {
           report(text.includes('Acesso negado'), label, 'produtos pela URL: "Acesso negado"', 'não negou')
         }

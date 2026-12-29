@@ -3,6 +3,7 @@ export { useRefreshStock, useStock } from './hooks'
 export {
   addQuantities,
   convertSold,
+  fitsLedger,
   formatQuantity,
   MEASURES,
   parseFactor,

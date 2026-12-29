@@ -33,6 +33,9 @@ export function addQuantities(a: string, b: string, sign: 1 | -1 = 1): number {
 export const convertSold = (sold: string, factor: string, measure: Measure): string =>
   multiplyDecimals(sold, factor, SCALE[measure])
 
+/** O decimal do fio cabe num lançamento? O zero que o arredondamento deixa não cabe. */
+export const fitsLedger = (value: string): boolean => Number(value) > 0 && Number(value) <= MAX_QUANTITY
+
 export type ParsedQuantity = { ok: true; value: string } | { ok: false; problem: string }
 
 interface NumberLimits {
