@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { Navigate, useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { apiFetch } from '@/shared/api/client'
 import type { Product, ProductPage, ProductWithoutRecipe } from '@/shared/api/schema'
@@ -188,5 +189,45 @@ describe('ProductsPage — desativar e reativar', () => {
     await user.click(screen.getByRole('button', { name: 'Desativar produto' }))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(await stored('Tiramisù')).toMatchObject({ active: false, group: 'Sobremesas', version: 3 })
+  })
+})
+
+describe('ProductsPage — vindo da baixa do dia', () => {
+  const back = { path: '/u/u1/estoque/baixa?dia=2026-12-16', label: 'Baixa do dia' }
+  function Probe() {
+    const { pathname, state } = useLocation()
+    return <span data-testid="location">{JSON.stringify({ pathname, state })}</span>
+  }
+  /** Entra pelo link, como na tela da baixa: o estado vai junto. */
+  const enter = async () => {
+    await renderPage(<Navigate to="/produtos?codigo=905&nome=Buffet+por+quilo" state={{ returnTo: back }} replace />, {
+      route: '/',
+      path: '/',
+      as: 'manager',
+      extraRoutes: [
+        { path: '/produtos', element: <ProductsPage /> },
+        { path: '/produtos/:id/ficha', element: <Probe /> },
+      ],
+    })
+    return userEvent.setup()
+  }
+
+  it('abre o cadastro com o código e o nome do caixa, e segue para a ficha', async () => {
+    const user = await enter()
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByLabelText(/Nome/)).toHaveValue('Buffet por quilo')
+    expect(within(dialog).getByLabelText(/Código no caixa/)).toHaveValue('905')
+    await user.click(within(dialog).getByRole('button', { name: 'Cadastrar produto' }))
+    const { id } = await waitFor(() => stored('Buffet por quilo'))
+    expect(JSON.parse((await screen.findByTestId('location')).textContent ?? '')).toEqual({ pathname: `/produtos/${id}/ficha`, state: { returnTo: back } })
+  })
+
+  it('cancelar fecha de vez, e o "voltar" continua levando à baixa', async () => {
+    const user = await enter()
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await ready()
+    await user.type(screen.getByRole('searchbox', { name: /Buscar por nome/ }), 'pizza')
+    expect(screen.getByRole('link', { name: 'Baixa do dia' })).toHaveAttribute('href', back.path)
   })
 })

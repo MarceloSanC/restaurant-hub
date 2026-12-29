@@ -1,4 +1,4 @@
-export { stockKeys } from './api'
+export { depletionPath, stockKeys } from './api'
 export { useRefreshStock, useStock } from './hooks'
 export {
   addQuantities,
@@ -8,6 +8,7 @@ export {
   MEASURES,
   parseFactor,
   parseQuantity,
+  toTyped,
   UNIT_LABEL,
   type ParsedQuantity,
 } from './quantity'

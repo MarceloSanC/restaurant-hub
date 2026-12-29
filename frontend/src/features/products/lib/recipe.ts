@@ -1,5 +1,5 @@
 import type { Measure, Recipe, SaveRecipeRequest } from '@/shared/api/schema'
-import { formatQuantity, parseQuantity } from '@/entities/inventory'
+import { formatQuantity, parseQuantity, toTyped } from '@/entities/inventory'
 
 /** Uma linha da ficha na tela: o insumo e o que está digitado no campo dele. */
 export interface RecipeLine {
@@ -9,11 +9,8 @@ export interface RecipeLine {
   text: string
 }
 
-/** Quantidade do fio como se digita (`"0.120"` → `0,12`), sem ponto de milhar, que o campo recusaria. */
-const toText = (quantity: string) => String(Number(quantity)).replace('.', ',')
-
 export const toLines = (recipe: Recipe): RecipeLine[] =>
-  recipe.items.map(({ ingredient_id, name, measure, quantity }) => ({ ingredient_id, name, measure, text: toText(quantity) }))
+  recipe.items.map(({ ingredient_id, name, measure, quantity }) => ({ ingredient_id, name, measure, text: toTyped(quantity) }))
 
 const quantityIn = (recipe: Recipe, ingredientId: string) => recipe.items.find((item) => item.ingredient_id === ingredientId)?.quantity
 
