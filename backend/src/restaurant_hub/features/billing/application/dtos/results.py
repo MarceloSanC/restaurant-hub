@@ -32,6 +32,9 @@ class SubscriptionResult:
         unit_count: quantas unidades o restaurante tem.
         unit_price: o preço mensal por unidade; `None` enquanto não foi definido.
         monthly_amount: preço vezes unidades; `None` sem preço.
+        read_only: o restaurante só consulta hoje; sempre `False` com o bloqueio desligado.
+        read_only_from: o dia futuro em que passa a só consulta; `None` se não há um marcado,
+            se ele já só consulta ou com o bloqueio desligado.
     """
 
     tenant_id: str
@@ -45,6 +48,8 @@ class SubscriptionResult:
     unit_count: int
     unit_price: Decimal | None
     monthly_amount: Decimal | None
+    read_only: bool
+    read_only_from: date | None
 
 
 def to_subscription_result(
@@ -52,10 +57,12 @@ def to_subscription_result(
 ) -> SubscriptionResult:
     """Projeta a assinatura no resultado, com as condições em vigor."""
     grace_days = plan.overdue_grace_days
+    status = subscription.status(today, grace_days=grace_days)
+    read_only_from = subscription.read_only_from(today, grace_days=grace_days)
     return SubscriptionResult(
         tenant_id=str(subscription.tenant_id),
         restaurant_name=restaurant.name,
-        status=subscription.status(today, grace_days=grace_days),
+        status=status,
         trial_ends_on=subscription.trial_ends_on,
         paid_through=subscription.paid_through,
         suspends_on=subscription.suspends_on(today, grace_days=grace_days),
@@ -64,6 +71,8 @@ def to_subscription_result(
         unit_count=restaurant.unit_count,
         unit_price=plan.unit_price.amount if plan.unit_price is not None else None,
         monthly_amount=plan.monthly_amount(restaurant.unit_count),
+        read_only=plan.blocks_writes and status.is_read_only,
+        read_only_from=read_only_from if plan.blocks_writes else None,
     )
 
 

@@ -37,6 +37,36 @@ def _paga(ate: date, dia: int = 10, **campos: date) -> Subscription:
     return Subscription(T1, paid_through=ate, billing_day=dia, **campos)
 
 
+# --- só consulta (ADR 13.4.0001) ---------------------------------------------
+
+
+def test_so_suspensa_e_cancelada_ficam_so_com_a_consulta() -> None:
+    assert {estado for estado in SubscriptionStatus if estado.is_read_only} == {
+        SubscriptionStatus.SUSPENDED,
+        SubscriptionStatus.CANCELLED,
+    }
+
+
+@pytest.mark.parametrize(
+    ("assinatura", "dia", "esperado"),
+    [
+        (Subscription(T1), HOJE, None),
+        (_paga(HOJE), HOJE, None),
+        (_paga(HOJE), date(2027, 1, 11), date(2027, 1, 18)),
+        (_paga(HOJE), date(2027, 1, 17), date(2027, 1, 18)),
+        (_paga(HOJE), date(2027, 1, 18), None),
+        (_paga(HOJE, cancelled_on=date(2027, 1, 11)), HOJE, date(2027, 1, 11)),
+        (_paga(HOJE, cancelled_on=date(2027, 1, 14)), date(2027, 1, 12), date(2027, 1, 14)),
+        (_paga(HOJE, cancelled_on=date(2027, 3, 1)), date(2027, 1, 12), date(2027, 1, 18)),
+        (_paga(HOJE, cancelled_on=date(2027, 1, 11)), date(2027, 1, 11), None),
+    ],
+)
+def test_o_dia_em_que_passa_a_so_consulta(
+    assinatura: Subscription, dia: date, esperado: date | None
+) -> None:
+    assert assinatura.read_only_from(dia, grace_days=GRACE) == esperado
+
+
 # --- estado ------------------------------------------------------------------
 
 

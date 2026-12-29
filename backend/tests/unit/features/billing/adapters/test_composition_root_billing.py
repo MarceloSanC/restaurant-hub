@@ -50,6 +50,7 @@ from restaurant_hub.features.billing.domain.value_objects.signup_limits import (
     SignupLimits,
 )
 from restaurant_hub.shared.infrastructure.config.settings import Settings
+from restaurant_hub.shared.infrastructure.http.write_gate import WriteGate
 
 pytestmark = pytest.mark.unit
 
@@ -90,7 +91,8 @@ def test_um_campo_por_use_case_e_os_dois_guards() -> None:
     fields = {f for f in ApplicationDependencies.__dataclass_fields__ if f.startswith(_PREFIX)}
 
     assert fields == {
-        f"{_PREFIX}{name}" for name in _names() | {"access_guard", "notice_authenticator"}
+        f"{_PREFIX}{name}"
+        for name in _names() | {"access_guard", "notice_authenticator", "write_gate"}
     }
 
 
@@ -145,6 +147,16 @@ def test_plano_impossivel_impede_o_boot(settings: dict[str, Any], error: type[Ex
 
 def _paths(deps: ApplicationDependencies) -> set[str]:
     return {route.path for r in build_http_wiring(deps).routers for route in r.routes}  # type: ignore[attr-defined]
+
+
+def test_a_porta_da_escrita_so_existe_com_o_bloqueio_ligado(deps: ApplicationDependencies) -> None:
+    ligado = _wire({"billing_blocks_writes": True})
+
+    assert deps.billing_write_gate is None
+    assert build_http_wiring(deps).write_gate is None
+    assert isinstance(ligado.billing_write_gate, WriteGate)
+    assert build_http_wiring(ligado).write_gate is ligado.billing_write_gate
+    assert ligado.billing_get_subscription._plan.blocks_writes is True
 
 
 def test_os_routers_e_o_mapa_de_erros_estao_montados(deps: ApplicationDependencies) -> None:

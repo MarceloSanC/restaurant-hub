@@ -32,17 +32,21 @@ _LAST_POSSIBLE_DAY: Final = 31
 
 
 class SubscriptionStatus(StrEnum):
-    """Conjunto fechado dos estados.
-
-    `SUSPENDED` diz só que a tolerância acabou. O que cada estado permite fazer é da Stage
-    13.4; nada aqui bloqueia acesso.
-    """
+    """Conjunto fechado dos estados."""
 
     TRIAL = "trial"
     ACTIVE = "active"
     OVERDUE = "overdue"
     SUSPENDED = "suspended"
     CANCELLED = "cancelled"
+
+    @property
+    def is_read_only(self) -> bool:
+        """Se o restaurante neste estado só consulta (ADR 13.4.0001).
+
+        Quem aplica é a configuração (`Plan.blocks_writes`); aqui é só a regra.
+        """
+        return self in (SubscriptionStatus.SUSPENDED, SubscriptionStatus.CANCELLED)
 
 
 @dataclass(frozen=True)
@@ -122,6 +126,23 @@ class Subscription:
         ):
             return None
         return covered + timedelta(days=grace_days + 1)
+
+    def read_only_from(self, today: date, *, grace_days: int) -> date | None:
+        """O dia futuro em que passa a só consulta, se ninguém agir; `None` se não há um marcado.
+
+        É o do fim da tolerância, em atraso, ou o do cancelamento já pedido, o que vier antes. A
+        assinatura em dia não tem: ela ainda vai atrasar antes.
+        """
+        if self.status(today, grace_days=grace_days).is_read_only:
+            return None
+        return min(
+            (
+                day
+                for day in (self.suspends_on(today, grace_days=grace_days), self.cancelled_on)
+                if day is not None
+            ),
+            default=None,
+        )
 
     def next_period(self, today: date, *, grace_days: int) -> BillingPeriod:
         """O período que o próximo pagamento cobre.

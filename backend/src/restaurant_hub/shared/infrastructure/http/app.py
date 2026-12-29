@@ -17,7 +17,7 @@ O mapa de overrides é a peça que fecha o desenho: as chaves são os provedores
 importar a feature, e a supressão estreita deixaria de bastar.
 """
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 
 from restaurant_hub.composition_root import (
     ApplicationDependencies,
@@ -120,5 +120,8 @@ def _register_feature_routers(app: FastAPI, deps: ApplicationDependencies) -> No
 
     app.dependency_overrides.update(wiring.dependency_overrides)
 
+    # A porta da escrita (ADR 13.4.0001) entra na inclusão, e não rota a rota: a que nascer
+    # amanhã num desses routers já nasce atrás dela.
+    gate = [] if wiring.write_gate is None else [Depends(wiring.write_gate)]
     for router in wiring.routers:
-        app.include_router(router, prefix=API_PREFIX)
+        app.include_router(router, prefix=API_PREFIX, dependencies=gate)

@@ -254,7 +254,7 @@ graph LR
 | `13.1-billing-domain` | Plano e assinatura | domain + application (billing) | done | — |
 | `13.2-billing-http` | API da assinatura e pagamento marcado pelo admin | adapters/out/postgres + adapters/inbound/http (billing) | done | `13.1-billing-domain` |
 | `13.3-payment-gateway-adapter` | Cobrança pelo provedor de pagamento | vertical (billing) | done | `13.2-billing-http` |
-| `13.4-overdue-access-policy` | Acesso do restaurante em atraso | vertical (billing) + shared/infrastructure/http | draft | `13.2-billing-http` |
+| `13.4-overdue-access-policy` | Acesso do restaurante em atraso | vertical (billing) + shared/infrastructure/http | done | `13.2-billing-http` |
 | `13.5-self-signup` | Cadastro público do restaurante | vertical (billing) + identity (fachada) | done | `13.2-billing-http` |
 | `13.6-module-settings` | Módulos ligados por restaurante | vertical (identity) | done | `2.7-identity-application-authorization` |
 
@@ -503,8 +503,9 @@ Eyemobile e, para validar, a chave da 10.6).
 | `13.6-module-settings` | Módulos ligados por restaurante no servidor; hoje a preferência vive no navegador (ADR 0.0.0007 do frontend) | cobrar por módulo |
 
 **Já dá para construir sem resposta nem acesso externo:** 13.1, 13.2, 13.5 e 13.6. **Espera:** a
-validação da 13.3 (conta de testes no Asaas, aberta pelo dono da plataforma) e 13.4 (resposta sobre
-atraso). Abrir o cadastro ao público espera ainda o envio real de e-mail (#171), a hospedagem (6.2)
+validação da 13.3 (conta de testes no Asaas, aberta pelo dono da plataforma). A 13.4 foi feita com o
+padrão da tabela abaixo, desligada até a resposta sobre atraso.
+Abrir o cadastro ao público espera ainda o envio real de e-mail (#171), a hospedagem (6.2)
 e os termos de uso.
 
 ### O que anda em paralelo
@@ -621,6 +622,7 @@ esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que em
 | 2026-12-28 | Stage `9.5-recipes` concluída (`done`): ficha técnica por produto em `inventory`, gravada inteira sob versão, lista dos produtos ativos sem ficha, cálculo do consumo pela venda e recusa de apagar insumo em ficha; o produto vem da fachada de `catalog`; doc de domínio `inventory/recipes.md`, ADR 9.5.0001, migration `0022` | Execução da Stage 9.5 — issue #359 |
 | 2026-12-28 | Stage `13.5-self-signup` concluída (`done`): cadastro público em `POST /signups`, desligado por padrão, que só cria restaurante, dono e teste de 14 dias quando o dono confirma o e-mail; mesma resposta com ou sem conta, limite de tentativas por endereço e por e-mail, aceite dos termos com versão e instante; migration `0024`, `IdentitySignupFacade` em identity e ADRs 13.5.0001 e 13.5.0002. Falta a tela | Execução da Stage 13.5 — issue #367 |
 | 2026-12-28 | Stage `13.3-payment-gateway-adapter` concluída (`done`), **faltando a validação com a conta real do Asaas**: o dono pede a cobrança do período por cartão, Pix ou boleto e paga na página do provedor; o aviso de pagamento é autenticado pelo token e conferido no provedor antes de estender a assinatura; sem credencial a rota do aviso não existe e o admin segue marcando; migration `0025`. O que só a conta prova está em `billing/subscription.md` §7. ADRs 13.3.0001 (substitui o 13.1.0003) e 13.3.0002 | Execução da Stage 13.3 — issue #369 |
+| 2026-12-28 | Stage `13.4-overdue-access-policy` concluída (`done`): com o bloqueio ligado (`BILLING_BLOCKS_WRITES`, desligado de fábrica), o restaurante suspenso ou cancelado só consulta; uma porta única por método HTTP sobre todos os routers, lista curta de exceções e teste que cobra rota nova; `GET /subscription` traz `read_only` e `read_only_from`; ADR 13.4.0001 | Execução da Stage 13.4 — issue #368 |
 
 ## Próxima revisão de roadmap
 
