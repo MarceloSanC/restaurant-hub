@@ -5,7 +5,7 @@ when-use: Reference before changing how an invoice reaches the stock, before sto
 keywords: [adr, inventory, stock, invoice, nfe, ledger, idempotency, access-key, reversal, rounding, conversion-factor, concurrency]
 status: accepted
 created_at: 2026-12-28
-updated_at: 2026-12-28
+updated_at: 2026-12-29
 adr_id: 9.4.0001
 decision: 'The server keeps nothing between the preview and the entry: the file is sent to both. An invoice is one header row plus one ledger line of kind invoice per item, written in one transaction; an item without a link refuses the whole invoice; a partial unique index on (tenant_id, access_key) over the rows not reversed lets one entry in; the converted quantity is the exact product rounded once, half to even, to the scale of the measure; an invoice line is undone only with the whole invoice, and not after a count of any of its ingredients.'
 context_stage: 9.4-invoice-receiving
@@ -24,6 +24,10 @@ the recommended option was applied, it is reversible, and it is listed in the PR
 
 Partially supersedes ADR 9.2.0001 §3 ("Excess decimals are refused, not rounded"): still true for a
 quantity a person types; the conversion of an invoice item rounds (§4).
+
+Narrowed by
+[ADR 9.4.0003](./9_4_0003-an-item-that-is-not-stock-is-marked-kept-on-the-invoice-and-never-posted.md)
+(§2: one ledger line per item that is stock).
 
 ## Context
 

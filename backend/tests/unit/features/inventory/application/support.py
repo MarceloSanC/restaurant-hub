@@ -88,6 +88,9 @@ from restaurant_hub.features.inventory.application.use_cases.reverse_invoice imp
     ReverseInvoiceUseCase,
 )
 from restaurant_hub.features.inventory.application.use_cases.save_recipe import SaveRecipeUseCase
+from restaurant_hub.features.inventory.application.use_cases.set_not_stock import (
+    SetNotStockUseCase,
+)
 from restaurant_hub.features.inventory.application.use_cases.set_reorder_point import (
     SetReorderPointUseCase,
 )
@@ -265,6 +268,7 @@ class World:
             "reverse_entry": ReverseEntryUseCase(ing, ent, clock, guard),
             "reverse_invoice": ReverseInvoiceUseCase(inv, clock, guard),
             "save_recipe": SaveRecipeUseCase(rec, ing, products, guard),
+            "set_not_stock": SetNotStockUseCase(links, guard),
             "clear_reorder_point": ClearReorderPointUseCase(self.points, ing, guard),
             "get_stock_alert": GetStockAlertUseCase(self.alerts, guard),
             "list_reorder_points": ListReorderPointsUseCase(self.points, ing, ent, guard),

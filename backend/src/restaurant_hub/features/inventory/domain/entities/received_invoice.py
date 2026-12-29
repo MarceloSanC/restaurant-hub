@@ -1,7 +1,8 @@
 """A nota que entrou no estoque de uma unidade, e que só sai inteira.
 
 A nota entra com todos os itens ou não entra, e é isso que os métodos daqui garantem: cada um
-devolve **todos** os lançamentos, e o port os grava numa transação (ADR 9.4.0001).
+devolve **todos** os lançamentos, e o port os grava numa transação (ADR 9.4.0001). O item que não é
+estoque fica guardado na nota, e não no livro (ADR 9.4.0003).
 """
 
 import dataclasses
@@ -16,6 +17,7 @@ from restaurant_hub.features.inventory.domain.entities.stock_position import (
 )
 from restaurant_hub.features.inventory.domain.exceptions.errors import (
     InvalidIdentifierError,
+    InvalidInvoiceError,
     InvoiceAlreadyReversedError,
     InvoicePrecedesCountError,
 )
@@ -24,7 +26,11 @@ from restaurant_hub.features.inventory.domain.value_objects.identifiers import (
     TenantId,
     UnitId,
 )
-from restaurant_hub.features.inventory.domain.value_objects.invoice import AccessKey, Supplier
+from restaurant_hub.features.inventory.domain.value_objects.invoice import (
+    AccessKey,
+    InvoiceItem,
+    Supplier,
+)
 from restaurant_hub.features.inventory.domain.value_objects.invoice_origin import (
     InvoiceId,
     InvoiceOrigin,
@@ -56,6 +62,8 @@ class ReceivedInvoice:
         issued_at: quando foi emitida.
         received: quem recebeu e quando.
         reversal: quem estornou e quando, ou `None`.
+        not_stock_items: os itens que alguém marcou como não sendo estoque, na ordem da nota, como
+            a marca estava na entrada; mudá-la depois não muda a nota.
     """
 
     id: InvoiceId
@@ -66,6 +74,7 @@ class ReceivedInvoice:
     issued_at: datetime
     received: EntryStamp
     reversal: EntryStamp | None = None
+    not_stock_items: tuple[InvoiceItem, ...] = ()
 
     def __post_init__(self) -> None:
         for value, entity in (
@@ -77,7 +86,13 @@ class ReceivedInvoice:
                 raise InvalidIdentifierError(entity)
 
     def enter(self, lines: tuple[InvoiceLine, ...], positions: Positions) -> tuple[StockEntry, ...]:
-        """Um lançamento por item. Itens do mesmo insumo entram um depois do outro."""
+        """Um lançamento por item. Itens do mesmo insumo entram um depois do outro.
+
+        Raises:
+            InvalidInvoiceError: uma das linhas é de item que não é estoque.
+        """
+        if {line.item_number for line in lines} & {item.number for item in self.not_stock_items}:
+            raise InvalidInvoiceError("item que não é estoque não lança no livro")
         current = dict(positions)
         entries = []
         for line in lines:

@@ -1,4 +1,4 @@
-"""As leis L-NF1 a L-NF5 do `InvoiceRepository`, contra o fake e o Postgres.
+"""As leis L-NF1 a L-NF6 do `InvoiceRepository`, contra o fake e o Postgres.
 
 As metades concorrentes de L-NF1 e L-NF3 só o banco prova: `test_invoice_concurrency.py`.
 """
@@ -31,7 +31,13 @@ from restaurant_hub.features.inventory.domain.value_objects.invoice_origin impor
     InvoiceOrigin,
 )
 from tests.contract.features.inventory.conftest import World
-from tests.contract.features.inventory.invoice_support import REVERSAL, enter, invoice, undo
+from tests.contract.features.inventory.invoice_support import (
+    REVERSAL,
+    enter,
+    freight,
+    invoice,
+    undo,
+)
 from tests.contract.features.inventory.support import (
     STAMP,
     T1,
@@ -240,3 +246,44 @@ def test_l_nf5_a_lista_vem_da_mais_recente_em_paginas_e_em_ordem_total(world: Wo
     for alheia in ("nada", "z", "y"):
         with pytest.raises(InvoiceNotFoundError):
             pagina(alheia, 2)
+
+
+def test_l_nf6_os_itens_que_nao_sao_estoque_voltam_com_a_nota_em_toda_leitura(
+    world: World,
+) -> None:
+    itens = (freight(2, "0.5", "10.90"), freight(3), freight(10, "99999999999.9999"))
+    com = replace(invoice("n1"), not_stock_items=itens)
+    enter(world.invoices, com, ("i1", "40"))
+    enter(world.invoices, invoice("n2", 2), ("i1", "1"))
+    outra = replace(invoice("n3", 3), not_stock_items=(freight(2),))
+    enter(world.invoices, outra, ("i1", "1"))
+
+    achada = world.invoices.find_active(T1, com.access_key)
+    listadas = {
+        n.id: n.not_stock_items for n in world.invoices.list_by_unit(T1, U1, before=None, limit=10)
+    }
+    estornada = undo(world.invoices, com)
+
+    assert achada is not None
+    assert achada.not_stock_items == estornada.not_stock_items == itens
+    assert listadas == {"n1": itens, "n2": (), "n3": (freight(2),)}
+    # As casas voltam como a nota as escreveu: `0.5`, e não `0.5000`.
+    assert [(str(i.quantity), str(i.total)) for i in listadas[com.id]] == [
+        ("0.5", "10.90"),
+        ("1.0000", "35.00"),
+        ("99999999999.9999", "35.00"),
+    ]
+
+
+def test_l_nf6_a_nota_so_com_eles_entra_e_sai_sem_lancar_nem_avisar(world: World) -> None:
+    com = replace(invoice("n1"), not_stock_items=(freight(1),))
+    enter(world.invoices, com)
+    undo(world.invoices, com)
+    enter(world.invoices, replace(com, id=InvoiceId("n2")))
+
+    assert dict(world.entries.list_balances(T1, U1)) == {}
+    assert world.recorded == []
+    assert [n.id for n in world.invoices.list_by_unit(T1, U1, before=None, limit=10)] == [
+        "n2",
+        "n1",
+    ]

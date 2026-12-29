@@ -12,7 +12,10 @@ from restaurant_hub.features.inventory.domain.entities.received_invoice import (
     ReceivedInvoice,
 )
 from restaurant_hub.features.inventory.domain.entities.stock_entry import EntryStamp
-from restaurant_hub.features.inventory.domain.entities.supplier_item_link import SupplierItemLink
+from restaurant_hub.features.inventory.domain.entities.supplier_item_link import (
+    NotStockItem,
+    SupplierItemLink,
+)
 from restaurant_hub.features.inventory.domain.value_objects.conversion_factor import (
     ConversionFactor,
 )
@@ -23,6 +26,7 @@ from restaurant_hub.features.inventory.domain.value_objects.identifiers import (
 )
 from restaurant_hub.features.inventory.domain.value_objects.invoice import (
     AccessKey,
+    InvoiceItem,
     Supplier,
     SupplierItem,
 )
@@ -88,4 +92,26 @@ def link(  # noqa: PLR0913 — a ligação é o que os testes variam
         SupplierItem(supplier, code, "CX"),
         IngredientId(ingredient_id),
         ConversionFactor(Decimal(factor)),
+    )
+
+
+def mark(
+    code: str = "TOM-01",
+    *,
+    supplier: str = SUPPLIER,
+    unit: UnitId = U1,
+    tenant: TenantId = T1,
+) -> NotStockItem:
+    """A marca "não é estoque" do mesmo item que `link` liga."""
+    return NotStockItem(tenant, unit, SupplierItem(supplier, code, "CX"))
+
+
+def freight(number: int, quantity: str = "1.0000", total: str = "35.00") -> InvoiceItem:
+    """Um item da nota que não é estoque."""
+    return InvoiceItem(
+        number,
+        SupplierItem(SUPPLIER, f"FRETE-{number}", "UN"),
+        "FRETE ENTREGA",
+        Decimal(quantity),
+        Decimal(total),
     )

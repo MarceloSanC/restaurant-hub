@@ -1,7 +1,7 @@
 """Schema PostgreSQL do BC inventory, em SQLAlchemy Core — a fonte única dele.
 
-As migrations `0014_inventory`, `0015_invoices`, `0022_recipes`, `0027_sales_depletions` e
-`0035_stock_entry_request_key` são o registro congelado. As tabelas:
+As migrations `0014_inventory`, `0015_invoices`, `0022_recipes`, `0027_sales_depletions`,
+`0035_stock_entry_request_key` e `0038_not_stock_items` são o registro congelado. As tabelas:
 
 1. **`ingredients`** — o cadastro do restaurante. `uq_ingredients_tenant_id` não é redundante
    com a PK: é a âncora da FK composta dos lançamentos.
@@ -23,6 +23,10 @@ As migrations `0014_inventory`, `0015_invoices`, `0022_recipes`, `0027_sales_dep
    restaurante, inclusive em envios simultâneos; estornada, ela sai do índice.
 5. **`supplier_item_links`** — item de fornecedor → insumo e fator, por unidade (ADR 9.4.0002).
    A FK do insumo é `CASCADE`: apagado o insumo sem lançamentos, a ligação some com ele.
+   A linha sem insumo e sem fator é a marca "não é estoque" (ADR 9.4.0003). Como a PK dá uma linha
+   só por item, ele nunca está ligado e marcado ao mesmo tempo.
+   - **`invoice_not_stock_items`** — os itens marcados de cada nota recebida, como ela os escreveu.
+     Quantidade e valor são `NUMERIC` sem escala, que devolve as casas que recebeu.
 6. **`sales_depletions`** — os dias de venda já baixados, um por unidade e dia (ADR 9.6.0001). O
    lançamento de venda aponta o dia e a revisão dele, e `uq_stock_entries_sales_day` é o que
    impede a mesma revisão de baixar duas vezes o mesmo insumo.
@@ -254,8 +258,8 @@ supplier_item_links = Table(
     Column("supplier_tax_id", Text, nullable=False),
     Column("item_code", Text, nullable=False),
     Column("item_unit", Text, nullable=False),
-    Column("ingredient_id", Text, nullable=False),
-    Column("factor", Numeric(12, 6), nullable=False),
+    Column("ingredient_id", Text, nullable=True),
+    Column("factor", Numeric(12, 6), nullable=True),
     PrimaryKeyConstraint(
         "tenant_id",
         "unit_id",
@@ -271,6 +275,34 @@ supplier_item_links = Table(
         ondelete="CASCADE",
     ),
     CheckConstraint("factor > 0", name="ck_supplier_item_links_factor_positive"),
+    # Os dois são a ligação; nenhum é a marca "não é estoque" (ADR 9.4.0003).
+    CheckConstraint(
+        "(ingredient_id IS NULL) = (factor IS NULL)", name="ck_supplier_item_links_linked_or_marked"
+    ),
+)
+
+
+# Issue #445 — os itens da nota que não são estoque (ADR 9.4.0003).
+invoice_not_stock_items = Table(
+    "invoice_not_stock_items",
+    inventory_metadata,
+    Column("tenant_id", Text, nullable=False),
+    Column("unit_id", Text, nullable=False),
+    Column("invoice_id", Text, nullable=False),
+    Column("item_number", Integer, nullable=False),
+    Column("item_code", Text, nullable=False),
+    Column("item_unit", Text, nullable=False),
+    Column("description", Text, nullable=False),
+    Column("sold_quantity", Numeric, nullable=False),
+    Column("total", Numeric, nullable=False),
+    PrimaryKeyConstraint("invoice_id", "item_number", name="pk_invoice_not_stock_items"),
+    ForeignKeyConstraint(
+        ["tenant_id", "unit_id", "invoice_id"],
+        ["invoices.tenant_id", "invoices.unit_id", "invoices.id"],
+        name="fk_invoice_not_stock_items_invoice",
+        ondelete="RESTRICT",
+    ),
+    CheckConstraint("sold_quantity > 0", name="ck_invoice_not_stock_items_quantity_positive"),
 )
 
 

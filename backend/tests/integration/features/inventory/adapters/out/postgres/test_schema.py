@@ -18,6 +18,7 @@ from restaurant_hub.features.inventory.adapters.out.postgres.integrity_errors im
 from restaurant_hub.features.inventory.adapters.out.postgres.tables import (
     ingredients,
     inventory_metadata,
+    invoice_not_stock_items,
     invoices,
     recipe_items,
     recipes,
@@ -75,6 +76,17 @@ _LIGACAO: dict[str, Any] = {
     "item_unit": "CX",
     "ingredient_id": "i1",
     "factor": Decimal("0.000001"),
+}
+_FRETE: dict[str, Any] = {
+    "tenant_id": "t1",
+    "unit_id": "u1",
+    "invoice_id": "n1",
+    "item_number": 2,
+    "item_code": "FRETE",
+    "item_unit": "UN",
+    "description": "FRETE ENTREGA",
+    "sold_quantity": Decimal(1),
+    "total": Decimal("35.00"),
 }
 
 _DIA: dict[str, Any] = {
@@ -311,6 +323,40 @@ def test_a_chave_de_acesso_vale_uma_vez_entre_as_nao_estornadas(banco_limpo: Eng
                 supplier_item_links.insert().values({**_LIGACAO, "tenant_id": "t2"})
             ),
             "fk_supplier_item_links_ingredient",
+        ),
+        # Issue #445 — ou os dois, que é a ligação, ou nenhum, que é a marca.
+        *(
+            (
+                lambda c, falta=falta: c.execute(
+                    supplier_item_links.insert().values({**_LIGACAO, falta: None})
+                ),
+                "ck_supplier_item_links_linked_or_marked",
+            )
+            for falta in ("ingredient_id", "factor")
+        ),
+        (
+            lambda c: c.execute(
+                supplier_item_links.insert().values(
+                    [_LIGACAO, {**_LIGACAO, "ingredient_id": None, "factor": None}]
+                )
+            ),
+            "pk_supplier_item_links",
+        ),
+        (
+            lambda c: c.execute(invoice_not_stock_items.insert().values([_FRETE, _FRETE])),
+            "pk_invoice_not_stock_items",
+        ),
+        (
+            lambda c: c.execute(
+                invoice_not_stock_items.insert().values({**_FRETE, "unit_id": "u2"})
+            ),
+            "fk_invoice_not_stock_items_invoice",
+        ),
+        (
+            lambda c: c.execute(
+                invoice_not_stock_items.insert().values({**_FRETE, "sold_quantity": 0})
+            ),
+            "ck_invoice_not_stock_items_quantity_positive",
         ),
     ],
 )

@@ -19,11 +19,15 @@ from restaurant_hub.features.inventory.domain.entities.stock_position import (
     EntryHistory,
     StockPosition,
 )
-from restaurant_hub.features.inventory.domain.entities.supplier_item_link import SupplierItemLink
+from restaurant_hub.features.inventory.domain.entities.supplier_item_link import (
+    NotStockItem,
+    SupplierItemLink,
+)
 from restaurant_hub.features.inventory.domain.exceptions.errors import (
     EntryBelongsToInvoiceError,
     EntryNotReversibleError,
     InvalidIdentifierError,
+    InvalidInvoiceError,
     InvalidStockEntryError,
     InvoiceAlreadyReversedError,
     InvoicePrecedesCountError,
@@ -38,6 +42,7 @@ from restaurant_hub.features.inventory.domain.value_objects.identifiers import (
 )
 from restaurant_hub.features.inventory.domain.value_objects.invoice import (
     AccessKey,
+    InvoiceItem,
     Supplier,
     SupplierItem,
 )
@@ -163,7 +168,25 @@ def test_identificador_vazio_e_recusado_e_a_igualdade_e_por_identidade() -> None
     for campo in ("tenant_id", "unit_id", "ingredient_id"):
         with pytest.raises(InvalidIdentifierError):
             replace(ligacao, **{campo: ""})  # type: ignore[arg-type]
+    marca = NotStockItem(T1, U1, SupplierItem(SUPPLIER, "A", "CX"))
+    for campo in ("tenant_id", "unit_id"):
+        with pytest.raises(InvalidIdentifierError):
+            replace(marca, **{campo: ""})  # type: ignore[arg-type]
 
     assert replace(NOTA, reversal=BIA) == NOTA
     assert len({NOTA, replace(NOTA, reversal=BIA), replace(NOTA, id=InvoiceId("n2"))}) == 2  # noqa: PLR2004
     assert NOTA != "n1"
+
+
+def test_item_que_nao_e_estoque_nao_lanca_nem_por_engano() -> None:
+    frete = InvoiceItem(2, SupplierItem(SUPPLIER, "FRETE", "UN"), "FRETE", Decimal(1), Decimal(35))
+    nota = replace(NOTA, not_stock_items=(frete,))
+
+    with pytest.raises(InvalidInvoiceError):
+        nota.enter(LINHAS, POSICOES)
+
+    assert [e.invoice for e in nota.enter((LINHAS[0], LINHAS[2]), POSICOES)] == [
+        InvoiceOrigin(NOTA.id, 1),
+        InvoiceOrigin(NOTA.id, 3),
+    ]
+    assert nota.enter((), {}) == ()

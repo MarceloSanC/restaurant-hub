@@ -1,4 +1,4 @@
-"""A nota de compra pela API contra o Postgres: o aceite da issue #352 e a matriz papel x rota."""
+"""A nota de compra pela API contra o Postgres: o aceite das issues #352 e #445, e a matriz."""
 
 import asyncio
 from http import HTTPStatus
@@ -42,6 +42,15 @@ def _ligacao(
         "item_unit": venda,
         "ingredient_id": insumo,
         "factor": fator,
+    }
+
+
+def _marca(codigo: str, venda: str, *, marcado: bool = True) -> dict[str, object]:
+    return {
+        "supplier_tax_id": SUPPLIER,
+        "item_code": codigo,
+        "item_unit": venda,
+        "not_stock": marcado,
     }
 
 
@@ -111,6 +120,49 @@ async def test_da_previa_ao_estorno(client: AsyncClient, cenario: Cenario) -> No
         409,
         "invoice_items_pending",
     )
+
+
+async def test_o_item_que_nao_e_estoque_entra_com_a_nota_e_nunca_lanca(
+    client: AsyncClient, cenario: Cenario
+) -> None:
+    """Issue #445: marcar, dar entrada, reencontrar a marca, desfazê-la e ligar a um insumo."""
+    tomate = await _cadastra(client, cenario)
+    unidade = cenario.unidade_a
+    await _liga(client, cenario, unidade, _ligacao(tomate))
+
+    async def marca(marcado: bool) -> None:
+        resposta = await client.put(
+            f"{API}/units/{unidade}/supplier-items/not-stock",
+            json=_marca("FAR-25", "SC", marcado=marcado),
+            headers=auth(cenario.manager),
+        )
+        assert resposta.status_code == HTTPStatus.OK, resposta.text
+
+    async def farinha_na_previa(numero: int) -> tuple[object, ...]:
+        nota = nfe(Line(), _FARINHA, number=numero)
+        item = (await _envia(client, cenario, nota, sufixo="/preview")).json()["items"][1]
+        return item["not_stock"], item["pending"], item["quantity"]
+
+    await marca(True)
+    entrada = await _envia(client, cenario, _DUAS)
+    assert entrada.status_code == HTTPStatus.CREATED, entrada.text
+    fora = entrada.json()["not_stock_items"]
+    assert [(i["item_number"], i["item_code"], i["total"]) for i in fora] == [
+        (2, "FAR-25", "210.00")
+    ]
+    saldos = await _estoque(client, cenario, unidade)
+    assert {id_: linha["balance"] for id_, linha in saldos.items()} == {tomate: "40.000"}
+    assert await farinha_na_previa(2) == (True, False, None)
+
+    await marca(False)
+    assert await farinha_na_previa(2) == (False, True, None)
+
+    farinha = await _cadastra(client, cenario, "Farinha")
+    await marca(True)
+    await _liga(client, cenario, unidade, _ligacao(farinha, "FAR-25", "SC", "25"))
+    assert await farinha_na_previa(2) == (False, False, "75.000")
+    lista = await client.get(_notas(unidade), headers=auth(cenario.manager))
+    assert [n["not_stock_items"] for n in lista.json()] == [fora]
 
 
 async def test_envios_simultaneos_da_mesma_nota_dao_uma_entrada(
@@ -205,6 +257,12 @@ async def test_matriz_papel_por_rota(client: AsyncClient, cenario: Cenario) -> N
                 "PUT",
                 f"{API}/units/{unidade}/supplier-items",
                 {"json": _ligacao(tomate)},
+                HTTPStatus.OK,
+            ),
+            (
+                "PUT",
+                f"{API}/units/{unidade}/supplier-items/not-stock",
+                {"json": _marca("FRETE", "UN")},
                 HTTPStatus.OK,
             ),
         ]

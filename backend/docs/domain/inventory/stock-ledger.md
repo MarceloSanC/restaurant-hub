@@ -2,7 +2,7 @@
 title: Domínio inventory/stock-ledger — insumos, lançamentos e saldo (teoria canônica)
 description: Camada teórica do subdomínio stock-ledger do BC inventory — insumo, unidade de medida, livro de lançamentos, contagem, estorno, saldo negativo, nota de compra, venda do dia e acesso
 when-use: Consultar antes de escrever qualquer Stage do Step 9 que lance, leia ou corrija estoque, e antes de criar um tipo novo de lançamento
-keywords: [domain, inventory, stock-ledger, estoque, insumo, unidade-de-medida, lancamento, saldo, contagem, perda, estorno, saldo-negativo, nota-de-compra, venda-do-dia, baixa, item-de-fornecedor, fator, lingua-ubiqua]
+keywords: [domain, inventory, stock-ledger, estoque, insumo, unidade-de-medida, lancamento, saldo, contagem, perda, estorno, saldo-negativo, nota-de-compra, venda-do-dia, baixa, item-de-fornecedor, fator, nao-e-estoque, lingua-ubiqua]
 status: accepted
 created_at: 2026-12-28
 updated_at: 2026-12-29
@@ -14,6 +14,7 @@ references:
   - ../../adr/9_3_0001-read-the-nfe-xml-with-defusedxml-and-accept-only-authorized-purchases.md
   - ../../adr/9_4_0001-an-invoice-enters-the-ledger-whole-and-once-and-leaves-whole.md
   - ../../adr/9_4_0002-supplier-item-link-belongs-to-the-unit.md
+  - ../../adr/9_4_0003-an-item-that-is-not-stock-is-marked-kept-on-the-invoice-and-never-posted.md
   - ../../adr/9_6_0001-redoing-a-sales-day-replaces-its-depletion-and-a-count-closes-the-ingredient.md
   - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
   - ./recipes.md
@@ -31,7 +32,9 @@ references:
 > (leitura da nota), no
 > [ADR 9.4.0001](../../adr/9_4_0001-an-invoice-enters-the-ledger-whole-and-once-and-leaves-whole.md)
 > (entrada e saída da nota), no
-> [ADR 9.4.0002](../../adr/9_4_0002-supplier-item-link-belongs-to-the-unit.md) (ligação do item) e no
+> [ADR 9.4.0002](../../adr/9_4_0002-supplier-item-link-belongs-to-the-unit.md) (ligação do item), no
+> [ADR 9.4.0003](../../adr/9_4_0003-an-item-that-is-not-stock-is-marked-kept-on-the-invoice-and-never-posted.md)
+> (item que não é estoque) e no
 > [ADR 9.6.0001](../../adr/9_6_0001-redoing-a-sales-day-replaces-its-depletion-and-a-count-closes-the-ingredient.md)
 > (baixa pela venda do dia).
 
@@ -54,10 +57,11 @@ Ficam fora: custo médio, lote, validade, contas a pagar e transferência entre 
 | **Perda** | O que estragou, quebrou ou sumiu. Tira. |
 | **Contagem** | O que há na prateleira agora. O saldo **passa a ser** o contado. |
 | **Estorno** | O lançamento que desfaz uma entrada, uma perda, o item de uma nota ou a baixa de um dia. |
-| **Nota de compra** | A NF-e do fornecedor, identificada pela **chave de acesso**. Dá entrada em todos os seus itens de uma vez. |
+| **Nota de compra** | A NF-e do fornecedor, identificada pela **chave de acesso**. Dá entrada em todos os seus itens de estoque de uma vez. |
 | **Item de fornecedor** | O produto como o fornecedor o vende: o CNPJ (ou CPF) dele, o código e a unidade de venda ("CX"). |
 | **Ligação** | Diz que insumo um item de fornecedor é, e o **fator**: quanto da medida do insumo há em uma unidade de venda (caixa de 20 kg, fator 20). |
-| **Item pendente** | Item da nota sem ligação que sirva. Enquanto houver um, a nota não entra. |
+| **Não é estoque** | A marca de quem recebe a nota para o item que não é insumo: frete, produto de limpeza, utensílio. |
+| **Item pendente** | Item da nota sem ligação que sirva e sem a marca "não é estoque". Enquanto houver um, a nota não entra. |
 | **Baixa do dia** | O que a venda de um dia consumiu de cada insumo, pela ficha técnica. Tira, e aponta o dia vendido. |
 | **Saldo** | O saldo depois do último lançamento do livro; sem lançamento, zero. |
 
@@ -105,7 +109,7 @@ nunca é negativa.
 | | Dono | Gerente, nas unidades dele | RH, funcionário, admin da plataforma |
 |---|---|---|---|
 | Ver, lançar, contar, estornar | sim | sim | não |
-| Conferir, receber e estornar nota; ligar item de fornecedor | sim | sim | não |
+| Conferir, receber e estornar nota; ligar item de fornecedor, ou marcá-lo como "não é estoque" | sim | sim | não |
 | Baixar, refazer e consultar a venda do dia | sim | sim | não |
 | Cadastrar insumo, apagar o que não tem lançamento nem está em ficha técnica | sim | sim | não |
 | Renomear insumo | sim | não: o nome vale para todas as unidades | não |
@@ -114,8 +118,8 @@ O admin da plataforma alcança o estoque quando entra no restaurante como dono.
 
 ## 8. Nota de compra
 
-1. **Entra inteira ou não entra.** Cada item vira um lançamento do tipo nota; com um item pendente,
-   nada é gravado e a recusa diz quais faltam.
+1. **Entra inteira ou não entra.** Cada item vira um lançamento do tipo nota, salvo o que não é
+   estoque (item 7); com um item pendente, nada é gravado e a recusa diz quais faltam.
 2. **Entra uma vez no restaurante**, em qualquer unidade, inclusive com dois envios ao mesmo tempo.
 3. O que entra é a quantidade vendida vezes o fator. A conta é exata e arredonda **uma vez, no fim**,
    para as casas da medida; no meio exato, para o algarismo par. Se o resultado for zero, o item fica
@@ -128,6 +132,11 @@ O admin da plataforma alcança o estoque quando entra no restaurante como dono.
 6. Só entra nota autorizada de venda normal. Devolução, ajuste e complemento não são mercadoria que
    chegou deste fornecedor: lança-se à mão. Nota cancelada pelo fornecedor depois de entrar não é
    percebida; quem souber, estorna.
+7. **O item que não é estoque nunca lança no livro**, e fica guardado na nota como ela o escreveu. A
+   marca é escolha de alguém: item sem ligação e sem marca continua pendente. Ela tem o alcance da
+   ligação (a unidade e o item do fornecedor), vem pronta na próxima nota, e uma substitui a outra: o
+   item nunca está ligado e marcado. Desfeita a marca, o item volta a ficar pendente. A nota só com
+   itens assim também entra, sem lançamento. Mudar a marca não muda a nota que já entrou.
 
 ## 9. Venda do dia
 

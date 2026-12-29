@@ -101,6 +101,9 @@ A Stage 11.5 acrescentou a `0033_till_submissions`: o envio de cada pedido ao ca
 
 A issue #426 acrescentou a `0035_stock_entry_request_key`: a chave do envio no livro de estoque
 (ADR 9.2.0001).
+
+A issue #445 acrescentou a `0038_not_stock_items`: a marca "não é estoque" na tabela das ligações e
+os itens marcados de cada nota (ADR 9.4.0003).
 """
 
 import logging
@@ -1537,6 +1540,63 @@ def test_a_0035_poe_a_chave_do_envio_nula_no_lancamento_que_ja_existia(
         command.downgrade(config, anterior)
         with engine.connect() as conexao:
             assert [dict(linha) for linha in conexao.execute(livro).mappings()] == [original]
+    finally:
+        command.upgrade(config, "head")
+        truncar_tudo(engine)
+
+
+# ---------------------------------------------------------------------------
+# Issue #445 — `0038_not_stock_items` (ADR 9.4.0003)
+# ---------------------------------------------------------------------------
+
+_LIGACAO_DE_ITEM = (
+    "INSERT INTO supplier_item_links (tenant_id, unit_id, supplier_tax_id, item_code, item_unit, "
+    "ingredient_id, factor) VALUES ('t1', 'u1', '11222333000181', 'TOM-01', 'CX', 'i1', 20)"
+)
+_MARCA_DE_ITEM = (
+    "INSERT INTO supplier_item_links (tenant_id, unit_id, supplier_tax_id, item_code, item_unit) "
+    "VALUES ('t1', 'u1', '11222333000181', 'FRETE', 'UN')"
+)
+_ITEM_FORA_DO_ESTOQUE = (
+    "INSERT INTO invoice_not_stock_items (tenant_id, unit_id, invoice_id, item_number, item_code, "
+    "item_unit, description, sold_quantity, total) "
+    "VALUES ('t1', 'u1', 'n1', 2, 'FRETE', 'UN', 'FRETE ENTREGA', 1, 35)"
+)
+
+
+@pytest.mark.slow
+def test_a_0038_preserva_a_ligacao_e_so_apaga_a_marca_na_volta(
+    engine: Engine, database_url: str
+) -> None:
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0038").down_revision
+    assert isinstance(anterior, str), anterior
+    ligacoes = text("SELECT * FROM supplier_item_links ORDER BY item_code")
+    truncar_tudo(engine)
+    try:
+        command.downgrade(config, "0038")
+        command.downgrade(config, anterior)
+        assert "invoice_not_stock_items" not in _tabelas(engine)
+        with engine.begin() as conexao:
+            conexao.execute(text("INSERT INTO ingredients VALUES ('i1', 't1', 'Tomate', 'kg')"))
+            conexao.execute(text(_NOTA))
+            conexao.execute(text(_LIGACAO_DE_ITEM))
+            original = conexao.execute(ligacoes).all()
+        with pytest.raises(IntegrityError), engine.begin() as conexao:
+            conexao.execute(text(_MARCA_DE_ITEM))
+
+        command.upgrade(config, "0038")
+        with engine.begin() as conexao:
+            assert conexao.execute(ligacoes).all() == original
+            conexao.execute(text(_MARCA_DE_ITEM))
+            conexao.execute(text(_ITEM_FORA_DO_ESTOQUE))
+
+        command.downgrade(config, anterior)
+        with engine.begin() as conexao:
+            assert conexao.execute(ligacoes).all() == original
+            assert conexao.execute(text("SELECT id FROM invoices")).scalar_one() == "n1"
+        with pytest.raises(IntegrityError), engine.begin() as conexao:
+            conexao.execute(text(_MARCA_DE_ITEM))
     finally:
         command.upgrade(config, "head")
         truncar_tudo(engine)
