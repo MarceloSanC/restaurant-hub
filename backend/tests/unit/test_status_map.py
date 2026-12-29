@@ -80,8 +80,9 @@ _BOUNDED_CONTEXTS = (
 # Medido em 2026-12-28 (Stage 9.1): catalog 9 — 5 de domínio e 4 de aplicação.
 # Medido em 2026-12-28 (Stage 9.2): inventory 13 — 8 de domínio e 5 de aplicação.
 # Medido em 2026-12-28 (Stage 13.1): billing 9 — 7 de domínio e 2 de aplicação.
+# Medido em 2026-12-28 (Stage 13.5): billing 13 — 8 de domínio e 5 de aplicação.
 _TOTAIS_MINIMOS = {
-    "billing": 9,
+    "billing": 13,
     "catalog": 9,
     "identity": 28,
     "inventory": 13,

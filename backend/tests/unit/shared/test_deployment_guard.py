@@ -7,6 +7,7 @@ import pytest
 
 from restaurant_hub.shared.infrastructure.config.deployment_guard import (
     refuse_local_configuration,
+    refuse_signup_without_terms,
 )
 from restaurant_hub.shared.infrastructure.config.settings import Settings
 from restaurant_hub.shared.infrastructure.email.console_sender import ConsoleSender
@@ -23,7 +24,7 @@ _SAFE: dict[str, Any] = {
 
 @pytest.fixture(autouse=True)
 def _sem_variaveis_do_ambiente(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("CORS_ALLOWED_ORIGINS", "APP_BASE_URL"):
+    for name in ("CORS_ALLOWED_ORIGINS", "APP_BASE_URL", "SIGNUP_ENABLED", "SIGNUP_TERMS_VERSION"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -73,3 +74,18 @@ def test_development_e_test_aceitam_curinga_e_http(environment: str) -> None:
     refuse_local_configuration(
         _settings(app_env=environment, cors_allowed_origins="*", app_base_url="http://localhost")
     )
+
+
+@pytest.mark.parametrize("versao", ["", "  "])
+def test_cadastro_ligado_sem_versao_dos_termos_para_no_boot_em_todo_ambiente(versao: str) -> None:
+    """O entrypoint real: um aceite sem versão não provaria nada (ADR 13.5.0001)."""
+    with pytest.raises(RuntimeError, match="SIGNUP_TERMS_VERSION"):
+        create_app(
+            _settings(app_env="test", signup_enabled=True, signup_terms_version=versao),
+            email_sender=ConsoleSender(stream=io.StringIO()),
+        )
+
+
+def test_cadastro_desligado_ou_com_versao_sobe() -> None:
+    refuse_signup_without_terms(_settings())
+    refuse_signup_without_terms(_settings(signup_enabled=True, signup_terms_version="2027-01"))

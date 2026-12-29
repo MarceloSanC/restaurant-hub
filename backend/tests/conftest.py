@@ -91,6 +91,9 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     # Stage 13.2 — BC billing: o pagamento antes da assinatura, que ele referencia.
     "subscription_payments",
     "subscriptions",
+    # Stage 13.5 — o cadastro público.
+    "signup_attempts",
+    "signups",
 )
 
 

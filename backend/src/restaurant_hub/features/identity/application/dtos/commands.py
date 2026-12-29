@@ -309,6 +309,28 @@ class ReadRestaurantDirectoryCommand:
 
 
 @dataclass(frozen=True)
+class CheckEmailRegisteredCommand:
+    """Pergunta se o e-mail já tem conta (Stage 13.5, ADR 13.5.0002)."""
+
+    email: Email
+
+
+@dataclass(frozen=True)
+class OpenRestaurantCommand:
+    """Abre o restaurante de um cadastro público confirmado (Stage 13.5, ADR 13.5.0001).
+
+    Attributes:
+        restaurant_id: o id que o restaurante terá; billing já gravou o teste com ele.
+        name: o nome do restaurante.
+        owner_email: o e-mail do dono, já confirmado.
+    """
+
+    restaurant_id: RestaurantId
+    name: str
+    owner_email: Email
+
+
+@dataclass(frozen=True)
 class GetLoginEmailsCommand:
     """Consulta do e-mail de login de um lote de contas (issue #322, ADR 4.6.0001 §4).
 

@@ -53,7 +53,8 @@ def test_a_migration_criou_as_colunas_e_os_nomes_de_tables_py(engine: Engine) ->
             for linha in conexao.execute(
                 text(
                     "SELECT conname FROM pg_constraint WHERE contype <> 'n' AND conrelid IN "
-                    "('subscriptions'::regclass, 'subscription_payments'::regclass)"
+                    "('subscriptions'::regclass, 'subscription_payments'::regclass, "
+                    "'signups'::regclass, 'signup_attempts'::regclass)"
                 )
             )
         }
@@ -98,7 +99,8 @@ def test_as_check_do_banco_sao_as_de_tables_py(banco_limpo: Engine) -> None:
             declaradas = _definicoes(conexao, f"espelho.{tabela.name}")
             conexao.rollback()
             assert do_banco == declaradas
-            assert do_banco
+            # `signups` (Stage 13.5) não tem `CHECK`.
+            assert do_banco or tabela.name == "signups"
 
 
 def _grava(

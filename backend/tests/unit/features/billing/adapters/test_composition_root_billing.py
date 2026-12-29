@@ -2,6 +2,7 @@
 
 import inspect
 import pathlib
+from datetime import timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -12,7 +13,11 @@ from restaurant_hub.composition_root import (
     build_http_wiring,
     wire_dependencies,
 )
-from restaurant_hub.features.billing.adapters.inbound.http import dependencies, router
+from restaurant_hub.features.billing.adapters.inbound.http import (
+    dependencies,
+    router,
+    signup_router,
+)
 from restaurant_hub.features.billing.adapters.inbound.http.error_handlers import (
     register_billing_error_handlers,
 )
@@ -28,14 +33,21 @@ from restaurant_hub.features.billing.adapters.out.postgres.subscription_reposito
 from restaurant_hub.features.billing.domain.exceptions.errors import (
     InvalidMoneyError,
     InvalidPlanError,
+    InvalidSignupError,
 )
 from restaurant_hub.features.billing.domain.value_objects.money import Money
 from restaurant_hub.features.billing.domain.value_objects.plan import Plan
+from restaurant_hub.features.billing.domain.value_objects.signup_limits import (
+    SIGNUP_WINDOW,
+    SignupLimits,
+)
 from restaurant_hub.shared.infrastructure.config.settings import Settings
 
 pytestmark = pytest.mark.unit
 
 _PREFIX = "billing_"
+# Stage 13.5 — os use cases públicos: sem guard, e com router próprio.
+_SIGNUP = {"request_signup", "confirm_signup"}
 _USE_CASES = (
     pathlib.Path(__file__).resolve().parents[5]
     / "src/restaurant_hub/features/billing/application/use_cases"
@@ -63,7 +75,7 @@ def test_um_campo_por_use_case_e_o_guard() -> None:
 
 
 def test_os_use_cases_partilham_os_adapters_e_o_guard(deps: ApplicationDependencies) -> None:
-    use_cases = [getattr(deps, f"{_PREFIX}{name}") for name in _names()]
+    use_cases = [getattr(deps, f"{_PREFIX}{name}") for name in _names() - _SIGNUP]
     one = deps.billing_get_subscription
 
     assert isinstance(one._subscriptions, PostgresSubscriptionRepository)
@@ -125,7 +137,7 @@ def test_todo_provedor_da_borda_tem_o_seu_objeto(deps: ApplicationDependencies) 
         if name.startswith("_get_")
     }
 
-    assert set(providers) == _names()
+    assert set(providers) == _names() - _SIGNUP
     for name, provider in providers.items():
         with pytest.raises(RuntimeError, match=f"{_PREFIX}{name}"):
             provider()
@@ -133,3 +145,64 @@ def test_todo_provedor_da_borda_tem_o_seu_objeto(deps: ApplicationDependencies) 
     with pytest.raises(RuntimeError, match="billing_access_guard"):
         dependencies.get_access_guard()
     assert overrides[dependencies.get_access_guard]() is deps.billing_access_guard
+
+
+# --- Stage 13.5: cadastro público ---
+
+
+def _ligado(**settings: Any) -> ApplicationDependencies:  # noqa: ANN401 — campos de `Settings`
+    return _wire({"signup_enabled": True, "signup_terms_version": "2027-01", **settings})
+
+
+def test_o_cadastro_nasce_desligado_e_sem_rota(deps: ApplicationDependencies) -> None:
+    wiring = build_http_wiring(deps)
+
+    assert not deps.signup_enabled
+    assert signup_router.router not in wiring.routers
+    assert signup_router._get_request_signup not in wiring.dependency_overrides
+
+
+def test_ligado_o_router_e_os_provedores_estao_montados() -> None:
+    deps = _ligado()
+    wiring = build_http_wiring(deps)
+    providers = {
+        name.removeprefix("_get_"): provider
+        for name, provider in inspect.getmembers(signup_router, inspect.isfunction)
+        if name.startswith("_get_")
+    }
+
+    assert signup_router.router in wiring.routers
+    assert set(providers) == _SIGNUP
+    for name, provider in providers.items():
+        with pytest.raises(RuntimeError, match=f"{_PREFIX}{name}"):
+            provider()
+        assert wiring.dependency_overrides[provider]() is getattr(deps, f"{_PREFIX}{name}")
+
+
+def test_o_cadastro_usa_a_configuracao_e_o_grafo_dos_outros() -> None:
+    deps = _ligado(
+        signup_max_per_origin=7,
+        signup_max_per_email=5,
+        invitation_token_ttl_hours=9,
+        billing_trial_days=30,
+        app_base_url="https://app.test",
+    )
+    pedido, confirmacao = deps.billing_request_signup, deps.billing_confirm_signup
+
+    assert pedido._limits == SignupLimits(7, 5, SIGNUP_WINDOW)
+    assert (pedido._link_ttl, pedido._terms_version) == (timedelta(hours=9), "2027-01")
+    assert pedido._base_url == "https://app.test"
+    assert confirmacao._plan is deps.billing_get_subscription._plan
+    for name in ("_signups", "_accounts", "_link_issuer", "_clock"):
+        assert getattr(pedido, name) is getattr(confirmacao, name)
+    abre = pedido._accounts._signup._open_restaurant  # type: ignore[attr-defined]
+    provisiona = deps.identity_provision_restaurant
+    for name in ("_restaurants", "_users", "_tokens", "_unit_of_work", "_hasher", "_base_url"):
+        assert getattr(abre, name) is getattr(provisiona, name)
+    assert abre._invitation_ttl == provisiona._invitation_ttl
+    assert pedido._email_sender is provisiona._email_sender
+
+
+def test_limite_impossivel_impede_o_boot() -> None:
+    with pytest.raises(InvalidSignupError):
+        _wire({"signup_max_per_email": 0})

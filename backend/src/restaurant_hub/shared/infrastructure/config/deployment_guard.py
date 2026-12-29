@@ -36,3 +36,15 @@ def refuse_local_configuration(settings: Settings) -> None:
             f"APP_ENV={settings.app_env}: a app recusa subir com configuração de "
             "desenvolvimento.\n- " + "\n- ".join(problems)
         )
+
+
+def refuse_signup_without_terms(settings: Settings) -> None:
+    """Levanta `RuntimeError` se o cadastro público está ligado sem a versão dos termos.
+
+    Vale em todo ambiente: o aceite gravado sem versão não prova nada (ADR 13.5.0001).
+    """
+    if settings.signup_enabled and not settings.signup_terms_version.strip():
+        raise RuntimeError(
+            "SIGNUP_ENABLED=true sem SIGNUP_TERMS_VERSION: defina a versão dos termos de uso "
+            "que o cadastro aceita."
+        )

@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy import Row
 
 from restaurant_hub.features.billing.domain.entities.payment import Payment, Receipt
+from restaurant_hub.features.billing.domain.entities.signup import Signup
 from restaurant_hub.features.billing.domain.entities.subscription import Subscription
 from restaurant_hub.features.billing.domain.value_objects.billing_calendar import BillingPeriod
 from restaurant_hub.features.billing.domain.value_objects.identifiers import TenantId
@@ -59,4 +60,37 @@ def row_to_payment(row: Row[Any]) -> Payment:
             # O psycopg devolve `timestamptz` no fuso da sessão.
             recorded_at=row.recorded_at.astimezone(UTC),
         ),
+    )
+
+
+# --- Stage 13.5: cadastro público ---
+
+
+def signup_to_row(signup: Signup) -> dict[str, Any]:
+    """`Signup` → colunas de `signups`."""
+    return {
+        "tenant_id": signup.tenant_id,
+        "restaurant_name": signup.restaurant_name,
+        "owner_name": signup.owner_name,
+        "owner_email": signup.owner_email,
+        "terms_version": signup.terms_version,
+        "accepted_at": signup.accepted_at,
+        "link_fingerprint": signup.link_fingerprint,
+        "expires_at": signup.expires_at,
+        "confirmed_at": signup.confirmed_at,
+    }
+
+
+def row_to_signup(row: Row[Any]) -> Signup:
+    """Linha de `signups` → `Signup`, com os instantes em UTC."""
+    return Signup(
+        tenant_id=TenantId(row.tenant_id),
+        restaurant_name=row.restaurant_name,
+        owner_name=row.owner_name,
+        owner_email=row.owner_email,
+        terms_version=row.terms_version,
+        accepted_at=row.accepted_at.astimezone(UTC),
+        link_fingerprint=row.link_fingerprint,
+        expires_at=row.expires_at.astimezone(UTC),
+        confirmed_at=None if row.confirmed_at is None else row.confirmed_at.astimezone(UTC),
     )

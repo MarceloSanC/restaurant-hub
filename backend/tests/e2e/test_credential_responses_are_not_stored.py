@@ -91,6 +91,8 @@ _ROTAS_DE_HOJE = frozenset(
         ("POST", f"{API}/auth/login"),
         ("POST", f"{API}/auth/refresh"),
         ("POST", f"{API}/units/{{unit_id}}/employees/{{employee_id}}/login"),
+        # Stage 13.5 — o caminho feliz está em `features/billing/test_signup_flow.py`.
+        ("POST", f"{API}/signups/confirmations"),
     }
 )
 
@@ -104,6 +106,8 @@ def _settings(database_url: str) -> Settings:
         _env_file=None,
         database_url=database_url,
         jwt_secret_key="segredo-de-teste-e2e-com-32-bytes-ou-mais",
+        signup_enabled=True,
+        signup_terms_version="2027-01",
     )
 
 
@@ -356,7 +360,7 @@ def test_a_varredura_encontra_as_tres_rotas_de_hoje() -> None:
     """Guarda contra a varredura vacuamente verde, e contra marca removida.
 
     `parametrize` sobre lista vazia produz zero testes e reporta sucesso. Exigir
-    as três rotas de hoje é o piso; rota nova com credencial só aumenta o
+    as rotas de hoje é o piso; rota nova com credencial só aumenta o
     domínio, e não pede edição aqui.
     """
     faltando = sorted(_identificador(rota) for rota in _ROTAS_DE_HOJE - set(_COM_CREDENCIAL))

@@ -51,6 +51,8 @@ A Stage 9.1 acrescentou a `0013_catalog_products`: a tabela `products`, a primei
 A Stage 9.2 acrescentou a `0014_inventory`: as duas tabelas do BC inventory (ADR 9.2.0001).
 
 A Stage 13.2 acrescentou a `0019_billing`: as duas tabelas do BC billing (ADR 13.1.0002).
+
+A Stage 13.5 acrescentou a `0024_signups`: as duas tabelas do cadastro público (ADR 13.5.0001).
 """
 
 import logging
@@ -100,6 +102,9 @@ _TABELAS_DE_INVENTORY = {"ingredients", "stock_entries"}
 
 # Stage 13.2 — as duas do BC billing, criadas pela `0019_billing`.
 _TABELAS_DE_BILLING = {"subscriptions", "subscription_payments"}
+
+# Stage 13.5 — as duas do cadastro público, criadas pela `0024_signups`.
+_TABELAS_DO_CADASTRO = {"signups", "signup_attempts"}
 
 
 def _tabelas(engine: Engine) -> set[str]:
@@ -803,3 +808,23 @@ def test_a_0019_cria_so_as_tabelas_de_billing_e_nenhuma_linha(
         command.upgrade(config, "head")
         with engine.begin() as conexao:
             conexao.execute(text("DELETE FROM restaurants WHERE id = 'r-0019'"))
+
+
+# ---------------------------------------------------------------------------
+# Stage 13.5 — `0024_signups` (ADR 13.5.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_a_0024_cria_e_remove_so_as_tabelas_do_cadastro(engine: Engine, database_url: str) -> None:
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0024").down_revision
+    assert isinstance(anterior, str)
+    try:
+        command.downgrade(config, anterior)
+        antes = _tabelas(engine)
+        assert antes & _TABELAS_DO_CADASTRO == set()
+        command.upgrade(config, "0024")
+        assert _tabelas(engine) - antes == _TABELAS_DO_CADASTRO
+    finally:
+        command.upgrade(config, "head")

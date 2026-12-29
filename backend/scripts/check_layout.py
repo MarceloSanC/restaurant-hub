@@ -628,6 +628,8 @@ GATEWAY_WRITE_METHODS: dict[str, frozenset[str]] = {
     "IdentityGateway": frozenset({"provision_employee_login", "revoke_login_sessions"}),
     # Billing (Stage 13.1): efeito no provedor de cobrança, que não se desfaz com a transação.
     "PaymentProvider": frozenset({"start_collection", "change_amount", "stop_collection"}),
+    # Billing (Stage 13.5): cria restaurante e dono em identity, pela fachada de cadastro.
+    "OwnerAccounts": frozenset({"open_restaurant"}),
 }
 
 # Ports de saída que não são repositório e **não gravam**, cada um com o motivo
@@ -654,6 +656,10 @@ NON_WRITING_PORTS: dict[str, str] = {
         "scheduling lê o e-mail de login dos afetados pela publicação (Stage 4.6); não grava"
     ),
     "RestaurantDirectory": "billing lê os restaurantes de identity (Stage 13.1); não grava",
+    "SignupLinkIssuer": (
+        "gera o valor do link de confirmação e a impressão digital (Stage 13.5); quem grava é o "
+        "SignupRepository"
+    ),
     "TimeRecordSource": "timeclock lê as marcações do relógio de ponto (Stage 7.3); não grava",
     "Clock": "lê a hora; não grava",
     "IdGenerator": "gera o identificador em memória; não grava",
@@ -689,6 +695,10 @@ MULTI_WRITE_ALLOWLIST: dict[str, str] = {
     "DeactivateEmployeeUseCase": (
         "ADR 2.6.0002 §2 — revoga as sessões em identity antes de gravar o "
         "desligamento em staff (ADR 3.5.0003); transação entre BCs rejeitada"
+    ),
+    "ConfirmSignupUseCase": (
+        "ADR 2.6.0002 §2 — travessia billing → identity (o teste em billing, depois restaurante e "
+        "dono pela fachada, ADR 13.5.0001 §2); transação entre BCs rejeitada"
     ),
 }
 

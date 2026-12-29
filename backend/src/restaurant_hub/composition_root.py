@@ -53,17 +53,32 @@ from restaurant_hub.features.billing.adapters.inbound.http import (
 from restaurant_hub.features.billing.adapters.inbound.http import (
     router as billing_router_module,
 )
+from restaurant_hub.features.billing.adapters.inbound.http import (
+    signup_router as billing_signup_router_module,
+)
 from restaurant_hub.features.billing.adapters.out.identity.local_access_guard import (
     LocalAccessGuard as BillingLocalAccessGuard,
+)
+from restaurant_hub.features.billing.adapters.out.identity.local_owner_accounts import (
+    LocalOwnerAccounts,
 )
 from restaurant_hub.features.billing.adapters.out.identity.local_restaurant_directory import (
     LocalRestaurantDirectory,
 )
+from restaurant_hub.features.billing.adapters.out.postgres.signup_repository import (
+    PostgresSignupRepository,
+)
 from restaurant_hub.features.billing.adapters.out.postgres.subscription_repository import (
     PostgresSubscriptionRepository,
 )
+from restaurant_hub.features.billing.adapters.out.security.signup_link_issuer import (
+    Sha256SignupLinkIssuer,
+)
 from restaurant_hub.features.billing.application.ports.out.access_guard import (
     AccessGuard as BillingAccessGuard,
+)
+from restaurant_hub.features.billing.application.use_cases.confirm_signup import (
+    ConfirmSignupUseCase,
 )
 from restaurant_hub.features.billing.application.use_cases.get_subscription import (
     GetSubscriptionUseCase,
@@ -74,8 +89,15 @@ from restaurant_hub.features.billing.application.use_cases.list_subscriptions im
 from restaurant_hub.features.billing.application.use_cases.record_payment import (
     RecordPaymentUseCase,
 )
+from restaurant_hub.features.billing.application.use_cases.request_signup import (
+    RequestSignupUseCase,
+)
 from restaurant_hub.features.billing.domain.value_objects.money import Money
 from restaurant_hub.features.billing.domain.value_objects.plan import Plan
+from restaurant_hub.features.billing.domain.value_objects.signup_limits import (
+    SIGNUP_WINDOW,
+    SignupLimits,
+)
 
 # --- catalog (Stage 9.1) — adapters, o guard e os três use cases, num bloco próprio
 from restaurant_hub.features.catalog.adapters.inbound.http import (
@@ -141,6 +163,7 @@ from restaurant_hub.features.identity.application.facade import (
     IdentityAccessFacade,
     IdentityFacade,
     IdentityRestaurantFacade,
+    IdentitySignupFacade,
 )
 from restaurant_hub.features.identity.application.use_cases.authenticate_user import (
     AuthenticateUserUseCase,
@@ -153,6 +176,9 @@ from restaurant_hub.features.identity.application.use_cases.change_account_statu
 )
 from restaurant_hub.features.identity.application.use_cases.change_unit_timezone import (
     ChangeUnitTimezoneUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.check_email_registered import (
+    CheckEmailRegisteredUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.create_unit import (
     CreateUnitUseCase,
@@ -183,6 +209,9 @@ from restaurant_hub.features.identity.application.use_cases.list_platform_restau
 )
 from restaurant_hub.features.identity.application.use_cases.list_users import (
     ListUsersUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.open_restaurant import (
+    OpenRestaurantUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.provision_account import (
     ProvisionAccountUseCase,
@@ -576,6 +605,10 @@ class ApplicationDependencies:
     billing_record_payment: RecordPaymentUseCase
     # Anotado com o port, como o guard dos outros BCs.
     billing_access_guard: BillingAccessGuard
+    # Stage 13.5 — cadastro público. Montado sempre; as rotas, só com `signup_enabled`.
+    billing_request_signup: RequestSignupUseCase
+    billing_confirm_signup: ConfirmSignupUseCase
+    signup_enabled: bool
 
     # --- operação (issue #329) -----------------------------------------------
     # A sonda do `GET /health`, com `Engine` próprio (ADR 0.0.0033).
@@ -783,6 +816,29 @@ def wire_dependencies(
     billing_access_guard = BillingLocalAccessGuard(
         access=IdentityAccessFacade(authorize_action=authorize_action),
         authenticate_request=guard.authenticate_principal,
+    )
+
+    # Cadastro público (Stage 13.5): os cadastros sobre o **mesmo** `Engine`, e a conta do dono pela
+    # fachada de identity, sobre os **mesmos** repositórios e a mesma unidade de trabalho das rotas
+    # dela.
+    billing_signups = PostgresSignupRepository(engine)
+    billing_signup_links = Sha256SignupLinkIssuer()
+    billing_owner_accounts = LocalOwnerAccounts(
+        IdentitySignupFacade(
+            check_email=CheckEmailRegisteredUseCase(users=users),
+            open_restaurant=OpenRestaurantUseCase(
+                restaurants=restaurants,
+                users=users,
+                hasher=hasher,
+                tokens=setup_tokens,
+                token_issuer=setup_token_issuer,
+                id_generator=id_generator,
+                clock=clock,
+                invitation_ttl=invitation_ttl,
+                base_url=cfg.app_base_url,
+                unit_of_work=identity_unit_of_work,
+            ),
+        )
     )
 
     return ApplicationDependencies(
@@ -1144,6 +1200,30 @@ def wire_dependencies(
             guard=billing_access_guard,
         ),
         billing_access_guard=billing_access_guard,
+        billing_request_signup=RequestSignupUseCase(
+            signups=billing_signups,
+            accounts=billing_owner_accounts,
+            link_issuer=billing_signup_links,
+            email_sender=sender,
+            id_generator=id_generator,
+            clock=clock,
+            limits=SignupLimits(
+                per_origin=cfg.signup_max_per_origin,
+                per_email=cfg.signup_max_per_email,
+                window=SIGNUP_WINDOW,
+            ),
+            link_ttl=invitation_ttl,
+            terms_version=cfg.signup_terms_version,
+            base_url=cfg.app_base_url,
+        ),
+        billing_confirm_signup=ConfirmSignupUseCase(
+            signups=billing_signups,
+            accounts=billing_owner_accounts,
+            link_issuer=billing_signup_links,
+            plan=billing_plan,
+            clock=clock,
+        ),
+        signup_enabled=cfg.signup_enabled,
         database_health_check=DatabaseHealthCheck(cfg.database_url),
     )
 
@@ -1307,6 +1387,21 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         }
     )
 
+    # Cadastro público (Stage 13.5): desligado, o router não é montado e a rota não existe.
+    optional_routers: tuple[APIRouter, ...] = ()
+    if deps.signup_enabled:
+        optional_routers = (billing_signup_router_module.router,)
+        overrides.update(
+            {
+                billing_signup_router_module._get_request_signup: (
+                    lambda: deps.billing_request_signup
+                ),
+                billing_signup_router_module._get_confirm_signup: (
+                    lambda: deps.billing_confirm_signup
+                ),
+            }
+        )
+
     return HttpWiring(
         routers=(
             router_module.router,
@@ -1315,6 +1410,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             catalog_router_module.router,
             inventory_router_module.router,
             billing_router_module.router,
+            *optional_routers,
         ),
         register_error_handlers=(
             error_handlers_module.register_identity_error_handlers,
