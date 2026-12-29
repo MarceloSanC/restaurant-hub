@@ -115,7 +115,8 @@ def test_a_fachada_so_fala_primitivo_e_nao_recebe_ator() -> None:
         for value in vars(facade_module).values()
         if dataclasses.is_dataclass(value) and value.__module__ == facade_module.__name__
     }
-    assert len(records) == 4  # noqa: PLR2004 — os três da venda e o produto do PDV (Stage 10.5)
+    # Os três da venda, o produto do PDV (Stage 10.5) e o pedido de entrega (Stage 12.5).
+    assert len(records) == 5  # noqa: PLR2004
 
     def leaves(annotation: object) -> set[object]:
         inner = typing.get_args(annotation)

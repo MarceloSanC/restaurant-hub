@@ -1,11 +1,11 @@
 ---
 title: Domínio pos/daily-sales — a venda diária do PDV (teoria canônica)
-description: Camada teórica do subdomínio daily-sales do BC pos — dia do caixa, código do PDV, substituição, arquivo no nosso modelo, ligação com o Eyemobile, acesso e o que os outros módulos leem
-when-use: Consultar antes de qualquer Stage que grave venda (10.2 a 10.4) ou que a leia (9.6 baixa de estoque, hub), e antes de mudar o modelo do arquivo
-keywords: [domain, pos, daily-sales, venda, faturamento, pdv, codigo-pdv, csv, arquivo-modelo, importacao, eyemobile, sincronizacao, chave, loja, lingua-ubiqua]
+description: Camada teórica do subdomínio daily-sales do BC pos — dia do caixa, código do PDV, substituição, arquivo no nosso modelo, ligação com o Eyemobile, acesso, o que os outros módulos leem e o pedido enviado ao PDV
+when-use: Consultar antes de qualquer Stage que grave venda (10.2 a 10.4) ou que a leia (9.6 baixa de estoque, hub), antes de enviar pedido ao PDV e antes de mudar o modelo do arquivo
+keywords: [domain, pos, daily-sales, venda, faturamento, pdv, codigo-pdv, csv, arquivo-modelo, importacao, eyemobile, sincronizacao, chave, loja, pedido, lingua-ubiqua]
 status: accepted
 created_at: 2026-12-28
-updated_at: 2026-12-28
+updated_at: 2026-12-29
 bounded_context: pos
 subdomain: daily-sales
 references:
@@ -17,6 +17,8 @@ references:
   - ../../adr/10_3_0002-the-owner-connects-the-shop-and-the-manager-syncs.md
   - ../../adr/10_4_0001-scheduled-syncs-reread-the-last-closed-week-and-never-replace-a-file-day.md
   - ../../adr/10_5_0001-pdv-products-are-previewed-then-created-or-linked-never-overwritten.md
+  - ../../adr/12_5_0001-pdv-delivery-orders-enter-once-and-never-overwrite-the-delivery.md
+  - ../../adr/11_5_0001-table-orders-reach-the-pdv-through-a-stored-submission.md
   - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
 ---
 
@@ -118,7 +120,15 @@ Pela fachada de leitura (`application/facade.py`), que não autoriza (quem conso
 - **os produtos cadastrados no PDV** (código, nome e ativo), lidos na hora com as chaves do restaurante,
   para o `catalog` os importar
   ([ADR 10.5.0001](../../adr/10_5_0001-pdv-products-are-previewed-then-created-or-linked-never-overwritten.md)).
-  As chaves não saem do `pos`.
+  As chaves não saem do `pos`;
+- **os pedidos de entrega própria** de uma unidade num intervalo, lidos na hora, para o `delivery`
+  ([ADR 12.5.0001](../../adr/12_5_0001-pdv-delivery-orders-enter-once-and-never-overwrite-the-delivery.md)).
+  É a única leitura que devolve dado do cliente final, e só nome, telefone, endereço e observação de entrega. O `pos` não
+  grava nada dela, e a venda diária continua sem nenhum.
+
+Outra fachada, `PosOrderFacade`, **grava**: entrega ao PDV um pedido de mesa, para o `ordering`
+([ADR 11.5.0001](../../adr/11_5_0001-table-orders-reach-the-pdv-through-a-stored-submission.md)).
+Ela chama a rede, então não entra em transação, e responde o que se sabe do pedido: entrou, não entrou ou não se sabe.
 
 ## 7. A ligação com o Eyemobile
 
@@ -144,7 +154,8 @@ Pela fachada de leitura (`application/facade.py`), que não autoriza (quem conso
 ## 8. O que só a chave real prova (lista da Stage 10.6)
 
 O cliente do Eyemobile foi escrito pela especificação pública 1.10.0, sem chamar a API. Cada item é uma
-suposição, com o lugar dela no código (`adapters/out/eyemobile/assumptions.py`, quando houver número E).
+suposição, com o lugar dela no código (`adapters/out/eyemobile/assumptions.py`, quando houver número E, e
+`delivery_order_assumptions.py` ao lado, nos números P).
 
 | # | O que se supôs | Como conferir com a chave |
 |---|---|---|
@@ -155,9 +166,32 @@ suposição, com o lugar dela no código (`adapters/out/eyemobile/assumptions.py
 | E5 | O código do produto é o `id` dele, igual em todas as lojas da conta | Comparar o `id` com o código do relatório que o restaurante usa no arquivo; vender o mesmo produto em duas lojas |
 | E6 | O `total` do item já tem o desconto da venda e os complementos | O contador de vendas que não fecham, `unmatched_sale_count`, tem de dar zero num dia com desconto, com complemento e com taxa de serviço |
 | E7 | `shift.date` à meia-noite é data; com hora, é um instante no fuso da unidade | Olhar o valor cru de um turno aberto às 22h |
+| P1 | O pedido de outro aplicativo não vem com `provider` 0; a especificação só lista Eyemobile e iFood | Olhar o pedido de cada aplicativo que o restaurante usa, inclusive o redigitado no caixa |
+| P2 | `GET /orders` vem do mais novo para o mais antigo. Sem indício disso, lê-se até 60 pedidos antigos e depois falha | Olhar a hora dos itens dos primeiros e dos últimos pedidos da lista |
+| P3 | A hora do pedido é a do primeiro item, e a situação sai da dos itens: cancelado é o que tem todos cancelados ou rejeitados | Cancelar um pedido inteiro e um item só; cancelar a **venda** no caixa e ver se os itens mudam |
+| P4 | A hora sem fuso é a do relógio da loja | Comparar `registered_time` com o relógio |
+| P5 | A entrega registrada no caixa aparece em `/orders`, e não só como venda com endereço | Registrar uma no caixa e procurá-la |
+| P6 | O valor é a soma dos itens não cancelados; não se sabe se foi pago nem onde fica a taxa de entrega. O que aguarda pagamento (4) fica de fora | Registrar uma entrega paga, uma a pagar na porta (ver se fica em 4) e uma com taxa |
+| P7 | O item "entregue" (3) ou "coletado" (9) não diz que o cliente recebeu | Marcar como entregue na cozinha e ver o que muda |
 | — | `quantity` pode vir como número ou texto; `data` das listas é uma lista, embora a especificação a declare objeto em lojas e produtos | A primeira leitura de cada rota |
 | — | Não há limite de requisições documentado: um 429 é repetido, e respeita `Retry-After` até 10 s | Medir quantas páginas e quantos segundos leva sincronizar 7 dias; o prazo é de 50 s |
 | — | O valor do dia bate com o relatório do Eyemobile | O aceite da 10.6 |
 
 Ao olhar uma resposta crua, lembrar que ela traz nome, CPF e telefone do cliente: não a guarde em
 arquivo do repositório, em issue nem em log.
+
+## 9. O pedido enviado ao PDV: o que só a chave real prova
+
+A especificação 1.10.0 tem `POST /orders`, e **não tem** rota para cancelar nem alterar o pedido. O que ela não diz
+está em `adapters/out/eyemobile/order_assumptions.py`. Conferir na Stage 10.6, **antes** de ligar
+`POS_ORDER_SENDING_ENABLED`, com um pedido de teste que alguém possa cancelar no caixa.
+
+| # | O que se supôs | Como conferir com a chave |
+|---|---|---|
+| P1 | Pedido de mesa é `delivery_type` 0 (TAG); a documentação só lista mais dois, retirada (1) e entrega (2) | Enviar um e ver onde ele aparece no caixa e se imprime na cozinha |
+| P2 | O evento do pedido é o único liberado (status 4) que tem a loja, no período de agora com um dia de folga (o fuso e a hora do fim não estão escritos); com nenhum ou com dois, não se envia | Listar os eventos da conta, o `start` e o `end` crus e as lojas de cada um |
+| P3 | Loja que não é do evento responde 400 ou 404 | Pedir a loja de outro evento |
+| P4 | 400, 404 e 422 são recusa; 401, 403 e 429 vêm antes de gravar; qualquer outro status não diz se entrou | Enviar com um produto inventado e com a chave errada, e olhar o caixa |
+| P5 | O produto vai em `product_id`, com o mesmo código da venda (E5) | O item aparece no caixa com o nome certo |
+| — | Dois pedidos com o mesmo `reference_key` são dois pedidos | Repetir o envio de teste; se o PDV recusar o segundo, a resposta perdida pode ser reenviada sozinha |
+| — | O pedido enviado e depois pago não conta duas vezes na venda do dia (E1) | Sincronizar o dia do teste |

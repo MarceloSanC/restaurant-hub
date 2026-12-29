@@ -1,4 +1,4 @@
-"""Fake in-memory de `OrderRepository`; obedece L-OR1 a L-OR6 (suíte de contrato)."""
+"""Fake in-memory de `OrderRepository`; obedece L-OR1 a L-OR8 (suíte de contrato)."""
 
 import dataclasses
 from collections.abc import Callable
@@ -12,6 +12,7 @@ from restaurant_hub.features.ordering.application.ports.out.order_repository imp
 )
 from restaurant_hub.features.ordering.domain.entities.order import Order
 from restaurant_hub.features.ordering.domain.entities.table_service import TableService
+from restaurant_hub.features.ordering.domain.entities.till_submission import TillSubmission
 from restaurant_hub.features.ordering.domain.value_objects.identifiers import (
     OrderId,
     TableServiceId,
@@ -33,6 +34,8 @@ class InMemoryOrderRepository:
         unit_id: UnitId,
         service_id: TableServiceId,
         decide: Callable[[TableService], Order],
+        *,
+        to_till: bool = False,
     ) -> Order:
         order = decide(self._store.service(tenant_id, unit_id, service_id))
         if order.request_key is not None:
@@ -40,6 +43,8 @@ class InMemoryOrderRepository:
             if repeated is not None:
                 return repeated
         self._store.orders[order.id] = order
+        if to_till:
+            self._store.submissions[order.id] = TillSubmission.of(order)
         return order
 
     def find_by_id(self, tenant_id: TenantId, unit_id: UnitId, order_id: OrderId) -> Order | None:
@@ -65,6 +70,11 @@ class InMemoryOrderRepository:
         self, tenant_id: TenantId, unit_id: UnitId, service_id: TableServiceId
     ) -> tuple[Order, ...]:
         return tuple(o for o in self._of(tenant_id, unit_id) if o.service_id == service_id)
+
+    def list_by_ids(
+        self, tenant_id: TenantId, unit_id: UnitId, order_ids: frozenset[OrderId]
+    ) -> tuple[Order, ...]:
+        return tuple(o for o in self._of(tenant_id, unit_id) if o.id in order_ids)
 
     def list_pending(self, tenant_id: TenantId, unit_id: UnitId) -> tuple[Order, ...]:
         return tuple(o for o in self._of(tenant_id, unit_id) if o.status.is_pending)

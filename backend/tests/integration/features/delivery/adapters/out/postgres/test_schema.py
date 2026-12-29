@@ -111,7 +111,7 @@ def test_a_migration_criou_as_colunas_e_os_nomes_de_tables_py(engine: Engine) ->
                     "SELECT conname FROM pg_constraint WHERE contype <> 'n' AND conrelid IN "
                     "('couriers'::regclass, 'deliveries'::regclass, "
                     "'delivery_runs'::regclass, 'delivery_run_stops'::regclass, "
-                    "'courier_links'::regclass)"
+                    "'courier_links'::regclass, 'delivery_pos_orders'::regclass)"
                 )
             )
         }

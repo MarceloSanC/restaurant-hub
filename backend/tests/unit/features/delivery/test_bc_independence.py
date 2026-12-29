@@ -1,4 +1,4 @@
-"""Delivery só conhece identity, e só pela fachada, em `adapters/out/identity/` (ADR 12.2.0001).
+"""Delivery só conhece identity e pos, e só pelas fachadas, em `adapters/out/` (ADR 12.2.0001).
 
 O contrato `bc-independence` cobra o import; aqui se cobra que o contrato não foi afrouxado e
 que o BC não nomeia o vocabulário de decisão de identity. A forma é a de scheduling.
@@ -18,6 +18,9 @@ _FEATURES = "restaurant_hub.features."
 _GUARD = "adapters/out/identity/local_access_guard.py"
 _TIMEZONES = "adapters/out/identity/local_unit_timezone_reader.py"
 _FACADE = "restaurant_hub.features.identity.application.facade"
+# Stage 12.5 (ADR 12.5.0001): os pedidos do PDV.
+_POS_ORDERS = "adapters/out/pos/local_pos_order_reader.py"
+_POS_FACADE = "restaurant_hub.features.pos.application.facade"
 
 
 def _trees() -> dict[str, ast.Module]:
@@ -39,7 +42,7 @@ def _imports(tree: ast.AST) -> set[str]:
     return found
 
 
-def test_so_o_guard_e_o_fuso_importam_vizinho_e_so_a_fachada() -> None:
+def test_so_os_gateways_importam_vizinho_e_so_a_fachada() -> None:
     neighbours = {
         (name, module)
         for name, tree in _trees().items()
@@ -47,7 +50,11 @@ def test_so_o_guard_e_o_fuso_importam_vizinho_e_so_a_fachada() -> None:
         if module.startswith(_FEATURES) and not module.startswith(f"{_FEATURES}delivery")
     }
 
-    assert neighbours == {(_GUARD, _FACADE), (_TIMEZONES, _FACADE)}
+    assert neighbours == {
+        (_GUARD, _FACADE),
+        (_TIMEZONES, _FACADE),
+        (_POS_ORDERS, _POS_FACADE),
+    }
 
 
 def test_nenhum_modulo_nomeia_papel_ou_permissao_de_identity() -> None:
@@ -62,7 +69,7 @@ def test_nenhum_modulo_nomeia_papel_ou_permissao_de_identity() -> None:
     assert named == set()
 
 
-def test_o_unico_par_suprimido_e_o_da_fachada() -> None:
+def test_os_pares_suprimidos_sao_os_das_fachadas() -> None:
     parser = configparser.ConfigParser()
     parser.read(_REPO / ".importlinter", encoding="utf-8")
     contract = parser["importlinter:contract:bc-independence"]
@@ -70,5 +77,6 @@ def test_o_unico_par_suprimido_e_o_da_fachada() -> None:
     assert f"{_FEATURES}delivery" in contract["modules"].split()
     pairs = [line.strip() for line in contract["ignore_imports"].splitlines() if line.strip()]
     assert [pair for pair in pairs if "delivery" in pair] == [
-        f"{_FEATURES}delivery.adapters.out.identity.* -> {_FACADE}"
+        f"{_FEATURES}delivery.adapters.out.identity.* -> {_FACADE}",
+        f"{_FEATURES}delivery.adapters.out.pos.* -> {_POS_FACADE}",
     ]

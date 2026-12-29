@@ -77,6 +77,7 @@ def entry_to_row(entry: StockEntry) -> dict[str, Any]:
         "invoice_item": None if entry.invoice is None else entry.invoice.item_number,
         "sales_day": None if entry.sales is None else entry.sales.day,
         "sales_revision": None if entry.sales is None else entry.sales.revision,
+        "request_key": entry.request_key,
     }
 
 
@@ -96,6 +97,7 @@ def row_to_entry(row: Row[Any]) -> StockEntry:
         if row.invoice_id is None
         else InvoiceOrigin(InvoiceId(row.invoice_id), row.invoice_item),
         sales=None if row.sales_day is None else SalesDayOrigin(row.sales_day, row.sales_revision),
+        request_key=row.request_key,
     )
 
 

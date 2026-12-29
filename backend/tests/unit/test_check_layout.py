@@ -1369,6 +1369,8 @@ def test_regra10_a_allowlist_nao_cresceu() -> None:
         "ConfirmSignupUseCase",
         # Stage 13.3 — o efeito no provedor de cobrança fica entre as escritas (ADR 13.3.0001).
         "IssueChargeUseCase",
+        # Stage 11.5 — a rede fica entre as duas gravações do envio (ADR 11.5.0001).
+        "SendDueOrdersUseCase",
     }
 
 
@@ -1458,6 +1460,8 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         "TableServiceRepository.close",
         "OrderRepository.place",
         "OrderRepository.update_status",
+        # Stage 11.5: o envio do pedido ao caixa.
+        "TillSubmissionRepository.save",
         # Stage 13.1: a assinatura e o pagamento, numa transação do adapter (L-SU2).
         "SubscriptionRepository.record_payment",
         "TimeRecordRepository.import_records",
@@ -1477,6 +1481,8 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         # Stage 12.4: o link do entregador de uma saída.
         "CourierLinkRepository.save",
         "CourierLinkRepository.delete",
+        # Stage 12.5: os pedidos do PDV, as entregas e os cancelamentos, numa gravação só.
+        "PosOrderRepository.apply_import",
         # Stage 9.4: nota de compra com os lançamentos dela, e a ligação de item de fornecedor.
         "InvoiceRepository.receive",
         "InvoiceRepository.reverse",
@@ -1634,6 +1640,13 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
         "list_products": _NAO_GRAVA,
         "read_sales": _NAO_GRAVA,
     },
+    # Stage 12.5: os pedidos de entrega própria — nada é gravado no PDV nem em pos.
+    ("features/pos/application/ports/out/delivery_order_feed.py", "DeliveryOrderFeed"): {
+        "read_delivery_orders": _NAO_GRAVA,
+    },
+    ("features/delivery/application/ports/out/pos_order_reader.py", "PosOrderReader"): {
+        "list_orders": _NAO_GRAVA,
+    },
     # Stage 10.3: o fuso da unidade, de identity.
     ("features/pos/application/ports/out/unit_timezone_reader.py", "UnitTimezoneReader"): {
         "timezone_of": _NAO_GRAVA,
@@ -1657,6 +1670,17 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     },
     ("features/ordering/application/ports/out/table_code_generator.py", "TableCodeGenerator"): {
         "next_code": _NAO_GRAVA,
+    },
+    # Stage 11.5: o envio ao caixa, pela fachada de pos.
+    ("features/ordering/application/ports/out/till.py", "Till"): {
+        "is_connected": _NAO_GRAVA,
+        "send": _GRAVA,
+    },
+    ("features/ordering/application/ports/out/product_codes.py", "ProductCodes"): {
+        "read": _NAO_GRAVA,
+    },
+    ("features/pos/application/ports/out/order_intake.py", "OrderIntake"): {
+        "send": _GRAVA,
     },
     # Stage 13.1 — billing.
     ("features/billing/application/ports/out/access_guard.py", "AccessGuard"): {

@@ -4,6 +4,7 @@ import asyncio
 from decimal import Decimal
 from http import HTTPStatus
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from httpx import AsyncClient, Response
@@ -116,6 +117,25 @@ async def test_pedidos_concorrentes_nao_perdem_lancamento(
     assert sorted(r.json()["number"] for r in respostas) == list(range(1, 25))
     saldo = (await _estoque(client, cenario, cenario.unidade_a))[insumo]["balance"]
     assert Decimal(saldo) == Decimal("6.0")
+
+
+@pytest.mark.parametrize(("rota", "saldo"), [("receipts", "2.000"), ("losses", "-2.000")])
+async def test_o_envio_repetido_ao_mesmo_tempo_grava_um_lancamento(
+    client: AsyncClient, cenario: Cenario, rota: str, saldo: str
+) -> None:
+    insumo = await _cadastra(client, cenario)
+    corpo = {"quantity": "2", "note": "feira", "request_id": str(uuid4())}
+
+    respostas = await asyncio.gather(
+        *(_lanca(client, cenario, insumo, rota, corpo) for _ in range(4))
+    )
+    outro = await _lanca(client, cenario, insumo, rota, {**corpo, "quantity": "3"})
+
+    assert {r.status_code for r in respostas} == {HTTPStatus.CREATED}
+    assert all(r.json() == respostas[0].json() for r in respostas)
+    assert (outro.status_code, outro.json()["code"]) == (409, "entry_request_reused")
+    na_unidade = await _estoque(client, cenario, cenario.unidade_a)
+    assert na_unidade[insumo]["balance"] == saldo
 
 
 async def test_as_recusas_de_negocio(client: AsyncClient, cenario: Cenario) -> None:

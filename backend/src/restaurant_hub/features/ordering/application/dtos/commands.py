@@ -16,6 +16,7 @@ from restaurant_hub.features.ordering.domain.value_objects.identifiers import (
     UnitId,
 )
 from restaurant_hub.features.ordering.domain.value_objects.order_status import OrderStatus
+from restaurant_hub.features.ordering.domain.value_objects.till import TillTask
 
 
 @dataclass(frozen=True)
@@ -81,13 +82,17 @@ class OrderLine:
 
 @dataclass(frozen=True)
 class PlaceOrderCommand:
-    """Lançar um pedido no atendimento; o autor é o ator autenticado."""
+    """Lançar um pedido no atendimento; o autor é o ator autenticado.
+
+    `request_key` é a chave que a tela deu a este envio e repete se precisar reenviá-lo.
+    """
 
     actor: Actor
     tenant_id: TenantId
     unit_id: UnitId
     service_id: TableServiceId
     lines: tuple[OrderLine, ...]
+    request_key: str | None = None
 
 
 @dataclass(frozen=True)
@@ -130,3 +135,46 @@ class PlaceCustomerOrderCommand:
     visit_id: TableServiceId
     request_key: str
     lines: tuple[OrderLine, ...]
+
+
+@dataclass(frozen=True)
+class SettleTillOrderCommand:
+    """Dizer que se fez no caixa o que faltava, sobre a versão que a pessoa viu."""
+
+    actor: Actor
+    tenant_id: TenantId
+    unit_id: UnitId
+    order_id: OrderId
+    task: TillTask
+    expected_version: int
+
+
+@dataclass(frozen=True)
+class HoldTillOrderCommand:
+    """Tirar da fila do caixa o pedido que alguém vai digitar."""
+
+    actor: Actor
+    tenant_id: TenantId
+    unit_id: UnitId
+    order_id: OrderId
+    expected_version: int
+
+
+@dataclass(frozen=True)
+class ResendTillOrderCommand:
+    """Enviar de novo ao caixa, depois de conferir que o pedido não está lá."""
+
+    actor: Actor
+    tenant_id: TenantId
+    unit_id: UnitId
+    order_id: OrderId
+    expected_version: int
+
+
+@dataclass(frozen=True)
+class SendDueOrdersCommand:
+    """Levar ao PDV os pedidos da unidade que estão na hora (o comando agendado)."""
+
+    actor: Actor
+    tenant_id: TenantId
+    unit_id: UnitId

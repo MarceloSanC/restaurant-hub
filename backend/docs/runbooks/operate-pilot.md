@@ -161,6 +161,24 @@ Resumo: 1 ok, 0 com falha.
 
 **[pending hosting]** the schedule and the alert on a non-zero exit code.
 
+### Step 8 — Send the table orders to the PDV
+
+Only after Stage 10.6 checked the list of [`daily-sales.md`](../domain/pos/daily-sales.md) §9 with a real key. Set `POS_ORDER_SENDING_ENABLED=true` for the API **and** for the command, and run it every minute ([ADR 11.5.0001](../adr/11_5_0001-table-orders-reach-the-pdv-through-a-stored-submission.md)):
+
+```bash
+python -m restaurant_hub.cli send-table-orders
+```
+
+**Expected output:** one line per unit with an order due, and a summary. Exit code 0, also when the PDV is down: the order waits, and the team sees it in the till list.
+```
+ok restaurante <id>, unidade <id>: 2 pedido(s) no caixa, 0 esperando, 0 para a equipe ver
+Resumo: 1 ok, 0 com falha.
+```
+
+**If it fails:** the exit codes are those of Step 7. Two runs at the same time do not send an order twice. **To stop sending**, set the variable to `false` in both: new orders stop going, and the ones waiting are shown to the team.
+
+**[pending hosting]** the schedule.
+
 ## Verification
 
 After a restore, compare with what is known of the restaurant:

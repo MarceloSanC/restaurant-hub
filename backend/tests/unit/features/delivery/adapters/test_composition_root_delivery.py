@@ -14,6 +14,7 @@ from restaurant_hub.composition_root import (
 from restaurant_hub.features.delivery.adapters.inbound.http import (
     courier_router,
     dependencies,
+    pos_import_router,
     router,
 )
 from restaurant_hub.features.delivery.adapters.inbound.http.error_handlers import (
@@ -149,6 +150,7 @@ def test_o_router_e_o_mapa_de_erros_estao_montados(deps: ApplicationDependencies
 
     assert router.router in wiring.routers
     assert courier_router.router in wiring.routers
+    assert pos_import_router.router in wiring.routers
     assert register_delivery_error_handlers in wiring.register_error_handlers
 
 
@@ -156,7 +158,7 @@ def test_todo_provedor_da_borda_tem_o_seu_objeto(deps: ApplicationDependencies) 
     overrides = build_http_wiring(deps).dependency_overrides
     providers = {
         name.removeprefix("_get_"): provider
-        for module in (router, courier_router)
+        for module in (router, courier_router, pos_import_router)
         for name, provider in inspect.getmembers(module, inspect.isfunction)
         if name.startswith("_get_")
     }
@@ -169,3 +171,14 @@ def test_todo_provedor_da_borda_tem_o_seu_objeto(deps: ApplicationDependencies) 
     with pytest.raises(RuntimeError, match="delivery_access_guard"):
         dependencies.get_access_guard()
     assert overrides[dependencies.get_access_guard]() is deps.delivery_access_guard
+
+
+def test_os_pedidos_do_pdv_usam_as_chaves_e_a_loja_de_pos(deps: ApplicationDependencies) -> None:
+    """Stage 12.5 — a mesma ligação da sincronização, e o mesmo banco das entregas."""
+    use_case = deps.delivery_import_pos_orders
+    facade = use_case._pos._facade  # type: ignore[attr-defined]
+
+    assert facade._credentials is deps.pos_sync_sales._credentials
+    assert facade._links is deps.pos_sync_sales._links
+    engine = deps.delivery_create_delivery._deliveries._engine  # type: ignore[attr-defined]
+    assert use_case._orders._engine is engine  # type: ignore[attr-defined]

@@ -64,8 +64,8 @@ class Order:
         status: em que ponto está.
         last_change: a última mudança de estado; `None` enquanto só foi recebido.
         version: a versão gravada, para a mudança concorrente.
-        request_key: a chave que o celular do cliente deu ao envio, para a repetição dele não
-            virar outro pedido; `None` no lançado pelo atendente.
+        request_key: a chave que quem pediu deu ao envio, para a repetição dele não virar outro
+            pedido; `None` no do atendente que não a mandou.
     """
 
     id: OrderId

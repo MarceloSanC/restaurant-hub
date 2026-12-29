@@ -105,6 +105,8 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     # Stage 10.1 — BC pos: os produtos vendidos antes do dia, a que pertencem.
     "sales_day_products",
     "sales_days",
+    # Stage 11.5 — o envio ao caixa, antes do pedido que ele referencia.
+    "till_submissions",
     # Stage 11.2 — BC ordering: do item para a mesa, cada um antes do que referencia.
     "order_items",
     "orders",
@@ -126,6 +128,8 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     "courier_links",
     "delivery_run_stops",
     "delivery_runs",
+    # Stage 12.5 — o pedido do PDV antes da entrega que ele virou.
+    "delivery_pos_orders",
     "deliveries",
     "couriers",
     # Stage 13.6 — BC identity: os módulos ligados, com FK para `restaurants`.

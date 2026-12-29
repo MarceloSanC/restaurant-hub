@@ -84,6 +84,9 @@ A Stage 10.3 acrescentou a `0026_pos_connection`: as chaves do PDV e a loja de c
 A Stage 11.4 acrescentou a `0030_order_request_key`: a chave do envio do cliente em `orders`
 (ADR 11.4.0001).
 
+A Stage 12.5 acrescentou a `0034_delivery_pos_orders`: que pedido do PDV virou que entrega
+(ADR 12.5.0001).
+
 A Stage 9.6 acrescentou a `0027_sales_depletions`: os dias de venda baixados e o tipo `sale` no
 livro (ADR 9.6.0001).
 
@@ -92,6 +95,12 @@ backfill (ADR 9.7.0001).
 
 A Stage 12.4 acrescentou a `0032_courier_link`: o link do entregador e por onde cada desfecho foi
 marcado (ADR 12.4.0001). O desfecho que já existia fica como da equipe.
+
+A Stage 11.5 acrescentou a `0033_till_submissions`: o envio de cada pedido ao caixa, sem backfill
+(ADR 11.5.0001).
+
+A issue #426 acrescentou a `0035_stock_entry_request_key`: a chave do envio no livro de estoque
+(ADR 9.2.0001).
 """
 
 import logging
@@ -1441,6 +1450,93 @@ def test_a_0032_poe_a_equipe_no_desfecho_que_ja_existia(engine: Engine, database
                 {**originais[0], "settled_by": "team"},
                 {**originais[1], "settled_by": None},
             ]
+    finally:
+        command.upgrade(config, "head")
+        truncar_tudo(engine)
+
+
+# ---------------------------------------------------------------------------
+# Stage 12.5 — `0034_delivery_pos_orders` (ADR 12.5.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_0034_cria_e_tira_so_a_tabela_dos_pedidos_do_pdv(engine: Engine, database_url: str) -> None:
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0034").down_revision
+    assert isinstance(anterior, str), anterior
+    no_head = _tabelas(engine)
+    truncar_tudo(engine)
+    try:
+        # As tabelas das migrations seguintes saem antes, para medir só este passo.
+        command.downgrade(config, "0034")
+        antes = _tabelas(engine)
+        command.downgrade(config, anterior)
+        assert antes - _tabelas(engine) == {"delivery_pos_orders"}
+    finally:
+        command.upgrade(config, "head")
+    assert _tabelas(engine) == no_head
+
+
+# ---------------------------------------------------------------------------
+# Stage 11.5 — `0033_till_submissions` (ADR 11.5.0001)
+# ---------------------------------------------------------------------------
+
+_UNICA_DE_ORDERS = "SELECT count(*) FROM pg_constraint WHERE conname = 'uq_orders_unit_id'"
+
+
+@pytest.mark.slow
+def test_a_0033_cria_o_envio_vazio_e_o_downgrade_remove_so_ele(
+    engine: Engine, database_url: str
+) -> None:
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0033").down_revision
+    assert isinstance(anterior, str), anterior
+    no_head = _tabelas(engine)
+    try:
+        command.downgrade(config, "0033")
+        antes = _tabelas(engine)
+        command.downgrade(config, anterior)
+        assert antes - _tabelas(engine) == {"till_submissions"}
+        with engine.connect() as conexao:
+            assert conexao.execute(text(_UNICA_DE_ORDERS)).scalar_one() == 0
+        command.upgrade(config, "0033")
+        with engine.connect() as conexao:
+            assert conexao.execute(text(_UNICA_DE_ORDERS)).scalar_one() == 1
+    finally:
+        command.upgrade(config, "head")
+    assert _tabelas(engine) == no_head
+
+
+# ---------------------------------------------------------------------------
+# Issue #426 — `0035_stock_entry_request_key` (ADR 9.2.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_a_0035_poe_a_chave_do_envio_nula_no_lancamento_que_ja_existia(
+    engine: Engine, database_url: str
+) -> None:
+    """A coluna vai e volta sem tocar no livro gravado, e só ela muda em `stock_entries`."""
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0035").down_revision
+    assert isinstance(anterior, str), anterior
+    livro = text("SELECT * FROM stock_entries ORDER BY number")
+    truncar_tudo(engine)
+    try:
+        command.downgrade(config, "0035")
+        command.downgrade(config, anterior)
+        with engine.begin() as conexao:
+            conexao.execute(text("INSERT INTO ingredients VALUES ('i1', 't1', 'Tomate', 'kg')"))
+            conexao.execute(text(_LANCAMENTO_MANUAL))
+            (original,) = [dict(linha) for linha in conexao.execute(livro).mappings()]
+        command.upgrade(config, "0035")
+        with engine.connect() as conexao:
+            depois = [dict(linha) for linha in conexao.execute(livro).mappings()]
+        assert depois == [{**original, "request_key": None}]
+        command.downgrade(config, anterior)
+        with engine.connect() as conexao:
+            assert [dict(linha) for linha in conexao.execute(livro).mappings()] == [original]
     finally:
         command.upgrade(config, "head")
         truncar_tudo(engine)

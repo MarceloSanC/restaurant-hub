@@ -61,13 +61,15 @@ class StockPosition:
         """A ponta do livro logo depois de `entry`."""
         return cls(entry.address, entry.number, entry.balance_after)
 
-    def receive(self, quantity: Quantity, stamp: EntryStamp) -> StockEntry:
+    def receive(
+        self, quantity: Quantity, stamp: EntryStamp, request_key: str | None = None
+    ) -> StockEntry:
         """Entrada manual.
 
         Raises:
             InvalidQuantityError: quantidade zero.
         """
-        return self._next(EntryKind.RECEIPT, _positive(quantity), stamp)
+        return self._next(EntryKind.RECEIPT, _positive(quantity), stamp, request_key=request_key)
 
     def receive_invoice_item(
         self, quantity: Quantity, stamp: EntryStamp, origin: InvoiceOrigin
@@ -79,13 +81,15 @@ class StockPosition:
         """
         return self._next(EntryKind.INVOICE, _positive(quantity), stamp, invoice=origin)
 
-    def lose(self, quantity: Quantity, stamp: EntryStamp) -> StockEntry:
+    def lose(
+        self, quantity: Quantity, stamp: EntryStamp, request_key: str | None = None
+    ) -> StockEntry:
         """Perda. Pode deixar o saldo negativo.
 
         Raises:
             InvalidQuantityError: quantidade zero.
         """
-        return self._next(EntryKind.LOSS, -_positive(quantity), stamp)
+        return self._next(EntryKind.LOSS, -_positive(quantity), stamp, request_key=request_key)
 
     def sell(self, quantity: Quantity, stamp: EntryStamp, origin: SalesDayOrigin) -> StockEntry:
         """Baixa pela venda de um dia. Pode deixar o saldo negativo.
@@ -150,7 +154,7 @@ class StockPosition:
             raise EntryPrecedesCountError(entry.number)
         return self._next(EntryKind.REVERSAL, -entry.delta, stamp, reverses=entry.number)
 
-    def _next(  # noqa: PLR0913 — o tipo, a variação, o carimbo e uma referência por origem
+    def _next(  # noqa: PLR0913 — o tipo, a variação, o carimbo, a chave e uma referência por origem
         self,
         kind: EntryKind,
         delta: Decimal,
@@ -158,6 +162,7 @@ class StockPosition:
         reverses: int | None = None,
         invoice: InvoiceOrigin | None = None,
         sales: SalesDayOrigin | None = None,
+        request_key: str | None = None,
     ) -> StockEntry:
         return StockEntry(
             address=self.address,
@@ -169,6 +174,7 @@ class StockPosition:
             reverses=reverses,
             invoice=invoice,
             sales=sales,
+            request_key=request_key,
         )
 
 

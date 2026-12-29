@@ -49,6 +49,7 @@ _ENTRADA: dict[str, Any] = {
     "invoice_item": None,
     "sales_day": None,
     "sales_revision": None,
+    "request_key": None,
 }
 _ESTORNO = {**_ENTRADA, "number": 2, "kind": "reversal", "delta": -2, "balance_after": 0}
 _NOTA: dict[str, Any] = {
@@ -168,6 +169,9 @@ def test_as_linhas_legais_entram(banco_limpo: Engine) -> None:
             {**_DE_NOTA, "number": 6, "invoice_item": 2, "balance_after": 4},
             {**_VENDA, "number": 7},
             {**_VENDA, "number": 8, "sales_revision": 2},
+            {**_ENTRADA, "number": 9, "request_key": "k1"},
+            {**_ENTRADA, "number": 10, "request_key": "k2"},
+            {**_ENTRADA, "unit_id": "u2", "request_key": "k1"},
         )
 
 
@@ -212,6 +216,10 @@ def test_as_linhas_legais_entram(banco_limpo: Engine) -> None:
         ([{**_VENDA, "unit_id": "u2"}], "fk_stock_entries_sales_day"),
         # A mesma baixa do dia não entra duas vezes no livro.
         ([_VENDA, {**_VENDA, "number": 2}], "uq_stock_entries_sales_day"),
+        (
+            [{**_ENTRADA, "request_key": "k1"}, {**_ENTRADA, "number": 2, "request_key": "k1"}],
+            "uq_stock_entries_request",
+        ),
     ],
 )
 def test_a_linha_incoerente_e_recusada_pelo_banco(

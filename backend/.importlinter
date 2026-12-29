@@ -687,6 +687,12 @@ forbidden_modules =
 #
 # Stage 8.1 (ADR 8.1.0001): hub lê quatro vizinhos, um par por gateway: o acesso e as unidades em
 # identity, a equipe em staff, as vagas em scheduling e o previsto x realizado em timeclock.
+#
+# Stage 12.5 (ADR 12.5.0001): delivery lê os pedidos de entrega própria pelo `LocalPosOrderReader`,
+# que importa só a `PosDeliveryOrderFacade`.
+#
+# Stage 11.5 (ADR 11.5.0001): ordering envia o pedido da mesa ao PDV pelo `LocalTill`, que importa
+# só a `PosOrderFacade`.
 [importlinter:contract:bc-independence]
 name = bounded contexts de features/ sao independentes (LAYOUT §1)
 type = independence
@@ -724,6 +730,8 @@ ignore_imports =
     restaurant_hub.features.hub.adapters.out.staff.* -> restaurant_hub.features.staff.application.facade
     restaurant_hub.features.hub.adapters.out.scheduling.* -> restaurant_hub.features.scheduling.application.facade
     restaurant_hub.features.hub.adapters.out.timeclock.* -> restaurant_hub.features.timeclock.application.facade
+    restaurant_hub.features.delivery.adapters.out.pos.* -> restaurant_hub.features.pos.application.facade
+    restaurant_hub.features.ordering.adapters.out.pos.* -> restaurant_hub.features.pos.application.facade
 unmatched_ignore_imports_alerting = error
 
 # Issue #246 — o ALCANCE dos use cases facade-only de identity. Eles não autorizam:

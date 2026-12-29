@@ -1,4 +1,4 @@
-"""Adapter Postgres de `StockEntryRepository` — L-SE1 a L-SE7 (ADR 9.2.0001).
+"""Adapter Postgres de `StockEntryRepository` — L-SE1 a L-SE8 (ADR 9.2.0001).
 
 **Gravar é uma transação com o livro do endereço travado** (`pg_advisory_xact_lock`, a forma
 do ADR 4.4.0003): o lock vem antes de ler a posição, e em `READ COMMITTED` a leitura seguinte
@@ -123,6 +123,18 @@ def entry_history(connection: Connection, address: StockAddress, number: int) ->
     )
 
 
+def _sent_as(
+    connection: Connection, address: StockAddress, request_key: str | None
+) -> StockEntry | None:
+    """O lançamento que esta chave de envio criou no livro."""
+    if request_key is None:
+        return None
+    row = connection.execute(
+        select(stock_entries).where(*_at(address), stock_entries.c.request_key == request_key)
+    ).one_or_none()
+    return None if row is None else mappers.row_to_entry(row)
+
+
 class PostgresStockEntryRepository:
     """Implementação PostgreSQL do port `StockEntryRepository`."""
 
@@ -135,7 +147,7 @@ class PostgresStockEntryRepository:
     def record(
         self, address: StockAddress, decide: Callable[[StockPosition], StockEntry]
     ) -> StockEntry:
-        """L-SE1 e L-SE4."""
+        """L-SE1, L-SE4 e L-SE8."""
         return self._append(
             address, lambda connection: decide(locked_position(connection, address))
         )
@@ -198,6 +210,10 @@ class PostgresStockEntryRepository:
         try:
             with self._ledger.transaction() as ledger:
                 entry = build(ledger.connection)
+                # Com o livro travado: de dois envios iguais, o segundo já acha o primeiro.
+                repeated = _sent_as(ledger.connection, address, entry.request_key)
+                if repeated is not None:
+                    return repeated
                 ledger.append((entry,))
         except IntegrityError as error:
             if violates(error, FK_STOCK_ENTRIES_INGREDIENT):

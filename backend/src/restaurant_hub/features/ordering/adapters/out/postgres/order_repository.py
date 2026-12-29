@@ -1,4 +1,4 @@
-"""Adapter Postgres de `OrderRepository` — L-OR1 a L-OR6 (ADR 11.2.0001)."""
+"""Adapter Postgres de `OrderRepository` — L-OR1 a L-OR8 (ADR 11.2.0001)."""
 
 from collections import defaultdict
 from collections.abc import Callable
@@ -8,13 +8,18 @@ from sqlalchemy import ColumnElement, Connection, Engine, Row, select
 
 from restaurant_hub.features.ordering.adapters.out.postgres import mappers
 from restaurant_hub.features.ordering.adapters.out.postgres.locked_rows import locked_service
-from restaurant_hub.features.ordering.adapters.out.postgres.tables import order_items, orders
+from restaurant_hub.features.ordering.adapters.out.postgres.tables import (
+    order_items,
+    orders,
+    till_submissions,
+)
 from restaurant_hub.features.ordering.application.errors import (
     OrderNotFoundError,
     OrderVersionConflictError,
 )
 from restaurant_hub.features.ordering.domain.entities.order import Order
 from restaurant_hub.features.ordering.domain.entities.table_service import TableService
+from restaurant_hub.features.ordering.domain.entities.till_submission import TillSubmission
 from restaurant_hub.features.ordering.domain.value_objects.identifiers import (
     OrderId,
     TableServiceId,
@@ -36,10 +41,13 @@ class PostgresOrderRepository:
         unit_id: UnitId,
         service_id: TableServiceId,
         decide: Callable[[TableService], Order],
+        *,
+        to_till: bool = False,
     ) -> Order:
         """L-OR1 e L-OR6 — o atendimento travado, entre a decisão e o `INSERT`.
 
-        Ele não se encerra nesse meio-tempo, e dois envios iguais entram um de cada vez.
+        Ele não se encerra nesse meio-tempo, e dois envios iguais entram um de cada vez. O envio
+        ao caixa entra na mesma transação (L-OR7).
         """
         with self._engine.begin() as connection:
             order = decide(locked_service(connection, tenant_id, unit_id, service_id))
@@ -51,6 +59,9 @@ class PostgresOrderRepository:
                     return repeated[0]
             connection.execute(orders.insert().values(mappers.order_to_row(order)))
             connection.execute(order_items.insert(), mappers.items_to_rows(order))
+            if to_till:
+                submission = mappers.submission_to_row(TillSubmission.of(order))
+                connection.execute(till_submissions.insert().values(submission))
         return order
 
     def update_status(self, order: Order) -> None:
@@ -89,6 +100,12 @@ class PostgresOrderRepository:
     ) -> tuple[Order, ...]:
         """L-OR5."""
         return self._select(_at(tenant_id, unit_id, orders.c.service_id == service_id))
+
+    def list_by_ids(
+        self, tenant_id: TenantId, unit_id: UnitId, order_ids: frozenset[OrderId]
+    ) -> tuple[Order, ...]:
+        """L-OR8."""
+        return self._select(_at(tenant_id, unit_id, orders.c.id.in_(order_ids)))
 
     def list_pending(self, tenant_id: TenantId, unit_id: UnitId) -> tuple[Order, ...]:
         """L-OR5 — pelo índice parcial dos pendentes."""

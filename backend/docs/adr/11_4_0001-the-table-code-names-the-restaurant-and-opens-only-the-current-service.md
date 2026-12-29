@@ -5,7 +5,7 @@ when-use: Reference before adding or changing a route without login, before lett
 keywords: [adr, ordering, public-route, table-code, tenant, qr-code, idempotency, rate-limit, module-switch, no-store, deny-by-default, security]
 status: accepted
 created_at: 2026-12-28
-updated_at: 2026-12-28
+updated_at: 2026-12-29
 adr_id: 11.4.0001
 decision: 'Three named routes under /table-ordering take no token: the current table code, sent in the Table-Code header, finds the table row, and the restaurant and unit come from that row. The code lets whoever holds it read the menu, order into the service staff opened and follow that service, until a manager rotates it, deactivates the table, or the owner turns the module off; every code that opens nothing gets the same 404. The order names the visit the customer saw and carries a request id, unique per service. Requests are counted per origin and per table, in the memory of the process.'
 context_stage: 11.4-public-table-ordering
@@ -159,3 +159,13 @@ editado.
 O link do entregador é o segundo consumidor que §Consequences previa: `RequestLimiter`, o adapter em
 memória e a função que diz qual endereço contar moram em `shared`. Cada bounded context tem a sua
 contagem. O comportamento das rotas da mesa não mudou. Nota *append-only*; o corpo acima não foi editado.
+
+## Nota — a chave do envio também no pedido da equipe
+
+**2026-12-29 — issue #426.** A configuração candidata de `order-request-key` foi aplicada, e a última
+frase de §Consequences ("Staff-placed orders keep no request key") deixou de valer. `POST
+/units/{unit_id}/table-services/{service_id}/orders` aceita `request_id`, um UUID opcional, com a regra
+de §3 e a mesma coluna: sem migration. Diferente da rota do cliente, a repetição é respondida também
+depois de encerrado o atendimento, porque a pessoa da equipe endereça o atendimento, e não a visita
+aberta agora. Sem a chave, o envio repetido ainda cria outro pedido. Nota *append-only*; o corpo acima
+não foi editado.

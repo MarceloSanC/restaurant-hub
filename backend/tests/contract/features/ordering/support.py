@@ -73,6 +73,7 @@ def place(  # noqa: PLR0913 — o endereço do atendimento e o que varia no pedi
     tenant: TenantId = T1,
     unit: UnitId = U1,
     request_key: str | None = None,
+    to_till: bool = False,
 ) -> Order:
     return world.orders.place(
         tenant,
@@ -85,6 +86,7 @@ def place(  # noqa: PLR0913 — o endereço do atendimento e o que varia no pedi
             at=NOW + timedelta(minutes=minute),
             request_key=request_key,
         ),
+        to_till=to_till,
     )
 
 

@@ -1,4 +1,4 @@
-"""Fake in-memory de `StockEntryRepository`; obedece L-SE1 a L-SE7 (suíte de contrato)."""
+"""Fake in-memory de `StockEntryRepository`; obedece L-SE1 a L-SE8 (suíte de contrato)."""
 
 from collections.abc import Callable, Mapping
 from decimal import Decimal
@@ -93,6 +93,10 @@ class InMemoryStockEntryRepository:
     def _append(self, address: StockAddress, entry: StockEntry) -> StockEntry:
         if self._ingredients.find_by_id(address.tenant_id, address.ingredient_id) is None:
             raise IngredientNotFoundError(address.ingredient_id)
+        if entry.request_key is not None:
+            sent = [e for e in self._book(address) if e.request_key == entry.request_key]
+            if sent:
+                return sent[0]
         self._ingredients.ledger.setdefault(address, []).append(entry)
         self.on_recorded((entry,))
         return entry

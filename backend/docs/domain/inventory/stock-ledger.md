@@ -5,7 +5,7 @@ when-use: Consultar antes de escrever qualquer Stage do Step 9 que lance, leia o
 keywords: [domain, inventory, stock-ledger, estoque, insumo, unidade-de-medida, lancamento, saldo, contagem, perda, estorno, saldo-negativo, nota-de-compra, venda-do-dia, baixa, item-de-fornecedor, fator, lingua-ubiqua]
 status: accepted
 created_at: 2026-12-28
-updated_at: 2026-12-28
+updated_at: 2026-12-29
 bounded_context: inventory
 subdomain: stock-ledger
 references:
@@ -81,6 +81,9 @@ Ficam fora: custo médio, lote, validade, contas a pagar e transferência entre 
 4. Entrada e perda têm quantidade maior que zero.
 5. Todo lançamento guarda a conta que lançou e o instante em que foi gravado. Não existe lançamento
    com data passada.
+6. **Repetir o envio de uma entrada ou perda não lança de novo**, se quem envia deu a ele uma chave: a
+   repetição recebe o lançamento já gravado e não avisa de novo. A chave é do livro, e com outro tipo,
+   quantidade ou observação é recusada. Sem chave, cada envio lança.
 
 ## 5. Contagem e correção
 

@@ -640,6 +640,9 @@ GATEWAY_WRITE_METHODS: dict[str, frozenset[str]] = {
     "PaymentProvider": frozenset({"register_payer", "issue_charge", "cancel_charge"}),
     # Billing (Stage 13.5): cria restaurante e dono em identity, pela fachada de cadastro.
     "OwnerAccounts": frozenset({"open_restaurant"}),
+    # Stage 11.5: o pedido criado no PDV do restaurante, que não se desfaz com a transação.
+    "OrderIntake": frozenset({"send"}),
+    "Till": frozenset({"send"}),
 }
 
 # Ports de saída que não são repositório e **não gravam**, cada um com o motivo
@@ -681,6 +684,7 @@ NON_WRITING_PORTS: dict[str, str] = {
     "ModuleSwitch": "ordering pergunta se o restaurante tem o módulo ligado; não grava",
     "WritePermit": "ordering pergunta a billing se o restaurante pode gravar; não grava",
     "RequestLimiter": "conta requisições na memória do processo; não grava no banco",
+    "ProductCodes": "ordering lê o código do produto no PDV pela fachada de catalog; não grava",
     "TableCodeGenerator": "sorteia o código da mesa em memória; não grava",
     "ClockSourceCatalog": "timeclock lê da configuração os relógios da unidade (Stage 7.4)",
     "ScheduleReadPort": "timeclock lê a escala pela fachada de scheduling (Stage 7.4)",
@@ -691,6 +695,8 @@ NON_WRITING_PORTS: dict[str, str] = {
     "InvoiceReader": "inventory lê o XML da nota em memória (Stage 9.3); não grava",
     "PosProductReader": "catalog lê os produtos do PDV pela fachada de pos (Stage 10.5); não grava",
     "SalesFeed": "pos lê a venda no PDV do restaurante (Stage 10.2); não grava",
+    "DeliveryOrderFeed": "pos lê os pedidos de entrega própria no PDV (Stage 12.5); não grava",
+    "PosOrderReader": "delivery lê os pedidos do PDV pela fachada de pos (Stage 12.5); não grava",
     "SalesReadPort": "inventory lê a venda do dia pela fachada de pos (Stage 9.6); não grava",
     "AlertAudienceDirectory": "inventory lê de identity para quem vai o aviso (Stage 9.7)",
     "Clock": "lê a hora; não grava",
@@ -736,6 +742,11 @@ MULTI_WRITE_ALLOWLIST: dict[str, str] = {
         "ADR 2.6.0002 §3 — efeito externo entre as escritas: a cobrança é gravada antes de ser "
         "pedida ao provedor e completada depois da resposta (ADR 13.3.0001 §4); uma transação só "
         "perderia a referência justamente quando a resposta se perde"
+    ),
+    "SendDueOrdersUseCase": (
+        "ADR 2.6.0002 §3 — efeito externo entre as escritas: a tentativa é gravada antes de o "
+        "pedido ir ao PDV e concluída depois da resposta (ADR 11.5.0001 §2); uma transação só "
+        "seguraria o banco durante a rede e perderia o registro se o processo caísse"
     ),
 }
 

@@ -5,8 +5,8 @@ when-use: Consultar antes de iniciar nova Stage; atualizar ao fechar qualquer St
 keywords: [roadmap, steps, stages, planejamento, escala, saas, restaurantes]
 status: in_progress
 created_at: 2026-07-10
-updated_at: 2026-12-28
-last_reviewed_at: 2026-12-28
+updated_at: 2026-12-29
+last_reviewed_at: 2026-12-29
 ---
 
 # Roadmap — restaurant-hub
@@ -245,12 +245,12 @@ graph LR
 | `11.2-ordering-staff-api` | Mesas, QR code e fila da cozinha | adapters/out/postgres + adapters/inbound/http (ordering) | done | `11.1-ordering-domain` |
 | `11.3-digital-menu` | Cardápio: preço, ordem e esgotado por unidade | vertical (catalog) | done | `9.1-catalog-products` |
 | `11.4-public-table-ordering` | Pedido do cliente pelo código da mesa | vertical (ordering) + catalog (fachada) | done | `11.2-ordering-staff-api`, `11.3-digital-menu` |
-| `11.5-table-orders-to-pos` | Envio do pedido ao PDV | vertical (ordering) + pos (fachada) | draft | `10.3-eyemobile-connection`, `11.4-public-table-ordering` |
+| `11.5-table-orders-to-pos` | Envio do pedido ao PDV | vertical (ordering) + pos (fachada) | done | `10.3-eyemobile-connection`, `11.4-public-table-ordering` |
 | `12.1-delivery-domain` | Entregadores e entregas | domain + application (delivery) | done | — |
 | `12.2-delivery-http` | API de entregadores e entregas | adapters/out/postgres + adapters/inbound/http (delivery) | done | `12.1-delivery-domain` |
 | `12.3-delivery-runs` | Saídas com paradas em ordem | vertical (delivery) | done | `12.2-delivery-http` |
 | `12.4-courier-link` | Página do entregador por link | vertical (delivery) | done | `12.3-delivery-runs` |
-| `12.5-delivery-orders-from-pos` | Entregas trazidas do PDV | vertical (delivery) + pos (fachada) | draft | `10.3-eyemobile-connection`, `12.2-delivery-http` |
+| `12.5-delivery-orders-from-pos` | Entregas trazidas do PDV | vertical (delivery) + pos (fachada) | done | `10.3-eyemobile-connection`, `12.2-delivery-http` |
 | `13.1-billing-domain` | Plano e assinatura | domain + application (billing) | done | — |
 | `13.2-billing-http` | API da assinatura e pagamento marcado pelo admin | adapters/out/postgres + adapters/inbound/http (billing) | done | `13.1-billing-domain` |
 | `13.3-payment-gateway-adapter` | Cobrança pelo provedor de pagamento | vertical (billing) | done | `13.2-billing-http` |
@@ -391,6 +391,7 @@ Stages, e seu número fica no `issue_id` do `technical.md`.
 | [#319](https://github.com/MarceloSanC/restaurant-hub/issues/319) | Liberar a leitura da configuração da escala a todo papel do tenant | scheduling | identity domain + scheduling application + adapters/inbound/http | done | `4.8-scheduling-settings` |
 | [#322](https://github.com/MarceloSanC/restaurant-hub/issues/322) | O aviso de publicação lê o e-mail de login pela `IdentityFacade` | scheduling + identity | application + adapters/out | done | `4.6-schedule-notifications`, #284 |
 | [#328](https://github.com/MarceloSanC/restaurant-hub/issues/328) | Listar usuários do restaurante e editar papel e unidades | identity | domain + application + adapters | done | #269, #282, #319 |
+| [#426](https://github.com/MarceloSanC/restaurant-hub/issues/426) | Nome do autor nas leituras, chave de idempotência em três escritas e motivo da recusa da nota. Entregues a chave e o motivo; falta o nome, que a conta não tem (ADR 13.5.0001) | inventory + ordering | domain + application + adapters + migration | open | `9.4-invoice-receiving`, `11.4-public-table-ordering` |
 
 **Legenda de status (issue):** `open`, `blocked`, `placeholder`, `done`. Vocabulário ditado pelo
 consumidor desta tabela, [`PROMPT-issue-single-session.md`](./_arquivo/processo/PROMPT-issue-single-session.md):
@@ -632,6 +633,8 @@ esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que em
 | 2026-12-28 | Stage `10.4-scheduled-sales-sync` concluída (`done`): `python -m restaurant_hub.cli sync-sales` relê os sete dias até ontem de todas as unidades ligadas, sem trocar a venda enviada por arquivo, e `sync-timeclock` faz o mesmo papel para os relógios; a falha de uma unidade não impede as outras (ADR 10.4.0001). Falta o agendador, da Stage 6.2 | Execução da Stage 10.4 — issue #400 |
 | 2026-12-28 | Stage `10.5-catalog-import-from-pos` concluída (`done`): prévia e confirmação em `/products/pos-import`, que cadastram os produtos do PDV ou ligam o código aos que já existem, sem trocar nome, grupo nem código; `PosProductFacade` em pos (ADR 10.5.0001). Falta a tela | Execução da Stage 10.5 — issue #400 |
 | 2026-12-29 | Stage `12.4-courier-link` concluída (`done`): link por saída, guardado só como impressão digital, que abre sem login as paradas e marca o desfecho até a saída encerrar; repetição do mesmo desfecho sem erro, limite por origem e por saída, e o restaurante suspenso termina o que já está na rua; o limitador passa a `shared`; ADR 12.4.0001, migration `0032` | Execução da Stage 12.4 — issue #407 |
+| 2026-12-29 | Stage `12.5-delivery-orders-from-pos` concluída (`done`), **faltando a validação com a chave real, da 10.6**: `POST /units/{unit_id}/deliveries/pos-import` traz os pedidos de entrega própria de hoje ou de ontem, uma vez cada, sem desfazer o que foi feito aqui; a venda cancelada no PDV encerra a pendente e só avisa da que saiu; `PosDeliveryOrderFacade` em pos (ADR 12.5.0001, migration `0034`). Falta a tela | Execução da Stage 12.5 — issue #415 |
+| 2026-12-29 | Stage `11.5-table-orders-to-pos` concluída (`done`): o Eyemobile tem `POST /orders`, então o pedido da mesa vai ao PDV pelo comando `send-table-orders`; repete só o que com certeza não entrou, e a resposta perdida, o item sem código e o cancelado já enviado aparecem para a equipe com o que fazer; nasce desligado até a 10.6 (ADR 11.5.0001, migration `0033`). Faltam a tela e o agendador | Execução da Stage 11.5 — issue #414 |
 
 ## Próxima revisão de roadmap
 

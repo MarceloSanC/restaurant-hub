@@ -630,6 +630,21 @@ def test_o_ponto_de_reposicao_pela_borda(client: TestClient) -> None:
     ]
 
 
+@pytest.mark.parametrize("rota", ["receipts", "losses"])
+def test_o_envio_repetido_responde_o_mesmo_lancamento(client: TestClient, rota: str) -> None:
+    corpo = {"quantity": "2", "request_id": "6f1c1f0e-6a55-4d5c-9a53-0d8f6f1f2a11"}
+    primeiro = _post(client, rota, corpo).json()
+
+    repetido = _post(client, rota, {**corpo, "request_id": corpo["request_id"].upper()})
+    outro = client.post(f"{_STOCK}/{rota}", json={**corpo, "quantity": "3"}, headers=_ANA)
+    malformada = client.post(f"{_STOCK}/{rota}", json={**corpo, "request_id": "1"}, headers=_ANA)
+
+    assert repetido.json() == primeiro
+    assert (outro.status_code, outro.json()["code"]) == (409, "entry_request_reused")
+    assert malformada.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert len(client.get(f"{_STOCK}/entries", headers=_ANA).json()) == 1
+
+
 @pytest.mark.parametrize(
     ("corpo", "codigo"),
     [

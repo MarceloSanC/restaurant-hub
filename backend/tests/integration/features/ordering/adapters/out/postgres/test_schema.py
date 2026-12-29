@@ -17,6 +17,7 @@ from restaurant_hub.features.ordering.adapters.out.postgres.tables import (
     ordering_metadata,
     orders,
     table_services,
+    till_submissions,
 )
 
 pytestmark = pytest.mark.integration
@@ -62,6 +63,23 @@ _ITEM: dict[str, Any] = {
     "quantity": 1,
     "note": None,
 }
+
+_ENVIO: dict[str, Any] = {
+    **_UNIDADE,
+    "order_id": "o1",
+    "state": "pending",
+    "due_at": _QUANDO,
+    "expires_at": _QUANDO,
+    "attempts": 0,
+    "problem": None,
+    "left_out": [],
+    "till_order_id": None,
+    "settled_task": None,
+    "settled_by": None,
+    "settled_at": None,
+    "version": 1,
+}
+_ENVIADO = {**_ENVIO, "state": "sent", "due_at": None}
 
 
 def _nomes(conexao: Connection, consulta: str) -> dict[str, str]:
@@ -208,3 +226,77 @@ def test_o_item_ilegal_e_recusado_pelo_banco(
             _grava(conexao, (order_items, {**_ITEM, **mudanca}))
 
     assert violates(erro.value, constraint), str(erro.value)
+
+
+@pytest.mark.parametrize(
+    "envio",
+    [
+        _ENVIO,
+        {**_ENVIO, "state": "sending", "attempts": 1, "problem": "busy"},
+        {**_ENVIADO, "left_out": [1, 3], "problem": "no_pos_code", "till_order_id": "x"},
+        {
+            **_ENVIADO,
+            "state": "by_hand",
+            "settled_task": "type_order",
+            "settled_by": "bia",
+            "settled_at": _QUANDO,
+        },
+    ],
+)
+def test_o_envio_legal_entra(banco_limpo: Engine, envio: dict[str, Any]) -> None:
+    with banco_limpo.begin() as conexao:
+        _grava(
+            conexao,
+            (dining_tables, _MESA),
+            (table_services, _ABERTO),
+            (orders, _PEDIDO),
+            (till_submissions, envio),
+        )
+
+
+@pytest.mark.parametrize(
+    ("envio", "constraint"),
+    [
+        ({**_ENVIO, "order_id": "nada"}, "fk_till_submissions_order"),
+        # O pedido existe, mas é de outra unidade ou de outro restaurante.
+        ({**_ENVIO, "unit_id": "u2"}, "fk_till_submissions_order"),
+        ({**_ENVIO, "tenant_id": "t2"}, "fk_till_submissions_order"),
+        ({**_ENVIADO, "state": "burnt"}, "ck_till_submissions_state_known"),
+        ({**_ENVIO, "problem": "burnt"}, "ck_till_submissions_problem_known"),
+        (
+            {**_ENVIADO, "settled_task": "x", "settled_by": "bia", "settled_at": _QUANDO},
+            "ck_till_submissions_task_known",
+        ),
+        ({**_ENVIO, "due_at": None}, "ck_till_submissions_due"),
+        ({**_ENVIADO, "due_at": _QUANDO}, "ck_till_submissions_due"),
+        ({**_ENVIADO, "state": "uncertain"}, "ck_till_submissions_problem"),
+        ({**_ENVIADO, "state": "failed"}, "ck_till_submissions_problem"),
+        ({**_ENVIADO, "settled_by": "bia"}, "ck_till_submissions_settled_together"),
+        ({**_ENVIO, "attempts": -1}, "ck_till_submissions_counts"),
+        ({**_ENVIO, "version": 0}, "ck_till_submissions_counts"),
+    ],
+)
+def test_o_envio_ilegal_e_recusado_pelo_banco(
+    banco_limpo: Engine, envio: dict[str, Any], constraint: str
+) -> None:
+    with banco_limpo.connect() as conexao:
+        _grava(conexao, (dining_tables, _MESA), (table_services, _ABERTO), (orders, _PEDIDO))
+        with pytest.raises(IntegrityError) as erro:
+            _grava(conexao, (till_submissions, envio))
+
+    assert violates(erro.value, constraint), str(erro.value)
+
+
+def test_um_pedido_tem_um_envio_so(banco_limpo: Engine) -> None:
+    with banco_limpo.connect() as conexao:
+        _grava(
+            conexao,
+            (dining_tables, _MESA),
+            (table_services, _ABERTO),
+            (orders, _PEDIDO),
+            (till_submissions, _ENVIO),
+        )
+        with pytest.raises(IntegrityError) as erro:
+            _grava(conexao, (till_submissions, _ENVIO))
+
+    assert violates(erro.value, "pk_till_submissions"), str(erro.value)
