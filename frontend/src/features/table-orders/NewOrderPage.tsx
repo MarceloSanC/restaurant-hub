@@ -2,8 +2,9 @@ import { useMutation } from '@tanstack/react-query'
 import { ArrowLeft, NotebookPen } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { isApiError } from '@/shared/api/errors'
-import type { MenuProduct, TableServiceDetail, UnitMenu } from '@/shared/api/schema'
+import { isApiError, isUnconfirmed } from '@/shared/api/errors'
+import { createResend } from '@/shared/api/request-id'
+import type { MenuProduct, OrderItemRequest, TableServiceDetail, UnitMenu } from '@/shared/api/schema'
 import { formatCurrency, formatInstantTime, plural } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/button'
 import { Callout } from '@/shared/ui/callout'
@@ -110,8 +111,11 @@ function Composer({ unitId, detail, menu, back }: { unitId: string; detail: Tabl
     return () => window.removeEventListener('beforeunload', warn)
   }, [unsent])
 
+  const [resend] = useState(createResend)
+  const items = toOrderItems(lines)
   const send = useMutation({
-    mutationFn: () => tableOrdersApi.placeOrder(unitId, detail.service.service_id, toOrderItems(lines)),
+    mutationFn: (items: OrderItemRequest[]) =>
+      resend(items, (request_id) => tableOrdersApi.placeOrder(unitId, detail.service.service_id, { items, request_id })),
     onSuccess: async () => {
       toast.success(`${tableTitle(detail.table_name)}: pedido enviado à cozinha.`)
       await refresh()
@@ -121,12 +125,21 @@ function Composer({ unitId, detail, menu, back }: { unitId: string; detail: Tabl
     onError: refresh,
   })
 
+  const unconfirmed = isUnconfirmed(send.error)
+  const edited = JSON.stringify(send.variables) !== JSON.stringify(items)
+  // Repetir o envio sem resposta vale mesmo com produto esgotado: se o pedido entrou, o servidor o devolve.
+  const blocked = lines.some((l) => l.problem) && !(unconfirmed && !edited)
+
+  // A dúvida sobre o envio anterior continua na tela enquanto o pedido muda; a recusa, não.
+  const forget = () => {
+    if (!unconfirmed) send.reset()
+  }
   const change = (key: number, next: Partial<DraftLine> | null) => {
-    send.reset()
+    forget()
     setDraft((current) => changeLine(current, key, next))
   }
   const add = (product: MenuProduct) => {
-    send.reset()
+    forget()
     setDraft((current) => addProduct(current, product))
   }
 
@@ -151,11 +164,11 @@ function Composer({ unitId, detail, menu, back }: { unitId: string; detail: Tabl
           <span className="text-sm text-muted-foreground">Total deste pedido</span>
           <span className="tabular text-lg font-semibold text-foreground">{total}</span>
         </div>
-        <FormError message={send.error && placeOrderErrorMessage(send.error)} />
-        <Button size="lg" pending={send.isPending} disabled={lines.length === 0 || lines.some((l) => l.problem)} onClick={() => send.mutate()}>
+        <FormError message={send.error && placeOrderErrorMessage(send.error, edited)} />
+        <Button size="lg" pending={send.isPending} disabled={lines.length === 0 || blocked} onClick={() => send.mutate(items)}>
           Enviar à cozinha
         </Button>
-        {lines.some((l) => l.problem) && <p className="text-sm text-negative">Tire do pedido o que não está mais disponível para enviar.</p>}
+        {blocked && <p className="text-sm text-negative">Tire do pedido o que não está mais disponível para enviar.</p>}
       </section>
 
       {pieces > 0 && (

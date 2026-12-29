@@ -58,6 +58,24 @@ describe('livro', () => {
     expect((await page({ limit: 2, before: 3 })).map((e) => e.number)).toEqual([2, 1])
   })
 
+  it('a mesma chave devolve o lançamento já gravado; com outro conteúdo é 409, e em outro insumo é outra', async () => {
+    await loginAs('manager')
+    const [garlic, onion] = [await create('Alho'), await create('Cebola')]
+    const request_id = '0c0f2f0e-6a53-4f0a-9d0a-0000000000ab'
+    const send = (over: object = {}, segment = 'receipts', id = garlic.ingredient_id) =>
+      post<StockEntry>(`${ledger(id)}/${segment}`, { quantity: '10', note: 'Feira', request_id, ...over })
+    const first = await send()
+    expect(first).not.toHaveProperty('request_key')
+    await post(`${ledger(garlic.ingredient_id)}/reversals`, { entry_number: 1 })
+    await expect(send({ quantity: '10.000', request_id: request_id.toUpperCase() })).resolves.toEqual(first)
+    for (const again of [send({ quantity: '11' }), send({ note: null }), send({}, 'losses')]) {
+      expect(await failure(again)).toEqual({ status: 409, type: 'inventory_error', code: 'entry_request_reused' })
+    }
+    expect(await failure(send({ request_id: 'abc' }))).toMatchObject({ status: 422, type: 'validation_error' })
+    await expect(send({}, 'losses', onion.ingredient_id)).resolves.toMatchObject({ number: 1, kind: 'loss' })
+    expect(await apiFetch(`${ledger(garlic.ingredient_id)}/entries`)).toHaveLength(2)
+  })
+
   it('recusas do estorno', async () => {
     await loginAs('manager')
     const { ingredient_id: id } = await create('Alho')

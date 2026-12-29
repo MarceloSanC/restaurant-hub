@@ -108,18 +108,30 @@ describe('nota de compra', () => {
     expect(read.supplier_name).toBe('Hortifruti Fictício Ltda')
   })
 
-  it.each<[string, string, NfeOptions | string]>([
-    ['cupom fiscal', 'invoice_not_accepted', { model: '65' }],
-    ['ambiente de teste', 'invoice_not_accepted', { environment: '2' }],
-    ['cancelada', 'invoice_not_accepted', { status: '101' }],
-    ['devolução', 'invoice_not_accepted', { purpose: '4' }],
-    ['nota de entrada', 'invoice_not_accepted', { operation: '0' }],
+  it.each<[string, NfeOptions]>([
+    ['consumer_receipt', { model: '65' }],
+    ['other_document', { model: '57' }],
+    ['test_environment', { environment: '2' }],
+    ['canceled', { status: '155' }],
+    ['not_authorized', { status: '110' }],
+    ['complement', { purpose: '2' }],
+    ['adjustment', { purpose: '3' }],
+    // A finalidade antes do sentido, como no backend.
+    ['return', { purpose: '4', operation: '0' }],
+    ['other_purpose', { purpose: '5' }],
+    ['inbound', { operation: '0' }],
+  ])('nota que não é compra: o motivo é %s', async (reason, options) => {
+    const { status, payload } = await apiFailure(preview(nfeXml([{}], options)))
+    expect({ status, payload }).toMatchObject({ status: 422, payload: { code: 'invoice_not_accepted', reason } })
+  })
+
+  it.each<[string, string, string]>([
     ['não é XML', 'unreadable_invoice', '%PDF-1.7'],
     ['DOCTYPE', 'unreadable_invoice', '<!DOCTYPE a><a/>'],
     ['outro XML', 'unreadable_invoice', '<procEventoNFe/>'],
     ['sem itens', 'invalid_invoice', nfeXml([])],
   ])('recusa %s', async (_name, code, file) => {
-    expect(await failure(preview(typeof file === 'string' ? file : nfeXml([{}], file)))).toMatchObject({ status: 422, code })
+    expect(await failure(preview(file))).toMatchObject({ status: 422, code })
   })
 
   it('arquivo grande demais é 413; RH e outra unidade, 403', async () => {

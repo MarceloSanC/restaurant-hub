@@ -310,6 +310,7 @@ export type StockItem = Schemas['StockItemResponse']
 export type StockEntryKind = 'receipt' | 'loss' | 'count' | 'reversal' | 'invoice' | 'sale'
 /** Um lançamento do livro; na contagem, `balance_after` é o contado e `delta`, a diferença. */
 export type StockEntry = Omit<Schemas['StockEntryResponse'], 'kind'> & { kind: StockEntryKind }
+/** `request_id` é sorteado na tela a cada envio: repetir com o mesmo devolve o lançamento já gravado. */
 export type RecordMovementRequest = Schemas['RecordMovementRequest']
 export type RecordCountRequest = Schemas['RecordCountRequest']
 export type ReverseEntryRequest = Schemas['ReverseEntryRequest']
@@ -364,6 +365,8 @@ export type OrderStatus = Schemas['OrderStatus']
 export type TableOrder = Schemas['OrderResponse']
 /** Um item a lançar; nome e preço quem põe é o servidor. */
 export type OrderItemRequest = Schemas['OrderItemRequest']
+/** `request_id` é sorteado na tela a cada envio: repetir com o mesmo devolve o pedido já lançado. */
+export type PlaceOrderRequest = Schemas['PlaceOrderRequest']
 export type ChangeOrderStatusRequest = Schemas['ChangeOrderStatusRequest']
 export type QueuedOrder = Schemas['QueuedOrderResponse']
 
@@ -387,7 +390,9 @@ export type IssueChargeRequest = Schemas['IssueChargeRequest']
 export type Charge = Schemas['ChargeResponse']
 export type RecordPaymentRequest = Schemas['RecordPaymentRequest']
 
-// ── billing: cadastro público (Stage 13.5 do backend; as rotas só existem com ele ligado) ──
+// ── billing: cadastro público (Stage 13.5 do backend; pedir e confirmar só existem com ele ligado) ──
+/** Responde sempre; fechado, `terms_version` é `null`. */
+export type SignupAvailability = Schemas['SignupAvailabilityResponse']
 /** 202 com corpo vazio, haja conta com o e-mail ou não (ADR 13.5.0002 do backend). */
 export type SignupRequest = Schemas['SignupRequest']
 export type ConfirmSignupRequest = Schemas['ConfirmSignupRequest']

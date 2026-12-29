@@ -4,7 +4,7 @@ import type {
   ChangeOrderStatusRequest,
   CreateTableRequest,
   DiningTable,
-  OrderItemRequest,
+  PlaceOrderRequest,
   QueuedOrder,
   TableOrder,
   TableOverview,
@@ -39,8 +39,8 @@ export const tableOrdersApi = {
     apiFetch<TableService>(`${servicePath(unitId, serviceId)}/close`, { method: 'POST' }),
 
   menu: (unitId: string) => read<UnitMenu>(`${unitPath(unitId)}/menu`),
-  placeOrder: (unitId: string, serviceId: string, items: OrderItemRequest[]) =>
-    apiFetch<TableOrder>(`${servicePath(unitId, serviceId)}/orders`, { method: 'POST', body: { items } }),
+  placeOrder: (unitId: string, serviceId: string, body: PlaceOrderRequest) =>
+    apiFetch<TableOrder>(`${servicePath(unitId, serviceId)}/orders`, { method: 'POST', body }),
 
   /** Pedidos por entregar da unidade, do mais antigo para o mais novo. */
   kitchenQueue: (unitId: string) => read<QueuedOrder[]>(`${unitPath(unitId)}/kitchen-queue`),

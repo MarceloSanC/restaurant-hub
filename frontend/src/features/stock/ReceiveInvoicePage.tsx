@@ -21,8 +21,8 @@ import { useCurrentUnit } from '@/entities/workspace'
 import { stockApi } from './api'
 import { LinkItemDialog } from './components/LinkItemDialog'
 import { useInvoicePreview } from './hooks'
-import { formatTaxId, invoiceRefusal, MAX_INVOICE_BYTES, readInvoiceFile, recipientOf, TOO_LARGE, type InvoiceFile } from './lib/invoice-file'
-import { invoiceErrorMessage } from './lib/messages'
+import { formatTaxId, MAX_INVOICE_BYTES, readInvoiceFile, recipientOf, type InvoiceFile } from './lib/invoice-file'
+import { invoiceErrorMessage, stockErrorMessage, TOO_LARGE } from './lib/messages'
 
 const FORBIDDEN = new ApiError({ status: 403, type: 'forbidden' })
 
@@ -121,7 +121,7 @@ function Review({ unitId, file }: { unitId: string; file: InvoiceFile }) {
     if (!refused) return <ErrorState error={error} onRetry={() => void preview.refetch()} />
     return (
       <Callout tone="negative" title="Esta nota não pode ser lançada">
-        {invoiceRefusal(error, file)}
+        {stockErrorMessage(error)}
       </Callout>
     )
   }

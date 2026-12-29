@@ -11,6 +11,7 @@ const BY_CODE: Record<string, string> = {
   table_service_closed: 'Este atendimento já foi encerrado. Abra a mesa de novo para lançar outro pedido.',
   pending_orders: 'Ainda há pedido por entregar nesta mesa. Entregue ou cancele cada um antes de encerrar.',
   product_sold_out: 'Um dos produtos esgotou agora há pouco. Tire do pedido o que está marcado como esgotado e envie de novo.',
+  order_request_reused: 'Este envio já tinha lançado outro pedido. Confira os pedidos já lançados nesta mesa antes de enviar de novo.',
   product_not_on_menu: 'Um dos produtos saiu do cardápio. Tire do pedido o que está marcado e envie de novo.',
 }
 
@@ -18,10 +19,12 @@ export function tableOrdersErrorMessage(error: unknown): string {
   return BY_CODE[errorCode(error) ?? ''] ?? errorMessage(error)
 }
 
-/** Lançar de novo dobraria o pedido na cozinha, por isso a dúvida é dita em vez de "tente de novo". */
-export function placeOrderErrorMessage(error: unknown): string {
+/** Só o envio igual repete a chave. `edited`: o pedido da tela mudou, e enviá-lo soma ao que talvez tenha entrado. */
+export function placeOrderErrorMessage(error: unknown, edited: boolean): string {
   if (isUnconfirmed(error)) {
-    return 'Não deu para confirmar se o pedido foi lançado. Confira os pedidos já lançados nesta mesa antes de enviar de novo.'
+    return edited
+      ? 'O pedido anterior pode ter sido lançado, e este soma a ele. Confira os pedidos já lançados nesta mesa antes de enviar.'
+      : 'Não deu para confirmar se o pedido foi lançado. Pode enviar de novo: o mesmo pedido não entra duas vezes.'
   }
   return tableOrdersErrorMessage(error)
 }

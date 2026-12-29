@@ -13,7 +13,7 @@ import type {
 import { compareBytes } from '@/shared/lib/utils'
 import { actorOf, authorize } from '../auth'
 import { getDb, type MockDiningTable, type MockTableOrder, type MockTableService } from '../db'
-import { asObject, conflict, created, invalidRequest, notFound, ok, optStr, str, unprocessable, type MockRequest, type MockRouter } from '../http'
+import { asObject, conflict, created, invalidRequest, notFound, ok, optStr, optUuid, str, unprocessable, type MockRequest, type MockRouter } from '../http'
 import { menuGroups, offeredProducts } from '../menu'
 import { DEFAULT_MODULES } from '../seed/defaults'
 import { onlyReads } from './billing'
@@ -135,6 +135,17 @@ function priced(lines: RequestedLine[], unitId: string, tenantId: string | null)
   })
 }
 
+/**
+ * O pedido que este envio já fez. Quem chama o procura antes do cardápio: o que esgotou depois não recusa
+ * um pedido já feito.
+ */
+function alreadyPlaced(serviceId: string, requestKey: string | undefined, lines: RequestedLine[]): MockTableOrder | undefined {
+  const placed = requestKey ? getDb().tableOrders.find((o) => o.service_id === serviceId && o.request_key === requestKey) : undefined
+  const asked = (items: RequestedLine[]) => JSON.stringify(items.map((i) => [i.product_id, i.quantity, i.note]))
+  if (placed && asked(lines) !== asked(placed.items)) throw clash('order_request_reused', 'esta chave de envio já foi usada em outro pedido')
+  return placed
+}
+
 function addOrder(
   service: MockTableService,
   items: MockTableOrder['items'],
@@ -158,7 +169,6 @@ function addOrder(
   return order
 }
 
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const billOf = (orders: MockTableOrder[]) => reais(orders.filter((o) => o.status !== 'cancelled').reduce((sum, o) => sum + totalOf(o), 0))
 
 /** O que o cliente vê: sem id, autor nem quem mudou o estado. */
@@ -210,19 +220,14 @@ function registerTableOrderingHandlers(router: MockRouter): void {
   router.post('/table-ordering/orders', (req) => {
     const body = exact(req.body, ['visit_id', 'request_id', 'items'])
     const visitId = str(body, 'visit_id')
-    const requestKey = str(body, 'request_id')
-    if (!Array.isArray(body.items) || body.items.length > 50 || !UUID.test(requestKey)) throw invalidRequest()
+    const requestKey = optUuid(body, 'request_id')
+    if (!Array.isArray(body.items) || body.items.length > 50 || !requestKey) throw invalidRequest()
     const lines = body.items.map(toLine)
     const { table, tenantId, service } = admit(req)
     if (onlyReads(tenantId)) throw clash('table_ordering_paused', 'não é possível pedir por aqui agora; chame um atendente')
     if (service?.service_id !== visitId) throw clash('table_service_closed', `atendimento já encerrado: '${visitId}'`)
-    // A repetição responde antes do cardápio: o que esgotou depois não recusa um pedido já feito.
-    const placed = ordersOf(service).find((o) => o.request_key === requestKey)
-    if (placed) {
-      const asked = (items: RequestedLine[]) => JSON.stringify(items.map((i) => [i.product_id, i.quantity, i.note]))
-      if (asked(lines) !== asked(placed.items)) throw clash('order_request_reused', 'esta chave de envio já foi usada em outro pedido')
-      return created(toCustomerOrder(placed))
-    }
+    const placed = alreadyPlaced(service.service_id, requestKey, lines)
+    if (placed) return created(toCustomerOrder(placed))
     return created(toCustomerOrder(addOrder(service, priced(lines, table.unit_id, tenantId), { author_id: null, request_key: requestKey })))
   })
 }
@@ -325,13 +330,16 @@ export function registerOrderingHandlers(router: MockRouter): void {
 
   router.post('/units/:unitId/table-services/:serviceId/orders', (req) => {
     const { actor, unitId, allow } = operate(req)
-    const rows = exact(req.body, ['items']).items
-    if (!Array.isArray(rows)) throw invalidRequest()
-    const lines = rows.map(toLine)
+    const body = exact(req.body, ['items', 'request_id'])
+    const requestKey = optUuid(body, 'request_id')
+    if (!Array.isArray(body.items)) throw invalidRequest()
+    const lines = body.items.map(toLine)
     allow()
+    const placed = alreadyPlaced(serviceOf(unitId, req.params.serviceId).service_id, requestKey, lines)
+    if (placed) return created(toOrder(placed))
     const items = priced(lines, unitId, actor.tenant_id)
     const service = openServiceOf(unitId, req.params.serviceId)
-    return created(toOrder(addOrder(service, items, { author_id: actor.id })))
+    return created(toOrder(addOrder(service, items, { author_id: actor.id, request_key: requestKey })))
   })
 
   router.get('/units/:unitId/kitchen-queue', (req) => {

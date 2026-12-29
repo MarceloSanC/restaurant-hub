@@ -5,6 +5,7 @@ import { useId, useMemo, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { errorMessage, isApiError } from '@/shared/api/errors'
 import type { Role, MyUnitResponse } from '@/shared/api/schema'
+import { PASSWORD_MIN } from '@/shared/lib/password'
 import { Button } from '@/shared/ui/button'
 import { Callout } from '@/shared/ui/callout'
 import { RadioGroup, RadioItem } from '@/shared/ui/controls'
@@ -16,8 +17,6 @@ import { grantableRoles } from '@/entities/session'
 import { usersApi, usersKeys } from '@/entities/users'
 import {
   buildNewUserSchema,
-  PASSWORD_MAX,
-  PASSWORD_MIN,
   resolveUnitIds,
   type NewUserMode,
   type NewUserValues,
@@ -196,7 +195,7 @@ export function NewUserDialog({ actorRole, units }: { actorRole: Role; units: My
                     required
                   >
                     {(aria) => (
-                      <Input type="password" autoComplete="new-password" maxLength={PASSWORD_MAX + 1} {...aria} {...form.register('password')} />
+                      <Input type="password" autoComplete="new-password" {...aria} {...form.register('password')} />
                     )}
                   </Field>
                   <Field id={`${uid}-confirm`} label="Repita a senha" error={errors.confirm?.message} required>

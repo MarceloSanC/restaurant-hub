@@ -3,7 +3,7 @@ import { branding } from '@/shared/config/branding'
 import { Button } from '@/shared/ui/button'
 import { AuthLayout } from './AuthLayout'
 
-/** O servidor (ou esta SPA) está com o cadastro público desligado. */
+/** O servidor está com o cadastro público desligado. */
 export function SignupClosed() {
   return (
     <AuthLayout

@@ -11,6 +11,7 @@ import {
   notFound,
   ok,
   optStr,
+  optUuid,
   str,
   unprocessable,
   type MockRequest,
@@ -43,7 +44,7 @@ export function exact(raw: unknown, keys: readonly string[]): Record<string, unk
 export const toIngredient = (i: MockIngredient): IngredientResponse => ({ ingredient_id: i.id, name: i.name, measure: i.measure })
 export const written = (thousandths: number, measure: Measure) => (thousandths / 1000).toFixed(SCALE[measure])
 
-function toEntry({ unit_id: _unit, ingredient_id: _ingredient, ...entry }: MockStockEntry, measure: Measure): StockEntry {
+function toEntry({ unit_id: _unit, ingredient_id: _ingredient, request_key: _key, ...entry }: MockStockEntry, measure: Measure): StockEntry {
   return {
     ...entry,
     delta: written(entry.delta, measure),
@@ -105,7 +106,7 @@ export function append(
   actor: MockUser,
   unitId: string,
   ingredient: MockIngredient,
-  line: { kind: StockEntryKind; delta: number; note: string | null; reverses?: number; invoiceId?: string; salesDay?: string },
+  line: { kind: StockEntryKind; delta: number; note: string | null; reverses?: number; invoiceId?: string; salesDay?: string; requestKey?: string },
 ) {
   const ledger = ledgerOf(unitId, ingredient.id)
   const entry: MockStockEntry = {
@@ -121,6 +122,7 @@ export function append(
     reverses: line.reverses ?? null,
     invoice_id: line.invoiceId ?? null,
     sales_day: line.salesDay ?? null,
+    request_key: line.requestKey,
   }
   getDb().stockEntries.push(entry)
   return created(toEntry(entry, ingredient.measure))
@@ -221,14 +223,21 @@ export function registerInventoryHandlers(router: MockRouter): void {
     router.post(`/units/:unitId/stock/:ingredientId/${segment}`, (req) => {
       const actor = actorOf(req)
       const unitId = req.params.unitId ?? ''
-      const body = exact(req.body, ['quantity', 'note'])
+      const body = exact(req.body, ['quantity', 'note', 'request_id'])
       const raw = str(body, 'quantity')
       const note = noteOf(body)
+      const requestKey = optUuid(body, 'request_id')
       authorize(actor, 'manage_stock', unitId)
       const ingredient = ingredientOf(tenantOf(actor), req.params.ingredientId)
       const quantity = toThousandths(raw, ingredient.measure, false)
       checkNote(note)
-      return append(actor, unitId, ingredient, { kind, delta: sign * quantity, note })
+      const delta = sign * quantity
+      const recorded = requestKey && ledgerOf(unitId, ingredient.id).find((e) => e.request_key === requestKey)
+      if (!recorded) return append(actor, unitId, ingredient, { kind, delta, note, requestKey })
+      if (recorded.kind !== kind || recorded.delta !== delta || recorded.note !== note) {
+        throw clash('entry_request_reused', 'esta chave de envio já foi usada em outro lançamento')
+      }
+      return created(toEntry(recorded, ingredient.measure))
     })
   }
 

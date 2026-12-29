@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { Role } from '@/shared/api/schema'
+import { newPasswordField } from '@/shared/lib/password'
 
 /** Mesmo regex do backend (catálogo A.7): o servidor faz trim + minúsculas. */
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
@@ -10,20 +11,6 @@ const emailField = z
   .min(1, 'Informe o e-mail.')
   .max(254, 'E-mail longo demais.')
   .regex(EMAIL_RE, 'Informe um e-mail válido, como nome@restaurante.com.')
-
-/**
- * Política de senha DO CLIENTE — o backend não tem nenhuma (aceita até senha vazia,
- * catálogo A.2). OWASP ASVS 4.0.3 V2.1.1/V2.1.2/V2.1.9: mínimo de 12 caracteres, máximo
- * de 128 e NENHUMA regra de composição. Mesma regra de `features/auth` (uma feature não
- * importa outra, então a regra é duplicada aqui).
- */
-export const PASSWORD_MIN = 12
-export const PASSWORD_MAX = 128
-
-const passwordField = z
-  .string()
-  .min(PASSWORD_MIN, `A senha precisa ter pelo menos ${PASSWORD_MIN} caracteres.`)
-  .max(PASSWORD_MAX, `A senha pode ter no máximo ${PASSWORD_MAX} caracteres.`)
 
 /** Teto do cliente (A.9): listas gigantes de `unit_ids` derrubam o servidor com 500. */
 export const MAX_UNITS = 50
@@ -82,7 +69,7 @@ export function buildNewUserSchema(mode: NewUserMode, actorRole: Role, grantable
       email: emailField,
       role: z.string(),
       unitIds: z.array(z.string()),
-      password: mode === 'password' ? passwordField : z.string(),
+      password: mode === 'password' ? newPasswordField : z.string(),
       confirm: z.string(),
     })
     .superRefine((values, ctx) => {

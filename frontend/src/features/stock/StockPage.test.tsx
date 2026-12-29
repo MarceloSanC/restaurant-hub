@@ -183,21 +183,48 @@ describe('StockPage — entrada, perda e contagem', () => {
     expect(await entriesOf(OREGANO)).toHaveLength(1)
   })
 
-  it('resposta que se perde: manda conferir antes de repetir, relê o saldo e guarda o que foi digitado', async () => {
+  it.each([
+    ['Entrada', 'receipts', /Quanto chegou/, '27,5 kg'],
+    ['Perda', 'losses', /Quanto se perdeu/, '17,5 kg'],
+  ])('%s: a resposta se perde, o saldo é relido, e repetir não lança em dobro', async (title, route, field, balance) => {
     const user = userEvent.setup()
     await render()
-    const dialog = await openMovement(user, 'Entrada: Tomate italiano')
+    const dialog = await openMovement(user, `${title}: Tomate italiano`)
+    const real = getTransport()
+    const before = (await entriesOf(TOMATO)).length
     intercept(
-      ({ method, url }) => method === 'POST' && url.endsWith('/receipts'),
+      ({ method, url }) => method === 'POST' && url.endsWith(`/${route}`),
       () => ({ status: 500, body: { detail: 'erro interno', type: 'internal_error' } }),
       true,
     )
+    const submit = within(dialog).getByRole('button', { name: `Lançar ${title.toLowerCase()}` })
+    await user.type(within(dialog).getByLabelText(field), '5')
+    await user.click(submit)
+    expect(await within(dialog).findByText(/o mesmo envio não conta duas vezes/)).toBeInTheDocument()
+    expect(within(dialog).getByLabelText(field)).toHaveValue('5')
+    // Entrou apesar do erro: o saldo do próprio diálogo mostra.
+    await waitFor(() => expect(dialog).toHaveTextContent(`Saldo agora: ${balance}`))
+    setTransport(real)
+    await user.click(submit)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(within(card('Tomate italiano')).getByText(balance)).toBeInTheDocument()
+    expect(await entriesOf(TOMATO)).toHaveLength(before + 1)
+  })
+
+  it('mudar o que foi digitado depois da dúvida é outro lançamento, e a tela avisa que ele soma', async () => {
+    const user = userEvent.setup()
+    await render()
+    const dialog = await openMovement(user, 'Entrada: Tomate italiano')
+    const real = getTransport()
+    intercept(({ url }) => url.endsWith('/receipts'), () => ({ status: 500, body: null }), true)
     await user.type(within(dialog).getByLabelText(/Quanto chegou/), '5')
     await user.click(within(dialog).getByRole('button', { name: 'Lançar entrada' }))
-    expect(await within(dialog).findByText(/Não deu para confirmar se o lançamento foi gravado/)).toBeInTheDocument()
-    expect(within(dialog).getByLabelText(/Quanto chegou/)).toHaveValue('5')
-    // Entrou apesar do erro: o saldo do próprio diálogo mostra.
-    await waitFor(() => expect(dialog).toHaveTextContent('Saldo agora: 27,5 kg'))
+    await within(dialog).findByText(/o mesmo envio não conta duas vezes/)
+    await user.type(within(dialog).getByLabelText(/Observação/), 'Feira')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(/pode ter sido gravado, e este soma a ele/)
+    setTransport(real)
+    await user.click(within(dialog).getByRole('button', { name: 'Lançar entrada' }))
+    expect(await within(card('Tomate italiano')).findByText('32,5 kg')).toBeInTheDocument()
   })
 })
 

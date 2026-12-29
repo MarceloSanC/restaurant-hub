@@ -174,6 +174,8 @@ export interface MockStockEntry {
   recorded_at: string
   note: string | null
   reverses: number | null
+  /** A chave do envio da entrada ou da perda; não sai em resposta nenhuma. */
+  request_key?: string
   /** Ausente no banco salvo pelo navegador antes da nota de compra existir. */
   invoice_id?: string | null
   /** O dia vendido, só na baixa (`sale`). Ausente no banco salvo antes da baixa existir. */
@@ -261,7 +263,7 @@ export interface MockTableOrder {
   service_id: string
   table_id: string
   author_id: string | null
-  /** A chave do envio do cliente na mesa; não sai em resposta nenhuma. */
+  /** A chave do envio, do cliente ou da equipe; não sai em resposta nenhuma. */
   request_key?: string
   items: Array<{ product_id: string; name: string; unit_price: number; quantity: number; note: string | null }>
   placed_at: string

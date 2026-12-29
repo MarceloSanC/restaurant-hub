@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { newPasswordField, passwordLength, PASSWORD_MIN } from '@/shared/lib/password'
 
 /** Mesmo regex do backend (A.7): trim + minúsculas no servidor. */
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
@@ -9,20 +10,6 @@ export const emailField = z
   .min(1, 'Informe o e-mail.')
   .max(254, 'E-mail longo demais.')
   .regex(EMAIL_RE, 'Informe um e-mail válido, como nome@restaurante.com.')
-
-/**
- * Política de senha DO CLIENTE (ADR 0.0.0002): o backend não tem nenhuma — aceita até
- * senha vazia (catálogo A.2). OWASP ASVS 4.0.3: mínimo de 12 (V2.1.1), aceitar até 128
- * (V2.1.2) e NENHUMA regra de composição (V2.1.9). Vale só ao DEFINIR senha; o login
- * aceita a senha que a conta já tem.
- */
-export const PASSWORD_MIN = 12
-export const PASSWORD_MAX = 128
-
-export const newPasswordField = z
-  .string()
-  .min(PASSWORD_MIN, `A senha precisa ter pelo menos ${PASSWORD_MIN} caracteres.`)
-  .max(PASSWORD_MAX, `A senha pode ter no máximo ${PASSWORD_MAX} caracteres.`)
 
 export const loginSchema = z.object({
   email: emailField,
@@ -46,9 +33,10 @@ export type SetPasswordValues = z.infer<typeof setPasswordSchema>
  * premiar composição (maiúscula, símbolo); frase longa é a senha boa.
  */
 export function passwordStrength(value: string): 0 | 1 | 2 | 3 {
-  if (value.length < PASSWORD_MIN) return 0
-  if (value.length < 16) return 1
-  if (value.length < 20) return 2
+  const length = passwordLength(value)
+  if (length < PASSWORD_MIN) return 0
+  if (length < 16) return 1
+  if (length < 20) return 2
   return 3
 }
 

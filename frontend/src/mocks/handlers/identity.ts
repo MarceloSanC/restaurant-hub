@@ -1,6 +1,7 @@
 import type { RestaurantSummary } from '@/shared/api/planned'
 import type { TransportResponse } from '@/shared/api/transport'
 import type { MeResponse, PlatformRestaurant, Role, UnitResponse, UserSummary } from '@/shared/api/schema'
+import { passwordLength, PASSWORD_MAX, PASSWORD_MIN } from '@/shared/lib/password'
 import {
   actorOf,
   authorize,
@@ -23,6 +24,7 @@ import {
   conflict,
   created,
   forbidden,
+  HttpError,
   invalidRequest,
   noContent,
   notFound,
@@ -56,6 +58,37 @@ export function normalizeEmail(raw: string): string {
     throw unprocessable('identity_error', `e-mail inválido: '${raw}'`)
   }
   return email
+}
+
+/**
+ * O limite por minuto do login e da redefinição (ADR 0.0.0038 do backend), contado antes de procurar a
+ * conta. A origem é uma só, este navegador; a contagem some ao recarregar, como some ao reiniciar o servidor.
+ */
+function attemptGate(perOrigin: number, perAccount: number): (email: string) => void {
+  let minute = -1
+  const attempts = new Map<string, number>()
+  return (email) => {
+    const now = Date.now() / 60_000
+    if (Math.floor(now) !== minute) {
+      minute = Math.floor(now)
+      attempts.clear()
+    }
+    for (const [key, limit] of [['origem', perOrigin], [email, perAccount]] as const) {
+      const count = attempts.get(key) ?? 0
+      if (count >= limit) {
+        const body = { detail: 'muitas tentativas; espere um pouco e tente de novo', type: 'identity_error' }
+        throw new HttpError(429, body, Math.max(1, Math.ceil((minute + 1 - now) * 60)))
+      }
+      attempts.set(key, count + 1)
+    }
+  }
+}
+
+/** `NewPassword` do backend: de 12 a 128 caracteres, sem regra de composição. */
+function checkNewPassword(password: string): void {
+  const length = passwordLength(password)
+  if (length < PASSWORD_MIN) throw unprocessable('identity_error', `a senha precisa ter pelo menos ${PASSWORD_MIN} caracteres`)
+  if (length > PASSWORD_MAX) throw unprocessable('identity_error', `a senha pode ter no máximo ${PASSWORD_MAX} caracteres`)
 }
 
 function ensureEmailFree(email: string): void {
@@ -187,12 +220,16 @@ function changeAccountStatus(req: MockRequest, active: boolean): TransportRespon
 }
 
 export function registerIdentityHandlers(router: MockRouter): void {
+  const admitLogin = attemptGate(60, 10)
+  const admitReset = attemptGate(20, 2)
+
   // ── auth (público) ────────────────────────────────────────────────────────
   router.post('/auth/login', (req) => {
     const body = asObject(req.body)
     const rawEmail = str(body, 'email')
     const password = str(body, 'password')
     const email = normalizeEmail(rawEmail)
+    admitLogin(email)
     const user = getDb().users.find((u) => u.email === email)
     if (!user || user.password === null || user.password !== password || user.status === 'disabled') throw unauthorized()
     return ok(issueTokens(user))
@@ -253,6 +290,7 @@ export function registerIdentityHandlers(router: MockRouter): void {
 
   router.post('/auth/password-reset-requests', (req) => {
     const email = normalizeEmail(str(asObject(req.body), 'email'))
+    admitReset(email)
     const user = getDb().users.find((u) => u.email === email)
     if (user && user.status !== 'disabled') sendSetupLink(user, 'password_reset', RESET_TTL_MS)
     return accepted()
@@ -262,6 +300,7 @@ export function registerIdentityHandlers(router: MockRouter): void {
     const body = asObject(req.body)
     const token = str(body, 'token')
     const password = str(body, 'password')
+    checkNewPassword(password)
     const db = getDb()
     const record = db.setupTokens.find((t) => t.token === token)
     if (!record || record.used || new Date(record.expires_at).getTime() < Date.now()) throw unauthorized()
@@ -439,6 +478,7 @@ export function registerIdentityHandlers(router: MockRouter): void {
     const role = parseRole(rawRole)
     authorizeGrant(actor, role, unitIds)
     const email = normalizeEmail(rawEmail)
+    checkNewPassword(password)
     ensureEmailFree(email)
     return created(toUserResponse(newUser(email, role, tenantOf(actor), unitIds, password)))
   })
