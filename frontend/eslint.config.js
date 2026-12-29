@@ -4,6 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
+import relativeBoundary from './eslint/relative-boundary.js'
 
 /**
  * Fronteiras de camada — fonte única: docs/LAYOUT.md §2 (ADR 0.0.0001).
@@ -14,6 +15,9 @@ import { defineConfig, globalIgnores } from 'eslint/config'
  * Cada camada só importa as que estão à sua direita. Uma feature não importa outra
  * feature (a composição entre features acontece no `app/`), e ninguém fora de
  * `shared/api` importa os tipos gerados direto — o app lê tipos de `@/shared/api/schema`.
+ *
+ * As regras abaixo casam com o alias `@/`. O import relativo não casaria com nenhuma, então
+ * `boundaries/relative` só o aceita dentro do próprio módulo (ADR 0.0.0008).
  */
 const GENERATED = {
   group: ['@/shared/api/generated/*'],
@@ -58,6 +62,11 @@ export default defineConfig([
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       'no-console': ['warn', { allow: ['warn', 'error'] }],
     },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    plugins: { boundaries: { rules: { relative: relativeBoundary } } },
+    rules: { 'boundaries/relative': 'error' },
   },
   {
     files: ['src/shared/**/*.{ts,tsx}'],
