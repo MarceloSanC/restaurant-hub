@@ -711,8 +711,11 @@ async function runAnonymous() {
   }
   try {
     await open('/login')
-    const offered = Boolean(await page.$('main a[href="/cadastro"]'))
-    const signup = await open('/cadastro')
+    // O login e o cadastro perguntam ao servidor se ele está aberto: a tela só se decide com a resposta.
+    const offered = Boolean(await page.waitForSelector('main a[href="/cadastro"]', { timeout: 5_000 }).catch(() => null))
+    await open('/cadastro')
+    await page.waitForSelector('main [aria-busy="true"]', { hidden: true, timeout: TIMEOUT })
+    const signup = { title: await h1Text(page) }
     const expected = offered ? 'Cadastre seu restaurante' : 'O cadastro não está aberto'
     report(signup.title === expected, label, `cadastro ${offered ? 'aberto' : 'fechado'}: o login e a tela concordam`, `a tela diz "${signup.title}"`)
     const terms = await open('/termos')

@@ -390,7 +390,9 @@ export type IssueChargeRequest = Schemas['IssueChargeRequest']
 export type Charge = Schemas['ChargeResponse']
 export type RecordPaymentRequest = Schemas['RecordPaymentRequest']
 
-// ── billing: cadastro público (Stage 13.5 do backend; as rotas só existem com ele ligado) ──
+// ── billing: cadastro público (Stage 13.5 do backend; pedir e confirmar só existem com ele ligado) ──
+/** Responde sempre; fechado, `terms_version` é `null`. */
+export type SignupAvailability = Schemas['SignupAvailabilityResponse']
 /** 202 com corpo vazio, haja conta com o e-mail ou não (ADR 13.5.0002 do backend). */
 export type SignupRequest = Schemas['SignupRequest']
 export type ConfirmSignupRequest = Schemas['ConfirmSignupRequest']

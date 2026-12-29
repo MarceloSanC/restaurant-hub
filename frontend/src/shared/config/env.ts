@@ -12,11 +12,6 @@ function readMode(raw: string | undefined): ApiMode {
   return raw === 'true' ? 'mock' : 'live'
 }
 
-/** Vazia ou ausente, o cadastro público fica fechado nesta SPA. A demo aceita a versão do mock. */
-function readTermsVersion(raw: string | undefined, mode: ApiMode): string | null {
-  return raw?.trim() || (mode === 'mock' ? 'rascunho' : null)
-}
-
 export const env = {
   /** Origem do backend FastAPI (sem `/api/v1`; o prefixo é do cliente). */
   apiBaseUrl: (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000').replace(/\/$/, ''),
@@ -24,6 +19,4 @@ export const env = {
   apiMode: readMode(import.meta.env.VITE_USE_MOCK),
   /** Cenário do mock; validação e fallback ficam na camada de mock, dona do vocabulário. */
   mockScenario: import.meta.env.VITE_MOCK_SCENARIO,
-  /** Versão dos termos de uso que o cadastro público aceita; igual à `SIGNUP_TERMS_VERSION` do backend, que não a expõe. */
-  signupTermsVersion: readTermsVersion(import.meta.env.VITE_SIGNUP_TERMS_VERSION, readMode(import.meta.env.VITE_USE_MOCK)),
 } as const
