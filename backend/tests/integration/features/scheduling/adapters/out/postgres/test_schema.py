@@ -18,7 +18,7 @@ from datetime import date, datetime, time
 from typing import Any
 
 import pytest
-from sqlalchemy import Connection, Engine, Table, text
+from sqlalchemy import Connection, Engine, Table, inspect, text
 from sqlalchemy.exc import IntegrityError
 
 from restaurant_hub.features.scheduling.adapters.out.postgres.tables import (
@@ -220,6 +220,19 @@ def test_indices_nao_unicos_do_banco_sao_os_de_tables_py(engine: Engine) -> None
         for index in tabela.indexes
     }
     assert indices == declarados
+
+
+@pytest.mark.parametrize("tabela", [schedule_bands, schedule_demands, schedule_assignments])
+def test_toda_filha_se_acha_pelas_colunas_da_fk(engine: Engine, tabela: Table) -> None:
+    """Ler uma escala e apagar as filhas dela não percorrem as da unidade inteira (issue #453)."""
+    pai = ["tenant_id", "unit_id", "schedule_id"]
+    # Cada demanda apagada procura as próprias alocações.
+    colunas = [*pai, "demand_id"] if tabela is schedule_assignments else pai
+    catalogo = inspect(engine)
+    comecos = [i["column_names"][: len(colunas)] for i in catalogo.get_indexes(tabela.name)]
+    for unica in catalogo.get_unique_constraints(tabela.name):
+        comecos.append(list(unica["column_names"][: len(colunas)]))
+    assert colunas in comecos
 
 
 def test_confdeltype_de_cada_fk(engine: Engine) -> None:
