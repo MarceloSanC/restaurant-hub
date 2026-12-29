@@ -49,6 +49,7 @@ from restaurant_hub.features.identity.application.dtos.results import (
     ProvisionedAccountResult,
     ProvisionedRestaurantResult,
     RestaurantSizeResult,
+    UnitAudienceResult,
     UnitResult,
     UnitTimezoneResult,
     UserResult,
@@ -88,6 +89,8 @@ _RESULT_CLASSES = (
     RestaurantSizeResult,
     # Stage 13.6 — os módulos ligados do restaurante (ADR 13.6.0001).
     ModuleSettingsResult,
+    # Stage 9.7 — a unidade e quem ainda a alcança (ADR 9.7.0001 §4).
+    UnitAudienceResult,
 )
 
 # Prefixo dos módulos de entidade — o que um result nunca pode carregar.
@@ -128,7 +131,8 @@ _ENTITIES_MODULE = "restaurant_hub.features.identity.domain.entities"
 # `RestaurantSizeResult`.
 # 49 desde a Stage 13.6, que acrescenta `GetModuleSettingsCommand`,
 # `UpdateModuleSettingsCommand` e `ModuleSettingsResult`.
-_TOTAL_DE_DTOS = 49
+# 51 desde a Stage 9.7, que acrescenta `ReadUnitAudienceCommand` e `UnitAudienceResult`.
+_TOTAL_DE_DTOS = 51
 
 
 def test_create_user_command_tem_unit_ids_vazio_por_padrao() -> None:

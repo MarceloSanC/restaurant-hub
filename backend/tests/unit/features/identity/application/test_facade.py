@@ -598,6 +598,9 @@ class TestReexportacao:
             # Stage 13.2 — nome e número de unidades (ADR 13.2.0001).
             "IdentityRestaurantFacade",
             "RestaurantSize",
+            # Stage 9.7 — os destinatários do aviso de estoque (ADR 9.7.0001 §4).
+            "IdentityAudienceFacade",
+            "UnitAudience",
             # Issue #198 — a leitura do fuso da unidade (ADR 4.1.0005).
             "IdentityUnitFacade",
             "InvalidEmailError",

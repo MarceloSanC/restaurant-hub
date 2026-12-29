@@ -28,7 +28,7 @@ chamadores, que é exatamente onde ela não deve morar.
 como para os outros, contado pelo sítio da classe.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -368,3 +368,11 @@ def to_authentication_result(
 def to_module_settings_result(settings: ModuleSettings, version: int) -> ModuleSettingsResult:
     """O único sítio de construção de `ModuleSettingsResult` (regra 8)."""
     return ModuleSettingsResult(settings=settings, version=version)
+
+
+@dataclass(frozen=True)
+class UnitAudienceResult:
+    """O nome da unidade e o e-mail das contas pedidas que a alcançam (Stage 9.7)."""
+
+    unit_name: str
+    emails: Mapping[UserId, Email]
