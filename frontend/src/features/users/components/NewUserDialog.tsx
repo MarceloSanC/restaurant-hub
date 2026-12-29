@@ -6,6 +6,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form'
 import { errorMessage, isApiError } from '@/shared/api/errors'
 import type { Role, MyUnitResponse } from '@/shared/api/schema'
 import { PASSWORD_MIN } from '@/shared/lib/password'
+import { PERSON_NAME_MAX } from '@/shared/lib/person-name'
 import { Button } from '@/shared/ui/button'
 import { Callout } from '@/shared/ui/callout'
 import { RadioGroup, RadioItem } from '@/shared/ui/controls'
@@ -23,7 +24,7 @@ import {
 } from '../schemas'
 import { AccessFields } from './AccessFields'
 
-const EMPTY: NewUserValues = { email: '', role: '', unitIds: [], password: '', confirm: '' }
+const EMPTY: NewUserValues = { name: '', email: '', role: '', unitIds: [], password: '', confirm: '' }
 
 const MODES: Array<{ value: NewUserMode; label: string; hint: string }> = [
   {
@@ -55,7 +56,7 @@ export function NewUserDialog({ actorRole, units }: { actorRole: Role; units: My
   const role = useWatch({ control: form.control, name: 'role' })
   const mutation = useMutation({
     mutationFn: (values: NewUserValues) => {
-      const access = { email: values.email, role: values.role, unit_ids: resolveUnitIds(values) }
+      const access = { name: values.name || null, email: values.email, role: values.role, unit_ids: resolveUnitIds(values) }
       return mode === 'invite' ? usersApi.invite(access) : usersApi.create({ ...access, password: values.password })
     },
   })
@@ -151,6 +152,15 @@ export function NewUserDialog({ actorRole, units }: { actorRole: Role; units: My
                   })}
                 </RadioGroup>
               </FieldSet>
+
+              <Field
+                id={`${uid}-name`}
+                label="Nome (opcional)"
+                description="Mostra à equipe quem lançou cada coisa. Depois, só a própria pessoa o muda, em Minha conta."
+                error={errors.name?.message}
+              >
+                {(aria) => <Input autoComplete="off" maxLength={PERSON_NAME_MAX} {...aria} {...form.register('name')} />}
+              </Field>
 
               <Field id={`${uid}-email`} label="E-mail" error={errors.email?.message} required>
                 {(aria) => <Input type="email" autoComplete="off" spellCheck={false} {...aria} {...form.register('email')} />}

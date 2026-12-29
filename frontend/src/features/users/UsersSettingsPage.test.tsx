@@ -61,6 +61,13 @@ describe('UsersSettingsPage', () => {
     expect(screen.queryByText(/prévia|em desenvolvimento/i)).not.toBeInTheDocument()
   })
 
+  it('mostra o nome com o e-mail; sem nome, só o e-mail', async () => {
+    await render()
+    await screen.findByText('gerente@bellavista.dev')
+    expect(within(rowOf('gerente@bellavista.dev')).getByText('Rafael Torres')).toBeInTheDocument()
+    expect(within(rowOf('novo.gerente@bellavista.dev')).getAllByRole('cell')[0]?.textContent).toBe('novo.gerente@bellavista.dev')
+  })
+
   it('não deixa o usuário alterar o próprio acesso', async () => {
     await render()
     await screen.findByText('dono@bellavista.dev')
@@ -76,6 +83,7 @@ describe('UsersSettingsPage', () => {
     const dialog = await openNewUser(user)
     expect(within(dialog).getByRole('radio', { name: /convidar por e-mail/i })).toBeChecked()
     expect(within(dialog).queryByLabelText(/^senha/i)).not.toBeInTheDocument()
+    await user.type(within(dialog).getByLabelText(/^nome/i), ' Lia Reis ')
     await user.type(within(dialog).getByLabelText(/^e-mail/i), 'Chefe@BellaVista.dev')
     await user.selectOptions(within(dialog).getByLabelText(/papel/i), 'manager')
     expect(within(dialog).getByText(/gerencia equipe, usuários e escala/i)).toBeInTheDocument()
@@ -84,6 +92,7 @@ describe('UsersSettingsPage', () => {
 
     await screen.findByText('chefe@bellavista.dev')
     const row = rowOf('chefe@bellavista.dev')
+    expect(within(row).getByText('Lia Reis')).toBeInTheDocument()
     expect(within(row).getByText('Convite pendente')).toBeInTheDocument()
     expect(within(row).getByText('Shopping Norte')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())

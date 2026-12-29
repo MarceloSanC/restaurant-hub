@@ -116,7 +116,7 @@ function UserMenu() {
   const { data } = useWorkspace()
   const { resolvedTheme, update } = useAppearance()
   const navigate = useNavigate()
-  const name = data?.email ?? (role ? ROLE_LABELS[role] : 'Usuário')
+  const name = data?.me.name ?? data?.email ?? (role ? ROLE_LABELS[role] : 'Usuário')
   return (
     <Menu>
       <MenuTrigger asChild>
@@ -128,6 +128,7 @@ function UserMenu() {
       <MenuContent className="w-60">
         <MenuLabel className="flex flex-col gap-0.5">
           <span className="truncate text-sm text-foreground">{name}</span>
+          {data?.me.name && <span className="truncate">{data.email}</span>}
           {role && <span>{ROLE_LABELS[role]}</span>}
         </MenuLabel>
         <MenuSeparator />
