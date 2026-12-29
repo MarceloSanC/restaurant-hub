@@ -64,7 +64,7 @@ def test_os_use_cases_dividem_os_repositorios_o_engine_e_a_decisao_de_acesso() -
 
     produtos = deps.catalog_create_product._products
     assert isinstance(produtos, PostgresProductRepository)
-    assert produtos._engine is deps.staff_list_employees._employees._engine  # type: ignore[attr-defined]
+    assert produtos._engine is deps.staff.list_employees._employees._engine  # type: ignore[attr-defined]
     for use_case in (
         deps.catalog_create_product,
         deps.catalog_list_products,

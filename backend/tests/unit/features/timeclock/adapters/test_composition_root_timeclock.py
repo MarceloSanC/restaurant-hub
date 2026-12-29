@@ -77,7 +77,7 @@ def test_os_use_cases_partilham_os_adapters_e_o_engine(deps: ApplicationDependen
 
 
 def test_a_decisao_de_acesso_e_a_mesma_dos_outros_bcs(deps: ApplicationDependencies) -> None:
-    ours, theirs = deps.timeclock_access_guard, deps.scheduling_access_guard
+    ours, theirs = deps.timeclock_access_guard, deps.scheduling.access_guard
 
     assert isinstance(ours, LocalAccessGuard)
     assert ours._access._authorize_action is theirs._access._authorize_action  # type: ignore[attr-defined]

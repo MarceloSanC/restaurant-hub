@@ -193,7 +193,7 @@ _COM_UNIDADE: dict[str, tuple[Callable[[ApplicationDependencies], object], set[s
     ),
     # O da fachada, dentro do gateway de staff — o caminho da travessia entre BCs.
     "provision_account": (
-        lambda d: d.staff_identity_gateway._facade._provision_account,
+        lambda d: d.staff.identity_gateway._facade._provision_account,
         {"_users", "_restaurants", "_units", "_tokens"},
     ),
     # Issue #67 — restaurante e dono (ADR 0.0.0014); #114 — e o token do convite
@@ -353,7 +353,7 @@ def test_ttls_de_provisao_vem_da_configuracao_com_valores_distintos() -> None:
 
     deps = wire_dependencies(cfg)
 
-    provisao = deps.staff_identity_gateway._facade._provision_account
+    provisao = deps.staff.identity_gateway._facade._provision_account
     assert provisao._invitation_ttl == timedelta(hours=5)
     assert provisao._handover_ttl == timedelta(hours=9)
     assert provisao._invitation_ttl == deps.identity.invite_user._invitation_ttl
@@ -369,10 +369,10 @@ def test_base_url_do_link_vem_da_configuracao() -> None:
     assert deps.identity.invite_owner._base_url == "https://app.exemplo.com"
     assert deps.identity.request_password_reset._base_url == "https://app.exemplo.com"
     assert (
-        deps.staff_identity_gateway._facade._provision_account._base_url
+        deps.staff.identity_gateway._facade._provision_account._base_url
         == "https://app.exemplo.com"
     )
-    assert deps.scheduling_publish_schedule._base_url == "https://app.exemplo.com"
+    assert deps.scheduling.publish_schedule._base_url == "https://app.exemplo.com"
 
 
 def test_duas_chamadas_devolvem_grafos_independentes() -> None:

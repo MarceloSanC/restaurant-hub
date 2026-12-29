@@ -183,7 +183,7 @@ def test_limite_zero_ou_negativo_impede_o_boot(limit: str) -> None:
 
 
 def test_a_decisao_de_acesso_e_a_mesma_dos_outros_bcs(deps: ApplicationDependencies) -> None:
-    ours, theirs = deps.ordering_access_guard, deps.scheduling_access_guard
+    ours, theirs = deps.ordering_access_guard, deps.scheduling.access_guard
 
     assert isinstance(ours, LocalAccessGuard)
     assert ours._access._authorize_action is theirs._access._authorize_action  # type: ignore[attr-defined]

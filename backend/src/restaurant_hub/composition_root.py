@@ -51,6 +51,12 @@ from restaurant_hub.composition.identity import (
     wire_identity_command,
     wire_identity_http,
 )
+from restaurant_hub.composition.scheduling import (
+    SchedulingDependencies,
+    wire_scheduling,
+    wire_scheduling_http,
+)
+from restaurant_hub.composition.staff import StaffDependencies, wire_staff, wire_staff_http
 
 # --- billing (Stage 13.2) — adapters, o guard e os três use cases, num bloco próprio
 from restaurant_hub.features.billing.adapters.inbound.http import (
@@ -692,157 +698,6 @@ from restaurant_hub.features.pos.application.use_cases.unlink_unit_shop import (
 )
 
 # --- scheduling (Stages 4.4 e 4.5) — adapters, o guard e os sete use cases, num bloco próprio
-from restaurant_hub.features.scheduling.adapters.inbound.http import (
-    dependencies as scheduling_dependencies_module,
-)
-from restaurant_hub.features.scheduling.adapters.inbound.http import (
-    error_handlers as scheduling_error_handlers_module,
-)
-from restaurant_hub.features.scheduling.adapters.inbound.http import (
-    router as scheduling_router_module,
-)
-from restaurant_hub.features.scheduling.adapters.out.identity.local_access_guard import (
-    LocalAccessGuard as SchedulingLocalAccessGuard,
-)
-from restaurant_hub.features.scheduling.adapters.out.identity.local_login_email_directory import (
-    LocalLoginEmailDirectory,
-)
-from restaurant_hub.features.scheduling.adapters.out.postgres.schedule_config_repository import (
-    PostgresScheduleConfigRepository,
-)
-from restaurant_hub.features.scheduling.adapters.out.postgres.schedule_repository import (
-    PostgresScheduleRepository,
-)
-from restaurant_hub.features.scheduling.adapters.out.staff.local_staff_read_adapter import (
-    LocalStaffReadAdapter,
-)
-from restaurant_hub.features.scheduling.application.facade import ScheduleReadFacade
-from restaurant_hub.features.scheduling.application.ports.out.access_guard import (
-    AccessGuard as SchedulingAccessGuard,
-)
-from restaurant_hub.features.scheduling.application.use_cases.create_schedule import (
-    CreateScheduleUseCase,
-)
-from restaurant_hub.features.scheduling.application.use_cases.evaluate_schedule import (
-    EvaluateScheduleUseCase,
-)
-from restaurant_hub.features.scheduling.application.use_cases.get_calendar import (
-    GetCalendarUseCase,
-)
-from restaurant_hub.features.scheduling.application.use_cases.get_my_schedule import (
-    GetMyScheduleUseCase,
-)
-from restaurant_hub.features.scheduling.application.use_cases.get_schedule import (
-    GetScheduleUseCase,
-)
-from restaurant_hub.features.scheduling.application.use_cases.get_scheduling_settings import (
-    GetSchedulingSettingsUseCase,
-)
-from restaurant_hub.features.scheduling.application.use_cases.list_past_schedules import (
-    ListPastSchedulesUseCase,
-)
-from restaurant_hub.features.scheduling.application.use_cases.preview_autofill import (
-    PreviewAutofillUseCase,
-)
-from restaurant_hub.features.scheduling.application.use_cases.publish_schedule import (
-    PublishScheduleUseCase,
-)
-from restaurant_hub.features.scheduling.application.use_cases.update_scheduling_settings import (
-    UpdateSchedulingSettingsUseCase,
-)
-from restaurant_hub.features.scheduling.domain.services.autofill.greedy_fairness_strategy import (
-    GreedyFairnessStrategy,
-)
-from restaurant_hub.features.staff.adapters.inbound.http import (
-    dependencies as staff_dependencies_module,
-)
-from restaurant_hub.features.staff.adapters.inbound.http import (
-    error_handlers as staff_error_handlers_module,
-)
-from restaurant_hub.features.staff.adapters.inbound.http import (
-    router as staff_router_module,
-)
-from restaurant_hub.features.staff.adapters.out.identity.local_access_guard import (
-    LocalAccessGuard,
-)
-from restaurant_hub.features.staff.adapters.out.identity.local_identity_gateway import (
-    LocalIdentityGateway,
-)
-from restaurant_hub.features.staff.adapters.out.postgres.employee_repository import (
-    PostgresEmployeeRepository,
-)
-from restaurant_hub.features.staff.adapters.out.postgres.job_function_repository import (
-    PostgresJobFunctionRepository,
-)
-from restaurant_hub.features.staff.application.facade import StaffReadFacade
-from restaurant_hub.features.staff.application.ports.out.access_guard import AccessGuard
-from restaurant_hub.features.staff.application.ports.out.identity_gateway import (
-    IdentityGateway,
-)
-from restaurant_hub.features.staff.application.use_cases.assign_job_functions import (
-    AssignJobFunctionsUseCase,
-)
-from restaurant_hub.features.staff.application.use_cases.change_workload_profile import (
-    ChangeWorkloadProfileUseCase,
-)
-from restaurant_hub.features.staff.application.use_cases.copy_employee_to_unit import (
-    CopyEmployeeToUnitUseCase,
-)
-from restaurant_hub.features.staff.application.use_cases.create_employee import (
-    CreateEmployeeUseCase,
-)
-from restaurant_hub.features.staff.application.use_cases.create_job_function import (
-    CreateJobFunctionUseCase,
-)
-from restaurant_hub.features.staff.application.use_cases.create_login_for_employee import (
-    CreateLoginForEmployeeUseCase,
-)
-from restaurant_hub.features.staff.application.use_cases.deactivate_employee import (
-    DeactivateEmployeeUseCase,
-)
-from restaurant_hub.features.staff.application.use_cases.declare_shift_preference import (
-    DeclareShiftPreferenceUseCase,
-)
-from restaurant_hub.features.staff.application.use_cases.delete_employee import (
-    DeleteEmployeeUseCase,
-)
-from restaurant_hub.features.staff.application.use_cases.delete_job_function import (
-    DeleteJobFunctionUseCase,
-)
-from restaurant_hub.features.staff.application.use_cases.link_existing_login import (
-    LinkExistingLoginUseCase,
-)
-from restaurant_hub.features.staff.application.use_cases.list_employees import (
-    ListEmployeesUseCase,
-)
-from restaurant_hub.features.staff.application.use_cases.list_job_functions import (
-    ListJobFunctionsUseCase,
-)
-from restaurant_hub.features.staff.application.use_cases.reactivate_employee import (
-    ReactivateEmployeeUseCase,
-)
-from restaurant_hub.features.staff.application.use_cases.register_unavailability import (
-    RegisterUnavailabilityUseCase,
-)
-from restaurant_hub.features.staff.application.use_cases.relink_login import (
-    RelinkLoginUseCase,
-)
-from restaurant_hub.features.staff.application.use_cases.remove_unavailability import (
-    RemoveUnavailabilityUseCase,
-)
-from restaurant_hub.features.staff.application.use_cases.rename_employee import (
-    RenameEmployeeUseCase,
-)
-from restaurant_hub.features.staff.application.use_cases.rename_job_function import (
-    RenameJobFunctionUseCase,
-)
-from restaurant_hub.features.staff.application.use_cases.set_job_function_units import (
-    SetJobFunctionUnitsUseCase,
-)
-from restaurant_hub.features.staff.application.use_cases.unlink_login import (
-    UnlinkLoginUseCase,
-)
-
 # --- timeclock (Stage 7.4) — adapters, o guard e os use cases, num bloco próprio; a borda HTTP
 # é da Stage 7.5
 from restaurant_hub.features.timeclock.adapters.inbound.cli.time_record_sync_job import (
@@ -940,93 +795,8 @@ class ApplicationDependencies:
     """
 
     identity: IdentityDependencies
-
-    # --- staff (Stage 3.3) ---------------------------------------------------
-    #
-    # Os 16 use cases do BC, e não os dois repositórios: o docstring acima é
-    # explícito ("expõe **use cases**, não repositórios"), e o bloco 3.3 do
-    # roadmap lista este arquivo em `arquivos_a_modificar` (D9). Não há adapter
-    # de entrada de staff ainda — ele é da 3.4 —, então estes campos nascem
-    # **sem consumidor**, e o custo está declarado: CA18 prova que estão montados
-    # sobre os adapters Postgres, não que estão exercitados. A alternativa
-    # (esperar a 3.4) deixaria a Stage entregando persistência que nada no boot
-    # da aplicação alcança.
-    staff_create_job_function: CreateJobFunctionUseCase
-    staff_rename_job_function: RenameJobFunctionUseCase
-    staff_delete_job_function: DeleteJobFunctionUseCase
-    staff_list_job_functions: ListJobFunctionsUseCase
-    # Stage 3.11 — o 18º use case de staff: substituir as unidades de uma função.
-    staff_set_job_function_units: SetJobFunctionUnitsUseCase
-    staff_create_employee: CreateEmployeeUseCase
-    staff_rename_employee: RenameEmployeeUseCase
-    staff_list_employees: ListEmployeesUseCase
-    staff_delete_employee: DeleteEmployeeUseCase
-    staff_assign_job_functions: AssignJobFunctionsUseCase
-    staff_change_workload_profile: ChangeWorkloadProfileUseCase
-    staff_declare_shift_preference: DeclareShiftPreferenceUseCase
-    staff_register_unavailability: RegisterUnavailabilityUseCase
-    staff_remove_unavailability: RemoveUnavailabilityUseCase
-    staff_deactivate_employee: DeactivateEmployeeUseCase
-    staff_reactivate_employee: ReactivateEmployeeUseCase
-    staff_copy_employee_to_unit: CopyEmployeeToUnitUseCase
-    # Stage 3.5 — o 17º use case de staff (R17). Consome `staff_identity_gateway`,
-    # como `staff_deactivate_employee` passou a consumir (R13).
-    staff_create_login_for_employee: CreateLoginForEmployeeUseCase
-    # Stage 3.10 — transição do vínculo de login (ADR 3.10.0001). Consome
-    # `staff_identity_gateway`, como R13 e R17.
-    staff_relink_login: RelinkLoginUseCase
-    # Stage 3.10 — transição do vínculo de login (ADR 3.10.0001). Consome
-    # `staff_identity_gateway`, como R13 e R17.
-    staff_unlink_login: UnlinkLoginUseCase
-    # Stage 3.10 — transição do vínculo de login (ADR 3.10.0001). Consome
-    # `staff_identity_gateway`, como R13 e R17.
-    staff_link_existing_login: LinkExistingLoginUseCase
-
-    # --- staff (Stage 3.4) ---------------------------------------------------
-    #
-    # **O único campo anotado com um port**, e a assimetria em relação a tudo o
-    # que está acima é deliberada — o docstring do contêiner explica a regra: os
-    # campos de use case levam a classe concreta porque use case é código nosso,
-    # e o que precisa ser abstrato é o que ele **consome**. Aqui o campo **é** o
-    # consumido: quem o recebe (o router da Stage 3.6) não pode ter de mudar
-    # quando a implementação mudar — e ela mudou: era `_IdentityAccessGuard`,
-    # privada deste módulo, e é `LocalAccessGuard`, de
-    # `staff/adapters/out/identity/`, desde a issue #47 (ADR 0.0.0016).
-    #
-    # Nasce **sem consumidor**, como os 16 acima e pela mesma razão declarada:
-    # nenhuma rota de staff existe até a Stage 3.6 (CA21).
-    staff_access_guard: AccessGuard
-
-    # --- staff (Stage 3.5) ---------------------------------------------------
-    #
-    # O segundo campo anotado com um port, pela mesma regra do primeiro: é o
-    # **consumido**. A implementação é `LocalIdentityGateway` sobre a
-    # `IdentityFacade` — a única aresta entre os dois BCs (ADR 3.5.0001), montada
-    # aqui sobre os **mesmos** repositórios, `sender` e `clock` das rotas de
-    # identity, não um segundo grafo. Consumido por `staff_create_login_for_employee`
-    # (R17) e `staff_deactivate_employee` (R13) — a **mesma** instância nos dois.
-    staff_identity_gateway: IdentityGateway
-
-    # --- scheduling (Stage 4.5) ----------------------------------------------
-    #
-    # Os sete use cases do BC, sobre os adapters Postgres e o `StaffReadPort` da 4.4 e o
-    # `AccessGuard` de scheduling. Até a 4.5 o contêiner expunha, provisoriamente, os três
-    # ports de dados (concept 4.4 §7 D-WIRING); eles saíram — o "expõe use cases, não
-    # repositórios" do docstring voltou a valer sem exceção.
-    scheduling_create_schedule: CreateScheduleUseCase
-    scheduling_get_schedule: GetScheduleUseCase
-    scheduling_evaluate_schedule: EvaluateScheduleUseCase
-    scheduling_publish_schedule: PublishScheduleUseCase
-    scheduling_get_calendar: GetCalendarUseCase
-    scheduling_list_past_schedules: ListPastSchedulesUseCase
-    scheduling_get_my_schedule: GetMyScheduleUseCase
-    # Stage 4.8: a configuração de escala do restaurante (ADR 4.8.0001).
-    scheduling_get_scheduling_settings: GetSchedulingSettingsUseCase
-    scheduling_update_scheduling_settings: UpdateSchedulingSettingsUseCase
-    # Stage 5.2: a prévia do auto-preenchimento.
-    scheduling_preview_autofill: PreviewAutofillUseCase
-    # Anotado com o **port**, como `staff_access_guard`: é o consumido pela borda.
-    scheduling_access_guard: SchedulingAccessGuard
+    staff: StaffDependencies
+    scheduling: SchedulingDependencies
 
     # --- catalog (Stage 9.1) -------------------------------------------------
     catalog_create_product: CreateProductUseCase
@@ -1273,44 +1043,8 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     common = wire_common(cfg, email_sender=email_sender, engine=engine)
     identity = wire_identity(common)
     shared = identity.facades
-
-    # Staff (Stage 3.3), sobre o **mesmo** `Engine` — não um novo. Os dois ports
-    # se cruzam (L-JF3 consulta funcionário, L-E4 consulta função), e dois
-    # `Engine` fariam a guarda de remoção e a validade referencial olharem para
-    # pools distintos do mesmo banco sem ganho nenhum.
-    staff_job_functions = PostgresJobFunctionRepository(common.engine)
-    staff_employees = PostgresEmployeeRepository(common.engine)
-
-    # O `AccessGuard` de staff (issue #47, ADR 0.0.0016): autoriza pela fachada
-    # de acesso sobre o **mesmo** `AuthorizeActionUseCase` do guard das rotas de
-    # identity, e autentica pelo **mesmo** `IdentityGuard` — não um segundo
-    # grafo, não um segundo `Engine` (ADR 3.4.0001 §Implementation notes). CA15
-    # assere as duas identidades de objeto: um segundo guard passaria em
-    # qualquer teste de tipo e faria as duas bordas decidirem acesso sobre
-    # estados diferentes. Este módulo só liga as peças — a tradução e a lei
-    # L-AG3 moram no adapter.
-    staff_access_guard = LocalAccessGuard(
-        access=shared.access,
-        authenticate_request=shared.authenticate_request,
-    )
-
-    staff_identity_gateway = LocalIdentityGateway(shared.accounts)
-
-    # Scheduling (Stage 4.4): os dois repositórios sobre o **mesmo** `Engine`, e o
-    # `StaffReadPort` sobre a fachada de leitura de staff montada sobre as **mesmas**
-    # instâncias de repositório de staff que servem as rotas de staff — um grafo, não dois.
-    scheduling_schedules = PostgresScheduleRepository(common.engine)
-    scheduling_settings = PostgresScheduleConfigRepository(common.engine)
-    scheduling_staff_read = LocalStaffReadAdapter(
-        StaffReadFacade(employees=staff_employees, job_functions=staff_job_functions)
-    )
-    # Stage 4.5 (ADR 4.5.0003): o `AccessGuard` de scheduling sobre a fachada de acesso
-    # montada sobre o **mesmo** `AuthorizeActionUseCase`, e autenticando pelo **mesmo**
-    # `IdentityGuard` das rotas de identity e de staff — uma decisão de acesso, não três.
-    scheduling_access_guard = SchedulingLocalAccessGuard(
-        access=shared.access,
-        authenticate_request=shared.authenticate_request,
-    )
+    staff = wire_staff(common, shared)
+    scheduling = wire_scheduling(common, shared, staff=staff.read)
 
     # Catalog (Stage 9.1): o repositório sobre o **mesmo** `Engine`, e o `AccessGuard` sobre a
     # mesma decisão de acesso e a mesma autenticação dos outros BCs.
@@ -1473,12 +1207,8 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     timeclock_links = PostgresClockPersonLinkRepository(common.engine)
     timeclock_config = PostgresToleranceConfigRepository(common.engine)
     timeclock_timezones = LocalUnitTimezone(shared.units)
-    timeclock_staff = TimeclockLocalStaffReadAdapter(
-        StaffReadFacade(employees=staff_employees, job_functions=staff_job_functions)
-    )
-    timeclock_schedule = LocalScheduleReadAdapter(
-        ScheduleReadFacade(schedules=scheduling_schedules, config=scheduling_settings)
-    )
+    timeclock_staff = TimeclockLocalStaffReadAdapter(staff.read)
+    timeclock_schedule = LocalScheduleReadAdapter(scheduling.read)
     timeclock_access_guard = TimeclockLocalAccessGuard(
         access=shared.access,
         authenticate_request=shared.authenticate_request,
@@ -1501,12 +1231,8 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         authenticate_request=shared.authenticate_request,
     )
     hub_get_hub_overview = GetHubOverviewUseCase(
-        schedule=HubLocalScheduleReadAdapter(
-            ScheduleReadFacade(schedules=scheduling_schedules, config=scheduling_settings)
-        ),
-        staff=HubLocalStaffReadAdapter(
-            StaffReadFacade(employees=staff_employees, job_functions=staff_job_functions)
-        ),
+        schedule=HubLocalScheduleReadAdapter(scheduling.read),
+        staff=HubLocalStaffReadAdapter(staff.read),
         attendance=LocalAttendanceReadAdapter(AttendanceReadFacade(timeclock_get_attendance)),
         units=LocalUnitDirectory(shared.visible_units),
         guard=hub_access_guard,
@@ -1569,141 +1295,8 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
 
     return ApplicationDependencies(
         identity=identity.container,
-        staff_create_job_function=CreateJobFunctionUseCase(
-            job_functions=staff_job_functions,
-            id_generator=common.id_generator,
-            guard=staff_access_guard,
-        ),
-        staff_rename_job_function=RenameJobFunctionUseCase(
-            job_functions=staff_job_functions, guard=staff_access_guard
-        ),
-        staff_delete_job_function=DeleteJobFunctionUseCase(
-            job_functions=staff_job_functions, employees=staff_employees, guard=staff_access_guard
-        ),
-        staff_list_job_functions=ListJobFunctionsUseCase(
-            job_functions=staff_job_functions, guard=staff_access_guard
-        ),
-        staff_set_job_function_units=SetJobFunctionUnitsUseCase(
-            job_functions=staff_job_functions, employees=staff_employees, guard=staff_access_guard
-        ),
-        staff_create_employee=CreateEmployeeUseCase(
-            employees=staff_employees,
-            job_functions=staff_job_functions,
-            id_generator=common.id_generator,
-            guard=staff_access_guard,
-        ),
-        staff_rename_employee=RenameEmployeeUseCase(
-            employees=staff_employees, guard=staff_access_guard
-        ),
-        staff_list_employees=ListEmployeesUseCase(
-            employees=staff_employees, guard=staff_access_guard
-        ),
-        staff_delete_employee=DeleteEmployeeUseCase(
-            employees=staff_employees, guard=staff_access_guard
-        ),
-        staff_assign_job_functions=AssignJobFunctionsUseCase(
-            employees=staff_employees, job_functions=staff_job_functions, guard=staff_access_guard
-        ),
-        staff_change_workload_profile=ChangeWorkloadProfileUseCase(
-            employees=staff_employees, guard=staff_access_guard
-        ),
-        staff_declare_shift_preference=DeclareShiftPreferenceUseCase(
-            employees=staff_employees, guard=staff_access_guard
-        ),
-        staff_register_unavailability=RegisterUnavailabilityUseCase(
-            employees=staff_employees, guard=staff_access_guard
-        ),
-        staff_remove_unavailability=RemoveUnavailabilityUseCase(
-            employees=staff_employees, guard=staff_access_guard
-        ),
-        staff_deactivate_employee=DeactivateEmployeeUseCase(
-            employees=staff_employees, gateway=staff_identity_gateway, guard=staff_access_guard
-        ),
-        staff_reactivate_employee=ReactivateEmployeeUseCase(
-            employees=staff_employees, guard=staff_access_guard
-        ),
-        staff_copy_employee_to_unit=CopyEmployeeToUnitUseCase(
-            employees=staff_employees,
-            job_functions=staff_job_functions,
-            id_generator=common.id_generator,
-            guard=staff_access_guard,
-        ),
-        staff_create_login_for_employee=CreateLoginForEmployeeUseCase(
-            employees=staff_employees, gateway=staff_identity_gateway, guard=staff_access_guard
-        ),
-        staff_relink_login=RelinkLoginUseCase(
-            employees=staff_employees, gateway=staff_identity_gateway, guard=staff_access_guard
-        ),
-        staff_unlink_login=UnlinkLoginUseCase(
-            employees=staff_employees, gateway=staff_identity_gateway, guard=staff_access_guard
-        ),
-        staff_link_existing_login=LinkExistingLoginUseCase(
-            employees=staff_employees, gateway=staff_identity_gateway, guard=staff_access_guard
-        ),
-        staff_access_guard=staff_access_guard,
-        staff_identity_gateway=staff_identity_gateway,
-        scheduling_create_schedule=CreateScheduleUseCase(
-            schedules=scheduling_schedules,
-            config=scheduling_settings,
-            ids=common.id_generator,
-            clock=common.clock,
-            guard=scheduling_access_guard,
-        ),
-        scheduling_get_schedule=GetScheduleUseCase(
-            schedules=scheduling_schedules,
-            config=scheduling_settings,
-            staff=scheduling_staff_read,
-            guard=scheduling_access_guard,
-        ),
-        scheduling_evaluate_schedule=EvaluateScheduleUseCase(
-            schedules=scheduling_schedules,
-            config=scheduling_settings,
-            staff=scheduling_staff_read,
-            guard=scheduling_access_guard,
-        ),
-        scheduling_publish_schedule=PublishScheduleUseCase(
-            schedules=scheduling_schedules,
-            config=scheduling_settings,
-            staff=scheduling_staff_read,
-            clock=common.clock,
-            guard=scheduling_access_guard,
-            # Stage 4.6 (ADR 4.6.0001): o aviso da publicação, pelo **mesmo** sender dos
-            # convites, aos e-mails de login lidos pela **mesma** fachada de identity que
-            # serve o gateway de staff (issue #322; até ali, um chamável sobre `users`).
-            login_emails=LocalLoginEmailDirectory(shared.accounts),
-            email_sender=common.email_sender,
-            # Stage 4.7 (ADR 4.7.0001): o link do aviso, na mesma base dos convites.
-            base_url=cfg.app_base_url,
-        ),
-        scheduling_get_calendar=GetCalendarUseCase(
-            schedules=scheduling_schedules,
-            staff=scheduling_staff_read,
-            guard=scheduling_access_guard,
-        ),
-        scheduling_list_past_schedules=ListPastSchedulesUseCase(
-            schedules=scheduling_schedules, guard=scheduling_access_guard
-        ),
-        scheduling_get_my_schedule=GetMyScheduleUseCase(
-            schedules=scheduling_schedules,
-            staff=scheduling_staff_read,
-            guard=scheduling_access_guard,
-        ),
-        scheduling_get_scheduling_settings=GetSchedulingSettingsUseCase(
-            config=scheduling_settings, guard=scheduling_access_guard
-        ),
-        scheduling_update_scheduling_settings=UpdateSchedulingSettingsUseCase(
-            config=scheduling_settings, guard=scheduling_access_guard
-        ),
-        scheduling_preview_autofill=PreviewAutofillUseCase(
-            schedules=scheduling_schedules,
-            config=scheduling_settings,
-            staff=scheduling_staff_read,
-            ids=common.id_generator,
-            # A heurística da v1 (ADR 5.1.0001); um solver entraria aqui.
-            strategy=GreedyFairnessStrategy(),
-            guard=scheduling_access_guard,
-        ),
-        scheduling_access_guard=scheduling_access_guard,
+        staff=staff.container,
+        scheduling=scheduling.container,
         catalog_create_product=CreateProductUseCase(
             products=catalog_products, guard=catalog_access_guard, id_generator=common.id_generator
         ),
@@ -2338,87 +1931,9 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
     o comportamento de boot: montar o grafo continua não exigindo banco no ar.
     """
     identity = wire_identity_http(deps.identity)
+    staff = wire_staff_http(deps.staff)
+    scheduling = wire_scheduling_http(deps.scheduling)
     overrides: dict[Callable[..., Any], Callable[..., Any]] = {}
-
-    # As 17 entradas de staff: os 16 use cases mais o guard. Escritas uma a uma,
-    # como as de identity, e não derivadas por convenção de nome: o wiring é o
-    # lugar onde a ligação entre duas peças é **declarada**, e uma convenção aqui
-    # trocaria um erro em tempo de boot por um `getattr` que acerta por acidente.
-    # A completude é cobrada por teste que enumera os `_get_*` do router.
-    overrides.update(
-        {
-            staff_dependencies_module.get_access_guard: lambda: deps.staff_access_guard,
-            staff_router_module._get_create_job_function: (lambda: deps.staff_create_job_function),
-            staff_router_module._get_link_existing_login: lambda: deps.staff_link_existing_login,
-            staff_router_module._get_relink_login: lambda: deps.staff_relink_login,
-            staff_router_module._get_unlink_login: lambda: deps.staff_unlink_login,
-            staff_router_module._get_list_job_functions: lambda: deps.staff_list_job_functions,
-            staff_router_module._get_set_job_function_units: (
-                lambda: deps.staff_set_job_function_units
-            ),
-            staff_router_module._get_rename_job_function: (lambda: deps.staff_rename_job_function),
-            staff_router_module._get_delete_job_function: (lambda: deps.staff_delete_job_function),
-            staff_router_module._get_create_employee: lambda: deps.staff_create_employee,
-            staff_router_module._get_list_employees: lambda: deps.staff_list_employees,
-            staff_router_module._get_rename_employee: lambda: deps.staff_rename_employee,
-            staff_router_module._get_delete_employee: lambda: deps.staff_delete_employee,
-            staff_router_module._get_assign_job_functions: (
-                lambda: deps.staff_assign_job_functions
-            ),
-            staff_router_module._get_change_workload_profile: (
-                lambda: deps.staff_change_workload_profile
-            ),
-            staff_router_module._get_declare_shift_preference: (
-                lambda: deps.staff_declare_shift_preference
-            ),
-            staff_router_module._get_register_unavailability: (
-                lambda: deps.staff_register_unavailability
-            ),
-            staff_router_module._get_remove_unavailability: (
-                lambda: deps.staff_remove_unavailability
-            ),
-            staff_router_module._get_deactivate_employee: (lambda: deps.staff_deactivate_employee),
-            staff_router_module._get_reactivate_employee: (lambda: deps.staff_reactivate_employee),
-            staff_router_module._get_create_login_for_employee: (
-                lambda: deps.staff_create_login_for_employee
-            ),
-            staff_router_module._get_copy_employee_to_unit: (
-                lambda: deps.staff_copy_employee_to_unit
-            ),
-        }
-    )
-
-    # As onze entradas de scheduling: o guard e os sete use cases da Stage 4.5, os dois da
-    # configuração do restaurante (Stage 4.8) e a prévia do auto-preenchimento (Stage 5.2).
-    overrides.update(
-        {
-            scheduling_dependencies_module.get_access_guard: (lambda: deps.scheduling_access_guard),
-            scheduling_router_module._get_create_schedule: (
-                lambda: deps.scheduling_create_schedule
-            ),
-            scheduling_router_module._get_get_schedule: lambda: deps.scheduling_get_schedule,
-            scheduling_router_module._get_evaluate_schedule: (
-                lambda: deps.scheduling_evaluate_schedule
-            ),
-            scheduling_router_module._get_publish_schedule: (
-                lambda: deps.scheduling_publish_schedule
-            ),
-            scheduling_router_module._get_calendar: lambda: deps.scheduling_get_calendar,
-            scheduling_router_module._get_list_past_schedules: (
-                lambda: deps.scheduling_list_past_schedules
-            ),
-            scheduling_router_module._get_my_schedule: lambda: deps.scheduling_get_my_schedule,
-            scheduling_router_module._get_get_scheduling_settings: (
-                lambda: deps.scheduling_get_scheduling_settings
-            ),
-            scheduling_router_module._get_update_scheduling_settings: (
-                lambda: deps.scheduling_update_scheduling_settings
-            ),
-            scheduling_router_module._get_preview_autofill: (
-                lambda: deps.scheduling_preview_autofill
-            ),
-        }
-    )
 
     # Catalog (Stages 9.1 e 11.3): o guard e os use cases, um a um.
     overrides.update(
@@ -2729,14 +2244,18 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         }
     )
 
-    for block in (identity,):
+    for block in (
+        identity,
+        staff,
+        scheduling,
+    ):
         overrides.update(block.dependency_overrides)
 
     return HttpWiring(
         routers=(
             *identity.routers,
-            staff_router_module.router,
-            scheduling_router_module.router,
+            *staff.routers,
+            *scheduling.routers,
             catalog_router_module.router,
             inventory_router_module.router,
             pos_router_module.router,
@@ -2761,8 +2280,8 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         ),
         register_error_handlers=(
             *identity.register_error_handlers,
-            staff_error_handlers_module.register_staff_error_handlers,
-            scheduling_error_handlers_module.register_scheduling_error_handlers,
+            *staff.register_error_handlers,
+            *scheduling.register_error_handlers,
             catalog_error_handlers_module.register_catalog_error_handlers,
             inventory_error_handlers_module.register_inventory_error_handlers,
             pos_error_handlers_module.register_pos_error_handlers,

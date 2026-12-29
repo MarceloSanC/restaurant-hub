@@ -98,7 +98,7 @@ def test_o_endereco_padrao_e_o_da_especificacao(deps: ApplicationDependencies) -
 
 
 def test_a_decisao_de_acesso_e_a_mesma_dos_outros_bcs(deps: ApplicationDependencies) -> None:
-    ours, theirs = deps.pos_access_guard, deps.scheduling_access_guard
+    ours, theirs = deps.pos_access_guard, deps.scheduling.access_guard
 
     assert isinstance(ours, LocalAccessGuard)
     assert ours._access._authorize_action is theirs._access._authorize_action  # type: ignore[attr-defined]
