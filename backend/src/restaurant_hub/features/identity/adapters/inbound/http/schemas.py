@@ -48,6 +48,10 @@ from pydantic import BaseModel, Field, SecretStr, StrictBool, StrictInt, model_v
 from restaurant_hub.features.identity.application.dtos.account_status import AccountStatus
 from restaurant_hub.features.identity.domain.entities.unit import DEFAULT_TIMEZONE
 from restaurant_hub.features.identity.domain.value_objects.module_settings import ModuleSettings
+from restaurant_hub.features.identity.domain.value_objects.new_password import (
+    MAX_PASSWORD_LENGTH,
+    MIN_PASSWORD_LENGTH,
+)
 
 # Campo de resposta que carrega credencial (nota 4 do módulo). A anotação do campo
 # continua `str` — a marca vai para o `FieldInfo` e para o JSON Schema, não para o
@@ -58,6 +62,13 @@ Credential = Annotated[str, Field(json_schema_extra={"x-credential": True})]
 # Identificador vindo do pedido que vai ao banco como veio: sem byte NUL, que o Postgres
 # recusa em texto — o pedido malformado vira 422 aqui, não 500 lá.
 RequestedId = Annotated[str, Field(pattern=r"^[^\x00]+$")]
+
+# A senha que alguém escolhe. A regra é do domínio (`NewPassword`), que diz no 422 o que faltou;
+# aqui ela só aparece no contrato, sem ser conferida.
+ChosenPassword = Annotated[
+    SecretStr,
+    Field(description=f"De {MIN_PASSWORD_LENGTH} a {MAX_PASSWORD_LENGTH} caracteres quaisquer."),
+]
 
 
 class LoginRequest(BaseModel):
@@ -247,9 +258,9 @@ class CreateUserRequest(BaseModel):
     """
 
     email: str
-    password: SecretStr
+    password: ChosenPassword
     role: str
-    unit_ids: list[str] = Field(default_factory=list)
+    unit_ids: list[RequestedId] = Field(default_factory=list)
 
 
 class UserResponse(BaseModel):
@@ -317,7 +328,7 @@ class InviteUserRequest(BaseModel):
 
     email: str
     role: str
-    unit_ids: list[str] = Field(default_factory=list)
+    unit_ids: list[RequestedId] = Field(default_factory=list)
 
 
 class RequestPasswordResetRequest(BaseModel):
@@ -343,7 +354,7 @@ class SetPasswordRequest(BaseModel):
     """
 
     token: SecretStr
-    password: SecretStr
+    password: ChosenPassword
 
 
 # Teto da versão esperada: a seguinte ainda cabe no INTEGER da coluna.

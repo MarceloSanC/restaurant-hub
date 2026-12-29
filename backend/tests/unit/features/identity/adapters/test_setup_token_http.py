@@ -28,6 +28,10 @@ from restaurant_hub.features.identity.application.dtos.setup_tokens import (
     SetupTokenPurpose,
 )
 from restaurant_hub.features.identity.application.errors import InvalidSetupTokenError
+from restaurant_hub.features.identity.application.use_cases._attempt_limit import (
+    AttemptGate,
+    AttemptLimits,
+)
 from restaurant_hub.features.identity.application.use_cases.request_password_reset import (
     RequestPasswordResetUseCase,
 )
@@ -44,6 +48,7 @@ from restaurant_hub.features.identity.domain.value_objects.role import Role
 from restaurant_hub.shared.infrastructure.http.error_handlers import (
     register_error_handlers,
 )
+from tests.fakes.features.identity.attempts import open_gate
 from tests.fakes.features.identity.fake_password_hasher import FakePasswordHasher
 from tests.fakes.features.identity.fake_setup_token_issuer import FakeSetupTokenIssuer
 from tests.fakes.features.identity.in_memory_password_setup_token_repository import (
@@ -56,6 +61,7 @@ from tests.fakes.features.identity.in_memory_unit_of_work import InMemoryUnitOfW
 from tests.fakes.features.identity.in_memory_user_repository import InMemoryUserRepository
 from tests.fakes.shared.fake_clock import FakeClock
 from tests.fakes.shared.fake_id_generator import FakeIdGenerator
+from tests.fakes.shared.fake_request_limiter import RETRY_AFTER, FakeRequestLimiter
 from tests.fakes.shared.recording_email_sender import RecordingEmailSender
 
 _AGORA = datetime(2026, 7, 20, 12, 0, tzinfo=UTC)
@@ -98,6 +104,7 @@ def _montar(  # noqa: PLR0913
     sender: RecordingEmailSender | None = None,
     users_quebrado: bool = False,
     propagar_excecao: bool = True,
+    attempts: AttemptGate | None = None,
 ) -> Montagem:
     users = _UsuariosQueFalhamAoGravar() if users_quebrado else InMemoryUserRepository()
     sessions = InMemorySessionRepository()
@@ -153,6 +160,7 @@ def _montar(  # noqa: PLR0913
         reset_ttl=timedelta(minutes=30),
         base_url="https://app.exemplo.com",
         unit_of_work=InMemoryUnitOfWork(tokens),
+        attempts=open_gate() if attempts is None else attempts,
     )
     app.dependency_overrides[router_module._get_set_password_with_token] = lambda: set_password
     app.dependency_overrides[router_module._get_request_password_reset] = lambda: pedir_reset
@@ -183,7 +191,7 @@ class TestDefinirSenha:
         montagem = _montar()
 
         resposta = montagem.client.post(
-            "/auth/password", json={"token": _VALOR, "password": "senha-nova"}
+            "/auth/password", json={"token": _VALOR, "password": "senha-nova-e-uma-senha-longa"}
         )
 
         assert resposta.status_code == HTTP_NO_CONTENT
@@ -200,18 +208,26 @@ class TestDefinirSenha:
 
         montagem = _montar()
         respostas.append(
-            montagem.client.post("/auth/password", json={"token": "nunca-emitido", "password": "x"})
+            montagem.client.post(
+                "/auth/password", json={"token": "nunca-emitido", "password": "x-e-uma-senha-longa"}
+            )
         )
 
         montagem = _montar()
-        montagem.client.post("/auth/password", json={"token": _VALOR, "password": "primeira"})
+        montagem.client.post(
+            "/auth/password", json={"token": _VALOR, "password": "primeira-e-uma-senha-longa"}
+        )
         respostas.append(
-            montagem.client.post("/auth/password", json={"token": _VALOR, "password": "replay"})
+            montagem.client.post(
+                "/auth/password", json={"token": _VALOR, "password": "replay-e-uma-senha-longa"}
+            )
         )
 
         montagem = _montar(com_usuario=False)
         respostas.append(
-            montagem.client.post("/auth/password", json={"token": _VALOR, "password": "x"})
+            montagem.client.post(
+                "/auth/password", json={"token": _VALOR, "password": "x-e-uma-senha-longa"}
+            )
         )
 
         # A quarta causa, que a primeira versão deste teste omitia. As quatro
@@ -220,7 +236,9 @@ class TestDefinirSenha:
         # que a CA nomeia é um teste que documenta a intenção sem verificá-la.
         montagem = _montar(expirado=True)
         respostas.append(
-            montagem.client.post("/auth/password", json={"token": _VALOR, "password": "x"})
+            montagem.client.post(
+                "/auth/password", json={"token": _VALOR, "password": "x-e-uma-senha-longa"}
+            )
         )
 
         comparaveis = {_resposta_comparavel(r) for r in respostas}
@@ -231,7 +249,8 @@ class TestDefinirSenha:
         montagem = _montar()
 
         resposta = montagem.client.post(
-            "/auth/password", json={"token": "token-secreto-do-atacante", "password": "x"}
+            "/auth/password",
+            json={"token": "token-secreto-do-atacante", "password": "x-e-uma-senha-longa"},
         )
 
         assert "token-secreto-do-atacante" not in resposta.text
@@ -262,13 +281,19 @@ class TestDefinirSenha:
         montagem = _montar(users_quebrado=True)
 
         with pytest.raises(RuntimeError):
-            montagem.client.post("/auth/password", json={"token": _VALOR, "password": "x"})
+            montagem.client.post(
+                "/auth/password", json={"token": _VALOR, "password": "x-e-uma-senha-longa"}
+            )
 
     def test_replay_nao_regrava_a_senha(self) -> None:
         montagem = _montar()
-        montagem.client.post("/auth/password", json={"token": _VALOR, "password": "primeira"})
+        montagem.client.post(
+            "/auth/password", json={"token": _VALOR, "password": "primeira-e-uma-senha-longa"}
+        )
 
-        montagem.client.post("/auth/password", json={"token": _VALOR, "password": "do-atacante"})
+        montagem.client.post(
+            "/auth/password", json={"token": _VALOR, "password": "do-atacante-e-uma-senha-longa"}
+        )
 
         credenciais = montagem.users.find_credentials_by_email(Email(_CADASTRADO))
         assert credenciais is not None
@@ -393,7 +418,7 @@ def test_definir_senha_e_publica() -> None:
     montagem = _montar()
 
     resposta = montagem.client.post(
-        "/auth/password", json={"token": _VALOR, "password": "senha-nova"}
+        "/auth/password", json={"token": _VALOR, "password": "senha-nova-e-uma-senha-longa"}
     )
 
     assert resposta.status_code == HTTP_NO_CONTENT
@@ -406,3 +431,44 @@ def test_pedir_redefinicao_e_publica() -> None:
     resposta = montagem.client.post("/auth/password-reset-requests", json={"email": _CADASTRADO})
 
     assert resposta.status_code == HTTP_ACCEPTED
+
+
+# ---------------------------------------------------------------------------
+# Issue #425 — senha mínima e limite de tentativas (ADR 0.0.0038)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("valor", [_VALOR, "nunca-emitido"])
+@pytest.mark.parametrize("senha", ["", "onze-letras", "x" * 129])
+def test_senha_fora_da_regra_e_422_e_nao_diz_se_o_token_vale(valor: str, senha: str) -> None:
+    montagem = _montar()
+
+    resposta = montagem.client.post("/auth/password", json={"token": valor, "password": senha})
+
+    assert resposta.status_code == HTTP_UNPROCESSABLE
+    assert resposta.json()["type"] == "identity_error"
+    assert "senha" in resposta.json()["detail"]
+
+
+def test_a_senha_recusada_nao_gasta_o_token() -> None:
+    montagem = _montar()
+    montagem.client.post("/auth/password", json={"token": _VALOR, "password": "curta"})
+
+    aceita = montagem.client.post(
+        "/auth/password", json={"token": _VALOR, "password": "uma senha de verdade"}
+    )
+
+    assert aceita.status_code == HTTP_NO_CONTENT
+
+
+def test_o_429_da_redefinicao_e_o_mesmo_com_conta_e_sem() -> None:
+    respostas = set()
+    for email in (_CADASTRADO, "ninguem@x.com"):
+        montagem = _montar(attempts=AttemptGate(FakeRequestLimiter(), AttemptLimits(9, 1)))
+        primeira = montagem.client.post("/auth/password-reset-requests", json={"email": email})
+        segunda = montagem.client.post("/auth/password-reset-requests", json={"email": email})
+        assert (primeira.status_code, segunda.status_code) == (HTTP_ACCEPTED, 429)
+        assert segunda.headers["Retry-After"] == str(RETRY_AFTER)
+        respostas.add(_resposta_comparavel(segunda))
+
+    assert len(respostas) == 1

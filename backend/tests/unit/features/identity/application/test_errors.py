@@ -62,6 +62,8 @@ _DE_APLICACAO = frozenset(
         "ModuleSettingsVersionConflictError",
         # Issue #75 — ator que nenhuma emissão de identity sustenta (ADR 0.0.0037).
         "ActorNotIssuedError",
+        # Issue #425 — limite de tentativas (ADR 0.0.0038).
+        "TooManyAttemptsError",
     }
 )
 
@@ -134,6 +136,8 @@ def test_modulo_declara_as_excecoes_esperadas() -> None:
         "ModuleSettingsVersionConflictError",
         # Issue #75 — ator que identity não emitiu (ADR 0.0.0037).
         "ActorNotIssuedError",
+        # Issue #425 — limite de tentativas (ADR 0.0.0038).
+        "TooManyAttemptsError",
     }
 
 

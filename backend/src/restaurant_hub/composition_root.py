@@ -366,6 +366,10 @@ from restaurant_hub.features.identity.application.facade import (
     IdentityUnitFacade,
     IdentityVisibleUnitsFacade,
 )
+from restaurant_hub.features.identity.application.use_cases._attempt_limit import (
+    AttemptGate,
+    AttemptLimits,
+)
 from restaurant_hub.features.identity.application.use_cases.authenticate_user import (
     AuthenticateUserUseCase,
 )
@@ -1727,6 +1731,13 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             clock=clock,
             access_token_ttl=access_ttl,
             refresh_token_ttl=refresh_ttl,
+            # Uma contagem para o login e outra para a redefinição (ADR 0.0.0038).
+            attempts=AttemptGate(
+                InMemoryRequestLimiter(),
+                AttemptLimits(
+                    per_origin=cfg.login_origin_limit, per_account=cfg.login_account_limit
+                ),
+            ),
         ),
         identity_refresh_session=RefreshSessionUseCase(
             users=users,
@@ -1849,6 +1860,13 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             reset_ttl=reset_ttl,
             base_url=cfg.app_base_url,
             unit_of_work=identity_unit_of_work,
+            attempts=AttemptGate(
+                InMemoryRequestLimiter(),
+                AttemptLimits(
+                    per_origin=cfg.password_reset_origin_limit,
+                    per_account=cfg.password_reset_account_limit,
+                ),
+            ),
         ),
         identity_set_password_with_token=SetPasswordWithTokenUseCase(
             users=users,

@@ -130,4 +130,5 @@ class JwtTokenIssuer:
         exato, então um sal por registro tornaria a consulta impossível. Argon2
         aqui seria, ao mesmo tempo, mais lento e não-funcional.
         """
-        return hashlib.sha256(refresh_token_value.encode("utf-8")).hexdigest()
+        # `surrogatepass`: o valor vem de quem pede: texto inválido é só um token desconhecido.
+        return hashlib.sha256(refresh_token_value.encode("utf-8", "surrogatepass")).hexdigest()

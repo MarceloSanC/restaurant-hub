@@ -131,7 +131,7 @@ class CreateUserUseCase:
         )
 
         memberships = link_units(user, command.unit_ids, self._units)
-        password_hash = self._hasher.hash(command.plain_password)
+        password_hash = self._hasher.hash(command.new_password.value)
         self._users.add(user, password_hash, memberships)
 
         return to_user_result(user, memberships)

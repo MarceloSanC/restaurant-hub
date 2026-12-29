@@ -276,6 +276,9 @@ def test_corpo_exato_por_faixa_para_toda_classe_das_duas_raizes(classe: type[Exc
         # Stage 13.6 — a única com campos a mais: as duas versões, para o cliente reler.
         excecao.expected_version, excecao.current_version = 1, 2
         versoes = {"expected_version": 1, "current_version": 2}
+    if isinstance(excecao, application_errors.TooManyAttemptsError):
+        # Issue #425 — a única que diz quando voltar.
+        excecao.retry_after = 7
     assert isinstance(excecao, IdentityError | IdentityApplicationError)
     resposta = handlers.build_error_response(excecao)
     corpo = json.loads(resposta.body)
@@ -295,6 +298,7 @@ def test_corpo_exato_por_faixa_para_toda_classe_das_duas_raizes(classe: type[Exc
     else:
         assert corpo == {"detail": _MENSAGEM_PLANTADA, "type": "identity_error", **versoes}
         assert "WWW-Authenticate" not in resposta.headers
+    assert resposta.headers.get("Retry-After") == ("7" if status == 429 else None)  # noqa: PLR2004
 
 
 def test_o_registrador_instala_o_mesmo_handler_nas_duas_raizes() -> None:

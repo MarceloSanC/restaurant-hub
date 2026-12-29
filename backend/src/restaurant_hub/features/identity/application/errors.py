@@ -53,6 +53,17 @@ class InvalidCredentialsError(IdentityApplicationError):
         super().__init__("credenciais inválidas")
 
 
+class TooManyAttemptsError(IdentityApplicationError):
+    """A origem, ou ela com o mesmo e-mail, passou do limite de tentativas do minuto.
+
+    A mensagem é a mesma nos dois limites, e com conta ou sem (ADR 0.0.0038).
+    """
+
+    def __init__(self, retry_after: int) -> None:
+        super().__init__("muitas tentativas; espere um pouco e tente de novo")
+        self.retry_after = retry_after
+
+
 class InvalidAccessTokenError(IdentityApplicationError):
     """Access token ausente, malformado, mal assinado ou expirado (Stage 2.4).
 

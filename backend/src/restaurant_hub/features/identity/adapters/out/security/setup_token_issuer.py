@@ -57,4 +57,5 @@ class Sha256SetupTokenIssuer:
         encontraria o registro que a emissão gravou. O que dispensa o salt é a
         entropia da entrada — não há dicionário de tokens a pré-computar.
         """
-        return hashlib.sha256(token_value.encode("utf-8")).hexdigest()
+        # `surrogatepass`: o valor vem de quem pede: texto inválido é só um link desconhecido.
+        return hashlib.sha256(token_value.encode("utf-8", "surrogatepass")).hexdigest()

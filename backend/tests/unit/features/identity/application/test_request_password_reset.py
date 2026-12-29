@@ -18,7 +18,12 @@ from restaurant_hub.features.identity.application.dtos.setup_tokens import (
     PasswordSetupToken,
     SetupTokenPurpose,
 )
+from restaurant_hub.features.identity.application.errors import TooManyAttemptsError
 from restaurant_hub.features.identity.application.use_cases import request_password_reset
+from restaurant_hub.features.identity.application.use_cases._attempt_limit import (
+    AttemptGate,
+    AttemptLimits,
+)
 from restaurant_hub.features.identity.application.use_cases.request_password_reset import (
     RequestPasswordResetUseCase,
 )
@@ -29,6 +34,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UserId,
 )
 from restaurant_hub.features.identity.domain.value_objects.role import Role
+from tests.fakes.features.identity.attempts import ORIGIN, open_gate
 from tests.fakes.features.identity.fake_password_hasher import FakePasswordHasher
 from tests.fakes.features.identity.fake_setup_token_issuer import FakeSetupTokenIssuer
 from tests.fakes.features.identity.in_memory_password_setup_token_repository import (
@@ -38,6 +44,7 @@ from tests.fakes.features.identity.in_memory_unit_of_work import InMemoryUnitOfW
 from tests.fakes.features.identity.in_memory_user_repository import InMemoryUserRepository
 from tests.fakes.shared.fake_clock import FakeClock
 from tests.fakes.shared.fake_id_generator import FakeIdGenerator
+from tests.fakes.shared.fake_request_limiter import FakeRequestLimiter
 from tests.fakes.shared.recording_email_sender import (
     EmailSenderFailure,
     RecordingEmailSender,
@@ -95,6 +102,7 @@ class Cenario:
         *,
         sender: RecordingEmailSender | None = None,
         tokens: InMemoryPasswordSetupTokenRepository | None = None,
+        attempts: AttemptGate | None = None,
     ) -> None:
         self.users = InMemoryUserRepository()
         self.tokens = tokens if tokens is not None else InMemoryPasswordSetupTokenRepository()
@@ -123,11 +131,12 @@ class Cenario:
             reset_ttl=_TTL,
             base_url=_BASE_URL,
             unit_of_work=self.unidade,
+            attempts=open_gate() if attempts is None else attempts,
         )
 
 
 def _comando(email: str) -> RequestPasswordResetCommand:
-    return RequestPasswordResetCommand(email=Email(email))
+    return RequestPasswordResetCommand(email=Email(email), origin=ORIGIN)
 
 
 class TestEmailCadastrado:
@@ -507,3 +516,19 @@ def test_conta_desativada_responde_como_email_desconhecido() -> None:
 
     assert cenario.tokens.tokens == {}
     assert cenario.sender.sent == ()
+
+
+def test_acima_do_limite_nao_consulta_nem_envia_com_conta_ou_sem() -> None:
+    """Issue #425 — a única recusa daqui, igual nos dois casos (ADR 0.0.0038)."""
+    mensagens = set()
+    for email in (_CADASTRADO, "ninguem@x.com"):
+        cenario = Cenario(attempts=AttemptGate(FakeRequestLimiter(), AttemptLimits(9, 1)))
+        cenario.use_case.execute(_comando(email))
+        enviados = len(cenario.sender.sent)
+
+        with pytest.raises(TooManyAttemptsError) as recusa:
+            cenario.use_case.execute(_comando(email))
+
+        assert len(cenario.sender.sent) == enviados
+        mensagens.add(str(recusa.value))
+    assert len(mensagens) == 1
