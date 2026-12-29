@@ -49,6 +49,9 @@ A Stage 9.1 acrescentou a `0013_catalog_products`: a tabela `products`, a primei
 (ADR 9.1.0001). O `downgrade` de um passo remove só ela.
 
 A Stage 9.2 acrescentou a `0014_inventory`: as duas tabelas do BC inventory (ADR 9.2.0001).
+
+A Stage 9.4 acrescentou a `0015_invoices`: notas recebidas, ligações de item de fornecedor e o
+tipo `invoice` no livro (ADRs 9.4.0001 e 9.4.0002).
 """
 
 import logging
@@ -59,7 +62,7 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import IntegrityError
 
-from tests.conftest import alembic_config
+from tests.conftest import alembic_config, truncar_tudo
 
 pytestmark = [pytest.mark.integration]
 
@@ -95,6 +98,14 @@ _TABELAS_DE_SCHEDULING = {
 
 # Stage 9.2 — as duas do BC inventory, criadas pela `0014_inventory`.
 _TABELAS_DE_INVENTORY = {"ingredients", "stock_entries"}
+# Stage 9.4 — as duas da `0015_invoices`.
+_TABELAS_DE_NOTA = {"invoices", "supplier_item_links"}
+
+
+@pytest.fixture(autouse=True)
+def _sem_linhas_de_outros_testes(engine: Engine) -> None:
+    """O `downgrade` da `0015` recusa um livro com lançamento de nota, que outro teste deixaria."""
+    truncar_tudo(engine)
 
 
 def _tabelas(engine: Engine) -> set[str]:
@@ -212,7 +223,11 @@ def test_downgrade_remove_o_que_o_upgrade_criou(engine: Engine, database_url: st
     try:
         command.downgrade(config, "base")
         restantes = _tabelas(engine) & (
-            _TABELAS_ESPERADAS | _TABELAS_DE_STAFF | _TABELAS_DE_SCHEDULING | _TABELAS_DE_INVENTORY
+            _TABELAS_ESPERADAS
+            | _TABELAS_DE_STAFF
+            | _TABELAS_DE_SCHEDULING
+            | _TABELAS_DE_INVENTORY
+            | _TABELAS_DE_NOTA
         )
         assert restantes == set(), f"downgrade deixou tabelas para trás: {sorted(restantes)}"
     finally:
@@ -220,7 +235,11 @@ def test_downgrade_remove_o_que_o_upgrade_criou(engine: Engine, database_url: st
 
     # E o upgrade de volta reconstrói tudo — o par é reversível, não só destrutivo.
     assert _tabelas(engine) >= (
-        _TABELAS_ESPERADAS | _TABELAS_DE_STAFF | _TABELAS_DE_SCHEDULING | _TABELAS_DE_INVENTORY
+        _TABELAS_ESPERADAS
+        | _TABELAS_DE_STAFF
+        | _TABELAS_DE_SCHEDULING
+        | _TABELAS_DE_INVENTORY
+        | _TABELAS_DE_NOTA
     )
 
 
@@ -766,3 +785,59 @@ def test_downgrade_da_0014_remove_so_as_tabelas_de_inventory(
     finally:
         command.upgrade(config, "head")
     assert _tabelas(engine) >= _TABELAS_DE_INVENTORY
+
+
+# ---------------------------------------------------------------------------
+# Stage 9.4 — `0015_invoices` (ADRs 9.4.0001 e 9.4.0002)
+# ---------------------------------------------------------------------------
+
+_LANCAMENTO_MANUAL = (
+    "INSERT INTO stock_entries (tenant_id, unit_id, ingredient_id, number, kind, delta, "
+    "balance_after, recorded_by, recorded_at) "
+    "VALUES ('t1', 'u1', 'i1', 1, 'receipt', 2, 2, 'ana', now())"
+)
+_NOTA = (
+    "INSERT INTO invoices (id, tenant_id, unit_id, access_key, supplier_tax_id, supplier_name, "
+    "issued_at, received_by, received_at) "
+    "VALUES ('n1', 't1', 'u1', 'chave', '11222333000181', 'F', now(), 'ana', now())"
+)
+_LANCAMENTO_DE_NOTA = (
+    "INSERT INTO stock_entries (tenant_id, unit_id, ingredient_id, number, kind, delta, "
+    "balance_after, recorded_by, recorded_at, invoice_id, invoice_item) "
+    "VALUES ('t1', 'u1', 'i1', 2, 'invoice', 2, 4, 'ana', now(), 'n1', 1)"
+)
+
+
+@pytest.mark.slow
+def test_a_0015_preserva_o_livro_e_so_volta_sem_lancamento_de_nota(
+    engine: Engine, database_url: str
+) -> None:
+    config = alembic_config(database_url)
+    try:
+        command.downgrade(config, "0014")
+        assert _tabelas(engine) & _TABELAS_DE_NOTA == set()
+        with engine.begin() as conexao:
+            conexao.execute(
+                text("INSERT INTO ingredients VALUES ('i1', 't1', 'Tomate', 'kg')"),
+            )
+            conexao.execute(text(_LANCAMENTO_MANUAL))
+
+        command.upgrade(config, "0015")
+        assert _tabelas(engine) >= _TABELAS_DE_NOTA
+        with engine.begin() as conexao:
+            conexao.execute(text(_NOTA))
+            conexao.execute(text(_LANCAMENTO_DE_NOTA))
+        with pytest.raises(IntegrityError):
+            command.downgrade(config, "0014")
+
+        with engine.begin() as conexao:
+            conexao.execute(text("DELETE FROM stock_entries WHERE kind = 'invoice'"))
+        command.downgrade(config, "0014")
+        with engine.connect() as conexao:
+            livro = conexao.execute(text("SELECT number, kind FROM stock_entries")).all()
+        assert [tuple(linha) for linha in livro] == [(1, "receipt")]
+    finally:
+        with engine.begin() as conexao:
+            conexao.execute(text("DELETE FROM stock_entries"))
+            conexao.execute(text("DELETE FROM ingredients"))
+        command.upgrade(config, "head")

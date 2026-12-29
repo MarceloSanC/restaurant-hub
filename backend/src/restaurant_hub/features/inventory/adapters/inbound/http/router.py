@@ -1,4 +1,4 @@
-"""Rotas HTTP do BC inventory (Stage 9.2).
+"""Rotas HTTP do BC inventory (Stage 9.2); as da nota de compra moram em `invoices_router.py`.
 
 Adapter fino: valida identificadores, autoriza a permissão na unidade do path, converte o
 corpo, chama **um** use case e mapeia o result. O tenant de todo command sai do escopo

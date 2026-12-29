@@ -16,6 +16,7 @@ from restaurant_hub.features.inventory.domain.exceptions.errors import (
     InvalidIdentifierError,
     InvalidStockEntryError,
 )
+from restaurant_hub.features.inventory.domain.value_objects.invoice_origin import InvoiceOrigin
 from restaurant_hub.features.inventory.domain.value_objects.stock_address import StockAddress
 
 MAX_NOTE_LENGTH: Final = 500
@@ -24,17 +25,19 @@ MAX_NOTE_LENGTH: Final = 500
 class EntryKind(StrEnum):
     """O que o lançamento registra.
 
-    Conjunto fechado. A entrada por nota (Stage 9.4) e a baixa por venda (Stage 9.6) são
-    tipos próprios, que cada Stage acrescenta com a sua migration: aqui não há valor sem uso.
+    Conjunto fechado. A baixa por venda (Stage 9.6) é tipo próprio, que ela acrescenta com a
+    sua migration: aqui não há valor sem uso.
     """
 
     RECEIPT = "receipt"
     LOSS = "loss"
     COUNT = "count"
     REVERSAL = "reversal"
+    INVOICE = "invoice"
 
 
-# Os tipos que um estorno desfaz (regra em `StockPosition.reverse`).
+# Os tipos que um estorno avulso desfaz (regra em `StockPosition.reverse`). O da nota sai com a
+# nota inteira (`ReceivedInvoice.reverse`).
 REVERSIBLE_KINDS: Final = frozenset({EntryKind.RECEIPT, EntryKind.LOSS})
 
 
@@ -79,6 +82,7 @@ class StockEntry:
         balance_after: o saldo depois dele; na contagem, a quantidade contada.
         stamp: quem, quando e a observação.
         reverses: no estorno, o número do lançamento desfeito; nos outros, `None`.
+        invoice: na entrada por nota, a nota e o item; nos outros, `None`.
     """
 
     address: StockAddress
@@ -88,6 +92,7 @@ class StockEntry:
     balance_after: Decimal
     stamp: EntryStamp
     reverses: int | None = None
+    invoice: InvoiceOrigin | None = None
 
     def __post_init__(self) -> None:
         if self.number < 1:
@@ -98,12 +103,14 @@ class StockEntry:
             raise InvalidStockEntryError("só o estorno, e todo estorno, aponta um lançamento")
         if self.reverses is not None and not 1 <= self.reverses < self.number:
             raise InvalidStockEntryError("o estorno aponta um lançamento anterior")
+        if (self.kind is EntryKind.INVOICE) != (self.invoice is not None):
+            raise InvalidStockEntryError("só a entrada por nota, e toda ela, aponta uma nota")
         if not self._delta_matches_kind():
             raise InvalidStockEntryError(f"variação incoerente com o tipo {self.kind.value!r}")
 
     def _delta_matches_kind(self) -> bool:
         match self.kind:
-            case EntryKind.RECEIPT:
+            case EntryKind.RECEIPT | EntryKind.INVOICE:
                 return self.delta > 0
             case EntryKind.LOSS:
                 return self.delta < 0

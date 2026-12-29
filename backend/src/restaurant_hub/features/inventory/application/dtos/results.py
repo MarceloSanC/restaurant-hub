@@ -41,7 +41,7 @@ class StockEntryResult:
 
     Attributes:
         number: a posição no livro do insumo na unidade.
-        kind: `receipt`, `loss`, `count` ou `reversal`.
+        kind: `receipt`, `loss`, `count`, `reversal` ou `invoice`.
         delta: a variação, com sinal.
         balance_after: o saldo depois dele; na contagem, a quantidade contada.
         negative: o saldo ficou negativo (ADR 9.2.0001 §4).
@@ -49,6 +49,7 @@ class StockEntryResult:
         recorded_at: quando.
         note: a observação, se houve.
         reverses: no estorno, o número do lançamento desfeito.
+        invoice_id: na entrada por nota, a nota recebida.
     """
 
     number: int
@@ -60,6 +61,7 @@ class StockEntryResult:
     recorded_at: datetime
     note: str | None
     reverses: int | None
+    invoice_id: str | None
 
 
 def to_ingredient_result(ingredient: Ingredient) -> IngredientResult:
@@ -90,4 +92,5 @@ def to_stock_entry_result(entry: StockEntry, measure: Measure) -> StockEntryResu
         recorded_at=entry.stamp.recorded_at,
         note=entry.stamp.note,
         reverses=entry.reverses,
+        invoice_id=None if entry.invoice is None else entry.invoice.invoice_id,
     )

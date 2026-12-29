@@ -20,15 +20,20 @@ from restaurant_hub.features.inventory.application.errors import (
     IngredientNotFoundError,
     InvalidStockRequestError,
     InventoryApplicationError,
+    InvoiceAlreadyReceivedError,
+    InvoiceItemsPendingError,
     InvoiceNotAcceptedError,
+    InvoiceNotFoundError,
     InvoiceTooLargeError,
     StockEntryNotFoundError,
     UnreadableInvoiceError,
 )
 from restaurant_hub.features.inventory.domain.exceptions.errors import (
     EntryAlreadyReversedError,
+    EntryBelongsToInvoiceError,
     EntryNotReversibleError,
     EntryPrecedesCountError,
+    InvalidConversionFactorError,
     InvalidEntryNoteError,
     InvalidIdentifierError,
     InvalidIngredientNameError,
@@ -36,6 +41,8 @@ from restaurant_hub.features.inventory.domain.exceptions.errors import (
     InvalidQuantityError,
     InvalidStockEntryError,
     InventoryError,
+    InvoiceAlreadyReversedError,
+    InvoicePrecedesCountError,
 )
 
 type InventoryFailure = InventoryError | InventoryApplicationError
@@ -67,6 +74,13 @@ INVENTORY_ERROR_STATUS: Final[dict[type[InventoryFailure], int]] = {
     UnreadableInvoiceError: HTTP_UNPROCESSABLE,
     InvoiceNotAcceptedError: HTTP_UNPROCESSABLE,
     InvalidInvoiceError: HTTP_UNPROCESSABLE,
+    InvalidConversionFactorError: HTTP_UNPROCESSABLE,
+    InvoiceNotFoundError: HTTP_NOT_FOUND,
+    InvoiceAlreadyReceivedError: HTTP_CONFLICT,
+    InvoiceItemsPendingError: HTTP_CONFLICT,
+    EntryBelongsToInvoiceError: HTTP_CONFLICT,
+    InvoiceAlreadyReversedError: HTTP_CONFLICT,
+    InvoicePrecedesCountError: HTTP_CONFLICT,
 }
 
 _CAMEL_BOUNDARY: Final = re.compile(r"(?<!^)(?=[A-Z])")

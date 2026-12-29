@@ -7,7 +7,7 @@ traduz é `adapters/out/identity/local_access_guard.py`.
 **Duas permissões** (ADR 9.2.0002):
 
 - `manage_stock`, **por unidade**: ver saldo e histórico, lançar, contar, cadastrar insumo e
-  apagar o que não tem lançamento;
+  apagar o que não tem lançamento; dar entrada em nota, estorná-la e ligar item de fornecedor;
 - `manage_tenant`, do **restaurante inteiro**: renomear insumo, porque o nome aparece no
   estoque de todas as unidades.
 

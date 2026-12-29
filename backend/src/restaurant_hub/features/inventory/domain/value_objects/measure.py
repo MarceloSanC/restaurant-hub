@@ -2,7 +2,8 @@
 
 Cada unidade de medida tem uma **escala**: quantas casas decimais uma quantidade nela pode
 ter. A quantidade é `Decimal` e nunca é arredondada: casa a mais é recusada, porque
-arredondar em silêncio faria o saldo divergir do que a pessoa digitou (ADR 9.2.0001 §3).
+arredondar em silêncio faria o saldo divergir do que a pessoa digitou (ADR 9.2.0001 §3). Quem
+converte o item de uma nota arredonda antes de chegar aqui (`conversion_factor.py`).
 """
 
 from dataclasses import dataclass

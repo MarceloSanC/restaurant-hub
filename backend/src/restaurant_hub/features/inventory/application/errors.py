@@ -70,3 +70,25 @@ class InvoiceNotAcceptedError(InventoryApplicationError):
 
     def __init__(self, reason: str) -> None:
         super().__init__(f"a nota não dá entrada no estoque: {reason}")
+
+
+class InvoiceNotFoundError(InventoryApplicationError):
+    """Nota inexistente na unidade; a de outra unidade é indistinguível."""
+
+    def __init__(self, invoice_id: str) -> None:
+        super().__init__(f"nota não encontrada: {invoice_id!r}")
+
+
+class InvoiceAlreadyReceivedError(InventoryError):
+    """A mesma nota já está no estoque do restaurante, nesta unidade ou em outra."""
+
+    def __init__(self, access_key: str) -> None:
+        super().__init__(f"esta nota já deu entrada no estoque do restaurante: {access_key}")
+
+
+class InvoiceItemsPendingError(InventoryError):
+    """Há item sem ligação que sirva, e a nota não entra pela metade."""
+
+    def __init__(self, item_numbers: list[int]) -> None:
+        items = ", ".join(str(number) for number in item_numbers)
+        super().__init__(f"ligue os itens pendentes a um insumo antes de dar entrada: {items}")

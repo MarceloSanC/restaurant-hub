@@ -79,10 +79,11 @@ _BOUNDED_CONTEXTS = (
 # Medido em 2026-12-28 (Stage 9.1): catalog 9 — 5 de domínio e 4 de aplicação.
 # Medido em 2026-12-28 (Stage 9.2): inventory 13 — 8 de domínio e 5 de aplicação.
 # Medido em 2026-12-28 (Stage 9.3): inventory 17 — mais as quatro da leitura da nota.
+# Medido em 2026-12-28 (Stage 9.4): inventory 24 — mais as sete da entrada pela nota.
 _TOTAIS_MINIMOS = {
     "catalog": 9,
     "identity": 28,
-    "inventory": 17,
+    "inventory": 24,
     "scheduling": 35,
     "staff": 18,
     "timeclock": 6,

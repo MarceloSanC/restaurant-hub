@@ -87,6 +87,9 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     "products",
     # Stage 9.2 — BC inventory: o livro antes do insumo, que ele referencia com `RESTRICT`.
     "stock_entries",
+    # Stage 9.4 — as notas, depois dos lançamentos que as apontam, e as ligações de item.
+    "invoices",
+    "supplier_item_links",
     "ingredients",
 )
 

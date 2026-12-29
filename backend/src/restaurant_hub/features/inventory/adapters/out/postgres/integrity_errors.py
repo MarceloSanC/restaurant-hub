@@ -1,8 +1,9 @@
 """Nome da constraint violada, para o repositório traduzir (forma do ADR 3.3.0004).
 
-Só duas constraints são alcançáveis por pedido legítimo, e cada repositório compara o nome na
-operação em curso: o nome repetido de insumo e a FK do lançamento, que responde dos dois
-lados — ao apagar insumo com histórico e ao lançar em insumo que acabou de ser apagado.
+Só quatro constraints são alcançáveis por pedido legítimo, e cada repositório compara o nome na
+operação em curso: o nome repetido de insumo; a FK do lançamento, que responde dos dois lados —
+ao apagar insumo com histórico e ao lançar em insumo que acabou de ser apagado; a FK da ligação
+de item de fornecedor, pelo mesmo motivo; e a chave de acesso de nota que já está no estoque.
 Qualquer outra sobe intacta: vesti-la de erro de negócio esconderia um defeito.
 """
 
