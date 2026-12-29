@@ -57,7 +57,7 @@ _MODULO_SCHEDULING = "restaurant_hub.features.scheduling"
 # Stage 9.2 (4º BC).
 _MODULO_INVENTORY = "restaurant_hub.features.inventory"
 _MODULO_STAFF = "restaurant_hub.features.staff"
-# Stage 7.2: o quarto BC, sem aresta com os outros.
+# Stage 7.2; as três arestas dele são da Stage 7.4.
 _MODULO_TIMECLOCK = "restaurant_hub.features.timeclock"
 _MODULO_CATALOG = "restaurant_hub.features.catalog"
 
@@ -93,6 +93,13 @@ _PAR_DE_INVENTORY_IDENTITY = (
     "restaurant_hub.features.inventory.adapters.out.identity.* -> "
     "restaurant_hub.features.identity.application.facade"
 )
+# Stage 7.4 (ADR 7.4.0002): timeclock lê identity, staff e scheduling, um par por gateway. A
+# forma deles é cobrada no teste de timeclock.
+_PARES_DE_TIMECLOCK = [
+    f"restaurant_hub.features.timeclock.adapters.out.{vizinho}.* -> "
+    f"restaurant_hub.features.{vizinho}.application.facade"
+    for vizinho in ("identity", "staff", "scheduling")
+]
 _GATEWAY = _STAFF / "adapters" / "out" / "identity" / "local_identity_gateway.py"
 # Issue #47 (ADR 0.0.0016): o segundo consumidor da mesma aresta — o `AccessGuard`
 # que até ali era `_IdentityAccessGuard`, no composition root.
@@ -263,6 +270,7 @@ def test_ca13_o_contrato_bc_independence_tem_exatamente_os_pares_das_fachadas() 
         _PAR_DE_SCHEDULING_IDENTITY,
         _PAR_DE_CATALOG,
         _PAR_DE_INVENTORY_IDENTITY,
+        *_PARES_DE_TIMECLOCK,
     ], (
         f"o contrato `bc-independence` tem outra lista de supressões: {pares}. "
         "As arestas entre os BCs são `staff.adapters.out.identity.* -> "

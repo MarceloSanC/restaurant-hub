@@ -14,7 +14,7 @@ from functools import lru_cache
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-from pydantic import field_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 # Os valores de `APP_ENV` em que valem os defaults e adapters de desenvolvimento
@@ -49,6 +49,29 @@ def _normalize_origin(raw: str) -> str:
     return f"{parts.scheme}://{host}{suffix}"
 
 
+class TimeclockSourceSettings(BaseModel):
+    """Um relógio de ponto no RHiD e a unidade que ele atende (Stage 7.4, ADR 7.4.0001).
+
+    Só dado de configuração: quem confere uma fonte contra a outra é o adapter.
+    """
+
+    # `extra="forbid"`: um campo com o nome errado calaria uma parte da configuração.
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
+
+    tenant_id: str = Field(min_length=1)
+    unit_id: str = Field(min_length=1)
+    # Identidade das marcações guardadas: trocar o texto recomeça a leitura do zero.
+    source_id: str = Field(min_length=1)
+    name: str = Field(min_length=1)
+    # O operador do RHiD criado só para a integração, com o mínimo de acesso.
+    email: SecretStr = Field(min_length=1)
+    password: SecretStr = Field(min_length=1)
+    domain: str | None = None
+    equipment_id: int = Field(gt=0)
+    route: Literal["device", "collector"] = "device"
+    clock_device_ids: frozenset[int] = frozenset()
+
+
 class Settings(BaseSettings):
     """Configurações da aplicação carregadas do ambiente ou do arquivo .env."""
 
@@ -57,6 +80,9 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         # Ignora variáveis de ambiente extras não declaradas aqui
         extra="ignore",
+        # Erro de validação não repete o valor recebido: ele pode ser um segredo, e o
+        # texto do erro vai para o log do boot.
+        hide_input_in_errors=True,
     )
 
     # ---------------------------------------------------------------------------
@@ -188,6 +214,18 @@ class Settings(BaseSettings):
     # recuperado pelo pedido público de redefinição de senha, como qualquer
     # convite. Em horas, como o do convite, porque é o mesmo tipo de coisa.
     handover_link_ttl_hours: int = 168
+
+    # ---------------------------------------------------------------------------
+    # Relógio de ponto (Stage 7.4, ADR 7.4.0001)
+    # ---------------------------------------------------------------------------
+    # As fontes de marcações, uma lista em JSON. Vazia: nenhuma unidade tem relógio, e a
+    # app sobe do mesmo jeito. A credencial do RHiD mora só aqui, nunca no banco.
+    timeclock_sources: tuple[TimeclockSourceSettings, ...] = ()
+
+    # O segredo que troca o CPF pelo código da pessoa. Obrigatório com alguma fonte
+    # declarada, com 32 bytes ou mais. **Trocá-lo muda todos os códigos**: os vínculos
+    # gravados deixam de casar com as marcações novas.
+    timeclock_person_key: SecretStr = SecretStr("")
 
     # ---------------------------------------------------------------------------
     # Logging

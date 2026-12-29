@@ -72,6 +72,11 @@ _PAR_DE_SCHEDULING_IDENTITY = (
     "restaurant_hub.features.scheduling.adapters.out.identity.* -> "
     "restaurant_hub.features.identity.application.facade"
 )
+# Stage 7.4 (ADR 7.4.0002): scheduling do lado importado. A forma é cobrada no teste de timeclock.
+_PAR_DE_TIMECLOCK = (
+    "restaurant_hub.features.timeclock.adapters.out.scheduling.* -> "
+    "restaurant_hub.features.scheduling.application.facade"
+)
 _GATEWAY = _SCHEDULING / "adapters" / "out" / "staff" / "local_staff_read_adapter.py"
 _GUARD = _SCHEDULING / "adapters" / "out" / "identity" / "local_access_guard.py"
 # Issue #322 — o segundo adapter da mesma aresta: o diretório de e-mails de login do aviso de
@@ -274,13 +279,14 @@ def test_o_vocabulario_proibido_nao_contem_identificador_proprio_do_bc() -> None
     )
 
 
-def test_ca18_os_pares_que_tocam_scheduling_sao_os_das_duas_arestas() -> None:
+def test_ca18_os_pares_que_tocam_scheduling_sao_os_das_tres_arestas() -> None:
     """A supressão que ninguém decidiu é a que este teste guarda — para scheduling.
 
     O `ignore_imports` é o caminho de menor resistência no dia em que um import cross-BC
-    aparecer. Há **dois** pares envolvendo scheduling, ambos decididos: o gateway sobre a
-    fachada de staff (ADR 4.4.0004) e o guard sobre a fachada de identity (ADR 4.5.0003).
-    Qualquer outro — scheduling do lado importado, um terceiro pacote — reprova aqui. A
+    aparecer. Há **três** pares envolvendo scheduling, todos decididos: o gateway sobre a
+    fachada de staff (ADR 4.4.0004), o guard sobre a fachada de identity (ADR 4.5.0003) e, com
+    scheduling do lado importado, a leitura da escala por timeclock (ADR 7.4.0002). Qualquer
+    outro reprova aqui. A
     lista exata do contrato inteiro é cobrada no teste de staff.
     """
     contrato = _contrato_bc_independence()
@@ -290,10 +296,15 @@ def test_ca18_os_pares_que_tocam_scheduling_sao_os_das_duas_arestas() -> None:
 
     tocando_scheduling = [par for par in pares if _MODULO_SCHEDULING in par]
 
-    assert tocando_scheduling == [_PAR_DE_SCHEDULING, _PAR_DE_SCHEDULING_IDENTITY], (
+    assert tocando_scheduling == [
+        _PAR_DE_SCHEDULING,
+        _PAR_DE_SCHEDULING_IDENTITY,
+        _PAR_DE_TIMECLOCK,
+    ], (
         f"o contrato `bc-independence` suprime import envolvendo scheduling: "
         f"{tocando_scheduling}. As arestas de scheduling são o gateway sobre a fachada de "
-        f"staff (ADR 4.4.0004) e o guard sobre a fachada de identity (ADR 4.5.0003)."
+        f"staff (ADR 4.4.0004), o guard sobre a fachada de identity (ADR 4.5.0003) e a "
+        f"leitura de timeclock sobre a fachada de scheduling (ADR 7.4.0002)."
     )
 
 

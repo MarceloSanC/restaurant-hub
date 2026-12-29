@@ -106,6 +106,7 @@ from restaurant_hub.features.identity.adapters.out.security.setup_token_issuer i
 from restaurant_hub.features.identity.application.facade import (
     IdentityAccessFacade,
     IdentityFacade,
+    IdentityUnitFacade,
 )
 from restaurant_hub.features.identity.application.use_cases.authenticate_user import (
     AuthenticateUserUseCase,
@@ -136,6 +137,9 @@ from restaurant_hub.features.identity.application.use_cases.get_login_emails imp
 )
 from restaurant_hub.features.identity.application.use_cases.get_my_account import (
     GetMyAccountUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.get_unit_timezone import (
+    GetUnitTimezoneUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.invite_owner import (
     InviteOwnerUseCase,
@@ -255,6 +259,7 @@ from restaurant_hub.features.scheduling.adapters.out.postgres.schedule_repositor
 from restaurant_hub.features.scheduling.adapters.out.staff.local_staff_read_adapter import (
     LocalStaffReadAdapter,
 )
+from restaurant_hub.features.scheduling.application.facade import ScheduleReadFacade
 from restaurant_hub.features.scheduling.application.ports.out.access_guard import (
     AccessGuard as SchedulingAccessGuard,
 )
@@ -379,6 +384,60 @@ from restaurant_hub.features.staff.application.use_cases.set_job_function_units 
 )
 from restaurant_hub.features.staff.application.use_cases.unlink_login import (
     UnlinkLoginUseCase,
+)
+
+# --- timeclock (Stage 7.4) — adapters, o guard e os use cases, num bloco próprio; sem rota
+from restaurant_hub.features.timeclock.adapters.out.controlid.configured_sources import (
+    ConfiguredSources,
+)
+from restaurant_hub.features.timeclock.adapters.out.controlid.rhid_client import RhidClient
+from restaurant_hub.features.timeclock.adapters.out.controlid.rhid_time_record_source import (
+    RhidTimeRecordSource,
+)
+from restaurant_hub.features.timeclock.adapters.out.identity.local_access_guard import (
+    LocalAccessGuard as TimeclockLocalAccessGuard,
+)
+from restaurant_hub.features.timeclock.adapters.out.identity.local_unit_timezone import (
+    LocalUnitTimezone,
+)
+from restaurant_hub.features.timeclock.adapters.out.postgres.clock_person_link_repository import (
+    PostgresClockPersonLinkRepository,
+)
+from restaurant_hub.features.timeclock.adapters.out.postgres.time_record_repository import (
+    PostgresTimeRecordRepository,
+)
+from restaurant_hub.features.timeclock.adapters.out.postgres.tolerance_config_repository import (
+    PostgresToleranceConfigRepository,
+)
+from restaurant_hub.features.timeclock.adapters.out.scheduling.local_schedule_read_adapter import (
+    LocalScheduleReadAdapter,
+)
+from restaurant_hub.features.timeclock.adapters.out.staff.local_staff_read_adapter import (
+    LocalStaffReadAdapter as TimeclockLocalStaffReadAdapter,
+)
+from restaurant_hub.features.timeclock.application.ports.out.access_guard import (
+    AccessGuard as TimeclockAccessGuard,
+)
+from restaurant_hub.features.timeclock.application.use_cases.get_attendance import (
+    GetAttendanceUseCase,
+)
+from restaurant_hub.features.timeclock.application.use_cases.get_tolerances import (
+    GetTolerancesUseCase,
+)
+from restaurant_hub.features.timeclock.application.use_cases.link_clock_person import (
+    LinkClockPersonUseCase,
+)
+from restaurant_hub.features.timeclock.application.use_cases.list_clock_people import (
+    ListClockPeopleUseCase,
+)
+from restaurant_hub.features.timeclock.application.use_cases.sync_time_records import (
+    SyncTimeRecordsUseCase,
+)
+from restaurant_hub.features.timeclock.application.use_cases.unlink_clock_person import (
+    UnlinkClockPersonUseCase,
+)
+from restaurant_hub.features.timeclock.application.use_cases.update_tolerances import (
+    UpdateTolerancesUseCase,
 )
 from restaurant_hub.shared.application.ports.out.email_sender import EmailSender
 from restaurant_hub.shared.infrastructure.clock.system_clock import SystemClock
@@ -531,6 +590,17 @@ class ApplicationDependencies:
     inventory_reverse_entry: ReverseEntryUseCase
     # Anotado com o port, como o guard dos outros BCs: é o consumido pela borda.
     inventory_access_guard: InventoryAccessGuard
+
+    # --- timeclock (Stage 7.4) -----------------------------------------------
+    timeclock_get_attendance: GetAttendanceUseCase
+    timeclock_get_tolerances: GetTolerancesUseCase
+    timeclock_link_clock_person: LinkClockPersonUseCase
+    timeclock_list_clock_people: ListClockPeopleUseCase
+    timeclock_sync_time_records: SyncTimeRecordsUseCase
+    timeclock_unlink_clock_person: UnlinkClockPersonUseCase
+    timeclock_update_tolerances: UpdateTolerancesUseCase
+    # Anotado com o port, como o guard dos outros BCs: é o que a borda da 7.5 vai consumir.
+    timeclock_access_guard: TimeclockAccessGuard
 
     # --- operação (issue #329) -----------------------------------------------
     # A sonda do `GET /health`, com `Engine` próprio (ADR 0.0.0033).
@@ -718,6 +788,32 @@ def wire_dependencies(
     inventory_ingredients = PostgresIngredientRepository(engine)
     inventory_entries = PostgresStockEntryRepository(engine)
     inventory_access_guard = InventoryLocalAccessGuard(
+        access=IdentityAccessFacade(authorize_action=authorize_action),
+        authenticate_request=guard.authenticate_principal,
+    )
+
+    # Timeclock (Stage 7.4): três repositórios sobre o **mesmo** `Engine`, o relógio do RHiD sobre
+    # as fontes da configuração, e um gateway por vizinho lido (ADR 7.4.0002), cada um sobre a
+    # fachada do vizinho e os **mesmos** repositórios que servem as rotas dele.
+    timeclock_catalog = ConfiguredSources.from_declarations(cfg.timeclock_sources)
+    timeclock_source = RhidTimeRecordSource(
+        client=RhidClient(),
+        resolve_config=timeclock_catalog.resolve,
+        person_key=timeclock_catalog.person_key(cfg.timeclock_person_key),
+    )
+    timeclock_records = PostgresTimeRecordRepository(engine)
+    timeclock_links = PostgresClockPersonLinkRepository(engine)
+    timeclock_config = PostgresToleranceConfigRepository(engine)
+    timeclock_timezones = LocalUnitTimezone(
+        IdentityUnitFacade(get_unit_timezone=GetUnitTimezoneUseCase(units=units))
+    )
+    timeclock_staff = TimeclockLocalStaffReadAdapter(
+        StaffReadFacade(employees=staff_employees, job_functions=staff_job_functions)
+    )
+    timeclock_schedule = LocalScheduleReadAdapter(
+        ScheduleReadFacade(schedules=scheduling_schedules, config=scheduling_settings)
+    )
+    timeclock_access_guard = TimeclockLocalAccessGuard(
         access=IdentityAccessFacade(authorize_action=authorize_action),
         authenticate_request=guard.authenticate_principal,
     )
@@ -1059,6 +1155,48 @@ def wire_dependencies(
             guard=inventory_access_guard,
         ),
         inventory_access_guard=inventory_access_guard,
+        timeclock_get_attendance=GetAttendanceUseCase(
+            schedule=timeclock_schedule,
+            staff=timeclock_staff,
+            records=timeclock_records,
+            links=timeclock_links,
+            catalog=timeclock_catalog,
+            config=timeclock_config,
+            timezones=timeclock_timezones,
+            guard=timeclock_access_guard,
+        ),
+        timeclock_get_tolerances=GetTolerancesUseCase(
+            config=timeclock_config, guard=timeclock_access_guard
+        ),
+        timeclock_link_clock_person=LinkClockPersonUseCase(
+            records=timeclock_records,
+            links=timeclock_links,
+            staff=timeclock_staff,
+            guard=timeclock_access_guard,
+        ),
+        timeclock_list_clock_people=ListClockPeopleUseCase(
+            source=timeclock_source,
+            catalog=timeclock_catalog,
+            records=timeclock_records,
+            links=timeclock_links,
+            timezones=timeclock_timezones,
+            guard=timeclock_access_guard,
+        ),
+        timeclock_sync_time_records=SyncTimeRecordsUseCase(
+            source=timeclock_source,
+            catalog=timeclock_catalog,
+            records=timeclock_records,
+            timezones=timeclock_timezones,
+            clock=clock,
+            guard=timeclock_access_guard,
+        ),
+        timeclock_unlink_clock_person=UnlinkClockPersonUseCase(
+            links=timeclock_links, guard=timeclock_access_guard
+        ),
+        timeclock_update_tolerances=UpdateTolerancesUseCase(
+            config=timeclock_config, guard=timeclock_access_guard
+        ),
+        timeclock_access_guard=timeclock_access_guard,
         database_health_check=DatabaseHealthCheck(cfg.database_url),
     )
 

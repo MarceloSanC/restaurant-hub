@@ -57,9 +57,8 @@ própria, e não um método a mais em `IdentityFacade`, porque o consumidor é o
 o gateway de staff não precisa do fuso, e quem precisa do fuso não precisa de
 provisionar conta. Valem as três propriedades — primitivos, sem tradução, sem
 autorizar —, e o endereço é o par (tenant, unidade): unidade de outro tenant é
-`None`, como a inexistente. Ainda **não** é montada no `composition_root`: nenhum
-BC a consome, e o port de leitura do consumidor nasce com ele (o par nomeado no
-`.importlinter` também). A montagem entra no mesmo PR do primeiro consumidor.
+`None`, como a inexistente. O primeiro consumidor é timeclock (Stage 7.4, ADR
+7.4.0002), que a lê por `timeclock/adapters/out/identity/`.
 
 A fachada é montada **uma vez**, no `composition_root`, sobre os **mesmos
 repositórios, `EmailSender` e `Clock`** que servem as rotas de identity — um
