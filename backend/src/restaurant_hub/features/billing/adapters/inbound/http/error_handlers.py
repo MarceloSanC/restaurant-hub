@@ -3,7 +3,8 @@
 Um handler só, registrado sobre as **duas** raízes do BC (ADR 3.9.0001 §4);
 `tests/unit/test_status_map.py` cobra o registro e a totalidade do mapa. As faixas são as dos
 outros BCs: 404 para o recurso do path, 409 para conflito com estado gravado, 422 para conteúdo
-inválido. **Sem 401 nem 403**: são de identity, com corpo constante (L-BG1).
+inválido. **401 e o 403 de permissão são de identity**, com corpo constante (L-BG1); o 403 daqui é
+o do restaurante que só consulta, e traz `code` porque a tela precisa distingui-lo (ADR 13.4.0001).
 
 `InvalidPlanError` e `CollectionNotFoundError` não nascem de pedido nenhum hoje: a primeira
 impede o boot e a segunda é do provedor de cobrança (Stage 13.3). Têm entrada porque o mapa é
@@ -33,10 +34,12 @@ from restaurant_hub.features.billing.domain.exceptions.errors import (
     InvalidSubscriptionError,
     NotTheNextPeriodError,
     PeriodAlreadyPaidError,
+    SubscriptionReadOnlyError,
 )
 
 type BillingFailure = BillingError | BillingApplicationError
 
+HTTP_FORBIDDEN: Final = 403
 HTTP_NOT_FOUND: Final = 404
 HTTP_CONFLICT: Final = 409
 HTTP_UNPROCESSABLE: Final = 422
@@ -46,6 +49,7 @@ BILLING_ERROR_TYPE: Final = "billing_error"
 BILLING_ERROR_STATUS: Final[dict[type[BillingFailure], int]] = {
     RestaurantNotFoundError: HTTP_NOT_FOUND,
     CollectionNotFoundError: HTTP_NOT_FOUND,
+    SubscriptionReadOnlyError: HTTP_FORBIDDEN,
     PeriodAlreadyPaidError: HTTP_CONFLICT,
     NotTheNextPeriodError: HTTP_CONFLICT,
     InvalidIdentifierError: HTTP_UNPROCESSABLE,

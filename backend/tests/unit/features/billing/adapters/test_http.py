@@ -50,6 +50,8 @@ _EM_TESTE = {
     "unit_count": 2,
     "unit_price": "10.00",
     "monthly_amount": "20.00",
+    "read_only": False,
+    "read_only_from": None,
 }
 _ATIVA = {
     **_EM_TESTE,
@@ -151,6 +153,31 @@ def test_em_atraso_o_corpo_diz_quando_suspende(client: TestClient, world: World)
     assert (corpo["status"], corpo["suspends_on"]) == ("overdue", "2027-02-17")
 
 
+@pytest.mark.parametrize(
+    ("dias", "bloqueia", "status", "aviso"),
+    [
+        (31, True, "overdue", (False, "2027-02-17")),
+        (37, True, "overdue", (False, "2027-02-17")),
+        (38, True, "suspended", (True, None)),
+        (31, False, "overdue", (False, None)),
+        (38, False, "suspended", (False, None)),
+    ],
+)
+def test_o_aviso_ao_dono_so_existe_com_o_bloqueio_ligado(
+    dias: int, bloqueia: bool, status: str, aviso: tuple[bool, str | None]
+) -> None:
+    world = World(
+        plan=Plan(None, trial_days=14, overdue_grace_days=7, blocks_writes=bloqueia),
+    )
+    with _client(world) as client:
+        _paga(client)
+        world.after(dias)
+        corpo = client.get("/subscription", headers=_OWNER).json()
+
+    assert corpo["status"] == status
+    assert (corpo["read_only"], corpo["read_only_from"]) == aviso
+
+
 def test_o_periodo_que_nao_e_o_proximo_diz_qual_e(client: TestClient) -> None:
     resposta = _paga(client, f"{_LISTA}/t1/payments/2027-03-01")
 
@@ -233,6 +260,7 @@ def test_a_faixa_e_o_code_de_cada_erro() -> None:
         lidas.setdefault(status, set()).add(error_code(tipo.__new__(tipo)))
 
     assert lidas == {
+        403: {"subscription_read_only"},
         404: {"restaurant_not_found", "collection_not_found"},
         409: {"period_already_paid", "not_the_next_period"},
         422: {

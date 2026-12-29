@@ -91,8 +91,9 @@ _BOUNDED_CONTEXTS = (
 # Medido em 2026-12-28 (Stage 9.3): inventory 17 — mais as quatro da leitura da nota.
 # Medido em 2026-12-28 (Stage 9.4): inventory 24 — mais as sete da entrada pela nota.
 # Medido em 2026-12-28 (Stage 9.5): inventory 18 — mais 2 de domínio e 3 de aplicação.
+# Medido em 2026-12-28 (Stage 13.4): billing 10 — mais `SubscriptionReadOnlyError`, de domínio.
 _TOTAIS_MINIMOS = {
-    "billing": 9,
+    "billing": 10,
     "catalog": 14,
     "delivery": 16,
     "identity": 28,

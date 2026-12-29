@@ -54,6 +54,8 @@ class SubscriptionResponse(BaseModel):
 
     `next_period.starts_on` é o que vai no endereço para marcar o próximo pagamento.
     `unit_price` e `monthly_amount` são `null` enquanto o preço não foi configurado.
+    `read_only_from` é a data do aviso ao dono; `read_only` diz que ela já passou. Com o bloqueio
+    desligado no servidor são sempre `null` e `false`, seja qual for o `status`.
     """
 
     tenant_id: str
@@ -67,6 +69,8 @@ class SubscriptionResponse(BaseModel):
     unit_count: int
     unit_price: str | None
     monthly_amount: str | None
+    read_only: bool
+    read_only_from: date | None
 
     @classmethod
     def from_result(cls, result: SubscriptionResult) -> "SubscriptionResponse":
@@ -85,6 +89,8 @@ class SubscriptionResponse(BaseModel):
             unit_count=result.unit_count,
             unit_price=_amount_text(result.unit_price),
             monthly_amount=_amount_text(result.monthly_amount),
+            read_only=result.read_only,
+            read_only_from=result.read_only_from,
         )
 
 

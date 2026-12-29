@@ -71,3 +71,13 @@ class NotTheNextPeriodError(BillingError):
             f"não em {starts_on.isoformat()}"
         )
         self.expected = expected
+
+
+class SubscriptionReadOnlyError(BillingError):
+    """Escrita de um restaurante suspenso ou cancelado, que só consulta (ADR 13.4.0001).
+
+    A mensagem vai para a tela de qualquer papel: não traz data nem valor da assinatura.
+    """
+
+    def __init__(self) -> None:
+        super().__init__("a assinatura do restaurante não está em dia: só é possível consultar")

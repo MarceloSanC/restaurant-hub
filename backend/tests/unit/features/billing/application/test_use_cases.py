@@ -148,7 +148,7 @@ def test_o_dia_e_o_de_brasilia_e_nao_o_do_servidor() -> None:
 def test_a_fachada_responde_por_todo_restaurante_sem_autorizar_nem_ler_identity() -> None:
     world = World()
     world.guard.calls.clear()
-    esperado = SubscriptionState("trial", None, None, None, None)
+    esperado = SubscriptionState("trial", None, None, None, None, read_only=False)
     assert world.facade.subscription_state("quem-nunca-pagou") == esperado
     assert (world.guard.calls, world.restaurants.calls) == ([], [])
 
@@ -172,5 +172,6 @@ def test_a_fachada_diz_o_mesmo_que_a_tela() -> None:
         paid_through=date(2027, 1, 8),
         suspends_on=date(2027, 1, 16),
         cancelled_on=date(2027, 3, 1),
+        read_only=False,
     )
     assert (vista.suspends_on, vista.cancelled_on) == (date(2027, 1, 16), date(2027, 3, 1))
