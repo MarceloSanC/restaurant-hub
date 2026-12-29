@@ -1,4 +1,4 @@
-import type { AttendanceStatus } from '@/shared/api/planned'
+import type { AttendanceStatus } from '@/shared/api/schema'
 import { Badge } from '@/shared/ui/badge'
 import { ATTENDANCE_STATUS_INFO } from '@/entities/timeclock'
 
