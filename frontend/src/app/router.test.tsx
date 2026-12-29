@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
 import { fetchTransport, setTransport } from '@/shared/api/transport'
-import { IDS, installMock, loginAs, Providers, TEST_ACCOUNTS, type TestAccount } from '@/test/render'
+import { IDS, installMock, loginAs, Providers, setServerModules, TEST_ACCOUNTS, type TestAccount } from '@/test/render'
 import { routes } from './router'
 
 /**
@@ -11,8 +11,9 @@ import { routes } from './router'
  * a URL e sobre peças da fundação (shell, 404, telas de auth) — não sobre o conteúdo das
  * páginas de feature, que evoluem em outras frentes.
  */
-async function renderApp(route: string, as: TestAccount | null) {
+async function renderApp(route: string, as: TestAccount | null, modules?: Record<string, boolean>) {
   installMock()
+  if (modules) setServerModules(modules)
   if (as) await loginAs(as)
   const router = createMemoryRouter(routes, { initialEntries: [route] })
   render(
@@ -157,6 +158,36 @@ describe('rotas do shell', () => {
     await settle(() => expect(screen.queryByLabelText('Carregando')).toBeNull())
     expect(screen.queryByRole('heading', { name: 'Página não encontrada' })).toBeNull()
     expect(router.state.location.pathname).toBe(`/${path}`)
+  })
+})
+
+describe('módulo desligado', () => {
+  it.each([
+    ['produtos', 'Estoque', 'inventory'],
+    [`u/${IDS.centro}/estoque`, 'Estoque', 'inventory'],
+    [`u/${IDS.centro}/estoque/contagem`, 'Estoque', 'inventory'],
+    [`u/${IDS.centro}/ponto`, 'Ponto', 'timeclock'],
+    ['configuracoes/ponto', 'Ponto', 'timeclock'],
+    ['hub', 'Hub de análise', 'hub'],
+  ])('/%s explica que o módulo %s está desligado, e o dono tem como ligar', async (path, label, module) => {
+    const router = await renderApp(`/${path}`, 'owner', { [module]: false })
+    expect(await screen.findByText(`O módulo ${label} está desligado`, undefined, SLOW)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Abrir Configurações › Módulos' })).toHaveAttribute('href', '/configuracoes/modulos')
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+    expect(router.state.location.pathname).toBe(`/${path}`)
+  })
+
+  it('o gerente, que não liga módulo, é mandado ao dono', async () => {
+    await renderApp('/produtos', 'manager', { inventory: false })
+    expect(await screen.findByText('Quem liga e desliga os módulos é o dono do restaurante.', undefined, SLOW)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Abrir Configurações › Módulos' })).toBeNull()
+  })
+
+  it('em Configurações, a seção do módulo desligado sai do menu', async () => {
+    await renderApp('/configuracoes/conta', 'owner', { timeclock: false })
+    const sections = await screen.findByRole('navigation', { name: 'Seções de configuração' }, SLOW)
+    expect(sections).toHaveTextContent('Módulos')
+    expect(sections).not.toHaveTextContent('Ponto')
   })
 })
 

@@ -6,7 +6,7 @@ import { PLANNED } from '@/shared/api/planned'
 import type { MySchedule, MyShift } from '@/shared/api/schema'
 import { env } from '@/shared/config/env'
 import { hubApi } from '@/entities/hub'
-import { MODULES, setModuleEnabled } from '@/entities/modules'
+import { MODULES } from '@/entities/modules'
 import { scheduleApi } from '@/entities/schedule'
 import { staffApi } from '@/entities/staff'
 import { workspaceApi } from '@/entities/workspace'
@@ -19,7 +19,8 @@ import { quickActions } from './quick-actions'
 const NOW = new Date(2026, 10, 19, 14, 0, 0)
 const mutableEnv = env as { apiMode: 'live' | 'mock' }
 
-const renderHome = (as: TestAccount, scenario?: 'nominal' | 'empty') => renderPage(<HomePage />, { route: '/', path: '/', as, scenario })
+const renderHome = (as: TestAccount, scenario?: 'nominal' | 'empty', modules?: Record<string, boolean>) =>
+  renderPage(<HomePage />, { route: '/', path: '/', as, scenario, modules })
 
 function stat(label: string): HTMLElement {
   const card = screen.getByText(label).parentElement?.parentElement
@@ -61,7 +62,6 @@ afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
   mutableEnv.apiMode = 'mock'
-  setModuleEnabled(IDS.restaurant, 'delivery', true)
 })
 
 describe('HomePage — gestão', () => {
@@ -92,7 +92,8 @@ describe('HomePage — gestão', () => {
 
     const modules = screen.getByRole('heading', { level: 2, name: 'Módulos' }).closest('section')
     if (!modules) throw new Error('faixa de módulos ausente')
-    expect(within(modules).getAllByRole('listitem')).toHaveLength(MODULES.length)
+    // Os três sem tela nascem desligados no servidor.
+    expect(within(modules).getAllByRole('listitem')).toHaveLength(MODULES.length - 3)
     expect(within(modules).getByRole('link', { name: /Hub de análise/ })).toHaveAttribute('href', '/modulos/hub')
     expect(within(modules).getByRole('link', { name: 'Ver todos os módulos' })).toHaveAttribute('href', '/modulos')
   })
@@ -150,12 +151,12 @@ describe('HomePage — gestão', () => {
     expect(screen.getByRole('link', { name: 'Criar funções' })).toBeInTheDocument()
   })
 
-  it('a faixa de módulos respeita o que o dono ocultou', async () => {
-    setModuleEnabled(IDS.restaurant, 'delivery', false)
-    await renderHome('owner')
+  it('a faixa de módulos respeita o que o dono ligou e desligou', async () => {
+    await renderHome('owner', undefined, { pos: true, hub: false })
     const modules = (await screen.findByRole('heading', { level: 2, name: 'Módulos' })).closest('section')
     if (!modules) throw new Error('faixa de módulos ausente')
-    expect(within(modules).getAllByRole('listitem')).toHaveLength(MODULES.length - 1)
+    expect(await within(modules).findByRole('link', { name: /Caixa/ })).toBeInTheDocument()
+    expect(within(modules).queryByRole('link', { name: /Hub de análise/ })).not.toBeInTheDocument()
     expect(within(modules).queryByRole('link', { name: /Delivery/ })).not.toBeInTheDocument()
   })
 

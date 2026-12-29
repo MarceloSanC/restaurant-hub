@@ -26,7 +26,7 @@ describe('buildNavigation — por papel (todos os módulos ligados, com unidade 
       [null, ['Início']],
       ['Centro', ['Equipe', 'Escala', 'Ponto', 'Estoque']],
       ['Restaurante', ['Minha escala', 'Funções', 'Produtos', 'Hub de análise']],
-      ['Em breve', ['Caixa (Eyemobile)', 'Pedidos em mesa', 'Delivery', 'Assinatura']],
+      ['Em breve', ['Caixa (Eyemobile)', 'Pedidos em mesa', 'Delivery']],
       [null, ['Configurações']],
     ])
   })
@@ -150,7 +150,7 @@ describe('buildNavigation — módulos do restaurante', () => {
   })
 
   it('"Em breve" lista só os módulos planejados que o restaurante deixou ligados, com o Step', () => {
-    const upcoming = section(nav('owner', { modules: without('pos', 'billing') }), 'Em breve')
+    const upcoming = section(nav('owner', { modules: without('pos') }), 'Em breve')
     expect(upcoming?.items.map((i) => [i.label, i.to, i.badge])).toEqual([
       ['Pedidos em mesa', '/modulos/table-orders', 'Step 11'],
       ['Delivery', '/modulos/delivery', 'Step 12'],
@@ -158,7 +158,7 @@ describe('buildNavigation — módulos do restaurante', () => {
   })
 
   it('com todos os planejados desligados, "Em breve" some', () => {
-    const sections = nav('owner', { modules: without('pos', 'table-orders', 'delivery', 'billing') })
+    const sections = nav('owner', { modules: without('pos', 'table-orders', 'delivery') })
     expect(section(sections, 'Em breve')).toBeUndefined()
   })
 

@@ -52,6 +52,13 @@ Reversível: sim — isolado em `entities/modules/preferences.ts`
 > lê as unidades da rota real, e `unit-directory.ts`, "Adicionar unidade existente" e "Remover da lista" foram
 > removidos. A ponte de módulos (§Decisão 3) e a aparência (§Decisão 4) continuam valendo.
 
+> **Nota de 2026-12-28 (Stage 13.3, issue #401):** a ponte de módulos (§Decisão 3 e o fork `module-toggles`)
+> saiu. O backend serve `GET`/`PUT /module-settings` (Stage 13.6 dele, ADR 13.6.0001): `useModules`
+> (`entities/modules/server-settings.ts`) lê e grava lá, vale para todo papel e aparelho, e só o dono muda.
+> A escolha guardada no navegador não é migrada nem lida: era de um aparelho só. Desligar continua sem ser
+> controle de acesso (a API responde a quem tem a permissão). `billing` saiu da lista: assinatura não é
+> módulo do restaurante. Da ADR resta a aparência (§Decisão 4).
+
 ## Consequências
 
 - O modo live é utilizável hoje para identity e equipe, com um passo manual declarado.

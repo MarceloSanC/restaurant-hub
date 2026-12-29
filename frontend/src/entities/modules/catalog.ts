@@ -1,7 +1,6 @@
 import {
   BarChart3,
   CalendarClock,
-  CreditCard,
   Fingerprint,
   Package,
   Receipt,
@@ -13,7 +12,7 @@ import type { ModuleId } from '@/shared/api/planned'
 
 /**
  * Módulos do produto — um por Step de negócio do roadmap (overview §3). O catálogo é
- * estático; o que muda por restaurante é QUAIS aparecem (preferência em `preferences.ts`).
+ * estático; o que muda por restaurante é QUAIS aparecem (`server-settings.ts`).
  *
  * `availability`:
  *  - `live`     — backend entregue (telas funcionam no modo live);
@@ -30,7 +29,7 @@ export interface ProductModule {
   /** Step do roadmap do backend. */
   step: number
   availability: ModuleAvailability
-  /** Pode ser escondido pelo dono? (escala é o núcleo do produto). */
+  /** O dono pode desligar? (a escala é o núcleo do produto; o servidor recusa). */
   optional: boolean
   /** Entregas previstas — vira a lista "o que vem aí" da tela do módulo. */
   capabilities: string[]
@@ -120,16 +119,6 @@ export const MODULES: readonly ProductModule[] = [
     availability: 'planned',
     optional: true,
     capabilities: ['Cadastro de entregadores', 'Roteirização', 'Acompanhamento da entrega'],
-  },
-  {
-    id: 'billing',
-    label: 'Assinatura',
-    description: 'Auto-cadastro do restaurante, cobrança e onboarding guiado.',
-    icon: CreditCard,
-    step: 13,
-    availability: 'planned',
-    optional: true,
-    capabilities: ['Planos e cobrança recorrente', 'Cadastro self-service', 'Onboarding guiado'],
   },
 ]
 

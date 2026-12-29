@@ -215,17 +215,4 @@ export const MODULE_DETAILS: Record<ModuleId, ModuleDetails> = {
     dependencies: [],
     links: [],
   },
-  billing: {
-    summary:
-      'O dono cadastra o próprio restaurante, escolhe o plano, paga a assinatura e passa por um onboarding guiado — sem depender do admin da plataforma. Hoje cada restaurante é provisionado manualmente.',
-    businessResult: 'O dono se cadastra, paga e usa sem intervenção do admin.',
-    pendingReason: 'Envolve gateway de pagamento e termos de uso; só entra quando o SaaS abrir a outros restaurantes.',
-    dependencies: [
-      {
-        label: 'Gateway de pagamento',
-        reason: 'Cobrança recorrente dos planos — fornecedor ainda não escolhido.',
-      },
-    ],
-    links: [],
-  },
 }

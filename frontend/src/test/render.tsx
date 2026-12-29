@@ -9,6 +9,8 @@ import { AppearanceProvider } from '@/shared/theme/appearance'
 import { TooltipProvider } from '@/shared/ui/controls'
 import { SessionProvider } from '@/entities/session'
 import { createMockTransport } from '@/mocks'
+import { getDb } from '@/mocks/db'
+import { DEFAULT_MODULES } from '@/mocks/seed/defaults'
 import { DEMO_PASSWORD, IDS } from '@/mocks/seed/pilot'
 
 /**
@@ -29,6 +31,11 @@ export { IDS }
 /** Instala um mock novo (semente limpa, sem persistência, sem latência). */
 export function installMock(scenario: 'nominal' | 'empty' = 'nominal'): void {
   setTransport(createMockTransport({ scenario, persist: false, latencyMs: 0 }))
+}
+
+/** Módulos do restaurante da demo, com os nomes da API; o que não vier fica no default do servidor. Depois de `installMock`. */
+export function setServerModules(over: Record<string, boolean>): void {
+  getDb().moduleSettings = [{ tenant_id: IDS.restaurant, modules: { ...DEFAULT_MODULES, ...over }, version: 1 }]
 }
 
 /** Faz login no mock e grava a sessão como o app faria. */
@@ -73,6 +80,8 @@ interface RenderPageOptions {
   /** Conta logada; `null` = anônimo. Default: `owner`. */
   as?: TestAccount | null
   scenario?: 'nominal' | 'empty'
+  /** Módulos ligados ou desligados, com os nomes da API (ver `setServerModules`). */
+  modules?: Record<string, boolean>
   /** Rotas extras (destinos de navegação) para afirmar redirecionamentos. */
   extraRoutes?: Array<{ path: string; element: ReactElement }>
 }
@@ -82,8 +91,9 @@ interface RenderPageOptions {
  * Ex.: `await renderPage(<EmployeesPage />, { route: '/u/X/equipe', path: '/u/:unitId/equipe', as: 'manager' })`
  */
 export async function renderPage(ui: ReactElement, options: RenderPageOptions = {}): Promise<RenderResult> {
-  const { route = '/', path = '*', as = 'owner', scenario = 'nominal', extraRoutes = [] } = options
+  const { route = '/', path = '*', as = 'owner', scenario = 'nominal', modules, extraRoutes = [] } = options
   installMock(scenario)
+  if (modules) setServerModules(modules)
   if (as) await loginAs(as)
   return render(
     <Providers>

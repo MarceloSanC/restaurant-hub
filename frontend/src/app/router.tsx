@@ -5,6 +5,7 @@ import { PageSkeleton } from '@/shared/ui/skeleton'
 import { RedirectIfAuthenticated, RequireAuth, useSession } from '@/entities/session'
 import { rememberUnit } from '@/entities/workspace'
 import { AppShell } from './layout/AppShell'
+import { ModuleRoute } from './ModuleRoute'
 import { SETTINGS_SECTIONS } from './settings-sections'
 
 /** Lazy por página: cada feature vira um chunk (`page('features/x/XPage', 'XPage')`). */
@@ -83,8 +84,14 @@ export const routes = [
       { path: 'funcoes', element: <JobFunctionsPage /> },
       // Path FIXO: é o link do e-mail de publicação (`{APP_BASE_URL}/minha-escala?semana=`).
       { path: 'minha-escala', element: <MySchedulePage /> },
-      { path: 'produtos', element: <ProductsPage /> },
-      { path: 'hub', element: <HubPage /> },
+      {
+        element: <ModuleRoute id="inventory" />,
+        children: [{ path: 'produtos', element: <ProductsPage /> }],
+      },
+      {
+        element: <ModuleRoute id="hub" />,
+        children: [{ path: 'hub', element: <HubPage /> }],
+      },
       { path: 'modulos', element: <ModulesOverviewPage /> },
       { path: 'modulos/:moduleId', element: <ModulePage /> },
       {
@@ -101,9 +108,19 @@ export const routes = [
           { path: 'escalas/:scheduleId/imprimir', element: <ToSchedule print /> },
           { path: 'escalas/*', element: <ToSchedule /> },
           { path: 'calendario', element: <ToSchedule /> },
-          { path: 'ponto', element: <TimeclockPage /> },
-          { path: 'estoque', element: <StockPage /> },
-          { path: 'estoque/contagem', element: <StockCountPage /> },
+          {
+            path: 'ponto',
+            element: <ModuleRoute id="timeclock" />,
+            children: [{ index: true, element: <TimeclockPage /> }],
+          },
+          {
+            path: 'estoque',
+            element: <ModuleRoute id="inventory" />,
+            children: [
+              { index: true, element: <StockPage /> },
+              { path: 'contagem', element: <StockCountPage /> },
+            ],
+          },
         ],
       },
       {
@@ -111,7 +128,10 @@ export const routes = [
         element: <SettingsLayout sections={SETTINGS_SECTIONS} />,
         children: [
           { index: true, element: <Navigate to={SETTINGS_SECTIONS[0]?.path ?? 'aparencia'} replace /> },
-          ...SETTINGS_SECTIONS.map((s) => ({ path: s.path, element: s.element })),
+          ...SETTINGS_SECTIONS.map((s) => ({
+            path: s.path,
+            element: s.module ? <ModuleRoute id={s.module}>{s.element}</ModuleRoute> : s.element,
+          })),
         ],
       },
       { path: '*', element: <NotFoundPage /> },

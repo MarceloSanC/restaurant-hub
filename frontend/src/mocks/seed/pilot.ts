@@ -236,6 +236,7 @@ export function seedPilot(): MockDb {
     timeRecords: [],
     products: seedProducts(IDS.restaurant),
     ...seedStock(IDS),
+    moduleSettings: [],
     outbox: [],
   }
 }

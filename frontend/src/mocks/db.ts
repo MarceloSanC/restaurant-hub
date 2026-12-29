@@ -140,6 +140,13 @@ export interface MockStockEntry {
   reverses: number | null
 }
 
+/** Módulos ligados (Stage 13.6); restaurante sem linha aqui nunca gravou a escolha. */
+export interface MockModuleSettings {
+  tenant_id: string
+  modules: Record<string, boolean>
+  version: number
+}
+
 export interface MockEmail {
   id: string
   to: string
@@ -165,6 +172,7 @@ export interface MockDb {
   products: MockProduct[]
   ingredients: MockIngredient[]
   stockEntries: MockStockEntry[]
+  moduleSettings: MockModuleSettings[]
   outbox: MockEmail[]
 }
 

@@ -1,15 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { env } from '@/shared/config/env'
-import { setModuleEnabled } from '@/entities/modules'
 import { workspaceApi } from '@/entities/workspace'
 import { IDS, renderPage, type TestAccount } from '@/test/render'
 import { ModulePage } from './ModulePage'
 
 const mutableEnv = env as { apiMode: 'live' | 'mock' }
 
-const renderModule = (moduleId: string, as: TestAccount = 'owner') =>
-  renderPage(<ModulePage />, { route: `/modulos/${moduleId}`, path: '/modulos/:moduleId', as })
+const renderModule = (moduleId: string, as: TestAccount = 'owner', modules?: Record<string, boolean>) =>
+  renderPage(<ModulePage />, { route: `/modulos/${moduleId}`, path: '/modulos/:moduleId', as, modules })
 
 /** Os atalhos de tela ficam no cartão "Telas deste módulo"; espera a unidade em foco carregar. */
 async function screens(): Promise<HTMLElement> {
@@ -40,7 +39,6 @@ function meWithoutUnits(role: 'owner' | 'hr') {
 afterEach(() => {
   vi.restoreAllMocks()
   mutableEnv.apiMode = 'mock'
-  setModuleEnabled(IDS.restaurant, 'timeclock', true)
 })
 
 describe('ModulePage', () => {
@@ -51,7 +49,7 @@ describe('ModulePage', () => {
     expect(screen.getByText(/planilha e papel são aposentados/)).toBeInTheDocument()
     expect(screen.getByText('Auto-preenchimento com justiça distributiva')).toBeInTheDocument()
     expect(screen.getByText(/Stages 4\.1 → 4\.8/)).toBeInTheDocument()
-    expect(screen.getByText('Sempre ativo: a escala é o núcleo do produto.')).toBeInTheDocument()
+    expect(await screen.findByText('Sempre ativo: a escala é o núcleo do produto.')).toBeInTheDocument()
     expect(screen.getByText('Equipe e funções cadastradas')).toBeInTheDocument()
     // Módulo obrigatório não oferece ocultar.
     expect(screen.queryByRole('link', { name: /Configurações → Módulos/ })).not.toBeInTheDocument()
@@ -72,8 +70,8 @@ describe('ModulePage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Ponto' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Escala' })).toHaveAttribute('href', '/modulos/scheduling')
     expect(screen.getByText(/spike da Stage 7\.1/)).toBeInTheDocument()
-    expect(screen.getByText('Ativo: aparece na navegação.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Ocultar em Configurações → Módulos' })).toHaveAttribute('href', '/configuracoes/modulos')
+    expect(await screen.findByText('Ligado: aparece no menu.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Desligar em Configurações → Módulos' })).toHaveAttribute('href', '/configuracoes/modulos')
     const card = await screens()
     await within(card).findByText(/abrem em Centro/)
     expect(linkTargets(card)).toEqual([`/u/${IDS.centro}/ponto`, '/configuracoes/ponto'])
@@ -87,12 +85,19 @@ describe('ModulePage', () => {
     expect(screen.queryByRole('link', { name: /Configurações → Módulos/ })).not.toBeInTheDocument()
   })
 
-  it('Ponto oculto pelo dono aparece como oculto, com o caminho para reativar', async () => {
-    setModuleEnabled(IDS.restaurant, 'timeclock', false)
-    await renderModule('timeclock', 'owner')
-    expect(screen.getByText('Oculto neste restaurante')).toBeInTheDocument()
-    expect(screen.getByText(/Oculto da navegação pelo dono/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Ativar em Configurações → Módulos' })).toBeInTheDocument()
+  it('Ponto desligado pelo dono: diz que está desligado, não oferece as telas e o dono tem como ligar', async () => {
+    await renderModule('timeclock', 'owner', { timeclock: false })
+    expect(await screen.findByText('Desligado neste restaurante')).toBeInTheDocument()
+    expect(screen.getByText(/as telas não abrem/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ligar em Configurações → Módulos' })).toHaveAttribute('href', '/configuracoes/modulos')
+    const card = await screens()
+    expect(within(card).getByText(/O módulo está desligado neste restaurante\. Ligue-o/)).toBeInTheDocument()
+    expect(within(card).queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('Ponto desligado, para quem não é dono: aponta quem liga', async () => {
+    await renderModule('timeclock', 'hr', { timeclock: false })
+    expect(within(await screens()).getByText(/Quem liga e desliga os módulos é o dono\./)).toBeInTheDocument()
   })
 
   it('Hub: consome Escala e Ponto; quem não tem acesso é avisado', async () => {
@@ -136,7 +141,6 @@ describe('ModulePage', () => {
     ['pos', 'Caixa (Eyemobile)', 10],
     ['table-orders', 'Pedidos em mesa', 11],
     ['delivery', 'Delivery', 12],
-    ['billing', 'Assinatura', 13],
   ] as const)('%s (planejado) renderiza o escopo do Step', async (id, label, step) => {
     await renderModule(id)
     expect(screen.getByRole('heading', { level: 1, name: label })).toBeInTheDocument()

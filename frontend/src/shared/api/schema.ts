@@ -304,6 +304,11 @@ export type RecordMovementRequest = Schemas['RecordMovementRequest']
 export type RecordCountRequest = Schemas['RecordCountRequest']
 export type ReverseEntryRequest = Schemas['ReverseEntryRequest']
 
+// ── identity: módulos ligados (Stage 13.6 do backend) ───────────────────────
+/** Cada módulo do produto e se está ligado; `version` volta na edição como `expected_version`. */
+export type ModuleSettings = Schemas['ModuleSettingsResponse']
+export type UpdateModuleSettingsRequest = Schemas['UpdateModuleSettingsRequest']
+
 // ── servidor ────────────────────────────────────────────────────────────────
 /** `GET /health`, na raiz do servidor e sem credencial; `unavailable` vem com 503 (ADR 0.0.0033 do backend). */
 export type HealthResponse = Schemas['HealthResponse']

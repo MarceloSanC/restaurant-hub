@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Badge, type BadgeVariant } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/shared/ui/card'
-import { AVAILABILITY_LABELS, MODULES, useModulePreferences, type ModuleAvailability } from '@/entities/modules'
+import { AVAILABILITY_LABELS, MODULES, useModules, type ModuleAvailability } from '@/entities/modules'
 import { useSession } from '@/entities/session'
 
 const TONE: Record<ModuleAvailability, BadgeVariant> = { live: 'positive', preview: 'info', planned: 'neutral' }
@@ -11,7 +11,7 @@ const TONE: Record<ModuleAvailability, BadgeVariant> = { live: 'positive', previ
 /** Faixa de módulos da página inicial: o que este restaurante usa e em que pé cada um está. */
 export function ModulesStrip() {
   const { tenantId } = useSession()
-  const { preferences } = useModulePreferences(tenantId)
+  const { preferences } = useModules(tenantId)
   const modules = MODULES.filter((m) => preferences[m.id] !== false)
 
   return (

@@ -68,25 +68,25 @@ const ACCOUNTS = [
 
 /**
  * Itens do menu lateral que o roteiro confere (`src/app/navigation.ts`), reconhecidos pelo path
- * do link — o rótulo pode mudar sem quebrar o roteiro. Os de escala dependem também do módulo
- * "Escala" ligado no restaurante, e Estoque e Produtos, do módulo "Estoque" (os dois são o default).
+ * do link — o rótulo pode mudar sem quebrar o roteiro. `module` é o módulo de que o item depende, com
+ * o nome da API: desligado no `GET /module-settings` do restaurante, o item some para todo papel.
  */
 const NAV_ITEMS = [
   { name: 'Restaurantes', path: /^\/plataforma\/restaurantes$/, shown: (role, can) => can('manage_platform') },
   { name: 'Equipe', path: /^\/u\/[^/]+\/equipe$/, shown: (role, can) => tenantUnitRole(role) && can('manage_staff') },
   { name: 'Escala', path: /^\/u\/[^/]+\/escala$/, shown: (role, can) => tenantUnitRole(role) && can('view_schedule') },
-  { name: 'Estoque', path: /^\/u\/[^/]+\/estoque$/, shown: (role, can) => tenantUnitRole(role) && can('manage_stock') },
+  { name: 'Estoque', path: /^\/u\/[^/]+\/estoque$/, module: 'inventory', shown: (role, can) => tenantUnitRole(role) && can('manage_stock') },
   { name: 'Minha escala', path: /^\/minha-escala$/, shown: (role, can) => role !== 'platform_admin' && can('view_own_schedule') },
   { name: 'Funções', path: /^\/funcoes$/, shown: (role, can) => role !== 'platform_admin' && can('manage_job_functions') },
-  { name: 'Produtos', path: /^\/produtos$/, shown: (role, can) => role !== 'platform_admin' && can('manage_products') },
+  { name: 'Produtos', path: /^\/produtos$/, module: 'inventory', shown: (role, can) => role !== 'platform_admin' && can('manage_products') },
   { name: 'Configurações', path: /^\/configuracoes$/, shown: () => true },
 ]
-/** Seções de Configurações e a permissão que as mostra (`src/app/settings-sections.tsx`). */
+/** Seções de Configurações, a permissão que as mostra e o módulo de que dependem (`src/app/settings-sections.tsx`). */
 const SETTINGS_SECTIONS = [
   { label: 'Restaurante e unidades', path: 'unidades', permission: 'manage_tenant' },
   { label: 'Usuários e acessos', path: 'usuarios', permission: 'manage_users' },
   { label: 'Escala e validações', path: 'escala', permission: 'view_schedule' },
-  { label: 'Ponto', path: 'ponto', permission: 'view_timeclock' },
+  { label: 'Ponto', path: 'ponto', permission: 'view_timeclock', module: 'timeclock' },
   { label: 'Módulos', path: 'modulos', permission: 'manage_tenant' },
   { label: 'Aparência', path: 'aparencia' },
   { label: 'Minha conta', path: 'conta' },
@@ -202,12 +202,19 @@ async function runAccount(account) {
   const page = await context.newPage()
   const consoleErrors = []
   const apiResponses = []
+  // Módulos ligados no restaurante, pela última resposta do servidor. O admin e a demo (sem HTTP) não têm:
+  // `moduleOn` cai no default do backend.
+  let modules = null
+  const moduleOn = (name) => !name || (modules?.[name] ?? true)
   page.on('console', (msg) => {
     if (msg.type() === 'error') consoleErrors.push(msg.text())
   })
   page.on('pageerror', (error) => consoleErrors.push(error.message))
   page.on('response', (response) => {
     if (response.url().includes('/api/v1/')) apiResponses.push({ url: response.url(), status: response.status() })
+    if (response.url().endsWith('/api/v1/module-settings') && response.ok() && response.request().method() !== 'OPTIONS') {
+      response.json().then((body) => (modules = body.modules), () => {})
+    }
   })
 
   // Cada passo isolado: uma falha vira FALHOU e o roteiro segue para o próximo.
@@ -262,11 +269,11 @@ async function runAccount(account) {
       navHrefs = await page.$$eval('nav[aria-label="Navegação principal"] a', (as) => as.map((a) => new URL(a.href).pathname))
       const wrong = []
       for (const item of NAV_ITEMS) {
-        const expected = item.shown(role, can)
+        const expected = item.shown(role, can) && moduleOn(item.module)
         const actual = navHrefs.some((h) => item.path.test(h))
         if (expected !== actual) wrong.push(`${item.name} ${actual ? 'aparece' : 'falta'}`)
       }
-      const shown = NAV_ITEMS.filter((i) => i.shown(role, can)).map((i) => i.name)
+      const shown = NAV_ITEMS.filter((i) => i.shown(role, can) && moduleOn(i.module)).map((i) => i.name)
       reportInfo(wrong.length === 0, label, 'menu lateral mostra só o que o papel usa', wrong.length ? wrong.join(', ') : `[${shown.join(', ')}]`)
     })
     await step('seletor de unidade', async () => {
@@ -330,7 +337,7 @@ async function runAccount(account) {
     }
 
     // 7. Estoque da unidade e contagem (Stage 9.2 do backend): lê, abre o histórico, não lança nada.
-    if (can('manage_stock') && tenantUnitRole(role)) {
+    if (can('manage_stock') && tenantUnitRole(role) && moduleOn('inventory')) {
       await step('estoque', async () => {
         const path = navPath(/^\/u\/[^/]+\/estoque$/)
         if (!path) throw new Error('sem link de Estoque no menu (módulo Estoque desligado?)')
@@ -373,7 +380,9 @@ async function runAccount(account) {
       await step('produtos', async () => {
         await visit(page, '/produtos', 'Produtos')
         const text = await mainText(page)
-        if (can('manage_products')) {
+        if (!moduleOn('inventory')) {
+          report(text.includes('está desligado'), label, 'produtos com o módulo desligado: a tela explica', text.slice(0, 160))
+        } else if (can('manage_products')) {
           const live = !/Prévia|em desenvolvimento|Acesso negado|Não foi possível carregar/.test(text)
           report(live && (await hasButton(page, 'Novo produto')), label, 'produtos: lista da rota real, com "Novo produto", sem selo de prévia', text.slice(0, 160))
         } else {
@@ -382,7 +391,7 @@ async function runAccount(account) {
       })
     }
     // Estoque pela URL: só o RH tem de onde tirar a unidade (do link de Equipe) sem ter o estoque.
-    if (!can('manage_stock') && navPath(/^\/u\/[^/]+\/equipe$/)) {
+    if (!can('manage_stock') && moduleOn('inventory') && navPath(/^\/u\/[^/]+\/equipe$/)) {
       await step('estoque pela URL', async () => {
         await visit(page, navPath(/^\/u\/[^/]+\/equipe$/).replace(/equipe$/, 'estoque'), 'Estoque')
         report((await mainText(page)).includes('Acesso negado'), label, 'estoque pela URL: "Acesso negado"', 'não negou')
@@ -416,7 +425,7 @@ async function runAccount(account) {
       const shown = await page.$$eval('nav[aria-label="Seções de configuração"] a', (as) =>
         as.map((a) => a.querySelector('span')?.textContent?.trim() ?? a.textContent.trim()),
       )
-      const expected = SETTINGS_SECTIONS.filter((s) => !s.permission || can(s.permission)).map((s) => s.label)
+      const expected = SETTINGS_SECTIONS.filter((s) => (!s.permission || can(s.permission)) && moduleOn(s.module)).map((s) => s.label)
       const missing = expected.filter((l) => !shown.includes(l))
       const extra = shown.filter((l) => !expected.includes(l))
       const ok = missing.length === 0 && extra.length === 0
@@ -463,6 +472,22 @@ async function runAccount(account) {
         const text = await settingsText(page)
         const live = !/Prévia|em desenvolvimento|ainda não disponível|Não foi possível carregar/.test(text)
         report(live && text.includes('Trocar fuso'), label, 'unidades: "Trocar fuso" presente, sem selo de prévia', text.slice(0, 160))
+      })
+    }
+
+    // Módulos (GET /module-settings, Stage 13.6 do backend): só o dono abre, e as chaves mostram o que
+    // o servidor diz. Não liga nem desliga nada.
+    if (can('manage_tenant')) {
+      await step('módulos', async () => {
+        await visit(page, '/configuracoes/modulos', null)
+        const text = await settingsText(page)
+        const switches = await page.$$eval('main [role="switch"]', (els) => els.map((el) => el.getAttribute('aria-checked') === 'true'))
+        const onServer = Object.values(modules ?? {}).filter(Boolean).length
+        const live = !/Acesso negado|Não foi possível carregar/.test(text) && text.includes('Vale para todos do restaurante')
+        report(live && switches.length > 0, label, 'módulos: lista da rota real', text.slice(0, 160))
+        if (args.demo) return
+        const on = switches.filter(Boolean).length
+        report(on === onServer, label, 'módulos: as chaves ligadas são as do servidor', `${on} na tela, ${onServer} no servidor`)
       })
     }
 

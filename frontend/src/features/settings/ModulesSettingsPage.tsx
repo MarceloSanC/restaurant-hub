@@ -1,15 +1,26 @@
 import { ArrowRight } from 'lucide-react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ApiError } from '@/shared/api/errors'
-import { PLANNED } from '@/shared/api/planned'
+import { ApiError, errorMessage } from '@/shared/api/errors'
 import { Badge, type BadgeVariant } from '@/shared/ui/badge'
+import { Button } from '@/shared/ui/button'
 import { Callout } from '@/shared/ui/callout'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Switch } from '@/shared/ui/controls'
+import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader } from '@/shared/ui/dialog'
+import { FormError } from '@/shared/ui/field'
 import { toast } from '@/shared/ui/misc'
 import { useDocumentTitle } from '@/shared/ui/page'
+import { PageSkeleton } from '@/shared/ui/skeleton'
 import { ErrorState } from '@/shared/ui/states'
-import { AVAILABILITY_LABELS, MODULES, useModulePreferences, type ModuleAvailability, type ProductModule } from '@/entities/modules'
+import {
+  AVAILABILITY_LABELS,
+  isModulesChanged,
+  MODULES,
+  useModules,
+  type ModuleAvailability,
+  type ProductModule,
+} from '@/entities/modules'
 import { useSession } from '@/entities/session'
 
 const FORBIDDEN = new ApiError({ status: 403, type: 'forbidden' })
@@ -21,20 +32,42 @@ const AVAILABILITY_VARIANT: Record<ModuleAvailability, BadgeVariant> = {
 }
 
 /**
- * Configurações → Módulos (`manage_tenant`: só o dono). Liga e desliga o que aparece na
- * navegação. É preferência POR NAVEGADOR para este restaurante (ADR 0.0.0007): a API não
- * tem configuração de módulos, e esconder um módulo não é controle de acesso.
+ * Configurações → Módulos (`manage_tenant`: só o dono). A escolha é do restaurante e mora no servidor
+ * (ADR 13.6.0001 do backend). Cada chave grava na hora sobre a versão da tela: se outra pessoa gravou
+ * antes, a mudança não entra, a lista é relida e a tela diz isso.
  */
 export function ModulesSettingsPage() {
   useDocumentTitle('Módulos')
   const { can, tenantId } = useSession()
-  const { preferences, setEnabled } = useModulePreferences(tenantId)
+  const { preferences, setEnabled, loading, failure, retry } = useModules(tenantId)
+  const [saving, setSaving] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  /** O módulo que outra pessoa mudou no meio: a tentativa desta não foi gravada. */
+  const [overtaken, setOvertaken] = useState<ProductModule | null>(null)
+  const [confirmingTables, setConfirmingTables] = useState(false)
 
   if (!can('manage_tenant') || !tenantId) return <ErrorState error={FORBIDDEN} />
+  if (loading) return <PageSkeleton rows={4} />
+  if (failure) return <ErrorState error={failure} onRetry={retry} />
+
+  async function save(module: ProductModule, enabled: boolean) {
+    setSaving(true)
+    setProblem(null)
+    setOvertaken(null)
+    try {
+      await setEnabled(module.id, enabled)
+      toast.success(`${module.label} ${enabled ? 'ligado' : 'desligado'}.`)
+    } catch (error) {
+      if (isModulesChanged(error)) setOvertaken(module)
+      else setProblem(`${module.label} ficou como estava. ${errorMessage(error)}`)
+    } finally {
+      setSaving(false)
+    }
+  }
 
   function toggle(module: ProductModule, enabled: boolean) {
-    setEnabled(module.id, enabled)
-    toast.success(enabled ? `${module.label} voltou para a navegação.` : `${module.label} saiu da navegação.`)
+    if (module.id === 'table-orders' && enabled) setConfirmingTables(true)
+    else void save(module, enabled)
   }
 
   return (
@@ -42,19 +75,28 @@ export function ModulesSettingsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Módulos do restaurante</CardTitle>
-          <CardDescription>Escolha o que aparece na navegação. A mudança vale na hora.</CardDescription>
+          <CardDescription>Vale para todos do restaurante, em qualquer aparelho. Cada mudança é gravada na hora.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <Callout tone="info" title="Preferência deste navegador, para este restaurante">
-            {PLANNED.modules.title} ainda não existe na API (lacuna registrada para o backend), então a escolha fica
-            guardada neste navegador: em outro computador ou celular, os módulos voltam a aparecer. Esconder um módulo só
-            organiza o menu — <strong className="text-foreground">não é controle de acesso</strong>. Quem tem permissão
-            continua chegando às telas pelo endereço.
+          <Callout tone="info" title="O que acontece ao desligar">
+            As telas do módulo saem do menu, e o endereço delas deixa de abrir. Os dados continuam guardados e as permissões
+            de cada papel não mudam: <strong className="text-foreground">não é controle de acesso</strong>.
           </Callout>
+          {overtaken && (
+            <Callout tone="warning" title="Outra pessoa mudou os módulos enquanto você estava aqui">
+              A sua mudança em {overtaken.label} não foi gravada. A lista abaixo já mostra como ficou: confira e mude de novo,
+              se ainda for o caso.
+            </Callout>
+          )}
+          <FormError message={problem} />
           <ul className="flex flex-col divide-y divide-border">
             {MODULES.map((module) => {
-              const enabled = preferences[module.id] !== false
               const switchId = `module-${module.id}`
+              const note = !module.optional
+                ? `${switchId}-fixed`
+                : module.id === 'table-orders' || module.availability === 'planned'
+                  ? `${switchId}-effect`
+                  : undefined
               return (
                 <li key={module.id} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:gap-4">
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
@@ -69,6 +111,13 @@ export function ModulesSettingsPage() {
                       <Badge variant="outline">Step {module.step}</Badge>
                     </div>
                     <p className="text-sm text-muted-foreground">{module.description}</p>
+                    {module.optional && note && (
+                      <p id={note} className="text-sm text-muted-foreground">
+                        {module.id === 'table-orders'
+                          ? 'Ligado, libera o acesso sem login pelo QR code da mesa.'
+                          : 'Ainda sem tela: ligado, aparece no menu em “Em breve”.'}
+                      </p>
+                    )}
                     <Link
                       to={`/modulos/${module.id}`}
                       className="inline-flex w-fit items-center gap-1 rounded-sm text-sm text-accent underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
@@ -80,13 +129,13 @@ export function ModulesSettingsPage() {
                   <div className="flex shrink-0 items-center gap-2 sm:flex-col sm:items-end">
                     <Switch
                       id={switchId}
-                      checked={enabled}
-                      disabled={!module.optional}
+                      checked={preferences[module.id]}
+                      disabled={!module.optional || saving}
                       onCheckedChange={(checked) => toggle(module, checked)}
-                      aria-describedby={module.optional ? undefined : `${switchId}-fixed`}
+                      aria-describedby={note}
                     />
                     {!module.optional && (
-                      <span id={`${switchId}-fixed`} className="text-xs text-muted-foreground">
+                      <span id={note} className="text-xs text-muted-foreground">
                         Sempre ativo
                       </span>
                     )}
@@ -97,6 +146,40 @@ export function ModulesSettingsPage() {
           </ul>
         </CardContent>
       </Card>
+      <TableOrdersDialog
+        open={confirmingTables}
+        onClose={() => setConfirmingTables(false)}
+        onConfirm={() => {
+          setConfirmingTables(false)
+          const module = MODULES.find((m) => m.id === 'table-orders')
+          if (module) void save(module, true)
+        }}
+      />
     </div>
+  )
+}
+
+/** O único módulo cuja chave abre algo para fora (ADR 11.4.0001 do backend): o dono confirma sabendo. */
+function TableOrdersDialog({ open, onClose, onConfirm }: { open: boolean; onClose: () => void; onConfirm: () => void }) {
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent>
+        <DialogHeader
+          title="Ligar Pedidos em mesa?"
+          description="Este módulo libera um acesso sem login, para o cliente na mesa."
+        />
+        <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm">
+          <li>Quem tiver o QR code de uma mesa vê o cardápio da unidade, mesmo de fora do restaurante.</li>
+          <li>O pedido só entra enquanto a sua equipe mantém o atendimento daquela mesa aberto.</li>
+          <li>Desligar o módulo fecha esse acesso.</li>
+        </ul>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="outline">Manter desligado</Button>
+          </DialogClose>
+          <Button onClick={onConfirm}>Ligar Pedidos em mesa</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

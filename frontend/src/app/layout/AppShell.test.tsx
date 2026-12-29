@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,10 +7,9 @@ import { fetchTransport, setTransport } from '@/shared/api/transport'
 const envState = vi.hoisted(() => ({ apiBaseUrl: 'http://api.test', apiMode: 'mock' as 'mock' | 'live', mockScenario: undefined }))
 vi.mock('@/shared/config/env', () => ({ env: envState }))
 
-import { setModuleEnabled } from '@/entities/modules'
 import { RequireAuth } from '@/entities/session'
 import { readStoredSession, spyOnTransport } from '@/test/helpers'
-import { IDS, installMock, loginAs, Providers, type TestAccount } from '@/test/render'
+import { IDS, installMock, loginAs, Providers, setServerModules, type TestAccount } from '@/test/render'
 import { AppShell } from './AppShell'
 
 function Where({ label }: { label: string }) {
@@ -23,8 +22,9 @@ function Where({ label }: { label: string }) {
 }
 
 /** O shell na MESMA composição do app: atrás do RequireAuth, com as páginas trocadas por sondas. */
-async function renderShell(route: string, as: TestAccount) {
+async function renderShell(route: string, as: TestAccount, modules?: Record<string, boolean>) {
   installMock()
+  if (modules) setServerModules(modules)
   await loginAs(as)
   const router = createMemoryRouter(
     [
@@ -108,7 +108,8 @@ describe('AppShell — navegação por papel', () => {
     const team = await within(sidebar()).findByRole('link', { name: 'Equipe' })
     expect(team).toHaveAttribute('href', `/u/${IDS.centro}/equipe`)
     expect(within(sidebar()).getByText('Centro')).toBeInTheDocument()
-    expect(navLabels()).toEqual([
+    // Sem "Em breve": os módulos ainda sem tela nascem desligados no servidor.
+    await waitFor(() => expect(navLabels()).toEqual([
       'Início',
       'Equipe',
       'Escala',
@@ -118,18 +119,16 @@ describe('AppShell — navegação por papel', () => {
       'Funções',
       'Produtos',
       'Hub de análisePrévia',
-      'Caixa (Eyemobile)Step 10',
-      'Pedidos em mesaStep 11',
-      'DeliveryStep 12',
-      'AssinaturaStep 13',
       'Configurações',
-    ])
+    ]))
   })
 
   it('RH: sem hub e sem "em breve"', async () => {
     await renderShell('/', 'hr')
     await within(sidebar()).findByRole('link', { name: 'Equipe' })
-    expect(navLabels()).toEqual(['Início', 'Equipe', 'Escala', 'PontoPrévia', 'Minha escala', 'Funções', 'Configurações'])
+    await waitFor(() =>
+      expect(navLabels()).toEqual(['Início', 'Equipe', 'Escala', 'PontoPrévia', 'Minha escala', 'Funções', 'Configurações']),
+    )
   })
 
   it('funcionário: só a própria escala e configurações; sem seletor de unidade', async () => {
@@ -155,16 +154,28 @@ describe('AppShell — navegação por papel', () => {
     expect(within(sidebar()).getByRole('link', { name: /^Escala$/ })).toHaveAttribute('aria-current', 'page')
   })
 
-  it('reage às preferências de módulos do restaurante', async () => {
-    await renderShell('/', 'owner')
-    expect(await within(sidebar()).findByRole('link', { name: /Hub de análise/ })).toBeInTheDocument()
-    act(() => setModuleEnabled(IDS.restaurant, 'hub', false))
-    expect(within(sidebar()).queryByRole('link', { name: /Hub de análise/ })).toBeNull()
-    expect(within(sidebar()).getByRole('link', { name: 'Estoque' })).toHaveAttribute('href', `/u/${IDS.centro}/estoque`)
-    act(() => setModuleEnabled(IDS.restaurant, 'inventory', false))
-    expect(within(sidebar()).queryByRole('link', { name: 'Estoque' })).toBeNull()
-    expect(within(sidebar()).queryByRole('link', { name: 'Produtos' })).toBeNull()
+  it('mostra só os módulos ligados no servidor, para todo papel', async () => {
+    await renderShell('/', 'manager', { hub: false, inventory: false, delivery: true })
+    expect(await within(sidebar()).findByRole('link', { name: /Ponto/ })).toBeInTheDocument()
     expect(within(sidebar()).getByRole('link', { name: /Delivery/ })).toBeInTheDocument()
+    for (const name of [/Hub de análise/, 'Estoque', 'Produtos', /Caixa/]) {
+      expect(within(sidebar()).queryByRole('link', { name })).toBeNull()
+    }
+  })
+
+  it('enquanto a leitura não chega, o módulo desligado não pisca no menu', async () => {
+    installMock()
+    await loginAs('owner')
+    const spy = spyOnTransport()
+    spy.intercept((r) => (r.url.endsWith('/module-settings') ? new Promise(() => {}) : undefined))
+    render(
+      <Providers>
+        <RouterProvider router={createMemoryRouter([{ path: '*', element: <AppShell /> }])} />
+      </Providers>,
+    )
+    expect(await within(sidebar()).findByRole('link', { name: 'Escala' })).toBeInTheDocument()
+    expect(within(sidebar()).queryByRole('link', { name: 'Estoque' })).toBeNull()
+    expect(within(sidebar()).queryByRole('link', { name: /Hub de análise/ })).toBeNull()
   })
 })
 

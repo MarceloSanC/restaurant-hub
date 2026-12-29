@@ -13,7 +13,7 @@ import { Avatar } from '@/shared/ui/misc'
 import { PageSkeleton } from '@/shared/ui/skeleton'
 import { ROLE_LABELS, useSession } from '@/entities/session'
 import { rememberUnit, useCurrentUnit, useWorkspace } from '@/entities/workspace'
-import { useModulePreferences } from '@/entities/modules'
+import { useModules } from '@/entities/modules'
 import { buildNavigation, type NavSection } from '../navigation'
 import { IMPERSONATION_BANNER_HEIGHT, ImpersonationBanner } from './ImpersonationBanner'
 
@@ -165,7 +165,7 @@ export function AppShell() {
   const { role, tenantId, impersonation } = useSession()
   const { unit, unitId } = useCurrentUnit()
   const { data } = useWorkspace()
-  const { preferences } = useModulePreferences(tenantId)
+  const { preferences } = useModules(tenantId)
   const [mobileOpen, setMobileOpen] = useState(false)
   useReturnWhenImpersonationEnds(impersonation !== null)
   // A faixa do acesso empurra a barra lateral e o cabeçalho fixos para baixo.
