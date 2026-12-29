@@ -198,6 +198,19 @@ class PostgresUserRepository:
             if result.rowcount == 0:
                 raise UserNotFoundError(user.id)
 
+    def update_email(self, user: User) -> None:
+        try:
+            with for_write(self._engine) as connection:
+                result = connection.execute(
+                    users.update()
+                    .where(users.c.id == user.id, users.c.tenant_id == user.tenant_id)
+                    .values(email=user.email.value)
+                )
+                if result.rowcount == 0:
+                    raise UserNotFoundError(user.id)
+        except IntegrityError as error:
+            raise translate(error, user.email.value) from error
+
     def set_name(self, user_id: UserId, name: PersonName | None) -> None:
         with for_write(self._engine) as connection:
             result = connection.execute(

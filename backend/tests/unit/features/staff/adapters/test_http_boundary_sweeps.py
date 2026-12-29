@@ -34,18 +34,19 @@ import urllib.parse
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from http import HTTPStatus
-from typing import Any, get_args, get_origin
+from typing import Annotated, Any, get_args, get_origin
 
 import pytest
 from fastapi.routing import APIRoute
 from httpx import ASGITransport, AsyncClient, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from restaurant_hub.features.staff.adapters.inbound import http as pacote
 from restaurant_hub.features.staff.adapters.inbound.http import dependencies as dependencies_module
 from restaurant_hub.features.staff.adapters.inbound.http import router as router_module
 from restaurant_hub.features.staff.adapters.inbound.http import schemas as schemas_module
 from restaurant_hub.features.staff.domain.exceptions.errors import InvalidIdentifierError
+from restaurant_hub.shared.application.input_limits import MAX_ID_LENGTH
 from tests.fakes.features.staff.in_memory_access_guard import FakeAuthorizationRejected
 from tests.unit.features.staff.adapters.test_http_router_job_functions import Ambiente
 
@@ -1087,7 +1088,27 @@ def _quem_parseia(chave_da_rota: ChaveDeRota, caminho: Caminho) -> str:
     if modelo is None:
         return "framework"
     anotacao = _anotacao_no_caminho(modelo, caminho)
+    # O teto de tamanho (ADR 0.0.0041) veste o elemento de lista de `Annotated[str, ...]`: dentro
+    # do teto ele continua chegando intacto a staff.
+    if get_origin(anotacao) is Annotated:
+        anotacao = get_args(anotacao)[0]
     return "staff" if anotacao is str else "framework"
+
+
+def _acima_do_teto(chave_da_rota: ChaveDeRota, corpo: dict[str, Any], valor: str) -> bool:
+    """Se o texto é longo e o **schema** o recusa, antes de staff e do guard (ADR 0.0.0041).
+
+    Só o texto longo: outro valor que o schema recusasse não é o teto, e segue para as
+    asserções de sempre.
+    """
+    modelo = _schema_do_corpo(chave_da_rota)
+    if modelo is None or len(valor) <= MAX_ID_LENGTH:
+        return False
+    try:
+        modelo.model_validate(corpo)
+    except ValidationError:
+        return True
+    return False
 
 
 _CASOS_ADVERSARIAIS = [
@@ -1145,6 +1166,12 @@ async def test_ca24_nenhum_campo_escalar_devolve_500(
     corpo = _com_valor_em(dict(invocacao.body), caminho, valor)
     if invocacao.semear is not None:
         invocacao.semear(ambiente)
+
+    if _acima_do_teto(chave_da_rota, corpo, valor):
+        resposta = await _invocar(client, chave_da_rota, body=corpo)
+        assert resposta.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+        assert resposta.json()["type"] == "validation_error"
+        return
 
     # Mesma espécie do eixo de path: um identificador de **unidade** que chega
     # pelo corpo (o `target_unit_id` de R16) é o segundo alvo de autorização, e

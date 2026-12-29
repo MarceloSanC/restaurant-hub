@@ -88,8 +88,12 @@ from restaurant_hub.features.scheduling.domain.value_objects.time_range import T
 
 
 def _has_duplicates(ids: tuple[str, ...]) -> bool:
-    """Se algum valor se repete — par a par sobre a coleção inteira."""
-    return any(value == other for index, value in enumerate(ids) for other in ids[index + 1 :])
+    """Se algum valor se repete na coleção inteira, e não só entre vizinhos.
+
+    Por conjunto, e não par a par: a escala é reidratada a cada leitura, e uma semana com 250
+    pessoas tem 3.500 alocações, seis milhões de pares (issue #453).
+    """
+    return len(set(ids)) != len(ids)
 
 
 @dataclass(frozen=True, eq=False)

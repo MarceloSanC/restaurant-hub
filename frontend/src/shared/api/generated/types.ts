@@ -235,6 +235,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/restaurants/{restaurant_id}/owners/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Correct Owner Email
+         * @description Corrige o e-mail de um dono que ainda não definiu a senha, e o convida de novo.
+         *
+         *     Issue #451, ADR 0.0.0040. Ação de **plataforma** (`manage_platform`). Os links já enviados
+         *     deixam de valer e um convite novo sai para o endereço do corpo; o endereço igual ao
+         *     gravado só reenvia. A resposta não carrega token nem link.
+         *
+         *     - 404: a conta não existe, não é dono, ou não é deste restaurante.
+         *     - 409: a conta já definiu a senha ou está desativada; ou o e-mail é de outra conta, o mesmo
+         *       409 de `POST /restaurants/{id}/owners`.
+         *     - 500: a correção foi gravada e o e-mail não saiu. Repetir o pedido reenvia.
+         */
+        patch: operations["correct_owner_email_api_v1_restaurants__restaurant_id__owners__user_id__patch"];
+        trace?: never;
+    };
     "/api/v1/restaurants/{restaurant_id}/units": {
         parameters: {
             query?: never;
@@ -277,21 +306,21 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change Unit Timezone
-         * @description Altera o fuso de uma unidade já criada — ação do `owner` (issue #236).
+         * Update Unit
+         * @description Altera o nome e o fuso de uma unidade já criada — ação do `owner` (issues #236 e #451).
          *
          *     `PATCH` sobre a unidade, endereçada como na criação: o restaurante do path é o
-         *     tenant alvo, e a unidade, filha dele. O corpo leva só o que muda (`timezone`); a
-         *     resposta é a unidade como ficou, a mesma `UnitResponse` da criação.
+         *     tenant alvo, e a unidade, filha dele. O corpo leva só o que muda (`name`, `timezone` ou
+         *     os dois); a resposta é a unidade como ficou, a mesma `UnitResponse` da criação.
          *
          *     Exige `manage_tenant`, como `POST /restaurants/{id}/units`. A unidade vai no
          *     pedido de autorização: owner de outro tenant, unidade de outro restaurante e
          *     unidade inexistente recebem o mesmo 403 de corpo constante, antes do use case.
-         *     A chave só é conferida para quem passou da autorização: fora da base IANA é
-         *     422 sem gravar. (Corpo sem `timezone` é 422 do FastAPI, que valida o corpo
-         *     antes do handler — o formato não revela nada da base.)
+         *     O valor só é conferido para quem passou da autorização: nome inválido e chave
+         *     fora da base IANA são 422 sem gravar. (Corpo vazio é 422 do FastAPI, que valida
+         *     o corpo antes do handler — o formato não revela nada da base.)
          */
-        patch: operations["change_unit_timezone_api_v1_restaurants__restaurant_id__units__unit_id__patch"];
+        patch: operations["update_unit_api_v1_restaurants__restaurant_id__units__unit_id__patch"];
         trace?: never;
     };
     "/api/v1/me": {
@@ -464,6 +493,34 @@ export interface paths {
          *     Mesmas recusas da desativação. A pessoa entra de novo: nenhuma sessão antiga volta.
          */
         post: operations["reactivate_account_api_v1_users__user_id__reactivation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{user_id}/setup-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reissue Setup Link
+         * @description Emite outro link para uma conta que ainda não definiu a senha (issue #451, ADR 0.0.0040).
+         *
+         *     Quem poderia criar a conta, com o papel e as unidades dela, recebe o link para entregar em
+         *     mãos; todo link anterior deixa de valer. A borda confere `view_users`; o resto depende da
+         *     conta e é do use case. A resposta é credencial e não fica em cache.
+         *
+         *     - 403 de corpo constante: papel ou unidade fora do alcance do ator, conta de outro
+         *       restaurante, conta inexistente, e a conta de um dono para o admin que age como dono.
+         *     - 409: a conta já definiu a senha ou está desativada.
+         */
+        post: operations["reissue_setup_link_api_v1_users__user_id__setup_link_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1915,8 +1972,30 @@ export interface paths {
         /**
          * List Till Orders
          * @description O que falta fazer no caixa, na ordem dos pedidos; vazia na unidade sem PDV ligado.
+         *
+         *     Qual dos dois casos é a vazia, `till-sending` diz.
          */
         get: operations["list_till_orders_api_v1_units__unit_id__till_orders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/till-sending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Till Sending
+         * @description Se os pedidos de mesa desta unidade vão sozinhos ao caixa; não diz por que não vão.
+         */
+        get: operations["get_till_sending_api_v1_units__unit_id__till_sending_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3101,22 +3180,6 @@ export interface components {
             expected_version: number;
         };
         /**
-         * ChangeUnitTimezoneRequest
-         * @description Alteração do fuso de uma unidade já criada (issue #236).
-         *
-         *     Sem `restaurant_id` nem `unit_id`: os dois vêm do path. `timezone` é
-         *     obrigatório; chave fora da base IANA é recusada pelo domínio
-         *     (`InvalidTimezoneError`, 422), como na criação.
-         */
-        ChangeUnitTimezoneRequest: {
-            /**
-             * Timezone
-             * @description Chave IANA do novo fuso da unidade (ex.: America/Manaus).
-             * @example America/Manaus
-             */
-            timezone: string;
-        };
-        /**
          * ChangeWorkloadProfileRequest
          * @description Troca do perfil de jornada.
          */
@@ -3229,6 +3292,14 @@ export interface components {
         CopyEmployeeRequest: {
             /** Target Unit Id */
             target_unit_id: string;
+        };
+        /**
+         * CorrectOwnerEmailRequest
+         * @description `PATCH /restaurants/{id}/owners/{id}` — o e-mail certo do dono convidado (issue #451).
+         */
+        CorrectOwnerEmailRequest: {
+            /** Email */
+            email: string;
         };
         /**
          * CourierLinkResponse
@@ -3802,9 +3873,9 @@ export interface components {
          * @description A resposta de R17: o registro vinculado e, só no canal `link`, o segredo.
          *
          *     `setup_link` é `null` no canal `email` — o link foi por e-mail e a API não o
-         *     repete. No canal `link` é o único ponto em que o valor de um token de
-         *     definição de senha sai por API (carve-out do ADR 3.5.0002), para quem acabou
-         *     de provar `manage_staff` **e** `manage_users` sobre a unidade. É `SetupLink`, e
+         *     repete. No canal `link` o valor de um token de definição de senha sai por API
+         *     (carve-out do ADR 3.5.0002; o outro é a reemissão do ADR 0.0.0040), para quem
+         *     acabou de provar `manage_staff` **e** `manage_users` sobre a unidade. É `SetupLink`, e
          *     a marca dele mantém a resposta fora de cache (decisão 6 do módulo).
          */
         EmployeeLoginResponse: {
@@ -4938,8 +5009,22 @@ export interface components {
             request_id?: string | null;
         };
         /**
+         * PlatformOwnerResponse
+         * @description Um dono no diretório da plataforma. `pending`: ainda não definiu a senha (issue #451).
+         */
+        PlatformOwnerResponse: {
+            /** Id */
+            id: string;
+            /** Email */
+            email: string;
+            /** Name */
+            name: string | null;
+            status: components["schemas"]["AccountStatus"];
+        };
+        /**
          * PlatformRestaurantResponse
-         * @description Um restaurante do diretório da plataforma, com as unidades em ordem de nome.
+         * @description Um restaurante do diretório da plataforma: unidades em ordem de nome, donos em ordem de
+         *     e-mail.
          */
         PlatformRestaurantResponse: {
             /** Id */
@@ -4948,6 +5033,8 @@ export interface components {
             name: string;
             /** Units */
             units: components["schemas"]["PlatformUnitResponse"][];
+            /** Owners */
+            owners: components["schemas"]["PlatformOwnerResponse"][];
         };
         /**
          * PlatformUnitResponse
@@ -5773,6 +5860,14 @@ export interface components {
          */
         SettledBy: "team" | "courier_link";
         /**
+         * SetupLinkResponse
+         * @description O link de definição de senha, para entregar em mãos (issue #451). Sai uma vez só.
+         */
+        SetupLinkResponse: {
+            /** Setup Link */
+            setup_link: string;
+        };
+        /**
          * ShiftStatus
          * @description As situações do ponto (`attendance.md` §5.1), pelo mesmo valor; um teste a trava.
          * @enum {string}
@@ -6178,6 +6273,14 @@ export interface components {
          */
         TillProblem: "unavailable" | "busy" | "keys_refused" | "not_connected" | "no_open_event" | "refused" | "answer_lost" | "no_pos_code" | "late" | "held";
         /**
+         * TillSendingResponse
+         * @description `sends_orders` falso: a unidade não envia, e cada pedido se digita no caixa.
+         */
+        TillSendingResponse: {
+            /** Sends Orders */
+            sends_orders: boolean;
+        };
+        /**
          * TillState
          * @description Onde o envio do pedido está.
          * @enum {string}
@@ -6433,6 +6536,27 @@ export interface components {
             name?: string | null;
             /** Active */
             active?: boolean | null;
+        };
+        /**
+         * UpdateUnitRequest
+         * @description Alteração do nome e do fuso de uma unidade já criada (issues #236 e #451).
+         *
+         *     Sem `restaurant_id` nem `unit_id`: os dois vêm do path. Só o que muda: campo ausente ou
+         *     `null` mantém o gravado, e o corpo precisa trazer ao menos um dos dois. Nome inválido e
+         *     chave fora da base IANA são recusados pelo domínio (422), como na criação.
+         */
+        UpdateUnitRequest: {
+            /**
+             * Name
+             * @description O novo nome da unidade.
+             */
+            name?: string | null;
+            /**
+             * Timezone
+             * @description Chave IANA do novo fuso da unidade (ex.: America/Manaus).
+             * @example America/Manaus
+             */
+            timezone?: string | null;
         };
         /**
          * UpdateUserAccessRequest
@@ -6855,6 +6979,42 @@ export interface operations {
             };
         };
     };
+    correct_owner_email_api_v1_restaurants__restaurant_id__owners__user_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                restaurant_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectOwnerEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_unit_api_v1_restaurants__restaurant_id__units_post: {
         parameters: {
             query?: never;
@@ -6890,7 +7050,7 @@ export interface operations {
             };
         };
     };
-    change_unit_timezone_api_v1_restaurants__restaurant_id__units__unit_id__patch: {
+    update_unit_api_v1_restaurants__restaurant_id__units__unit_id__patch: {
         parameters: {
             query?: never;
             header?: never;
@@ -6902,7 +7062,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ChangeUnitTimezoneRequest"];
+                "application/json": components["schemas"]["UpdateUnitRequest"];
             };
         };
         responses: {
@@ -7114,6 +7274,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserSummaryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reissue_setup_link_api_v1_users__user_id__setup_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupLinkResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9765,6 +9956,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TillOrderResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_till_sending_api_v1_units__unit_id__till_sending_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TillSendingResponse"];
                 };
             };
             /** @description Validation Error */

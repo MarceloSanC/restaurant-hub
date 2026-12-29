@@ -14,10 +14,7 @@ import { workspaceApi, workspaceKeys } from '@/entities/workspace'
 import { changeTimezoneSchema, type ChangeTimezoneValues } from '../schemas'
 import { timezoneOptions } from '../timezones'
 
-/**
- * Troca o fuso de uma unidade já criada (`PATCH /restaurants/{r}/units/{u}`, backend #236).
- * Renomear não existe na API (pedido #12 de `docs/backend-requests.md`), então não é oferecido.
- */
+/** Troca o fuso de uma unidade já criada (`PATCH /restaurants/{r}/units/{u}`, backend #236). */
 export function ChangeTimezoneDialog({
   restaurantId,
   unit,
@@ -36,7 +33,7 @@ export function ChangeTimezoneDialog({
   const form = useForm<ChangeTimezoneValues>({ resolver: zodResolver(changeTimezoneSchema), defaultValues: defaults })
   const { errors } = form.formState
   const mutation = useMutation({
-    mutationFn: (values: ChangeTimezoneValues) => workspaceApi.changeUnitTimezone(restaurantId, unit.id, values),
+    mutationFn: (values: ChangeTimezoneValues) => workspaceApi.updateUnit(restaurantId, unit.id, values),
   })
 
   function onOpenChange(next: boolean) {

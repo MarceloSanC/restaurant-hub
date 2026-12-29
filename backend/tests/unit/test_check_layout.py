@@ -1405,6 +1405,8 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         "UnitRepository.add",
         # Issue #236: o dono altera o fuso de uma unidade já criada.
         "UnitRepository.update_timezone",
+        # Issue #451: e o nome dela.
+        "UnitRepository.update_name",
         "UserRepository.add",
         "UserRepository.set_password_hash",
         # Issue #328 (ADR 0.0.0035): papel e vínculos de uma conta, na fila do restaurante.
@@ -1415,6 +1417,8 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         "UserRepository.update_active",
         # Issue #437 (ADR 0.0.0039): a pessoa troca o próprio nome.
         "UserRepository.set_name",
+        # Issue #451 (ADR 0.0.0040): a plataforma corrige o e-mail de um dono pendente.
+        "UserRepository.update_email",
         "SessionRepository.add",
         "SessionRepository.revoke",
         "SessionRepository.revoke_all_for_user",

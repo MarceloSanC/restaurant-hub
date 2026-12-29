@@ -35,7 +35,6 @@ from restaurant_hub.features.timeclock.application.ports.out.clock_source_catalo
     ClockSourceCatalog,
 )
 from restaurant_hub.features.timeclock.application.ports.out.schedule_read_port import (
-    PlannedPeriod,
     ScheduleReadPort,
 )
 from restaurant_hub.features.timeclock.application.ports.out.staff_read_port import (
@@ -65,7 +64,9 @@ from restaurant_hub.features.timeclock.domain.value_objects.attendance import (
     ShiftAttendance,
     UnscheduledWork,
 )
+from restaurant_hub.features.timeclock.domain.value_objects.day_cutoffs import DayCutoffs
 from restaurant_hub.features.timeclock.domain.value_objects.identifiers import EmployeeId
+from restaurant_hub.features.timeclock.domain.value_objects.planned_shift import PlannedShift
 from restaurant_hub.features.timeclock.domain.value_objects.tolerance_config import (
     ToleranceConfig,
 )
@@ -154,7 +155,11 @@ class GetAttendanceUseCase:
             else:
                 unidentified.append(record)
 
-        period = _Period(first, last, planned, zone, tolerances, covered_until)
+        shifts_of: dict[EmployeeId, list[PlannedShift]] = defaultdict(list)
+        for shift in planned.shifts:
+            shifts_of[shift.employee_id].append(shift)
+
+        period = _Period(first, last, planned.cutoffs, zone, tolerances, covered_until)
         linked = frozenset(identified.values())
         rows = [
             row
@@ -162,7 +167,10 @@ class GetAttendanceUseCase:
             for member in members.values()
             if member.active and query.employee_id in (None, member.employee_id)
             for row in period.rows_of(
-                member, tuple(punches_of[member.employee_id]), linked=member.employee_id in linked
+                member,
+                tuple(shifts_of[member.employee_id]),
+                tuple(punches_of[member.employee_id]),
+                linked=member.employee_id in linked,
             )
         ]
         return AttendanceResult(
@@ -196,13 +204,18 @@ class _Period:
 
     first_day: date
     last_day: date
-    planned: PlannedPeriod
+    cutoffs: DayCutoffs
     zone: ZoneInfo
     tolerances: ToleranceConfig
     covered_until: datetime | None
 
     def rows_of(
-        self, member: StaffMember, punches: tuple[datetime, ...], *, linked: bool
+        self,
+        member: StaffMember,
+        shifts: tuple[PlannedShift, ...],
+        punches: tuple[datetime, ...],
+        *,
+        linked: bool,
     ) -> list[AttendanceRowResult]:
         """As linhas de uma pessoa.
 
@@ -214,13 +227,9 @@ class _Period:
                 employee_id=member.employee_id,
                 first_day=self.first_day,
                 last_day=self.last_day,
-                shifts=tuple(
-                    shift
-                    for shift in self.planned.shifts
-                    if shift.employee_id == member.employee_id
-                ),
+                shifts=shifts,
                 punches=punches,
-                cutoffs=self.planned.cutoffs,
+                cutoffs=self.cutoffs,
                 zone=self.zone,
                 tolerances=self.tolerances,
                 covered_until=self.covered_until if linked else None,
@@ -238,7 +247,7 @@ class _Period:
         )
 
     def _opening(self, day: date) -> datetime:
-        return to_instant(datetime.combine(day, self.planned.cutoffs.opening(day)), self.zone)
+        return to_instant(datetime.combine(day, self.cutoffs.opening(day)), self.zone)
 
 
 def _check_period(first: date, last: date) -> None:

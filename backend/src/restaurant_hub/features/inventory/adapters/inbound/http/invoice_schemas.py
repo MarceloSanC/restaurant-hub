@@ -6,9 +6,10 @@ Quantidade, fator e valor viajam como texto (`schemas.py`).
 """
 
 from datetime import datetime
+from typing import Annotated
 
 from fastapi import Request
-from pydantic import BaseModel, StrictBool
+from pydantic import BaseModel, Field, StrictBool
 
 from restaurant_hub.features.inventory.adapters.inbound.http.dependencies import CurrentActor
 from restaurant_hub.features.inventory.adapters.inbound.http.schemas import (
@@ -27,6 +28,7 @@ from restaurant_hub.features.inventory.application.errors import InvoiceTooLarge
 from restaurant_hub.features.inventory.application.ports.out.invoice_reader import (
     MAX_INVOICE_BYTES,
 )
+from restaurant_hub.shared.application.input_limits import MAX_ID_LENGTH
 
 
 async def invoice_content(request: Request, _actor: CurrentActor) -> bytes:
@@ -49,7 +51,7 @@ class LinkSupplierItemRequest(StrictRequest):
     supplier_tax_id: str
     item_code: str
     item_unit: str
-    ingredient_id: str
+    ingredient_id: Annotated[str, Field(max_length=MAX_ID_LENGTH)]
     factor: str
 
 

@@ -79,18 +79,19 @@ class CreateUnitCommand:
 
 
 @dataclass(frozen=True)
-class ChangeUnitTimezoneCommand:
-    """Alteração do fuso de uma unidade já criada (issue #236).
+class UpdateUnitCommand:
+    """Alteração do nome e do fuso de uma unidade já criada (issues #236 e #451).
 
     `actor_id` é quem altera — o ator que o use case autoriza. O endereço é o par
-    (`restaurant_id`, `unit_id`), os dois do path; `timezone` é a chave IANA nova,
-    sem default: quem altera declara o fuso. A validação é da entidade.
+    (`restaurant_id`, `unit_id`), os dois do path; `name` e `timezone` ausentes (`None`)
+    mantêm o gravado. A validação é da entidade.
     """
 
     actor_id: UserId
     restaurant_id: RestaurantId
     unit_id: UnitId
-    timezone: str
+    name: str | None = None
+    timezone: str | None = None
     acting_tenant_id: RestaurantId | None = None
 
 
@@ -455,6 +456,40 @@ class InviteOwnerCommand:
     tenant_id: RestaurantId
     acting_tenant_id: RestaurantId | None = None
     name: PersonName | None = None
+
+
+@dataclass(frozen=True)
+class CorrectOwnerEmailCommand:
+    """Correção do e-mail de um dono que ainda não definiu a senha (issue #451, ADR 0.0.0040).
+
+    Attributes:
+        actor_id: quem corrige — o ator que o use case autoriza (`manage_platform`).
+        restaurant_id: o restaurante do dono, vindo do path.
+        user_id: a conta do dono, vinda do path.
+        email: o endereço certo. Igual ao gravado, reenvia o convite.
+    """
+
+    actor_id: UserId
+    restaurant_id: RestaurantId
+    user_id: UserId
+    email: Email
+    acting_tenant_id: RestaurantId | None = None
+
+
+@dataclass(frozen=True)
+class ReissueSetupLinkCommand:
+    """Outro link de definição de senha para uma conta pendente (issue #451, ADR 0.0.0040).
+
+    Attributes:
+        actor_id: quem pede — o ator que o use case autoriza.
+        tenant_id: o restaurante do ator, vindo do token; a conta alvo tem de ser dele.
+        user_id: a conta que ainda não definiu a senha.
+    """
+
+    actor_id: UserId
+    tenant_id: RestaurantId | None
+    user_id: UserId
+    acting_tenant_id: RestaurantId | None = None
 
 
 @dataclass(frozen=True)

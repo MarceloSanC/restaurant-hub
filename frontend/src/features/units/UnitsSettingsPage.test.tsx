@@ -90,7 +90,7 @@ describe('UnitsSettingsPage', () => {
     expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent(/não tem permissão/i)
   })
 
-  it('troca só o fuso da unidade; renomear não é oferecido', async () => {
+  it('troca só o fuso da unidade', async () => {
     await render()
     const user = userEvent.setup()
     const requests: Array<{ url: string; body: unknown }> = []
@@ -110,6 +110,48 @@ describe('UnitsSettingsPage', () => {
     expect(requests).toEqual([{ url: `/api/v1/restaurants/${IDS.restaurant}/units/${IDS.centro}`, body: { timezone: 'America/Manaus' } }])
   })
 
+  it('renomeia a unidade mandando só o nome', async () => {
+    await render()
+    const user = userEvent.setup()
+    const requests: unknown[] = []
+    const real = getTransport()
+    setTransport(async (request) => {
+      if (request.method === 'PATCH') requests.push(request.body)
+      return real(request)
+    })
+    await user.click(await screen.findByRole('button', { name: 'Renomear Centro' }))
+    const dialog = await screen.findByRole('dialog')
+    const field = within(dialog).getByLabelText(/nome da unidade/i)
+    expect(field).toHaveValue('Centro')
+    await user.clear(field)
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar nome' }))
+    expect(await within(dialog).findByText('Informe o nome da unidade.')).toBeInTheDocument()
+    expect(requests).toEqual([])
+
+    await user.type(field, 'Matriz')
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar nome' }))
+    expect(await screen.findByRole('button', { name: 'Renomear Matriz' })).toBeInTheDocument()
+    expect(screen.queryByText('Centro')).not.toBeInTheDocument()
+    expect(requests).toEqual([{ name: 'Matriz' }])
+  })
+
+  it('mostra a recusa do nome dentro do diálogo e descarta o que foi digitado ao fechar', async () => {
+    await render()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Renomear Centro' }))
+    const real = getTransport()
+    setTransport(async (request) =>
+      request.method === 'PATCH' ? { status: 403, body: { detail: 'acesso negado', type: 'forbidden' } } : real(request),
+    )
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText(/nome da unidade/i), ' 2')
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar nome' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/não tem permissão/i)
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+    await user.click(await screen.findByRole('button', { name: 'Renomear Centro' }))
+    expect(within(await screen.findByRole('dialog')).getByLabelText(/nome da unidade/i)).toHaveValue('Centro')
+  })
+
   it('mostra a recusa do fuso dentro do diálogo (422) e descarta a escolha ao fechar', async () => {
     await render()
     const user = userEvent.setup()
@@ -127,13 +169,14 @@ describe('UnitsSettingsPage', () => {
     expect(within(await screen.findByRole('dialog')).getByLabelText(/fuso horário/i)).toHaveValue('America/Sao_Paulo')
   })
 
-  it('no celular vira lista de cartões, com o fuso e a mesma ação', async () => {
+  it('no celular vira lista de cartões, com o fuso e as mesmas ações', async () => {
     setDesktop(false)
     await render()
     const card = (await screen.findByText('Shopping Norte')).closest('li') as HTMLElement
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(within(card).getByText(/horário de brasília/i)).toBeInTheDocument()
     expect(within(card).getByRole('button', { name: 'Trocar fuso de Shopping Norte' })).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Renomear Shopping Norte' })).toBeInTheDocument()
   })
 
   it.each(['manager', 'hr', 'employee'] as const)('nega o acesso ao papel %s', async (account) => {

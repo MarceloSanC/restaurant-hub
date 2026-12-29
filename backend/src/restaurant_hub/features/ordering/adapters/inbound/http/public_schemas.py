@@ -20,6 +20,7 @@ from restaurant_hub.features.ordering.application.dtos.results import (
 from restaurant_hub.features.ordering.application.ports.out.menu import MenuGroup, MenuProduct
 from restaurant_hub.features.ordering.domain.entities.order import MAX_ORDER_ITEMS
 from restaurant_hub.features.ordering.domain.value_objects.order_status import OrderStatus
+from restaurant_hub.shared.application.input_limits import MAX_ID_LENGTH
 
 
 class _Request(BaseModel):
@@ -29,7 +30,7 @@ class _Request(BaseModel):
 class CustomerOrderItemRequest(_Request):
     """Um item; nome e preço são os do cardápio, e mandá-los é erro."""
 
-    product_id: str
+    product_id: Annotated[str, Field(max_length=MAX_ID_LENGTH)]
     quantity: Annotated[int, Field(strict=True)]
     note: str | None = None
 
@@ -41,7 +42,7 @@ class PlaceCustomerOrderRequest(_Request):
     envio: repetir o envio com o mesmo valor não cria outro pedido.
     """
 
-    visit_id: str
+    visit_id: Annotated[str, Field(max_length=MAX_ID_LENGTH)]
     request_id: UUID
     items: Annotated[list[CustomerOrderItemRequest], Field(max_length=MAX_ORDER_ITEMS)]
 

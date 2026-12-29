@@ -33,8 +33,9 @@ class InvalidNameError(StaffError):
     não-whitespace) e a presença do byte NUL (0x00) — este último porque o driver do
     Postgres o recusa client-side, e sem a regra no domínio o fake gravaria o que
     o banco real não aceita (ADR 3.4.0003 §1 e §2). Acento, emoji com ZWJ,
-    quebra de linha, aspas e strings longas **continuam aceitos**: a restrição é exatamente do
-    tamanho da divergência medida, não maior.
+    quebra de linha e aspas **continuam aceitos**: a restrição é exatamente do tamanho da
+    divergência medida, não maior. O nome **novo** tem teto, conferido ao criar e ao renomear
+    (ADR 0.0.0041).
 
     `reason` existe para que a mensagem não afirme algo falso — dizer "não pode
     ser vazio" sobre um nome que tem conteúdo seria descrever o defeito errado a

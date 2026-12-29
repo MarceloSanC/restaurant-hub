@@ -97,6 +97,11 @@ from restaurant_hub.features.staff.domain.value_objects.workload_profile import 
     OnDemand,
     WorkloadProfile,
 )
+from restaurant_hub.shared.application.input_limits import (
+    MAX_ID_LENGTH,
+    MAX_LIST_ITEMS,
+    MAX_WORD_LENGTH,
+)
 
 # A ordem de declaração do enum, materializada como chave de ordenação
 # (ADR 3.6.0003 §Decision 4). Deriva de `DayPeriod` em vez de repetir a sequência
@@ -110,6 +115,13 @@ _PERIOD_ORDER: Final[dict[DayPeriod, int]] = {
 # dela usa este alias, e é a marca — não o nome do schema — que lhe dá `no-store`.
 SetupLink = Annotated[str | None, Field(json_schema_extra={"x-credential": True})]
 
+
+# Identificador e listas de um pedido, com os tetos comuns (ADR 0.0.0041).
+RequestedId = Annotated[str, Field(max_length=MAX_ID_LENGTH)]
+RequestedIds = Annotated[list[RequestedId], Field(max_length=MAX_LIST_ITEMS)]
+RequestedPeriods = Annotated[
+    list[Annotated[str, Field(max_length=MAX_WORD_LENGTH)]], Field(max_length=MAX_LIST_ITEMS)
+]
 
 # ---------------------------------------------------------------------------
 # Perfil de jornada — a união discriminada, compartilhada por request e response
@@ -182,7 +194,7 @@ class CreateJobFunctionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str
-    unit_ids: list[str] | None = None
+    unit_ids: RequestedIds | None = None
 
 
 class RenameJobFunctionRequest(BaseModel):
@@ -203,7 +215,7 @@ class SetJobFunctionUnitsRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    unit_ids: list[str] | None
+    unit_ids: RequestedIds | None
 
 
 class CreateEmployeeRequest(BaseModel):
@@ -214,8 +226,8 @@ class CreateEmployeeRequest(BaseModel):
 
     name: str
     workload_profile: WorkloadProfilePayload
-    job_function_ids: list[str]
-    shift_preference: list[str] | None = None
+    job_function_ids: RequestedIds
+    shift_preference: RequestedPeriods | None = None
 
 
 class RenameEmployeeRequest(BaseModel):
@@ -230,7 +242,7 @@ class AssignJobFunctionsRequest(BaseModel):
     É **substituição**, não acréscimo — daí o `PUT` da rota correspondente.
     """
 
-    job_function_ids: list[str]
+    job_function_ids: RequestedIds
 
 
 class ChangeWorkloadProfileRequest(BaseModel):
@@ -248,7 +260,7 @@ class DeclareShiftPreferenceRequest(BaseModel):
     apagaria um dado sem pedir.
     """
 
-    shift_preference: list[str] | None
+    shift_preference: RequestedPeriods | None
 
 
 class RegisterUnavailabilityRequest(BaseModel):
@@ -295,7 +307,7 @@ class CopyEmployeeRequest(BaseModel):
     conveniência.
     """
 
-    target_unit_id: str
+    target_unit_id: RequestedId
 
 
 # ---------------------------------------------------------------------------
@@ -372,9 +384,9 @@ class EmployeeLoginResponse(BaseModel):
     """A resposta de R17: o registro vinculado e, só no canal `link`, o segredo.
 
     `setup_link` é `null` no canal `email` — o link foi por e-mail e a API não o
-    repete. No canal `link` é o único ponto em que o valor de um token de
-    definição de senha sai por API (carve-out do ADR 3.5.0002), para quem acabou
-    de provar `manage_staff` **e** `manage_users` sobre a unidade. É `SetupLink`, e
+    repete. No canal `link` o valor de um token de definição de senha sai por API
+    (carve-out do ADR 3.5.0002; o outro é a reemissão do ADR 0.0.0040), para quem
+    acabou de provar `manage_staff` **e** `manage_users` sobre a unidade. É `SetupLink`, e
     a marca dele mantém a resposta fora de cache (decisão 6 do módulo).
     """
 
@@ -394,29 +406,39 @@ class EmployeeLoginResponse(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+HOURS_IN_A_WEEK: Final = 168
+MAX_WEEKLY_HOURS_TEXT: Final = 40
+
+
 def to_weekly_hours(raw: str) -> Decimal:
     """Texto → `Decimal`, com erro de **domínio** quando não é número.
 
-    Duas recusas, e as duas são deliberadas:
+    Três recusas, e as três são deliberadas:
 
     - **não-numérico** (`"abc"`, `""`, `"40,5"`): `decimal.InvalidOperation` é
       `ArithmeticError`, que nenhum handler alcança — sem esta tradução, seria
       500 (ADR 3.6.0003 §Decision 2);
     - **espaço em volta** (`"  40  "`): `Decimal` o apara em silêncio, e aparar é
       normalização silenciosa (ADR 2.3.0005; D-3B1 do technical). A forma crua
-      tem de ser igual à forma sem espaços em volta.
+      tem de ser igual à forma sem espaços em volta;
+    - **número que não cabe** (issue #451): mais horas do que a semana tem, ou texto maior que
+      `MAX_WEEKLY_HOURS_TEXT`. `1E+200000` e `1E-200000` constroem e estourariam a coluna.
 
     `"NaN"` e `"Infinity"` **não** são recusados aqui: eles constroem, e é
     `FixedSchedule.__post_init__` quem os recusa — também com
     `InvalidWeeklyHoursError`, também 422. Duplicar a checagem aqui criaria duas
     fontes para a mesma regra.
     """
-    if raw != raw.strip():
-        raise InvalidWeeklyHoursError(raw)
+    if len(raw) > MAX_WEEKLY_HOURS_TEXT or raw != raw.strip():
+        raise InvalidWeeklyHoursError(raw[:MAX_WEEKLY_HOURS_TEXT])
     try:
-        return Decimal(raw)
+        hours = Decimal(raw)
     except InvalidOperation as exc:
         raise InvalidWeeklyHoursError(raw) from exc
+    # `adjusted()` não usa contexto decimal: não estoura com expoente nenhum.
+    if hours.is_finite() and (hours > HOURS_IN_A_WEEK or hours.adjusted() < -MAX_WEEKLY_HOURS_TEXT):
+        raise InvalidWeeklyHoursError(raw)
+    return hours
 
 
 def to_workload_profile(payload: FixedSchedulePayload | OnDemandPayload) -> WorkloadProfile:

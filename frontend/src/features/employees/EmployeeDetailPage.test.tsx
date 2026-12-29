@@ -327,7 +327,7 @@ describe('EmployeeDetailPage — aba Acesso', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Link de acesso gerado' })
     expect(within(dialog).getByText(/este link não aparece de novo/i)).toBeInTheDocument()
-    expect(within(dialog).getByText(/esqueci minha senha/i)).toBeInTheDocument()
+    expect(within(dialog).getByText(/gere outro em configurações/i)).toBeInTheDocument()
     const card = within(within(dialog).getByRole('region', { name: 'Cartão de acesso' }))
     const link = card.getByText(/\/definir-senha\?token=[0-9a-f]+$/).textContent
     expect(card.getByText('Bruno Lima')).toBeInTheDocument()

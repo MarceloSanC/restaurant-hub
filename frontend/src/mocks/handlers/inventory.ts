@@ -58,6 +58,7 @@ function toEntry({ unit_id: _unit, ingredient_id: _ingredient, request_key: _key
 function checkName(name: string): void {
   if (name.trim() === '') throw refuse('invalid_ingredient_name', 'nome de insumo inválido: não pode ser vazio')
   if (name.includes('\u0000')) throw refuse('invalid_ingredient_name', 'nome de insumo inválido: não pode conter o byte NUL')
+  if (name.length > 120) throw refuse('invalid_ingredient_name', 'nome de insumo inválido: passa de 120 caracteres')
 }
 
 function checkUniqueName(tenant: string, name: string, except?: string): void {

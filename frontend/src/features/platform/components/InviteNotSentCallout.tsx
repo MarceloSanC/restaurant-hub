@@ -9,7 +9,7 @@ export function InviteNotSentCallout({ email, scope }: { email: string; scope: '
       {scope === 'restaurant'
         ? 'Não repita o cadastro: isso criaria um segundo restaurante.'
         : 'Não repita o convite: o e-mail já está registrado.'}{' '}
-      O dono recebe um link novo usando “Esqueci minha senha” na tela de login.
+      Para enviar de novo, use “Corrigir e-mail” ao lado do dono na lista, mesmo que o endereço esteja certo.
     </Callout>
   )
 }

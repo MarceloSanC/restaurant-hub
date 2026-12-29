@@ -12,12 +12,12 @@ import { EmptyState, ErrorState } from '@/shared/ui/states'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { useSession } from '@/entities/session'
 import { employeeStatus, useEmployee, workloadLabel } from '@/entities/staff'
+import { SetupLinkDialog, type IssuedSetupLink } from '@/entities/users'
 import { useCurrentUnit } from '@/entities/workspace'
 import { LifecycleDialogs, type LifecycleAction } from './components/LifecycleDialogs'
 import { LifecycleTab } from './components/LifecycleTab'
 import { LoginTab } from './components/LoginTab'
 import { ProfileTab } from './components/ProfileTab'
-import { SetupLinkDialog, type IssuedSetupLink } from './components/SetupLinkDialog'
 import { UnavailabilityTab } from './components/UnavailabilityTab'
 
 /** Aba na URL (`?aba=`): o link compartilhado e o "voltar" abrem o mesmo assunto. */
@@ -104,8 +104,7 @@ function EmployeeDetail({ unitId, employeeId }: { unitId: string; employeeId: st
   const canManage = can('manage_staff')
 
   return (
-    // Com o link de acesso aberto, a impressão mostra só o cartão do diálogo.
-    <Page data-print-hide={issuedLink ? '' : undefined}>
+    <Page>
       <PageHeader
         title={employee.name}
         eyebrow={backLink}

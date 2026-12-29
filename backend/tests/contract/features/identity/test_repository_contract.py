@@ -324,6 +324,48 @@ def test_update_timezone_nao_atravessa_tenant(repos: Repositorios) -> None:
     assert (lida.restaurant_id, lida.timezone) == ("rest-a", "America/Sao_Paulo")
 
 
+def test_update_name_grava_o_nome_e_so_ele(repos: Repositorios) -> None:
+    """Issue #451 — o fuso divergente da entidade não é gravado, e a vizinha não muda."""
+    _semear_tenant(repos)
+    repos.unidades.add(
+        Unit(id=UnitId("unit-a2"), restaurant_id=RestaurantId("rest-a"), name="Praia")
+    )
+    repos.unidades.update_name(
+        Unit(
+            id=UnitId("unit-a1"),
+            restaurant_id=RestaurantId("rest-a"),
+            name="Centro novo",
+            timezone="America/Manaus",
+        )
+    )
+
+    lida = _unidade_a1(repos)
+    assert (lida.restaurant_id, lida.name, lida.timezone) == (
+        "rest-a",
+        "Centro novo",
+        "America/Sao_Paulo",
+    )
+    vizinha = repos.unidades.find_by_id(UnitId("unit-a2"))
+    assert vizinha is not None
+    assert vizinha.name == "Praia"
+
+
+@pytest.mark.parametrize(("restaurante", "unidade"), [("rest-b", "unit-a1"), ("rest-a", "nenhuma")])
+def test_update_name_de_unidade_de_outro_restaurante_ou_ausente_levanta_e_nada_muda(
+    repos: Repositorios, restaurante: str, unidade: str
+) -> None:
+    _semear_tenant(repos, tenant="rest-a", unidade="unit-a1")
+    repos.restaurantes.add(Restaurant(id=RestaurantId("rest-b"), name="Outra"))
+
+    with pytest.raises(UnitNotFoundError):
+        repos.unidades.update_name(
+            Unit(id=UnitId(unidade), restaurant_id=RestaurantId(restaurante), name="Invasora")
+        )
+
+    assert _unidade_a1(repos).name == "Centro"
+    assert repos.unidades.find_by_id(UnitId("nenhuma")) is None
+
+
 # ---------------------------------------------------------------------------
 # UserRepository
 # ---------------------------------------------------------------------------
@@ -940,6 +982,51 @@ def test_update_active_de_conta_fora_do_tenant_nao_grava_nada(repos: Repositorio
     intacto = repos.usuarios.find_by_id(UserId("ger-b"))
     assert intacto is not None
     assert intacto.is_active
+
+
+def test_update_email_muda_so_o_email_e_libera_o_antigo(repos: Repositorios) -> None:
+    """Issue #451 — papel, situação, hash e vínculos ficam; o antigo fica livre."""
+    _dois_tenants_com_vinculos(repos)
+    gerente = repos.usuarios.find_by_id(UserId("ger-a"))
+    assert gerente is not None
+
+    # Papel e situação divergentes provam que só o e-mail é gravado.
+    divergente = gerente.change_role(Role.OWNER).deactivate()
+    repos.usuarios.update_email(divergente.change_email(Email("certo@x.com")))
+
+    credenciais = repos.usuarios.find_credentials_by_email(Email("certo@x.com"))
+    assert credenciais is not None
+    lido = credenciais.user
+    assert (lido.id, lido.role, lido.is_active) == ("ger-a", Role.MANAGER, True)
+    assert credenciais.password_hash == _HASH
+    assert len(repos.usuarios.list_memberships(UserId("ger-a"))) == 1
+    assert not repos.usuarios.exists_by_email(Email("ger-a@x.com"))
+
+
+def test_update_email_recusa_o_de_outra_conta_e_aceita_o_proprio(repos: Repositorios) -> None:
+    """Issue #451 — a unicidade é global; o e-mail que a conta já tem não é conflito."""
+    _dois_tenants_com_vinculos(repos)
+    gerente = repos.usuarios.find_by_id(UserId("ger-a"))
+    assert gerente is not None
+
+    with pytest.raises(EmailAlreadyRegisteredError, match=r"ger-b@x\.com"):
+        repos.usuarios.update_email(gerente.change_email(Email("ger-b@x.com")))
+    repos.usuarios.update_email(gerente)
+
+    lido = repos.usuarios.find_by_id(UserId("ger-a"))
+    assert lido is not None
+    assert lido.email.value == "ger-a@x.com"
+
+
+def test_update_email_de_conta_fora_do_tenant_nao_grava_nada(repos: Repositorios) -> None:
+    _dois_tenants_com_vinculos(repos)
+    impostor = _user("ger-b", "tomado@x.com", "rest-a", Role.MANAGER)
+
+    with pytest.raises(UserNotFoundError):
+        repos.usuarios.update_email(impostor)
+
+    assert not repos.usuarios.exists_by_email(Email("tomado@x.com"))
+    assert repos.usuarios.exists_by_email(Email("ger-b@x.com"))
 
 
 def test_purge_de_setup_token_preserva_valido(repos: Repositorios) -> None:

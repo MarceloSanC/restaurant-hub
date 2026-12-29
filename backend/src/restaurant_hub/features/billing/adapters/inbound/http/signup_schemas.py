@@ -4,6 +4,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
+from restaurant_hub.shared.application.input_limits import MAX_SECRET_LENGTH, MAX_WORD_LENGTH
+
 
 class SignupRequest(BaseModel):
     """O formulário. `accepted_terms_version` é a versão que a tela mostrou."""
@@ -13,7 +15,7 @@ class SignupRequest(BaseModel):
     restaurant_name: str
     owner_name: str
     email: str
-    accepted_terms_version: str
+    accepted_terms_version: str = Field(max_length=MAX_WORD_LENGTH)
 
 
 class ConfirmSignupRequest(BaseModel):
@@ -21,7 +23,7 @@ class ConfirmSignupRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    token: SecretStr
+    token: SecretStr = Field(max_length=MAX_SECRET_LENGTH)
 
 
 class ConfirmSignupResponse(BaseModel):

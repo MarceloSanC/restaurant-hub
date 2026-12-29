@@ -54,6 +54,7 @@ from restaurant_hub.features.scheduling.application.ports.out.schedule_config_re
 )
 from restaurant_hub.features.scheduling.application.ports.out.schedule_repository import (
     ScheduleChange,
+    ScheduledDays,
 )
 from restaurant_hub.features.scheduling.domain.entities.assignment import Assignment
 from restaurant_hub.features.scheduling.domain.entities.schedule import Schedule
@@ -203,9 +204,58 @@ def rows_to_schedule(
 
     `bands`, `demands` e `assignments` são as linhas **desta** escala, em qualquer ordem.
     """
+    return Schedule(
+        id=ScheduleId(root.id),
+        tenant_id=TenantId(root.tenant_id),
+        unit_id=UnitId(root.unit_id),
+        period=_row_to_period(root),
+        calendar=_row_to_calendar(root),
+        bands=_rows_to_bands(bands, demands, assignments),
+        version=root.version,
+    )
+
+
+def rows_to_scheduled_days(  # noqa: PLR0913 — as linhas dos quatro níveis e o recorte
+    root: Row,
+    first_day: date,
+    last_day: date,
+    bands: Iterable[Row],
+    demands: Iterable[Row],
+    assignments: Iterable[Row],
+) -> ScheduledDays:
+    """O recorte da escala (L-SC10), das mesmas linhas e pelos mesmos construtores.
+
+    As linhas podem trazer faixa a mais nas pontas: quem diz o dia é o calendário da escala.
+    """
+    calendar = _row_to_calendar(root)
+    return ScheduledDays(
+        period=_row_to_period(root),
+        calendar=calendar,
+        bands=tuple(
+            band
+            for band in _rows_to_bands(bands, demands, assignments)
+            if first_day <= calendar.operational_day_of(band.time_range.start) <= last_day
+        ),
+    )
+
+
+def _row_to_period(root: Row) -> SchedulePeriod:
+    return SchedulePeriod(first_day=root.first_day, days=root.days)
+
+
+def _row_to_calendar(root: Row) -> OperationalCalendar:
+    return OperationalCalendar(
+        week_start=Weekday.from_string(root.week_start),
+        day_cutoff=DayCutoff(at=root.day_cutoff),
+    )
+
+
+def _rows_to_bands(
+    bands: Iterable[Row], demands: Iterable[Row], assignments: Iterable[Row]
+) -> tuple[ShiftBand, ...]:
     assignments_by_demand = _by_parent(assignments, "demand_id")
     demands_by_band = _by_parent(demands, "band_id")
-    rehydrated_bands = tuple(
+    return tuple(
         ShiftBand(
             id=ShiftBandId(band.id),
             time_range=TimeRange(
@@ -225,18 +275,6 @@ def rows_to_schedule(
             ),
         )
         for band in sorted(bands, key=lambda band: band.position)
-    )
-    return Schedule(
-        id=ScheduleId(root.id),
-        tenant_id=TenantId(root.tenant_id),
-        unit_id=UnitId(root.unit_id),
-        period=SchedulePeriod(first_day=root.first_day, days=root.days),
-        calendar=OperationalCalendar(
-            week_start=Weekday.from_string(root.week_start),
-            day_cutoff=DayCutoff(at=root.day_cutoff),
-        ),
-        bands=rehydrated_bands,
-        version=root.version,
     )
 
 

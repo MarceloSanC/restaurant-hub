@@ -20,10 +20,10 @@ from restaurant_hub.features.scheduling.application.ports.out.schedule_config_re
     ScheduleConfigRepository,
 )
 from restaurant_hub.features.scheduling.application.ports.out.schedule_repository import (
+    ScheduledDays,
     ScheduleRepository,
 )
 from restaurant_hub.features.scheduling.application.use_cases._inputs import settings_of
-from restaurant_hub.features.scheduling.domain.entities.schedule import Schedule
 from restaurant_hub.features.scheduling.domain.value_objects.identifiers import TenantId, UnitId
 
 
@@ -116,15 +116,10 @@ class ScheduleReadFacade:
         self, tenant_id: str, unit_id: str, first_day: date, last_day: date
     ) -> PlannedDays:
         """O previsto de `first_day` a `last_day`, inclusive, na escala vigente."""
-        schedules = self._schedules.list_in_range(
+        schedules = self._schedules.list_days(
             TenantId(tenant_id), UnitId(unit_id), first_day, last_day
         )
-        found = [
-            assignment
-            for schedule in schedules
-            for assignment in _assignments(schedule)
-            if first_day <= assignment.operational_day <= last_day
-        ]
+        found = [assignment for schedule in schedules for assignment in _assignments(schedule)]
         return PlannedDays(
             assignments=tuple(sorted(found, key=lambda a: (a.start, a.end, a.assignment_id))),
             cutoff_by_day={
@@ -140,7 +135,7 @@ class ScheduleReadFacade:
         self, tenant_id: str, unit_id: str, first_day: date, last_day: date
     ) -> StaffedDays:
         """As vagas de `first_day` a `last_day`, inclusive, na escala vigente."""
-        schedules = self._schedules.list_in_range(
+        schedules = self._schedules.list_days(
             TenantId(tenant_id), UnitId(unit_id), first_day, last_day
         )
         return StaffedDays(
@@ -153,18 +148,15 @@ class ScheduleReadFacade:
                 )
             ),
             demands=tuple(
-                demand
-                for schedule in schedules
-                for demand in _staffed_demands(schedule)
-                if first_day <= demand.operational_day <= last_day
+                demand for schedule in schedules for demand in _staffed_demands(schedule)
             ),
         )
 
 
-def _staffed_demands(schedule: Schedule) -> list[StaffedDemand]:
+def _staffed_demands(schedule: ScheduledDays) -> list[StaffedDemand]:
     return [
         StaffedDemand(
-            operational_day=schedule.operational_day_of(band),
+            operational_day=schedule.calendar.operational_day_of(band.time_range.start),
             quantity=demand.quantity.value,
             assignments=tuple(
                 StaffedAssignment(
@@ -182,13 +174,13 @@ def _staffed_demands(schedule: Schedule) -> list[StaffedDemand]:
     ]
 
 
-def _assignments(schedule: Schedule) -> list[PlannedAssignment]:
+def _assignments(schedule: ScheduledDays) -> list[PlannedAssignment]:
     return [
         PlannedAssignment(
             assignment_id=str(assignment.id),
             employee_id=str(assignment.employee_id),
             job_function_id=str(demand.job_function_id),
-            operational_day=schedule.operational_day_of(band),
+            operational_day=schedule.calendar.operational_day_of(band.time_range.start),
             start=band.time_range.start,
             end=band.time_range.end,
             break_minutes=band.effective_break_of(assignment),

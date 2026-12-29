@@ -74,11 +74,10 @@ class ShiftBand:
                 )
         # Entre demandas: dentro de uma mesma demanda a ShiftDemand já recusou
         # (DuplicateAssignmentError), logo todo par que chega aqui é de demandas
-        # distintas. Par a par sobre a coleção inteira, não só vizinhos.
-        for position, assignment in enumerate(assignments):
-            for other_assignment in assignments[position + 1 :]:
-                if assignment.employee_id == other_assignment.employee_id:
-                    raise DuplicateAssignmentInBandError()
+        # distintas. Sobre a coleção inteira, não só vizinhos, e por conjunto: a faixa é
+        # reidratada a cada leitura, com a equipe inteira dentro (issue #453).
+        if len({assignment.employee_id for assignment in assignments}) != len(assignments):
+            raise DuplicateAssignmentInBandError()
 
     def _assignments(self) -> tuple[Assignment, ...]:
         return tuple(assignment for demand in self.demands for assignment in demand.assignments)

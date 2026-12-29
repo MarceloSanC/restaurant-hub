@@ -5,7 +5,7 @@ when-use: Reference when adding a staff request or response field, when tempted 
 keywords: [adr, http, schemas, pydantic, decimal, datetime, discriminated-union, serialization, staff]
 status: accepted
 created_at: 2026-08-18
-updated_at: 2026-08-18
+updated_at: 2026-12-29
 adr_id: 3.6.0003
 decision: The staff HTTP boundary carries the workload profile as a union discriminated by type, weekly_hours as a string, unavailability datetimes without offset, and set-valued fields sorted on output — each because the alternative destroys a property the domain or the persistence layer already guarantees
 context_stage: 3.6-staff-http
@@ -222,3 +222,9 @@ de existir é recusar a combinação inválida.
 mesma de identity, e continua sendo: campo extra enviado por cliente é
 **desarmado**, não respondido com 422. Quem quiser mudar isso muda um ADR, não um
 `model_config`.
+
+## Nota — a carga semanal tem teto (issue #451)
+
+**2026-12-29 — [ADR 0.0.0041](./0_0_0041-every-input-has-a-limit-checked-on-the-way-in.md) §4.** O conversor de
+`weekly_hours` recusa também mais de 168 horas e o texto com mais de 40 caracteres: `1E+200000` constrói um
+`Decimal` finito e estourava a coluna, com 500. Nota *append-only*; o corpo acima não foi editado.

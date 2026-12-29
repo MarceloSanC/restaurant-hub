@@ -3,10 +3,7 @@ import { z } from 'zod'
 // eslint-disable-next-line no-control-regex
 const CONTROL_RE = /[\u0000-\u001f\u007f]/
 
-/**
- * Limite do CLIENTE (catálogo A.7/A.9): o servidor só recusa nome vazio — sem teto de
- * tamanho nem checagem de caracteres de controle. Mesmo teto dos nomes de staff.
- */
+/** O teto do servidor (backend #451). Os caracteres de controle, só o cliente recusa. */
 export const UNIT_NAME_MAX = 120
 
 const unitNameField = z
@@ -21,6 +18,9 @@ export const createUnitSchema = z.object({
   timezone: z.string().min(1, 'Escolha o fuso horário.'),
 })
 export type CreateUnitValues = z.infer<typeof createUnitSchema>
+
+export const renameUnitSchema = createUnitSchema.pick({ name: true })
+export type RenameUnitValues = z.infer<typeof renameUnitSchema>
 
 export const changeTimezoneSchema = createUnitSchema.pick({ timezone: true })
 export type ChangeTimezoneValues = z.infer<typeof changeTimezoneSchema>

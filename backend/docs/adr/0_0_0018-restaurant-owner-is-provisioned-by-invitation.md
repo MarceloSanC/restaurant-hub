@@ -5,7 +5,7 @@ when-use: Reference before changing `POST /restaurants`, `POST /restaurants/{id}
 keywords: [adr, provisioning, restaurant, owner, invitation, pending-account, setup-token, unusable-hash, platform-admin, credential, identity, issue-114]
 status: accepted
 created_at: 2026-11-09
-updated_at: 2026-12-28
+updated_at: 2026-12-29
 adr_id: "0.0.0018"
 decision: "The owner emitted by `POST /restaurants` and by `POST /restaurants/{id}/owners` is born as a pending account (unusable hash + single-use INVITATION setup token) and receives the setup link by e-mail sent after the identity unit commits; neither request body has a password field any more. `ProvisionRestaurantUseCase` writes `restaurants.add` + `users.add` + `tokens.add` in one unit and sends with the existing invitation message; the owner route reuses `InviteUserUseCase` with the literal `Role.OWNER` and the tenant from the path. A failed send propagates (5xx) with restaurant, owner and token committed; the recovery is the public password-reset request."
 context_stage: 0.0-global
@@ -214,3 +214,9 @@ O dono do cadastro público nasce pendente e com convite, como aqui, mas o link 
 corpo da confirmação. O motivo que recusou isso neste ADR não se aplica: quem recebe a resposta não
 é o admin, é quem acabou de usar o link que chegou à caixa do dono. As duas rotas da plataforma não
 mudam. Nota *append-only*; o corpo acima não foi editado.
+
+**2026-12-29 — o e-mail do dono digitado errado tem conserto (issues #451 e #172; [ADR 0.0.0040](./0_0_0040-a-pending-account-is-repaired-in-place.md) §2–§4).**
+A consequência negativa deste ADR (só outro restaurante recuperava o erro) deixa de valer: enquanto o dono
+não definiu a senha, a plataforma corrige o e-mail e o convite sai de novo, por e-mail. O link continua
+fora da resposta à plataforma, inclusive quando ela age como dono (idem, §6). Nota *append-only*; o corpo
+acima não foi editado.

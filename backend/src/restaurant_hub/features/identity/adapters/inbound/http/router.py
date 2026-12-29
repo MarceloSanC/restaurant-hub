@@ -25,7 +25,7 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     AuthenticateUserCommand,
     ChangeAccountStatusCommand,
     ChangeMyNameCommand,
-    ChangeUnitTimezoneCommand,
+    CorrectOwnerEmailCommand,
     CreateUnitCommand,
     CreateUserCommand,
     GetModuleSettingsCommand,
@@ -36,11 +36,13 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     ListUsersCommand,
     ProvisionRestaurantCommand,
     RefreshSessionCommand,
+    ReissueSetupLinkCommand,
     RequestPasswordResetCommand,
     RevokeSessionCommand,
     SetPasswordWithTokenCommand,
     StartImpersonationCommand,
     UpdateModuleSettingsCommand,
+    UpdateUnitCommand,
     UpdateUserAccessCommand,
 )
 from restaurant_hub.features.identity.application.dtos.results import (
@@ -65,8 +67,8 @@ from restaurant_hub.features.identity.application.use_cases.change_account_statu
 from restaurant_hub.features.identity.application.use_cases.change_my_name import (
     ChangeMyNameUseCase,
 )
-from restaurant_hub.features.identity.application.use_cases.change_unit_timezone import (
-    ChangeUnitTimezoneUseCase,
+from restaurant_hub.features.identity.application.use_cases.correct_owner_email import (
+    CorrectOwnerEmailUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.create_unit import (
     CreateUnitUseCase,
@@ -98,6 +100,9 @@ from restaurant_hub.features.identity.application.use_cases.provision_restaurant
 from restaurant_hub.features.identity.application.use_cases.refresh_session import (
     RefreshSessionUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.reissue_setup_link import (
+    ReissueSetupLinkUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.request_password_reset import (
     RequestPasswordResetUseCase,
 )
@@ -112,6 +117,9 @@ from restaurant_hub.features.identity.application.use_cases.start_impersonation 
 )
 from restaurant_hub.features.identity.application.use_cases.update_module_settings import (
     UpdateModuleSettingsUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.update_unit import (
+    UpdateUnitUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.update_user_access import (
     UpdateUserAccessUseCase,
@@ -132,7 +140,7 @@ from restaurant_hub.shared.application.network_origin import network_origin
 from .dependencies import AuthenticatedActor, IdentityGuard
 from .schemas import (
     ChangeMyNameRequest,
-    ChangeUnitTimezoneRequest,
+    CorrectOwnerEmailRequest,
     CreateUnitRequest,
     CreateUserRequest,
     ImpersonationRequest,
@@ -145,6 +153,7 @@ from .schemas import (
     ModuleSettingsResponse,
     MyRestaurantResponse,
     MyUnitResponse,
+    PlatformOwnerResponse,
     PlatformRestaurantResponse,
     PlatformUnitResponse,
     ProvisionedRestaurantResponse,
@@ -152,9 +161,11 @@ from .schemas import (
     RefreshRequest,
     RequestPasswordResetRequest,
     SetPasswordRequest,
+    SetupLinkResponse,
     TokenResponse,
     UnitResponse,
     UpdateModuleSettingsRequest,
+    UpdateUnitRequest,
     UpdateUserAccessRequest,
     UserResponse,
     UserSummaryResponse,
@@ -193,8 +204,8 @@ def _get_create_unit() -> CreateUnitUseCase:
     _not_wired("create_unit")
 
 
-def _get_change_unit_timezone() -> ChangeUnitTimezoneUseCase:
-    _not_wired("change_unit_timezone")
+def _get_update_unit() -> UpdateUnitUseCase:
+    _not_wired("update_unit")
 
 
 def _get_create_user() -> CreateUserUseCase:
@@ -219,6 +230,14 @@ def _get_invite_user() -> InviteUserUseCase:
 
 def _get_invite_owner() -> InviteOwnerUseCase:
     _not_wired("invite_owner")
+
+
+def _get_correct_owner_email() -> CorrectOwnerEmailUseCase:
+    _not_wired("correct_owner_email")
+
+
+def _get_reissue_setup_link() -> ReissueSetupLinkUseCase:
+    _not_wired("reissue_setup_link")
 
 
 def _get_request_password_reset() -> RequestPasswordResetUseCase:
@@ -356,6 +375,12 @@ def _platform_restaurant_response(result: PlatformRestaurantResult) -> PlatformR
         name=result.name,
         units=[
             PlatformUnitResponse(id=u.id, name=u.name, timezone=u.timezone) for u in result.units
+        ],
+        owners=[
+            PlatformOwnerResponse(
+                id=o.id, email=o.email.value, name=_name_text(o.name), status=o.status
+            )
+            for o in result.owners
         ],
     )
 
@@ -602,6 +627,43 @@ def create_restaurant_owner(
     return _user_response(result)
 
 
+@router.patch(
+    "/restaurants/{restaurant_id}/owners/{user_id}",
+    response_model=UserResponse,
+)
+def correct_owner_email(  # noqa: PLR0913 — os dois ids do path, o corpo e as três dependências
+    restaurant_id: PathId,
+    user_id: PathId,
+    payload: CorrectOwnerEmailRequest,
+    actor: Annotated[AuthenticatedActor, Depends(_authenticated_actor)],
+    guard: Annotated[IdentityGuard, Depends(_get_guard)],
+    use_case: Annotated[CorrectOwnerEmailUseCase, Depends(_get_correct_owner_email)],
+) -> UserResponse:
+    """Corrige o e-mail de um dono que ainda não definiu a senha, e o convida de novo.
+
+    Issue #451, ADR 0.0.0040. Ação de **plataforma** (`manage_platform`). Os links já enviados
+    deixam de valer e um convite novo sai para o endereço do corpo; o endereço igual ao
+    gravado só reenvia. A resposta não carrega token nem link.
+
+    - 404: a conta não existe, não é dono, ou não é deste restaurante.
+    - 409: a conta já definiu a senha ou está desativada; ou o e-mail é de outra conta, o mesmo
+      409 de `POST /restaurants/{id}/owners`.
+    - 500: a correção foi gravada e o e-mail não saiu. Repetir o pedido reenvia.
+    """
+    guard.authorize(actor, Permission.MANAGE_PLATFORM)
+
+    result = use_case.execute(
+        CorrectOwnerEmailCommand(
+            actor_id=actor.claims.subject,
+            restaurant_id=RestaurantId(restaurant_id),
+            user_id=UserId(user_id),
+            email=Email(payload.email),
+            acting_tenant_id=actor.acting_tenant_id,
+        )
+    )
+    return _user_response(result)
+
+
 @router.post(
     "/restaurants/{restaurant_id}/units",
     response_model=UnitResponse,
@@ -643,36 +705,37 @@ def create_unit(
     "/restaurants/{restaurant_id}/units/{unit_id}",
     response_model=UnitResponse,
 )
-def change_unit_timezone(  # noqa: PLR0913 — os dois ids do path, o corpo e as três dependências
+def update_unit(  # noqa: PLR0913 — os dois ids do path, o corpo e as três dependências
     restaurant_id: PathId,
     unit_id: PathId,
-    payload: ChangeUnitTimezoneRequest,
+    payload: UpdateUnitRequest,
     actor: Annotated[AuthenticatedActor, Depends(_authenticated_actor)],
     guard: Annotated[IdentityGuard, Depends(_get_guard)],
-    use_case: Annotated[ChangeUnitTimezoneUseCase, Depends(_get_change_unit_timezone)],
+    use_case: Annotated[UpdateUnitUseCase, Depends(_get_update_unit)],
 ) -> UnitResponse:
-    """Altera o fuso de uma unidade já criada — ação do `owner` (issue #236).
+    """Altera o nome e o fuso de uma unidade já criada — ação do `owner` (issues #236 e #451).
 
     `PATCH` sobre a unidade, endereçada como na criação: o restaurante do path é o
-    tenant alvo, e a unidade, filha dele. O corpo leva só o que muda (`timezone`); a
-    resposta é a unidade como ficou, a mesma `UnitResponse` da criação.
+    tenant alvo, e a unidade, filha dele. O corpo leva só o que muda (`name`, `timezone` ou
+    os dois); a resposta é a unidade como ficou, a mesma `UnitResponse` da criação.
 
     Exige `manage_tenant`, como `POST /restaurants/{id}/units`. A unidade vai no
     pedido de autorização: owner de outro tenant, unidade de outro restaurante e
     unidade inexistente recebem o mesmo 403 de corpo constante, antes do use case.
-    A chave só é conferida para quem passou da autorização: fora da base IANA é
-    422 sem gravar. (Corpo sem `timezone` é 422 do FastAPI, que valida o corpo
-    antes do handler — o formato não revela nada da base.)
+    O valor só é conferido para quem passou da autorização: nome inválido e chave
+    fora da base IANA são 422 sem gravar. (Corpo vazio é 422 do FastAPI, que valida
+    o corpo antes do handler — o formato não revela nada da base.)
     """
     tenant_id = RestaurantId(restaurant_id)
     target_unit = UnitId(unit_id)
     guard.authorize(actor, Permission.MANAGE_TENANT, tenant_id=tenant_id, unit_id=target_unit)
 
     result = use_case.execute(
-        ChangeUnitTimezoneCommand(
+        UpdateUnitCommand(
             actor_id=actor.claims.subject,
             restaurant_id=tenant_id,
             unit_id=target_unit,
+            name=payload.name,
             timezone=payload.timezone,
             acting_tenant_id=actor.acting_tenant_id,
         )
@@ -876,6 +939,36 @@ def reactivate_account(
     Mesmas recusas da desativação. A pessoa entra de novo: nenhuma sessão antiga volta.
     """
     return _change_account_status(user_id, actor, guard, use_case, active=True)
+
+
+@router.post("/users/{user_id}/setup-link", response_model=SetupLinkResponse)
+def reissue_setup_link(
+    user_id: PathId,
+    actor: Annotated[AuthenticatedActor, Depends(_authenticated_actor)],
+    guard: Annotated[IdentityGuard, Depends(_get_guard)],
+    use_case: Annotated[ReissueSetupLinkUseCase, Depends(_get_reissue_setup_link)],
+) -> SetupLinkResponse:
+    """Emite outro link para uma conta que ainda não definiu a senha (issue #451, ADR 0.0.0040).
+
+    Quem poderia criar a conta, com o papel e as unidades dela, recebe o link para entregar em
+    mãos; todo link anterior deixa de valer. A borda confere `view_users`; o resto depende da
+    conta e é do use case. A resposta é credencial e não fica em cache.
+
+    - 403 de corpo constante: papel ou unidade fora do alcance do ator, conta de outro
+      restaurante, conta inexistente, e a conta de um dono para o admin que age como dono.
+    - 409: a conta já definiu a senha ou está desativada.
+    """
+    guard.authorize(actor, Permission.VIEW_USERS, tenant_id=actor.claims.tenant_id)
+
+    result = use_case.execute(
+        ReissueSetupLinkCommand(
+            actor_id=actor.claims.subject,
+            tenant_id=actor.claims.tenant_id,
+            user_id=UserId(user_id),
+            acting_tenant_id=actor.acting_tenant_id,
+        )
+    )
+    return SetupLinkResponse(setup_link=result.setup_link)
 
 
 def _change_account_status(

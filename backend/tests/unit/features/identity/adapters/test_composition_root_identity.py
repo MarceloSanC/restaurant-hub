@@ -160,7 +160,7 @@ def test_os_adapters_concretos_continuam_sendo_os_do_postgres() -> None:
     assert isinstance(use_case._sessions, PostgresSessionRepository)
     assert isinstance(deps.identity_create_unit._units, PostgresUnitRepository)
     assert isinstance(deps.identity_create_unit._restaurants, PostgresRestaurantRepository)
-    assert isinstance(deps.identity_change_unit_timezone._units, PostgresUnitRepository)
+    assert isinstance(deps.identity_update_unit._units, PostgresUnitRepository)
     # Issue #258 — a leitura da própria conta, sobre os mesmos repositórios.
     me = deps.identity_get_my_account
     assert isinstance(me._users, PostgresUserRepository)
@@ -214,6 +214,17 @@ _COM_UNIDADE: dict[str, tuple[Callable[[ApplicationDependencies], object], set[s
     "change_account_status": (
         lambda d: d.identity_change_account_status,
         {"_users", "_sessions", "_tokens"},
+    ),
+    # Issue #451 (ADR 0.0.0040) — o e-mail e o convite de um dono pendente.
+    "correct_owner_email": (
+        lambda d: d.identity_correct_owner_email,
+        {"_users", "_tokens"},
+    ),
+    # Issue #451 — nome e fuso da unidade, uma escrita por campo.
+    "update_unit": (lambda d: d.identity_update_unit, {"_units"}),
+    "reissue_setup_link": (
+        lambda d: d.identity_reissue_setup_link,
+        {"_users", "_tokens"},
     ),
     # Stage 13.5 (ADR 13.5.0001) — o da fachada de cadastro, dentro do gateway de billing.
     "open_restaurant": (
@@ -465,7 +476,7 @@ _QUE_AUTORIZAM = (
     "identity_provision_restaurant",
     "identity_create_unit",
     # Issue #236 — o dono altera o fuso de uma unidade.
-    "identity_change_unit_timezone",
+    "identity_update_unit",
     "identity_create_user",
     "identity_invite_user",
     "identity_invite_owner",
@@ -477,6 +488,10 @@ _QUE_AUTORIZAM = (
     "identity_update_user_access",
     # Issue #259 (ADR 0.0.0036) — desativar e reativar conta.
     "identity_change_account_status",
+    # Issue #451 (ADR 0.0.0040) — a plataforma corrige o e-mail de um dono pendente.
+    "identity_correct_owner_email",
+    # Issue #451 (ADR 0.0.0040) — outro link para uma conta pendente.
+    "identity_reissue_setup_link",
     # Stage 13.6 (ADR 13.6.0001) — ler e trocar os módulos ligados.
     "identity_get_module_settings",
     "identity_update_module_settings",

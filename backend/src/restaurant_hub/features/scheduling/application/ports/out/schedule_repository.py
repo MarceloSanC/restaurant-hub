@@ -44,6 +44,10 @@ método não-leitura de classe declarada em `*_repository.py`.
   versões da editada. A anterior é conferida antes da seguinte. Fecha o write skew de
   fronteira: duas publicações em semanas adjacentes, cada uma avaliada contra o estado
   antigo da outra, não comitam as duas.
+- **L-SC10 — recorte por dia** (issue #453). `list_days` = as escalas de `list_in_range`, na
+  mesma ordem, cada uma só com as faixas cujo **dia operacional** está em
+  [first_day, last_day], na ordem e com o conteúdo de L-SC8. A escala sem faixa no recorte
+  vem com a tupla vazia: o dia dela tem escala.
 
 **Período e calendário são da criação** (Stage 4.4). Nenhuma mutação do domínio os muda — o
 calendário é fotografado (ADR 4.1.0009). `save` grava as faixas e a versão; uma escala que
@@ -57,10 +61,17 @@ from typing import Protocol
 
 from restaurant_hub.features.scheduling.application.dtos.commands import ScheduleOperation
 from restaurant_hub.features.scheduling.domain.entities.schedule import Schedule
+from restaurant_hub.features.scheduling.domain.entities.shift_band import ShiftBand
 from restaurant_hub.features.scheduling.domain.value_objects.identifiers import (
     ScheduleId,
     TenantId,
     UnitId,
+)
+from restaurant_hub.features.scheduling.domain.value_objects.operational_calendar import (
+    OperationalCalendar,
+)
+from restaurant_hub.features.scheduling.domain.value_objects.schedule_period import (
+    SchedulePeriod,
 )
 from restaurant_hub.features.scheduling.domain.value_objects.violation import Violation
 
@@ -108,6 +119,23 @@ class ScheduleChange:
     acknowledged: tuple[Violation, ...]
 
 
+@dataclass(frozen=True)
+class ScheduledDays:
+    """O recorte de uma escala por dias operacionais, só para leitura (L-SC10).
+
+    Não é o agregado: faltam as faixas dos outros dias. Quem edita ou valida lê a `Schedule`.
+
+    Attributes:
+        period: o período da escala inteira.
+        calendar: o calendário fotografado nela.
+        bands: as faixas dos dias pedidos.
+    """
+
+    period: SchedulePeriod
+    calendar: OperationalCalendar
+    bands: tuple[ShiftBand, ...]
+
+
 class ScheduleRepository(Protocol):
     """Escalas por (tenant, unidade), com a trilha de cada escrita."""
 
@@ -139,6 +167,12 @@ class ScheduleRepository(Protocol):
         self, tenant_id: TenantId, unit_id: UnitId, first_day: date, last_day: date
     ) -> tuple[Schedule, ...]:
         """As escalas da unidade que cruzam o recorte, por first_day (L-SC6)."""
+        ...
+
+    def list_days(
+        self, tenant_id: TenantId, unit_id: UnitId, first_day: date, last_day: date
+    ) -> tuple[ScheduledDays, ...]:
+        """As faixas dos dias do recorte, por escala, sem ler o resto dela (L-SC10)."""
         ...
 
     def list_ending_before(

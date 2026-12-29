@@ -35,9 +35,6 @@ from restaurant_hub.features.identity.application.ports.out.action_authorizer im
 from restaurant_hub.features.identity.application.use_cases.authorize_action import (
     AuthorizeActionUseCase,
 )
-from restaurant_hub.features.identity.application.use_cases.change_unit_timezone import (
-    ChangeUnitTimezoneUseCase,
-)
 from restaurant_hub.features.identity.application.use_cases.create_unit import (
     CreateUnitUseCase,
 )
@@ -52,6 +49,9 @@ from restaurant_hub.features.identity.application.use_cases.invite_user import (
 )
 from restaurant_hub.features.identity.application.use_cases.provision_restaurant import (
     ProvisionRestaurantUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.update_unit import (
+    UpdateUnitUseCase,
 )
 from restaurant_hub.features.identity.domain.entities.restaurant import Restaurant
 from restaurant_hub.features.identity.domain.entities.unit import Unit
@@ -152,8 +152,10 @@ class _Ambiente:
                     id_generator=FakeIdGenerator(),
                     authorizer=autorizador,
                 ),
-                router_module._get_change_unit_timezone: lambda: ChangeUnitTimezoneUseCase(
-                    units=self.units, authorizer=autorizador
+                router_module._get_update_unit: lambda: UpdateUnitUseCase(
+                    units=self.units,
+                    unit_of_work=InMemoryUnitOfWork(self.units),
+                    authorizer=autorizador,
                 ),
                 router_module._get_create_user: lambda: CreateUserUseCase(
                     users=self.users,
@@ -702,6 +704,27 @@ async def test_alterar_fuso_com_chave_invalida_e_422_e_nao_grava(
     assert ambiente.units.units[unidade].timezone == "America/Sao_Paulo"
 
 
+async def test_o_dono_renomeia_a_unidade_e_o_fuso_fica(
+    ambiente: _Ambiente, client: AsyncClient
+) -> None:
+    """Issue #451 — o `null` explícito é o mesmo que omitir."""
+    ambiente.com_restaurante()
+    unidade = ambiente.com_unidade("unit-1")
+    owner = ambiente.com_usuario(user_id="owner", role=Role.OWNER, tenant_id=_TENANT)
+
+    resposta = await client.patch(
+        _fuso(unidade), json={"name": "Centro", "timezone": None}, headers=ambiente.auth(owner)
+    )
+    recusada = await client.patch(
+        _fuso(unidade), json={"name": "n" * 121}, headers=ambiente.auth(owner)
+    )
+
+    assert resposta.status_code == HTTPStatus.OK
+    assert (resposta.json()["name"], resposta.json()["timezone"]) == ("Centro", "America/Sao_Paulo")
+    assert recusada.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert ambiente.units.units[unidade].name == "Centro"
+
+
 async def test_alterar_fuso_sem_o_campo_e_422(ambiente: _Ambiente, client: AsyncClient) -> None:
     ambiente.com_restaurante()
     unidade = ambiente.com_unidade("unit-1")
@@ -975,7 +998,7 @@ async def test_papel_desconhecido_e_422(ambiente: _Ambiente, client: AsyncClient
         "_get_revoke_session",
         "_get_provision_restaurant",
         "_get_create_unit",
-        "_get_change_unit_timezone",
+        "_get_update_unit",
         "_get_create_user",
         "_get_invite_user",
         "_get_invite_owner",

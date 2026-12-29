@@ -12,17 +12,10 @@ import { toast } from '@/shared/ui/misc'
 import { platformApi, platformKeys } from '../api'
 import { EMAIL_TAKEN_MESSAGE, isInviteNotSent } from '../errors'
 import { ownerEmailSchema, type OwnerEmailValues } from '../schemas'
-import type { SessionOwner } from '../session-restaurants'
 import { InviteNotSentCallout } from './InviteNotSentCallout'
 
 /** Convida MAIS UM dono para um restaurante existente (REAL — `POST /restaurants/{id}/owners`). */
-export function InviteOwnerDialog({
-  restaurant,
-  onInvited,
-}: {
-  restaurant: { id: string; name: string | null }
-  onInvited: (restaurant: { id: string; name: string | null }, owner: SessionOwner) => void
-}) {
+export function InviteOwnerDialog({ restaurant }: { restaurant: { id: string; name: string } }) {
   const uid = useId()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -30,7 +23,6 @@ export function InviteOwnerDialog({
   const [inviteNotSentTo, setInviteNotSentTo] = useState<string | null>(null)
   const form = useForm<OwnerEmailValues>({ resolver: zodResolver(ownerEmailSchema), defaultValues: { email: '' } })
   const mutation = useMutation({ mutationFn: (email: string) => platformApi.inviteOwner(restaurant.id, { email }) })
-  const displayName = restaurant.name ?? 'este restaurante'
 
   function onOpenChange(next: boolean) {
     setOpen(next)
@@ -45,7 +37,6 @@ export function InviteOwnerDialog({
     setServerError(null)
     try {
       const owner = await mutation.mutateAsync(values.email)
-      onInvited(restaurant, { id: owner.id, email: owner.email })
       await queryClient.invalidateQueries({ queryKey: platformKeys.restaurants() })
       toast.success(`Convite enviado para ${owner.email}.`)
       onOpenChange(false)
@@ -64,14 +55,14 @@ export function InviteOwnerDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" aria-label={`Convidar dono para ${displayName}`}>
+        <Button variant="outline" size="sm" aria-label={`Convidar dono para ${restaurant.name}`}>
           <UserPlus aria-hidden />
           Convidar dono
         </Button>
       </DialogTrigger>
       <DialogContent size="sm">
         <DialogHeader
-          title={`Convidar dono para ${displayName}`}
+          title={`Convidar dono para ${restaurant.name}`}
           description="A pessoa recebe um e-mail com o link para definir a senha e passa a ter acesso total ao restaurante."
         />
         {inviteNotSentTo ? (

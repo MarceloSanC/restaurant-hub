@@ -17,7 +17,10 @@ from restaurant_hub.features.ordering.application.dtos.commands import (
     SettleTillOrderCommand,
     TableCredential,
 )
-from restaurant_hub.features.ordering.application.dtos.queries import ListTillOrdersQuery
+from restaurant_hub.features.ordering.application.dtos.queries import (
+    GetTillSendingQuery,
+    ListTillOrdersQuery,
+)
 from restaurant_hub.features.ordering.application.dtos.results import (
     DueUnitResult,
     SendDueOrdersResult,
@@ -111,6 +114,20 @@ def test_sem_pdv_ligado_nada_vai_ao_caixa_e_a_mesa_segue(world: World) -> None:
     assert _list(world) == ()
     assert _send(world) == SendDueOrdersResult(0, 0, 0)
     assert world.till.received == []
+
+
+def test_diz_se_envia_pelo_criterio_do_lancamento(world: World) -> None:
+    """Pedido 444a: o que a tela lê é o que decide se o pedido entra na fila."""
+
+    def _sends() -> bool:
+        query = GetTillSendingQuery(world.actor, T1, U1)
+        return bool(world.use_cases()["get_till_sending"].execute(query).sends_orders)
+
+    assert not _sends()
+
+    world.till.connected.add((T1, U1))
+
+    assert _sends()
 
 
 def test_o_pedido_da_equipe_e_o_do_cliente_ficam_na_fila_sem_chamar_o_pdv(world: World) -> None:

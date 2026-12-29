@@ -3,6 +3,7 @@
 As regras da conta estão nos testes do domínio; aqui, o que o use case monta em volta dela.
 """
 
+from collections.abc import Iterator
 from dataclasses import replace
 from datetime import date, datetime, time, timedelta
 
@@ -23,6 +24,9 @@ from restaurant_hub.features.timeclock.application.errors import (
     InvalidAttendanceRequestError,
     UnitTimezoneUnavailableError,
 )
+from restaurant_hub.features.timeclock.application.ports.out.schedule_read_port import (
+    PlannedPeriod,
+)
 from restaurant_hub.features.timeclock.application.ports.out.time_record_repository import (
     StoredClockSource,
 )
@@ -36,6 +40,7 @@ from restaurant_hub.features.timeclock.domain.value_objects.identifiers import (
     TenantId,
     UnitId,
 )
+from restaurant_hub.features.timeclock.domain.value_objects.planned_shift import PlannedShift
 from restaurant_hub.features.timeclock.domain.value_objects.tolerance_config import (
     ToleranceConfig,
 )
@@ -440,3 +445,40 @@ def test_o_recorte_por_funcionario_so_tira_linhas(world: World) -> None:
     whole = _report(world)
     assert [row.employee_id for row in whole.rows] == [BRUNO, ANA]
     assert result == replace(whole, rows=whole.rows[:1])
+
+
+class _CountedShifts(tuple[PlannedShift, ...]):
+    """Os turnos do período, contando quantas vezes alguém os percorreu."""
+
+    passes = 0
+
+    def __iter__(self) -> Iterator[PlannedShift]:
+        type(self).passes += 1
+        return super().__iter__()
+
+
+def test_os_turnos_nao_sao_percorridos_de_novo_por_pessoa(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """O custo sem relógio (issue #453): uma volta na escala inteira por pessoa é quadrático."""
+    list_planned = world.schedule.list_planned
+
+    def counted(tenant: TenantId, unit: UnitId, first: date, last: date) -> PlannedPeriod:
+        found = list_planned(tenant, unit, first, last)
+        return replace(found, shifts=_CountedShifts(found.shifts))
+
+    monkeypatch.setattr(world.schedule, "list_planned", counted)
+
+    def passes() -> int:
+        _CountedShifts.passes = 0
+        _report(world)
+        return _CountedShifts.passes
+
+    with_one = passes()
+    for number in range(20):
+        employee = EmployeeId(f"p{number}")
+        world.staff.add_member(T1, U1, employee, employee)
+        world.schedule.add_shift(T1, U1, shift(f"x{number}", employee))
+
+    assert passes() == with_one
+    assert len(_report(world).rows) == 21  # noqa: PLR2004

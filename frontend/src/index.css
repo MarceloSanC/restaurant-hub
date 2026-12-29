@@ -216,6 +216,11 @@
     display: none !important;
   }
 
+  /* O diálogo que se imprime sozinho mora fora de `#root`: some a tela por trás dele. */
+  body:has([data-print-only]) #root {
+    display: none !important;
+  }
+
   [data-print-root] {
     padding: 0 !important;
   }
