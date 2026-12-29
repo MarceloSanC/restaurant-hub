@@ -103,6 +103,7 @@ def order_to_row(order: Order) -> dict[str, Any]:
         "author_kind": order.author.kind.value,
         "author_id": order.author.user_id,
         "placed_at": order.placed_at,
+        "request_key": order.request_key,
         **status_to_row(order),
     }
 
@@ -150,4 +151,5 @@ def rows_to_order(row: Row[Any], item_rows: Iterable[Row[Any]]) -> Order:
             else StatusChange(row.status_changed_by, row.status_changed_at.astimezone(UTC))
         ),
         version=row.version,
+        request_key=row.request_key,
     )

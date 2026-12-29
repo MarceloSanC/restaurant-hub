@@ -98,6 +98,19 @@ ROTAS_PUBLICAS: dict[tuple[str, str], str] = {
         "quem chama é o monitor de uptime, sem credencial; o corpo só diz `ok` ou "
         "`unavailable` (ADR 0.0.0033)"
     ),
+    # Stage 11.4 — o cliente na mesa, pelo caminho exato e nunca pelo prefixo.
+    ("GET", f"{API}/table-ordering/menu"): (
+        "o cliente na mesa não tem conta: o código da mesa diz o restaurante, e o "
+        "cardápio é o que ela já lê no papel (ADR 11.4.0001)"
+    ),
+    ("GET", f"{API}/table-ordering/orders"): (
+        "o cliente acompanha os pedidos da própria mesa; o código só mostra os do "
+        "atendimento aberto (ADR 11.4.0001)"
+    ),
+    ("POST", f"{API}/table-ordering/orders"): (
+        "o cliente pede sem conta, pelo código da mesa e só com o atendimento que a "
+        "equipe abriu (ADR 11.4.0001)"
+    ),
 }
 
 # As rotas que exigem credencial mas **não** autorizam: o único alvo é o próprio ator
@@ -430,6 +443,10 @@ def test_a_allowlist_de_rotas_publicas_nao_cresceu() -> None:
         ("POST", f"{API}/auth/password-reset-requests"),
         ("POST", f"{API}/auth/password"),
         ("GET", "/health"),
+        # Stage 11.4.
+        ("GET", f"{API}/table-ordering/menu"),
+        ("GET", f"{API}/table-ordering/orders"),
+        ("POST", f"{API}/table-ordering/orders"),
     }
 
 

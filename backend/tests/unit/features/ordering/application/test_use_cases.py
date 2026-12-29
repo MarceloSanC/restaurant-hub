@@ -28,10 +28,11 @@ from restaurant_hub.features.ordering.application.errors import (
     DuplicateTableNameError,
     OrderNotFoundError,
     OrderVersionConflictError,
+    ProductNotOnMenuError,
+    ProductSoldOutError,
     TableAlreadyOpenError,
     TableServiceNotFoundError,
 )
-from restaurant_hub.features.ordering.application.ports.out.menu import MenuEntry
 from restaurant_hub.features.ordering.domain.entities.order import Order
 from restaurant_hub.features.ordering.domain.exceptions.errors import (
     InactiveTableError,
@@ -45,6 +46,8 @@ from restaurant_hub.features.ordering.domain.value_objects.identifiers import (
     DiningTableId,
     OrderId,
     TableServiceId,
+    TenantId,
+    UnitId,
 )
 from restaurant_hub.features.ordering.domain.value_objects.order_status import OrderStatus
 from tests.fakes.features.ordering.in_memory_order_repository import InMemoryOrderRepository
@@ -173,7 +176,8 @@ def test_encerrar_so_depois_de_entregar_e_a_mesa_volta_a_abrir(world: World) -> 
 
 
 def test_a_conta_soma_os_pedidos_sem_os_cancelados(world: World) -> None:
-    lines = (line(price="0.10", quantity=3), line("p2", "Suco", "7.50"))
+    world.menu.sell(T1, U1, "p1", "Bala", "0.10")
+    lines = (line(quantity=3), line("p2"))
     world.run("place_order", PlaceOrderCommand(world.actor, T1, U1, S1, lines))
     assert _detail(world).total == Decimal("17.80")
 
@@ -209,8 +213,8 @@ def test_atendimento_sem_a_mesa_e_dado_corrompido(world: World) -> None:
 
 
 def test_o_pedido_copia_o_que_o_cardapio_diz_e_nao_muda_com_ele(world: World) -> None:
-    world.menu.entries["p1"] = MenuEntry("Moqueca baiana", Decimal("95"))
-    lines = (line(price="1.00", quantity=2), line("p2", "Suco", "7.5"))
+    world.menu.sell(T1, U1, "p1", "Moqueca baiana", "95")
+    lines = (line(quantity=2), line("p2"))
     placed = world.run("place_order", PlaceOrderCommand(world.actor, T1, U1, S1, lines))
 
     assert [(i.product_id, i.name, str(i.unit_price), str(i.total)) for i in placed.items] == [
@@ -221,9 +225,23 @@ def test_o_pedido_copia_o_que_o_cardapio_diz_e_nao_muda_com_ele(world: World) ->
     assert (placed.status, placed.version, placed.placed_at) == ("received", 1, NOW)
     assert (placed.service_id, placed.table_id, str(placed.total)) == (S1, BUSY, "197.50")
 
-    world.menu.entries["p1"] = MenuEntry("Outro prato", Decimal("1"))
+    world.menu.sell(T1, U1, "p1", "Outro prato", "1")
     kept = next(o for o in _detail(world).orders if o.order_id == placed.order_id)
     assert kept == placed
+
+
+def test_fora_do_cardapio_ou_esgotado_recusa_o_pedido_inteiro(world: World) -> None:
+    world.menu.sell(T1, UnitId("u2"), "p3", "Só na outra unidade", "1")
+    world.menu.sell(TenantId("t2"), U1, "p4", "Só no outro restaurante", "1")
+    for product in ("p3", "p4", "x", "p\x00"):
+        command = PlaceOrderCommand(world.actor, T1, U1, S1, (line(), line(product)))
+        with pytest.raises(ProductNotOnMenuError):
+            world.run("place_order", command)
+
+    world.menu.sell_out(T1, U1, "p2")
+    with pytest.raises(ProductSoldOutError, match="Suco"):
+        world.run("place_order", PlaceOrderCommand(world.actor, T1, U1, S1, (line(), line("p2"))))
+    assert set(world.store.orders) == {O1}
 
 
 def test_pedido_sem_item_e_recusado(world: World) -> None:

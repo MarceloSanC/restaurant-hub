@@ -1,6 +1,6 @@
-"""As leis L-OR1 a L-OR5 do `OrderRepository`, contra o fake e o Postgres.
+"""As leis L-OR1 a L-OR6 do `OrderRepository`, contra o fake e o Postgres.
 
-A metade concorrente de L-OR1 e L-OR3 só o banco prova: `test_ordering_concurrency.py`.
+A metade concorrente de L-OR1, L-OR3 e L-OR6 só o banco prova: `test_ordering_concurrency.py`.
 """
 
 import dataclasses
@@ -13,7 +13,11 @@ from restaurant_hub.features.ordering.application.errors import (
     TableServiceNotFoundError,
 )
 from restaurant_hub.features.ordering.domain.exceptions.errors import TableServiceClosedError
-from restaurant_hub.features.ordering.domain.value_objects.identifiers import TenantId, UnitId
+from restaurant_hub.features.ordering.domain.value_objects.identifiers import (
+    TableServiceId,
+    TenantId,
+    UnitId,
+)
 from restaurant_hub.features.ordering.domain.value_objects.order_author import OrderAuthor
 from restaurant_hub.features.ordering.domain.value_objects.order_status import OrderStatus
 from tests.contract.features.ordering.conftest import World
@@ -140,3 +144,31 @@ def test_l_or5_do_mais_antigo_para_o_mais_novo_e_no_empate_pelo_id(world: World)
     assert entregue is not None
     advance(world, entregue, OrderStatus.DELIVERED)
     assert [o.id for o in world.orders.list_pending(T1, U1)] == ["B", "b", "o1"]
+
+
+def test_l_or6_a_chave_repetida_devolve_o_pedido_gravado_e_nao_grava_outro(world: World) -> None:
+    feito = place(world, "o1", request_key="k1", items=(MOQUECA, WATER))
+    advance(world, feito, OrderStatus.PREPARING)
+    gravado = world.orders.find_by_id(T1, U1, O1)
+
+    repetido = place(world, "o2", request_key="k1", items=(WATER,), minute=5)
+
+    assert snapshot(repetido) == snapshot(gravado)
+    assert [o.id for o in world.orders.list_by_service(T1, U1, S1)] == ["o1"]
+    assert snapshot(world.orders.find_by_request_key(T1, U1, S1, "k1")) == snapshot(gravado)
+
+
+def test_l_or6_a_chave_e_do_atendimento_e_sem_chave_nada_se_repete(world: World) -> None:
+    place(world, "o1", request_key="k1")
+    place(world, "o2", request_key="k2")
+    place(world, "o3", "s2", request_key="k1")
+    place(world, "o4")
+    place(world, "o5")
+
+    assert {o.id for o in world.orders.list_pending(T1, U1)} == {"o1", "o2", "o3", "o4", "o5"}
+    achado = world.orders.find_by_request_key(T1, U1, TableServiceId("s2"), "k1")
+    assert achado is not None
+    assert achado.id == "o3"
+    assert world.orders.find_by_request_key(T1, U1, S1, "k9") is None
+    for tenant, unit in ((T1, U2), (T2, U1)):
+        assert world.orders.find_by_request_key(tenant, unit, S1, "k1") is None

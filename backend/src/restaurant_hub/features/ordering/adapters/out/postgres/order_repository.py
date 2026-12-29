@@ -1,4 +1,4 @@
-"""Adapter Postgres de `OrderRepository` — L-OR1 a L-OR5 (ADR 11.2.0001)."""
+"""Adapter Postgres de `OrderRepository` — L-OR1 a L-OR6 (ADR 11.2.0001)."""
 
 from collections import defaultdict
 from collections.abc import Callable
@@ -37,9 +37,18 @@ class PostgresOrderRepository:
         service_id: TableServiceId,
         decide: Callable[[TableService], Order],
     ) -> Order:
-        """L-OR1 — o atendimento travado: ele não se encerra entre a decisão e o `INSERT`."""
+        """L-OR1 e L-OR6 — o atendimento travado, entre a decisão e o `INSERT`.
+
+        Ele não se encerra nesse meio-tempo, e dois envios iguais entram um de cada vez.
+        """
         with self._engine.begin() as connection:
             order = decide(locked_service(connection, tenant_id, unit_id, service_id))
+            if order.request_key is not None:
+                repeated = _read(
+                    connection, _sent_as(tenant_id, unit_id, service_id, order.request_key)
+                )
+                if repeated:
+                    return repeated[0]
             connection.execute(orders.insert().values(mappers.order_to_row(order)))
             connection.execute(order_items.insert(), mappers.items_to_rows(order))
         return order
@@ -68,6 +77,13 @@ class PostgresOrderRepository:
         found = self._select(_at(tenant_id, unit_id, orders.c.id == order_id))
         return found[0] if found else None
 
+    def find_by_request_key(
+        self, tenant_id: TenantId, unit_id: UnitId, service_id: TableServiceId, request_key: str
+    ) -> Order | None:
+        """L-OR4 e L-OR6."""
+        found = self._select(_sent_as(tenant_id, unit_id, service_id, request_key))
+        return found[0] if found else None
+
     def list_by_service(
         self, tenant_id: TenantId, unit_id: UnitId, service_id: TableServiceId
     ) -> tuple[Order, ...]:
@@ -80,19 +96,31 @@ class PostgresOrderRepository:
         return self._select(_at(tenant_id, unit_id, pending))
 
     def _select(self, where: tuple[ColumnElement[bool], ...]) -> tuple[Order, ...]:
-        """Os pedidos e, numa segunda consulta, os itens deles: item gravado não muda."""
         with self._engine.connect() as connection:
-            rows = connection.execute(
-                select(orders).where(*where).order_by(orders.c.placed_at, orders.c.id.collate("C"))
-            ).all()
-            items = _items_of(connection, [row.id for row in rows])
-        return tuple(mappers.rows_to_order(row, items[row.id]) for row in rows)
+            return _read(connection, where)
 
 
 def _at(
     tenant_id: TenantId, unit_id: UnitId, condition: ColumnElement[bool]
 ) -> tuple[ColumnElement[bool], ...]:
     return orders.c.tenant_id == tenant_id, orders.c.unit_id == unit_id, condition
+
+
+def _sent_as(
+    tenant_id: TenantId, unit_id: UnitId, service_id: TableServiceId, request_key: str
+) -> tuple[ColumnElement[bool], ...]:
+    """O pedido que esta chave de envio criou no atendimento."""
+    sent = orders.c.request_key == request_key
+    return *_at(tenant_id, unit_id, orders.c.service_id == service_id), sent
+
+
+def _read(connection: Connection, where: tuple[ColumnElement[bool], ...]) -> tuple[Order, ...]:
+    """Os pedidos e, numa segunda consulta, os itens deles: item gravado não muda."""
+    rows = connection.execute(
+        select(orders).where(*where).order_by(orders.c.placed_at, orders.c.id.collate("C"))
+    ).all()
+    items = _items_of(connection, [row.id for row in rows])
+    return tuple(mappers.rows_to_order(row, items[row.id]) for row in rows)
 
 
 def _items_of(connection: Connection, order_ids: list[str]) -> dict[str, list[Row[Any]]]:

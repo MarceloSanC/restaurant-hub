@@ -1,10 +1,14 @@
 """Mapa exceção → status HTTP do BC ordering (ADR 3.9.0001), com as faixas dos outros BCs.
 
 404: o recurso endereçado não existe. 409: conflito com o que está gravado. 422: o pedido viola
-uma regra por si só. **401 e 403 não aparecem**: são de identity, com corpo constante (L-OG1).
+uma regra por si só. 429: passou do limite do minuto, com `Retry-After`. **401 e 403 não
+aparecem**: são de identity, com corpo constante (L-OG1).
 
 O corpo é o de scheduling (ADR 4.5.0002): `{"detail", "type": "ordering_error", "code"}`, em que
 `code` é o nome da classe em snake_case sem `Error`, e é por ele que o cliente decide.
+
+Toda recusa daqui sai com `no-store`: a URL da rota sem login é a mesma para toda mesa, e um 404
+pode ser guardado em cache por conta própria (RFC 9110 §15.1).
 """
 
 import re
@@ -18,9 +22,14 @@ from restaurant_hub.features.ordering.application.errors import (
     DuplicateTableNameError,
     OrderingApplicationError,
     OrderNotFoundError,
+    OrderRequestReusedError,
     OrderVersionConflictError,
+    ProductNotOnMenuError,
+    ProductSoldOutError,
     TableAlreadyOpenError,
+    TableNotAvailableError,
     TableServiceNotFoundError,
+    TooManyRequestsError,
 )
 from restaurant_hub.features.ordering.domain.exceptions.errors import (
     InactiveTableError,
@@ -43,6 +52,7 @@ type OrderingFailure = OrderingError | OrderingApplicationError
 HTTP_NOT_FOUND: Final = 404
 HTTP_CONFLICT: Final = 409
 HTTP_UNPROCESSABLE: Final = 422
+HTTP_TOO_MANY_REQUESTS: Final = 429
 
 ORDERING_ERROR_TYPE: Final = "ordering_error"
 
@@ -66,6 +76,12 @@ ORDERING_ERROR_STATUS: Final[dict[type[OrderingFailure], int]] = {
     # Entradas por totalidade: o código é sorteado e o atendimento montado aqui, não pelo cliente.
     InvalidTableCodeError: HTTP_UNPROCESSABLE,
     InvalidTableServiceError: HTTP_UNPROCESSABLE,
+    # Stage 11.4 — o cardápio e a rota sem login.
+    TableNotAvailableError: HTTP_NOT_FOUND,
+    ProductNotOnMenuError: HTTP_CONFLICT,
+    ProductSoldOutError: HTTP_CONFLICT,
+    OrderRequestReusedError: HTTP_CONFLICT,
+    TooManyRequestsError: HTTP_TOO_MANY_REQUESTS,
 }
 
 _CAMEL_BOUNDARY: Final = re.compile(r"(?<!^)(?=[A-Z])")
@@ -91,8 +107,12 @@ def register_ordering_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(OrderingApplicationError)
     @app.exception_handler(OrderingError)
     async def ordering_error_handler(request: Request, exc: OrderingFailure) -> JSONResponse:
+        headers = {"Cache-Control": "no-store"}
+        if isinstance(exc, TooManyRequestsError):
+            headers["Retry-After"] = str(exc.retry_after)
         return JSONResponse(
             status_code=resolve_status(exc),
+            headers=headers,
             content={
                 "detail": str(exc),
                 "type": ORDERING_ERROR_TYPE,

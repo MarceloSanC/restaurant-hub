@@ -1,4 +1,4 @@
-"""Adapter Postgres de `TableServiceRepository` — L-TS1 a L-TS5 (ADR 11.2.0001)."""
+"""Adapter Postgres de `TableServiceRepository` — L-TS1 a L-TS6 (ADR 11.2.0001)."""
 
 from collections.abc import Callable
 
@@ -88,6 +88,21 @@ class PostgresTableServiceRepository:
                     table_services.c.tenant_id == tenant_id,
                     table_services.c.unit_id == unit_id,
                     table_services.c.id == service_id,
+                )
+            ).one_or_none()
+        return None if row is None else mappers.row_to_service(row)
+
+    def find_open_by_table(
+        self, tenant_id: TenantId, unit_id: UnitId, table_id: DiningTableId
+    ) -> TableService | None:
+        """L-TS6 — pelo índice parcial dos abertos, que garante um só."""
+        with self._engine.connect() as connection:
+            row = connection.execute(
+                select(table_services).where(
+                    table_services.c.tenant_id == tenant_id,
+                    table_services.c.unit_id == unit_id,
+                    table_services.c.table_id == table_id,
+                    table_services.c.closed_at.is_(None),
                 )
             ).one_or_none()
         return None if row is None else mappers.row_to_service(row)

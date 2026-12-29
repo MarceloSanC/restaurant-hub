@@ -128,7 +128,8 @@ _ENTITIES_MODULE = "restaurant_hub.features.identity.domain.entities"
 # `RestaurantSizeResult`.
 # 49 desde a Stage 13.6, que acrescenta `GetModuleSettingsCommand`,
 # `UpdateModuleSettingsCommand` e `ModuleSettingsResult`.
-_TOTAL_DE_DTOS = 49
+# 50 desde a Stage 11.4, que acrescenta `ReadModuleSettingsCommand`.
+_TOTAL_DE_DTOS = 50
 
 
 def test_create_user_command_tem_unit_ids_vazio_por_padrao() -> None:

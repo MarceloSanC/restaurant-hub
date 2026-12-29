@@ -1,4 +1,4 @@
-"""Ordering só conhece identity, e só pela fachada, a partir do guard (ADR 11.1.0002).
+"""Ordering só conhece identity e catalog, e só pela fachada de cada um (ADR 11.1.0002, 11.4.0001).
 
 O contrato `bc-independence` cobra o import; aqui se cobra que o contrato não foi afrouxado e
 que o BC não nomeia o vocabulário de decisão de identity. A forma é a de scheduling.
@@ -17,6 +17,9 @@ _ORDERING = _REPO / "src" / "restaurant_hub" / "features" / "ordering"
 _FEATURES = "restaurant_hub.features."
 _GUARD = "adapters/out/identity/local_access_guard.py"
 _FACADE = "restaurant_hub.features.identity.application.facade"
+_MODULES = "adapters/out/identity/local_module_switch.py"
+_MENU = "adapters/out/catalog/local_menu.py"
+_CATALOG_FACADE = "restaurant_hub.features.catalog.application.facade"
 
 
 def _trees() -> dict[str, ast.Module]:
@@ -38,7 +41,7 @@ def _imports(tree: ast.AST) -> set[str]:
     return found
 
 
-def test_so_o_guard_importa_vizinho_e_so_a_fachada() -> None:
+def test_so_os_adapters_nomeados_importam_vizinho_e_so_a_fachada() -> None:
     neighbours = {
         (name, module)
         for name, tree in _trees().items()
@@ -46,7 +49,11 @@ def test_so_o_guard_importa_vizinho_e_so_a_fachada() -> None:
         if module.startswith(_FEATURES) and not module.startswith(f"{_FEATURES}ordering")
     }
 
-    assert neighbours == {(_GUARD, _FACADE)}
+    assert neighbours == {
+        (_GUARD, _FACADE),
+        (_MODULES, _FACADE),
+        (_MENU, _CATALOG_FACADE),
+    }
 
 
 def test_nenhum_modulo_nomeia_papel_ou_permissao_de_identity() -> None:
@@ -61,7 +68,7 @@ def test_nenhum_modulo_nomeia_papel_ou_permissao_de_identity() -> None:
     assert named == set()
 
 
-def test_o_unico_par_suprimido_e_o_do_guard() -> None:
+def test_os_pares_suprimidos_sao_os_das_duas_fachadas() -> None:
     parser = configparser.ConfigParser()
     parser.read(_REPO / ".importlinter", encoding="utf-8")
     contract = parser["importlinter:contract:bc-independence"]
@@ -69,5 +76,6 @@ def test_o_unico_par_suprimido_e_o_do_guard() -> None:
     assert f"{_FEATURES}ordering" in contract["modules"].split()
     pairs = [line.strip() for line in contract["ignore_imports"].splitlines() if line.strip()]
     assert [pair for pair in pairs if "ordering" in pair] == [
-        f"{_FEATURES}ordering.adapters.out.identity.* -> {_FACADE}"
+        f"{_FEATURES}ordering.adapters.out.identity.* -> {_FACADE}",
+        f"{_FEATURES}ordering.adapters.out.catalog.* -> {_CATALOG_FACADE}",
     ]

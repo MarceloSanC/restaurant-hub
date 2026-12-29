@@ -1,4 +1,4 @@
-"""Fake in-memory de `OrderRepository`; obedece L-OR1 a L-OR5 (suíte de contrato)."""
+"""Fake in-memory de `OrderRepository`; obedece L-OR1 a L-OR6 (suíte de contrato)."""
 
 import dataclasses
 from collections.abc import Callable
@@ -35,11 +35,21 @@ class InMemoryOrderRepository:
         decide: Callable[[TableService], Order],
     ) -> Order:
         order = decide(self._store.service(tenant_id, unit_id, service_id))
+        if order.request_key is not None:
+            repeated = self.find_by_request_key(tenant_id, unit_id, service_id, order.request_key)
+            if repeated is not None:
+                return repeated
         self._store.orders[order.id] = order
         return order
 
     def find_by_id(self, tenant_id: TenantId, unit_id: UnitId, order_id: OrderId) -> Order | None:
         return next((o for o in self._of(tenant_id, unit_id) if o.id == order_id), None)
+
+    def find_by_request_key(
+        self, tenant_id: TenantId, unit_id: UnitId, service_id: TableServiceId, request_key: str
+    ) -> Order | None:
+        mine = self.list_by_service(tenant_id, unit_id, service_id)
+        return next((o for o in mine if o.request_key == request_key), None)
 
     def update_status(self, order: Order) -> None:
         stored = self.find_by_id(order.tenant_id, order.unit_id, order.id)

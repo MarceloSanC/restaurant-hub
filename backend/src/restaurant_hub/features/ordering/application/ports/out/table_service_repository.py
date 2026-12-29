@@ -10,6 +10,8 @@
   entra entre a contagem e o encerramento.
 - **L-TS4** — toda leitura e escrita é da unidade e do restaurante pedidos.
 - **L-TS5** — em `open` e `close`, se `decide` levanta, nada é gravado e a exceção sai crua.
+- **L-TS6** — `find_open_by_table` traz só o aberto: encerrado o atendimento, a mesa não tem nenhum
+  até o próximo.
 """
 
 from collections.abc import Callable
@@ -61,6 +63,12 @@ class TableServiceRepository(Protocol):
         self, tenant_id: TenantId, unit_id: UnitId, service_id: TableServiceId
     ) -> TableService | None:
         """O atendimento da unidade, aberto ou encerrado, ou `None` (L-TS4)."""
+        ...
+
+    def find_open_by_table(
+        self, tenant_id: TenantId, unit_id: UnitId, table_id: DiningTableId
+    ) -> TableService | None:
+        """O atendimento aberto na mesa, ou `None` (L-TS4, L-TS6)."""
         ...
 
     def list_open(self, tenant_id: TenantId, unit_id: UnitId) -> tuple[TableService, ...]:

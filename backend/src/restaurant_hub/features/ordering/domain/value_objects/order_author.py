@@ -1,6 +1,6 @@
 """Value object `OrderAuthor`: quem fez o pedido — um atendente, ou a própria mesa.
 
-O pedido da mesa vem do cliente pelo QR code (Stage 11.4), sem conta e sem nome: a autoria dele
+O pedido da mesa vem do cliente pelo QR code (ADR 11.4.0001), sem conta e sem nome: a autoria dele
 é a mesa do atendimento. O do atendente guarda a conta.
 """
 

@@ -79,7 +79,13 @@ class TableService:
         return self.closed_at is None
 
     def place_order(
-        self, order_id: OrderId, *, author: OrderAuthor, items: tuple[OrderItem, ...], at: datetime
+        self,
+        order_id: OrderId,
+        *,
+        author: OrderAuthor,
+        items: tuple[OrderItem, ...],
+        at: datetime,
+        request_key: str | None = None,
     ) -> Order:
         """Um pedido novo deste atendimento.
 
@@ -97,6 +103,7 @@ class TableService:
             author=author,
             items=items,
             placed_at=at,
+            request_key=request_key,
         )
 
     def close(self, *, by: str, at: datetime, pending_orders: int) -> "TableService":

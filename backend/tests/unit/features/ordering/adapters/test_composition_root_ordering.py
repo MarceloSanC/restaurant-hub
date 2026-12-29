@@ -4,20 +4,31 @@ import inspect
 import pathlib
 
 import pytest
+from pydantic import ValidationError
 
 from restaurant_hub.composition_root import (
     ApplicationDependencies,
     build_http_wiring,
     wire_dependencies,
 )
-from restaurant_hub.features.ordering.adapters.inbound.http import dependencies, router
+from restaurant_hub.features.ordering.adapters.inbound.http import (
+    dependencies,
+    public_router,
+    router,
+)
 from restaurant_hub.features.ordering.adapters.inbound.http.error_handlers import (
     register_ordering_error_handlers,
 )
+from restaurant_hub.features.ordering.adapters.out.catalog.local_menu import LocalMenu
 from restaurant_hub.features.ordering.adapters.out.identity.local_access_guard import (
     LocalAccessGuard,
 )
-from restaurant_hub.features.ordering.adapters.out.menu.informed_menu import InformedMenu
+from restaurant_hub.features.ordering.adapters.out.identity.local_module_switch import (
+    LocalModuleSwitch,
+)
+from restaurant_hub.features.ordering.adapters.out.limits.in_memory_request_limiter import (
+    InMemoryRequestLimiter,
+)
 from restaurant_hub.features.ordering.adapters.out.postgres.dining_table_repository import (
     PostgresDiningTableRepository,
 )
@@ -30,11 +41,17 @@ from restaurant_hub.features.ordering.adapters.out.postgres.table_service_reposi
 from restaurant_hub.features.ordering.adapters.out.security.random_table_code_generator import (
     RandomTableCodeGenerator,
 )
+from restaurant_hub.features.ordering.application.use_cases._table_access import (
+    PublicLimits,
+    TableAccess,
+)
 from restaurant_hub.shared.infrastructure.config.settings import Settings
 
 pytestmark = pytest.mark.unit
 
 _PREFIX = "ordering_"
+# Os que entram pelo código da mesa, e não pelo guard (ADR 11.4.0001).
+_CUSTOMER = {"get_customer_menu", "get_customer_orders", "place_customer_order"}
 _USE_CASES = (
     pathlib.Path(__file__).resolve().parents[5]
     / "src/restaurant_hub/features/ordering/application/use_cases"
@@ -64,7 +81,8 @@ def test_os_use_cases_partilham_os_adapters_e_o_guard(deps: ApplicationDependenc
         "_services": PostgresTableServiceRepository,
         "_orders": PostgresOrderRepository,
         "_codes": RandomTableCodeGenerator,
-        "_menu": InformedMenu,
+        "_menu": LocalMenu,
+        "_access": TableAccess,
     }
 
     for attribute, adapter in adapters.items():
@@ -74,7 +92,44 @@ def test_os_use_cases_partilham_os_adapters_e_o_guard(deps: ApplicationDependenc
     detail = deps.ordering_get_table_service
     engines = {id(r._engine) for r in (detail._tables, detail._services, detail._orders)}  # type: ignore[union-attr]
     assert len(engines) == 1
-    assert {id(u._guard) for u in use_cases} == {id(deps.ordering_access_guard)}
+    guarded = {name for name in _names() if hasattr(getattr(deps, f"{_PREFIX}{name}"), "_guard")}
+    assert guarded == _names() - _CUSTOMER
+    assert {id(getattr(deps, f"{_PREFIX}{name}")._guard) for name in guarded} == {
+        id(deps.ordering_access_guard)
+    }
+
+
+def test_o_acesso_pelo_codigo_usa_os_repositorios_da_equipe_e_os_limites_da_configuracao() -> None:
+    settings = Settings(  # type: ignore[call-arg]
+        _env_file=None,
+        table_ordering_origin_limit=7,
+        table_ordering_table_limit=5,
+        table_ordering_order_limit=3,
+    )
+    deps = wire_dependencies(settings)
+    access = deps.ordering_get_customer_menu._access
+
+    assert access._tables is deps.ordering_list_tables._tables
+    assert isinstance(access._limiter, InMemoryRequestLimiter)
+    assert access._limits == PublicLimits(per_origin=7, per_table=5, orders_per_table=3)
+    # O módulo desligado na rota de identity é o que fecha esta: o mesmo repositório.
+    assert isinstance(access._modules, LocalModuleSwitch)
+    read = access._modules._facade._read_module_settings
+    assert read._module_settings is deps.identity_update_module_settings._module_settings
+
+
+def test_o_cardapio_do_pedido_e_o_das_rotas_de_catalog(deps: ApplicationDependencies) -> None:
+    menu = deps.ordering_place_order._menu
+
+    assert isinstance(menu, LocalMenu)
+    assert menu._facade._menu is deps.catalog_get_unit_menu._menu
+
+
+@pytest.mark.parametrize("limit", ["origin", "table", "order"])
+def test_limite_zero_ou_negativo_impede_o_boot(limit: str) -> None:
+    for value in (0, -1):
+        with pytest.raises(ValidationError):
+            Settings(_env_file=None, **{f"table_ordering_{limit}_limit": value})  # type: ignore[arg-type, call-arg]
 
 
 def test_a_decisao_de_acesso_e_a_mesma_dos_outros_bcs(deps: ApplicationDependencies) -> None:
@@ -89,6 +144,7 @@ def test_o_router_e_o_mapa_de_erros_estao_montados(deps: ApplicationDependencies
     wiring = build_http_wiring(deps)
 
     assert router.router in wiring.routers
+    assert public_router.router in wiring.routers
     assert register_ordering_error_handlers in wiring.register_error_handlers
 
 
@@ -96,7 +152,8 @@ def test_todo_provedor_da_borda_tem_o_seu_objeto(deps: ApplicationDependencies) 
     overrides = build_http_wiring(deps).dependency_overrides
     providers = {
         name.removeprefix("_get_"): provider
-        for name, provider in inspect.getmembers(router, inspect.isfunction)
+        for module in (router, public_router)
+        for name, provider in inspect.getmembers(module, inspect.isfunction)
         if name.startswith("_get_")
     }
 

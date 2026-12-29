@@ -115,6 +115,16 @@ def _grava(conexao: Connection, *linhas: tuple[Table, dict[str, Any]]) -> None:
         conexao.execute(tabela.insert().values(linha))
 
 
+def test_o_envio_repetido_no_atendimento_e_recusado_pelo_banco(banco_limpo: Engine) -> None:
+    enviado = {**_PEDIDO, "request_key": "k1"}
+    with banco_limpo.connect() as conexao:
+        _grava(conexao, (dining_tables, _MESA), (table_services, _ABERTO), (orders, enviado))
+        with pytest.raises(IntegrityError) as erro:
+            _grava(conexao, (orders, {**enviado, "id": "o2"}))
+
+    assert violates(erro.value, "uq_orders_service_request"), str(erro.value)
+
+
 def test_as_linhas_legais_entram(banco_limpo: Engine) -> None:
     fechado = {**_ABERTO, "closed_by": "bia", "closed_at": _QUANDO}
     with banco_limpo.begin() as conexao:
@@ -127,6 +137,10 @@ def test_as_linhas_legais_entram(banco_limpo: Engine) -> None:
             (table_services, {**_ABERTO, "id": "s3"}),
             (orders, _PEDIDO),
             (orders, {**_MUDADO, "id": "o2", "author_kind": "table", "author_id": None}),
+            # Sem chave de envio nada colide; com ela, só dentro do atendimento.
+            (orders, {**_PEDIDO, "id": "o3"}),
+            (orders, {**_PEDIDO, "id": "o4", "request_key": "k1"}),
+            (orders, {**_PEDIDO, "id": "o5", "request_key": "k1", "service_id": "s2"}),
             (order_items, {**_ITEM, "unit_price": Decimal(0)}),
             (order_items, {**_ITEM, "position": 2, "unit_price": Decimal("99999.99")}),
         )

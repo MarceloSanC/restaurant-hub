@@ -17,6 +17,7 @@ from restaurant_hub.features.ordering.domain.exceptions.errors import (
     InvalidIdentifierError,
     InvalidOrderError,
 )
+from restaurant_hub.features.ordering.domain.value_objects._text import text_defect
 from restaurant_hub.features.ordering.domain.value_objects.identifiers import (
     DiningTableId,
     OrderId,
@@ -30,6 +31,7 @@ from restaurant_hub.features.ordering.domain.value_objects.order_status import O
 
 FIRST_VERSION: Final = 1
 MAX_ORDER_ITEMS: Final = 50
+MAX_REQUEST_KEY_LENGTH: Final = 64
 
 
 @dataclass(frozen=True)
@@ -62,6 +64,8 @@ class Order:
         status: em que ponto está.
         last_change: a última mudança de estado; `None` enquanto só foi recebido.
         version: a versão gravada, para a mudança concorrente.
+        request_key: a chave que o celular do cliente deu ao envio, para a repetição dele não
+            virar outro pedido; `None` no lançado pelo atendente.
     """
 
     id: OrderId
@@ -75,6 +79,7 @@ class Order:
     status: OrderStatus = OrderStatus.RECEIVED
     last_change: StatusChange | None = None
     version: int = FIRST_VERSION
+    request_key: str | None = None
 
     def __post_init__(self) -> None:
         for value, entity in (
@@ -94,6 +99,10 @@ class Order:
             raise InvalidOrderError("só o pedido recém-recebido não tem mudança de estado")
         if (self.status is OrderStatus.RECEIVED) != (self.version == FIRST_VERSION):
             raise InvalidOrderError(f"versão {self.version} não cabe em {self.status.value!r}")
+        if self.request_key is not None:
+            defect = text_defect(self.request_key, MAX_REQUEST_KEY_LENGTH)
+            if defect is not None:
+                raise InvalidOrderError(f"a chave do envio {defect}")
 
     @property
     def total(self) -> Decimal:

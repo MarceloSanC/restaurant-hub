@@ -1,4 +1,4 @@
-"""Fake in-memory de `TableServiceRepository`; obedece L-TS1 a L-TS5 (suíte de contrato)."""
+"""Fake in-memory de `TableServiceRepository`; obedece L-TS1 a L-TS6 (suíte de contrato)."""
 
 from collections.abc import Callable
 
@@ -61,6 +61,11 @@ class InMemoryTableServiceRepository:
             return self._store.service(tenant_id, unit_id, service_id)
         except TableServiceNotFoundError:
             return None
+
+    def find_open_by_table(
+        self, tenant_id: TenantId, unit_id: UnitId, table_id: DiningTableId
+    ) -> TableService | None:
+        return next((s for s in self.list_open(tenant_id, unit_id) if s.table_id == table_id), None)
 
     def list_open(self, tenant_id: TenantId, unit_id: UnitId) -> tuple[TableService, ...]:
         return tuple(

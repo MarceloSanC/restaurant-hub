@@ -1,15 +1,14 @@
-"""Schemas Pydantic de request e response, e o conversor de preço — BC ordering.
+"""Schemas Pydantic de request e response da equipe — BC ordering.
 
-**Preço e total viajam como texto**, nos dois sentidos (`"89.90"`), como a quantidade de estoque: um
-número JSON passa por ponto flutuante em quase todo cliente. Número no lugar do texto é 422.
+**Preço e total viajam como texto** (`"89.90"`), como a quantidade de estoque: um número JSON passa
+por ponto flutuante em quase todo cliente.
 
-Os requests recusam campo desconhecido, e nenhum aceita restaurante, unidade ou autor.
+Os requests recusam campo desconhecido, e nenhum aceita restaurante, unidade, autor, nome de
+produto ou preço.
 """
 
-import re
 from datetime import datetime
-from decimal import Decimal
-from typing import Annotated, Final
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -22,24 +21,8 @@ from restaurant_hub.features.ordering.application.dtos.results import (
     TableServiceDetailResult,
     TableServiceResult,
 )
-from restaurant_hub.features.ordering.domain.exceptions.errors import InvalidPriceError
 from restaurant_hub.features.ordering.domain.value_objects.order_author import AuthorKind
 from restaurant_hub.features.ordering.domain.value_objects.order_status import OrderStatus
-
-# Só dígitos ASCII, ponto decimal e sinal. `Decimal()` aceitaria também `1_000`, `1e3`, `NaN` e
-# dígitos de outros alfabetos.
-_DECIMAL_TEXT: Final = re.compile(r"-?[0-9]{1,20}(\.[0-9]{1,20})?")
-
-
-def to_price(raw: str) -> Decimal:
-    """Texto → `Decimal`; casas, sinal e teto são do domínio.
-
-    Raises:
-        InvalidPriceError: não é um número decimal com ponto (422).
-    """
-    if _DECIMAL_TEXT.fullmatch(raw) is None:
-        raise InvalidPriceError("use só dígitos e ponto decimal, como 89.90")
-    return Decimal(raw)
 
 
 class _Request(BaseModel):
@@ -60,11 +43,9 @@ class UpdateTableRequest(_Request):
 
 
 class OrderItemRequest(_Request):
-    """Um item do pedido; `name` e `unit_price` passam a vir do cardápio na Stage 11.4."""
+    """Um item do pedido; o nome e o preço são os do cardápio."""
 
     product_id: str
-    name: str
-    unit_price: str
     quantity: Annotated[int, Field(strict=True)]
     note: str | None = None
 
