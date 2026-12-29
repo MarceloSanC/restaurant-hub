@@ -22,11 +22,17 @@ from restaurant_hub.features.catalog.application.use_cases.edit_menu_item import
 from restaurant_hub.features.catalog.application.use_cases.get_unit_menu import (
     GetUnitMenuUseCase,
 )
+from restaurant_hub.features.catalog.application.use_cases.import_pos_products import (
+    ImportPosProductsUseCase,
+)
 from restaurant_hub.features.catalog.application.use_cases.list_menu_items import (
     ListMenuItemsUseCase,
 )
 from restaurant_hub.features.catalog.application.use_cases.list_products import (
     ListProductsUseCase,
+)
+from restaurant_hub.features.catalog.application.use_cases.preview_pos_import import (
+    PreviewPosImportUseCase,
 )
 from restaurant_hub.features.catalog.application.use_cases.set_sold_out import SetSoldOutUseCase
 from restaurant_hub.features.catalog.application.use_cases.update_product import (
@@ -39,6 +45,7 @@ from restaurant_hub.features.catalog.domain.value_objects.identifiers import (
 )
 from tests.fakes.features.catalog.in_memory_access_guard import FakeActor, InMemoryAccessGuard
 from tests.fakes.features.catalog.in_memory_menu_repository import InMemoryMenuRepository
+from tests.fakes.features.catalog.in_memory_pos_product_reader import InMemoryPosProductReader
 from tests.fakes.features.catalog.in_memory_product_repository import InMemoryProductRepository
 
 T1 = TenantId("t1")
@@ -69,6 +76,7 @@ class World:
     products: InMemoryProductRepository = field(default_factory=InMemoryProductRepository)
     guard: InMemoryAccessGuard = field(default_factory=InMemoryAccessGuard)
     ids: SequentialIds = field(default_factory=SequentialIds)
+    pos: InMemoryPosProductReader = field(default_factory=InMemoryPosProductReader)
 
     def __post_init__(self) -> None:
         self.owner = self.guard.issue("dono-1", T1)
@@ -85,6 +93,8 @@ class World:
         self.list_menu = ListMenuItemsUseCase(self.products, self.menu, self.guard)
         self.unit_menu = GetUnitMenuUseCase(self.menu, self.guard)
         self.sold_out = SetSoldOutUseCase(self.products, self.menu, self.guard)
+        self.preview_import = PreviewPosImportUseCase(self.products, self.pos, self.guard)
+        self.import_products = ImportPosProductsUseCase(self.products, self.guard, self.ids)
 
     def created(
         self,

@@ -1,4 +1,4 @@
-"""Rotas HTTP do BC catalog — os produtos vendidos (Stage 9.1) e o cardápio (Stage 11.3).
+"""Rotas HTTP do BC catalog — os produtos (Stages 9.1 e 10.5) e o cardápio (Stage 11.3).
 
 Adapter fino: autentica por `Depends`, valida os identificadores do path, autoriza o restaurante
 ou a unidade pelo port, chama **um** use case e mapeia o result. O restaurante sai da
@@ -24,8 +24,11 @@ from restaurant_hub.features.catalog.adapters.inbound.http.dependencies import (
 from restaurant_hub.features.catalog.adapters.inbound.http.schemas import (
     CreateProductRequest,
     EditMenuItemRequest,
+    ImportPosProductsRequest,
     MenuItemPageResponse,
     MenuItemResponse,
+    PosImportPreviewResponse,
+    PosImportResponse,
     ProductPageResponse,
     ProductResponse,
     SetSoldOutRequest,
@@ -36,6 +39,9 @@ from restaurant_hub.features.catalog.adapters.inbound.http.schemas import (
 from restaurant_hub.features.catalog.application.dtos.commands import (
     CreateProductCommand,
     EditMenuItemCommand,
+    ImportPosProductsCommand,
+    NewPosProduct,
+    PosProductLink,
     SetSoldOutCommand,
     UpdateProductCommand,
 )
@@ -45,6 +51,7 @@ from restaurant_hub.features.catalog.application.dtos.queries import (
     GetUnitMenuQuery,
     ListMenuItemsQuery,
     ListProductsQuery,
+    PreviewPosImportQuery,
 )
 from restaurant_hub.features.catalog.application.use_cases.create_product import (
     CreateProductUseCase,
@@ -55,11 +62,17 @@ from restaurant_hub.features.catalog.application.use_cases.edit_menu_item import
 from restaurant_hub.features.catalog.application.use_cases.get_unit_menu import (
     GetUnitMenuUseCase,
 )
+from restaurant_hub.features.catalog.application.use_cases.import_pos_products import (
+    ImportPosProductsUseCase,
+)
 from restaurant_hub.features.catalog.application.use_cases.list_menu_items import (
     ListMenuItemsUseCase,
 )
 from restaurant_hub.features.catalog.application.use_cases.list_products import (
     ListProductsUseCase,
+)
+from restaurant_hub.features.catalog.application.use_cases.preview_pos_import import (
+    PreviewPosImportUseCase,
 )
 from restaurant_hub.features.catalog.application.use_cases.set_sold_out import SetSoldOutUseCase
 from restaurant_hub.features.catalog.application.use_cases.update_product import (
@@ -90,6 +103,14 @@ def _get_list_products() -> ListProductsUseCase:
 
 def _get_update_product() -> UpdateProductUseCase:
     _not_wired("catalog_update_product")
+
+
+def _get_preview_pos_import() -> PreviewPosImportUseCase:
+    _not_wired("catalog_preview_pos_import")
+
+
+def _get_import_pos_products() -> ImportPosProductsUseCase:
+    _not_wired("catalog_import_pos_products")
 
 
 def _get_edit_menu_item() -> EditMenuItemUseCase:
@@ -176,6 +197,52 @@ def update_product(
         )
     )
     return ProductResponse.from_result(result)
+
+
+# ---------------------------------------------------------------------------
+# Importação do PDV (Stage 10.5)
+# ---------------------------------------------------------------------------
+
+
+@router.get("/products/pos-import", response_model=PosImportPreviewResponse)
+def preview_pos_import(
+    actor: CurrentActor,
+    guard: CatalogAccessGuard,
+    use_case: Annotated[PreviewPosImportUseCase, Depends(_get_preview_pos_import)],
+) -> PosImportPreviewResponse:
+    """Os produtos do PDV, lidos agora, e o que o cadastro já tem de cada um. Não grava."""
+    scope = guard.authorize_tenant(actor, MANAGE_PRODUCTS_ACCESS)
+    result = use_case.execute(PreviewPosImportQuery(actor=actor, tenant_id=scope.tenant_id))
+    return PosImportPreviewResponse.from_result(result)
+
+
+@router.post("/products/pos-import", response_model=PosImportResponse)
+def import_pos_products(
+    payload: ImportPosProductsRequest,
+    actor: CurrentActor,
+    guard: CatalogAccessGuard,
+    use_case: Annotated[ImportPosProductsUseCase, Depends(_get_import_pos_products)],
+) -> PosImportResponse:
+    """Grava os confirmados; o item que não cabe volta em `skipped`, sem mudar nada."""
+    scope = guard.authorize_tenant(actor, MANAGE_PRODUCTS_ACCESS)
+    result = use_case.execute(
+        ImportPosProductsCommand(
+            actor=actor,
+            tenant_id=scope.tenant_id,
+            create=tuple(
+                NewPosProduct(pos_code=item.pos_code, name=item.name, group=item.group)
+                for item in payload.create
+            ),
+            link=tuple(
+                PosProductLink(
+                    pos_code=item.pos_code,
+                    product_id=ProductId(validate_identifier(item.product_id, entity="produto")),
+                )
+                for item in payload.link
+            ),
+        )
+    )
+    return PosImportResponse.from_result(result)
 
 
 # ---------------------------------------------------------------------------

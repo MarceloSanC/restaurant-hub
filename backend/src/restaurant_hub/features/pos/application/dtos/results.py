@@ -6,7 +6,10 @@ from decimal import Decimal
 
 from restaurant_hub.features.pos.application.ports.out.sales_day_repository import SalesDayTotal
 from restaurant_hub.features.pos.application.ports.out.sales_feed import FeedShop
-from restaurant_hub.features.pos.application.ports.out.shop_link_repository import ShopLink
+from restaurant_hub.features.pos.application.ports.out.shop_link_repository import (
+    LinkedUnit,
+    ShopLink,
+)
 from restaurant_hub.features.pos.domain.entities.sales_day import SalesDay
 
 
@@ -90,7 +93,8 @@ class SyncSalesResult:
 
     Attributes:
         days: os dias gravados, em ordem.
-        kept_days: os dias em que o PDV não tem venda e havia venda enviada por arquivo, que ficou.
+        kept_days: os dias em que ficou a venda enviada por arquivo: na sincronização pedida, os
+            que o PDV não tem; na agendada, todos.
         refund_count: devoluções do período, que não são descontadas do faturamento.
         unmatched_sale_count: vendas em que a soma dos itens difere do total cobrado.
     """
@@ -131,6 +135,19 @@ class PosShopResult:
     shop_id: str
     name: str
     active: bool
+
+
+@dataclass(frozen=True)
+class LinkedUnitResult:
+    """O endereço de uma unidade ligada a uma loja do PDV."""
+
+    tenant_id: str
+    unit_id: str
+
+
+def to_linked_unit_result(unit: LinkedUnit) -> LinkedUnitResult:
+    """`LinkedUnit` → result."""
+    return LinkedUnitResult(tenant_id=unit.tenant_id, unit_id=unit.unit_id)
 
 
 def to_imported_day_result(sales: SalesDay, *, replaced: bool) -> ImportedDayResult:

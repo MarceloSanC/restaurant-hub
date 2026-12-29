@@ -142,6 +142,25 @@ Dado de cliente apagado em <n> entrega(s).
 
 **[pending hosting]** the schedule. Backups taken before the erasure still hold the data, and their retention is not decided (Step 3).
 
+### Step 7 — Sync the sales and the time clocks
+
+Run each command once a day, after the restaurants close (for example at 06:00). They cover every restaurant ([ADR 10.4.0001](../adr/10_4_0001-scheduled-syncs-reread-the-last-closed-week-and-never-replace-a-file-day.md)). They run from the runtime image, with the same environment variables as the API.
+
+```bash
+python -m restaurant_hub.cli sync-sales
+python -m restaurant_hub.cli sync-timeclock
+```
+
+**Expected output:** one line per linked unit or configured clock, and a summary. Exit code 0.
+```
+ok restaurante <id>, unidade <id>: 7 dia(s) gravado(s), 0 mantido(s) do arquivo
+Resumo: 1 ok, 0 com falha.
+```
+
+**If it fails:** exit code 1 means that at least one unit or clock failed, and the others were synced; the `FALHA` lines say which and why. Exit code 2 means that nothing ran. Repeating is always safe. After more than seven days without `sync-sales`, sync the older days on the screen; `sync-timeclock` recovers by itself.
+
+**[pending hosting]** the schedule and the alert on a non-zero exit code.
+
 ## Verification
 
 After a restore, compare with what is known of the restaurant:

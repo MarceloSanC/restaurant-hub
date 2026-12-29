@@ -1,4 +1,4 @@
-"""Adapter Postgres de `ShopLinkRepository` — L-SL1 a L-SL4 (ADR 10.3.0002).
+"""Adapter Postgres de `ShopLinkRepository` — L-SL1 a L-SL5 (ADR 10.3.0002).
 
 Quem decide a loja repetida é a `UNIQUE` do banco, e não uma leitura antes: duas ligações ao mesmo
 tempo passariam as duas pela leitura.
@@ -12,7 +12,10 @@ from sqlalchemy.exc import IntegrityError
 
 from restaurant_hub.features.pos.adapters.out.postgres.tables import pos_shop_links
 from restaurant_hub.features.pos.application.errors import ShopAlreadyLinkedError
-from restaurant_hub.features.pos.application.ports.out.shop_link_repository import ShopLink
+from restaurant_hub.features.pos.application.ports.out.shop_link_repository import (
+    LinkedUnit,
+    ShopLink,
+)
 from restaurant_hub.features.pos.domain.value_objects.identifiers import TenantId, UnitId
 
 _UNIQUE_SHOP = "uq_pos_shop_links_shop"
@@ -64,6 +67,15 @@ class PostgresShopLinkRepository:
                 .order_by(pos_shop_links.c.unit_id.collate("C"))
             ).all()
         return tuple(_to_link(row) for row in rows)
+
+    def list_linked_units(self) -> tuple[LinkedUnit, ...]:
+        """L-SL5."""
+        columns = (pos_shop_links.c.tenant_id, pos_shop_links.c.unit_id)
+        with self._engine.connect() as connection:
+            rows = connection.execute(
+                select(*columns).order_by(*(column.collate("C") for column in columns))
+            ).all()
+        return tuple(LinkedUnit(TenantId(row.tenant_id), UnitId(row.unit_id)) for row in rows)
 
     def delete(self, tenant_id: TenantId, unit_id: UnitId) -> None:
         """Apaga a linha, se houver."""

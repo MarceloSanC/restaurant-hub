@@ -12,8 +12,13 @@
   `product.version - 1`; senão `ProductVersionConflictError`, com a versão atual, e nada muda.
 - **L-PR5 — ordem total.** As listas saem por nome e, no empate, por id, na ordem dos pontos
   de código (ADR 3.3.0003).
+- **L-PR6 — `import_products` grava o que couber, numa transação só, e diz o que gravou.** Fica de
+  fora, sem erro: o produto novo cujo código (ou id) já tem dono; o ligado que não é do tenant,
+  cuja versão gravada não é a anterior, ou cujo código já tem dono. Do ligado só mudam o código e a
+  versão.
 """
 
+from collections.abc import Sequence
 from typing import Protocol
 
 from restaurant_hub.features.catalog.domain.entities.product import Product
@@ -40,6 +45,15 @@ class ProductRepository(Protocol):
             ProductNotFoundError: id inexistente no tenant (L-PR2).
             ProductVersionConflictError: a versão gravada não é a anterior (L-PR4).
             PosCodeAlreadyUsedError: código do PDV de outro produto do tenant (L-PR3).
+        """
+        ...
+
+    def import_products(
+        self, tenant_id: TenantId, new: Sequence[Product], linked: Sequence[Product]
+    ) -> frozenset[ProductId]:
+        """Insere os `new` e grava o código dos `linked`; devolve os ids gravados (L-PR6).
+
+        Os códigos e os ids não se repetem no pedido.
         """
         ...
 

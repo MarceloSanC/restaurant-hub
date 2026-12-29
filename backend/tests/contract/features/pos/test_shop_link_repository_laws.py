@@ -1,4 +1,4 @@
-"""As leis L-SL1 a L-SL4, contra o fake e o Postgres."""
+"""As leis L-SL1 a L-SL5, contra o fake e o Postgres."""
 
 from collections.abc import Iterator
 from datetime import timedelta
@@ -11,6 +11,7 @@ from restaurant_hub.features.pos.adapters.out.postgres.shop_link_repository impo
 )
 from restaurant_hub.features.pos.application.errors import ShopAlreadyLinkedError
 from restaurant_hub.features.pos.application.ports.out.shop_link_repository import (
+    LinkedUnit,
     ShopLink,
     ShopLinkRepository,
 )
@@ -78,3 +79,15 @@ def test_l_sl4_a_lista_vem_por_codepoint_da_unidade(links: ShopLinkRepository) -
         links.save(T1, _link(unit, f"loja-{unit}"))
 
     assert [link.unit_id for link in links.list_links(T1)] == ["1", "B", "a", "b", "é"]
+
+
+def test_l_sl5_as_unidades_ligadas_de_todos_os_restaurantes(links: ShopLinkRepository) -> None:
+    assert links.list_linked_units() == ()
+    for tenant, unit in ((T2, U1), (T1, U2), (T1, UnitId("B"))):
+        links.save(tenant, _link(unit, f"loja-{unit}"))
+
+    assert links.list_linked_units() == (
+        LinkedUnit(T1, UnitId("B")),
+        LinkedUnit(T1, U2),
+        LinkedUnit(T2, U1),
+    )

@@ -32,6 +32,9 @@ _USE_CASES = (
     pathlib.Path(__file__).resolve().parents[5]
     / "src/restaurant_hub/features/pos/application/use_cases"
 )
+# Os dois do comando agendado (ADR 10.4.0001); o primeiro roda antes de haver ator.
+_WITHOUT_GUARD = {"list_linked_units"}
+_WITHOUT_ROUTE = {"list_linked_units", "sync_recent_sales"}
 
 
 @pytest.fixture(scope="module")
@@ -62,7 +65,9 @@ def test_os_use_cases_partilham_o_repositorio_e_o_guard(deps: ApplicationDepende
     assert sales._engine is deps.inventory_record_count._entries._engine  # type: ignore[attr-defined]
     assert shared["_sales"] == {id(sales)}
     assert shared["_guard"] == {id(deps.pos_access_guard)}
-    assert all("_guard" in vars(case) for case in use_cases)
+    assert {
+        name for name in _names() if "_guard" not in vars(getattr(deps, f"{_PREFIX}{name}"))
+    } == _WITHOUT_GUARD
     assert {name: len(found) for name, found in shared.items()} == dict.fromkeys(shared, 1)
 
 
@@ -115,7 +120,7 @@ def test_todo_provedor_da_borda_tem_o_seu_objeto(deps: ApplicationDependencies) 
         if name.startswith("_get_")
     }
 
-    assert set(providers) == _names()
+    assert set(providers) == _names() - _WITHOUT_ROUTE
     for name, provider in providers.items():
         with pytest.raises(RuntimeError, match=f"{_PREFIX}{name}"):
             provider()

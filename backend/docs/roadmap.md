@@ -238,8 +238,8 @@ graph LR
 | `10.1-daily-sales-import` | Venda diária por arquivo, com totais do dia e do mês | vertical (pos) | done | `2.7-identity-application-authorization` |
 | `10.2-eyemobile-adapter` | Cliente da API do Eyemobile | adapters/out/eyemobile (pos) | done | `10.1-daily-sales-import` |
 | `10.3-eyemobile-connection` | Chaves, loja por unidade e sincronização manual | vertical (pos) | done | `10.2-eyemobile-adapter` |
-| `10.4-scheduled-sales-sync` | Comando de sincronização diária | adapters/inbound/cli (pos) | draft | `10.3-eyemobile-connection` |
-| `10.5-catalog-import-from-pos` | Produtos trazidos do PDV | vertical (catalog) + pos (fachada) | draft | `9.1-catalog-products`, `10.3-eyemobile-connection` |
+| `10.4-scheduled-sales-sync` | Comando de sincronização diária | adapters/inbound/cli (pos) | done | `10.3-eyemobile-connection` |
+| `10.5-catalog-import-from-pos` | Produtos trazidos do PDV | vertical (catalog) + pos (fachada) | done | `9.1-catalog-products`, `10.3-eyemobile-connection` |
 | `10.6-eyemobile-live-validation` | Validação com a conta real (ASSUM-2) | adapters/out/eyemobile (pos) | draft | `10.3-eyemobile-connection` |
 | `11.1-ordering-domain` | Mesa, atendimento e pedido | domain + application (ordering) | done | — |
 | `11.2-ordering-staff-api` | Mesas, QR code e fila da cozinha | adapters/out/postgres + adapters/inbound/http (ordering) | done | `11.1-ordering-domain` |
@@ -629,6 +629,8 @@ esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que em
 | 2026-12-28 | Stage `11.4-public-table-ordering` concluída (`done`): cardápio, pedido e acompanhamento sem login pelo código da mesa, só no atendimento aberto, com chave de envio, limite por mesa e por origem e módulo desligado fechando a rota; nome e preço de todo pedido vêm do cardápio; migration `0030` e ADR 11.4.0001 | Execução da Stage 11.4 — issue #385 |
 | 2026-12-28 | Stage `9.6-sales-depletion` concluída (`done`): baixa do dia por unidade (vendido × ficha técnica), refeita por comparação e sem somar, contagem posterior encerra o insumo naquele dia, lista do vendido que não baixou; a venda vem da fachada de `pos` e o fuso, da de `identity`; doc de domínio `inventory/stock-ledger.md` §9, ADR 9.6.0001, migration `0027` | Execução da Stage 9.6 — issue #383 |
 | 2026-12-28 | Stage `9.7-replenishment-alerts` concluída (`done`): ponto de reposição por insumo e unidade, lista do que está no ponto ou abaixo e e-mail por cruzamento, desligado de início e ligado por pessoa; o cruzamento sai da única porta de escrita do livro, depois do commit; `IdentityAudienceFacade` em identity; doc de domínio `inventory/replenishment.md`, ADR 9.7.0001, migration `0029` | Execução da Stage 9.7 — issue #384 |
+| 2026-12-28 | Stage `10.4-scheduled-sales-sync` concluída (`done`): `python -m restaurant_hub.cli sync-sales` relê os sete dias até ontem de todas as unidades ligadas, sem trocar a venda enviada por arquivo, e `sync-timeclock` faz o mesmo papel para os relógios; a falha de uma unidade não impede as outras (ADR 10.4.0001). Falta o agendador, da Stage 6.2 | Execução da Stage 10.4 — issue #400 |
+| 2026-12-28 | Stage `10.5-catalog-import-from-pos` concluída (`done`): prévia e confirmação em `/products/pos-import`, que cadastram os produtos do PDV ou ligam o código aos que já existem, sem trocar nome, grupo nem código; `PosProductFacade` em pos (ADR 10.5.0001). Falta a tela | Execução da Stage 10.5 — issue #400 |
 
 ## Próxima revisão de roadmap
 

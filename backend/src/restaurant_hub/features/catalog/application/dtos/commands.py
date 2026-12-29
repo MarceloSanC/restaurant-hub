@@ -44,6 +44,33 @@ class UpdateProductCommand:
 
 
 @dataclass(frozen=True)
+class NewPosProduct:
+    """Um produto do PDV a cadastrar, com o nome e o grupo que a pessoa conferiu."""
+
+    pos_code: str
+    name: str
+    group: str | None = None
+
+
+@dataclass(frozen=True)
+class PosProductLink:
+    """Um produto do PDV que já está cadastrado sem código."""
+
+    pos_code: str
+    product_id: ProductId
+
+
+@dataclass(frozen=True)
+class ImportPosProductsCommand:
+    """Confirma a importação: o que cadastrar e o que ligar ao que já existe."""
+
+    actor: Actor = field(repr=False)
+    tenant_id: TenantId
+    create: tuple[NewPosProduct, ...] = ()
+    link: tuple[PosProductLink, ...] = ()
+
+
+@dataclass(frozen=True)
 class EditMenuItemCommand:
     """Substitui os dados de cardápio do produto sobre a versão que o editor viu.
 
