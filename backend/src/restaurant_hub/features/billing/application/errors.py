@@ -18,8 +18,48 @@ class RestaurantNotFoundError(BillingApplicationError):
         super().__init__(f"restaurante não encontrado: {tenant_id!r}")
 
 
-class CollectionNotFoundError(BillingApplicationError):
-    """Cobrança recorrente que o provedor de pagamento não conhece."""
+# --- cobrança pelo provedor (Stage 13.3) -------------------------------------------------
 
-    def __init__(self, reference: str) -> None:
-        super().__init__(f"cobrança recorrente não encontrada no provedor: {reference!r}")
+
+class OnlinePaymentNotConfiguredError(BillingApplicationError):
+    """A plataforma não tem provedor de pagamento configurado; o admin marca o pagamento."""
+
+    def __init__(self) -> None:
+        super().__init__("o pagamento pela página do provedor não está disponível")
+
+
+class MonthlyAmountNotDefinedError(BillingApplicationError):
+    """Não há valor a cobrar: falta o preço do plano, ou o restaurante não tem unidade."""
+
+    def __init__(self) -> None:
+        super().__init__("a assinatura ainda não tem valor mensal a cobrar")
+
+
+class InvalidPayerError(BillingApplicationError):
+    """Dado de quem paga fora da forma. A mensagem nunca repete o dado."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"dados de quem paga inválidos: {reason}")
+
+
+class ChargeInProgressError(BillingApplicationError):
+    """Outro pedido de cobrança do mesmo restaurante está em curso."""
+
+    def __init__(self) -> None:
+        super().__init__("já há um pedido de cobrança em andamento; tente de novo em instantes")
+
+
+class ChargeRefusedError(BillingApplicationError):
+    """O provedor recusou o cadastro ou a cobrança. O motivo dele fica no log, sem o texto."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "o provedor de pagamento recusou a cobrança; confira os dados de quem paga e o meio"
+        )
+
+
+class PaymentProviderUnavailableError(BillingApplicationError):
+    """Não se sabe o que o provedor fez com o pedido; repetir depois é seguro."""
+
+    def __init__(self) -> None:
+        super().__init__("o provedor de pagamento não respondeu; tente de novo em instantes")

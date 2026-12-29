@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 
 from restaurant_hub.shared.infrastructure.config.deployment_guard import (
+    refuse_half_payment_configuration,
     refuse_local_configuration,
 )
 from restaurant_hub.shared.infrastructure.config.settings import Settings
@@ -23,7 +24,12 @@ _SAFE: dict[str, Any] = {
 
 @pytest.fixture(autouse=True)
 def _sem_variaveis_do_ambiente(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("CORS_ALLOWED_ORIGINS", "APP_BASE_URL"):
+    for name in (
+        "CORS_ALLOWED_ORIGINS",
+        "APP_BASE_URL",
+        "ASAAS_API_KEY",
+        "ASAAS_WEBHOOK_TOKEN",
+    ):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -72,4 +78,36 @@ def test_production_recusa_curinga_e_url_sem_https(field: str, value: str) -> No
 def test_development_e_test_aceitam_curinga_e_http(environment: str) -> None:
     refuse_local_configuration(
         _settings(app_env=environment, cors_allowed_origins="*", app_base_url="http://localhost")
+    )
+
+
+# --- provedor de pagamento (Stage 13.3) ------------------------------------------------------
+
+_CHAVE_DE_TESTES = "$aact_hmlg_segredo-da-chave"
+_TOKEN = "segredo-do-aviso-" + "x" * 20
+
+
+def test_chave_de_testes_do_asaas_nao_sobe_em_production() -> None:
+    """No ambiente de testes se paga com cartão de teste: a assinatura sairia de graça."""
+    with pytest.raises(RuntimeError, match="ASAAS_API_KEY") as error:
+        refuse_local_configuration(_settings(**_SAFE, asaas_api_key=_CHAVE_DE_TESTES))
+    assert "segredo" not in str(error.value)
+
+    refuse_local_configuration(_settings(**_SAFE, asaas_api_key="$aact_prod_x"))
+    refuse_local_configuration(_settings(app_env="test", asaas_api_key=_CHAVE_DE_TESTES))
+
+
+@pytest.mark.parametrize(
+    "so_uma", [{"asaas_api_key": _CHAVE_DE_TESTES}, {"asaas_webhook_token": _TOKEN}]
+)
+def test_so_uma_das_credenciais_do_asaas_para_no_boot(so_uma: dict[str, str]) -> None:
+    with pytest.raises(RuntimeError, match="ASAAS_WEBHOOK_TOKEN") as error:
+        create_app(_settings(**so_uma), email_sender=ConsoleSender(stream=io.StringIO()))
+    assert "segredo" not in str(error.value)
+
+
+def test_as_duas_credenciais_ou_nenhuma_sobem() -> None:
+    refuse_half_payment_configuration(_settings())
+    refuse_half_payment_configuration(
+        _settings(asaas_api_key=_CHAVE_DE_TESTES, asaas_webhook_token=_TOKEN)
     )

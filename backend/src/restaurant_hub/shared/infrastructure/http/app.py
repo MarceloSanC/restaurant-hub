@@ -26,6 +26,7 @@ from restaurant_hub.composition_root import (
 )
 from restaurant_hub.shared.application.ports.out.email_sender import EmailSender
 from restaurant_hub.shared.infrastructure.config.deployment_guard import (
+    refuse_half_payment_configuration,
     refuse_local_configuration,
 )
 from restaurant_hub.shared.infrastructure.config.settings import Settings, get_settings
@@ -97,6 +98,7 @@ def create_app(
 
     deps = wire_dependencies(cfg, email_sender=email_sender)
     refuse_local_configuration(cfg)
+    refuse_half_payment_configuration(cfg)
     app.include_router(build_health_router(deps.database_health_check.is_reachable))
     _register_feature_routers(app, deps)
 

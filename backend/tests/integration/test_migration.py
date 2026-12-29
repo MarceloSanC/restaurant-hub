@@ -51,6 +51,8 @@ A Stage 9.1 acrescentou a `0013_catalog_products`: a tabela `products`, a primei
 A Stage 9.2 acrescentou a `0014_inventory`: as duas tabelas do BC inventory (ADR 9.2.0001).
 
 A Stage 13.2 acrescentou a `0019_billing`: as duas tabelas do BC billing (ADR 13.1.0002).
+
+A Stage 13.3 acrescentou a `0025_subscription_charges`: uma tabela no BC billing (ADR 13.3.0001).
 """
 
 import logging
@@ -803,3 +805,26 @@ def test_a_0019_cria_so_as_tabelas_de_billing_e_nenhuma_linha(
         command.upgrade(config, "head")
         with engine.begin() as conexao:
             conexao.execute(text("DELETE FROM restaurants WHERE id = 'r-0019'"))
+
+
+# ---------------------------------------------------------------------------
+# Stage 13.3 — `0025_subscription_charges` (ADR 13.3.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_o_downgrade_da_0025_remove_so_as_cobrancas(engine: Engine, database_url: str) -> None:
+    """O pagamento registrado fica: a cobrança aponta para ele, não o contrário."""
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0025").down_revision
+    assert isinstance(anterior, str)
+    no_head = _tabelas(engine)
+    try:
+        command.downgrade(config, "0025")
+        antes = _tabelas(engine)
+        command.downgrade(config, anterior)
+        assert antes - _tabelas(engine) == {"subscription_charges"}
+        assert _tabelas(engine) >= _TABELAS_DE_BILLING
+    finally:
+        command.upgrade(config, "head")
+    assert _tabelas(engine) == no_head

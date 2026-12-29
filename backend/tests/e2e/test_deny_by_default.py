@@ -35,6 +35,7 @@ que a síntese não dá conta, e uma resposta 422 nesta suíte é reportada como
 "escreva o corpo aqui", nunca como aprovação.
 """
 
+import re
 from collections.abc import AsyncIterator
 from functools import cache
 from http import HTTPStatus
@@ -175,6 +176,9 @@ _VALOR_POR_FORMATO: dict[str, Any] = {
 # Substituto de parâmetro de caminho. Qualquer valor serve: a recusa acontece
 # antes de o alvo ser procurado, e é essa ordem que o Gate 2 verifica.
 _PARAMETRO = "x"
+
+# O parâmetro com tipo, que `"x"` faria parar na validação, antes do guard.
+_PARAMETRO_POR_NOME = {"period_starts_on": "2026-01-01"}  # Stage 13.2
 
 # Piso de tamanho do motivo de uma rota pública. Uma palavra não é argumento;
 # o limiar existe para que "histórico" ou "legado" não passem como razão.
@@ -371,8 +375,7 @@ def _query(metodo: str, caminho: str, spec: dict[str, Any]) -> dict[str, Any]:
 
 def _url(caminho: str) -> str:
     """Substitui os parâmetros de caminho por um valor qualquer."""
-    partes = caminho.split("{")
-    return partes[0] + "".join(_PARAMETRO + p.split("}", 1)[1] for p in partes[1:])
+    return re.sub(r"{(\w+)}", lambda p: _PARAMETRO_POR_NOME.get(p[1], _PARAMETRO), caminho)
 
 
 def _identificador(rota: tuple[str, str]) -> str:

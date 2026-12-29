@@ -204,3 +204,18 @@ def test_preco_da_unidade_malformado_e_recusado(monkeypatch: pytest.MonkeyPatch)
 
     with pytest.raises(ValueError, match="billing_unit_price"):
         Settings(_env_file=None)
+
+
+@pytest.mark.parametrize("nome", ["asaas_api_key", "asaas_webhook_token"])
+def test_credencial_do_asaas_vazia_e_nao_definida_e_nunca_sai_no_repr(
+    monkeypatch: pytest.MonkeyPatch, nome: str
+) -> None:
+    """Stage 13.3 — sem default: a credencial só vem da configuração do servidor."""
+    assert Settings.model_fields[nome].default is None
+    monkeypatch.setenv(nome.upper(), "  ")
+    assert getattr(Settings(_env_file=None), nome) is None
+
+    monkeypatch.setenv(nome.upper(), " $aact_segredo\n")
+    settings = Settings(_env_file=None)
+    assert getattr(settings, nome).get_secret_value() == "$aact_segredo"
+    assert "segredo" not in repr(settings) + str(settings.model_dump())

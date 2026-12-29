@@ -1,6 +1,6 @@
 """Schema PostgreSQL do BC billing, em SQLAlchemy Core — a fonte única dele.
 
-A migration `0019_billing` é o registro congelado. Duas tabelas:
+As migrations `0019_billing` e `0025_subscription_charges` são o registro congelado. As tabelas:
 
 1. **`subscriptions`** — uma linha por restaurante que já pagou, ou que tem teste com prazo.
    Restaurante sem linha está em teste sem prazo (ADR 13.1.0001), e por isso a migration não
@@ -8,6 +8,9 @@ A migration `0019_billing` é o registro congelado. Duas tabelas:
 2. **`subscription_payments`** — os períodos pagos. A PK `(tenant_id, period_starts_on)` é a
    identidade do pagamento (ADR 13.1.0002): o banco recusa o segundo do mesmo período mesmo a
    quem contornar o lock. **Nenhuma coluna guarda dado de cartão.**
+3. **`subscription_charges`** — as cobranças pedidas ao provedor (Stage 13.3, ADR 13.3.0001). O
+   índice parcial deixa uma pendente por restaurante, e o par com o período faz cada cobrança
+   pagar um só. De quem paga fica só a referência no provedor, sem nome, documento nem e-mail.
 
 Nenhuma FK atravessa o bounded context (ADR 3.3.0002): `tenant_id` e `recorded_by` são texto
 opaco.
@@ -19,12 +22,15 @@ from sqlalchemy import (
     Column,
     Date,
     ForeignKeyConstraint,
+    Index,
     MetaData,
     Numeric,
     PrimaryKeyConstraint,
     SmallInteger,
     Table,
     Text,
+    UniqueConstraint,
+    text,
 )
 
 # `MetaData` próprio do BC, somado aos outros em `migrations/env.py`.
@@ -68,5 +74,44 @@ subscription_payments = Table(
     CheckConstraint("amount > 0", name="ck_subscription_payments_amount_positive"),
     CheckConstraint(
         "period_ends_on >= period_starts_on", name="ck_subscription_payments_period_order"
+    ),
+)
+
+
+# Stage 13.3 — o que pedimos ao provedor, gravado antes de pedir.
+subscription_charges = Table(
+    "subscription_charges",
+    billing_metadata,
+    Column("reference", Text, nullable=False),
+    Column("tenant_id", Text, nullable=False),
+    Column("requested_by", Text, nullable=False),
+    Column("payer_reference", Text, nullable=False),
+    Column("method", Text, nullable=False),
+    Column("amount", Numeric(9, 2), nullable=False),
+    Column("due_on", Date, nullable=False),
+    Column("created_at", TIMESTAMP(timezone=True), nullable=False),
+    Column("provider_reference", Text, nullable=True),
+    Column("paid_period_starts_on", Date, nullable=True),
+    Column("closed_at", TIMESTAMP(timezone=True), nullable=True),
+    PrimaryKeyConstraint("reference", name="pk_subscription_charges"),
+    UniqueConstraint("provider_reference", name="uq_subscription_charges_provider_reference"),
+    UniqueConstraint(
+        "tenant_id", "paid_period_starts_on", name="uq_subscription_charges_paid_period"
+    ),
+    ForeignKeyConstraint(
+        ["tenant_id", "paid_period_starts_on"],
+        ["subscription_payments.tenant_id", "subscription_payments.period_starts_on"],
+        name="fk_subscription_charges_payment",
+        ondelete="RESTRICT",
+    ),
+    CheckConstraint("amount > 0", name="ck_subscription_charges_amount_positive"),
+    CheckConstraint(
+        "method IN ('credit_card', 'pix', 'boleto')", name="ck_subscription_charges_method"
+    ),
+    Index(
+        "uq_subscription_charges_one_pending",
+        "tenant_id",
+        unique=True,
+        postgresql_where=text("paid_period_starts_on IS NULL AND closed_at IS NULL"),
     ),
 )

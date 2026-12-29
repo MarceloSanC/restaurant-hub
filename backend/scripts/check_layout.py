@@ -627,7 +627,8 @@ READ_PREFIXES = ("find_", "exists_", "list_")
 GATEWAY_WRITE_METHODS: dict[str, frozenset[str]] = {
     "IdentityGateway": frozenset({"provision_employee_login", "revoke_login_sessions"}),
     # Billing (Stage 13.1): efeito no provedor de cobrança, que não se desfaz com a transação.
-    "PaymentProvider": frozenset({"start_collection", "change_amount", "stop_collection"}),
+    # Stage 13.3: a cobrança passou a ser avulsa (ADR 13.3.0001).
+    "PaymentProvider": frozenset({"register_payer", "issue_charge", "cancel_charge"}),
 }
 
 # Ports de saída que não são repositório e **não gravam**, cada um com o motivo
@@ -689,6 +690,11 @@ MULTI_WRITE_ALLOWLIST: dict[str, str] = {
     "DeactivateEmployeeUseCase": (
         "ADR 2.6.0002 §2 — revoga as sessões em identity antes de gravar o "
         "desligamento em staff (ADR 3.5.0003); transação entre BCs rejeitada"
+    ),
+    "IssueChargeUseCase": (
+        "ADR 2.6.0002 §3 — efeito externo entre as escritas: a cobrança é gravada antes de ser "
+        "pedida ao provedor e completada depois da resposta (ADR 13.3.0001 §4); uma transação só "
+        "perderia a referência justamente quando a resposta se perde"
     ),
 }
 

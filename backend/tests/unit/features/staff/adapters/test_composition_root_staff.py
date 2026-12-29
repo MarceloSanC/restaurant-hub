@@ -32,6 +32,7 @@ import ast
 import importlib
 import inspect
 import pathlib
+import pkgutil
 from collections.abc import Callable
 from types import ModuleType
 
@@ -507,10 +508,12 @@ def _pares_do_router(modulo: str) -> set[tuple[str, str]]:
     pergunta certa. E é o router isolado, não o incluído na app — só ele ainda
     tem `APIRoute` de verdade (ver `_pares_montados`).
     """
-    router = importlib.import_module(f"{modulo}.router").router
+    pasta = importlib.import_module(modulo).__path__
+    nomes = [m.name for m in pkgutil.iter_modules(pasta) if m.name.endswith("router")]
     pares = {
         (sorted(rota.methods - {"HEAD", "OPTIONS"})[0], f"{_PREFIXO_DA_API}{rota.path}")
-        for rota in router.routes
+        for nome in nomes
+        for rota in importlib.import_module(f"{modulo}.{nome}").router.routes
         if isinstance(rota, APIRoute)
     }
     assert pares, f"o router de {modulo} não declarou rota nenhuma"
@@ -550,10 +553,12 @@ def test_ca30_o_wiring_registra_os_dois_routers_e_os_dois_registradores() -> Non
 
     # Depois dos dois entram scheduling (4.5), catalog (9.1), inventory (9.2) e os seguintes.
     assert wiring.routers[:2] == (identity_router, staff_router)
-    # O total sai da pasta: um router por BC com borda HTTP, sem número para cada onda mexer.
+    # O total sai da pasta, sem número para cada onda mexer: um registrador por BC com borda HTTP, e
+    # um router por módulo `*router.py`, que pode ser mais de um por BC (Stage 13.3).
     com_borda = sorted((_SRC / "features").glob("*/adapters/inbound/http/router.py"))
     assert len(com_borda) >= 5  # noqa: PLR2004 — piso: a varredura não pode vir vazia
-    assert len(wiring.routers) == len(com_borda)
+    routers = list((_SRC / "features").glob("*/adapters/inbound/http/*router.py"))
+    assert len(wiring.routers) == len(routers)
 
     assert wiring.register_error_handlers[:2] == (
         register_identity_error_handlers,

@@ -12,6 +12,7 @@ from restaurant_hub.features.billing.domain.entities.subscription import (
     SubscriptionStatus,
 )
 from restaurant_hub.features.billing.domain.value_objects.billing_calendar import BillingPeriod
+from restaurant_hub.features.billing.domain.value_objects.payment_method import PaymentMethod
 from restaurant_hub.features.billing.domain.value_objects.plan import Plan
 
 
@@ -64,3 +65,25 @@ def to_subscription_result(
         unit_price=plan.unit_price.amount if plan.unit_price is not None else None,
         monthly_amount=plan.monthly_amount(restaurant.unit_count),
     )
+
+
+# --- cobrança pelo provedor (Stage 13.3) -------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ChargeResult:
+    """A cobrança que o dono paga na página do provedor.
+
+    Attributes:
+        paid: ela já estava paga, e a assinatura foi estendida; não há o que pagar.
+        method: o meio.
+        amount: o valor.
+        due_on: o vencimento.
+        payment_page_url: a página do provedor; `None` só quando `paid`.
+    """
+
+    paid: bool
+    method: PaymentMethod
+    amount: Decimal
+    due_on: date
+    payment_page_url: str | None

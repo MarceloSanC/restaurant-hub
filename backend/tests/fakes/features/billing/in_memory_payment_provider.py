@@ -1,121 +1,112 @@
-"""Fake de `PaymentProvider` em memória, sob as leis L-PP* (ADR 13.1.0003).
+"""Fake de `PaymentProvider` em memória, sob as leis L-PP* (ADR 13.3.0001).
 
-O que no provedor real acontece sozinho ou na mão do pagador (gerar a cobrança do mês, pagar,
-vencer, contestar) aqui são métodos: `issue_next_charge`, `pay`, `expire` e `refund`. O fake
-não sabe o que é um cartão: `pay` recebe só o meio usado.
+O que no provedor real acontece na mão do pagador ou sozinho (pagar, vencer, contestar) aqui são
+métodos: `pay`, `expire` e `refund`. As falhas se armam antes: `unavailable`, `refuses` e
+`loses_answers`, em que a cobrança nasce e a resposta não chega.
 """
 
 import dataclasses
-from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date
 
-from restaurant_hub.features.billing.application.errors import CollectionNotFoundError
+from restaurant_hub.features.billing.application.errors import (
+    ChargeRefusedError,
+    PaymentProviderUnavailableError,
+)
 from restaurant_hub.features.billing.application.ports.out.payment_provider import (
     Charge,
+    ChargeRequest,
     ChargeStatus,
-    CollectionRequest,
-    PaymentMethod,
+    Payer,
     PaymentProvider,
 )
-from restaurant_hub.features.billing.domain.value_objects.billing_calendar import BillingPeriod
-from restaurant_hub.features.billing.domain.value_objects.money import Money
-
-_UNPAID = frozenset({ChargeStatus.OPEN, ChargeStatus.OVERDUE})
-
-
-@dataclass
-class _Collection:
-    request: CollectionRequest
-    amount: Money
-    next_due_on: date
-    active: bool = True
-    charges: dict[str, Charge] = field(default_factory=dict)
+from restaurant_hub.features.billing.domain.value_objects.identifiers import TenantId
 
 
 class InMemoryPaymentProvider:
-    """As cobranças recorrentes num dicionário por referência."""
+    """Pagadores e cobranças em dicionários; `calls` registra cada operação."""
 
     def __init__(self) -> None:
-        self._collections: dict[str, _Collection] = {}
-        self._issued = 0
+        self.payers: dict[str, tuple[TenantId, Payer]] = {}
+        self.charges: dict[str, Charge] = {}
+        self.requests: dict[str, ChargeRequest] = {}
+        self.calls: list[str] = []
+        self.unavailable = False
+        self.refuses = False
+        self.loses_answers = False
 
     # ---- o port --------------------------------------------------------------
 
-    def start_collection(self, request: CollectionRequest) -> str:
-        for reference, collection in self._collections.items():
-            if collection.active and collection.request.tenant_id == request.tenant_id:
+    def register_payer(self, tenant_id: TenantId, payer: Payer) -> str:
+        self._enter("register_payer")
+        for reference, (owner, known) in self.payers.items():
+            if (owner, known.tax_id) == (tenant_id, payer.tax_id):
+                self.payers[reference] = (owner, payer)
                 return reference
-        reference = f"collection-{len(self._collections) + 1}"
-        self._collections[reference] = _Collection(request, request.amount, request.first_due_on)
+        self._refuse()
+        reference = f"payer-{len(self.payers) + 1}"
+        self.payers[reference] = (tenant_id, payer)
         return reference
 
-    def change_amount(self, reference: str, amount: Money) -> None:
-        self._find(reference).amount = amount
+    def issue_charge(self, request: ChargeRequest) -> Charge:
+        self._enter("issue_charge")
+        for charge in self.charges.values():
+            if charge.reference == request.reference and charge.status is not (
+                ChargeStatus.CANCELLED
+            ):
+                return charge
+        self._refuse()
+        number = len(self.charges) + 1
+        charge = Charge(
+            reference=request.reference,
+            provider_reference=f"charge-{number}",
+            status=ChargeStatus.OPEN,
+            amount=request.amount,
+            due_on=request.due_on,
+            payment_page_url=f"https://provider.invalid/pay/{number}",
+        )
+        self.charges[charge.provider_reference] = charge
+        self.requests[charge.provider_reference] = request
+        if self.loses_answers:
+            raise PaymentProviderUnavailableError
+        return charge
 
-    def stop_collection(self, reference: str) -> None:
-        collection = self._find(reference)
-        collection.active = False
-        collection.charges = {
-            key: charge
-            for key, charge in collection.charges.items()
-            if charge.status not in _UNPAID
-        }
+    def find_charge(self, provider_reference: str) -> Charge | None:
+        self._enter("find_charge")
+        return self.charges.get(provider_reference)
 
-    def list_charges(self, reference: str) -> tuple[Charge, ...]:
-        charges = self._find(reference).charges.values()
-        return tuple(sorted(charges, key=lambda charge: (charge.due_on, charge.reference)))
+    def cancel_charge(self, provider_reference: str) -> None:
+        self._enter("cancel_charge")
+        if provider_reference in self.charges:
+            self._change(provider_reference, status=ChargeStatus.CANCELLED)
 
     # ---- o que acontece fora daqui ---------------------------------------------
 
-    def issue_next_charge(self, reference: str) -> Charge | None:
-        """O provedor gera a cobrança do mês; `None` se a recorrência foi encerrada."""
-        collection = self._find(reference)
-        if not collection.active:
-            return None
-        self._issued += 1
-        charge = Charge(
-            reference=f"charge-{self._issued}",
-            due_on=collection.next_due_on,
-            amount=collection.amount,
-            status=ChargeStatus.OPEN,
-            payment_page_url=f"https://provider.invalid/pay/{self._issued}",
-        )
-        collection.charges[charge.reference] = charge
-        month = BillingPeriod.month_from(
-            collection.next_due_on, collection.request.first_due_on.day
-        )
-        collection.next_due_on = month.ends_on + timedelta(days=1)
-        return charge
+    def pay(self, provider_reference: str, paid_on: date | None = None) -> None:
+        """O pagador paga na página, e o provedor confirma."""
+        self._change(provider_reference, status=ChargeStatus.PAID, paid_on=paid_on)
 
-    def pay(self, charge: Charge, method: PaymentMethod, paid_on: date) -> None:
-        """O pagador paga na página, por qualquer meio; o provedor confirma."""
-        collection = self._holding(charge)
-        chosen = collection.request.method
-        assert chosen in (None, method), "a cobrança foi pedida com outro meio"
-        self._replace(charge, status=ChargeStatus.PAID, paid_on=paid_on)
-
-    def expire(self, charge: Charge) -> None:
+    def expire(self, provider_reference: str) -> None:
         """O vencimento passou sem pagamento."""
-        self._replace(charge, status=ChargeStatus.OVERDUE)
+        self._change(provider_reference, status=ChargeStatus.OVERDUE)
 
-    def refund(self, charge: Charge) -> None:
+    def refund(self, provider_reference: str) -> None:
         """O dinheiro voltou ao pagador."""
-        self._replace(charge, status=ChargeStatus.REFUNDED)
+        self._change(provider_reference, status=ChargeStatus.REFUNDED)
 
     # ---- núcleo ----------------------------------------------------------------
 
-    def _find(self, reference: str) -> _Collection:
-        if reference not in self._collections:
-            raise CollectionNotFoundError(reference)
-        return self._collections[reference]
+    def _enter(self, call: str) -> None:
+        self.calls.append(call)
+        if self.unavailable:
+            raise PaymentProviderUnavailableError
 
-    def _holding(self, charge: Charge) -> _Collection:
-        return next(c for c in self._collections.values() if charge.reference in c.charges)
+    def _refuse(self) -> None:
+        if self.refuses:
+            raise ChargeRefusedError
 
-    def _replace(self, charge: Charge, **changes: object) -> None:
-        charges = self._holding(charge).charges
-        charges[charge.reference] = dataclasses.replace(
-            charges[charge.reference],
+    def _change(self, provider_reference: str, **changes: object) -> None:
+        self.charges[provider_reference] = dataclasses.replace(
+            self.charges[provider_reference],
             **changes,  # type: ignore[arg-type]
         )
 

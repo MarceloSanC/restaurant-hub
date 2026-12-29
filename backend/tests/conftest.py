@@ -88,6 +88,8 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     # Stage 9.2 — BC inventory: o livro antes do insumo, que ele referencia com `RESTRICT`.
     "stock_entries",
     "ingredients",
+    # Stage 13.3 — BC billing: a cobrança antes do pagamento, que ela referencia.
+    "subscription_charges",
     # Stage 13.2 — BC billing: o pagamento antes da assinatura, que ele referencia.
     "subscription_payments",
     "subscriptions",

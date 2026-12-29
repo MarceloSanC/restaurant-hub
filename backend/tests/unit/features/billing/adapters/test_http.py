@@ -233,15 +233,24 @@ def test_a_faixa_e_o_code_de_cada_erro() -> None:
         lidas.setdefault(status, set()).add(error_code(tipo.__new__(tipo)))
 
     assert lidas == {
-        404: {"restaurant_not_found", "collection_not_found"},
-        409: {"period_already_paid", "not_the_next_period"},
+        404: {"restaurant_not_found"},
+        409: {
+            "period_already_paid",
+            "not_the_next_period",
+            "online_payment_not_configured",
+            "monthly_amount_not_defined",
+            "charge_in_progress",
+        },
         422: {
             "invalid_identifier",
             "invalid_money",
             "invalid_plan",
             "invalid_receipt",
             "invalid_subscription",
+            "invalid_payer",
+            "charge_refused",
         },
+        503: {"payment_provider_unavailable"},
     }
 
 
