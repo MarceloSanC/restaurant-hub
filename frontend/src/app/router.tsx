@@ -31,6 +31,8 @@ const TimeclockPage = page(() => import('@/features/timeclock'), 'TimeclockPage'
 const StockPage = page(() => import('@/features/stock'), 'StockPage')
 const StockCountPage = page(() => import('@/features/stock'), 'StockCountPage')
 const ProductsPage = page(() => import('@/features/products'), 'ProductsPage')
+const SalesPage = page(() => import('@/features/sales'), 'SalesPage')
+const ImportSalesPage = page(() => import('@/features/sales'), 'ImportSalesPage')
 const HubPage = page(() => import('@/features/hub'), 'HubPage')
 const ModulesOverviewPage = page(() => import('@/features/modules'), 'ModulesOverviewPage')
 const ModulePage = page(() => import('@/features/modules'), 'ModulePage')
@@ -104,6 +106,8 @@ export const routes = [
           { path: 'ponto', element: <TimeclockPage /> },
           { path: 'estoque', element: <StockPage /> },
           { path: 'estoque/contagem', element: <StockCountPage /> },
+          { path: 'vendas', element: <SalesPage /> },
+          { path: 'vendas/importar', element: <ImportSalesPage /> },
         ],
       },
       {

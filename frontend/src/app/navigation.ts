@@ -7,6 +7,7 @@ import {
   LayoutGrid,
   LogIn,
   Package,
+  Receipt,
   Settings,
   Tag,
   Users,
@@ -79,6 +80,9 @@ export function buildNavigation({ role, unitId, unitName, modules, impersonating
     }
     if (can(role, 'manage_stock') && moduleOn(modules, 'inventory')) {
       items.push({ to: `${u}/estoque`, label: 'Estoque', icon: Package })
+    }
+    if (can(role, 'manage_sales') && moduleOn(modules, 'pos')) {
+      items.push({ to: `${u}/vendas`, label: 'Vendas', icon: Receipt })
     }
     if (items.length) sections.push({ title: unitName ?? 'Unidade', items })
   }

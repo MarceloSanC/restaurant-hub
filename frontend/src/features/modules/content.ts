@@ -183,17 +183,31 @@ export const MODULE_DETAILS: Record<ModuleId, ModuleDetails> = {
   },
   pos: {
     summary:
-      'Integração com o PDV Getnet Eyemobile: o fechamento de caixa de cada dia entra sozinho no sistema, com o resumo do mês, e passa a alimentar a baixa de estoque.',
-    businessResult: 'O fechamento de caixa entra sozinho no sistema.',
-    pendingReason:
-      'A forma de obter os dados do Eyemobile (API ou exportação) ainda precisa de um spike próprio antes de virar Stages.',
+      'A venda de cada dia, por produto, com o total do dia e do mês. Entra por um arquivo no nosso modelo. Enviar um dia de novo substitui o que havia, e a tela mostra o total anterior e o novo antes de gravar.',
+    businessResult: 'O dono e o gerente veem quanto cada unidade vendeu e quais dias ainda faltam.',
+    stages: 'Stage 10.1',
     dependencies: [
       {
-        label: 'Acesso aos dados do PDV Getnet Eyemobile',
-        reason: 'API ou arquivo de exportação do fechamento — é o que o spike vai confirmar.',
+        label: 'Produtos com o código do caixa',
+        reason: 'É pelo código que o vendido se liga ao produto cadastrado; o que não tem código aparece como “sem produto ligado”.',
       },
     ],
-    links: [],
+    links: [
+      {
+        label: 'Vendas',
+        description: 'Total de cada dia e do mês, com o que foi vendido.',
+        to: (unitId) => `/u/${unitId}/vendas`,
+        needsUnit: true,
+        permission: 'manage_sales',
+      },
+      {
+        label: 'Importar vendas',
+        description: 'Subir a venda dos dias em um arquivo CSV.',
+        to: (unitId) => `/u/${unitId}/vendas/importar`,
+        needsUnit: true,
+        permission: 'manage_sales',
+      },
+    ],
   },
   'table-orders': {
     summary:
