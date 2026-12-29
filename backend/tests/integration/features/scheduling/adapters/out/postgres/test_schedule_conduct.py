@@ -530,6 +530,24 @@ def test_save_concorrente_entre_raiz_e_filhas_nao_rasga_o_agregado(
     assert project(ler(repo)) == project(v2)
 
 
+def test_save_concorrente_nao_rasga_o_recorte_por_dia(
+    repo: PostgresScheduleRepository, banco_limpo: Engine
+) -> None:
+    """O mesmo entrelace para `list_days` (L-SC10): sem snapshot, a escala viria sem faixa."""
+    v1 = _escala("s1").enable_band(ShiftBandId("f1"), _faixa(_SEG, 10))
+    repo.add(v1, _mudanca(None))
+    v2 = v1.disable_band(ShiftBandId("f1")).enable_band(ShiftBandId("f2"), _faixa(_SEG, 15))
+
+    with _save_entre_raiz_e_filhas(
+        banco_limpo, lambda: repo.save(v2, v1.version, NO_NEIGHBOURS, _mudanca(v1.version))
+    ):
+        (durante,) = repo.list_days(_T, _U1, _SEG, _SEG)
+    (depois,) = repo.list_days(_T, _U1, _SEG, _SEG)
+
+    assert [faixa.id for faixa in durante.bands] == ["f1"]
+    assert [faixa.id for faixa in depois.bands] == ["f2"]
+
+
 def test_escritor_que_contorna_o_lock_faz_o_add_cair_na_exclusion_traduzida(
     repo: PostgresScheduleRepository, banco_limpo: Engine
 ) -> None:

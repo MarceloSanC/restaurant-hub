@@ -34,9 +34,9 @@ faixas de outro. Toda leitura filtra tenant **e** unidade (L-SC5).
 
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import Connection, Engine, Executable, func, select
+from sqlalchemy import ColumnElement, Connection, Engine, Executable, func, select, true
 from sqlalchemy.exc import IntegrityError
 
 from restaurant_hub.features.scheduling.adapters.out.postgres import mappers
@@ -61,6 +61,7 @@ from restaurant_hub.features.scheduling.application.ports.out.schedule_repositor
     ExpectedNeighbours,
     NeighbourVersion,
     ScheduleChange,
+    ScheduledDays,
 )
 from restaurant_hub.features.scheduling.domain.entities.schedule import Schedule
 from restaurant_hub.features.scheduling.domain.value_objects.identifiers import (
@@ -274,17 +275,43 @@ class PostgresScheduleRepository:
     ) -> tuple[Schedule, ...]:
         """L-SC6: as que cruzam `[first_day, last_day]`, por `first_day` crescente."""
         with self._in_single_snapshot() as connection:
-            roots = connection.execute(
-                select(schedules)
-                .where(
-                    schedules.c.tenant_id == tenant_id,
-                    schedules.c.unit_id == unit_id,
-                    schedules.c.first_day <= last_day,
-                    first_day < _END_EXCLUSIVE,
-                )
-                .order_by(schedules.c.first_day)
-            ).all()
+            roots = self._roots_in_range(connection, tenant_id, unit_id, first_day, last_day)
             return self._build(connection, tenant_id, unit_id, roots)
+
+    def list_days(
+        self, tenant_id: TenantId, unit_id: UnitId, first_day: date, last_day: date
+    ) -> tuple[ScheduledDays, ...]:
+        """L-SC10: o recorte vai no SQL, e as semanas vizinhas não são reidratadas inteiras."""
+        # Com folga de um dia no fim: o corte pode pôr a madrugada no dia anterior. O dia exato
+        # é do calendário de cada escala, no mapper.
+        band_ids = select(schedule_bands.c.id).where(
+            schedule_bands.c.tenant_id == tenant_id,
+            schedule_bands.c.unit_id == unit_id,
+            schedule_bands.c.start_at >= datetime.combine(first_day, time()),
+            schedule_bands.c.start_at < datetime.combine(last_day + timedelta(days=2), time()),
+        )
+        demand_ids = select(schedule_demands.c.id).where(
+            schedule_demands.c.tenant_id == tenant_id,
+            schedule_demands.c.unit_id == unit_id,
+            schedule_demands.c.band_id.in_(band_ids),
+        )
+        with self._in_single_snapshot() as connection:
+            roots = self._roots_in_range(connection, tenant_id, unit_id, first_day, last_day)
+            children = self._children(
+                connection,
+                tenant_id,
+                unit_id,
+                roots,
+                (
+                    schedule_bands.c.id.in_(band_ids),
+                    schedule_demands.c.band_id.in_(band_ids),
+                    schedule_assignments.c.demand_id.in_(demand_ids),
+                ),
+            )
+        return tuple(
+            mappers.rows_to_scheduled_days(root, first_day, last_day, *children[root.id])
+            for root in roots
+        )
 
     def list_ending_before(
         self, tenant_id: TenantId, unit_id: UnitId, before: date, limit: int
@@ -349,20 +376,50 @@ class PostgresScheduleRepository:
         connection: Connection, tenant_id: str, unit_id: str, roots: Sequence[mappers.Row]
     ) -> tuple[Schedule, ...]:
         """Monta N escalas em quatro statements, com as filhas agrupadas por escala."""
-        if not roots:
-            return ()
+        children = PostgresScheduleRepository._children(connection, tenant_id, unit_id, roots)
+        return tuple(mappers.rows_to_schedule(root, *children[root.id]) for root in roots)
+
+    @staticmethod
+    def _roots_in_range(
+        connection: Connection, tenant_id: str, unit_id: str, first_day: date, last_day: date
+    ) -> Sequence[mappers.Row]:
+        """As raízes que cruzam `[first_day, last_day]`, por `first_day` (L-SC6)."""
+        return connection.execute(
+            select(schedules)
+            .where(
+                schedules.c.tenant_id == tenant_id,
+                schedules.c.unit_id == unit_id,
+                schedules.c.first_day <= last_day,
+                first_day < _END_EXCLUSIVE,
+            )
+            .order_by(schedules.c.first_day)
+        ).all()
+
+    @staticmethod
+    def _children(
+        connection: Connection,
+        tenant_id: str,
+        unit_id: str,
+        roots: Sequence[mappers.Row],
+        only: tuple[ColumnElement[bool], ...] = (true(), true(), true()),
+    ) -> dict[str, list[list[mappers.Row]]]:
+        """Faixas, demandas e alocações de cada escala; `only` recorta cada uma das três."""
         ids = sorted(root.id for root in roots)
         children: dict[str, list[list[mappers.Row]]] = {sid: [[], [], []] for sid in ids}
-        for index, table in enumerate((schedule_bands, schedule_demands, schedule_assignments)):
+        if not ids:
+            return children
+        tables = (schedule_bands, schedule_demands, schedule_assignments)
+        for index, (table, condition) in enumerate(zip(tables, only, strict=True)):
             for row in connection.execute(
                 select(table).where(
                     table.c.tenant_id == tenant_id,
                     table.c.unit_id == unit_id,
                     table.c.schedule_id.in_(ids),
+                    condition,
                 )
             ):
                 children[row.schedule_id][index].append(row)
-        return tuple(mappers.rows_to_schedule(root, *children[root.id]) for root in roots)
+        return children
 
     @contextmanager
     def _in_single_snapshot(self) -> Iterator[Connection]:

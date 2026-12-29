@@ -1,4 +1,4 @@
-"""Fake in-memory do `ScheduleRepository` — obedece L-SC1…L-SC8.
+"""Fake in-memory do `ScheduleRepository` — obedece L-SC1…L-SC10.
 
 No `save` troca o objeto inteiro: período e calendário são da criação e uma escala que os
 traga diferentes está fora do contrato do port (Stage 4.4), então o fake não os confere.
@@ -25,6 +25,7 @@ from restaurant_hub.features.scheduling.application.ports.out.schedule_repositor
     ExpectedNeighbours,
     NeighbourVersion,
     ScheduleChange,
+    ScheduledDays,
     ScheduleRepository,
 )
 from restaurant_hub.features.scheduling.domain.entities.schedule import Schedule
@@ -160,6 +161,24 @@ class InMemoryScheduleRepository:
             if e.period.first_day <= last_day and e.period.last_day >= first_day
         ]
         return tuple(sorted(cruzam, key=lambda e: e.period.first_day))
+
+    def list_days(
+        self, tenant_id: TenantId, unit_id: UnitId, first_day: date, last_day: date
+    ) -> tuple[ScheduledDays, ...]:
+        self.calls.append("list_days")
+        cruzam = [
+            e
+            for e in self._da_unidade(tenant_id, unit_id)
+            if e.period.first_day <= last_day and e.period.last_day >= first_day
+        ]
+        return tuple(
+            ScheduledDays(
+                period=e.period,
+                calendar=e.calendar,
+                bands=tuple(f for f in e.bands if first_day <= e.operational_day_of(f) <= last_day),
+            )
+            for e in sorted(cruzam, key=lambda e: e.period.first_day)
+        )
 
     def list_ending_before(
         self, tenant_id: TenantId, unit_id: UnitId, before: date, limit: int
