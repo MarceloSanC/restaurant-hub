@@ -11,7 +11,8 @@ Fonte única: [`frontend/docs/LAYOUT.md`](../../../frontend/docs/LAYOUT.md). Est
 
 1. **Contrato.** Rota real → `npm run gen:api` e alias em `src/shared/api/schema.ts`. Rota prevista →
    tipo em `src/shared/api/planned.ts` (marcado INFERRED) + entrada em `PLANNED` com a Stage.
-2. **Chamada.** Em `src/entities/<recurso>/api.ts` (`xxxApi.metodo` + `xxxKeys`). Rota prevista leva
+2. **Chamada.** Em `src/entities/<recurso>/api.ts` (`xxxApi.metodo` + `xxxKeys`). Rota real usa `api.get|post|…` de
+   `@/shared/api/routes` (caminho do OpenAPI, parâmetros em `path`); rota prevista usa `fetchPlanned` com
    `planned: PLANNED.<chave>`.
 3. **Mock.** Handler em `src/mocks/handlers/<bc>.ts` com a MESMA semântica do backend (status, envelope
    `{detail, type}`, 403 para unidade não visível, guardas de domínio). Rota sem handler = 404 alto no console.
@@ -31,6 +32,7 @@ Fonte única: [`frontend/docs/LAYOUT.md`](../../../frontend/docs/LAYOUT.md). Est
 ## Proibições (o ESLint pega as de import)
 
 - Feature importando feature ou `mocks/`; entity por caminho interno; `generated/types.ts` fora de `shared/api`.
-- `fetch` direto (sempre `apiFetch`); `import.meta.env` fora de `shared/config`.
+- `fetch` direto e `apiFetch` fora de `shared/` e de teste (sempre `api` ou `fetchPlanned`); import relativo que sai
+  da feature ou da entity (use `@/`); `import.meta.env` fora de `shared/config`.
 - Cor crua, `dark:`, `space-y-*`; formatação de data/hora/duração à mão; `toISOString()` em horário de parede.
 - Chamar `/auth/refresh` fora de `entities/session/refresh.ts` (reuso de refresh derruba todas as sessões).

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
-import { apiFetch } from '@/shared/api/client'
+import { api } from '@/shared/api/routes'
 import { ApiError, isApiError } from '@/shared/api/errors'
 import type { ModuleId } from '@/shared/api/planned'
 import type { ModuleSettings, UpdateModuleSettingsRequest } from '@/shared/api/schema'
@@ -9,7 +9,6 @@ import { MODULES } from './catalog'
 /** Quais módulos estão ligados neste restaurante. */
 export type ModulePreferences = Record<ModuleId, boolean>
 
-const PATH = '/module-settings'
 const keyOf = (tenantId: string | null) => ['module-settings', tenantId] as const
 
 /** O módulo tem outro nome na API; os demais se chamam igual nos dois lados. */
@@ -37,7 +36,7 @@ export function useModules(tenantId: string | null) {
   const queryClient = useQueryClient()
   const server = useQuery({
     queryKey: keyOf(tenantId),
-    queryFn: () => apiFetch<ModuleSettings>(PATH),
+    queryFn: () => api.get('/module-settings'),
     enabled: tenantId !== null,
     staleTime: 60_000,
     // O menu nunca desmonta: é voltando à aba que ele fica sabendo do que o dono mudou.
@@ -69,7 +68,7 @@ export function useModules(tenantId: string | null) {
         expected_version: shown.version,
       }
       try {
-        const saved = await apiFetch<ModuleSettings>(PATH, { method: 'PUT', body })
+        const saved = await api.put('/module-settings', { body })
         // Uma releitura em voo traria a escolha anterior de volta.
         await queryClient.cancelQueries({ queryKey })
         queryClient.setQueryData(queryKey, saved)

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { apiFetch } from '@/shared/api/client'
+import { fetchPlanned } from '@/shared/api/routes'
 import { PLANNED } from '@/shared/api/planned'
 import type { OperationalCalendar } from '@/shared/api/schema'
 import { operationalDayOf, startOfWeek, toNaive, type IsoDate } from '@/shared/lib/datetime'
@@ -25,7 +25,7 @@ export interface ScheduleChangeEntry {
 
 export const scheduleChangesApi = {
   list: (unitId: string, scheduleId: string) =>
-    apiFetch<ScheduleChangeEntry[]>(`/units/${enc(unitId)}/schedules/${enc(scheduleId)}/changes`, {
+    fetchPlanned<ScheduleChangeEntry[]>(`/units/${enc(unitId)}/schedules/${enc(scheduleId)}/changes`, {
       planned: PLANNED.scheduleChanges,
     }),
 }

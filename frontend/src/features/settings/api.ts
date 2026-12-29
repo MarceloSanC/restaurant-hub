@@ -1,4 +1,4 @@
-import { apiFetch } from '@/shared/api/client'
+import { api, fetchMockOnly } from '@/shared/api/routes'
 import { isApiError } from '@/shared/api/errors'
 import type { HealthResponse } from '@/shared/api/schema'
 
@@ -24,7 +24,7 @@ export const systemApi = {
    */
   health: async (): Promise<HealthResponse> => {
     try {
-      return await apiFetch<HealthResponse>('/health', { root: true, auth: false })
+      return await api.get('/health', { root: true, auth: false })
     } catch (error) {
       if (isApiError(error) && error.status === 503 && isUnavailable(error.payload)) return { status: 'unavailable' }
       throw error
@@ -33,9 +33,9 @@ export const systemApi = {
 
   // ── utilitários que SÓ existem no servidor em memória (a tela só os monta no modo mock) ──
   /** E-mails "enviados" pela demonstração — é por aqui que se conclui um convite sem e-mail real. */
-  demoOutbox: () => apiFetch<DemoEmail[]>('/__mock/outbox'),
+  demoOutbox: () => fetchMockOnly<DemoEmail[]>('/__mock/outbox'),
   /** Recria a semente da demonstração (apaga tudo o que foi alterado, inclusive as sessões). */
-  demoReset: () => apiFetch<void>('/__mock/reset', { method: 'POST' }),
+  demoReset: () => fetchMockOnly<void>('/__mock/reset', { method: 'POST' }),
 }
 
 export const systemKeys = {

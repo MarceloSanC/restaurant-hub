@@ -44,7 +44,10 @@ export function RestaurantsTable({ restaurants }: { restaurants: PlatformRestaur
                     const status = OWNER_STATUS[owner.status]
                     return (
                       <li key={owner.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="break-all">{owner.email}</span>
+                        <span className="flex flex-col">
+                          {owner.name && <span className="wrap-anywhere">{owner.name}</span>}
+                          <span className={owner.name ? 'text-sm break-all text-muted-foreground' : 'break-all'}>{owner.email}</span>
+                        </span>
                         <Badge variant={status.variant}>{status.label}</Badge>
                         {owner.status === 'pending' && <CorrectOwnerEmailDialog restaurant={restaurant} owner={owner} />}
                       </li>
