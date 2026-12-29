@@ -365,7 +365,7 @@ exemplos de teste são anonimizados.
 | Stage | Entrega | Depende de | Paralelo |
 |---|---|---|---|
 | **7.2** domínio | `TimeRecord`, `ClockPersonLink`, `PlannedShift`, `ToleranceConfig`, `AttendanceStatus`; janela, pareamento e conciliação puros; os exemplos de §4.1 e §5.5 como teste — *fechada pela Stage 7.2 (ADR 7.2.0001)* | 7.1 | com 7.3 |
-| **7.3** adapter Control iD | **fechada pela Stage 7.3** (nota do ADR 7.1.0001): leitor de AFD (leiautes 003 e 004) e cliente do RHiD atrás do port `TimeRecordSource`, com o fake e o teste de contrato; sem banco e sem rota | 7.1 | com 7.2 e 7.4 |
+| **7.3** adapter Control iD | leitor de AFD (leiautes 003 e 004) e cliente do RHiD atrás do port `TimeRecordSource`, com o fake e o teste de contrato; sem banco e sem rota — *fechada pela Stage 7.3 (nota no ADR 7.1.0001)* | 7.1 | com 7.2 e 7.4 |
 | **7.4** aplicação e persistência | ports, use cases de sincronizar, vincular e consultar; tabelas de fonte, vínculo, marcação e configuração; fachada de leitura em scheduling | 7.2 | com 7.3, sobre o fake |
 | **7.5** HTTP (nova) | rotas, permissões, `covered_until`, pessoas sem vínculo, comando de sincronização para o agendador do servidor; ajuste do contrato do frontend | 7.4 | com 7.3, sobre o fake |
 | Ativação no piloto (issue) | rodar V1–V12, configurar a credencial, vincular a equipe | 7.3, 7.5, deploy | — |
