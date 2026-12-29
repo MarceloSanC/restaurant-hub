@@ -1,8 +1,8 @@
 ---
 title: Domínio pos/daily-sales — a venda diária do PDV (teoria canônica)
-description: Camada teórica do subdomínio daily-sales do BC pos — dia do caixa, código do PDV, substituição, arquivo no nosso modelo, acesso e o que os outros módulos leem
+description: Camada teórica do subdomínio daily-sales do BC pos — dia do caixa, código do PDV, substituição, arquivo no nosso modelo, ligação com o Eyemobile, acesso e o que os outros módulos leem
 when-use: Consultar antes de qualquer Stage que grave venda (10.2 a 10.4) ou que a leia (9.6 baixa de estoque, hub), e antes de mudar o modelo do arquivo
-keywords: [domain, pos, daily-sales, venda, faturamento, pdv, codigo-pdv, csv, arquivo-modelo, importacao, eyemobile, lingua-ubiqua]
+keywords: [domain, pos, daily-sales, venda, faturamento, pdv, codigo-pdv, csv, arquivo-modelo, importacao, eyemobile, sincronizacao, chave, loja, lingua-ubiqua]
 status: accepted
 created_at: 2026-12-28
 updated_at: 2026-12-28
@@ -13,6 +13,8 @@ references:
   - ../../adr/10_1_0002-the-sales-file-is-hostile-input.md
   - ../../adr/10_1_0003-manage-sales-for-owner-and-manager-per-unit.md
   - ../../adr/10_2_0001-eyemobile-sales-are-read-by-shift-day-with-the-guesses-in-one-module.md
+  - ../../adr/10_3_0001-pdv-keys-are-stored-encrypted-with-a-named-server-key.md
+  - ../../adr/10_3_0002-the-owner-connects-the-shop-and-the-manager-syncs.md
   - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
 ---
 
@@ -20,8 +22,11 @@ references:
 
 > **Camada teórica**: o *o quê* e o *porquê*. As decisões estão nos ADRs
 > [10.1.0001](../../adr/10_1_0001-a-sales-day-is-replaced-whole-under-a-unit-lock.md) (dia e
-> substituição), [10.1.0002](../../adr/10_1_0002-the-sales-file-is-hostile-input.md) (arquivo) e
-> [10.1.0003](../../adr/10_1_0003-manage-sales-for-owner-and-manager-per-unit.md) (acesso).
+> substituição), [10.1.0002](../../adr/10_1_0002-the-sales-file-is-hostile-input.md) (arquivo),
+> [10.1.0003](../../adr/10_1_0003-manage-sales-for-owner-and-manager-per-unit.md) (acesso),
+> [10.3.0001](../../adr/10_3_0001-pdv-keys-are-stored-encrypted-with-a-named-server-key.md) (guarda das
+> chaves) e [10.3.0002](../../adr/10_3_0002-the-owner-connects-the-shop-and-the-manager-syncs.md) (ligação
+> e sincronização).
 
 ## 1. Propósito e escopo
 
@@ -40,7 +45,10 @@ Fica fora: pagamento, cupom fiscal, cancelamento e **qualquer dado do cliente fi
 | **Venda do dia** | Os produtos vendidos num dia numa unidade, um item por código, com a quantidade e o valor do dia inteiro. |
 | **Valor total** | O que foi cobrado pela quantidade toda, já com desconto. Não é o preço unitário. |
 | **Faturamento** | A soma dos valores totais, do dia ou do mês. |
-| **Origem** | Arquivo enviado por uma pessoa, ou sincronização com o PDV (Stage 10.2). |
+| **Origem** | Arquivo enviado por uma pessoa, ou sincronização com o PDV. |
+| **Chaves do PDV** | O par que o suporte do Eyemobile entrega ao restaurante. Lê todas as lojas da conta. |
+| **Loja** | O ponto de venda na conta do Eyemobile. Cada unidade se liga a uma, e cada loja a uma unidade. |
+| **Sincronizar** | Buscar no PDV a venda de uma unidade, num período de até 7 dias, e gravá-la. |
 
 ## 3. Regras da venda
 
@@ -89,9 +97,11 @@ O modelo é nosso: [`daily-sales-template.csv`](./daily-sales-template.csv), com
 
 | | Dono | Gerente, nas unidades dele | RH, funcionário, admin da plataforma |
 |---|---|---|---|
-| Ver o faturamento, importar a venda | sim | sim | não |
+| Ver o faturamento, importar e sincronizar a venda | sim | sim | não |
+| Gravar e apagar as chaves do PDV, ver as lojas, ligar a unidade à loja | sim | não | não |
 
-O admin da plataforma alcança a venda quando entra no restaurante como dono.
+O admin da plataforma alcança as duas linhas quando entra no restaurante como dono. A ligação é só do
+dono porque o gerente que ligasse a unidade dele à loja de outra veria o faturamento dela.
 
 ## 6. O que os outros módulos leem
 
@@ -104,11 +114,21 @@ Pela fachada de leitura (`application/facade.py`), que não autoriza (quem conso
   ([ADR 0.0.0034](../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md) §2);
 - **o faturamento por dia** num intervalo, para o hub.
 
-## 7. A fonte automática
+## 7. A ligação com o Eyemobile
 
-A sincronização (cliente na 10.2, gravação a partir da 10.3) grava pelo mesmo caminho, com origem própria e sem autor. É dela calcular o dia
-do caixa, somar o mesmo código, aparar o espaço em volta dos textos (o domínio o recusa) e deixar de fora a venda cancelada e os dados do cliente. O que acontece
-quando arquivo e sincronização trazem o mesmo dia se decide na 10.3; hoje, vale o último a gravar.
+1. **As chaves são do restaurante, e não voltam.** Ficam cifradas no banco; a tela só sabe que existem e
+   quando foram gravadas. Sem a chave de cifragem no servidor (`POS_CREDENTIAL_KEYS`), gravar é recusado.
+   Gravar de novo substitui; apagar deixa a venda e as ligações.
+2. **Sincronizar é um pedido de uma pessoa**, por unidade, de até 7 dias e até hoje no fuso da unidade. A
+   venda gravada leva o nome de quem pediu. A sincronização agendada (10.4) não terá autor.
+3. **Lê tudo antes de gravar.** Se o Eyemobile cai, demora ou responde torto no meio, nenhum dia muda, e a
+   resposta diz se é caso de esperar ou de corrigir a ligação.
+4. **O dia sincronizado substitui o que havia**, também o do arquivo. **Exceção:** o dia sem venda no PDV não
+   apaga a venda enviada por arquivo. Ela fica, e a resposta lista o dia: pode ser um dia anterior ao PDV ou
+   uma unidade ligada à loja errada.
+5. **O dia de hoje fica pela metade** até ser sincronizado de novo depois do fechamento do caixa. Nada o marca.
+6. A venda cancelada e os dados do cliente ficam de fora. A devolução é contada e não descontada (E2,
+   abaixo); a venda em que os itens não somam o total também é contada.
 
 ## 8. O que só a chave real prova (lista da Stage 10.6)
 

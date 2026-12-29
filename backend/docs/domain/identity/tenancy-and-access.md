@@ -56,6 +56,7 @@ references:
   - ../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md
   - ../../adr/9_1_0002-manage-products-for-owner-and-manager.md
   - ../../adr/10_1_0003-manage-sales-for-owner-and-manager-per-unit.md
+  - ../../adr/10_3_0002-the-owner-connects-the-shop-and-the-manager-syncs.md
 ---
 
 # Domínio identity/tenancy-and-access — restaurante, acesso e credenciais
