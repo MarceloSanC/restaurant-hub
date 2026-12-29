@@ -36,6 +36,9 @@ export function seedEmpty(): MockDb {
     products: [],
     ingredients: [],
     stockEntries: [],
+    salesDays: [],
+    posConnections: [],
+    shopLinks: [],
     outbox: [],
   }
 }

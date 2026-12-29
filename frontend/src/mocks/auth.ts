@@ -141,6 +141,8 @@ type Perm =
   | 'deactivate_users'
   | 'manage_products'
   | 'manage_stock'
+  | 'manage_sales'
+  | 'manage_pos_connection'
 
 const PERMS: Record<Role, Perm[]> = {
   platform_admin: ['manage_platform'],
@@ -158,6 +160,8 @@ const PERMS: Record<Role, Perm[]> = {
     'deactivate_users',
     'manage_products',
     'manage_stock',
+    'manage_sales',
+    'manage_pos_connection',
   ],
   manager: [
     'manage_users',
@@ -170,6 +174,7 @@ const PERMS: Record<Role, Perm[]> = {
     'view_schedule_settings',
     'manage_products',
     'manage_stock',
+    'manage_sales',
   ],
   hr: [
     'manage_users',
@@ -188,7 +193,7 @@ const PERMS: Record<Role, Perm[]> = {
  * Concedidas sem deter — espelho de `GRANTABLE_WITHOUT_HOLDING` do backend (issue #269):
  * lista explícita (fail-closed). Deixa o RH criar gerente e o gerente criar RH.
  */
-const GRANTABLE_WITHOUT_HOLDING: ReadonlySet<Perm> = new Set<Perm>(['manage_schedule', 'deactivate_users', 'manage_products', 'manage_stock'])
+const GRANTABLE_WITHOUT_HOLDING: ReadonlySet<Perm> = new Set<Perm>(['manage_schedule', 'deactivate_users', 'manage_products', 'manage_stock', 'manage_sales'])
 
 /**
  * Permissões que o ator precisa deter para criar o papel — "não se concede o que não se

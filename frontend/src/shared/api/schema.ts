@@ -304,6 +304,33 @@ export type RecordMovementRequest = Schemas['RecordMovementRequest']
 export type RecordCountRequest = Schemas['RecordCountRequest']
 export type ReverseEntryRequest = Schemas['ReverseEntryRequest']
 
+// ── pos: venda por dia e ligação com o PDV (Stages 10.1 a 10.3 do backend) ──
+// Dinheiro e quantidade viajam em texto decimal com ponto (`"1234.50"`, `"34.000"`).
+/** `source` sai como `string` no OpenAPI; no fio são estes dois. */
+export type SalesSource = 'file' | 'sync'
+/** Os totais do mês; o dia fora de `days` não foi importado (≠ dia importado sem venda). */
+export type SalesMonth = Omit<Schemas['SalesMonthResponse'], 'days'> & { days: SalesDayTotal[] }
+export type SalesDayTotal = Omit<Schemas['SalesDayTotalResponse'], 'source'> & { source: SalesSource }
+/** A venda do dia, por produto; `imported_by` é `null` na sincronização agendada. */
+export type SalesDay = Omit<Schemas['SalesDayResponse'], 'source'> & { source: SalesSource }
+export type SoldProduct = Schemas['SoldProductResponse']
+export type ImportedDay = Schemas['ImportedDayResponse']
+export type ImportSalesFileResponse = Schemas['ImportSalesFileResponse']
+/** Corpo do 422 `sales_file_rejected`; o OpenAPI não o descreve (ADR 10.1.0002 do backend). */
+export interface SalesFileProblem {
+  line: number
+  /** `null` = o defeito é da linha ou do arquivo inteiro. */
+  column: string | null
+  reason: string
+}
+export type SyncSalesRequest = Schemas['SyncSalesRequest']
+export type SyncSalesResponse = Schemas['SyncSalesResponse']
+/** A chave gravada não volta em resposta nenhuma. */
+export type PosConnection = Schemas['PosConnectionResponse']
+export type SavePosCredentialsRequest = Schemas['SavePosCredentialsRequest']
+export type PosShop = Schemas['PosShopResponse']
+export type ShopLink = Schemas['ShopLinkResponse']
+
 // ── servidor ────────────────────────────────────────────────────────────────
 /** `GET /health`, na raiz do servidor e sem credencial; `unavailable` vem com 503 (ADR 0.0.0033 do backend). */
 export type HealthResponse = Schemas['HealthResponse']

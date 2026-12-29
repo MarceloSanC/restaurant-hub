@@ -10,6 +10,7 @@ import {
   formatMinutes,
   formatMonth,
   formatDecimal,
+  formatMoney,
   formatNumber,
   formatPercent,
   formatTime,
@@ -164,6 +165,15 @@ describe('entradas degeneradas', () => {
   it('duração que arredonda para zero não ganha sinal', () => {
     expect(formatMinutes(-0.4)).toBe('0min')
     expect(formatMinutes(-0.6)).toBe('-1min')
+  })
+})
+
+describe('formatMoney', () => {
+  it('escreve o decimal do fio em reais; o que não é número vira travessão', () => {
+    expect(formatMoney('1234.50').replace(/\s/g, ' ')).toBe('R$ 1.234,50')
+    expect(formatMoney('0.00').replace(/\s/g, ' ')).toBe('R$ 0,00')
+    expect(formatMoney('')).toBe(DASH)
+    expect(formatMoney('abc')).toBe(DASH)
   })
 })
 

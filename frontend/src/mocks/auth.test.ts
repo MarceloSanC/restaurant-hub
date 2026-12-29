@@ -165,8 +165,8 @@ describe('actorOf', () => {
 describe('can — mapa papel → permissão (catálogo B.1 + ADR 4.1.0004)', () => {
   const MATRIX: Record<Role, string[]> = {
     platform_admin: ['manage_platform'],
-    owner: ['manage_tenant', 'manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'manage_schedule', 'view_own_schedule', 'manage_schedule_settings', 'deactivate_users', 'manage_products', 'manage_stock'],
-    manager: ['manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'manage_schedule', 'view_own_schedule', 'manage_products', 'manage_stock'],
+    owner: ['manage_tenant', 'manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'manage_schedule', 'view_own_schedule', 'manage_schedule_settings', 'deactivate_users', 'manage_products', 'manage_stock', 'manage_sales', 'manage_pos_connection'],
+    manager: ['manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'manage_schedule', 'view_own_schedule', 'manage_products', 'manage_stock', 'manage_sales'],
     hr: ['manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule', 'deactivate_users'],
     employee: ['view_own_schedule'],
   }
@@ -184,6 +184,8 @@ describe('can — mapa papel → permissão (catálogo B.1 + ADR 4.1.0004)', () 
     'deactivate_users',
     'manage_products',
     'manage_stock',
+    'manage_sales',
+    'manage_pos_connection',
   ] as const
 
   it.each(ROLES)('%s', (role) => {
@@ -205,7 +207,7 @@ describe('requiredToGrant — "não se concede o que não se detém" com a isen�
     ])
     expect(requiredToGrant('owner')).toContain('manage_tenant')
     expect(requiredToGrant('employee')).toEqual(['view_own_schedule', 'view_schedule_settings'])
-    for (const exempt of ['manage_schedule', 'deactivate_users', 'manage_products', 'manage_stock'] as const) {
+    for (const exempt of ['manage_schedule', 'deactivate_users', 'manage_products', 'manage_stock', 'manage_sales'] as const) {
       for (const role of ROLES) expect(requiredToGrant(role)).not.toContain(exempt)
     }
   })

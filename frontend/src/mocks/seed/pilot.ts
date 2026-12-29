@@ -2,6 +2,7 @@ import type { DayPeriod, Employee } from '@/shared/api/schema'
 import { addDays, combine, startOfWeek, today, type IsoDate } from '@/shared/lib/datetime'
 import type { MockAssignment, MockBand, MockDb, MockSchedule } from '../db'
 import { DEFAULT_SCHEDULING_SETTINGS } from './defaults'
+import { seedSales } from './sales'
 import { seedProducts, seedStock } from './stock'
 
 /**
@@ -236,6 +237,7 @@ export function seedPilot(): MockDb {
     timeRecords: [],
     products: seedProducts(IDS.restaurant),
     ...seedStock(IDS),
+    ...seedSales(IDS),
     outbox: [],
   }
 }

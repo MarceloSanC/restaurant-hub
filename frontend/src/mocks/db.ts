@@ -6,8 +6,10 @@ import type {
   OperationalCalendar,
   Product,
   Role,
+  SalesSource,
   ScheduleSummary,
   SchedulingSettings,
+  ShopLink,
   StockEntryKind,
   TimeRange,
 } from '@/shared/api/schema'
@@ -140,6 +142,24 @@ export interface MockStockEntry {
   reverses: number | null
 }
 
+/** Um dia de venda gravado; valor em centavos inteiros, quantidade em texto do fio. */
+export interface MockSalesDay {
+  unit_id: string
+  day: IsoDate
+  source: SalesSource
+  imported_by: string | null
+  imported_at: string
+  products: Array<{ product_code: string; product_name: string; quantity: string; amount: number }>
+}
+
+/** Chaves do PDV gravadas: só a data. A chave em si não fica nem no mock. */
+export interface MockPosConnection {
+  tenant_id: string
+  saved_at: string
+}
+
+export type MockShopLink = ShopLink & { tenant_id: string }
+
 export interface MockEmail {
   id: string
   to: string
@@ -165,6 +185,9 @@ export interface MockDb {
   products: MockProduct[]
   ingredients: MockIngredient[]
   stockEntries: MockStockEntry[]
+  salesDays: MockSalesDay[]
+  posConnections: MockPosConnection[]
+  shopLinks: MockShopLink[]
   outbox: MockEmail[]
 }
 

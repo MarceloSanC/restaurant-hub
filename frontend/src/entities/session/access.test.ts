@@ -17,6 +17,8 @@ const ALL: Permission[] = [
   'deactivate_users',
   'manage_products',
   'manage_stock',
+  'manage_sales',
+  'manage_pos_connection',
   'view_timeclock',
   'view_hub',
 ]
@@ -39,6 +41,7 @@ const MATRIX: Record<Role, Permission[]> = {
     'view_schedule_settings',
     'manage_products',
     'manage_stock',
+    'manage_sales',
     'view_timeclock',
     'view_hub',
   ],
@@ -93,6 +96,11 @@ describe('mapa de permissões', () => {
     expect(ROLES.filter((r) => hasPermission(r, 'manage_stock'))).toEqual(['owner', 'manager'])
   })
 
+  it('venda é do dono e do gerente (ADR 10.1.0003); a ligação com o PDV, só do dono (ADR 10.3.0002)', () => {
+    expect(ROLES.filter((r) => hasPermission(r, 'manage_sales'))).toEqual(['owner', 'manager'])
+    expect(ROLES.filter((r) => hasPermission(r, 'manage_pos_connection'))).toEqual(['owner'])
+  })
+
   it('sem papel (anônimo) nada é permitido', () => {
     for (const permission of ALL) {
       expect(hasPermission(null, permission)).toBe(false)
@@ -136,7 +144,7 @@ describe('grantableRoles ("não se concede o que não se detém", A.3.9)', () =>
   })
 
   it('GRANTABLE_WITHOUT_HOLDING é a lista explícita do backend (fail-closed)', () => {
-    expect([...GRANTABLE_WITHOUT_HOLDING]).toEqual(['manage_schedule', 'deactivate_users', 'manage_products', 'manage_stock'])
+    expect([...GRANTABLE_WITHOUT_HOLDING]).toEqual(['manage_schedule', 'deactivate_users', 'manage_products', 'manage_stock', 'manage_sales'])
     // a configuração de escala (tenant-wide, só do dono) NÃO é isenta: alargá-la ao gerente
     // tem de reprovar esta matriz, não abrir ao RH a criação de quem a detém em silêncio.
     expect(GRANTABLE_WITHOUT_HOLDING.has('manage_schedule_settings')).toBe(false)
