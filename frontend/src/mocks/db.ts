@@ -144,6 +144,24 @@ export interface MockStockEntry {
   reverses: number | null
   /** Ausente no banco salvo pelo navegador antes da nota de compra existir. */
   invoice_id?: string | null
+  /** O dia vendido, só na baixa (`sale`). Ausente no banco salvo antes da baixa existir. */
+  sales_day?: IsoDate | null
+}
+
+/** O registro de que o dia foi baixado; o que saiu está no livro. */
+export interface MockSalesDepletion {
+  unit_id: string
+  day: IsoDate
+  first_at: string
+  depleted_by: string
+  depleted_at: string
+}
+
+/** Ponto de reposição, em milésimos. */
+export interface MockReorderPoint {
+  unit_id: string
+  ingredient_id: string
+  quantity: number
 }
 
 /** Quantidades em milésimos, por porção vendida. */
@@ -297,6 +315,10 @@ export interface MockDb {
   recipes: MockRecipe[]
   invoices: MockInvoice[]
   supplierItemLinks: MockSupplierItemLink[]
+  salesDepletions: MockSalesDepletion[]
+  reorderPoints: MockReorderPoint[]
+  /** Quem ligou o e-mail de reposição, por unidade. */
+  stockAlerts: Array<{ unit_id: string; user_id: string }>
   moduleSettings: MockModuleSettings[]
   menuItems: MockMenuItem[]
   soldOut: Array<{ unit_id: string; product_id: string }>
