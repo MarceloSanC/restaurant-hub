@@ -409,7 +409,7 @@ describe('regras de acesso (puras)', () => {
 
   it('recusa papel fora do que o ator concede e lista grande demais', () => {
     const schema = buildNewUserSchema('invite', 'manager', ['manager', 'hr', 'employee'])
-    const base = { email: 'a@b.co', unitIds: ['u1'], password: '', confirm: '' }
+    const base = { name: '', email: 'a@b.co', unitIds: ['u1'], password: '', confirm: '' }
     expect(schema.safeParse({ ...base, role: 'owner' }).success).toBe(false)
     expect(schema.safeParse({ ...base, role: 'hr' }).success).toBe(true)
     const many = Array.from({ length: 51 }, (_, i) => `u${i}`)
