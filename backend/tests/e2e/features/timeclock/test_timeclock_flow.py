@@ -236,3 +236,20 @@ async def test_unidade_inexistente_e_403_como_a_alheia(ponto: Ponto) -> None:
     )
 
     assert (response.status_code, response.json()) == (HTTPStatus.FORBIDDEN, _FORBIDDEN_BODY)
+
+
+async def test_quem_esta_ligado_ao_ponto_nao_se_apaga(ponto: Ponto) -> None:
+    """Issue #194: o Bruno está fora de toda escala, e só o vínculo o segura."""
+    await _sync(ponto)
+    people = await _call(ponto, "GET", "clock-people")
+    ref = next(p["person_ref"] for p in people.json()["people"] if p["name"] == "Bruno")
+    bruno = f"employees/{ponto.bruno}"
+    linked = await _call(ponto, "POST", f"{bruno}/clock-link", {"person_ref": ref})
+
+    refused = await _call(ponto, "DELETE", bruno)
+    unlinked = await _call(ponto, "DELETE", f"{bruno}/clock-link")
+    removed = await _call(ponto, "DELETE", bruno)
+
+    assert refused.status_code == HTTPStatus.CONFLICT, refused.text
+    assert "citado na escala ou no ponto" in refused.json()["detail"]
+    assert [r.status_code for r in (linked, unlinked, removed)] == [HTTPStatus.NO_CONTENT] * 3

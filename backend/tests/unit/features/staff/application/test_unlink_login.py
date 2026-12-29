@@ -125,7 +125,7 @@ def test_ca5_depois_de_desvincular_a_remocao_e_aceita() -> None:
     fakes, gateway, _ = _arranjo(active=False)
 
     _desvincular(fakes, gateway)
-    DeleteEmployeeUseCase(fakes.employees, guard=PermissiveAccessGuard()).execute(
+    DeleteEmployeeUseCase(fakes.employees, (), guard=PermissiveAccessGuard()).execute(
         DeleteEmployeeCommand(actor=TEST_ACTOR, tenant_id=_A, unit_id=_U1, employee_id=_E1)
     )
 

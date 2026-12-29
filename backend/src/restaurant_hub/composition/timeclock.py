@@ -44,7 +44,10 @@ from restaurant_hub.features.timeclock.adapters.out.scheduling.local_schedule_re
 from restaurant_hub.features.timeclock.adapters.out.staff.local_staff_read_adapter import (
     LocalStaffReadAdapter,
 )
-from restaurant_hub.features.timeclock.application.facade import AttendanceReadFacade
+from restaurant_hub.features.timeclock.application.facade import (
+    AttendanceReadFacade,
+    ClockLinkUsageFacade,
+)
 from restaurant_hub.features.timeclock.application.ports.out.access_guard import AccessGuard
 from restaurant_hub.features.timeclock.application.use_cases.get_attendance import (
     GetAttendanceUseCase,
@@ -76,6 +79,7 @@ __all__ = [
     "wire_timeclock",
     "wire_timeclock_command",
     "wire_timeclock_http",
+    "wire_timeclock_usage",
 ]
 
 # O RHiD é lido dentro de uma requisição (ADR 7.5.0001): fora do ar, a resposta sai em até 41 s.
@@ -177,6 +181,11 @@ def wire_timeclock(
         access_guard=access_guard,
     )
     return TimeclockModule(container=container, attendance=AttendanceReadFacade(get_attendance))
+
+
+def wire_timeclock_usage(common: Common) -> ClockLinkUsageFacade:
+    """O que staff pergunta antes de apagar. Montada à parte e antes: timeclock já lê staff."""
+    return ClockLinkUsageFacade(PostgresClockPersonLinkRepository(common.engine))
 
 
 def wire_timeclock_http(deps: TimeclockDependencies) -> ModuleHttp:

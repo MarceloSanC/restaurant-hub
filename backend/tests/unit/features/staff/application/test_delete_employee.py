@@ -3,11 +3,8 @@
 O irmão duro de `deactivate_employee`: aqui a história some. Existe para o
 cadastro criado por engano, não para quem saiu da equipe.
 
-O teste que mais importa é o da **ausência de produtor** de
-`EmployeeInUseError` em v1: ele fixa como critério que a classe existe pelo
-contrato do Step 4, e não por engano. Note que ele não cobre um `if` morto — o
-use case **não tem** ramo que levante esse erro, deliberadamente (ver a
-docstring do módulo de produção).
+O teste que mais importa é o da **guarda de uso** (issue #194): registro citado pela
+escala ou pelo ponto não chega ao `delete`.
 """
 
 from datetime import datetime
@@ -25,6 +22,9 @@ from restaurant_hub.features.staff.application.errors import (
     EmployeeInUseError,
     EmployeeNotFoundError,
     StaffApplicationError,
+)
+from restaurant_hub.features.staff.application.ports.out.record_references import (
+    EmployeeReferences,
 )
 from restaurant_hub.features.staff.application.use_cases.deactivate_employee import (
     DeactivateEmployeeUseCase,
@@ -51,6 +51,7 @@ from restaurant_hub.features.staff.domain.value_objects.unavailability_period im
 from restaurant_hub.features.staff.domain.value_objects.workload_profile import FixedSchedule
 from tests.fakes.features.staff.in_memory_employee_repository import InMemoryEmployeeRepository
 from tests.fakes.features.staff.in_memory_identity_gateway import InMemoryIdentityGateway
+from tests.fakes.features.staff.in_memory_record_references import InMemoryRecordReferences
 from tests.fakes.features.staff.in_memory_staff_store import StaffFakes, staff_repositories
 from tests.fakes.features.staff.stub_access_guards import TEST_ACTOR, PermissiveAccessGuard
 
@@ -99,8 +100,8 @@ def _grava(
     )
 
 
-def _apagar(fakes: StaffFakes) -> DeleteEmployeeUseCase:
-    return DeleteEmployeeUseCase(fakes.employees, guard=PermissiveAccessGuard())
+def _apagar(fakes: StaffFakes, *vizinhos: EmployeeReferences) -> DeleteEmployeeUseCase:
+    return DeleteEmployeeUseCase(fakes.employees, vizinhos, guard=PermissiveAccessGuard())
 
 
 def test_remove_o_registro_definitivamente() -> None:
@@ -184,18 +185,8 @@ def test_registro_de_outro_tenant_e_not_found_e_nao_e_removido() -> None:
     "cenario",
     ["ativo", "desligado", "varias-funcoes", "com-indisponibilidade", "completo"],
 )
-def test_nenhum_cenario_construivel_de_v1_produz_employee_in_use_error(cenario: str) -> None:
-    """A ausência de produtor em v1 é **critério**, não esquecimento.
-
-    Nada no escopo atual referencia o registro de funcionário: o que existe são
-    referências **saindo** dele (funções) e valores **dentro** dele
-    (indisponibilidades). Este teste percorre os cenários que v1 consegue
-    montar e afirma que **todos** removem.
-
-    Quem passa a produzir o erro é o Step 4 (alocação), pela FK da 3.3. O use
-    case **não tem** ramo que o levante — se tivesse, seria código morto, e a
-    cobertura de branch obrigaria alguém a mascará-lo com `pragma: no cover`.
-    """
+def test_registro_que_ninguem_cita_sai_seja_qual_for_o_seu_estado(cenario: str) -> None:
+    """O que o registro tem dentro ou aponta para fora não o prende: só quem o cita."""
     fakes = _fakes()
     configuracoes = {
         "ativo": {},
@@ -210,15 +201,81 @@ def test_nenhum_cenario_construivel_de_v1_produz_employee_in_use_error(cenario: 
     }
     _grava(fakes, **configuracoes[cenario])  # type: ignore[arg-type]
 
-    _apagar(fakes).execute(
+    _apagar(fakes, InMemoryRecordReferences(), InMemoryRecordReferences()).execute(
         DeleteEmployeeCommand(actor=TEST_ACTOR, tenant_id=_A, unit_id=_U1, employee_id=_E1)
     )
     assert fakes.employees.find_by_id(_A, _U1, _E1) is None
 
 
-def test_employee_in_use_error_existe_e_e_instanciavel() -> None:
-    """A classe é contrato publicado para o Step 4, não classe morta por engano."""
-    assert "e-1" in str(EmployeeInUseError("e-1"))
+# --- Issue #194: registro citado pela escala ou pelo ponto (L-E5) -------------
+
+
+@pytest.mark.parametrize("quem_cita", [0, 1], ids=["primeiro-vizinho", "segundo-vizinho"])
+@pytest.mark.parametrize("active", [True, False], ids=["ativo", "desligado"])
+def test_registro_citado_por_qualquer_vizinho_nao_chega_ao_delete(
+    quem_cita: int, active: bool
+) -> None:
+    """Basta um vizinho citar. O desligado também fica: é ele que a escala antiga nomeia."""
+    fakes = _fakes()
+    _grava(fakes, active=active)
+    vizinhos = (InMemoryRecordReferences(), InMemoryRecordReferences())
+    vizinhos[quem_cita].cite_employee(_A, _U1, _E1)
+    antes = len(fakes.store.calls)
+
+    with pytest.raises(EmployeeInUseError) as excinfo:
+        _apagar(fakes, *vizinhos).execute(
+            DeleteEmployeeCommand(actor=TEST_ACTOR, tenant_id=_A, unit_id=_U1, employee_id=_E1)
+        )
+
+    assert "desligue-o" in str(excinfo.value)
+    assert fakes.store.calls[antes:] == ["employees.find_by_id"]
+    assert fakes.employees.find_by_id(_A, _U1, _E1) is not None
+
+
+def test_citacao_de_outro_registro_nao_bloqueia() -> None:
+    """A pergunta leva o endereço do command, inteiro: nenhuma das três partes se perde."""
+    fakes = _fakes()
+    _grava(fakes)
+    vizinho = InMemoryRecordReferences()
+    vizinho.cite_employee(_B, _U1, _E1)
+    vizinho.cite_employee(_A, _U2, _E1)
+    vizinho.cite_employee(_A, _U1, EmployeeId("colega"))
+
+    _apagar(fakes, vizinho).execute(
+        DeleteEmployeeCommand(actor=TEST_ACTOR, tenant_id=_A, unit_id=_U1, employee_id=_E1)
+    )
+
+    assert fakes.employees.find_by_id(_A, _U1, _E1) is None
+
+
+def test_registro_inexistente_nao_consulta_os_vizinhos() -> None:
+    """404 antes de 409: a recusa não confirma o uso de um registro que não se alcança."""
+    fakes = _fakes()
+    vizinho = InMemoryRecordReferences()
+    vizinho.cite_employee(_A, _U1, _E1)
+
+    with pytest.raises(EmployeeNotFoundError):
+        _apagar(fakes, vizinho).execute(
+            DeleteEmployeeCommand(actor=TEST_ACTOR, tenant_id=_A, unit_id=_U1, employee_id=_E1)
+        )
+
+    assert vizinho.calls == []
+
+
+def test_login_vinculado_precede_a_guarda_de_uso() -> None:
+    """Com os dois motivos, responde o do login, que já era o contrato (ADR 3.5.0003 §1b)."""
+    fakes = _fakes()
+    _grava(fakes)
+    fakes.employees.link_login(_A, _U1, _E1, UserId("login-1"))
+    vizinho = InMemoryRecordReferences()
+    vizinho.cite_employee(_A, _U1, _E1)
+
+    with pytest.raises(EmployeeHasLoginError):
+        _apagar(fakes, vizinho).execute(
+            DeleteEmployeeCommand(actor=TEST_ACTOR, tenant_id=_A, unit_id=_U1, employee_id=_E1)
+        )
+
+    assert vizinho.calls == []
 
 
 # --- CA11: o endereço do funcionário tem três partes (ADR 3.4.0007) ----------
@@ -361,7 +418,7 @@ def test_issue_108_vinculo_gravado_depois_da_leitura_recusa_a_remocao() -> None:
     antes = len(fakes.store.calls)
 
     with pytest.raises(EmployeeHasLoginError):
-        DeleteEmployeeUseCase(repositorio, guard=PermissiveAccessGuard()).execute(
+        DeleteEmployeeUseCase(repositorio, (), guard=PermissiveAccessGuard()).execute(
             DeleteEmployeeCommand(actor=TEST_ACTOR, tenant_id=_A, unit_id=_U1, employee_id=_E1)
         )
 

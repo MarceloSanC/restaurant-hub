@@ -24,7 +24,6 @@ import pytest
 from restaurant_hub.features.staff.application.errors import (
     EmployeeAlreadyExistsError,
     EmployeeHasLoginError,
-    EmployeeInUseError,
     EmployeeNotFoundError,
     EmployeeRelocationError,
     JobFunctionNotFoundError,
@@ -569,35 +568,19 @@ def test_l_e5_delete_de_existente_remove_o_registro(repos: RepositoriosDeStaff) 
     assert repos.employees.find_by_id(_A, _U1, _E1) is None
 
 
-def test_l_e5_nenhum_caminho_de_v1_produz_employee_in_use_error(repos: RepositoriosDeStaff) -> None:
-    """A ausência de produtor em v1 é **declarada**, não esquecida.
+def test_l_e5_o_que_o_registro_tem_nao_impede_a_remocao(repos: RepositoriosDeStaff) -> None:
+    """Desligado, com duas funções, indisponibilidade e um colega com as mesmas funções: sai.
 
-    Nada no escopo atual referencia o registro de funcionário: o que existe são
-    referências **saindo** dele (funções) e valores **dentro** dele
-    (indisponibilidades). Por isso o registro mais "conectado" que v1 consegue
-    montar — desligado, com duas funções, com indisponibilidade e com um colega
-    compartilhando as mesmas funções — ainda é removível.
-
-    Quem passa a produzir o erro é o Step 4 (alocação), pela FK da 3.3. A lei
-    está publicada agora para que a 3.4/Step 4 não retroajam o contrato do port.
+    O port não conhece quem o cita de outro módulo: essa recusa é do `delete_employee`, pelo port
+    `EmployeeReferences` (issue #194).
     """
     _com_funcoes_gravadas(repos)
     conectado = _funcionario(job_function_ids=frozenset({_F1, _F2}), active=False)
     repos.employees.add(conectado.add_unavailability(_PERIODO))
     repos.employees.add(_funcionario(id=EmployeeId("e2"), job_function_ids=frozenset({_F1, _F2})))
 
-    repos.employees.delete(_A, _U1, _E1)  # não levanta EmployeeInUseError
+    repos.employees.delete(_A, _U1, _E1)
     assert repos.employees.find_by_id(_A, _U1, _E1) is None
-
-
-def test_l_e5_employee_in_use_error_existe_e_a_lei_esta_documentada_no_port(
-    repos: RepositoriosDeStaff,
-) -> None:
-    """Classe instanciável, com mensagem, e lei legível por quem implementa a 3.3."""
-    assert "e-1" in str(EmployeeInUseError("e-1"))
-    documentacao = EmployeeRepository.delete.__doc__ or ""
-    assert "EmployeeInUseError" in documentacao
-    assert "Step 4" in documentacao
 
 
 # --- L-E6: listagem por unidade ----------------------------------------------

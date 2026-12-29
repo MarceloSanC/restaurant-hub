@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 from restaurant_hub.composition.common import Common, IdentityFacades, ModuleHttp
+from restaurant_hub.features.scheduling.application.facade import ScheduleUsageFacade
 from restaurant_hub.features.staff.adapters.inbound.http import dependencies, error_handlers, router
 from restaurant_hub.features.staff.adapters.out.identity.local_access_guard import LocalAccessGuard
 from restaurant_hub.features.staff.adapters.out.identity.local_identity_gateway import (
@@ -13,6 +14,12 @@ from restaurant_hub.features.staff.adapters.out.postgres.employee_repository imp
 )
 from restaurant_hub.features.staff.adapters.out.postgres.job_function_repository import (
     PostgresJobFunctionRepository,
+)
+from restaurant_hub.features.staff.adapters.out.scheduling.local_schedule_references import (
+    LocalScheduleReferences,
+)
+from restaurant_hub.features.staff.adapters.out.timeclock.local_clock_link_references import (
+    LocalClockLinkReferences,
 )
 from restaurant_hub.features.staff.application.facade import StaffReadFacade
 from restaurant_hub.features.staff.application.ports.out.access_guard import AccessGuard
@@ -74,6 +81,7 @@ from restaurant_hub.features.staff.application.use_cases.set_job_function_units 
     SetJobFunctionUnitsUseCase,
 )
 from restaurant_hub.features.staff.application.use_cases.unlink_login import UnlinkLoginUseCase
+from restaurant_hub.features.timeclock.application.facade import ClockLinkUsageFacade
 
 
 @dataclass
@@ -114,8 +122,14 @@ class StaffModule:
     read: StaffReadFacade
 
 
-def wire_staff(common: Common, identity: IdentityFacades) -> StaffModule:
-    """Monta staff sobre a fachada de identity."""
+def wire_staff(
+    common: Common,
+    identity: IdentityFacades,
+    *,
+    schedule_usage: ScheduleUsageFacade,
+    clock_usage: ClockLinkUsageFacade,
+) -> StaffModule:
+    """Monta staff sobre a fachada de identity e as duas que dizem o que está em uso."""
     job_functions = PostgresJobFunctionRepository(common.engine)
     employees = PostgresEmployeeRepository(common.engine)
     access_guard = LocalAccessGuard(
@@ -123,6 +137,8 @@ def wire_staff(common: Common, identity: IdentityFacades) -> StaffModule:
     )
     # A mesma instância nos que criam, ligam e revogam o login (ADR 3.5.0001).
     identity_gateway = LocalIdentityGateway(identity.accounts)
+    # Módulo novo que guarde o id de um funcionário entra na tupla do `delete_employee`.
+    schedule_references = LocalScheduleReferences(schedule_usage)
     container = StaffDependencies(
         create_job_function=CreateJobFunctionUseCase(
             job_functions=job_functions, id_generator=common.id_generator, guard=access_guard
@@ -131,7 +147,10 @@ def wire_staff(common: Common, identity: IdentityFacades) -> StaffModule:
             job_functions=job_functions, guard=access_guard
         ),
         delete_job_function=DeleteJobFunctionUseCase(
-            job_functions=job_functions, employees=employees, guard=access_guard
+            job_functions=job_functions,
+            employees=employees,
+            schedule_references=schedule_references,
+            guard=access_guard,
         ),
         list_job_functions=ListJobFunctionsUseCase(job_functions=job_functions, guard=access_guard),
         set_job_function_units=SetJobFunctionUnitsUseCase(
@@ -145,7 +164,11 @@ def wire_staff(common: Common, identity: IdentityFacades) -> StaffModule:
         ),
         rename_employee=RenameEmployeeUseCase(employees=employees, guard=access_guard),
         list_employees=ListEmployeesUseCase(employees=employees, guard=access_guard),
-        delete_employee=DeleteEmployeeUseCase(employees=employees, guard=access_guard),
+        delete_employee=DeleteEmployeeUseCase(
+            employees=employees,
+            references=(schedule_references, LocalClockLinkReferences(clock_usage)),
+            guard=access_guard,
+        ),
         assign_job_functions=AssignJobFunctionsUseCase(
             employees=employees, job_functions=job_functions, guard=access_guard
         ),

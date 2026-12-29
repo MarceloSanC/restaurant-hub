@@ -1089,7 +1089,7 @@ def test_issue_108_r17_entre_a_leitura_e_o_delete_recusa_a_remocao(
     motor_r17 = motores()
     _semear(motor_r15)
     remover = DeleteEmployeeUseCase(
-        PostgresEmployeeRepository(motor_r15), guard=PermissiveAccessGuard()
+        PostgresEmployeeRepository(motor_r15), references=(), guard=PermissiveAccessGuard()
     )
 
     def _r17_vincula() -> None:

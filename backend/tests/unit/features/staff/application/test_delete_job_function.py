@@ -42,6 +42,7 @@ from restaurant_hub.features.staff.domain.value_objects.identifiers import (
     UnitId,
 )
 from restaurant_hub.features.staff.domain.value_objects.workload_profile import FixedSchedule
+from tests.fakes.features.staff.in_memory_record_references import InMemoryRecordReferences
 from tests.fakes.features.staff.in_memory_staff_store import StaffFakes, staff_repositories
 from tests.fakes.features.staff.stub_access_guards import TEST_ACTOR, PermissiveAccessGuard
 
@@ -83,9 +84,14 @@ def _funcionario(
     )
 
 
-def _apagar(fakes: StaffFakes) -> DeleteJobFunctionUseCase:
+def _apagar(
+    fakes: StaffFakes, escala: InMemoryRecordReferences | None = None
+) -> DeleteJobFunctionUseCase:
     return DeleteJobFunctionUseCase(
-        fakes.job_functions, fakes.employees, guard=PermissiveAccessGuard()
+        fakes.job_functions,
+        fakes.employees,
+        escala or InMemoryRecordReferences(),
+        guard=PermissiveAccessGuard(),
     )
 
 
@@ -237,3 +243,62 @@ def test_apagar_funcao_de_outro_tenant_sem_referencias_tambem_e_not_found() -> N
             DeleteJobFunctionCommand(actor=TEST_ACTOR, tenant_id=_B, job_function_id=_F1)
         )
     assert fakes.job_functions.find_by_id(_A, _F1) is not None
+
+
+# --- Issue #194: a função pedida numa escala ----------------------------------
+
+
+def test_funcao_pedida_numa_escala_nao_chega_ao_delete() -> None:
+    fakes = _com_funcao_no_tenant_a()
+    escala = InMemoryRecordReferences()
+    escala.cite_job_function(_A, _F1)
+    antes = len(fakes.store.calls)
+
+    with pytest.raises(JobFunctionInUseError) as excinfo:
+        _apagar(fakes, escala).execute(
+            DeleteJobFunctionCommand(actor=TEST_ACTOR, tenant_id=_A, job_function_id=_F1)
+        )
+
+    assert "pedida em alguma escala" in str(excinfo.value)
+    assert "job_functions.delete" not in fakes.store.calls[antes:]
+    assert fakes.job_functions.find_by_id(_A, _F1) is not None
+
+
+def test_com_os_dois_motivos_responde_o_do_cadastro() -> None:
+    """O primeiro a resolver: enquanto alguém tem a função, tirá-la da escala não basta."""
+    fakes = _com_funcao_no_tenant_a()
+    _funcionario(fakes)
+    escala = InMemoryRecordReferences()
+    escala.cite_job_function(_A, _F1)
+
+    with pytest.raises(JobFunctionInUseError) as excinfo:
+        _apagar(fakes, escala).execute(
+            DeleteJobFunctionCommand(actor=TEST_ACTOR, tenant_id=_A, job_function_id=_F1)
+        )
+
+    assert "em uso por algum funcionário" in str(excinfo.value)
+
+
+def test_escala_de_outro_restaurante_nao_bloqueia() -> None:
+    fakes = _com_funcao_no_tenant_a()
+    escala = InMemoryRecordReferences()
+    escala.cite_job_function(_B, _F1)
+
+    _apagar(fakes, escala).execute(
+        DeleteJobFunctionCommand(actor=TEST_ACTOR, tenant_id=_A, job_function_id=_F1)
+    )
+
+    assert fakes.job_functions.find_by_id(_A, _F1) is None
+
+
+def test_funcao_de_outro_tenant_nao_consulta_a_escala() -> None:
+    fakes = _com_funcao_no_tenant_a()
+    escala = InMemoryRecordReferences()
+    escala.cite_job_function(_A, _F1)
+
+    with pytest.raises(JobFunctionNotFoundError):
+        _apagar(fakes, escala).execute(
+            DeleteJobFunctionCommand(actor=TEST_ACTOR, tenant_id=_B, job_function_id=_F1)
+        )
+
+    assert escala.calls == []

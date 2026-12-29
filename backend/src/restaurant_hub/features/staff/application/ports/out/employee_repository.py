@@ -303,20 +303,16 @@ class EmployeeRepository(Protocol):
         """Remove o registro **definitivamente** — o oposto de desligar.
 
         **L-E5 — remoção guardada, no endereço de três partes.** Inexistente
-        **no par `(tenant_id, unit_id)`** ⇒ `EmployeeNotFoundError`;
-        **referenciado por qualquer registro de outro agregado** ⇒
-        `EmployeeInUseError`.
+        **no par `(tenant_id, unit_id)`** ⇒ `EmployeeNotFoundError`.
+        A outra metade da lei, recusar com `EmployeeInUseError` o registro que
+        a escala ou o ponto cita, é do `delete_employee`, pelo port
+        `EmployeeReferences` (issue #194, ADR 0.0.0043): a citação mora em
+        outro módulo, e este repositório não a enxerga.
 
         Registro que existe em **outra unidade do mesmo tenant** é **não
         encontrado** — mesmo erro, mesma mensagem que o de outro tenant já
         recebia (ADR 3.4.0007 §4). A distinção seria justamente o que confirma
         a existência de um registro que o chamador não pode endereçar.
-
-        Em v1 **nada referencia** o registro de funcionário, então a segunda
-        metade é vacuamente satisfeita: o erro e a lei existem porque o
-        **Step 4** (alocação) é quem os preenche, e publicá-los agora evita que
-        a 3.4/Step 4 retroajam o contrato do port. Declarado, não fingido — a
-        suíte da Task 06 fixa a **ausência** de produtor em v1.
 
         **`L-DEL-LINK` — registro com login não se apaga, no gravado** (issue
         #108, ADR 0.0.0013). Vinculado **no gravado** ⇒ `EmployeeHasLoginError`,
@@ -328,8 +324,7 @@ class EmployeeRepository(Protocol):
         de `L-LINK`.
 
         Ordem de checagem normativa: inexistente **no endereço** ⇒
-        `EmployeeNotFoundError`; depois vinculado ⇒ `EmployeeHasLoginError`;
-        depois referências ⇒ `EmployeeInUseError`.
+        `EmployeeNotFoundError`; depois vinculado ⇒ `EmployeeHasLoginError`.
         """
         ...
 

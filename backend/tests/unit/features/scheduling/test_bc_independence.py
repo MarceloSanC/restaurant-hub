@@ -82,6 +82,11 @@ _PAR_DE_HUB = (
     "restaurant_hub.features.hub.adapters.out.scheduling.* -> "
     "restaurant_hub.features.scheduling.application.facade"
 )
+# Issue #194 (ADR 0.0.0043): idem, staff. A forma é cobrada no teste de staff.
+_PAR_DE_STAFF = (
+    "restaurant_hub.features.staff.adapters.out.scheduling.* -> "
+    "restaurant_hub.features.scheduling.application.facade"
+)
 _GATEWAY = _SCHEDULING / "adapters" / "out" / "staff" / "local_staff_read_adapter.py"
 _GUARD = _SCHEDULING / "adapters" / "out" / "identity" / "local_access_guard.py"
 # Issue #322 — o segundo adapter da mesma aresta: o diretório de e-mails de login do aviso de
@@ -284,15 +289,15 @@ def test_o_vocabulario_proibido_nao_contem_identificador_proprio_do_bc() -> None
     )
 
 
-def test_ca18_os_pares_que_tocam_scheduling_sao_os_das_quatro_arestas() -> None:
+def test_ca18_os_pares_que_tocam_scheduling_sao_os_das_cinco_arestas() -> None:
     """A supressão que ninguém decidiu é a que este teste guarda — para scheduling.
 
     O `ignore_imports` é o caminho de menor resistência no dia em que um import cross-BC
-    aparecer. Há **quatro** pares envolvendo scheduling, todos decididos: o gateway sobre a
+    aparecer. Há **cinco** pares envolvendo scheduling, todos decididos: o gateway sobre a
     fachada de staff (ADR 4.4.0004), o guard sobre a fachada de identity (ADR 4.5.0003) e, com
     scheduling do lado importado, a leitura da escala por timeclock (ADR 7.4.0002) e pelo hub
-    (ADR 8.1.0001). Qualquer outro reprova aqui. A lista exata do contrato
-    inteiro é cobrada no teste de staff.
+    (ADR 8.1.0001), e a pergunta de staff antes de apagar (ADR 0.0.0043). Qualquer outro
+    reprova aqui. A lista exata do contrato inteiro é cobrada no teste de staff.
     """
     contrato = _contrato_bc_independence()
     pares = [
@@ -306,12 +311,13 @@ def test_ca18_os_pares_que_tocam_scheduling_sao_os_das_quatro_arestas() -> None:
         _PAR_DE_SCHEDULING_IDENTITY,
         _PAR_DE_TIMECLOCK,
         _PAR_DE_HUB,
+        _PAR_DE_STAFF,
     ], (
         f"o contrato `bc-independence` suprime import envolvendo scheduling: "
         f"{tocando_scheduling}. As arestas de scheduling são o gateway sobre a fachada de "
         f"staff (ADR 4.4.0004), o guard sobre a fachada de identity (ADR 4.5.0003) e as "
-        f"leituras de timeclock (ADR 7.4.0002) e do hub (ADR 8.1.0001) sobre a fachada de "
-        f"scheduling."
+        f"leituras de timeclock (ADR 7.4.0002), do hub (ADR 8.1.0001) e de staff (ADR "
+        f"0.0.0043) sobre a fachada de scheduling."
     )
 
 

@@ -212,7 +212,8 @@ def test_gate1_as_funcoes_de_um_modulo_tem_o_nome_dele(tmp_path: pathlib.Path) -
         {
             "composition/staff.py": "def wire_staff() -> None: ...\n"
             "def wire_staff_http() -> None: ...\n"
-            "def wire_staff_command() -> None: ...\n",
+            "def wire_staff_command() -> None: ...\n"
+            "def wire_staff_usage() -> None: ...\n",
             "composition/hub.py": "def wire_staff() -> None: ...\n"
             "def wire_dependencies() -> None: ...\n",
         },
@@ -1864,6 +1865,12 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     ("features/staff/application/ports/out/access_guard.py", "AccessGuard"): {
         "authenticate": _NAO_GRAVA,
         "authorize": _NAO_GRAVA,
+    },
+    ("features/staff/application/ports/out/record_references.py", "EmployeeReferences"): {
+        "is_employee_referenced": _NAO_GRAVA,
+    },
+    ("features/staff/application/ports/out/record_references.py", "JobFunctionReferences"): {
+        "is_job_function_referenced": _NAO_GRAVA,
     },
     ("features/staff/application/ports/out/identity_gateway.py", "IdentityGateway"): {
         "provision_employee_login": _GRAVA,

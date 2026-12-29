@@ -78,6 +78,7 @@ from restaurant_hub.features.staff.domain.value_objects.workload_profile import 
     OnDemand,
 )
 from tests.fakes.features.staff.in_memory_identity_gateway import InMemoryIdentityGateway
+from tests.fakes.features.staff.in_memory_record_references import InMemoryRecordReferences
 from tests.fakes.features.staff.in_memory_staff_store import staff_repositories
 from tests.fakes.features.staff.stub_access_guards import TEST_ACTOR, PermissiveAccessGuard
 from tests.fakes.shared.fake_id_generator import FakeIdGenerator
@@ -213,7 +214,10 @@ def test_fluxo_completo_de_equipe_cruzando_duas_unidades() -> None:
     # 8. A função continua bloqueada: o desligado de A e a cópia de B a apontam.
     with pytest.raises(JobFunctionInUseError):
         DeleteJobFunctionUseCase(
-            fakes.job_functions, fakes.employees, guard=PermissiveAccessGuard()
+            fakes.job_functions,
+            fakes.employees,
+            InMemoryRecordReferences(),
+            guard=PermissiveAccessGuard(),
         ).execute(
             DeleteJobFunctionCommand(
                 actor=TEST_ACTOR, tenant_id=_TENANT, job_function_id=JobFunctionId(funcao.id)

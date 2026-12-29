@@ -213,10 +213,8 @@ class InMemoryEmployeeRepository:
         Registro de **outra unidade do mesmo tenant** é `EmployeeNotFoundError`,
         idêntico ao de outro tenant (ADR 3.4.0007 §4).
 
-        A guarda de referências **não tem produtor em v1**: nada referencia o
-        registro de funcionário no escopo atual. Quem a preenche é o Step 4
-        (alocação), pela FK da 3.3 — a lei e o `EmployeeInUseError` existem
-        agora para que a 3.4/Step 4 não precisem retroagir o contrato do port.
+        A guarda de referências é do use case, pelo port `EmployeeReferences`
+        (issue #194).
 
         `L-DEL-LINK` (issue #108): vinculado **no gravado** ⇒
         `EmployeeHasLoginError`, depois do endereço e antes de remover.

@@ -85,6 +85,10 @@ from restaurant_hub.features.identity.domain.value_objects.role import Role
 from restaurant_hub.features.identity.domain.value_objects.unit_membership import (
     UnitMembership,
 )
+from restaurant_hub.features.scheduling.adapters.out.postgres.schedule_repository import (
+    PostgresScheduleRepository,
+)
+from restaurant_hub.features.scheduling.application.facade import ScheduleUsageFacade
 from restaurant_hub.features.staff.adapters.out.identity.local_identity_gateway import (
     LocalIdentityGateway,
 )
@@ -93,6 +97,12 @@ from restaurant_hub.features.staff.adapters.out.postgres.employee_repository imp
 )
 from restaurant_hub.features.staff.adapters.out.postgres.job_function_repository import (
     PostgresJobFunctionRepository,
+)
+from restaurant_hub.features.staff.adapters.out.scheduling.local_schedule_references import (
+    LocalScheduleReferences,
+)
+from restaurant_hub.features.staff.adapters.out.timeclock.local_clock_link_references import (
+    LocalClockLinkReferences,
 )
 from restaurant_hub.features.staff.application.ports.out.employee_repository import (
     EmployeeRepository,
@@ -104,13 +114,24 @@ from restaurant_hub.features.staff.application.ports.out.identity_gateway import
 from restaurant_hub.features.staff.application.ports.out.job_function_repository import (
     JobFunctionRepository,
 )
+from restaurant_hub.features.staff.application.ports.out.record_references import (
+    EmployeeReferences,
+    JobFunctionReferences,
+)
 from restaurant_hub.features.staff.domain.value_objects.identifiers import (
+    EmployeeId,
+    JobFunctionId,
     TenantId,
     UnitId,
     UserId,
 )
+from restaurant_hub.features.timeclock.adapters.out.postgres.clock_person_link_repository import (
+    PostgresClockPersonLinkRepository,
+)
+from restaurant_hub.features.timeclock.application.facade import ClockLinkUsageFacade
 from restaurant_hub.shared.application.ports.out.email_sender import EmailMessage
 from tests.conftest import truncar_tudo
+from tests.contract.features.staff.support import link_to_the_clock, schedule_demanding
 from tests.fakes.features.identity.fake_password_hasher import FakePasswordHasher
 from tests.fakes.features.identity.fake_setup_token_issuer import FakeSetupTokenIssuer
 from tests.fakes.features.identity.in_memory_password_setup_token_repository import (
@@ -132,6 +153,7 @@ from tests.fakes.features.staff.in_memory_identity_gateway import (
     FakeUnitUnknown,
     InMemoryIdentityGateway,
 )
+from tests.fakes.features.staff.in_memory_record_references import InMemoryRecordReferences
 from tests.fakes.features.staff.in_memory_staff_store import staff_repositories
 from tests.fakes.shared.fake_clock import FakeClock
 from tests.fakes.shared.fake_id_generator import FakeIdGenerator
@@ -702,3 +724,71 @@ def gateway(request: pytest.FixtureRequest) -> GatewaySobContrato:
         return _gateway_real()
 
     raise AssertionError(f"implementação desconhecida no contrato do gateway: {request.param!r}")
+
+
+# ---------------------------------------------------------------------------
+# Issue #194 — o contrato da consulta reversa (`EmployeeReferences`, `JobFunctionReferences`)
+# ---------------------------------------------------------------------------
+#
+# Uma implementação por módulo que guarda o id, cada uma sobre a fachada e o repositório Postgres
+# dela. Citar é arranjo, e cada lado o faz do seu jeito: por isso o holder leva `cite`.
+EMPLOYEE_REFERENCES = ("fake", "scheduling", "timeclock")
+JOB_FUNCTION_REFERENCES = ("fake", "scheduling")
+
+
+@dataclass(frozen=True)
+class EmployeeReferencesUnderContract:
+    port: EmployeeReferences
+    cite: Callable[[TenantId, UnitId, EmployeeId], None]
+
+
+@dataclass(frozen=True)
+class JobFunctionReferencesUnderContract:
+    port: JobFunctionReferences
+    cite: Callable[[TenantId, UnitId, JobFunctionId], None]
+
+
+def _clean_engine(request: pytest.FixtureRequest) -> Engine:
+    engine: Engine = request.getfixturevalue("engine")
+    truncar_tudo(engine)
+    return engine
+
+
+@pytest.fixture(params=EMPLOYEE_REFERENCES)
+def employee_references(request: pytest.FixtureRequest) -> EmployeeReferencesUnderContract:
+    if request.param == "fake":
+        fake = InMemoryRecordReferences()
+        return EmployeeReferencesUnderContract(fake, fake.cite_employee)
+    if request.param == "scheduling":
+        schedules = PostgresScheduleRepository(_clean_engine(request))
+        return EmployeeReferencesUnderContract(
+            LocalScheduleReferences(ScheduleUsageFacade(schedules)),
+            lambda tenant, unit, employee: schedule_demanding(
+                schedules, tenant, unit, employee_id=employee
+            ),
+        )
+    if request.param == "timeclock":
+        links = PostgresClockPersonLinkRepository(_clean_engine(request))
+        return EmployeeReferencesUnderContract(
+            LocalClockLinkReferences(ClockLinkUsageFacade(links)),
+            lambda tenant, unit, employee: link_to_the_clock(links, tenant, unit, employee),
+        )
+    raise AssertionError(f"implementação desconhecida em quem cita o registro: {request.param!r}")
+
+
+@pytest.fixture(params=JOB_FUNCTION_REFERENCES)
+def job_function_references(request: pytest.FixtureRequest) -> JobFunctionReferencesUnderContract:
+    if request.param == "fake":
+        fake = InMemoryRecordReferences()
+        return JobFunctionReferencesUnderContract(
+            fake, lambda tenant, _unit, job_function: fake.cite_job_function(tenant, job_function)
+        )
+    if request.param == "scheduling":
+        schedules = PostgresScheduleRepository(_clean_engine(request))
+        return JobFunctionReferencesUnderContract(
+            LocalScheduleReferences(ScheduleUsageFacade(schedules)),
+            lambda tenant, unit, job_function: schedule_demanding(
+                schedules, tenant, unit, job_function_id=job_function
+            ),
+        )
+    raise AssertionError(f"implementação desconhecida em quem cita a função: {request.param!r}")

@@ -60,6 +60,7 @@ from tests.fakes.features.staff.in_memory_access_guard import (
     InMemoryAccessGuard,
 )
 from tests.fakes.features.staff.in_memory_identity_gateway import InMemoryIdentityGateway
+from tests.fakes.features.staff.in_memory_record_references import InMemoryRecordReferences
 from tests.fakes.features.staff.in_memory_staff_store import StaffFakes, staff_repositories
 from tests.fakes.shared.fake_id_generator import FakeIdGenerator
 
@@ -228,6 +229,8 @@ def overrides_de_use_case(fakes: StaffFakes, guard: AccessGuard) -> dict[object,
         # Stage 3.5 — `deactivate_employee` e `create_login_for_employee` pedem o
         # gateway; o fake basta para as rotas que não o exercitam, e o módulo de
         # R17 substitui por instância própria quando precisa observá-lo.
+        "references": (InMemoryRecordReferences(),),
+        "schedule_references": InMemoryRecordReferences(),
         "gateway": InMemoryIdentityGateway(),
         # Stage 3.7 — os use cases autorizam também (ADR 3.7.0001). O guard é o
         # **do ambiente**, e não um novo: o `InMemoryAccessGuard` só reconhece o

@@ -119,7 +119,7 @@ class EmployeeAlreadyExistsError(StaffApplicationError):
 
 
 class JobFunctionInUseError(StaffError):
-    """Remoção de função referenciada por algum funcionário (L-JF3).
+    """Remoção de função referenciada por algum funcionário (L-JF3) ou por alguma escala.
 
     A referência conta em **qualquer** unidade do tenant e
     **independentemente do estado** do funcionário: registro desligado ainda
@@ -130,10 +130,15 @@ class JobFunctionInUseError(StaffError):
     função de uma unidade em que algum registro — ativo ou desligado — a detém é
     recusado pela mesma razão e com o mesmo erro. Nos dois casos o pedido está
     correto e é **outro registro** que impede.
+
+    **Também a função pedida numa escala** (`by_schedule`, issue #194), em qualquer unidade e
+    data. A mensagem diz qual dos dois motivos é, porque a saída é outra, e não diz a unidade:
+    quem apaga pode não alcançá-la.
     """
 
-    def __init__(self, job_function_id: str) -> None:
-        super().__init__(f"função de trabalho em uso por algum funcionário: {job_function_id!r}")
+    def __init__(self, job_function_id: str, *, by_schedule: bool = False) -> None:
+        reason = "pedida em alguma escala" if by_schedule else "em uso por algum funcionário"
+        super().__init__(f"função de trabalho {reason}: {job_function_id!r}")
 
 
 class JobFunctionNotEnabledInUnitError(StaffError):
@@ -158,17 +163,18 @@ class JobFunctionNotEnabledInUnitError(StaffError):
 
 
 class EmployeeInUseError(StaffError):
-    """Remoção de funcionário referenciado por outro agregado (L-E5).
+    """Remoção de funcionário que a escala ou o ponto ainda cita (L-E5).
 
-    **Nasce sem produtor em v1**, e isso é declarado, não esquecido: nada no
-    escopo atual referencia o registro de funcionário. Quem passa a produzi-la
-    é o **Step 4** (alocação), quando a escala referenciar o registro — via a
-    FK da 3.3. Publicá-la agora evita que a 3.4/Step 4 retroajam o contrato do
-    port, o defeito exato que a 2.2→2.3 pagou (ADR 2.3.0003).
+    Quem a levanta é o `delete_employee`, pelo port `EmployeeReferences` (issue #194,
+    ADR 0.0.0043). O caminho é **desligar**: o registro fica, e com ele a escala e o ponto que o
+    citam. É conflito com estado já gravado.
     """
 
     def __init__(self, employee_id: str) -> None:
-        super().__init__(f"funcionário em uso por outro registro: {employee_id!r}")
+        super().__init__(
+            f"funcionário citado na escala ou no ponto não pode ser removido; "
+            f"desligue-o: {employee_id!r}"
+        )
 
 
 class EmployeeRelocationError(StaffError):

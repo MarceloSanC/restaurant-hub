@@ -48,6 +48,11 @@ método não-leitura de classe declarada em `*_repository.py`.
   mesma ordem, cada uma só com as faixas cujo **dia operacional** está em
   [first_day, last_day], na ordem e com o conteúdo de L-SC8. A escala sem faixa no recorte
   vem com a tupla vazia: o dia dela tem escala.
+- **L-SC11 — uso do registro** (issue #194). `exists_by_employee` = alguma alocação da unidade,
+  em escala de **qualquer** data, é do registro. Conta o estado gravado; o que só a trilha cita
+  (alocação já retirada) não conta.
+- **L-SC12 — uso da função** (issue #194). `exists_by_job_function` = alguma demanda do
+  restaurante, em **qualquer** unidade e data, pede a função, ainda que com quantidade zero.
 
 **Período e calendário são da criação** (Stage 4.4). Nenhuma mutação do domínio os muda — o
 calendário é fotografado (ADR 4.1.0009). `save` grava as faixas e a versão; uma escala que
@@ -63,6 +68,8 @@ from restaurant_hub.features.scheduling.application.dtos.commands import Schedul
 from restaurant_hub.features.scheduling.domain.entities.schedule import Schedule
 from restaurant_hub.features.scheduling.domain.entities.shift_band import ShiftBand
 from restaurant_hub.features.scheduling.domain.value_objects.identifiers import (
+    EmployeeId,
+    JobFunctionId,
     ScheduleId,
     TenantId,
     UnitId,
@@ -192,4 +199,14 @@ class ScheduleRepository(Protocol):
         self, tenant_id: TenantId, unit_id: UnitId, before: date, limit: int
     ) -> tuple[Schedule, ...]:
         """As escalas que terminam antes de `before`, mais recente primeiro (L-SC7)."""
+        ...
+
+    def exists_by_employee(
+        self, tenant_id: TenantId, unit_id: UnitId, employee_id: EmployeeId
+    ) -> bool:
+        """Se alguma escala da unidade aloca o registro (L-SC11)."""
+        ...
+
+    def exists_by_job_function(self, tenant_id: TenantId, job_function_id: JobFunctionId) -> bool:
+        """Se alguma escala do restaurante pede a função (L-SC12)."""
         ...

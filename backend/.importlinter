@@ -693,6 +693,9 @@ forbidden_modules =
 #
 # Stage 11.5 (ADR 11.5.0001): ordering envia o pedido da mesa ao PDV pelo `LocalTill`, que importa
 # só a `PosOrderFacade`.
+#
+# Issue #194 (ADR 0.0.0043): staff pergunta a scheduling e a timeclock se o registro ou a função
+# está em uso antes de apagar. São as únicas arestas que voltam: os dois já leem staff.
 [importlinter:contract:bc-independence]
 name = bounded contexts de features/ sao independentes (LAYOUT §1)
 type = independence
@@ -732,6 +735,8 @@ ignore_imports =
     restaurant_hub.features.hub.adapters.out.timeclock.* -> restaurant_hub.features.timeclock.application.facade
     restaurant_hub.features.delivery.adapters.out.pos.* -> restaurant_hub.features.pos.application.facade
     restaurant_hub.features.ordering.adapters.out.pos.* -> restaurant_hub.features.pos.application.facade
+    restaurant_hub.features.staff.adapters.out.scheduling.* -> restaurant_hub.features.scheduling.application.facade
+    restaurant_hub.features.staff.adapters.out.timeclock.* -> restaurant_hub.features.timeclock.application.facade
 unmatched_ignore_imports_alerting = error
 
 # Issue #246 — o ALCANCE dos use cases facade-only de identity. Eles não autorizam:

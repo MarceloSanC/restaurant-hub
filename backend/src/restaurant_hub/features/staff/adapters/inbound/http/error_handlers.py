@@ -115,9 +115,8 @@ STAFF_ERROR_STATUS: Final[dict[type[StaffFailure], int]] = {
     # por HTTP, e a razão é a mesma para as duas — o id é um UUID gerado dentro
     # do use case, nunca enviado pelo cliente, e a colisão exigiria que dois
     # UUID4 batessem. Nenhuma rota expõe uma entrada por onde produzi-las.
-    # Registrado aqui pela mesma razão que `EmployeeInUseError` e
-    # `EmployeeRelocationError` abaixo: para que ninguém gaste uma Task tentando
-    # produzi-las por e2e. Quem cobra a ausência é
+    # Registrado aqui pela mesma razão que `EmployeeRelocationError` abaixo: para
+    # que ninguém gaste uma Task tentando produzi-las por e2e. Quem cobra a ausência é
     # `test_toda_excecao_alcancavel_do_mapa_tem_cenario_e2e`.
     JobFunctionAlreadyExistsError: HTTP_CONFLICT,
     EmployeeAlreadyExistsError: HTTP_CONFLICT,
@@ -130,9 +129,7 @@ STAFF_ERROR_STATUS: Final[dict[type[StaffFailure], int]] = {
     # Inalcançável por requisição **isolada** — só um entrelace de duas a produz;
     # quem a prova pelo banco real é o teste de conduta de duas conexões.
     JobFunctionEnablementChangedError: HTTP_CONFLICT,
-    # `EmployeeInUseError` continua **sem produtor em v1** (nasce com o Step 4) e
-    # mesmo assim tem entrada própria: totalidade é sobre a hierarquia, não sobre
-    # o que é alcançável hoje. Não escrever e2e esperando produzi-la.
+    # A escala ou o ponto ainda cita o registro (issue #194).
     EmployeeInUseError: HTTP_CONFLICT,
     # 409 — as quatro recusas de **login** da Stage 3.5 (concept §6.1), todas
     # conflito com estado já gravado: o registro **já** tem login; o registro
