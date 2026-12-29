@@ -70,6 +70,18 @@ class InvalidAccessTokenError(IdentityApplicationError):
         super().__init__("token de acesso inválido")
 
 
+class ActorNotIssuedError(IdentityApplicationError):
+    """O ator que pede a ação não foi emitido por identity (issue #75, ADR 0.0.0037).
+
+    Quem o apresenta é um driver que o montou à mão, ou que alterou um ator emitido: nenhuma
+    credencial o sustenta. O ator de quem se autentica pela borda nunca chega aqui: sai do guard.
+    A mensagem nomeia o **tipo** recebido, nunca os campos.
+    """
+
+    def __init__(self, actor: object) -> None:
+        super().__init__(f"ator não emitido por identity: {type(actor).__name__}")
+
+
 class InvalidRefreshTokenError(IdentityApplicationError):
     """Refresh token desconhecido, expirado ou sem usuário correspondente.
 

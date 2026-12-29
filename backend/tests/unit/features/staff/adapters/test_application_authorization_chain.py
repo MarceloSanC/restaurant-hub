@@ -40,10 +40,14 @@ from restaurant_hub.features.identity.application.dtos.identifiers import (
 )
 from restaurant_hub.features.identity.application.dtos.tokens import AccessTokenClaims
 from restaurant_hub.features.identity.application.errors import (
+    ActorNotIssuedError,
     PermissionDeniedError,
     TenantNotVisibleError,
 )
-from restaurant_hub.features.identity.application.facade import IdentityAccessFacade
+from restaurant_hub.features.identity.application.facade import (
+    AccessPrincipal,
+    IdentityAccessFacade,
+)
 from restaurant_hub.features.identity.application.use_cases.authorize_action import (
     AuthorizeActionUseCase,
 )
@@ -63,6 +67,7 @@ from restaurant_hub.features.staff.adapters.out.identity.local_access_guard impo
     LocalAccessGuard,
 )
 from restaurant_hub.features.staff.application.ports.out.access_guard import AccessGuard
+from tests.fakes.features.identity.access_principals import NOT_ISSUED
 from tests.fakes.features.identity.fake_token_issuer import FakeTokenIssuer
 from tests.fakes.features.identity.in_memory_unit_repository import InMemoryUnitRepository
 from tests.fakes.features.identity.in_memory_user_repository import InMemoryUserRepository
@@ -207,9 +212,9 @@ def test_ca14_controle_positivo_o_dono_do_tenant_executa_o_mesmo_command(nome: s
     CENARIOS[nome].no_endereco_do_command(montagem, resultado)
 
 
-@pytest.mark.parametrize("ator_invalido", [None, object()], ids=["none", "objeto-qualquer"])
+@pytest.mark.parametrize("caso", NOT_ISSUED)
 @pytest.mark.parametrize("nome", sorted(CENARIOS))
-def test_ator_que_nao_e_ator_falha_fechado_sem_efeito(nome: str, ator_invalido: object) -> None:
+def test_ator_que_identity_nao_emitiu_falha_fechado_sem_efeito(nome: str, caso: str) -> None:
     """Concept 3.7 §6 — `actor=None` (ou um objeto qualquer) vindo de um driver não-HTTP.
 
     `Actor = object`, então o command constrói. Quem recusa é a cadeia de produção.
@@ -220,12 +225,18 @@ def test_ator_que_nao_e_ator_falha_fechado_sem_efeito(nome: str, ator_invalido: 
     chegar a identity. O teste trava as duas metades: que recusa, e que nada
     acontece antes. Uma mudança que passasse a aceitar `None` como "ator
     anônimo" reprova aqui.
+
+    Desde a issue #75 os casos são os de `NOT_ISSUED`, os mesmos que o fake cobra: o ator
+    montado à mão com os valores do **dono**, que executaria o command se fosse o emitido
+    (controle positivo acima), é recusado pela fachada com `ActorNotIssuedError`.
     """
     identidade = _identidade()
+    ator_invalido = NOT_ISSUED[caso](_ator(identidade, Role.OWNER, _VITIMA))
+    recusa = ActorNotIssuedError if isinstance(ator_invalido, AccessPrincipal) else TypeError
     montagem = _montar(CENARIOS[nome].classe, identidade.guard)
     chamadas_ao_store = len(montagem.fakes.store.calls)
 
-    with pytest.raises(TypeError, match="ator não autenticado por este guard"):
+    with pytest.raises(recusa, match=r"ator não (autenticado por este guard|emitido por identity)"):
         _executar(montagem, nome, ator_invalido)
 
     assert montagem.fakes.store.calls[chamadas_ao_store:] == []

@@ -409,3 +409,13 @@ por um ator e **autorizam o próprio alvo** como primeira instrução, com `view
 `manage_tenant` no restaurante do command. Os dois entram em `CENARIOS`, `_MATRIZ_R3` e `_FORMA_R3`
 de `test_use_cases_authorize.py`. O inventário passa a vinte e sete use cases na pasta, treze
 afetados e catorze exclusões nomeadas. Nota *append-only*; o corpo acima não foi editado.
+
+## Nota — `IssueSystemActorUseCase` entra no inventário como facade-only
+
+**2026-12-28 — issue #75 ([ADR 0.0.0037](./0_0_0037-only-identity-issues-actors-and-commands-act-as-a-system-actor.md)).**
+Emite o ator de sistema que a §Decision 5 esperava. Não autoriza porque não há ator antes dele: a
+autoridade é a de quem opera o processo. Só a fachada o chama, e ele entra em `_EXCLUSOES` e
+`_FACADE_ONLY` de `test_use_cases_authorize.py` e no contrato `identity-facade-only-reach`. O inventário
+passa a vinte e oito use cases na pasta, treze afetados e quinze exclusões nomeadas. O resíduo de
+§Consequences para os use cases **de identity** continua: eles recebem `actor_id`, não um ator. Nota
+*append-only*; o corpo acima não foi editado.

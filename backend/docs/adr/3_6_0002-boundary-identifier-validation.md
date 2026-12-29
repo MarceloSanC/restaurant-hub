@@ -5,7 +5,7 @@ when-use: Reference when adding a route or a request field that carries an ident
 keywords: [adr, http, validation, identifier, nul-byte, 500, boundary, staff, fastapi]
 status: accepted
 created_at: 2026-08-18
-updated_at: 2026-08-18
+updated_at: 2026-12-28
 adr_id: 3.6.0002
 decision: A single adapter-level validator rejects empty, whitespace-only or NUL-containing identifiers arriving from path, query or body, raising staff's InvalidIdentifierError (422) after authentication and before any authorization call or use case
 context_stage: 3.6-staff-http
@@ -196,3 +196,12 @@ that hides a client defect — but the reason is hygiene, not crash prevention.
 - `docs/roadmap.md` — block Stage 3.6, inherited `[finding]`
 - ADR 3.4.0003 (NUL in domain names — and its stated limit), ADR 2.3.0005,
   ADR 2.4.0003, ADR 3.4.0002
+
+## Nota — drivers fora do HTTP
+
+**2026-12-28 — issue #76 ([ADR 0.0.0037](./0_0_0037-only-identity-issues-actors-and-commands-act-as-a-system-actor.md)
+§Decision 5).** A regra desta decisão passa a valer também fora da borda HTTP, dividida em duas: a
+fachada de acesso de identity recusa `tenant_id` e `unit_id` inválidos (os mesmos três casos) antes de
+qualquer repositório, para todos os bounded contexts; os demais identificadores são do driver que os
+recebe, na entrada dele. As bordas HTTP não mudam, e as rotas de identity seguem com a lacuna declarada
+em §Consequences. Nota *append-only*; o corpo acima não foi editado.

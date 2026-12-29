@@ -20,6 +20,7 @@ references:
   - ../../adr/0_0_0029-platform-admin-acts-as-owner-in-a-restaurant.md
   - ../../adr/0_0_0035-listing-accounts-and-editing-role-and-units.md
   - ../../adr/0_0_0036-account-deactivation-is-a-flag-every-access-path-reads.md
+  - ../../adr/0_0_0037-only-identity-issues-actors-and-commands-act-as-a-system-actor.md
   - ../../adr/2_1_0001-identity-aggregates-and-membership.md
   - ../../adr/2_1_0002-platform-admin-without-tenant.md
   - ../../adr/2_2_0001-revocable-refresh-session-port.md
@@ -358,6 +359,16 @@ chamam (idem, §Decision 2). A fachada **não** resolve o tenant omitido — a o
 significado no contrato de quem chama (idem, §Decision 2); autenticar a requisição continua no
 adapter de entrada de identity, que publica o `AccessPrincipal` da fachada (idem, §Decision 3).
 
+**Antes do passo 1, a fachada confere quem chama e o alvo** ([ADR 0.0.0037](../../adr/0_0_0037-only-identity-issues-actors-and-commands-act-as-a-system-actor.md)): ator que identity não emitiu e
+identificador vazio, em branco ou com byte NUL são recusados com erro tipado, antes de qualquer
+repositório. Vale para todo BC, sem que o tradutor dele repita a regra.
+
+**Ator de sistema.** Comando agendado não tem usuário: age por um ator que identity emite
+(`IdentitySystemActorFacade`), preso a **um** restaurante e a **uma** finalidade. Cada finalidade tem o
+seu conjunto fixo e mínimo de permissões (`SystemPurpose`), que nunca inclui a plataforma, as contas
+nem o restaurante inteiro. Ele passa pelos eixos acima sem bypass nenhum, inclusive o de unidade. Não é
+conta nem papel, e a borda HTTP não o emite (idem).
+
 **"Não se concede o que não se detém" — nas rotas de tenant.** Criar ou convidar um usuário de
 papel `P` exige do ator `manage_users` **mais todas as permissões de `P`**, derivado do mapa de
 papéis, uma autorização por permissão e **uma por unidade pedida**
@@ -664,11 +675,11 @@ id nem papel do dono) — fechar isso exigiria rever a unicidade global (idem, �
 Pontos em que os insumos ratificados **não fixam** a regra. Nenhum é decidido aqui; cada um tem a
 sua âncora de origem.
 
-- **Autenticidade do ator fora da borda HTTP** — os use cases recusam o ator não **autorizado**,
-  não o ator forjado: um driver em processo que fabrique o identificador de um `platform_admin`
-  passa ([ADR 0.0.0020](../../adr/0_0_0020-identity-use-cases-authorize-their-own-target.md)
-  §Consequences). Ator de sistema ou delegado — issue #75; e o seed do primeiro `platform_admin`,
-  que não tem ator que o autorize, fica para a Stage que o criar.
+- **Autenticidade do ator nos use cases de identity** — para os outros BCs a fachada recusa o ator
+  forjado (§3.4), mas os use cases de identity recebem só o identificador: um driver em processo que
+  os chame direto com o de um `platform_admin` passa ([ADR 0.0.0020](../../adr/0_0_0020-identity-use-cases-authorize-their-own-target.md)
+  §Consequences). O seed do primeiro `platform_admin`, que não tem ator que o autorize, fica para a
+  Stage que o criar.
 - **Vincular login existente a registro de staff** (editar as unidades de um usuário entrou pela
   issue #328, §3.5) — o gerente ou dono que também trabalha na escala
   — issue #107; a regra de fim de vínculo a aplicar é a do

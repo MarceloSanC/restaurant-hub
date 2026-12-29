@@ -42,13 +42,16 @@ from dataclasses import dataclass
 
 from fastapi import Request
 
+from restaurant_hub.features.identity.application.dtos.access_principal import (
+    AccessPrincipal,
+    issue_user_principal,
+)
 from restaurant_hub.features.identity.application.dtos.commands import (
     AuthorizeActionCommand,
 )
 from restaurant_hub.features.identity.application.dtos.results import AuthorizedActor
 from restaurant_hub.features.identity.application.dtos.tokens import AccessTokenClaims
 from restaurant_hub.features.identity.application.errors import InvalidAccessTokenError
-from restaurant_hub.features.identity.application.facade import AccessPrincipal
 from restaurant_hub.features.identity.application.ports.out.token_issuer import TokenIssuer
 from restaurant_hub.features.identity.application.use_cases._owner_access import (
     acting_tenant_of,
@@ -162,11 +165,14 @@ class IdentityGuard:
         `request` é `object` porque é assim que o port de staff o declara.
         Qualquer coisa que não seja uma requisição HTTP não tem credencial a
         verificar, e falha **fechado**, com o mesmo 401 de um header ausente.
+
+        É a única emissão de ator da borda HTTP, e emite só usuário: o ator de sistema
+        dos comandos fora do HTTP nasce em `issue_system_actor` (ADR 0.0.0037).
         """
         if not isinstance(request, Request):
             raise InvalidAccessTokenError()
         claims = self.authenticate(request).claims
-        return AccessPrincipal(
+        return issue_user_principal(
             user_id=claims.subject,
             tenant_id=claims.tenant_id,
             acting_tenant_id=acting_tenant_of(claims),
