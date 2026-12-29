@@ -28,6 +28,7 @@ tem dono lá na issue #272 (rota composta de "minha escala").
 | 14 | **Limites de tamanho** em nomes e listas | Nome de 5 MiB é aceito; alguns extremos dão 500 (auditoria de 2026-09-28); o nome do insumo também não tem teto | tetos no cliente (nome ≤ 120, horas ≤ 80) | validação no domínio |
 | 19 | **Quem lançou, com nome**, no histórico do estoque | `recorded_by` é só o id da conta, e o `GET /users` do gerente não traz a do dono: o gerente vê o lançamento do dono sem saber de quem é | resolve o id pelo `GET /users`; sem a conta, escreve "Conta fora do seu acesso" | nome ou e-mail do autor em `GET …/stock/{i}/entries` |
 | 20 | **Chave de idempotência na entrada e na perda** | As duas somam a cada envio; se a resposta se perde, repetir pode lançar em dobro (limite declarado no ADR 9.2.0001 do backend) | avisa para conferir o saldo e o histórico antes de repetir, e relê os dois | id do lançamento gerado pelo cliente, aceito no `POST` |
+| 23 | **Quem importou ou sincronizou a venda, com nome** | `imported_by` é só o id da conta, e o `GET /users` do gerente não traz a do dono (o mesmo caso do #19) | resolve o id pelo `GET /users`; sem a conta, escreve "Conta fora do seu acesso" | nome ou e-mail do autor em `GET …/sales/days/{day}` |
 
 ## Pedidos da escala (descobertos no editor; a 4.5 fechou sem atendê-los)
 
@@ -39,10 +40,11 @@ tem dono lá na issue #272 (rota composta de "minha escala").
 
 ## Atendidos
 
-Fechados na Stage 3.1 do frontend (backend `211d02be`), na Stage 2.1 (backend `294d3463`) e nas issues #13 (backend #282, PR #284), #342, #361 e #365.
+Fechados na Stage 3.1 do frontend (backend `211d02be`), na Stage 2.1 (backend `294d3463`) e nas issues #13 (backend #282, PR #284), #342, #361, #365 e #402.
 
 | Stage do backend | Recurso | Rota real | Diferença para o previsto |
 |---|---|---|---|
+| 10.1 | venda por dia | `GET /units/{u}/sales?month=AAAA-MM`, `GET …/sales/days/{day}`, `POST …/sales/imports` com `manage_sales` (dono e gerente) | não havia contrato previsto; o corpo da importação é o próprio CSV (`text/csv`), não um formulário; o arquivo entra inteiro ou é recusado com `problems` (linha, coluna, motivo; até 50) e `problem_count`; cada dia do arquivo substitui o que havia; a resposta diz `replaced`, mas não o total anterior, que a SPA lê antes de enviar; dia sem importação não vem na lista e é 404 `sales_day_not_found`. Consumido na issue #402 |
 | 9.2 | estoque de insumos | `GET /units/{u}/stock`, `GET …/stock/{i}/entries?before&limit`, `POST …/stock/{i}/receipts`, `…/losses`, `…/counts` e `…/reversals`, `POST`/`DELETE /units/{u}/ingredients[/{i}]` com `manage_stock`; `PATCH /ingredients/{i}` com `manage_tenant` | não havia contrato previsto; quantidade é texto decimal com ponto, na escala da medida; saldo negativo é aceito; estorno só depois da última contagem; apagar só sem lançamento em nenhuma unidade. Consumido na issue #365 |
 | 9.1 | produtos vendidos | `GET /products?limit&offset&include_inactive`, `POST /products`, `PUT /products/{p}` com `manage_products` | não havia contrato previsto; sem rota por id nem de apagar (desativar é o `PUT` com `active: false`); `expected_version` velho é 409 `product_version_conflict`; o desativado continua dono do `pos_code`. Consumido na issue #365 |
 | 5.2 | auto-preenchimento | `POST /units/{u}/schedules/{id}/autofill-preview` `{expected_version}` com `manage_schedule` → `{operations, unfilled, fairness}`; aplicar é o `POST …/publications` de sempre, com as operações como vieram | motivo da vaga é `no_active_holder` ou `holders_impeded`, com os impedimentos de cada pessoa em `impediments`; versão velha é 409 `schedule_version_conflict`; a proposta pode passar das 500 operações de um lote, e a SPA a aplica em partes (as 500 primeiras; publicadas, uma proposta nova para o resto). Consumido na issue #361 |

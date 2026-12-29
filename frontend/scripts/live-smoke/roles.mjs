@@ -46,10 +46,12 @@ const PERMISSIONS = {
     'manage_tenant', 'manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule',
     'manage_schedule', 'view_own_schedule', 'manage_schedule_settings', 'view_schedule_settings',
     'deactivate_users', 'manage_products', 'manage_stock', 'view_timeclock', 'view_hub',
+    'manage_sales', 'manage_pos_connection',
   ],
   manager: [
     'manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'manage_schedule',
     'view_own_schedule', 'view_schedule_settings', 'manage_products', 'manage_stock', 'view_timeclock', 'view_hub',
+    'manage_sales',
   ],
   hr: [
     'manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule',
@@ -70,12 +72,14 @@ const ACCOUNTS = [
  * Itens do menu lateral que o roteiro confere (`src/app/navigation.ts`), reconhecidos pelo path
  * do link — o rótulo pode mudar sem quebrar o roteiro. Os de escala dependem também do módulo
  * "Escala" ligado no restaurante, e Estoque e Produtos, do módulo "Estoque" (os dois são o default).
+ * Vendas depende do módulo "Vendas" (`pos`), também ligado por default.
  */
 const NAV_ITEMS = [
   { name: 'Restaurantes', path: /^\/plataforma\/restaurantes$/, shown: (role, can) => can('manage_platform') },
   { name: 'Equipe', path: /^\/u\/[^/]+\/equipe$/, shown: (role, can) => tenantUnitRole(role) && can('manage_staff') },
   { name: 'Escala', path: /^\/u\/[^/]+\/escala$/, shown: (role, can) => tenantUnitRole(role) && can('view_schedule') },
   { name: 'Estoque', path: /^\/u\/[^/]+\/estoque$/, shown: (role, can) => tenantUnitRole(role) && can('manage_stock') },
+  { name: 'Vendas', path: /^\/u\/[^/]+\/vendas$/, shown: (role, can) => tenantUnitRole(role) && can('manage_sales') },
   { name: 'Minha escala', path: /^\/minha-escala$/, shown: (role, can) => role !== 'platform_admin' && can('view_own_schedule') },
   { name: 'Funções', path: /^\/funcoes$/, shown: (role, can) => role !== 'platform_admin' && can('manage_job_functions') },
   { name: 'Produtos', path: /^\/produtos$/, shown: (role, can) => role !== 'platform_admin' && can('manage_products') },
@@ -386,6 +390,40 @@ async function runAccount(account) {
       await step('estoque pela URL', async () => {
         await visit(page, navPath(/^\/u\/[^/]+\/equipe$/).replace(/equipe$/, 'estoque'), 'Estoque')
         report((await mainText(page)).includes('Acesso negado'), label, 'estoque pela URL: "Acesso negado"', 'não negou')
+      })
+    }
+
+    // Vendas (Stage 10.1 do backend): o mês, um dia aberto e a tela de importar; não envia arquivo.
+    if (can('manage_sales') && tenantUnitRole(role)) {
+      await step('vendas', async () => {
+        const path = navPath(/^\/u\/[^/]+\/vendas$/)
+        if (!path) throw new Error('sem link de Vendas no menu (módulo Vendas desligado?)')
+        await visit(page, path, 'Vendas')
+        const text = await mainText(page)
+        const rows = await page.$$eval('main ul[aria-label="Dias do mês"] > li', (items) => items.length)
+        report(rows > 0 && text.includes('Total do mês'), label, 'vendas: dias do mês da rota real', text.slice(0, 160))
+        if (rows > 0) {
+          await page.evaluate(() => document.querySelector('main ul[aria-label="Dias do mês"] button').click())
+          await page.waitForFunction(
+            () => {
+              const sheet = document.querySelector('[role="dialog"]')
+              return sheet && !sheet.querySelector('[aria-busy="true"]')
+            },
+            { timeout: TIMEOUT },
+          )
+          const day = await page.evaluate(() => document.querySelector('[role="dialog"]').innerText.replace(/\s+/g, ' '))
+          report(/Dia não importado|Sem venda neste dia|em \d+ produto/.test(day), label, 'vendas: o dia abre', day.slice(0, 160))
+        }
+        await visit(page, `${path}/importar`, 'Importar vendas')
+        const ready = (await hasButton(page, 'Baixar modelo')) && (await page.$('main input[type="file"]')) !== null
+        report(ready, label, 'vendas: importar oferece o modelo e o campo de arquivo', (await mainText(page)).slice(0, 160))
+      })
+    }
+    // Vendas pela URL: o faturamento é negado ao RH.
+    if (!can('manage_sales') && navPath(/^\/u\/[^/]+\/equipe$/)) {
+      await step('vendas pela URL', async () => {
+        await visit(page, navPath(/^\/u\/[^/]+\/equipe$/).replace(/equipe$/, 'vendas'), 'Vendas')
+        report((await mainText(page)).includes('Acesso negado'), label, 'vendas pela URL: "Acesso negado"', 'não negou')
       })
     }
 
