@@ -177,7 +177,7 @@ graph LR
 | 7 | Ponto (Control iD) | Previsto × realizado visível sem conferência manual | in_progress | 7.1 → 7.5 |
 | 8 | Hub v1 | Diretores analisam a operação (cobertura, cumprimento, extras) por unidade e na Unidade Geral | not_started | 8.1 → 8.2 |
 | 9 | Estoque de insumos | Entrada por NF, baixa por fechamento × ficha técnica, alertas de reposição | in_progress | 9.1 → 9.7 |
-| 10 | Integração Eyemobile | Fechamento de caixa entra sozinho no sistema | not_started | 10.1 → 10.6 |
+| 10 | Integração Eyemobile | Fechamento de caixa entra sozinho no sistema | in_progress | 10.1 → 10.6 |
 | 11 | Pedidos em mesa | Cliente pede por tablet na mesa ou QR code | not_started | 11.1 → 11.5 |
 | 12 | Delivery | Entregadores e rotas gerenciados | not_started | 12.1 → 12.5 |
 | 13 | Auto-cadastro e cobrança | Dono se cadastra, paga e usa sem intervenção do admin | not_started | 13.1 → 13.6 |
@@ -236,7 +236,7 @@ graph LR
 | `9.6-sales-depletion` | Baixa do estoque pela venda do dia | vertical (inventory) + catalog, pos (fachadas) | draft | `9.5-recipes`, `10.1-daily-sales-import` |
 | `9.7-replenishment-alerts` | Ponto de reposição e avisos | vertical (inventory) | draft | `9.2-inventory-ledger` |
 | `10.1-daily-sales-import` | Venda diária por arquivo, com totais do dia e do mês | vertical (pos) | done | `2.7-identity-application-authorization` |
-| `10.2-eyemobile-adapter` | Cliente da API do Eyemobile | adapters/out/eyemobile (pos) | draft | `10.1-daily-sales-import` |
+| `10.2-eyemobile-adapter` | Cliente da API do Eyemobile | adapters/out/eyemobile (pos) | done | `10.1-daily-sales-import` |
 | `10.3-eyemobile-connection` | Chaves, loja por unidade e sincronização manual | vertical (pos) | draft | `10.2-eyemobile-adapter` |
 | `10.4-scheduled-sales-sync` | Comando de sincronização diária | adapters/inbound/cli (pos) | draft | `10.3-eyemobile-connection` |
 | `10.5-catalog-import-from-pos` | Produtos trazidos do PDV | vertical (catalog) + pos (fachada) | draft | `9.1-catalog-products`, `10.3-eyemobile-connection` |
@@ -608,6 +608,7 @@ esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que em
 | 2026-12-28 | Stage `9.1-catalog-products` concluída (`done`): BC `catalog` com produto (nome, grupo, ativo, código no PDV), rotas de cadastro, edição e lista, fachada de leitura e permissão `manage_products` (ADRs 9.1.0001 e 9.1.0002, migration `0013`). Step 9 passa a `in_progress` | Execução da Stage 9.1 — issue #340 |
 | 2026-12-28 | Stage `9.2-inventory-ledger` concluída (`done`): cria o BC `inventory` com insumos, livro de lançamentos só de acréscimo, contagem, estorno e saldo por unidade; doc de domínio `inventory/stock-ledger.md`, ADRs 9.2.0001 e 9.2.0002 | Execução da Stage 9.2 — issue #341 |
 | 2026-12-28 | Stage `10.1-daily-sales-import` concluída (`done`): cria o BC `pos` com a venda do dia por unidade e código do PDV, importada de um CSV em modelo nosso; reimportar o dia substitui; totais do dia e do mês, fachada de leitura e permissão `manage_sales` (ADRs 10.1.0001 a 10.1.0003, migration `0016`); doc de domínio `pos/daily-sales.md` | Execução da Stage 10.1 — issue #353 |
+| 2026-12-28 | Stage `10.2-eyemobile-adapter` concluída (`done`): port `SalesFeed` e cliente da API pública do Eyemobile (lojas, produtos e vendas por dia do turno), testado contra um servidor falso montado pela especificação 1.10.0; suposições num módulo só e lista do que falta provar com a chave na 10.6 (ADR 10.2.0001). Step 10 passa a `in_progress` | Execução da Stage 10.2 — issue #372 |
 
 ## Próxima revisão de roadmap
 
