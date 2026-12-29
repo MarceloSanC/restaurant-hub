@@ -33,7 +33,7 @@ export function RunCard({ unitId, run, courierName }: { unitId: string; run: Del
         {run.status === 'en_route' && `, ${settledStops} com desfecho`} · {time}
       </p>
       <p className="flex items-center justify-between gap-2 text-sm text-foreground">
-        {run.status === 'cancelled' ? 'Não saiu' : <span className="tabular">{formatCurrency(due)} a receber</span>}
+        {run.status === 'cancelled' ? 'Não saiu' : <span className="tabular">{`${formatCurrency(due)} ${run.status === 'finished' ? 'recebidos' : 'a receber'}`}</span>}
         <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
       </p>
     </li>

@@ -35,6 +35,9 @@ describe('DeliveriesPage — lista do dia', () => {
     await render()
     await screen.findByRole('list', { name: 'Entregas' })
     expect(headings('Saídas')).toEqual(['Saída de Rita Moraes', 'Saída de Carlos Lima', 'Saída de Rita Moraes'])
+    const runs = within(screen.getByRole('list', { name: 'Saídas' })).getAllByRole('listitem')
+    expect(runs[1]).toHaveTextContent(/185,30 a receber/)
+    expect(runs[2]).toHaveTextContent(/^.*R\$\s0,00 recebidos$/)
     expect(headings('Entregas')).toEqual([
       'Renato Dias', 'Laura Siqueira', 'Otávio Brandão', 'Helena Couto', 'Igor Bastos', 'Sônia Prates', 'Marcos Teles', 'Beatriz Nogueira',
     ])
