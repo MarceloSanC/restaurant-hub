@@ -1,6 +1,7 @@
 """Fake in-memory do `DeliveryRepository`, sob as mesmas leis L-DE* do adapter Postgres."""
 
 import dataclasses
+from collections.abc import Collection
 from datetime import datetime
 
 from restaurant_hub.features.delivery.application.errors import (
@@ -27,12 +28,16 @@ class InMemoryDeliveryRepository:
     def add(self, delivery: Delivery) -> None:
         self._deliveries[delivery.id] = delivery
 
-    def update(self, delivery: Delivery) -> None:
+    def check(self, delivery: Delivery) -> None:
+        """A recusa de `update`, sem gravar: o fake de saídas a confere antes de gravar tudo."""
         stored = self.find_by_id(delivery.tenant_id, delivery.unit_id, delivery.id)
         if stored is None:
             raise DeliveryNotFoundError(delivery.id)
         if stored.version != delivery.version - 1:
             raise DeliveryVersionConflictError(delivery.version - 1, stored.version)
+
+    def update(self, delivery: Delivery) -> None:
+        self.check(delivery)
         self._deliveries[delivery.id] = delivery
 
     def find_by_id(
@@ -42,6 +47,12 @@ class InMemoryDeliveryRepository:
         if found is None or (found.tenant_id, found.unit_id) != (tenant_id, unit_id):
             return None
         return found
+
+    def list_by_ids(
+        self, tenant_id: TenantId, unit_id: UnitId, delivery_ids: Collection[DeliveryId]
+    ) -> tuple[Delivery, ...]:
+        found = (self.find_by_id(tenant_id, unit_id, item) for item in set(delivery_ids))
+        return tuple(delivery for delivery in found if delivery is not None)
 
     def list_created_between(
         self, tenant_id: TenantId, unit_id: UnitId, start: datetime, end: datetime

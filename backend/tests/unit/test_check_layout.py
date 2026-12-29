@@ -1464,6 +1464,10 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         "DeliveryRepository.add",
         "DeliveryRepository.update",
         "DeliveryRepository.erase_customer_data",
+        # Stage 12.3: a saída e as entregas que ela muda, numa gravação só.
+        "DeliveryRunRepository.add",
+        "DeliveryRunRepository.update",
+        "DeliveryRunRepository.close_delivery",
         # Stage 9.4: nota de compra com os lançamentos dela, e a ligação de item de fornecedor.
         "InvoiceRepository.receive",
         "InvoiceRepository.reverse",

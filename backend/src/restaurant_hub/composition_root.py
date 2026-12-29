@@ -138,8 +138,16 @@ from restaurant_hub.features.delivery.adapters.out.postgres.courier_repository i
 from restaurant_hub.features.delivery.adapters.out.postgres.delivery_repository import (
     PostgresDeliveryRepository,
 )
+
+# --- delivery: a saída (Stage 12.3), num bloco próprio
+from restaurant_hub.features.delivery.adapters.out.postgres.delivery_run_repository import (
+    PostgresDeliveryRunRepository,
+)
 from restaurant_hub.features.delivery.application.ports.out.access_guard import (
     AccessGuard as DeliveryAccessGuard,
+)
+from restaurant_hub.features.delivery.application.use_cases.cancel_run import (
+    CancelRunUseCase,
 )
 from restaurant_hub.features.delivery.application.use_cases.complete_delivery import (
     CompleteDeliveryUseCase,
@@ -150,6 +158,12 @@ from restaurant_hub.features.delivery.application.use_cases.create_courier impor
 from restaurant_hub.features.delivery.application.use_cases.create_delivery import (
     CreateDeliveryUseCase,
 )
+from restaurant_hub.features.delivery.application.use_cases.create_run import (
+    CreateRunUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.depart_run import (
+    DepartRunUseCase,
+)
 from restaurant_hub.features.delivery.application.use_cases.dispatch_delivery import (
     DispatchDeliveryUseCase,
 )
@@ -159,17 +173,29 @@ from restaurant_hub.features.delivery.application.use_cases.erase_customer_data 
 from restaurant_hub.features.delivery.application.use_cases.fail_delivery import (
     FailDeliveryUseCase,
 )
+from restaurant_hub.features.delivery.application.use_cases.get_run import (
+    GetRunUseCase,
+)
 from restaurant_hub.features.delivery.application.use_cases.list_couriers import (
     ListCouriersUseCase,
 )
 from restaurant_hub.features.delivery.application.use_cases.list_deliveries import (
     ListDeliveriesUseCase,
 )
+from restaurant_hub.features.delivery.application.use_cases.list_runs import (
+    ListRunsUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.record_stop_outcome import (
+    RecordStopOutcomeUseCase,
+)
 from restaurant_hub.features.delivery.application.use_cases.update_courier import (
     UpdateCourierUseCase,
 )
 from restaurant_hub.features.delivery.application.use_cases.update_delivery import (
     UpdateDeliveryUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.update_run import (
+    UpdateRunUseCase,
 )
 from restaurant_hub.features.identity.adapters.inbound.http import (
     dependencies as dependencies_module,
@@ -894,6 +920,14 @@ class ApplicationDependencies:
     delivery_list_deliveries: ListDeliveriesUseCase
     # Sem rota: roda pelo comando `scripts/erase_delivery_customer_data.py` (ADR 12.1.0002).
     delivery_erase_customer_data: EraseCustomerDataUseCase
+    # Stage 12.3 — a saída.
+    delivery_cancel_run: CancelRunUseCase
+    delivery_create_run: CreateRunUseCase
+    delivery_depart_run: DepartRunUseCase
+    delivery_get_run: GetRunUseCase
+    delivery_list_runs: ListRunsUseCase
+    delivery_record_stop_outcome: RecordStopOutcomeUseCase
+    delivery_update_run: UpdateRunUseCase
     # Anotado com o port, como o guard dos outros BCs.
     delivery_access_guard: DeliveryAccessGuard
 
@@ -1169,6 +1203,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     # o dos outros BCs, e o fuso da unidade lido de identity, sobre o mesmo repositório de unidades.
     delivery_couriers = PostgresCourierRepository(engine)
     delivery_deliveries = PostgresDeliveryRepository(engine)
+    delivery_runs = PostgresDeliveryRunRepository(engine)
     delivery_access_guard = DeliveryLocalAccessGuard(
         access=IdentityAccessFacade(authorize_action=authorize_action),
         authenticate_request=guard.authenticate_principal,
@@ -1702,16 +1737,20 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         delivery_dispatch_delivery=DispatchDeliveryUseCase(
             deliveries=delivery_deliveries,
             couriers=delivery_couriers,
+            runs=delivery_runs,
+            ids=id_generator,
             clock=clock,
             guard=delivery_access_guard,
         ),
         delivery_complete_delivery=CompleteDeliveryUseCase(
             deliveries=delivery_deliveries,
+            runs=delivery_runs,
             clock=clock,
             guard=delivery_access_guard,
         ),
         delivery_fail_delivery=FailDeliveryUseCase(
             deliveries=delivery_deliveries,
+            runs=delivery_runs,
             clock=clock,
             guard=delivery_access_guard,
         ),
@@ -1724,6 +1763,51 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         delivery_erase_customer_data=EraseCustomerDataUseCase(
             deliveries=delivery_deliveries,
             clock=clock,
+        ),
+        delivery_cancel_run=CancelRunUseCase(
+            runs=delivery_runs,
+            deliveries=delivery_deliveries,
+            clock=clock,
+            guard=delivery_access_guard,
+        ),
+        delivery_create_run=CreateRunUseCase(
+            runs=delivery_runs,
+            deliveries=delivery_deliveries,
+            couriers=delivery_couriers,
+            ids=id_generator,
+            clock=clock,
+            guard=delivery_access_guard,
+        ),
+        delivery_depart_run=DepartRunUseCase(
+            runs=delivery_runs,
+            deliveries=delivery_deliveries,
+            couriers=delivery_couriers,
+            clock=clock,
+            guard=delivery_access_guard,
+        ),
+        delivery_get_run=GetRunUseCase(
+            runs=delivery_runs,
+            deliveries=delivery_deliveries,
+            guard=delivery_access_guard,
+        ),
+        delivery_list_runs=ListRunsUseCase(
+            runs=delivery_runs,
+            deliveries=delivery_deliveries,
+            timezones=delivery_timezones,
+            clock=clock,
+            guard=delivery_access_guard,
+        ),
+        delivery_record_stop_outcome=RecordStopOutcomeUseCase(
+            runs=delivery_runs,
+            deliveries=delivery_deliveries,
+            clock=clock,
+            guard=delivery_access_guard,
+        ),
+        delivery_update_run=UpdateRunUseCase(
+            runs=delivery_runs,
+            deliveries=delivery_deliveries,
+            couriers=delivery_couriers,
+            guard=delivery_access_guard,
         ),
         delivery_access_guard=delivery_access_guard,
         inventory_link_supplier_item=LinkSupplierItemUseCase(
@@ -1983,6 +2067,15 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             delivery_router_module._get_complete_delivery: lambda: deps.delivery_complete_delivery,
             delivery_router_module._get_fail_delivery: lambda: deps.delivery_fail_delivery,
             delivery_router_module._get_list_deliveries: lambda: deps.delivery_list_deliveries,
+            delivery_router_module._get_cancel_run: lambda: deps.delivery_cancel_run,
+            delivery_router_module._get_create_run: lambda: deps.delivery_create_run,
+            delivery_router_module._get_depart_run: lambda: deps.delivery_depart_run,
+            delivery_router_module._get_get_run: lambda: deps.delivery_get_run,
+            delivery_router_module._get_list_runs: lambda: deps.delivery_list_runs,
+            delivery_router_module._get_record_stop_outcome: lambda: (
+                deps.delivery_record_stop_outcome
+            ),
+            delivery_router_module._get_update_run: lambda: deps.delivery_update_run,
         }
     )
 

@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from typing import Final
 
 from restaurant_hub.features.delivery.domain.exceptions.errors import (
+    InactiveCourierError,
     InvalidCourierNameError,
     InvalidDeliveryRecordError,
 )
@@ -58,6 +59,15 @@ class Courier:
         return dataclasses.replace(
             self, name=name, phone=phone, active=active, version=self.version + 1
         )
+
+    def require_active(self) -> None:
+        """Recusa o entregador desativado.
+
+        Raises:
+            InactiveCourierError: está desativado.
+        """
+        if not self.active:
+            raise InactiveCourierError(self.id)
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Courier):

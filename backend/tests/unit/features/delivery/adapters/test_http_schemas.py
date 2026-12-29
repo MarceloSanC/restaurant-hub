@@ -6,13 +6,18 @@ import pytest
 from pydantic import BaseModel, ValidationError
 
 from restaurant_hub.features.delivery.adapters.inbound.http.schemas import (
+    CancelRunRequest,
     CompleteDeliveryRequest,
     CreateCourierRequest,
     CreateDeliveryRequest,
+    CreateRunRequest,
+    DepartRunRequest,
     DispatchDeliveryRequest,
     FailDeliveryRequest,
+    FailStopRequest,
     UpdateCourierRequest,
     UpdateDeliveryRequest,
+    UpdateRunRequest,
     to_amount,
 )
 from restaurant_hub.features.delivery.domain.exceptions.errors import InvalidAmountDueError
@@ -61,6 +66,15 @@ def test_telefone_e_observacao_sao_opcionais() -> None:
         (DispatchDeliveryRequest, {"expected_version": 1}),
         (FailDeliveryRequest, {"reason": "rain", "expected_version": 1}),
         (FailDeliveryRequest, {"expected_version": 1}),
+        (CreateRunRequest, {"courier_id": "c1"}),
+        (CreateRunRequest, {"courier_id": "c1", "stops": "d1"}),
+        (CreateRunRequest, {"courier_id": "c1", "stops": [{"delivery_id": "d1"}]}),
+        (CreateRunRequest, {"courier_id": "c1", "stops": [], "unit_id": "u2"}),
+        (UpdateRunRequest, {"courier_id": "c1", "stops": []}),
+        (DepartRunRequest, {}),
+        (CancelRunRequest, {}),
+        (FailStopRequest, {}),
+        (FailStopRequest, {"reason": "rain"}),
     ],
 )
 def test_corpo_fora_do_contrato_e_recusado(model: type[BaseModel], body: dict[str, Any]) -> None:

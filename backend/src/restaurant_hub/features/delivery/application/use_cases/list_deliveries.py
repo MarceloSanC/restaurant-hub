@@ -5,7 +5,6 @@ from restaurant_hub.features.delivery.application.dtos.results import (
     DeliveryDayResult,
     to_delivery_result,
 )
-from restaurant_hub.features.delivery.application.errors import InvalidDeliveryDayError
 from restaurant_hub.features.delivery.application.ports.out.access_guard import (
     PERMISSION_MANAGE_DELIVERIES,
     AccessGuard,
@@ -16,7 +15,7 @@ from restaurant_hub.features.delivery.application.ports.out.delivery_repository 
 from restaurant_hub.features.delivery.application.ports.out.unit_timezone_reader import (
     UnitTimezoneReader,
 )
-from restaurant_hub.features.delivery.domain.services.unit_day import day_bounds, day_of
+from restaurant_hub.features.delivery.application.use_cases._day import day_window
 from restaurant_hub.shared.application.ports.out.clock import Clock
 
 
@@ -50,11 +49,7 @@ class ListDeliveriesUseCase:
             unit_id=query.unit_id,
         )
         zone = self._timezones.timezone_of(query.tenant_id, query.unit_id)
-        day = query.day if query.day is not None else day_of(self._clock.now(), zone)
-        try:
-            start, end = day_bounds(day, zone)
-        except OverflowError as error:
-            raise InvalidDeliveryDayError from error
+        day, start, end = day_window(query.day, zone, self._clock.now())
         found = self._deliveries.list_created_between(query.tenant_id, query.unit_id, start, end)
         return DeliveryDayResult(
             day=day, deliveries=tuple(to_delivery_result(delivery) for delivery in found)

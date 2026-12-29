@@ -19,12 +19,16 @@ from restaurant_hub.features.delivery.application.dtos.results import (
     CourierResult,
     DeliveryDayResult,
     DeliveryResult,
+    RunDayResult,
+    RunResult,
+    RunStopResult,
 )
 from restaurant_hub.features.delivery.domain.exceptions.errors import InvalidAmountDueError
 from restaurant_hub.features.delivery.domain.value_objects.delivery_status import (
     DeliveryStatus,
     NotDeliveredReason,
 )
+from restaurant_hub.features.delivery.domain.value_objects.run_status import RunStatus
 
 # O maior número que a coluna `INTEGER` guarda; acima dele o driver levantaria `DataError`.
 MAX_VERSION: Final = 2**31 - 1
@@ -113,6 +117,44 @@ class FailDeliveryRequest(_Request):
     expected_version: ExpectedVersion
 
 
+class StopRequest(_Request):
+    """Uma entrega da saída, na versão que a pessoa viu."""
+
+    delivery_id: str
+    expected_version: ExpectedVersion
+
+
+class CreateRunRequest(_Request):
+    """Uma saída em montagem: quem leva e as entregas, na ordem das paradas."""
+
+    courier_id: str
+    stops: list[StopRequest]
+
+
+class UpdateRunRequest(CreateRunRequest):
+    """O entregador e as paradas inteiros: reordena, inclui e retira de uma vez."""
+
+    expected_version: ExpectedVersion
+
+
+class DepartRunRequest(_Request):
+    """A saída sai."""
+
+    expected_version: ExpectedVersion
+
+
+class CancelRunRequest(_Request):
+    """A saída não vai sair."""
+
+    expected_version: ExpectedVersion
+
+
+class FailStopRequest(_Request):
+    """A parada que não foi entregue, e por quê."""
+
+    reason: NotDeliveredReason
+
+
 class CourierResponse(BaseModel):
     """O cadastro de um entregador."""
 
@@ -193,3 +235,66 @@ class DeliveryDayResponse(BaseModel):
             day=result.day,
             deliveries=[DeliveryResponse.from_result(item) for item in result.deliveries],
         )
+
+
+class RunStopResponse(BaseModel):
+    """Uma parada. `delivery` é a entrega como está agora; `outcome`, o que houve nesta saída.
+
+    `map_url` abre a rota no Google Maps e leva só o endereço; nulo se ele já foi apagado.
+    """
+
+    delivery: DeliveryResponse
+    map_url: str | None
+    outcome: DeliveryStatus | None
+    not_delivered_reason: NotDeliveredReason | None
+    finished_at: datetime | None
+
+    @classmethod
+    def from_result(cls, result: RunStopResult) -> "RunStopResponse":
+        """Result → resposta."""
+        return cls(
+            delivery=DeliveryResponse.from_result(result.delivery),
+            map_url=result.map_url,
+            outcome=result.outcome,
+            not_delivered_reason=result.not_delivered_reason,
+            finished_at=result.finished_at,
+        )
+
+
+class RunResponse(BaseModel):
+    """Uma saída, com as paradas na ordem de entrega."""
+
+    run_id: str
+    status: RunStatus
+    courier_id: str
+    stops: list[RunStopResponse]
+    created_at: datetime
+    departed_at: datetime | None
+    finished_at: datetime | None
+    version: int
+
+    @classmethod
+    def from_result(cls, result: RunResult) -> "RunResponse":
+        """Result → resposta."""
+        return cls(
+            run_id=result.run_id,
+            status=result.status,
+            courier_id=result.courier_id,
+            stops=[RunStopResponse.from_result(stop) for stop in result.stops],
+            created_at=result.created_at,
+            departed_at=result.departed_at,
+            finished_at=result.finished_at,
+            version=result.version,
+        )
+
+
+class RunDayResponse(BaseModel):
+    """As saídas abertas num dia da unidade; `day` diz qual, no calendário dela."""
+
+    day: date
+    runs: list[RunResponse]
+
+    @classmethod
+    def from_result(cls, result: RunDayResult) -> "RunDayResponse":
+        """Result → resposta."""
+        return cls(day=result.day, runs=[RunResponse.from_result(run) for run in result.runs])

@@ -1,15 +1,20 @@
 """Results do BC delivery, em primitivos. O dado pessoal fica fora do `repr` (ADR 12.1.0002)."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
 
 from restaurant_hub.features.delivery.domain.entities.courier import Courier
 from restaurant_hub.features.delivery.domain.entities.delivery import Delivery
+from restaurant_hub.features.delivery.domain.entities.delivery_run import DeliveryRun
+from restaurant_hub.features.delivery.domain.services.map_link import map_link
 from restaurant_hub.features.delivery.domain.value_objects.delivery_status import (
     DeliveryStatus,
     NotDeliveredReason,
 )
+from restaurant_hub.features.delivery.domain.value_objects.identifiers import DeliveryId
+from restaurant_hub.features.delivery.domain.value_objects.run_status import RunStatus
 
 
 @dataclass(frozen=True)
@@ -57,6 +62,42 @@ class DeliveryDayResult:
     deliveries: tuple[DeliveryResult, ...]
 
 
+@dataclass(frozen=True)
+class RunStopResult:
+    """Uma parada: a entrega como está agora e o que houve com ela **nesta** saída.
+
+    `map_url` ausente é o endereço que já venceu o prazo de guarda.
+    """
+
+    delivery: DeliveryResult
+    map_url: str | None = field(repr=False)
+    outcome: DeliveryStatus | None
+    not_delivered_reason: NotDeliveredReason | None
+    finished_at: datetime | None
+
+
+@dataclass(frozen=True)
+class RunResult:
+    """Uma saída, com as paradas na ordem."""
+
+    run_id: str
+    status: RunStatus
+    courier_id: str
+    stops: tuple[RunStopResult, ...]
+    created_at: datetime
+    departed_at: datetime | None
+    finished_at: datetime | None
+    version: int
+
+
+@dataclass(frozen=True)
+class RunDayResult:
+    """As saídas abertas num dia, e que dia é."""
+
+    day: date
+    runs: tuple[RunResult, ...]
+
+
 def to_courier_result(courier: Courier) -> CourierResult:
     """Projeta o entregador."""
     return CourierResult(
@@ -89,4 +130,30 @@ def to_delivery_result(delivery: Delivery) -> DeliveryResult:
         dispatched_at=delivery.dispatched_at,
         finished_at=delivery.finished_at,
         version=delivery.version,
+    )
+
+
+def to_run_result(run: DeliveryRun, deliveries: Mapping[DeliveryId, Delivery]) -> RunResult:
+    """Projeta a saída; `deliveries` tem ao menos as entregas dela."""
+    stops = []
+    for stop in run.stops:
+        delivery = deliveries[stop.delivery_id]
+        stops.append(
+            RunStopResult(
+                delivery=to_delivery_result(delivery),
+                map_url=map_link(delivery.customer.address) if delivery.customer else None,
+                outcome=stop.outcome,
+                not_delivered_reason=stop.not_delivered_reason,
+                finished_at=stop.finished_at,
+            )
+        )
+    return RunResult(
+        run_id=str(run.id),
+        status=run.status,
+        courier_id=str(run.courier_id),
+        stops=tuple(stops),
+        created_at=run.created_at,
+        departed_at=run.departed_at,
+        finished_at=run.finished_at,
+        version=run.version,
     )

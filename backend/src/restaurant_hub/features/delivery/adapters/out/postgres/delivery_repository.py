@@ -1,8 +1,9 @@
 """Adapter Postgres de `DeliveryRepository` — L-DE1 a L-DE5. Uma transação por método."""
 
+from collections.abc import Collection
 from datetime import datetime
 
-from sqlalchemy import Engine, select
+from sqlalchemy import Connection, Engine, select
 
 from restaurant_hub.features.delivery.adapters.out.postgres import mappers
 from restaurant_hub.features.delivery.adapters.out.postgres._versioned_update import (
@@ -24,6 +25,22 @@ from restaurant_hub.features.delivery.domain.value_objects.identifiers import (
 )
 
 
+def write_delivery(connection: Connection, delivery: Delivery) -> None:
+    """L-DE2, na transação de quem chama — aqui e no repositório de saídas (L-RU2).
+
+    Raises:
+        DeliveryNotFoundError: não existe na unidade.
+        DeliveryVersionConflictError: a versão gravada não é a anterior.
+    """
+    row = mappers.delivery_to_row(delivery)
+    refused = write_over_previous_version(connection, deliveries, row)
+    if refused is None:
+        return
+    if refused.current is None:
+        raise DeliveryNotFoundError(delivery.id)
+    raise DeliveryVersionConflictError(delivery.version - 1, refused.current)
+
+
 class PostgresDeliveryRepository:
     """Implementação PostgreSQL do port `DeliveryRepository`."""
 
@@ -42,15 +59,12 @@ class PostgresDeliveryRepository:
 
     def update(self, delivery: Delivery) -> None:
         """L-DE2."""
-        row = mappers.delivery_to_row(delivery)
-        refused = without_row_data(
-            "gravar entrega", lambda: write_over_previous_version(self._engine, deliveries, row)
-        )
-        if refused is None:
-            return
-        if refused.current is None:
-            raise DeliveryNotFoundError(delivery.id)
-        raise DeliveryVersionConflictError(delivery.version - 1, refused.current)
+
+        def write() -> None:
+            with self._engine.begin() as connection:
+                write_delivery(connection, delivery)
+
+        without_row_data("gravar entrega", write)
 
     def find_by_id(
         self, tenant_id: TenantId, unit_id: UnitId, delivery_id: DeliveryId
@@ -65,6 +79,22 @@ class PostgresDeliveryRepository:
                 )
             ).one_or_none()
         return None if row is None else mappers.row_to_delivery(row)
+
+    def list_by_ids(
+        self, tenant_id: TenantId, unit_id: UnitId, delivery_ids: Collection[DeliveryId]
+    ) -> tuple[Delivery, ...]:
+        """L-DE1."""
+        if not delivery_ids:
+            return ()
+        with self._engine.connect() as connection:
+            rows = connection.execute(
+                select(deliveries).where(
+                    deliveries.c.tenant_id == tenant_id,
+                    deliveries.c.unit_id == unit_id,
+                    deliveries.c.id.in_(delivery_ids),
+                )
+            ).all()
+        return tuple(mappers.row_to_delivery(row) for row in rows)
 
     def list_created_between(
         self, tenant_id: TenantId, unit_id: UnitId, start: datetime, end: datetime

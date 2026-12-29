@@ -4,6 +4,7 @@ from sqlalchemy import Engine, select
 
 from restaurant_hub.features.delivery.adapters.out.postgres import mappers
 from restaurant_hub.features.delivery.adapters.out.postgres._versioned_update import (
+    Refused,
     write_over_previous_version,
 )
 from restaurant_hub.features.delivery.adapters.out.postgres.storage_errors import (
@@ -41,9 +42,12 @@ class PostgresCourierRepository:
     def update(self, courier: Courier) -> None:
         """L-CO2."""
         row = mappers.courier_to_row(courier)
-        refused = without_row_data(
-            "gravar entregador", lambda: write_over_previous_version(self._engine, couriers, row)
-        )
+
+        def write() -> Refused | None:
+            with self._engine.begin() as connection:
+                return write_over_previous_version(connection, couriers, row)
+
+        refused = without_row_data("gravar entregador", write)
         if refused is None:
             return
         if refused.current is None:

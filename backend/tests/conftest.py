@@ -114,6 +114,9 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     "clock_person_links",
     "timeclock_settings",
     # Stage 12.2 — BC delivery: a entrega antes do entregador (`RESTRICT`).
+    # Stage 12.3 — as paradas antes da saída, e as duas antes da entrega e do entregador.
+    "delivery_run_stops",
+    "delivery_runs",
     "deliveries",
     "couriers",
     # Stage 13.6 — BC identity: os módulos ligados, com FK para `restaurants`.

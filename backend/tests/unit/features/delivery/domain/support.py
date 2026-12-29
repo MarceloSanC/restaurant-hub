@@ -5,11 +5,13 @@ from decimal import Decimal
 
 from restaurant_hub.features.delivery.domain.entities.courier import Courier
 from restaurant_hub.features.delivery.domain.entities.delivery import Delivery
+from restaurant_hub.features.delivery.domain.entities.delivery_run import DeliveryRun
 from restaurant_hub.features.delivery.domain.value_objects.amount_due import AmountDue
 from restaurant_hub.features.delivery.domain.value_objects.customer import Customer
 from restaurant_hub.features.delivery.domain.value_objects.identifiers import (
     CourierId,
     DeliveryId,
+    RunId,
     TenantId,
     UnitId,
 )
@@ -50,3 +52,14 @@ def delivery(
         created_at=created_at,
         note="Portão azul",
     )
+
+
+def run(
+    *delivery_ids: str,
+    id_: str = "r1",
+    by: Courier | None = None,
+    created_at: datetime = CREATED,
+) -> DeliveryRun:
+    """Uma saída em montagem; sem ids, com `d1` e `d2`."""
+    ids = [DeliveryId(item) for item in delivery_ids or ("d1", "d2")]
+    return DeliveryRun.plan(RunId(id_), by or courier(), ids, created_at)
