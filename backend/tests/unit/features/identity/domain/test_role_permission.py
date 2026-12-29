@@ -60,6 +60,7 @@ def test_permission_e_conjunto_fechado() -> None:
         "deactivate_users",
         "manage_products",
         "manage_stock",
+        "manage_sales",
     }
 
 
@@ -115,6 +116,7 @@ def test_mapa_de_permissoes_e_total_sobre_todos_os_papeis() -> None:
                 Permission.DEACTIVATE_USERS,
                 Permission.MANAGE_PRODUCTS,
                 Permission.MANAGE_STOCK,
+                Permission.MANAGE_SALES,
             },
         ),
         (
@@ -130,6 +132,7 @@ def test_mapa_de_permissoes_e_total_sobre_todos_os_papeis() -> None:
                 Permission.VIEW_USERS,
                 Permission.MANAGE_PRODUCTS,
                 Permission.MANAGE_STOCK,
+                Permission.MANAGE_SALES,
             },
         ),
         (
@@ -259,6 +262,15 @@ def test_estoque_e_do_dono_e_do_gerente_e_por_unidade() -> None:
         Role.MANAGER,
     ]
     assert Permission.MANAGE_STOCK not in TENANT_WIDE_PERMISSIONS
+
+
+def test_faturamento_e_do_dono_e_do_gerente_e_por_unidade() -> None:
+    """ADR 10.1.0003 — RH e funcionário não veem a venda; o gerente, só nas unidades dele."""
+    assert [r for r in Role if Permission.MANAGE_SALES in r.permissions] == [
+        Role.OWNER,
+        Role.MANAGER,
+    ]
+    assert Permission.MANAGE_SALES not in TENANT_WIDE_PERMISSIONS
 
 
 def test_todo_papel_do_restaurante_le_a_configuracao_de_escala() -> None:

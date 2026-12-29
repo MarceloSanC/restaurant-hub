@@ -404,6 +404,50 @@ forbidden_modules =
     argon2
     jwt
 
+# Ativados na Stage 10.1 (BC pos): a pureza de domain e de application, como nos BCs
+# anteriores.
+[importlinter:contract:pos-domain-purity]
+name = features.pos.domain nao importa camadas externas nem frameworks (LAYOUT §3 Domain)
+type = forbidden
+source_modules =
+    restaurant_hub.features.pos.domain
+forbidden_modules =
+    restaurant_hub.features.pos.application
+    restaurant_hub.features.pos.adapters
+    restaurant_hub.shared.application
+    restaurant_hub.shared.infrastructure
+    fastapi
+    starlette
+    uvicorn
+    sqlalchemy
+    alembic
+    psycopg
+    pydantic
+    pydantic_settings
+    httpx
+    argon2
+    jwt
+
+[importlinter:contract:pos-application-purity]
+name = features.pos.application nao importa adapters nem frameworks (LAYOUT §3 Application)
+type = forbidden
+source_modules =
+    restaurant_hub.features.pos.application
+forbidden_modules =
+    restaurant_hub.features.pos.adapters
+    restaurant_hub.shared.infrastructure
+    fastapi
+    starlette
+    uvicorn
+    sqlalchemy
+    alembic
+    psycopg
+    pydantic
+    pydantic_settings
+    httpx
+    argon2
+    jwt
+
 # Ativado na Stage 3.1, quando o 2º BC (staff) passou a existir — contrato de
 # independência entre bounded contexts planejado no cabeçalho deste arquivo
 # desde a 1.1. BCs se comunicam por ports (identificadores atravessam a
@@ -440,6 +484,8 @@ forbidden_modules =
 # Stage 9.1: entra o BC catalog, com o par dele para a fachada de acesso de identity.
 #
 # Stage 9.2 (ADR 9.2.0002): inventory decide acesso pelo `AccessGuard` sobre a fachada de identity.
+#
+# Stage 10.1 (ADR 10.1.0003): entra o BC pos, com o par do `AccessGuard` dele.
 [importlinter:contract:bc-independence]
 name = bounded contexts de features/ sao independentes (LAYOUT §1)
 type = independence
@@ -450,12 +496,14 @@ modules =
     restaurant_hub.features.staff
     restaurant_hub.features.timeclock
     restaurant_hub.features.catalog
+    restaurant_hub.features.pos
 ignore_imports =
     restaurant_hub.features.staff.adapters.out.identity.* -> restaurant_hub.features.identity.application.facade
     restaurant_hub.features.scheduling.adapters.out.staff.* -> restaurant_hub.features.staff.application.facade
     restaurant_hub.features.scheduling.adapters.out.identity.* -> restaurant_hub.features.identity.application.facade
     restaurant_hub.features.catalog.adapters.out.identity.* -> restaurant_hub.features.identity.application.facade
     restaurant_hub.features.inventory.adapters.out.identity.* -> restaurant_hub.features.identity.application.facade
+    restaurant_hub.features.pos.adapters.out.identity.* -> restaurant_hub.features.identity.application.facade
 unmatched_ignore_imports_alerting = error
 
 # Issue #246 — o ALCANCE dos use cases facade-only de identity. Eles não autorizam:

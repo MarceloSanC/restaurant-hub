@@ -66,12 +66,15 @@ class ActionAuthorizer(Protocol):
 #
 # **`manage_stock` (Stage 9.2, ADR 9.2.0002 §3)** entra pelo mesmo motivo; é por unidade, como
 # `manage_schedule`. Fora `manage_products`, permissão tenant-wide continua fora.
+#
+# **`manage_sales` (Stage 10.1, ADR 10.1.0003 §2)** entra pelo mesmo motivo, e é por unidade.
 GRANTABLE_WITHOUT_HOLDING: frozenset[Permission] = frozenset(
     {
         Permission.MANAGE_SCHEDULE,
         Permission.DEACTIVATE_USERS,
         Permission.MANAGE_PRODUCTS,
         Permission.MANAGE_STOCK,
+        Permission.MANAGE_SALES,
     }
 )
 

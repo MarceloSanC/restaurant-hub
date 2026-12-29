@@ -1440,6 +1440,8 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         "IngredientRepository.delete",
         "StockEntryRepository.record",
         "StockEntryRepository.record_reversal",
+        # Stage 10.1: a venda do dia, substituída inteira.
+        "SalesDayRepository.replace_days",
     }
     assert check_layout.is_write("IdentityGateway", "provision_employee_login", portas)
     assert check_layout.is_write("IdentityGateway", "revoke_login_sessions", portas)
@@ -1534,6 +1536,10 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     ("features/catalog/application/ports/out/access_guard.py", "AccessGuard"): {
         "authenticate": _NAO_GRAVA,
         "authorize_tenant": _NAO_GRAVA,
+    },
+    ("features/pos/application/ports/out/access_guard.py", "AccessGuard"): {
+        "authenticate": _NAO_GRAVA,
+        "authorize": _NAO_GRAVA,
     },
     ("features/scheduling/application/ports/out/staff_read_port.py", "StaffReadPort"): {
         "list_active_members": _NAO_GRAVA,

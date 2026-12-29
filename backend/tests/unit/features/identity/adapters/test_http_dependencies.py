@@ -425,6 +425,7 @@ def test_a_isencao_da_regra_e_a_lista_explicita_decidida() -> None:
             Permission.DEACTIVATE_USERS,
             Permission.MANAGE_PRODUCTS,
             Permission.MANAGE_STOCK,
+            Permission.MANAGE_SALES,
         }
     )
     assert esperada == GRANTABLE_WITHOUT_HOLDING

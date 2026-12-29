@@ -55,6 +55,7 @@ references:
   - ../../adr/4_1_0005-unit-timezone-owned-by-identity.md
   - ../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md
   - ../../adr/9_1_0002-manage-products-for-owner-and-manager.md
+  - ../../adr/10_1_0003-manage-sales-for-owner-and-manager-per-unit.md
 ---
 
 # Domínio identity/tenancy-and-access — restaurante, acesso e credenciais
@@ -210,13 +211,13 @@ alcança**:
 `_ROLE_PERMISSIONS`, em 2026-12-28; as permissões de escala estão no
 [ADR 4.5.0001](../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md)):
 
-| Papel | `manage_platform` | `manage_tenant` | `manage_users` | `deactivate_users` | `view_users` | `manage_staff` | `manage_job_functions` | `manage_products` |
-|---|---|---|---|---|---|---|---|---|
-| `platform_admin` | ✔ | | | | | | | |
-| `owner` | | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `manager` | | | ✔ | | ✔ | ✔ | ✔ | ✔ |
-| `hr` | | | ✔ | ✔ | ✔ | ✔ | ✔ | |
-| `employee` | | | | | | | | |
+| Papel | `manage_platform` | `manage_tenant` | `manage_users` | `deactivate_users` | `view_users` | `manage_staff` | `manage_job_functions` | `manage_products` | `manage_sales` |
+|---|---|---|---|---|---|---|---|---|---|
+| `platform_admin` | ✔ | | | | | | | | |
+| `owner` | | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `manager` | | | ✔ | | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `hr` | | | ✔ | ✔ | ✔ | ✔ | ✔ | | |
+| `employee` | | | | | | | | | |
 
 - **Produtos vendidos são do dono e do gerente.** `manage_products` (Stage 9.1) é ler e editar o
   cadastro do restaurante; RH e funcionário não têm acesso
@@ -340,7 +341,9 @@ concedem sem deter (`GRANTABLE_WITHOUT_HOLDING`; decisão do sponsor de 2026-12-
 [ADR 4.5.0001](../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md)) — o RH não
 mexe na escala nem no estoque, mas cria quem mexe. Desde a Stage 9.1, `manage_products` também é
 isenta, em caráter provisório: a decisão do sponsor não a cobre e a pergunta está aberta
-([ADR 9.1.0002](../../adr/9_1_0002-manage-products-for-owner-and-manager.md)). Daí: o dono cria
+([ADR 9.1.0002](../../adr/9_1_0002-manage-products-for-owner-and-manager.md)).
+Desde a Stage 10.1, `manage_sales` (ver o faturamento) também, com a mesma pergunta aberta
+([ADR 10.1.0003](../../adr/10_1_0003-manage-sales-for-owner-and-manager-per-unit.md) §2). Daí: o dono cria
 qualquer papel de restaurante; gerente e RH
 criam gerente, RH e funcionário, mas não dono; ninguém cria `platform_admin` por essa rota. A edição de acesso usa a mesma regra (§3.5). **Não é propriedade
 universal do sistema**: vale para essas rotas (ADR 2.4.0003 §2).
