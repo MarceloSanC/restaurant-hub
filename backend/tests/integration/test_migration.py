@@ -739,14 +739,17 @@ def test_0013_cria_products_e_o_downgrade_remove_so_ela(engine: Engine, database
     config = alembic_config(database_url)
     anterior = ScriptDirectory.from_config(config).get_revision("0013").down_revision
     assert isinstance(anterior, str), anterior
-    antes = _tabelas(engine)
-    assert "products" in antes
+    no_head = _tabelas(engine)
     try:
+        # As tabelas das migrations seguintes saem antes, para medir só este passo.
+        command.downgrade(config, "0013")
+        antes = _tabelas(engine)
+        assert "products" in antes
         command.downgrade(config, anterior)
         assert antes - _tabelas(engine) == {"products"}
     finally:
         command.upgrade(config, "head")
-    assert _tabelas(engine) == antes
+    assert _tabelas(engine) == no_head
 
 
 # ---------------------------------------------------------------------------
