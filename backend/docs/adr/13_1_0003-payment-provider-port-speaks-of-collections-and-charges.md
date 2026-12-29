@@ -3,10 +3,11 @@ title: ADR 13.1.0003 — The payment provider port speaks of recurring collectio
 description: Architecture Decision Record
 when-use: Reference before writing the payment provider adapter or its webhook (Stage 13.3), before adding a method to PaymentProvider, before choosing another provider, or before accepting any card field
 keywords: [adr, billing, payment-provider, port, asaas, card, pix, boleto, webhook, recurring, pci]
-status: accepted
+status: superseded
 created_at: 2026-12-28
 updated_at: 2026-12-28
 adr_id: 13.1.0003
+superseded_by: "13.3.0001"
 decision: 'PaymentProvider has four operations (start, change the amount of, and stop a recurring collection, and list its charges); the restaurant pays each charge on a page hosted by the provider, by card, Pix or boleto; PAID means confirmed, not settled; no type carries card data; receiving notices is an inbound adapter of Stage 13.3.'
 context_stage: 13.1-billing-domain
 bounded_context: billing
@@ -17,6 +18,13 @@ bounded_context: billing
 > Short ADR (Nygard form) for an N2 change of `docs/COMO-TRABALHAMOS.md` §1.
 
 ## Status
+
+`superseded`
+
+> **Superseded (2026-12-28) by [ADR 13.3.0001](./13_3_0001-one-charge-per-period-issued-on-request.md)**
+> (Stage 13.3, issue #369): the public documentation does not say whether a card typed on the hosted
+> page is reused, so each period is one charge asked for by the owner, without a provider
+> subscription. The text below is the record of the decision until then.
 
 `accepted` — 2026-12-28 (Stage 13.1, issue #356). The owner decided on one provider with card, Pix and
 boleto. The shape follows the public documentation of Asaas, the candidate; no account was created
