@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { apiFetch } from '@/shared/api/client'
-import type { ReceivedInvoice, StockItem } from '@/shared/api/schema'
+import type { InvoicePreview, ReceivedInvoice, StockItem } from '@/shared/api/schema'
 import { getTransport, setTransport } from '@/shared/api/transport'
 import { nfeXml, type NfeLine, type NfeOptions } from '@/test/nfe'
 import { IDS, renderPage, type TestAccount } from '@/test/render'
@@ -182,6 +182,62 @@ describe('ReceiveInvoicePage', () => {
     expect(await screen.findByText(/Alguém mudou uma ligação desta nota/)).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('button', { name: 'Falta ligar 1 item' })).toBeDisabled())
     expect(screen.getByText(/a quantidade não cabe no estoque\. Corrija a conversão/)).toBeInTheDocument()
+  })
+
+  it('marca o frete como fora do estoque, lança sem ele, e na próxima nota ele já vem marcado', async () => {
+    const user = await render()
+    await link()
+    const before = await balance(TOMATO)
+    const freight: NfeLine = { code: 'FRETE', description: 'FRETE ENTREGA', unit: 'UN', quantity: '1.0000', total: '35.00' }
+    await choose(user, xml([TOMATO_BOX, freight], { number: 81 }))
+    // Sem escolha de ninguém, o item segura a nota.
+    expect(await screen.findByRole('button', { name: 'Falta ligar 1 item' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Não é estoque: FRETE ENTREGA' }))
+
+    const leftOut = within(await screen.findByRole('region', { name: 'Não é estoque (1)' }))
+    expect(leftOut.getByRole('listitem')).toHaveTextContent('FRETE ENTREGA')
+    expect(screen.queryByRole('region', { name: /Falta ligar/ })).toBeNull()
+    await user.click(await launch())
+    expect(await screen.findByText('Lista de notas')).toBeInTheDocument()
+    expect(await balance(TOMATO)).toBeCloseTo(before + 40, 3)
+    expect((await received())[0]?.not_stock_items).toEqual([
+      { item_number: 2, item_code: 'FRETE', description: 'FRETE ENTREGA', item_unit: 'UN', sold_quantity: '1.0000', total: '35.00' },
+    ])
+    const next = await apiFetch<InvoicePreview>(`/units/${IDS.centro}/invoices/preview`, {
+      method: 'POST',
+      body: new Blob([nfeXml([freight], { number: 82 })], { type: 'application/xml' }),
+    })
+    expect(next.items[0]).toMatchObject({ not_stock: true, pending: false })
+  })
+
+  it('desfaz a marca, e liga a um insumo direto do item marcado', async () => {
+    const user = await render()
+    await choose(user, xml([TOMATO_BOX]))
+    const markIt = async () => user.click(await screen.findByRole('button', { name: /^Não é estoque: TOMATE/ }))
+    await markIt()
+    await user.click(await screen.findByRole('button', { name: /^Desfazer: TOMATE/ }))
+    expect(await screen.findByRole('button', { name: 'Falta ligar 1 item' })).toBeDisabled()
+
+    await markIt()
+    await screen.findByRole('region', { name: 'Não é estoque (1)' })
+    await user.click(screen.getByRole('button', { name: /^Ligar TOMATE/ }))
+    await screen.findByRole('option', { name: 'Tomate italiano' })
+    await user.selectOptions(screen.getByRole('combobox', { name: /Insumo/ }), TOMATO)
+    await user.type(screen.getByRole('textbox', { name: /vem em 1 CX/ }), '20')
+    await user.click(screen.getByRole('button', { name: 'Ligar item' }))
+    expect(await screen.findByRole('region', { name: 'Prontos (1)' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /Não é estoque/ })).toBeNull()
+  })
+
+  it('a marca que não gravou explica, e o item continua pendente', async () => {
+    const user = await render()
+    await choose(user, xml([TOMATO_BOX]))
+    const real = getTransport()
+    setTransport((request) => (request.url.endsWith('/not-stock') ? Promise.reject(new TypeError('failed to fetch')) : real(request)))
+    await user.click(await screen.findByRole('button', { name: /^Não é estoque: TOMATE/ }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Falta ligar 1 item' })).toBeDisabled()
+    setTransport(real)
   })
 
   it('RH e funcionário recebem "Acesso negado"', async () => {

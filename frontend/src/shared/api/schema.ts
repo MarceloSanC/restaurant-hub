@@ -321,11 +321,15 @@ export type SaveRecipeRequest = Schemas['SaveRecipeRequest']
 export type ProductWithoutRecipe = Schemas['ProductWithoutRecipeResponse']
 /** A nota lida, sem nada gravado. */
 export type InvoicePreview = Schemas['InvoicePreviewResponse']
-/** `pending`: falta ligar o item, ou o fator dele não converte a quantidade. */
+/** `pending`: falta ligar o item, ou o fator dele não converte a quantidade. Com `not_stock`, alguém o deixou de fora: não lança nem pende. */
 export type InvoiceItemPreview = Schemas['InvoiceItemPreviewResponse']
+/** Traz em `not_stock_items` o que veio na nota e não lançou. */
 export type ReceivedInvoice = Schemas['ReceivedInvoiceResponse']
 export type LinkSupplierItemRequest = Schemas['LinkSupplierItemRequest']
 export type SupplierItemLink = Schemas['SupplierItemLinkResponse']
+/** Marca o item como "não é estoque" ou desfaz; ligar o item também tira a marca. */
+export type SetNotStockRequest = Schemas['SetNotStockRequest']
+export type NotStockMark = Schemas['NotStockResponse']
 /** A baixa de um dia de venda ao lado do que ele baixaria agora; antes da primeira, é a prévia dela. */
 export type SalesDepletion = Schemas['SalesDepletionResponse']
 /** `consumed` é o que a venda gasta pelas fichas de agora; `depleted`, o que está baixado. */

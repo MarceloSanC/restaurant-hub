@@ -217,15 +217,27 @@ export interface MockInvoice {
   received_at: string
   reversed_by: string | null
   reversed_at: string | null
+  /** Ausente nas demos guardadas antes da issue #445. */
+  not_stock_items?: MockNotStockItem[]
 }
 
+export interface MockNotStockItem {
+  item_number: number
+  item_code: string
+  description: string
+  item_unit: string
+  sold_quantity: string
+  total: string
+}
+
+/** Sem insumo e sem fator, é a marca "não é estoque" (issue #445). */
 export interface MockSupplierItemLink {
   unit_id: string
   supplier_tax_id: string
   item_code: string
   item_unit: string
-  ingredient_id: string
-  factor: string
+  ingredient_id: string | null
+  factor: string | null
 }
 
 /** Cardápio de um produto (Stage 11.3): preço em centavos; `null` = ainda sem preço, fora do cardápio. */

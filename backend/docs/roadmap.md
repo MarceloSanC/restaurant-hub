@@ -392,6 +392,7 @@ Stages, e seu número fica no `issue_id` do `technical.md`.
 | [#322](https://github.com/MarceloSanC/restaurant-hub/issues/322) | O aviso de publicação lê o e-mail de login pela `IdentityFacade` | scheduling + identity | application + adapters/out | done | `4.6-schedule-notifications`, #284 |
 | [#328](https://github.com/MarceloSanC/restaurant-hub/issues/328) | Listar usuários do restaurante e editar papel e unidades | identity | domain + application + adapters | done | #269, #282, #319 |
 | [#426](https://github.com/MarceloSanC/restaurant-hub/issues/426) | Nome do autor nas leituras, chave de idempotência em três escritas e motivo da recusa da nota. Entregues a chave e o motivo; falta o nome, que a conta não tem (ADR 13.5.0001) | inventory + ordering | domain + application + adapters + migration | open | `9.4-invoice-receiving`, `11.4-public-table-ordering` |
+| [#445](https://github.com/MarceloSanC/restaurant-hub/issues/445) | Item da nota que não é estoque: marcar na prévia, lembrar na próxima nota e nunca lançar (ADR 9.4.0003) | inventory | domain + application + adapters + migration + frontend | done | `9.4-invoice-receiving` |
 
 **Legenda de status (issue):** `open`, `blocked`, `placeholder`, `done`. Vocabulário ditado pelo
 consumidor desta tabela, [`PROMPT-issue-single-session.md`](./_arquivo/processo/PROMPT-issue-single-session.md):

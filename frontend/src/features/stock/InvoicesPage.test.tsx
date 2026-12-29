@@ -48,6 +48,22 @@ describe('InvoicesPage', () => {
     expect((await cardOf(/Nota nº 556/)).queryByRole('button')).toBeNull()
   })
 
+  it('mostra o que veio na nota e não é estoque', async () => {
+    const { user } = await render()
+    await screen.findByText(/Nota nº 987/)
+    await apiFetch(`/units/${IDS.centro}/supplier-items/not-stock`, {
+      method: 'PUT',
+      body: { supplier_tax_id: '11222333000181', item_code: 'FRETE', item_unit: 'UN', not_stock: true },
+    })
+    const lines = [{ code: 'FRETE', description: 'FRETE ENTREGA', unit: 'UN', quantity: '1.0000', total: '35.00' }]
+    await apiFetch(`/units/${IDS.centro}/invoices`, { method: 'POST', body: new Blob([nfeXml(lines, { number: 557 })], { type: 'application/xml' }) })
+    await reread(user)
+    const card = await cardOf(/Nota nº 557/)
+    await user.click(card.getByText('1 item não é estoque'))
+    expect(card.getByRole('listitem')).toHaveTextContent(/FRETE ENTREGA \(1 UN · R\$\s35,00\)/)
+    expect((await cardOf(/Nota nº 987/)).queryByText(/não é estoque/)).toBeNull()
+  })
+
   it('nota com contagem depois: explica por que não estorna', async () => {
     const { user } = await render()
     await user.click(await screen.findByRole('button', { name: /Estornar nota nº 987/ }))

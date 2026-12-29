@@ -6583,7 +6583,7 @@
   "/api/v1/units/{unit_id}/supplier-items": {
    "put": {
     "summary": "Link Supplier Item",
-    "description": "Liga o item do fornecedor a um insumo; a liga\u00e7\u00e3o anterior do mesmo item \u00e9 substitu\u00edda.",
+    "description": "Liga o item do fornecedor a um insumo; a liga\u00e7\u00e3o ou a marca anterior dele \u00e9 substitu\u00edda.",
     "operationId": "link_supplier_item_api_v1_units__unit_id__supplier_items_put",
     "parameters": [
      {
@@ -6613,6 +6613,56 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/SupplierItemLinkResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/supplier-items/not-stock": {
+   "put": {
+    "summary": "Set Not Stock",
+    "description": "Marca o item do fornecedor como \"n\u00e3o \u00e9 estoque\", no lugar da liga\u00e7\u00e3o, ou desfaz a marca.",
+    "operationId": "set_not_stock_api_v1_units__unit_id__supplier_items_not_stock_put",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SetNotStockRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NotStockResponse"
         }
        }
       }
@@ -10785,6 +10835,10 @@
      "pending": {
       "type": "boolean",
       "title": "Pending"
+     },
+     "not_stock": {
+      "type": "boolean",
+      "title": "Not Stock"
      }
     },
     "type": "object",
@@ -10798,10 +10852,11 @@
      "ingredient",
      "factor",
      "quantity",
-     "pending"
+     "pending",
+     "not_stock"
     ],
     "title": "InvoiceItemPreviewResponse",
-    "description": "Um item da nota; `pending` diz que falta lig\u00e1-lo, ou lig\u00e1-lo com um fator que sirva."
+    "description": "Um item da nota; `pending` diz que falta lig\u00e1-lo, ou lig\u00e1-lo com um fator que sirva.\n\nCom `not_stock`, algu\u00e9m marcou que ele n\u00e3o \u00e9 estoque: n\u00e3o lan\u00e7a e n\u00e3o est\u00e1 pendente."
    },
    "InvoicePreviewResponse": {
     "properties": {
@@ -11538,6 +11593,74 @@
     ],
     "title": "NotDepletedResponse",
     "description": "Um item vendido que n\u00e3o baixou nada, e por qu\u00ea."
+   },
+   "NotStockItemResponse": {
+    "properties": {
+     "item_number": {
+      "type": "integer",
+      "title": "Item Number"
+     },
+     "item_code": {
+      "type": "string",
+      "title": "Item Code"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description"
+     },
+     "item_unit": {
+      "type": "string",
+      "title": "Item Unit"
+     },
+     "sold_quantity": {
+      "type": "string",
+      "title": "Sold Quantity"
+     },
+     "total": {
+      "type": "string",
+      "title": "Total"
+     }
+    },
+    "type": "object",
+    "required": [
+     "item_number",
+     "item_code",
+     "description",
+     "item_unit",
+     "sold_quantity",
+     "total"
+    ],
+    "title": "NotStockItemResponse",
+    "description": "Um item que a nota trouxe e que n\u00e3o lan\u00e7ou no estoque."
+   },
+   "NotStockResponse": {
+    "properties": {
+     "supplier_tax_id": {
+      "type": "string",
+      "title": "Supplier Tax Id"
+     },
+     "item_code": {
+      "type": "string",
+      "title": "Item Code"
+     },
+     "item_unit": {
+      "type": "string",
+      "title": "Item Unit"
+     },
+     "not_stock": {
+      "type": "boolean",
+      "title": "Not Stock"
+     }
+    },
+    "type": "object",
+    "required": [
+     "supplier_tax_id",
+     "item_code",
+     "item_unit",
+     "not_stock"
+    ],
+    "title": "NotStockResponse",
+    "description": "A escolha gravada; sem a marca, vale a liga\u00e7\u00e3o do item, se houver."
    },
    "OfferedProductResponse": {
     "properties": {
@@ -12578,6 +12701,13 @@
        }
       ],
       "title": "Reversed At"
+     },
+     "not_stock_items": {
+      "items": {
+       "$ref": "#/components/schemas/NotStockItemResponse"
+      },
+      "type": "array",
+      "title": "Not Stock Items"
      }
     },
     "type": "object",
@@ -12592,10 +12722,11 @@
      "received_by",
      "received_at",
      "reversed_by",
-     "reversed_at"
+     "reversed_at",
+     "not_stock_items"
     ],
     "title": "ReceivedInvoiceResponse",
-    "description": "Uma nota no estoque da unidade; estornada, traz quem estornou e quando."
+    "description": "Uma nota no estoque da unidade; estornada, traz quem estornou e quando.\n\n`not_stock_items` s\u00e3o os que estavam marcados como n\u00e3o sendo estoque quando ela entrou."
    },
    "RecipeItemRequest": {
     "properties": {
@@ -13540,6 +13671,36 @@
     ],
     "title": "SetJobFunctionUnitsRequest",
     "description": "Substitui\u00e7\u00e3o das unidades em que uma fun\u00e7\u00e3o vale (Stage 3.11, ADR 3.11.0001 \u00a75).\n\n`unit_ids` \u00e9 **obrigat\u00f3rio e anul\u00e1vel**: `null` = todas as unidades, uma lista\nnomeia as unidades \u2014 e n\u00e3o h\u00e1 default. Com default, o corpo `{}` alargaria uma\nfun\u00e7\u00e3o restrita para o restaurante inteiro sem que o cliente o tivesse dito; \u00e9 a\nmesma raz\u00e3o de `DeclareShiftPreferenceRequest`. `extra=\"forbid\"` pela mesma\nraz\u00e3o da cria\u00e7\u00e3o: campo desconhecido \u00e9 erro, n\u00e3o ru\u00eddo."
+   },
+   "SetNotStockRequest": {
+    "properties": {
+     "supplier_tax_id": {
+      "type": "string",
+      "title": "Supplier Tax Id"
+     },
+     "item_code": {
+      "type": "string",
+      "title": "Item Code"
+     },
+     "item_unit": {
+      "type": "string",
+      "title": "Item Unit"
+     },
+     "not_stock": {
+      "type": "boolean",
+      "title": "Not Stock"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "supplier_tax_id",
+     "item_code",
+     "item_unit",
+     "not_stock"
+    ],
+    "title": "SetNotStockRequest",
+    "description": "Marcar o item como \"n\u00e3o \u00e9 estoque\" ou desfazer; os tr\u00eas primeiros v\u00eam da pr\u00e9via."
    },
    "SetPasswordRequest": {
     "properties": {
