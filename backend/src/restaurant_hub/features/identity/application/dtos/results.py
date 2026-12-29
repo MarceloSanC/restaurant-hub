@@ -148,6 +148,15 @@ class UnitTimezoneResult:
 
 
 @dataclass(frozen=True)
+class RestaurantSizeResult:
+    """Um restaurante e quantas unidades ele tem (Stage 13.2, ADR 13.2.0001)."""
+
+    id: RestaurantId
+    name: str
+    unit_count: int
+
+
+@dataclass(frozen=True)
 class LoginEmailResult:
     """O e-mail de login de uma conta do tenant pedido (issue #322, ADR 4.6.0001 §4).
 

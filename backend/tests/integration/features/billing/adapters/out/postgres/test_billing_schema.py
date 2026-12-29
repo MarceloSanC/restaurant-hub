@@ -1,0 +1,148 @@
+"""O schema de billing no catálogo do Postgres, e as garantias do banco sem o adapter."""
+
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from typing import Any
+
+import pytest
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
+from sqlalchemy import Connection, Engine, text
+from sqlalchemy.exc import IntegrityError
+
+from restaurant_hub.features.billing.adapters.out.postgres.tables import (
+    billing_metadata,
+    subscription_payments,
+    subscriptions,
+)
+
+pytestmark = pytest.mark.integration
+
+_ASSINATURA: dict[str, Any] = {
+    "tenant_id": "t1",
+    "trial_ends_on": None,
+    "paid_through": date(2027, 2, 9),
+    "billing_day": 10,
+    "cancelled_on": None,
+}
+_PAGAMENTO: dict[str, Any] = {
+    "tenant_id": "t1",
+    "period_starts_on": date(2027, 1, 10),
+    "period_ends_on": date(2027, 2, 9),
+    "amount": Decimal("9999999.99"),
+    "received_on": date(2027, 1, 10),
+    "recorded_by": "admin-1",
+    "recorded_at": datetime(2027, 1, 10, tzinfo=UTC),
+}
+
+
+def test_a_migration_criou_as_colunas_e_os_nomes_de_tables_py(engine: Engine) -> None:
+    with engine.connect() as conexao:
+        contexto = MigrationContext.configure(
+            conexao,
+            opts={
+                "compare_type": True,
+                "include_object": lambda _objeto, nome, tipo, _refletido, _outro: (
+                    tipo != "table" or nome in billing_metadata.tables
+                ),
+            },
+        )
+        assert compare_metadata(contexto, billing_metadata) == []
+        nomes = {
+            linha[0]
+            for linha in conexao.execute(
+                text(
+                    "SELECT conname FROM pg_constraint WHERE contype <> 'n' AND conrelid IN "
+                    "('subscriptions'::regclass, 'subscription_payments'::regclass)"
+                )
+            )
+        }
+    declarados = {
+        str(c.name) for tabela in billing_metadata.tables.values() for c in tabela.constraints
+    }
+    assert nomes == declarados
+
+
+def test_nenhuma_coluna_guarda_dado_de_cartao(engine: Engine) -> None:
+    """Contra o banco real, por igualdade: coluna nova passa por aqui e por quem revisa."""
+    with engine.connect() as conexao:
+        linhas = conexao.execute(
+            text(
+                "SELECT table_name, column_name FROM information_schema.columns "
+                "WHERE table_name IN ('subscriptions', 'subscription_payments')"
+            )
+        ).all()
+    assert {linha[1] for linha in linhas if linha[0] == "subscriptions"} == set(_ASSINATURA)
+    assert {linha[1] for linha in linhas if linha[0] == "subscription_payments"} == set(_PAGAMENTO)
+
+
+def _definicoes(conexao: Connection, tabela: str) -> dict[str, str]:
+    linhas = conexao.execute(
+        text(
+            "SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint "
+            "WHERE contype = 'c' AND conrelid = to_regclass(:tabela)"
+        ),
+        {"tabela": tabela},
+    )
+    return {linha[0]: linha[1] for linha in linhas}
+
+
+def test_as_check_do_banco_sao_as_de_tables_py(banco_limpo: Engine) -> None:
+    """A mesma `CHECK`, recriada do texto de `tables.py`, tem a mesma definição no catálogo."""
+    with banco_limpo.connect() as conexao:
+        for tabela in billing_metadata.sorted_tables:
+            do_banco = _definicoes(conexao, f"public.{tabela.name}")
+            conexao.execute(text("CREATE SCHEMA espelho"))
+            conexao.execute(text("SET LOCAL search_path TO espelho"))
+            billing_metadata.create_all(conexao)
+            declaradas = _definicoes(conexao, f"espelho.{tabela.name}")
+            conexao.rollback()
+            assert do_banco == declaradas
+            assert do_banco
+
+
+def _grava(
+    engine: Engine, assinatura: dict[str, Any] | None = None, *pagamentos: dict[str, Any]
+) -> None:
+    with engine.begin() as conexao:
+        conexao.execute(subscriptions.insert().values({**_ASSINATURA, **(assinatura or {})}))
+        for pagamento in pagamentos:
+            conexao.execute(subscription_payments.insert().values({**_PAGAMENTO, **pagamento}))
+
+
+def test_as_linhas_legais_entram(banco_limpo: Engine) -> None:
+    _grava(banco_limpo, {}, {}, {"period_starts_on": date(2027, 2, 9), "amount": Decimal("0.01")})
+    _grava(banco_limpo, {"tenant_id": "t2", "paid_through": None, "billing_day": None})
+
+
+@pytest.mark.parametrize(
+    ("assinatura", "pagamentos", "constraint"),
+    [
+        ({"billing_day": None}, [], "ck_subscriptions_billing_day_iff_paid"),
+        ({"paid_through": None}, [], "ck_subscriptions_billing_day_iff_paid"),
+        ({"billing_day": 0}, [], "ck_subscriptions_billing_day_range"),
+        ({"billing_day": 32}, [], "ck_subscriptions_billing_day_range"),
+        ({}, [{}, {}], "pk_subscription_payments"),
+        ({}, [{"tenant_id": "t2"}], "fk_subscription_payments_subscription"),
+        ({}, [{"amount": Decimal(0)}], "ck_subscription_payments_amount_positive"),
+        ({}, [{"period_ends_on": date(2027, 1, 9)}], "ck_subscription_payments_period_order"),
+    ],
+)
+def test_a_linha_incoerente_e_recusada_pelo_banco(
+    banco_limpo: Engine,
+    assinatura: dict[str, Any],
+    pagamentos: list[dict[str, Any]],
+    constraint: str,
+) -> None:
+    with pytest.raises(IntegrityError, match=constraint):
+        _grava(banco_limpo, assinatura, *pagamentos)
+
+
+def test_assinatura_com_pagamento_nao_se_apaga(banco_limpo: Engine) -> None:
+    _grava(banco_limpo, {}, {})
+
+    with (
+        pytest.raises(IntegrityError, match="fk_subscription_payments_subscription"),
+        banco_limpo.begin() as conexao,
+    ):
+        conexao.execute(subscriptions.delete())

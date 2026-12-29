@@ -35,6 +35,9 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import create_engine, pool
 
+from restaurant_hub.features.billing.adapters.out.postgres.tables import (
+    billing_metadata,
+)
 from restaurant_hub.features.catalog.adapters.out.postgres.tables import (
     metadata as catalog_metadata,
 )
@@ -123,6 +126,7 @@ if config.config_file_name is not None and config.attributes.get(CONFIGURE_LOGGE
 # O 4º (catalog) chegou na Stage 9.1; o de inventory, na 9.2.
 # O de pos, na 10.1.
 # O de ordering, na 11.2.
+# O de billing, na 13.2.
 target_metadata = [
     identity_metadata,
     staff_metadata,
@@ -131,6 +135,7 @@ target_metadata = [
     inventory_metadata,
     pos_metadata,
     ordering_metadata,
+    billing_metadata,
 ]
 
 

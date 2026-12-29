@@ -56,6 +56,8 @@ A Stage 11.3 acrescentou a `0021_catalog_menu`: as duas tabelas do cardápio e a
 `(tenant_id, id)` de `products` (ADR 11.3.0001). O produto que já existia fica fora do cardápio.
 
 A Stage 11.2 acrescentou a `0017_ordering`: as quatro tabelas do BC ordering (ADR 11.2.0001).
+
+A Stage 13.2 acrescentou a `0019_billing`: as duas tabelas do BC billing (ADR 13.1.0002).
 """
 
 import logging
@@ -105,6 +107,9 @@ _TABELAS_DE_INVENTORY = {"ingredients", "stock_entries"}
 
 # Stage 10.1 — as duas do BC pos, criadas pela `0016_pos_sales`.
 _TABELAS_DE_POS = {"sales_days", "sales_day_products"}
+
+# Stage 13.2 — as duas do BC billing, criadas pela `0019_billing`.
+_TABELAS_DE_BILLING = {"subscriptions", "subscription_payments"}
 
 
 def _tabelas(engine: Engine) -> set[str]:
@@ -871,3 +876,32 @@ def test_0017_cria_as_tabelas_de_ordering_e_o_downgrade_remove_so_elas(
         }
     finally:
         command.upgrade(config, "head")
+
+
+# ---------------------------------------------------------------------------
+# Stage 13.2 — `0019_billing` (ADR 13.1.0002)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_a_0019_cria_so_as_tabelas_de_billing_e_nenhuma_linha(
+    engine: Engine, database_url: str
+) -> None:
+    """O restaurante que já existia não ganha linha: sem linha, está em teste sem prazo."""
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0019").down_revision
+    assert isinstance(anterior, str)
+    try:
+        command.downgrade(config, anterior)
+        antes = _tabelas(engine)
+        assert antes & _TABELAS_DE_BILLING == set()
+        with engine.begin() as conexao:
+            conexao.execute(text("INSERT INTO restaurants (id, name) VALUES ('r-0019', 'Antigo')"))
+        command.upgrade(config, "0019")
+        assert _tabelas(engine) - antes == _TABELAS_DE_BILLING
+        with engine.connect() as conexao:
+            assert conexao.execute(text("SELECT count(*) FROM subscriptions")).scalar_one() == 0
+    finally:
+        command.upgrade(config, "head")
+        with engine.begin() as conexao:
+            conexao.execute(text("DELETE FROM restaurants WHERE id = 'r-0019'"))

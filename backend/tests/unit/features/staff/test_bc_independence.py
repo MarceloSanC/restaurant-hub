@@ -63,6 +63,8 @@ _MODULO_CATALOG = "restaurant_hub.features.catalog"
 _MODULO_POS = "restaurant_hub.features.pos"
 # Stage 11.1.
 _MODULO_ORDERING = "restaurant_hub.features.ordering"
+# Stage 13.1.
+_MODULO_BILLING = "restaurant_hub.features.billing"
 
 # A única aresta (ADR 3.5.0001 §3): **qual** pacote de staff pode importar
 # identity, **qual** módulo de identity ele pode importar, e o par tal como o
@@ -104,6 +106,11 @@ _PAR_DE_POS = (
 # Stage 11.2 (ADR 11.1.0002): o `AccessGuard` de ordering sobre a fachada de identity.
 _PAR_DE_ORDERING_IDENTITY = (
     "restaurant_hub.features.ordering.adapters.out.identity.* -> "
+    "restaurant_hub.features.identity.application.facade"
+)
+# Stage 13.2 (ADR 13.2.0001): o acesso e os restaurantes, que billing lê de identity.
+_PAR_DE_BILLING = (
+    "restaurant_hub.features.billing.adapters.out.identity.* -> "
     "restaurant_hub.features.identity.application.facade"
 )
 _GATEWAY = _STAFF / "adapters" / "out" / "identity" / "local_identity_gateway.py"
@@ -278,6 +285,7 @@ def test_ca13_o_contrato_bc_independence_tem_exatamente_os_pares_das_fachadas() 
         _PAR_DE_INVENTORY_IDENTITY,
         _PAR_DE_POS,
         _PAR_DE_ORDERING_IDENTITY,
+        _PAR_DE_BILLING,
     ], (
         f"o contrato `bc-independence` tem outra lista de supressões: {pares}. "
         "As arestas entre os BCs são `staff.adapters.out.identity.* -> "
@@ -309,6 +317,7 @@ def test_ca13_o_contrato_continua_sendo_independencia_entre_os_bcs() -> None:
     assert contrato["type"] == "independence"
     assert sorted(modulos) == sorted(
         [
+            _MODULO_BILLING,
             _MODULO_CATALOG,
             _MODULO_IDENTITY,
             _MODULO_INVENTORY,

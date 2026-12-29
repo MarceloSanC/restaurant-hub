@@ -342,6 +342,7 @@ only_mutate = [
     "src/restaurant_hub/features/inventory/adapters/out/identity/local_access_guard.py",
     "src/restaurant_hub/features/pos/adapters/out/identity/local_access_guard.py",
     "src/restaurant_hub/features/ordering/adapters/out/identity/local_access_guard.py",
+    "src/restaurant_hub/features/billing/adapters/out/identity/local_access_guard.py",
     "src/restaurant_hub/features/identity/adapters/inbound/http/dependencies.py",
     "src/restaurant_hub/features/identity/application/ports/out/action_authorizer.py",
     "src/restaurant_hub/features/identity/application/use_cases/provision_account.py",
