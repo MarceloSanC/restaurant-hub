@@ -1,16 +1,16 @@
 import { CalendarCheck, Gauge, KeyRound, LayoutGrid, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { isApiError } from '@/shared/api/errors'
 import type { Role, MyUnitResponse } from '@/shared/api/schema'
 import { addDays, startOfWeek, today } from '@/shared/lib/datetime'
-import { formatMinutes, formatNumber, formatPercent, plural } from '@/shared/lib/format'
+import { DASH, formatMinutes, formatNumber, formatPercent, plural } from '@/shared/lib/format'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Grid, Page, PageHeader, Stat } from '@/shared/ui/page'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { summarizeHub, useHubOverview } from '@/entities/hub'
+import { useModules } from '@/entities/modules'
 import { useSchedulingSettings } from '@/entities/schedule'
 import { ROLE_LABELS, useSession } from '@/entities/session'
 import { useEmployees, useJobFunctions } from '@/entities/staff'
@@ -31,23 +31,22 @@ const LOAD_ERROR = 'Não foi possível carregar agora'
 
 /**
  * Início de dono, gerente e RH: a unidade em foco em números reais (equipe, funções), a
- * semana da escala quando o hub responde, e os atalhos que o papel pode usar. Cada bloco
- * tem a sua consulta — se uma falha ou ainda não existe na API, só aquele bloco muda.
+ * semana da escala para quem vê o hub e tem o módulo ligado, e os atalhos que o papel pode
+ * usar. Cada bloco tem a sua consulta: se uma falha, só aquele bloco muda.
  */
 export function ManagementHome({ workspace, unit, role }: { workspace: Workspace; unit: MyUnitResponse | null; role: Role }) {
-  const { can } = useSession()
+  const { can, tenantId } = useSession()
   const unitId = unit?.id ?? null
-  const canSeeHub = can('view_hub')
+  const modules = useModules(tenantId)
+  // Enquanto não se sabe quais módulos estão ligados, os indicadores esperam no esqueleto, sem consultar.
+  const canSeeHub = can('view_hub') && (modules.loading || modules.preferences.hub)
 
   const employees = useEmployees(unitId)
   const jobFunctions = useJobFunctions()
   const calendar = useSchedulingSettings()
   const week = startOfWeek(today(), calendar.data?.calendar.week_start ?? 'monday')
-  const hub = useHubOverview(canSeeHub ? unitId : null, week, addDays(week, 6), !calendar.isPending)
+  const hub = useHubOverview(canSeeHub ? unitId : null, week, addDays(week, 6), canSeeHub && !modules.loading && !calendar.isPending)
   const hubTotals = hub.data ? summarizeHub(hub.data) : null
-  // Modo live: o hub ainda não existe na API — os indicadores da escala somem, o resto fica.
-  const hubUnavailable = hub.isError && isApiError(hub.error) && hub.error.isNotAvailable
-  const hubStage = isApiError(hub.error) ? hub.error.planned?.stage : null
 
   const active = employees.data?.length ?? 0
   const withoutLogin = employees.data?.filter((e) => e.user_id === null).length ?? 0
@@ -92,7 +91,7 @@ export function ManagementHome({ workspace, unit, role }: { workspace: Workspace
             description: can('manage_schedule')
               ? 'Com equipe e funções prontas, monte e publique a escala da semana.'
               : 'O gerente ou o dono montam e publicam a escala da semana.',
-            done: !unit ? false : hubTotals ? hubTotals.demandedSlots > 0 : null,
+            done: !unit ? false : hubTotals ? (hubTotals.demandedSlots ?? 0) > 0 : null,
             to: unit && can('manage_schedule') ? `/u/${unit.id}/escala` : undefined,
             action: 'Montar escala',
           },
@@ -130,7 +129,7 @@ export function ManagementHome({ workspace, unit, role }: { workspace: Workspace
         )
       ) : (
         <>
-          <Grid className={canSeeHub && !hubUnavailable ? 'lg:grid-cols-3 xl:grid-cols-5' : 'xl:grid-cols-3'}>
+          <Grid className={canSeeHub ? 'lg:grid-cols-3 xl:grid-cols-5' : 'xl:grid-cols-3'}>
             <Stat
               label="Funcionários ativos"
               icon={<Users />}
@@ -150,7 +149,7 @@ export function ManagementHome({ workspace, unit, role }: { workspace: Workspace
               value={queryValue(jobFunctions, () => formatNumber(functionCount))}
               hint={jobFunctions.isError ? LOAD_ERROR : 'No catálogo do restaurante'}
             />
-            {canSeeHub && !hubUnavailable && (
+            {canSeeHub && (
               <>
                 <Stat
                   label="Cobertura da semana"
@@ -160,7 +159,7 @@ export function ManagementHome({ workspace, unit, role }: { workspace: Workspace
                   hint={
                     hub.isError
                       ? LOAD_ERROR
-                      : hubTotals && hubTotals.demandedSlots > 0
+                      : hubTotals?.demandedSlots
                         ? `${formatNumber(hubTotals.filledSlots)} de ${plural(hubTotals.demandedSlots, 'vaga preenchida', 'vagas preenchidas')}`
                         : 'Sem escala nesta semana'
                   }
@@ -168,7 +167,7 @@ export function ManagementHome({ workspace, unit, role }: { workspace: Workspace
                 <Stat
                   label="Horas escaladas na semana"
                   icon={<CalendarCheck />}
-                  value={queryValue(hub, () => formatMinutes(hubTotals?.scheduledMinutes))}
+                  value={queryValue(hub, () => (hubTotals?.scheduledMinutes == null ? DASH : formatMinutes(hubTotals.scheduledMinutes)))}
                   hint={
                     hub.isError ? (
                       LOAD_ERROR
@@ -182,12 +181,6 @@ export function ManagementHome({ workspace, unit, role }: { workspace: Workspace
               </>
             )}
           </Grid>
-          {canSeeHub && hubUnavailable && (
-            <p className="text-sm text-muted-foreground">
-              Cobertura e horas da semana aparecem aqui quando o hub de análise estiver disponível na API
-              {hubStage ? ` (Stage ${hubStage})` : ''}.
-            </p>
-          )}
 
           {restaurantEmpty && <GettingStarted steps={steps} />}
         </>

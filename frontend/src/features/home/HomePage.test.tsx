@@ -2,7 +2,6 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/shared/api/errors'
-import { PLANNED } from '@/shared/api/planned'
 import type { MySchedule, MyShift } from '@/shared/api/schema'
 import { env } from '@/shared/config/env'
 import { hubApi } from '@/entities/hub'
@@ -124,6 +123,8 @@ describe('HomePage — gestão', () => {
     expect(await screen.findByText('Primeiros passos')).toBeInTheDocument()
     // O passo da escala depende do hub: espera a semana carregar antes de ler a lista.
     expect(await within(stat('Cobertura da semana')).findByText('Sem escala nesta semana')).toBeInTheDocument()
+    // Sem escala não se sabe quantas horas são: traço, não zero.
+    expect(within(stat('Horas escaladas na semana')).getByText('—')).toBeInTheDocument()
     expect(screen.getByText(/1 de 4 concluídos/)).toBeInTheDocument()
     const steps = screen.getAllByRole('listitem').filter((item) => item.closest('ol'))
     expect(steps.map((item) => item.querySelector('p')?.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
@@ -157,6 +158,15 @@ describe('HomePage — gestão', () => {
     expect(await within(modules).findByRole('link', { name: /Vendas/ })).toBeInTheDocument()
     expect(within(modules).queryByRole('link', { name: /Hub de análise/ })).not.toBeInTheDocument()
     expect(within(modules).queryByRole('link', { name: /Delivery/ })).not.toBeInTheDocument()
+  })
+
+  it('com o hub desligado pelo dono, os indicadores dele somem e nada é consultado', async () => {
+    const overview = vi.spyOn(hubApi, 'overview')
+    await renderHome('owner', undefined, { hub: false })
+    expect(await within(await screen.findByText('Funções').then(() => stat('Funções'))).findByText('6')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('Cobertura da semana')).not.toBeInTheDocument())
+    expect(screen.queryByText('Horas escaladas na semana')).not.toBeInTheDocument()
+    expect(overview).not.toHaveBeenCalled()
   })
 
   it('uma consulta que falha só afeta o próprio indicador', async () => {
@@ -234,7 +244,7 @@ describe('HomePage — funcionário', () => {
   })
 })
 
-describe('HomePage — modo live (dados previstos indisponíveis)', () => {
+describe('HomePage — modo live', () => {
   beforeEach(() => {
     mutableEnv.apiMode = 'live'
   })
@@ -268,16 +278,13 @@ describe('HomePage — modo live (dados previstos indisponíveis)', () => {
     expect(screen.queryByText('Funcionários ativos')).not.toBeInTheDocument()
   })
 
-  it('dono: unidades do GET /me — números reais ficam, os do hub viram explicação', async () => {
+  it('dono: unidades do GET /me, e o hub responde como o resto', async () => {
     await renderHome('owner')
     await screen.findByText('Funcionários ativos')
     expect(await within(stat('Funcionários ativos')).findByText('10')).toBeInTheDocument()
     expect(await within(stat('Funções')).findByText('6')).toBeInTheDocument()
     expect(screen.getByText('Cantina Bella Vista')).toBeInTheDocument()
-    expect(screen.queryByText('Cobertura da semana')).not.toBeInTheDocument()
-    expect(
-      await screen.findByText(/Cobertura e horas da semana aparecem aqui quando o hub de análise estiver disponível na API \(Stage 8\.2\)\./),
-    ).toBeInTheDocument()
+    expect(await within(stat('Cobertura da semana')).findByText('78%')).toBeInTheDocument()
     expect(actionLinks()).toHaveLength(4)
   })
 
@@ -345,13 +352,5 @@ describe('nextShift', () => {
   it('sem turno futuro devolve nulo', () => {
     expect(nextShift(shifts, '2026-11-21T01:00:00')).toBeNull()
     expect(nextShift([], '2026-11-19T14:00:00')).toBeNull()
-  })
-})
-
-// O contrato previsto que o início consome continua registrado com a Stage certa.
-describe('rotas previstas usadas pelo início', () => {
-  it('o hub aponta para a Stage do backend (minha escala já é real)', () => {
-    expect(PLANNED.hub.stage).toBe('8.2')
-    expect(PLANNED).not.toHaveProperty('mySchedule')
   })
 })

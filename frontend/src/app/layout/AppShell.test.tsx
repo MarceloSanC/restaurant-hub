@@ -113,7 +113,7 @@ describe('AppShell — navegação por papel', () => {
       'Início',
       'Equipe',
       'Escala',
-      'PontoPrévia',
+      'Ponto',
       'Estoque',
       'Vendas',
       'Mesas',
@@ -123,7 +123,7 @@ describe('AppShell — navegação por papel', () => {
       'Minha escala',
       'Funções',
       'Produtos',
-      'Hub de análisePrévia',
+      'Hub de análise',
       'Configurações',
     ]))
   })
@@ -132,7 +132,7 @@ describe('AppShell — navegação por papel', () => {
     await renderShell('/', 'hr')
     await within(sidebar()).findByRole('link', { name: 'Equipe' })
     await waitFor(() =>
-      expect(navLabels()).toEqual(['Início', 'Equipe', 'Escala', 'PontoPrévia', 'Mesas', 'Cozinha', 'Cardápio', 'Minha escala', 'Funções', 'Configurações']),
+      expect(navLabels()).toEqual(['Início', 'Equipe', 'Escala', 'Ponto', 'Mesas', 'Cozinha', 'Cardápio', 'Minha escala', 'Funções', 'Configurações']),
     )
   })
 

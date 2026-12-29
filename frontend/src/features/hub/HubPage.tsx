@@ -1,12 +1,10 @@
 import { CalendarRange, Store } from 'lucide-react'
 import { useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ApiError, isApiError } from '@/shared/api/errors'
-import { PLANNED } from '@/shared/api/planned'
+import { ApiError } from '@/shared/api/errors'
 import { today } from '@/shared/lib/datetime'
 import { formatDateRange } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/button'
-import { PreviewBadge, PreviewNotice } from '@/shared/ui/callout'
 import { Field, Label } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
 import { Grid, Page, PageHeader } from '@/shared/ui/page'
@@ -14,6 +12,7 @@ import { Select } from '@/shared/ui/select'
 import { PageSkeleton, Skeleton } from '@/shared/ui/skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
 import { GENERAL_SCOPE, summarizeHub, useHubOverview } from '@/entities/hub'
+import { useModules } from '@/entities/modules'
 import { useSchedulingSettings } from '@/entities/schedule'
 import { useSession } from '@/entities/session'
 import { useCurrentUnit, useWorkspace } from '@/entities/workspace'
@@ -21,6 +20,7 @@ import { AttendanceCard } from './components/AttendanceCard'
 import { CoverageCard } from './components/CoverageCard'
 import { HoursCard } from './components/HoursCard'
 import { HubKpis } from './components/HubKpis'
+import { KnownGaps } from './components/KnownGaps'
 import { UnitComparisonCard } from './components/UnitComparisonCard'
 import { UsageCard } from './components/UsageCard'
 import { MAX_PERIOD_DAYS, PERIOD_LABELS, PERIOD_PRESETS, resolvePeriod } from './period'
@@ -32,10 +32,10 @@ const FORBIDDEN = new ApiError({ status: 403, type: 'forbidden' })
 
 /** `/hub` — painéis da direção: cobertura, horas, extras e pontualidade (Step 8). */
 export function HubPage() {
-  const { can } = useSession()
+  const { can, tenantId } = useSession()
   const allowed = can('view_hub')
-  // Só o dono enxerga o agregado do restaurante; o gerente fica nas unidades dele.
-  const canSeeGeneral = can('manage_tenant')
+  const isOwner = can('manage_tenant')
+  const { preferences: modules } = useModules(tenantId)
   const [params, setParams] = useSearchParams()
   const workspace = useWorkspace()
   const { unit: focusUnit } = useCurrentUnit()
@@ -45,8 +45,9 @@ export function HubPage() {
   const units = useMemo(() => workspace.data?.units ?? [], [workspace.data])
   const requested = params.get('unidade')
   const selectedUnit = units.find((u) => u.id === requested) ?? focusUnit ?? units[0] ?? null
-  const general = requested === GENERAL_PARAM && canSeeGeneral
-  const scope = general ? GENERAL_SCOPE : (selectedUnit?.id ?? null)
+  // A Unidade Geral soma as unidades que a pessoa enxerga: o gerente de duas também a tem.
+  const general = requested === GENERAL_PARAM
+  const scope = units.length === 0 ? null : general ? GENERAL_SCOPE : (selectedUnit?.id ?? null)
 
   const period = resolvePeriod({ periodo: params.get('periodo'), de: params.get('de'), ate: params.get('ate') }, today(), weekStart)
   const overview = useHubOverview(
@@ -57,7 +58,7 @@ export function HubPage() {
   )
 
   const totals = useMemo(() => (overview.data ? summarizeHub(overview.data) : null), [overview.data])
-  const unitNames = useMemo(() => new Map(units.map((u) => [u.id, u.name])), [units])
+  const unitNames = useMemo(() => new Map(overview.data?.units.map((u) => [u.unit_id, u.name])), [overview.data])
 
   function update(changes: Record<string, string | null>) {
     const next = new URLSearchParams(params)
@@ -78,25 +79,18 @@ export function HubPage() {
   }
 
   const scopeName = general ? 'Unidade Geral' : (selectedUnit?.name ?? 'a unidade')
-  const unavailable = overview.isError && isApiError(overview.error) && overview.error.isNotAvailable
+  // Com o ponto batido e a escala por fazer ainda há o que mostrar; sem nenhum dos dois, não.
+  const nothing = totals !== null && totals.demandedSlots === null && Object.values(totals.attendance).every((count) => count === 0)
 
   return (
     <Page>
       <PageHeader
         title="Hub de análise"
-        eyebrow={
-          <div>
-            <PreviewBadge planned={PLANNED.hub} />
-          </div>
-        }
         description="Cobertura da demanda, horas e uso de extras da escala, com o previsto × realizado do ponto — por unidade e na Unidade Geral."
       />
-      <PreviewNotice planned={PLANNED.hub} />
 
       {!allowed ? (
         <ErrorState error={FORBIDDEN} />
-      ) : unavailable ? (
-        <ErrorState error={overview.error} />
       ) : workspace.isPending ? (
         <PageSkeleton rows={4} />
       ) : workspace.isError ? (
@@ -106,14 +100,14 @@ export function HubPage() {
           icon={Store}
           title="Nenhuma unidade para analisar"
           action={
-            canSeeGeneral && (
+            isOwner && (
               <Button asChild variant="outline">
                 <Link to="/configuracoes/unidades">Ir para Configurações → Unidades</Link>
               </Button>
             )
           }
         >
-          {canSeeGeneral
+          {isOwner
             ? 'O hub analisa a escala de cada unidade. Cadastre a primeira unidade do restaurante para começar.'
             : 'Você ainda não foi vinculado a nenhuma unidade. Peça ao dono do restaurante para incluir você.'}
         </EmptyState>
@@ -132,7 +126,9 @@ export function HubPage() {
                     {unit.name}
                   </option>
                 ))}
-                {canSeeGeneral && <option value={GENERAL_PARAM}>Unidade Geral (todas as unidades)</option>}
+                {(isOwner || general || units.length > 1) && (
+                  <option value={GENERAL_PARAM}>Unidade Geral ({isOwner ? 'todas as unidades' : 'as suas unidades'})</option>
+                )}
               </Select>
             </div>
             <div className="flex flex-col gap-1.5 lg:w-56">
@@ -175,8 +171,13 @@ export function HubPage() {
                 ))}
               </Grid>
               <Skeleton className="h-80 w-full" />
+              {(general || period.preset !== 'semana') && (
+                <p className="text-sm text-muted-foreground" role="status">
+                  Período longo ou muitas unidades podem levar alguns segundos. Você pode trocar os filtros sem esperar.
+                </p>
+              )}
             </div>
-          ) : overview.data.coverage.length === 0 ? (
+          ) : nothing ? (
             <EmptyState
               icon={CalendarRange}
               title="Nenhuma escala no período"
@@ -191,7 +192,7 @@ export function HubPage() {
               }
             >
               {general
-                ? `Nenhuma unidade do restaurante tem escala publicada em ${formatDateRange(period.firstDay, period.lastDay)}.`
+                ? `${isOwner ? 'Nenhuma unidade do restaurante' : 'Nenhuma das suas unidades'} tem escala publicada em ${formatDateRange(period.firstDay, period.lastDay)}.`
                 : `${scopeName} não tem escala publicada em ${formatDateRange(period.firstDay, period.lastDay)}.`}{' '}
               Os painéis aparecem assim que houver escala no período.
             </EmptyState>
@@ -202,14 +203,16 @@ export function HubPage() {
                 <span aria-hidden>·</span>
                 <span className="tabular">{formatDateRange(period.firstDay, period.lastDay)}</span>
               </p>
+              <KnownGaps units={overview.data.units} firstDay={period.firstDay} lastDay={period.lastDay} />
               <HubKpis totals={totals} />
-              {general && <UnitComparisonCard rows={unitComparison(overview.data, units)} />}
+              {general && <UnitComparisonCard rows={unitComparison(overview.data)} />}
               <CoverageCard series={coverageSeries(overview.data)} className="min-w-0" />
               <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
                 <UsageCard series={usageSeries(overview.data)} className="min-w-0" />
                 <AttendanceCard
                   counts={totals.attendance}
-                  timeclockHref={!general && selectedUnit ? `/u/${selectedUnit.id}/ponto` : undefined}
+                  units={overview.data.units}
+                  timeclockHref={!general && selectedUnit && modules.timeclock ? `/u/${selectedUnit.id}/ponto` : undefined}
                   className="min-w-0"
                 />
               </div>

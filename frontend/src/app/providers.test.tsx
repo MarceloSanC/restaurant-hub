@@ -42,7 +42,7 @@ describe('createQueryClient — política de retry', () => {
     ['404', new ApiError({ status: 404, type: 'staff_error', detail: 'x' })],
     ['409', new ApiError({ status: 409, type: 'staff_error', detail: 'x' })],
     ['422', new ApiError({ status: 422, type: 'validation_error' })],
-    ['rota prevista (501 not_available)', new ApiError({ status: 501, type: 'not_available', planned: PLANNED.hub })],
+    ['rota prevista (501 not_available)', new ApiError({ status: 501, type: 'not_available', planned: PLANNED.scheduleChanges })],
   ])('erro de autorização, de contrato ou de rota prevista (%s): NÃO repete', (_, error) => {
     expect(retry(0, error)).toBe(false)
   })
@@ -58,7 +58,7 @@ describe('createQueryClient — política de retry', () => {
   })
 
   it('na prática: rota prevista em erro não é chamada de novo; 500 é chamado duas vezes', async () => {
-    const notAvailable = vi.fn().mockRejectedValue(new ApiError({ status: 501, type: 'not_available', planned: PLANNED.hub }))
+    const notAvailable = vi.fn().mockRejectedValue(new ApiError({ status: 501, type: 'not_available', planned: PLANNED.scheduleChanges }))
     const server = vi.fn().mockRejectedValue(new ApiError({ status: 500, type: 'unknown' }))
     function Probe() {
       const a = useQuery({ queryKey: ['a'], queryFn: notAvailable, retryDelay: 1 })
@@ -134,14 +134,15 @@ describe('SETTINGS_SECTIONS', () => {
       usuarios: 'manage_users',
       // quem vê a escala vê a seção; editar segue só do dono (a tela fica em somente leitura)
       escala: 'view_schedule',
-      ponto: 'view_timeclock',
+      // só o dono lê e grava as tolerâncias; os outros as veem no relatório de ponto
+      ponto: 'manage_tenant',
       eyemobile: 'manage_pos_connection',
       modulos: 'manage_tenant',
       assinatura: 'manage_tenant',
     })
   })
 
-  it('as seções de recurso previsto levam o selo "Prévia"', () => {
-    expect(SETTINGS_SECTIONS.filter((s) => s.badge === 'Prévia').map((s) => s.path)).toEqual(['ponto'])
+  it('nenhuma seção é de recurso previsto: sem selo "Prévia"', () => {
+    expect(SETTINGS_SECTIONS.filter((s) => s.badge !== undefined).map((s) => s.path)).toEqual([])
   })
 })

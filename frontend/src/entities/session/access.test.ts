@@ -23,13 +23,12 @@ const ALL: Permission[] = [
   'manage_sales',
   'manage_pos_connection',
   'manage_deliveries',
-  'view_timeclock',
+  'manage_attendance',
   'view_hub',
 ]
 
 /**
- * Matriz papel × permissão: o mapa REAL do backend (`role.py`), mais os dois nomes
- * provisórios da SPA no fim (`view_timeclock`, `view_hub`).
+ * Matriz papel × permissão: o mapa REAL do backend (`role.py`).
  */
 const MATRIX: Record<Role, Permission[]> = {
   platform_admin: ['manage_platform'],
@@ -50,7 +49,7 @@ const MATRIX: Record<Role, Permission[]> = {
     'manage_tables',
     'manage_sales',
     'manage_deliveries',
-    'view_timeclock',
+    'manage_attendance',
     'view_hub',
   ],
   hr: [
@@ -64,7 +63,7 @@ const MATRIX: Record<Role, Permission[]> = {
     'deactivate_users',
     'operate_menu',
     'operate_ordering',
-    'view_timeclock',
+    'manage_attendance',
   ],
   employee: ['view_own_schedule', 'view_schedule_settings', 'operate_menu', 'operate_ordering'],
 }
@@ -165,7 +164,7 @@ describe('grantableRoles ("não se concede o que não se detém", A.3.9)', () =>
   })
 
   it('GRANTABLE_WITHOUT_HOLDING é a lista explícita do backend (fail-closed)', () => {
-    expect([...GRANTABLE_WITHOUT_HOLDING]).toEqual(['manage_schedule', 'deactivate_users', 'manage_products', 'manage_stock', 'manage_tables', 'manage_sales', 'manage_deliveries'])
+    expect([...GRANTABLE_WITHOUT_HOLDING]).toEqual(['manage_schedule', 'deactivate_users', 'manage_products', 'manage_stock', 'manage_tables', 'manage_sales', 'manage_deliveries', 'view_hub'])
     // a configuração de escala (tenant-wide, só do dono) NÃO é isenta: alargá-la ao gerente
     // tem de reprovar esta matriz, não abrir ao RH a criação de quem a detém em silêncio.
     expect(GRANTABLE_WITHOUT_HOLDING.has('manage_schedule_settings')).toBe(false)

@@ -1,14 +1,13 @@
 import { daysBetween, parseIsoDate, toIsoDate, type IsoDate } from '@/shared/lib/datetime'
-import { HttpError, invalidRequest } from '../http'
+import { invalidRequest, unprocessable, type HttpError } from '../http'
 
-/** Mesmo teto do calendário da escala (catálogo, tela #33): no máximo 42 dias por consulta. */
+/** Mesmo teto do calendário da escala: no máximo 42 dias por consulta. */
 export const MAX_PERIOD_DAYS = 42
 
-/**
- * Erro de regra dos BCs de ponto e hub. O `type` próprio desses BCs ainda não existe no
- * backend; `domain_error` é o genérico do envelope (A.1) que o cliente já sabe exibir.
- */
-export const domainError = (detail: string) => new HttpError(422, { detail, type: 'domain_error' })
+export const invalidHubPeriod = (reason: string) =>
+  unprocessable('hub_error', `período inválido: ${reason}`, { code: 'invalid_hub_period' })
+export const invalidAttendanceRequest = (reason: string) =>
+  unprocessable('timeclock_error', `pedido de ponto inválido: ${reason}`, { code: 'invalid_attendance_request' })
 
 function isoDate(query: URLSearchParams, key: string): IsoDate {
   const raw = query.get(key)
@@ -24,13 +23,18 @@ function isoDate(query: URLSearchParams, key: string): IsoDate {
   return raw
 }
 
-/** `first_day` e `last_day` obrigatórios, em ordem e dentro do teto. */
-export function periodOf(query: URLSearchParams): { firstDay: IsoDate; lastDay: IsoDate } {
-  const firstDay = isoDate(query, 'first_day')
-  const lastDay = isoDate(query, 'last_day')
-  if (firstDay > lastDay) throw domainError('período inválido: o primeiro dia deve anteceder o último')
-  if (daysBetween(firstDay, lastDay) + 1 > MAX_PERIOD_DAYS) {
-    throw domainError(`período inválido: no máximo ${MAX_PERIOD_DAYS} dias por consulta`)
-  }
-  return { firstDay, lastDay }
+export interface Period {
+  firstDay: IsoDate
+  lastDay: IsoDate
+}
+
+/** As duas datas, na forma certa: isto o servidor confere antes de autorizar. */
+export function periodOf(query: URLSearchParams): Period {
+  return { firstDay: isoDate(query, 'first_day'), lastDay: isoDate(query, 'last_day') }
+}
+
+/** Em ordem e dentro do teto: isto o caso de uso confere, já autorizado. */
+export function checkPeriod({ firstDay, lastDay }: Period, refuse: (reason: string) => HttpError): void {
+  if (firstDay > lastDay) throw refuse('o primeiro dia vem depois do último')
+  if (daysBetween(firstDay, lastDay) + 1 > MAX_PERIOD_DAYS) throw refuse(`o período vai até ${MAX_PERIOD_DAYS} dias`)
 }

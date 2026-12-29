@@ -16,16 +16,22 @@ describe('ModulesOverviewPage', () => {
     await renderOverview()
     expect(screen.getByRole('heading', { level: 1, name: 'Módulos' })).toBeInTheDocument()
 
-    const preview = group('Prévia')
-    expect(within(preview).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Ponto', 'Hub de análise'])
-    // Grupo sem módulo não aparece.
-    expect(screen.queryByRole('region', { name: 'Planejado' })).toBeNull()
-    // A escala é real desde a Stage 4.5 do backend; o estoque, desde as 9.1 e 9.2; as vendas, desde a 10.1; mesas e cozinha, desde as 11.1 e 11.2; as entregas, desde as 12.2 a 12.4.
-    expect(within(group('Disponível')).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Escala', 'Estoque', 'Vendas', 'Pedidos em mesa', 'Delivery'])
+    // Estágio sem módulo não vira um título vazio.
+    expect(screen.queryByRole('region', { name: 'Prévia' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Planejado' })).not.toBeInTheDocument()
+    const live = group('Disponível')
+    expect(within(live).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+      'Escala',
+      'Ponto',
+      'Hub de análise',
+      'Estoque',
+      'Vendas',
+      'Pedidos em mesa',
+      'Delivery',
+    ])
 
     expect(screen.getAllByRole('listitem')).toHaveLength(MODULES.length)
-    expect(within(preview).getByText('Step 7')).toBeInTheDocument()
-    expect(within(preview).getAllByText('Prévia', { selector: 'span' })).toHaveLength(2)
+    expect(within(live).getByText('Step 7')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ver detalhes de Estoque' })).toHaveAttribute('href', '/modulos/inventory')
     expect(screen.getByRole('link', { name: 'Ver detalhes de Hub de análise' })).toHaveAttribute('href', '/modulos/hub')
     await waitFor(() => expect(screen.getAllByText('Ativo neste restaurante')).toHaveLength(MODULES.length))

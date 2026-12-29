@@ -1,10 +1,9 @@
-import { CircleCheck, ClockAlert, ClockPlus, Hourglass, LogOut, UserX, type LucideIcon } from 'lucide-react'
-import type { AttendanceStatus } from '@/shared/api/planned'
+import { CircleCheck, CircleHelp, ClockAlert, ClockPlus, Hourglass, LogOut, UserX, type LucideIcon } from 'lucide-react'
+import type { AttendanceStatus } from '@/shared/api/schema'
 
 /**
  * Vocabulário do previsto × realizado (Step 7), compartilhado pelo relatório de ponto e
- * pelo hub. Os literais são INFERRED (a Stage 7.2 os define); os rótulos seguem o roadmap:
- * cumprido, atraso, falta, extra fora da escala.
+ * pelo hub. As situações são as de `attendance.md` §5.1 do backend.
  */
 export interface AttendanceStatusInfo {
   /** Rótulo de uma ocorrência ("Atraso"). */
@@ -22,6 +21,7 @@ export const ATTENDANCE_STATUSES: readonly AttendanceStatus[] = [
   'late',
   'early_leave',
   'absent',
+  'incomplete',
   'unscheduled',
   'pending',
 ]
@@ -55,6 +55,13 @@ export const ATTENDANCE_STATUS_INFO: Record<AttendanceStatus, AttendanceStatusIn
     tone: 'negative',
     icon: UserX,
   },
+  incomplete: {
+    label: 'Batida esquecida',
+    plural: 'Batidas esquecidas',
+    description: 'Falta uma marcação no turno: não se sabe quanto a pessoa trabalhou.',
+    tone: 'warning',
+    icon: CircleHelp,
+  },
   unscheduled: {
     label: 'Fora da escala',
     plural: 'Extras fora da escala',
@@ -65,7 +72,7 @@ export const ATTENDANCE_STATUS_INFO: Record<AttendanceStatus, AttendanceStatusIn
   pending: {
     label: 'Pendente',
     plural: 'Pendentes',
-    description: 'Turno futuro, em andamento ou ainda não importado do relógio.',
+    description: 'Turno futuro, em andamento, ainda não lido do relógio ou de quem não está ligado a ele.',
     tone: 'neutral',
     icon: Hourglass,
   },
@@ -73,14 +80,19 @@ export const ATTENDANCE_STATUS_INFO: Record<AttendanceStatus, AttendanceStatusIn
 
 /** Contagem por status com todos os status presentes (zero quando não há linha). */
 export function emptyAttendanceCounts(): Record<AttendanceStatus, number> {
-  return { on_time: 0, late: 0, early_leave: 0, absent: 0, unscheduled: 0, pending: 0 }
+  return { on_time: 0, late: 0, early_leave: 0, absent: 0, incomplete: 0, unscheduled: 0, pending: 0 }
 }
 
 /**
- * Pontualidade = turnos cumpridos no horário ÷ turnos escalados já apurados. Pendentes e
- * marcações fora da escala não entram: não há previsto com que comparar.
+ * Turnos escalados de que já se sabe o desfecho. Ficam fora o pendente, a batida esquecida (quem mostra a
+ * pontualidade mostra quantas são: esquecer a batida não pode melhorá-la em silêncio) e o fora da escala.
  */
+export function settledShifts(counts: Record<AttendanceStatus, number>): number {
+  return counts.on_time + counts.late + counts.early_leave + counts.absent
+}
+
+/** Turnos cumpridos no horário ÷ turnos apurados; `null` sem nenhum apurado. */
 export function punctualityOf(counts: Record<AttendanceStatus, number>): number | null {
-  const settled = counts.on_time + counts.late + counts.early_leave + counts.absent
+  const settled = settledShifts(counts)
   return settled === 0 ? null : counts.on_time / settled
 }

@@ -2,67 +2,52 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/shared/api/errors'
-import { env } from '@/shared/config/env'
 import { toast, Toaster } from '@/shared/ui/misc'
-import { apiFetch } from '@/shared/api/client'
 import { summarizeHub, useHubOverview } from '@/entities/hub'
 import { IDS, renderPage, type TestAccount } from '@/test/render'
+import { syncEveryClock } from '@/test/timeclock'
 import { timeclockApi } from './api'
 import { TimeclockSettingsPage } from './TimeclockSettingsPage'
 
-const mutableEnv = env as { apiMode: 'live' | 'mock' }
-
-function renderSettings(options: { as?: TestAccount; scenario?: 'nominal' | 'empty' } = {}) {
+function renderSettings(options: { as?: TestAccount } = {}) {
   return renderPage(
     <>
       <TimeclockSettingsPage />
       <Toaster theme="light" />
     </>,
-    { route: '/configuracoes/ponto', path: '/configuracoes/ponto', as: options.as ?? 'owner', scenario: options.scenario },
+    { route: '/configuracoes/ponto', path: '/configuracoes/ponto', as: options.as ?? 'owner' },
   )
 }
 
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
-  mutableEnv.apiMode = 'mock'
   // O sonner guarda os toasts num store global e os reapresenta a cada Toaster novo.
   toast.getToasts().forEach((t) => toast.dismiss(t.id))
 })
 
 describe('TimeclockSettingsPage', () => {
-  it('mostra a conexão com o relógio e as tolerâncias gravadas', async () => {
+  it('mostra as tolerâncias gravadas', async () => {
     await renderSettings()
-    expect(await screen.findByRole('heading', { level: 2, name: 'Conexão com o Control iD' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Tolerâncias e sincronização' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Tolerâncias do ponto' })).toBeInTheDocument()
     // O `h1` é do layout de configurações, não desta seção.
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument()
-    expect(screen.getByText('Conectado')).toBeInTheDocument()
-    expect(screen.getByText('iDFace — Centro')).toBeInTheDocument()
-    expect(screen.getByText(/spike da Stage 7\.1/)).toBeInTheDocument()
-    expect(screen.getByLabelText(/Tolerância de atraso/)).toHaveValue(10)
-    expect(screen.getByLabelText(/Tolerância de saída antecipada/)).toHaveValue(10)
-    expect(screen.getByRole('switch', { name: 'Sincronizar automaticamente' })).toBeChecked()
+    expect(screen.getByLabelText(/Tolerância de atraso/)).toHaveValue(5)
+    expect(screen.getByLabelText(/Tolerância de saída antecipada/)).toHaveValue(5)
     // Nada mudou ainda: salvar fica indisponível.
     expect(screen.getByRole('button', { name: 'Salvar tolerâncias' })).toBeDisabled()
   })
 
-  it('o dono salva tolerâncias e sincronização automática, e o servidor passa a devolvê-las', async () => {
+  it('o dono salva as tolerâncias, e o servidor passa a devolvê-las', async () => {
     const user = userEvent.setup()
     await renderSettings()
     const late = await screen.findByLabelText(/Tolerância de atraso/)
     await user.clear(late)
     await user.type(late, '15')
-    await user.click(screen.getByRole('switch', { name: 'Sincronizar automaticamente' }))
     await user.click(screen.getByRole('button', { name: 'Salvar tolerâncias' }))
 
     expect(await screen.findByText('Tolerâncias do ponto salvas.')).toBeInTheDocument()
-    await expect(timeclockApi.getSettings()).resolves.toMatchObject({
-      late_tolerance_minutes: 15,
-      early_leave_tolerance_minutes: 10,
-      auto_sync: false,
-      connected: true,
-    })
+    await expect(timeclockApi.getSettings()).resolves.toEqual({ late_tolerance_minutes: 15, early_leave_tolerance_minutes: 5 })
     await waitFor(() => expect(screen.getByRole('button', { name: 'Salvar tolerâncias' })).toBeDisabled())
     expect(screen.getByLabelText(/Tolerância de atraso/)).toHaveValue(15)
   })
@@ -82,7 +67,7 @@ describe('TimeclockSettingsPage', () => {
       { route: '/configuracoes/ponto', path: '/configuracoes/ponto', as: 'owner' },
     )
     const late = await screen.findByLabelText(/Tolerância de atraso/)
-    await apiFetch(`/units/${IDS.centro}/time-records/sync`, { method: 'POST' })
+    await syncEveryClock(IDS.centro)
     // Com 120 min de tolerância, o único atraso da semana passa a contar como pontual.
     await user.clear(late)
     await user.type(late, '120')
@@ -120,7 +105,7 @@ describe('TimeclockSettingsPage', () => {
   it('erro do servidor ao salvar aparece no formulário', async () => {
     const user = userEvent.setup()
     vi.spyOn(timeclockApi, 'updateSettings').mockRejectedValueOnce(
-      new ApiError({ status: 422, type: 'domain_error', detail: 'tolerância de ponto inválida: o atraso deve ser um inteiro de 0 a 120 minutos' }),
+      new ApiError({ status: 422, type: 'timeclock_error', detail: 'tolerância de ponto inválida: o atraso deve ser um inteiro de 0 a 120 minutos' }),
     )
     await renderSettings()
     const late = await screen.findByLabelText(/Tolerância de atraso/)
@@ -130,33 +115,11 @@ describe('TimeclockSettingsPage', () => {
     expect(await screen.findByText(/Não foi possível salvar\. Tolerância de ponto inválida/)).toBeInTheDocument()
   })
 
-  it('quem não é dono só consulta', async () => {
-    await renderSettings({ as: 'manager' })
-    expect(await screen.findByText('Somente o dono altera estas regras')).toBeInTheDocument()
-    expect(screen.getByLabelText(/Tolerância de atraso/)).toBeDisabled()
-    expect(screen.getByLabelText(/Tolerância de saída antecipada/)).toBeDisabled()
-    expect(screen.getByRole('switch', { name: 'Sincronizar automaticamente' })).toBeDisabled()
-    expect(screen.queryByRole('button', { name: 'Salvar tolerâncias' })).not.toBeInTheDocument()
-  })
-
-  it('restaurante sem relógio conectado explica a consequência', async () => {
-    await renderSettings({ scenario: 'empty' })
-    expect(await screen.findByText('Não conectado')).toBeInTheDocument()
-    expect(screen.getByText('Nenhum relógio vinculado')).toBeInTheDocument()
-    expect(screen.getByText(/Sem relógio conectado, a sincronização não traz marcações/)).toBeInTheDocument()
-    expect(screen.getByRole('switch', { name: 'Sincronizar automaticamente' })).not.toBeChecked()
-  })
-
-  it('funcionário recebe acesso negado do servidor', async () => {
-    await renderSettings({ as: 'employee' })
+  it.each(['manager', 'hr', 'employee'] as const)('%s não entra: acesso negado sem chamar a API', async (account) => {
+    const getSettings = vi.spyOn(timeclockApi, 'getSettings')
+    await renderSettings({ as: account })
     expect(await screen.findByText('Acesso negado')).toBeInTheDocument()
-  })
-
-  it('modo live: a seção vira "Recurso em desenvolvimento" com a Stage', async () => {
-    mutableEnv.apiMode = 'live'
-    await renderSettings()
-    expect(await screen.findByText('Recurso em desenvolvimento')).toBeInTheDocument()
-    expect(screen.getByText('Stage 7.2')).toBeInTheDocument()
+    expect(getSettings).not.toHaveBeenCalled()
     expect(screen.queryByLabelText(/Tolerância de atraso/)).not.toBeInTheDocument()
   })
 })

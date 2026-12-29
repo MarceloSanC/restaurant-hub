@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AttendanceReport, SyncResult, TimeclockSettings } from '@/shared/api/planned'
+import type { AttendanceReport, ClockPeople, SyncTimeRecordsResponse, TimeclockSettings } from '@/shared/api/schema'
 import type { HttpMethod } from '@/shared/api/transport'
 import { addDays, startOfWeek, today } from '@/shared/lib/datetime'
 import { issueTokens } from '../auth'
@@ -40,33 +40,50 @@ async function call<T>(as: Account | null, method: HttpMethod, url: string, body
 const attendanceUrl = (unitId: string, extra = '') =>
   `/units/${unitId}/attendance?first_day=${week}&last_day=${addDays(week, 6)}${extra}`
 
-describe('POST /units/:unitId/time-records/sync', () => {
-  it('importa as marcações, registra o instante e não duplica na segunda chamada', async () => {
-    const first = await call<SyncResult>('manager', 'POST', `/units/${IDS.centro}/time-records/sync`)
-    expect(first.status).toBe(200)
-    expect(first.body.imported_records).toBeGreaterThan(200)
-    expect(first.body.last_sync_at).toBe(NOW.toISOString())
-    expect(getDb().timeRecords).toHaveLength(first.body.imported_records)
+const SOURCE = { source_id: 'relogio-centro' }
+const syncUrl = (unitId: string) => `/units/${unitId}/time-records/sync`
+const sync = (as: Account | null, unitId: string = IDS.centro, body: unknown = SOURCE) =>
+  call<SyncTimeRecordsResponse>(as, 'POST', syncUrl(unitId), body)
+async function syncAll() {
+  while ((await sync('owner')).body.has_more);
+}
 
-    const second = await call<SyncResult>('hr', 'POST', `/units/${IDS.centro}/time-records/sync`)
-    expect(second.body.imported_records).toBe(0)
+const HENRIQUE = 'e0000000-0000-4000-8000-000000000008'
+const ANA = 'e0000000-0000-4000-8000-000000000001'
+
+describe('POST /units/:unitId/time-records/sync', () => {
+  it('importa uma página por chamada até acabar e não duplica', async () => {
+    const first = await sync('manager')
+    expect(first).toMatchObject({ status: 200, body: { source_id: 'relogio-centro', has_more: true, last_sync_at: NOW.toISOString() } })
+    const second = await sync('manager')
+    expect(second.body.has_more).toBe(false)
+    expect(getDb().punches).toHaveLength(first.body.imported_records + second.body.imported_records)
+    expect((await sync('hr')).body.imported_records).toBe(0)
   })
 
   it('exige login, papel de gestão e unidade visível', async () => {
-    const url = `/units/${IDS.centro}/time-records/sync`
-    expect((await call(null, 'POST', url)).status).toBe(401)
-    expect((await call('employee', 'POST', url)).status).toBe(403)
-    expect((await call('admin', 'POST', url)).status).toBe(403)
+    expect((await sync(null)).status).toBe(401)
+    expect((await sync('employee')).status).toBe(403)
+    expect((await sync('admin')).status).toBe(403)
     // Gerente do Centro não enxerga o Shopping; unidade inexistente também é 403, nunca 404.
-    expect((await call('manager', 'POST', `/units/${IDS.shopping}/time-records/sync`)).status).toBe(403)
-    expect((await call('owner', 'POST', '/units/nao-existe/time-records/sync')).status).toBe(403)
-    expect(getDb().timeRecords).toHaveLength(0)
+    expect((await sync('manager', IDS.shopping)).status).toBe(403)
+    expect((await sync('owner', 'nao-existe')).status).toBe(403)
+    expect(getDb().punches).toHaveLength(0)
+  })
+
+  it('fonte que não é da unidade não está configurada', async () => {
+    expect(await sync('owner', IDS.shopping)).toMatchObject({
+      status: 404,
+      body: { type: 'timeclock_error', code: 'time_record_source_not_configured' },
+    })
+    expect((await sync('owner', IDS.centro, {})).status).toBe(422)
+    expect((await sync('owner', IDS.centro, { ...SOURCE, force: true })).status).toBe(422)
   })
 })
 
 describe('GET /units/:unitId/attendance', () => {
   it('devolve o previsto × realizado da semana para dono, gerente e RH', async () => {
-    await call('owner', 'POST', `/units/${IDS.centro}/time-records/sync`)
+    await syncAll()
     for (const account of ['owner', 'manager', 'hr'] as const) {
       const { status, body } = await call<AttendanceReport>(account, 'GET', attendanceUrl(IDS.centro))
       expect(status).toBe(200)
@@ -83,9 +100,9 @@ describe('GET /units/:unitId/attendance', () => {
   })
 
   it('a sincronização de uma unidade não vale para a outra', async () => {
-    await call('owner', 'POST', `/units/${IDS.centro}/time-records/sync`)
+    await syncAll()
     const { body } = await call<AttendanceReport>('owner', 'GET', attendanceUrl(IDS.shopping))
-    expect(body).toMatchObject({ last_sync_at: null, rows: [] })
+    expect(body).toMatchObject({ last_sync_at: null, sources: [], rows: [] })
   })
 
   it('recusa quem não vê a unidade e períodos inválidos', async () => {
@@ -100,71 +117,102 @@ describe('GET /units/:unitId/attendance', () => {
       type: 'validation_error',
     })
     expect((await call('owner', 'GET', `${base}?first_day=2026-02-31&last_day=2026-03-02`)).status).toBe(422)
-    expect((await call('owner', 'GET', `${base}?first_day=${week}&last_day=${addDays(week, -1)}`)).body).toEqual({
-      detail: 'período inválido: o primeiro dia deve anteceder o último',
-      type: 'domain_error',
-    })
-    expect((await call('owner', 'GET', `${base}?first_day=${week}&last_day=${addDays(week, 42)}`)).body).toEqual({
-      detail: 'período inválido: no máximo 42 dias por consulta',
-      type: 'domain_error',
-    })
+    for (const last of [addDays(week, -1), addDays(week, 42)]) {
+      expect(await call('owner', 'GET', `${base}?first_day=${week}&last_day=${last}`)).toMatchObject({
+        status: 422,
+        body: { type: 'timeclock_error', code: 'invalid_attendance_request' },
+      })
+    }
     expect((await call('owner', 'GET', `${base}?first_day=${week}&last_day=${addDays(week, 41)}`)).status).toBe(200)
   })
 })
 
-describe('/timeclock-settings', () => {
-  const valid = { late_tolerance_minutes: 5, early_leave_tolerance_minutes: 0, auto_sync: false }
+describe('pessoas do relógio', () => {
+  const people = (as: Account, query = '') => call<ClockPeople>(as, 'GET', `/units/${IDS.centro}/clock-people${query}`)
+  const link = (as: Account, employeeId: string, body: unknown) =>
+    call<{ code?: string } | undefined>(as, 'POST', `/units/${IDS.centro}/employees/${employeeId}/clock-link`, body)
+  const unlink = (as: Account, employeeId: string) =>
+    call<{ code?: string } | undefined>(as, 'DELETE', `/units/${IDS.centro}/employees/${employeeId}/clock-link`)
+  const refOf = async (name: string) => {
+    const ref = (await people('owner', '?include_never_punched=true')).body.people.find((p) => p.name === name)?.person_ref
+    if (!ref) throw new Error(`pessoa ausente: ${name}`)
+    return ref
+  }
 
-  it('quem lê a escala lê as tolerâncias; funcionário e admin da plataforma não', async () => {
-    for (const account of ['owner', 'manager', 'hr'] as const) {
-      const { status, body } = await call<TimeclockSettings>(account, 'GET', '/timeclock-settings')
-      expect(status).toBe(200)
-      expect(body).toEqual({
-        provider: 'controlid',
-        connected: true,
-        device_label: 'iDFace — Centro',
-        late_tolerance_minutes: 10,
-        early_leave_tolerance_minutes: 10,
-        auto_sync: true,
-      })
-    }
-    expect((await call('employee', 'GET', '/timeclock-settings')).status).toBe(403)
-    expect((await call('admin', 'GET', '/timeclock-settings')).status).toBe(403)
+  it('lista quem já marcou ou já está ligado; quem nunca marcou, só para o dono que pede', async () => {
+    await syncAll()
+    const { body } = await people('hr')
+    expect(body.people.find((p) => p.name === 'HENRIQUE ALVES')).toMatchObject({ employee_id: null, has_punched: true })
+    expect(body.people.some((p) => p.name === 'RAFAEL TORRES')).toBe(false)
+    expect((await people('manager', '?include_never_punched=true')).status).toBe(403)
+    const all = (await people('owner', '?include_never_punched=true')).body.people
+    expect(all.find((p) => p.name === 'RAFAEL TORRES')).toMatchObject({ employee_id: null, has_punched: false })
+    expect((await people('employee')).status).toBe(403)
   })
 
-  it('só o dono grava, e a gravação passa a valer na leitura', async () => {
-    expect((await call('manager', 'PUT', '/timeclock-settings', valid)).status).toBe(403)
-    expect((await call('hr', 'PUT', '/timeclock-settings', valid)).status).toBe(403)
+  it('liga, aceita repetir a mesma ligação e recusa cruzar com outra', async () => {
+    await syncAll()
+    const person_ref = await refOf('HENRIQUE ALVES')
+    expect((await link('manager', HENRIQUE, { person_ref })).status).toBe(204)
+    expect((await link('manager', HENRIQUE, { person_ref })).status).toBe(204)
+    expect(await link('manager', ANA, { person_ref })).toMatchObject({ status: 409, body: { code: 'clock_person_already_linked' } })
+    await unlink('manager', HENRIQUE)
+    expect(await link('manager', ANA, { person_ref })).toMatchObject({ status: 409, body: { code: 'employee_already_linked' } })
+    expect(await link('manager', 'nao-existe', { person_ref })).toMatchObject({ status: 404, body: { code: 'linked_employee_not_found' } })
+  })
 
-    const saved = await call<TimeclockSettings>('owner', 'PUT', '/timeclock-settings', valid)
-    expect(saved.status).toBe(200)
-    expect(saved.body).toMatchObject(valid)
-    expect((await call<TimeclockSettings>('manager', 'GET', '/timeclock-settings')).body).toMatchObject(valid)
-    // A conexão é somente leitura: o PUT não a altera nem apaga a última sincronização.
-    expect(saved.body).toMatchObject({ connected: true, device_label: 'iDFace — Centro' })
+  it('antes da primeira marcação só o dono liga, e dizendo que é isso', async () => {
+    const person_ref = await refOf('RAFAEL TORRES')
+    await unlink('owner', ANA)
+    expect(await link('owner', ANA, { person_ref })).toMatchObject({ status: 404, body: { code: 'clock_person_not_found' } })
+    expect((await link('manager', ANA, { person_ref, before_first_punch: true })).status).toBe(403)
+    expect((await link('owner', ANA, { person_ref, before_first_punch: true })).status).toBe(204)
+  })
+
+  it('desfazer o que não existe é 404', async () => {
+    expect((await unlink('hr', ANA)).status).toBe(204)
+    expect(await unlink('hr', ANA)).toMatchObject({ status: 404, body: { code: 'clock_person_link_not_found' } })
+  })
+})
+
+describe('/timeclock-settings', () => {
+  const valid = { late_tolerance_minutes: 7, early_leave_tolerance_minutes: 0 }
+
+  it('só o dono lê e grava; os outros leem as tolerâncias no relatório', async () => {
+    expect((await call<TimeclockSettings>('owner', 'GET', '/timeclock-settings')).body).toEqual({
+      late_tolerance_minutes: 5,
+      early_leave_tolerance_minutes: 5,
+    })
+    for (const account of ['manager', 'hr', 'employee', 'admin'] as const) {
+      expect((await call(account, 'GET', '/timeclock-settings')).status).toBe(403)
+      expect((await call(account, 'PUT', '/timeclock-settings', valid)).status).toBe(403)
+    }
+    expect(await call('owner', 'PUT', '/timeclock-settings', valid)).toEqual({ status: 200, body: valid })
+    expect((await call('owner', 'GET', '/timeclock-settings')).body).toEqual(valid)
+    expect((await call<AttendanceReport>('hr', 'GET', attendanceUrl(IDS.centro))).body.tolerances).toEqual(valid)
   })
 
   it.each([
     ['negativa', { ...valid, late_tolerance_minutes: -1 }],
     ['acima de 120', { ...valid, early_leave_tolerance_minutes: 121 }],
-    ['fracionária', { ...valid, late_tolerance_minutes: 7.5 }],
   ])('recusa tolerância %s com a regra no detalhe', async (_label, body) => {
-    const response = await call<{ detail: string; type: string }>('owner', 'PUT', '/timeclock-settings', body)
-    expect(response.status).toBe(422)
-    expect(response.body.type).toBe('domain_error')
-    expect(response.body.detail).toMatch(/inteiro de 0 a 120 minutos/)
-    expect(getDb().timeclock[IDS.restaurant]?.late_tolerance_minutes).toBe(10)
+    expect(await call('owner', 'PUT', '/timeclock-settings', body)).toMatchObject({
+      status: 422,
+      body: { type: 'timeclock_error', code: 'invalid_tolerance_config', detail: expect.stringMatching(/inteiro de 0 a 120 minutos/) },
+    })
+    expect(getDb().tolerances[IDS.restaurant]).toBeUndefined()
   })
 
-  it('recusa corpo fora do schema com o 422 constante', async () => {
-    for (const body of [null, { ...valid, auto_sync: 'sim' }, { ...valid, late_tolerance_minutes: '5' }, { auto_sync: true }]) {
+  it('recusa corpo fora do schema, inclusive com campo a mais', async () => {
+    const bodies = [null, { ...valid, auto_sync: true }, { ...valid, late_tolerance_minutes: '5' }, { ...valid, late_tolerance_minutes: 7.5 }, {}]
+    for (const body of bodies) {
       const response = await call('owner', 'PUT', '/timeclock-settings', body)
       expect(response).toEqual({ status: 422, body: { detail: 'requisição inválida', type: 'validation_error' } })
     }
   })
 
   it('aceita os limites 0 e 120', async () => {
-    const edge = { late_tolerance_minutes: 0, early_leave_tolerance_minutes: 120, auto_sync: true }
-    expect((await call<TimeclockSettings>('owner', 'PUT', '/timeclock-settings', edge)).body).toMatchObject(edge)
+    const edge = { late_tolerance_minutes: 0, early_leave_tolerance_minutes: 120 }
+    expect((await call<TimeclockSettings>('owner', 'PUT', '/timeclock-settings', edge)).body).toEqual(edge)
   })
 })

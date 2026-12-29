@@ -9,7 +9,6 @@
  *
  * Fonte do levantamento: docs/stages/1.1-spa-v1/survey.md (catálogo do backend).
  */
-import type { IsoDate, NaiveDateTime } from '@/shared/lib/datetime'
 import type { PlannedRef } from './errors'
 import type {
   AccountStatus,
@@ -28,9 +27,6 @@ export const PLANNED = {
   restaurantList: { stage: null, title: 'A listagem de restaurantes da plataforma' },
   ownerEmailFix: { stage: null, title: 'A correção do e-mail de um dono com convite pendente (issue #172)' },
   scheduleChanges: { stage: null, title: 'A trilha de alterações da escala (quem mudou, quando)' },
-  timeclock: { stage: '7.4', title: 'O ponto Control iD (previsto × realizado)' },
-  timeclockSettings: { stage: '7.2', title: 'As tolerâncias do ponto' },
-  hub: { stage: '8.2', title: 'Os painéis do hub de análise' },
 } as const satisfies Record<string, PlannedRef>
 
 export type PlannedKey = keyof typeof PLANNED
@@ -48,79 +44,6 @@ export interface RestaurantSummary extends RestaurantRef {
 
 export interface CorrectOwnerEmailRequest {
   email: string
-}
-
-// ── ponto Control iD (Step 7) ───────────────────────────────────────────────
-export type AttendanceStatus = 'on_time' | 'late' | 'absent' | 'unscheduled' | 'early_leave' | 'pending'
-
-export interface AttendanceRow {
-  assignment_id: string | null
-  employee_id: string
-  display_name: string
-  operational_day: IsoDate
-  planned_start: NaiveDateTime | null
-  planned_end: NaiveDateTime | null
-  actual_in: NaiveDateTime | null
-  actual_out: NaiveDateTime | null
-  planned_minutes: number
-  worked_minutes: number
-  status: AttendanceStatus
-}
-
-export interface AttendanceReport {
-  first_day: IsoDate
-  last_day: IsoDate
-  last_sync_at: string | null
-  rows: AttendanceRow[]
-}
-
-export interface SyncResult {
-  imported_records: number
-  last_sync_at: string
-}
-
-export interface TimeclockSettings {
-  provider: 'controlid'
-  connected: boolean
-  device_label: string | null
-  late_tolerance_minutes: number
-  early_leave_tolerance_minutes: number
-  auto_sync: boolean
-}
-
-// ── hub (Step 8) ────────────────────────────────────────────────────────────
-export type HubScope = { unit_id: string } | { unit_id: 'general' }
-
-export interface CoveragePoint {
-  operational_day: IsoDate
-  unit_id: string
-  demanded_slots: number
-  filled_slots: number
-}
-
-export interface HoursSummaryRow {
-  unit_id: string
-  employee_id: string
-  display_name: string
-  contracted_minutes: number | null
-  scheduled_minutes: number
-  worked_minutes: number
-}
-
-export interface OnDemandUsagePoint {
-  operational_day: IsoDate
-  unit_id: string
-  on_demand_minutes: number
-  fixed_minutes: number
-}
-
-export interface HubOverview {
-  first_day: IsoDate
-  last_day: IsoDate
-  coverage: CoveragePoint[]
-  hours: HoursSummaryRow[]
-  on_demand: OnDemandUsagePoint[]
-  attendance: Array<{ unit_id: string; operational_day: IsoDate; status: AttendanceStatus; count: number }>
 }
 
 // ── módulos (Steps 9–13) ────────────────────────────────────────────────────

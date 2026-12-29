@@ -457,6 +457,31 @@ export type UpdateRunRequest = Schemas['UpdateRunRequest']
 export type CourierLink = Schemas['CourierLinkResponse']
 export type IssuedCourierLink = Schemas['IssuedCourierLinkResponse']
 
+// ── timeclock: previsto × realizado e pessoas do relógio (Stage 7.5 do backend) ──
+// Desconhecido é `null`, nunca zero nem falta (ADR 7.5.0001 do backend).
+export type AttendanceStatus = Schemas['AttendanceStatus']
+/** `covered_until` nulo = não se sabe até quando há marcação: nenhuma linha é falta. */
+export type AttendanceReport = Schemas['AttendanceResponse']
+/** Horários no relógio da unidade, sem fuso; `linked: false` é sempre `pending`. */
+export type AttendanceRow = Schemas['AttendanceRowResponse']
+export type ClockSource = Schemas['ClockSourceResponse']
+export type SyncTimeRecordsRequest = Schemas['SyncTimeRecordsRequest']
+/** Uma página da leitura do relógio; com `has_more`, chamar de novo. */
+export type SyncTimeRecordsResponse = Schemas['SyncResponse']
+export type ClockPeople = Schemas['ClockPeopleResponse']
+export type ClockPerson = Schemas['ClockPersonResponse']
+export type LinkClockPersonRequest = Schemas['LinkClockPersonRequest']
+/** Só o dono as lê e grava aqui; os outros papéis as leem em `tolerances`, no relatório. */
+export type TimeclockSettings = Schemas['TimeclockSettingsResponse']
+export type UpdateTimeclockSettingsRequest = Schemas['TimeclockSettingsRequest']
+
+// ── hub: painéis da operação (Stage 8.2 do backend) ─────────────────────────
+/** Uma linha por dia e unidade, nula no dia sem escala; `units` diz quais unidades entraram. */
+export type HubOverview = Schemas['HubOverviewResponse']
+export type HubUnit = Schemas['HubUnitResponse']
+/** `worked_minutes` se compara com `compared_minutes`, o previsto dos mesmos turnos. */
+export type HubHours = Schemas['HubHoursResponse']
+
 // ── servidor ────────────────────────────────────────────────────────────────
 /** `GET /health`, na raiz do servidor e sem credencial; `unavailable` vem com 503 (ADR 0.0.0033 do backend). */
 export type HealthResponse = Schemas['HealthResponse']

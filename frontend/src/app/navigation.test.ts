@@ -192,13 +192,8 @@ describe('buildNavigation — módulos do restaurante', () => {
 })
 
 describe('buildNavigation — integridade', () => {
-  it('itens de recurso previsto levam o selo "Prévia"; os reais, não', () => {
-    const items = nav('owner').flatMap((s) => s.items)
-    const badge = (label: string) => items.find((i) => i.label === label)?.badge
-    for (const label of ['Ponto', 'Hub de análise']) expect(badge(label), label).toBe('Prévia')
-    // Escala real desde a Stage 4.5 do backend: sem selo.
-    for (const label of ['Escala', 'Minha escala']) expect(badge(label), label).toBeUndefined()
-    for (const label of ['Início', 'Equipe', 'Estoque', 'Vendas', 'Mesas', 'Cozinha', 'Cardápio', 'Entregas', 'Funções', 'Produtos', 'Configurações']) expect(badge(label), label).toBeUndefined()
+  it('o planejado leva o Step dele e o resto é real: ninguém leva o selo "Prévia"', () => {
+    expect(nav('owner').flatMap((s) => s.items).filter((i) => i.badge === 'Prévia').map((i) => i.label)).toEqual([])
   })
 
   it('nenhum destino repetido e todo item tem ícone', () => {

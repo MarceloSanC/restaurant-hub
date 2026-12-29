@@ -7,7 +7,7 @@
  *
  * O esperado de cada papel é DERIVADO do mapa papel → permissões do backend
  * (`backend/src/restaurant_hub/features/identity/domain/value_objects/role.py`), espelhado em
- * `src/entities/session/access.ts` com as duas provisórias da SPA (`view_timeclock`, `view_hub`).
+ * `src/entities/session/access.ts`.
  * Mudou o mapa lá, muda `PERMISSIONS` aqui.
  *
  * Não depende de dado específico: a unidade em foco sai do próprio menu lateral, e cada conta entra
@@ -40,23 +40,23 @@ const SPA = (process.env.SPA_URL ?? 'http://localhost:5173').replace(/\/$/, '')
 const PASSWORD = process.env.LIVE_PASSWORD
 const TIMEOUT = Number(process.env.LIVE_TIMEOUT_MS ?? 15000)
 
-/** Espelho do mapa do backend (role.py) + as provisórias da SPA (access.ts). */
+/** Espelho do mapa do backend (role.py). */
 const PERMISSIONS = {
   platform_admin: ['manage_platform'],
   owner: [
     'manage_tenant', 'manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule',
     'manage_schedule', 'view_own_schedule', 'manage_schedule_settings', 'view_schedule_settings',
     'deactivate_users', 'manage_products', 'manage_stock', 'operate_menu', 'operate_ordering', 'manage_tables',
-    'view_timeclock', 'view_hub', 'manage_sales', 'manage_pos_connection', 'manage_deliveries',
+    'manage_attendance', 'view_hub', 'manage_sales', 'manage_pos_connection', 'manage_deliveries',
   ],
   manager: [
     'manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'manage_schedule',
     'view_own_schedule', 'view_schedule_settings', 'manage_products', 'manage_stock', 'operate_menu',
-    'operate_ordering', 'manage_tables', 'view_timeclock', 'view_hub', 'manage_sales', 'manage_deliveries',
+    'operate_ordering', 'manage_tables', 'manage_attendance', 'view_hub', 'manage_sales', 'manage_deliveries',
   ],
   hr: [
     'manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule',
-    'view_schedule_settings', 'deactivate_users', 'operate_menu', 'operate_ordering', 'view_timeclock',
+    'view_schedule_settings', 'deactivate_users', 'operate_menu', 'operate_ordering', 'manage_attendance',
   ],
   employee: ['view_own_schedule', 'view_schedule_settings', 'operate_menu', 'operate_ordering'],
 }
@@ -79,6 +79,7 @@ const NAV_ITEMS = [
   { name: 'Assinaturas', path: /^\/plataforma\/assinaturas$/, shown: (role, can) => can('manage_platform') },
   { name: 'Equipe', path: /^\/u\/[^/]+\/equipe$/, shown: (role, can) => tenantUnitRole(role) && can('manage_staff') },
   { name: 'Escala', path: /^\/u\/[^/]+\/escala$/, shown: (role, can) => tenantUnitRole(role) && can('view_schedule') },
+  { name: 'Ponto', path: /^\/u\/[^/]+\/ponto$/, module: 'timeclock', shown: (role, can) => tenantUnitRole(role) && can('manage_attendance') },
   { name: 'Estoque', path: /^\/u\/[^/]+\/estoque$/, module: 'inventory', shown: (role, can) => tenantUnitRole(role) && can('manage_stock') },
   { name: 'Mesas', path: /^\/u\/[^/]+\/mesas$/, module: 'ordering', shown: (role, can) => can('operate_ordering') },
   { name: 'Cozinha', path: /^\/u\/[^/]+\/cozinha$/, module: 'ordering', shown: (role, can) => can('operate_ordering') },
@@ -88,6 +89,7 @@ const NAV_ITEMS = [
   { name: 'Minha escala', path: /^\/minha-escala$/, shown: (role, can) => role !== 'platform_admin' && can('view_own_schedule') },
   { name: 'Funções', path: /^\/funcoes$/, shown: (role, can) => role !== 'platform_admin' && can('manage_job_functions') },
   { name: 'Produtos', path: /^\/produtos$/, module: ['inventory', 'ordering'], shown: (role, can) => role !== 'platform_admin' && can('manage_products') },
+  { name: 'Hub de análise', path: /^\/hub$/, module: 'hub', shown: (role, can) => role !== 'platform_admin' && can('view_hub') },
   { name: 'Configurações', path: /^\/configuracoes$/, shown: () => true },
 ]
 /** Seções de Configurações, a permissão que as mostra e o módulo de que dependem (`src/app/settings-sections.tsx`). */
@@ -95,7 +97,7 @@ const SETTINGS_SECTIONS = [
   { label: 'Restaurante e unidades', path: 'unidades', permission: 'manage_tenant' },
   { label: 'Usuários e acessos', path: 'usuarios', permission: 'manage_users' },
   { label: 'Escala e validações', path: 'escala', permission: 'view_schedule' },
-  { label: 'Ponto', path: 'ponto', permission: 'view_timeclock', module: 'timeclock' },
+  { label: 'Ponto', path: 'ponto', permission: 'manage_tenant', module: 'timeclock' },
   { label: 'Eyemobile', path: 'eyemobile', permission: 'manage_pos_connection', module: 'pos' },
   { label: 'Módulos', path: 'modulos', permission: 'manage_tenant' },
   { label: 'Assinatura', path: 'assinatura', permission: 'manage_tenant' },
@@ -522,6 +524,54 @@ async function runAccount(account) {
         } else {
           report(text.includes('Acesso negado'), label, 'eyemobile pela URL: "Acesso negado"', 'não negou')
         }
+      })
+    }
+
+    // Ponto (Stage 7.5 do backend): o relatório da semana e as pessoas do relógio; não sincroniza nem liga ninguém.
+    if (can('manage_attendance') && tenantUnitRole(role) && moduleOn('timeclock')) {
+      await step('ponto', async () => {
+        const path = navPath(/^\/u\/[^/]+\/ponto$/)
+        if (!path) throw new Error('sem link de Ponto no menu')
+        const broken = /em desenvolvimento|Acesso negado|Não foi possível carregar/
+        await visit(page, path, 'Ponto')
+        const text = await mainText(page)
+        const state = /Sem relógio de ponto nesta unidade|Nenhuma marcação importada ainda|Nada para comparar nesta semana|Horas realizadas/
+        report(!broken.test(text) && state.test(text), label, 'ponto: semana da rota real, ou o que falta para ela aparecer', text.slice(0, 160))
+        const hasClock = !text.includes('Sem relógio de ponto nesta unidade')
+        const present = await hasButton(page, 'Sincronizar com o Control iD')
+        report(present === hasClock, label, `ponto: "Sincronizar" ${hasClock ? 'presente' : 'ausente, sem relógio na unidade'}`, present ? 'apareceu' : 'não apareceu')
+        // Com relógio, a lista de pessoas vai ao serviço do fabricante: o roteiro não a abre.
+        if (hasClock) emit('PULADO', label, 'pessoas do relógio', 'a unidade tem relógio, e a lista iria ao serviço real')
+        else {
+          await visit(page, `${path}/pessoas`, 'Pessoas do relógio')
+          const people = await mainText(page)
+          report(/Ninguém do relógio para ligar|Já ligadas/.test(people), label, 'pessoas do relógio: lista vazia explicada, ou só as ligações antigas', people.slice(0, 160))
+        }
+      })
+    }
+    // Hub (Stage 8.2 do backend): a unidade em foco e a Unidade Geral, ou a recusa pela URL.
+    if (role !== 'platform_admin' && moduleOn('hub')) {
+      await step('hub', async () => {
+        await visit(page, '/hub', 'Hub de análise')
+        const text = await mainText(page)
+        if (!can('view_hub')) {
+          report(text.includes('Acesso negado'), label, 'hub pela URL: "Acesso negado"', 'não negou')
+          return
+        }
+        const live = (t) => /Cobertura da demanda|Nenhuma escala no período/.test(t) && !/em desenvolvimento|Acesso negado|Não foi possível carregar/.test(t)
+        report(live(text), label, 'hub: painéis da unidade, da rota real', text.slice(0, 160))
+        await visit(page, '/hub?unidade=geral', 'Hub de análise')
+        const general = await mainText(page)
+        report(live(general), label, 'hub: Unidade Geral', general.slice(0, 160))
+      })
+    }
+    // Tolerâncias do ponto: só o dono as lê; não grava.
+    if (role !== 'platform_admin' && moduleOn('timeclock')) {
+      await step('tolerâncias do ponto', async () => {
+        await visit(page, '/configuracoes/ponto', null)
+        const text = await settingsText(page)
+        if (can('manage_tenant')) report(text.includes('Tolerâncias do ponto'), label, 'tolerâncias do ponto: rota real', text.slice(0, 160))
+        else report(text.includes('Acesso negado'), label, 'tolerâncias pela URL: "Acesso negado"', 'não negou')
       })
     }
 

@@ -66,7 +66,7 @@ export function ChartTooltip({ active, label, payload, formatValue, formatLabel 
           <li key={String(entry.name)} className="flex items-center gap-2">
             <span className="size-2 shrink-0 rounded-xs" style={{ backgroundColor: entry.color }} aria-hidden />
             <span className="text-muted-foreground">{String(entry.name)}</span>
-            <span className="tabular ml-auto pl-3 font-medium">{formatValue(Number(entry.value))}</span>
+            <span className="tabular ml-auto pl-3 font-medium">{typeof entry.value === 'number' ? formatValue(entry.value) : 'Não se sabe'}</span>
           </li>
         ))}
       </ul>

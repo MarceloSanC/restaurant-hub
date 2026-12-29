@@ -37,11 +37,9 @@ describe('SystemPage (modo demonstração)', () => {
 
     const rows = within(screen.getByRole('table')).getAllByRole('row')
     expect(rows).toHaveLength(Object.keys(PLANNED).length + 1)
-    const timeclock = screen.getByText(PLANNED.timeclock.title).closest('tr') as HTMLElement
-    expect(within(timeclock).getByText('Stage 7.4')).toBeInTheDocument()
-    expect(within(timeclock).getByText('Prévia com dados de exemplo')).toBeInTheDocument()
     const gap = screen.getByText(PLANNED.restaurantList.title).closest('tr') as HTMLElement
     expect(within(gap).getByText('Lacuna — sem Stage')).toBeInTheDocument()
+    expect(within(gap).getByText('Prévia com dados de exemplo')).toBeInTheDocument()
     expect(screen.getByText(/recursos previstos: \d+ com stage definida/i)).toBeInTheDocument()
   })
 

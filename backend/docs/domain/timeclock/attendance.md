@@ -411,7 +411,7 @@ vem **por dia**, e não no turno: a janela precisa dele também no dia em que a 
 ### 9.1 Onde o contrato previsto do frontend não se sustenta
 
 `frontend/src/shared/api/planned.ts` e o mock de ponto. A API da Stage 7.5 já sai como na coluna "Fica";
-a SPA ainda usa o contrato previsto (`frontend/docs/backend-requests.md` › "Ponto"):
+a SPA a segue desde a issue #421 (`frontend/docs/backend-requests.md` › "Ponto"):
 
 | Previsto hoje | Problema | Fica |
 |---|---|---|
