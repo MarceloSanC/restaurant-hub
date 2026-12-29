@@ -55,6 +55,7 @@ _BOUNDED_CONTEXTS = (
     "billing",
     "catalog",
     "delivery",
+    "hub",
     "identity",
     "inventory",
     "ordering",
@@ -95,10 +96,12 @@ _BOUNDED_CONTEXTS = (
 # Medido em 2026-12-28 (Stage 13.3): billing 18 — mais a cobrança pelo provedor.
 # Medido em 2026-12-28 (Stage 13.4): billing 19 — mais `SubscriptionReadOnlyError`, de domínio.
 # Medido em 2026-12-28 (Stage 10.2): pos 13 — mais as chaves do PDV e a família `SalesFeedError`.
+# Medido em 2026-12-28 (Stage 8.1): hub 2.
 _TOTAIS_MINIMOS = {
     "billing": 19,
     "catalog": 14,
     "delivery": 16,
+    "hub": 2,
     "identity": 28,
     "inventory": 29,
     "ordering": 18,
