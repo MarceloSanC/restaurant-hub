@@ -75,6 +75,8 @@ traz também os desativados:
 
 - **por id** — quem guarda o id do produto (a ficha técnica);
 - **por código no PDV** — para casar a venda com o produto. Código sem produto não vem na resposta,
-  e quem consome o lista como pendente.
+  e quem consome o lista como pendente;
+- **todos os ativos** — para a lista dos produtos sem ficha técnica (Stage 9.5). Só esta deixa os
+  desativados de fora.
 
 O que o cardápio, o pedido e a importação do PDV precisarem entra com a Stage de cada um.

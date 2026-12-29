@@ -12,6 +12,7 @@ references:
   - ../../adr/9_2_0001-stock-balance-is-read-from-the-last-ledger-line.md
   - ../../adr/9_2_0002-one-unit-permission-covers-stock-and-renaming-is-the-owners.md
   - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
+  - ./recipes.md
 ---
 
 # Domínio inventory/stock-ledger — insumos, lançamentos e saldo
@@ -47,8 +48,9 @@ Ficam fora: custo médio, lote, validade e transferência entre unidades. O prod
 
 1. O nome é único no restaurante e guardado como foi digitado.
 2. **A unidade de medida não muda.** Trocar kg por g mudaria o sentido de todo o histórico. Insumo
-   cadastrado com a medida errada, ainda sem lançamento, se apaga e se cadastra de novo.
-3. Insumo com lançamento em qualquer unidade não se apaga.
+   cadastrado com a medida errada, ainda sem lançamento nem ficha técnica, se apaga e se cadastra de novo.
+3. Insumo com lançamento em qualquer unidade não se apaga, nem o que está em alguma ficha técnica
+   ([`recipes.md`](./recipes.md) §3).
 4. A quantidade é decimal exata, com as casas da medida: três para kg e l, nenhuma para g e ml, duas
    para peça (existe meia peça). **Casa a mais é recusada, não arredondada.**
 
@@ -82,7 +84,7 @@ nunca é negativa.
 | | Dono | Gerente, nas unidades dele | RH, funcionário, admin da plataforma |
 |---|---|---|---|
 | Ver, lançar, contar, estornar | sim | sim | não |
-| Cadastrar insumo, apagar o que não tem lançamento | sim | sim | não |
+| Cadastrar insumo, apagar o que não tem lançamento nem está em ficha técnica | sim | sim | não |
 | Renomear insumo | sim | não: o nome vale para todas as unidades | não |
 
 O admin da plataforma alcança o estoque quando entra no restaurante como dono.
