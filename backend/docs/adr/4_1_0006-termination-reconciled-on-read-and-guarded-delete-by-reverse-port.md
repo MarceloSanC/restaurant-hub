@@ -5,7 +5,7 @@ when-use: Reference before making staff write anything into scheduling on termin
 keywords: [adr, scheduling, staff, termination, deactivate, reconcile-on-read, read-model, staff-read-port, employee-in-use, guarded-delete, reverse-port, composition-root, no-foreign-key, domain-event, outbox, cross-bc, domain-gate]
 status: accepted
 created_at: 2026-09-14
-updated_at: 2026-09-26
+updated_at: 2026-12-29
 adr_id: 4.1.0006
 decision: When staff terminates an employee record (active=False) nothing is written into scheduling — no domain event, no dispatcher, no outbox, no port hook; every scheduling read consults the record's current state through StaffReadPort and omits an inactive record entirely (including its past allocations) until a future employee-history page exists; definitive removal keeps the L-E5 guard (EmployeeInUseError) through a reverse query port declared in staff and implemented outside staff (location decided by the 4.4 technical) over a scheduling query, with no foreign key between bounded contexts, generalisable to demanded job functions.
 context_stage: 4.1-scheduling-domain
@@ -17,6 +17,8 @@ bounded_context: scheduling
 > ADRs are written and consumed in **English**, even when the rest of the project docs are in Portuguese. This keeps them grep-friendly and reusable across projects.
 
 > ⚠️ **Errata (2026-11-16):** §Decision, the clause on definitive removal — the reverse query port was expected to be wired by Stage 4.4 ("location decided by the 4.4 technical"). Stage 4.4 did not wire it: the guard is a staff deliverable (new port, changes to `delete_employee` and `delete_job_function`, a third cross-BC edge) and moved to issue #194, which assigns its owner on the roadmap. The 4.4 schema already answers the query (`schedule_assignments.employee_id`, `schedule_demands.job_function_id`, with tenant and unit on the row). The decision itself (keep the guard, through a reverse port, without FK) is unchanged — ver ADR 4.4.0004 e issue #194
+
+> **Note (2026-12-29) — issue #194:** the reverse port exists. `EmployeeReferences` and `JobFunctionReferences`, declared in staff, over the usage facades of scheduling and timeclock: [ADR 0.0.0043](./0_0_0043-a-staff-record-that-another-module-cites-is-not-deleted.md).
 
 ## Status
 

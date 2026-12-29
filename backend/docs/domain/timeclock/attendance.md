@@ -5,7 +5,7 @@ when-use: Consultar antes de qualquer Stage do Step 7 e das leituras de ponto do
 keywords: [domain, timeclock, attendance, ponto, marcacao, control-id, rhid, afd, nsr, pareamento, conciliacao, previsto-realizado, tolerancia, marcacao-impar, dia-operacional, corte, ajuste, retencao, lgpd, cpf]
 status: accepted
 created_at: 2026-12-28
-updated_at: 2026-12-28
+updated_at: 2026-12-29
 bounded_context: timeclock
 subdomain: attendance
 references:
@@ -19,6 +19,7 @@ references:
   - ../../adr/4_1_0006-termination-reconciled-on-read-and-guarded-delete-by-reverse-port.md
   - ../../adr/7_1_0001-time-records-come-from-the-afd-through-a-vendor-neutral-port.md
   - ../../adr/7_2_0001-attendance-is-computed-on-instants-from-effective-punches.md
+  - ../../adr/0_0_0043-a-staff-record-that-another-module-cites-is-not-deleted.md
   - ../../adr/0_0_0037-only-identity-issues-actors-and-commands-act-as-a-system-actor.md
   - ../../adr/7_4_0001-clock-sources-come-from-server-configuration-and-records-are-kept-with-their-cursor.md
   - ../../adr/10_4_0001-scheduled-syncs-reread-the-last-closed-week-and-never-replace-a-file-day.md
@@ -119,8 +120,8 @@ O arquivo identifica pelo CPF. O cadastro de staff **não tem CPF** por decisão
   contar, porque o relatório é calculado na leitura.
 - Registro desligado não aparece no relatório até a página de histórico
   ([ADR 4.1.0006](../../adr/4_1_0006-termination-reconciled-on-read-and-guarded-delete-by-reverse-port.md));
-  vínculo e marcações permanecem. Registro com vínculo conta como "em uso" para a remoção definitiva; o
-  port reverso que faria essa guarda ainda não existe no código (issue #194).
+  vínculo e marcações permanecem. Registro com vínculo não se apaga: desliga-se, ou desfaz-se o vínculo
+  antes ([ADR 0.0.0043](../../adr/0_0_0043-a-staff-record-that-another-module-cites-is-not-deleted.md)).
 - **Limite declarado:** no REP-P o RHiD entrega o AFD **por empresa**. Com duas unidades no mesmo CNPJ,
   a marcação tipo 7 não diz em qual foi feita. O piloto tem uma unidade (`overview.md` §3 ›
   "ASSUM-4"); a rota por coletor pode resolver (§8, V3).
@@ -394,8 +395,6 @@ Insumos que já existem: `ScheduleRepository.list_in_range`, o fuso pela fachada
 registros pela fachada de staff e, desde a 7.4, a `ScheduleReadFacade` de scheduling. Não existem:
 
 - a rotina que apaga o que passou dos 5 anos (§7): a importação já não traz o que passou do prazo;
-- a guarda de remoção de staff por port reverso (issue #194): o vínculo entra nela quando ela existir, e
-  a 7.4 não a espera;
 - agendador: a sincronização automática é um comando chamado de fora (abaixo), e o meio sai da Stage 6.2.
 
 O comando é `python -m restaurant_hub.cli sync-timeclock` (issue #400,

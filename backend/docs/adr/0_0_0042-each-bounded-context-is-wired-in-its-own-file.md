@@ -16,6 +16,8 @@ bounded_context: transversal
 
 > Short ADR (Nygard form) for an N2 change of `docs/COMO-TRABALHAMOS.md` §1.
 
+> **Note (2026-12-29) — issue #194:** §1 gains `wire_<module>_usage`, for the facade that says whether a record is in use; it does not depend on staff and runs before it ([ADR 0.0.0043](./0_0_0043-a-staff-record-that-another-module-cites-is-not-deleted.md)).
+
 ## Status
 
 `accepted` — 2026-12-29 (issue #380). Convention, no product fork. Changes where the wiring of
