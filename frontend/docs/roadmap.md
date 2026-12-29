@@ -4,7 +4,7 @@ description: Steps de produto espelhados do roadmap do backend, com o estado de 
 when-use: Antes de iniciar uma Stage do frontend; ao fechar uma Stage do backend que promove uma rota de prevista a real
 status: in_progress
 created_at: 2026-11-09
-updated_at: 2026-12-28
+updated_at: 2026-12-29
 last_reviewed_at: 2026-12-13
 ---
 
@@ -31,7 +31,7 @@ explica o escopo; não há contrato para construir tela.
 | 7 | Ponto (Control iD) | not_started | **prévia**: sincronizar, previsto × realizado, tolerâncias | Stages 7.1–7.4 |
 | 8 | Hub v1 | not_started | **prévia**: painéis por unidade e Unidade Geral | Stages 8.1–8.2 |
 | 9 | Estoque de insumos | in_progress (9.1 a 9.5 entregues) | **live** (issues #365 e #389): estoque da unidade (saldo, busca, entrada, perda, contagem, histórico com quem e quando, estorno), contagem no celular, cadastro de insumos (renomear é do dono) e produtos (nome, grupo, código do caixa, desativar e reativar), ficha técnica com aviso de edição simultânea e filtro dos sem ficha, nota de compra pelo XML (conferência, item ligado a insumo com conversão, entrada, lista e estorno) | backend 9.6 e 9.7; frontend 9.4 |
-| 10 | Integração Eyemobile | in_progress (10.1 a 10.3 entregues) | **live** (issue #402): vendas da unidade por dia e no mês (dia com venda, sem venda e não importado), o dia aberto com o que não tem produto ligado, importação por arquivo com modelo, conferência do que se substitui e as linhas a corrigir; chaves do Eyemobile e loja de cada unidade (dono) e sincronização de até 7 dias (dono e gerente) | backend 10.4 → 10.6; trazer os produtos do Eyemobile (espera a 10.5 do backend) |
+| 10 | Integração Eyemobile | in_progress (10.1 a 10.3 entregues) | **live** (issue #402): vendas da unidade por dia e no mês (dia com venda, sem venda e não importado), o dia aberto com o que não tem produto ligado, importação por arquivo com modelo, conferência do que se substitui e as linhas a corrigir; chaves do Eyemobile e loja de cada unidade (dono) e sincronização de até 7 dias (dono e gerente); trazer os produtos do Eyemobile para o cadastro (issue #422) | backend 10.6 (validação com a conta real) |
 | 11 | Pedidos em mesa | in_progress (11.1 a 11.3 entregues) | **live** (issue #391): mesas da unidade (criar, renomear, desativar, QR code imprimível e a troca dele), atendimento (abrir, lançar pelo cardápio, cancelar, encerrar com a conta) e fila da cozinha, também em tela fixa; o módulo nasce desligado e é ligado no servidor | backend 11.4 e 11.5; frontend 11.2 |
 | 12 | Delivery | not_started | descrito | backend 12.1 → 12.5; frontend 12.1 → 12.2 |
 | 13 | Auto-cadastro e cobrança | in_progress (13.1 a 13.6 entregues; fechar o Step é do roadmap do backend) | **live** (issue #401): módulos ligados no servidor; assinatura do dono com a cobrança pela página do provedor, lista do admin com o pagamento recebido por fora, aviso de atraso e de só consulta; cadastro público com confirmação por e-mail | texto dos termos de uso, preço e provedor de pagamento (configuração do servidor) |
@@ -49,7 +49,8 @@ explica o escopo; não há contrato para construir tela.
 | `9.3-invoice-receiving-screen` | Subir o XML da nota e ligar os itens aos insumos (issue #389) | done | backend 9.4 |
 | `9.4-depletion-and-replenishment-screens` | Baixa do dia, vendidos sem ficha e insumos a repor | draft | backend 9.6 e 9.7 |
 | `10.1-sales-screens` | Importar a venda por arquivo; totais do dia e do mês (issue #402) | done | backend 10.1 |
-| `10.2-eyemobile-connection-screen` | Conectar o Eyemobile e sincronizar (issue #402); trazer os produtos fica para uma Stage própria, depois da 10.5 do backend | done | backend 10.3 |
+| `10.2-eyemobile-connection-screen` | Conectar o Eyemobile e sincronizar (issue #402); trazer os produtos é a 10.3 | done | backend 10.3 |
+| `10.3-product-import-screen` | Trazer os produtos do Eyemobile para o cadastro: prévia, conferência e o que ficou de fora (issue #422) | done | backend 10.5 |
 | `11.1-tables-and-kitchen-screens` | Mesas, QR code, abrir e encerrar, fila da cozinha (issue #391) — [ADR 11.1.0001](adr/11_1_0001-table-qr-code-address.md) | done | backend 11.2 |
 | `11.2-public-table-page` | Página do cliente (celular ou tablet) e edição do cardápio | draft | backend 11.3 e 11.4 |
 | `12.1-delivery-screens` | Entregadores, entregas e saídas | draft | backend 12.2 e 12.3 |
