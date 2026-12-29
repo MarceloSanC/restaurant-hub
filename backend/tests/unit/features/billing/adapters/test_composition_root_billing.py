@@ -57,6 +57,8 @@ pytestmark = pytest.mark.unit
 _PREFIX = "billing_"
 # Stage 13.5 — os use cases públicos: sem guard, e com router próprio.
 _SIGNUP = {"request_signup", "confirm_signup"}
+# Issue #425 — público, e montado também com o cadastro desligado.
+_DISPONIBILIDADE = {"get_signup_availability"}
 _CREDENCIAL = {"asaas_api_key": "$aact_hmlg_0123456789", "asaas_webhook_token": "t" * 32}
 _AVISO = "/webhooks/asaas"
 # O aviso não tem ator, nem existe sem credencial.
@@ -97,7 +99,7 @@ def test_um_campo_por_use_case_e_os_dois_guards() -> None:
 
 
 def test_os_use_cases_partilham_os_adapters_e_o_guard(deps: ApplicationDependencies) -> None:
-    com_ator = _names() - _SIGNUP - _SO_COM_CREDENCIAL
+    com_ator = _names() - _SIGNUP - _DISPONIBILIDADE - _SO_COM_CREDENCIAL
     use_cases = [getattr(deps, f"{_PREFIX}{name}") for name in com_ator]
     one = deps.billing_get_subscription
 
@@ -226,6 +228,8 @@ def test_o_cadastro_nasce_desligado_e_sem_rota(deps: ApplicationDependencies) ->
     assert not deps.signup_enabled
     assert signup_router.router not in wiring.routers
     assert signup_router._get_request_signup not in wiring.dependency_overrides
+    assert signup_router.availability_router in wiring.routers
+    assert signup_router._get_get_signup_availability in wiring.dependency_overrides
 
 
 def test_ligado_o_router_e_os_provedores_estao_montados() -> None:
@@ -238,7 +242,7 @@ def test_ligado_o_router_e_os_provedores_estao_montados() -> None:
     }
 
     assert signup_router.router in wiring.routers
-    assert set(providers) == _SIGNUP
+    assert set(providers) == _SIGNUP | _DISPONIBILIDADE
     for name, provider in providers.items():
         with pytest.raises(RuntimeError, match=f"{_PREFIX}{name}"):
             provider()

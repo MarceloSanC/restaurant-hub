@@ -4,7 +4,8 @@
 limite de tentativas; a segunda, pelo link do e-mail.
 
 **Router próprio porque ele pode não existir**: com `SIGNUP_ENABLED` desligado o composition root
-não o monta, e a resposta é a de uma rota que não existe.
+não o monta, e a resposta é a de uma rota que não existe. `availability_router` existe sempre: é por
+ele que a tela sabe se o cadastro está aberto (issue #425).
 """
 
 import ipaddress
@@ -15,6 +16,7 @@ from fastapi import APIRouter, Depends, Request, Response, status
 from restaurant_hub.features.billing.adapters.inbound.http.signup_schemas import (
     ConfirmSignupRequest,
     ConfirmSignupResponse,
+    SignupAvailabilityResponse,
     SignupRequest,
 )
 from restaurant_hub.features.billing.application.dtos.commands import (
@@ -24,11 +26,15 @@ from restaurant_hub.features.billing.application.dtos.commands import (
 from restaurant_hub.features.billing.application.use_cases.confirm_signup import (
     ConfirmSignupUseCase,
 )
+from restaurant_hub.features.billing.application.use_cases.get_signup_availability import (
+    GetSignupAvailabilityUseCase,
+)
 from restaurant_hub.features.billing.application.use_cases.request_signup import (
     RequestSignupUseCase,
 )
 
 router = APIRouter(tags=["signup"])
+availability_router = APIRouter(tags=["signup"])
 
 # Todos os pedidos sem endereço dividem uma contagem só: na dúvida, o limite aperta.
 _UNKNOWN_ORIGIN: Final = "unknown"
@@ -51,6 +57,10 @@ def _get_confirm_signup() -> ConfirmSignupUseCase:
     _not_wired("billing_confirm_signup")
 
 
+def _get_get_signup_availability() -> GetSignupAvailabilityUseCase:
+    _not_wired("billing_get_signup_availability")
+
+
 def request_origin(request: Request) -> str:
     """De onde veio o pedido, para o limite de tentativas.
 
@@ -69,6 +79,15 @@ def request_origin(request: Request) -> str:
     if address.ipv4_mapped is not None:
         return str(address.ipv4_mapped)
     return str(ipaddress.ip_network((int(address), _IPV6_PREFIX), strict=False))
+
+
+@availability_router.get("/signups/availability", response_model=SignupAvailabilityResponse)
+def get_signup_availability(
+    use_case: Annotated[GetSignupAvailabilityUseCase, Depends(_get_get_signup_availability)],
+) -> SignupAvailabilityResponse:
+    """Se o cadastro público está aberto, e a versão dos termos que ele aceita. Sem login."""
+    result = use_case.execute()
+    return SignupAvailabilityResponse(is_open=result.is_open, terms_version=result.terms_version)
 
 
 @router.post("/signups", status_code=status.HTTP_202_ACCEPTED)

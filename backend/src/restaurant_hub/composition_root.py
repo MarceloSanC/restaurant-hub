@@ -85,6 +85,9 @@ from restaurant_hub.features.billing.application.ports.out.access_guard import (
 from restaurant_hub.features.billing.application.use_cases.confirm_signup import (
     ConfirmSignupUseCase,
 )
+from restaurant_hub.features.billing.application.use_cases.get_signup_availability import (
+    GetSignupAvailabilityUseCase,
+)
 from restaurant_hub.features.billing.application.use_cases.get_subscription import (
     GetSubscriptionUseCase,
 )
@@ -1202,6 +1205,8 @@ class ApplicationDependencies:
     billing_request_signup: RequestSignupUseCase
     billing_confirm_signup: ConfirmSignupUseCase
     signup_enabled: bool
+    # Issue #425 — montado sempre: diz se as duas de cima estão no ar.
+    billing_get_signup_availability: GetSignupAvailabilityUseCase
     # Stage 13.4: o ponto único que fecha a escrita do restaurante suspenso; `None` com o
     # bloqueio desligado na configuração (ADR 13.4.0001).
     billing_write_gate: WriteGate | None
@@ -2466,6 +2471,9 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             clock=clock,
         ),
         signup_enabled=cfg.signup_enabled,
+        billing_get_signup_availability=GetSignupAvailabilityUseCase(
+            enabled=cfg.signup_enabled, terms_version=cfg.signup_terms_version
+        ),
         billing_issue_charge=IssueChargeUseCase(
             subscriptions=billing_subscriptions,
             restaurants=billing_restaurants,
@@ -2868,6 +2876,10 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         }
     )
 
+    overrides[billing_signup_router_module._get_get_signup_availability] = lambda: (
+        deps.billing_get_signup_availability
+    )
+
     # Cadastro público (Stage 13.5): desligado, o router não é montado e a rota não existe.
     optional_routers: tuple[APIRouter, ...] = ()
     if deps.signup_enabled:
@@ -2980,6 +2992,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             # Sem login (Stage 12.4, ADR 12.4.0001).
             delivery_courier_router_module.router,
             inventory_invoices_router_module.router,
+            billing_signup_router_module.availability_router,
             *optional_routers,
             billing_payment_router_module.router,
             *billing_notice_routers,
