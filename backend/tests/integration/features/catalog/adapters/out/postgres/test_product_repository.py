@@ -56,7 +56,7 @@ def _espera_o_bloqueio(engine: Engine) -> None:
     pytest.fail("a segunda transação não chegou a esperar a primeira")
 
 
-def _com_transacao_aberta(engine: Engine, sql: str, acao: Callable[[], None]) -> Exception | None:
+def _com_transacao_aberta(engine: Engine, sql: str, acao: Callable[[], object]) -> Exception | None:
     """Roda `sql` sem comitar, dispara `acao` até ela bloquear, comita e devolve o erro dela."""
     with ThreadPoolExecutor(max_workers=1) as executor:
         with engine.begin() as primeira:
@@ -100,6 +100,77 @@ def test_de_dois_cadastros_do_mesmo_codigo_so_o_primeiro_vale(banco_limpo: Engin
     assert isinstance(erro, PosCodeAlreadyUsedError)
     achados = repositorio.list_by_pos_codes(_T1, frozenset({PosCode("001")}))
     assert [p.id for p in achados] == ["p1"]
+
+
+def _importa(repositorio: PostgresProductRepository, prefixo: str) -> frozenset[ProductId]:
+    novos = [
+        Product(ProductId(f"{prefixo}{n}"), _T1, f"Produto {n}", None, PosCode(str(n)))
+        for n in range(200)
+    ]
+    # Cada importação percorre os códigos num sentido.
+    return repositorio.import_products(_T1, novos if prefixo == "a" else novos[::-1], [])
+
+
+def test_duas_importacoes_ao_mesmo_tempo_nao_duplicam_nem_se_travam(banco_limpo: Engine) -> None:
+    repositorio = PostgresProductRepository(banco_limpo)
+    with ThreadPoolExecutor(2) as pool:
+        primeira, segunda = pool.map(lambda p: _importa(repositorio, p), ("a", "b"))
+    assert sorted(map(len, (primeira, segunda))) == [0, 200]
+
+
+def test_uma_importacao_espera_a_outra_do_mesmo_restaurante(banco_limpo: Engine) -> None:
+    """Duas listas em ordens diferentes, gravadas ao mesmo tempo, se travariam em impasse."""
+    repositorio = PostgresProductRepository(banco_limpo)
+    erro = _com_transacao_aberta(
+        banco_limpo,
+        "SELECT pg_advisory_xact_lock("
+        "hashtextextended('catalog.pos_import' || chr(31) || 't1', 0))",
+        lambda: _importa(repositorio, "a"),
+    )
+    assert erro is None
+
+
+def test_o_codigo_cadastrado_no_meio_da_importacao_fica_com_quem_chegou_antes(
+    banco_limpo: Engine,
+) -> None:
+    repositorio = PostgresProductRepository(banco_limpo)
+    antigo = Product(ProductId("p1"), _T1, "Moqueca")
+    repositorio.add(antigo)
+    ligado = antigo.edit(name="Moqueca", group=None, pos_code=PosCode("001"), active=True)
+    novos = [
+        Product(ProductId(f"n{codigo}"), _T1, "Novo", None, PosCode(codigo))
+        for codigo in ("002", "003")
+    ]
+    escritos: list[frozenset[ProductId]] = []
+
+    erro = _com_transacao_aberta(
+        banco_limpo,
+        "INSERT INTO products (id, tenant_id, name, pos_code, active, version) "
+        "VALUES ('x1', 't1', 'Outro', '001', true, 1), ('x2', 't1', 'Outro', '002', true, 1)",
+        lambda: escritos.append(repositorio.import_products(_T1, novos, [ligado])),
+    )
+
+    assert erro is None
+    assert escritos == [{"n003"}]
+
+
+def test_a_edicao_que_entrou_antes_vence_a_importacao(banco_limpo: Engine) -> None:
+    repositorio = PostgresProductRepository(banco_limpo)
+    antigo = Product(ProductId("p1"), _T1, "Moqueca")
+    repositorio.add(antigo)
+    ligado = antigo.edit(name="Moqueca", group=None, pos_code=PosCode("001"), active=True)
+    escritos: list[frozenset[ProductId]] = []
+
+    erro = _com_transacao_aberta(
+        banco_limpo,
+        "UPDATE products SET name = 'Editado', version = 2 WHERE id = 'p1'",
+        lambda: escritos.append(repositorio.import_products(_T1, [], [ligado])),
+    )
+
+    assert (erro, escritos) == (None, [frozenset()])
+    gravado = repositorio.find_by_id(_T1, antigo.id)
+    assert gravado is not None
+    assert (gravado.name, gravado.pos_code, gravado.version) == ("Editado", None, 2)
 
 
 def test_de_duas_edicoes_do_mesmo_item_de_cardapio_so_a_primeira_vale(banco_limpo: Engine) -> None:

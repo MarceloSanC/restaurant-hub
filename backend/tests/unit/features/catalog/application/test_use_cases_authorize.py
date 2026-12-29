@@ -18,6 +18,8 @@ from restaurant_hub.features.catalog.application import use_cases as pacote
 from restaurant_hub.features.catalog.application.dtos.commands import (
     CreateProductCommand,
     EditMenuItemCommand,
+    ImportPosProductsCommand,
+    NewPosProduct,
     SetSoldOutCommand,
     UpdateProductCommand,
 )
@@ -25,6 +27,7 @@ from restaurant_hub.features.catalog.application.dtos.queries import (
     GetUnitMenuQuery,
     ListMenuItemsQuery,
     ListProductsQuery,
+    PreviewPosImportQuery,
 )
 from restaurant_hub.features.catalog.application.ports.out.access_guard import (
     PERMISSION_MANAGE_PRODUCTS,
@@ -41,11 +44,17 @@ from restaurant_hub.features.catalog.application.use_cases.edit_menu_item import
 from restaurant_hub.features.catalog.application.use_cases.get_unit_menu import (
     GetUnitMenuUseCase,
 )
+from restaurant_hub.features.catalog.application.use_cases.import_pos_products import (
+    ImportPosProductsUseCase,
+)
 from restaurant_hub.features.catalog.application.use_cases.list_menu_items import (
     ListMenuItemsUseCase,
 )
 from restaurant_hub.features.catalog.application.use_cases.list_products import (
     ListProductsUseCase,
+)
+from restaurant_hub.features.catalog.application.use_cases.preview_pos_import import (
+    PreviewPosImportUseCase,
 )
 from restaurant_hub.features.catalog.application.use_cases.set_sold_out import SetSoldOutUseCase
 from restaurant_hub.features.catalog.application.use_cases.update_product import (
@@ -93,6 +102,16 @@ _CENARIOS: dict[str, tuple[type, Callable[[World, object], object]]] = {
         SetSoldOutUseCase,
         lambda w, ator: w.sold_out.execute(SetSoldOutCommand(ator, T1, U1, _PRODUTO, True)),
     ),
+    "preview_pos_import": (
+        PreviewPosImportUseCase,
+        lambda w, ator: w.preview_import.execute(PreviewPosImportQuery(ator, T1)),
+    ),
+    "import_pos_products": (
+        ImportPosProductsUseCase,
+        lambda w, ator: w.import_products.execute(
+            ImportPosProductsCommand(ator, T1, create=(NewPosProduct("9", "Novo"),))
+        ),
+    ),
 }
 
 # Os que agem numa unidade; os demais, no restaurante inteiro (ADR 11.3.0002).
@@ -120,6 +139,7 @@ def test_guard_que_nega_sobe_cru_e_nada_acontece(nome: str) -> None:
     assert excinfo.value is world.guard.authorization_error
     assert world.products.calls == []
     assert world.menu.calls == []
+    assert world.pos.calls == []
     assert world.ids.generated == 0
 
 
@@ -155,6 +175,7 @@ def test_o_escopo_nao_e_endereco(nome: str) -> None:
     _CENARIOS[nome][1](world, world.owner)
     do_outro = world.products.list_by_tenant(T2, include_inactive=True, limit=10, offset=0)
     assert do_outro == ()
+    assert set(world.pos.calls) <= {T1}
     assert not any(tenant == T2 for tenant, *_ in (*world.menu._items, *world.menu._sold_out))
 
 
@@ -183,5 +204,7 @@ def test_o_ator_nao_aparece_no_repr() -> None:
         SetSoldOutCommand("segredo", T1, U1, _PRODUTO, True),
         ListMenuItemsQuery("segredo", T1),
         GetUnitMenuQuery("segredo", T1, U1),
+        PreviewPosImportQuery("segredo", T1),
+        ImportPosProductsCommand("segredo", T1),
     )
     assert all("segredo" not in repr(c) for c in comandos)

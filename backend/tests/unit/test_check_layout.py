@@ -1438,6 +1438,8 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         # Stage 9.1: o produto do catalog.
         "ProductRepository.add",
         "ProductRepository.update",
+        # Stage 10.5: a importação do PDV, numa transação só.
+        "ProductRepository.import_products",
         # Stage 11.3: o item de cardápio e o esgotado por unidade.
         "MenuRepository.save",
         "MenuRepository.set_sold_out",
@@ -1598,6 +1600,10 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
         "list_active_products": _NAO_GRAVA,
         # Stage 9.6: o código do PDV → produto.
         "find_by_pos_codes": _NAO_GRAVA,
+    },
+    # Stage 10.5: os produtos do PDV, lidos pela fachada de pos — nada é gravado.
+    ("features/catalog/application/ports/out/pos_product_reader.py", "PosProductReader"): {
+        "list_products": _NAO_GRAVA,
     },
     ("features/scheduling/application/ports/out/access_guard.py", "AccessGuard"): {
         "authenticate": _NAO_GRAVA,

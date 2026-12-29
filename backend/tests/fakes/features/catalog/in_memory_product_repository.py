@@ -1,5 +1,7 @@
 """Fake in-memory do `ProductRepository`, sob as mesmas leis L-PR* do adapter Postgres."""
 
+from collections.abc import Sequence
+
 from restaurant_hub.features.catalog.application.errors import (
     PosCodeAlreadyUsedError,
     ProductAlreadyExistsError,
@@ -38,6 +40,29 @@ class InMemoryProductRepository:
         self._check_pos_code(product)
         self._products[product.id] = product
 
+    def import_products(
+        self, tenant_id: TenantId, new: Sequence[Product], linked: Sequence[Product]
+    ) -> frozenset[ProductId]:
+        self.calls.append("import_products")
+        written: set[ProductId] = set()
+        for product in linked:
+            stored = self._products.get(product.id)
+            if stored is None or stored.tenant_id != tenant_id or self._code_is_taken(product):
+                continue
+            if stored.version == product.version - 1:
+                self._products[product.id] = stored.edit(
+                    name=stored.name,
+                    group=stored.group,
+                    pos_code=product.pos_code,
+                    active=stored.active,
+                )
+                written.add(product.id)
+        for product in new:
+            if product.id not in self._products and not self._code_is_taken(product):
+                self._products[product.id] = product
+                written.add(product.id)
+        return frozenset(written)
+
     def find_by_id(self, tenant_id: TenantId, product_id: ProductId) -> Product | None:
         self.calls.append("find_by_id")
         stored = self._products.get(product_id)
@@ -69,11 +94,14 @@ class InMemoryProductRepository:
 
     def _check_pos_code(self, product: Product) -> None:
         """L-PR3 — o que o índice único faz no banco."""
-        if product.pos_code is None:
-            return
-        for other in self._of(product.tenant_id):
-            if other.id != product.id and other.pos_code == product.pos_code:
-                raise PosCodeAlreadyUsedError(product.pos_code.value)
+        if product.pos_code is not None and self._code_is_taken(product):
+            raise PosCodeAlreadyUsedError(product.pos_code.value)
+
+    def _code_is_taken(self, product: Product) -> bool:
+        return product.pos_code is not None and any(
+            other.id != product.id and other.pos_code == product.pos_code
+            for other in self._of(product.tenant_id)
+        )
 
 
 _conforms: ProductRepository = InMemoryProductRepository()

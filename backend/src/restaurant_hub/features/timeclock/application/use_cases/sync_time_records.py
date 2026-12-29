@@ -3,7 +3,7 @@
 Uma chamada lê **uma** página e a grava numa operação só: se a seguinte falhar, o que já veio
 está guardado e o cursor sabe continuar. Quem chama repete enquanto `has_more`.
 
-Só há comando com ator humano. A sincronização automática espera o ator de sistema (issue #75).
+Quem o chama é a rota, com o gerente, ou o comando agendado, com o ator de sistema (issue #400).
 """
 
 import logging

@@ -67,3 +67,12 @@ class SyncSalesCommand:
     unit_id: UnitId
     first_day: date
     last_day: date
+
+
+@dataclass(frozen=True)
+class SyncRecentSalesCommand:
+    """Buscar no PDV a última semana encerrada da unidade; é o pedido do comando agendado."""
+
+    actor: Actor
+    tenant_id: TenantId
+    unit_id: UnitId
