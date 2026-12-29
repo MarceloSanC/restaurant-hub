@@ -256,7 +256,7 @@ graph LR
 | `13.3-payment-gateway-adapter` | Cobrança pelo provedor de pagamento | vertical (billing) | draft | `13.2-billing-http` |
 | `13.4-overdue-access-policy` | Acesso do restaurante em atraso | vertical (billing) + shared/infrastructure/http | draft | `13.2-billing-http` |
 | `13.5-self-signup` | Cadastro público do restaurante | vertical (billing) + identity (fachada) | draft | `13.2-billing-http` |
-| `13.6-module-settings` | Módulos ligados por restaurante | vertical (identity) | draft | `2.7-identity-application-authorization` |
+| `13.6-module-settings` | Módulos ligados por restaurante | vertical (identity) | done | `2.7-identity-application-authorization` |
 
 **Legenda de status (Stage):** `draft`, `in_progress`, `review`, `done`, `archived`.
 
@@ -607,6 +607,7 @@ esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que em
 | 2026-12-28 | Steps 9–13 decompostos em 29 Stages em `draft` (9.1 → 13.6), com escopo, ondas de paralelismo e premissas; seis bounded contexts declarados e ADR 0.0.0034 (dono de cada dado). ASSUM-2 respondida em parte: a API do Eyemobile é pública e documentada, falta a chave do restaurante | Decomposição pedida na issue #330 |
 | 2026-12-28 | Stage `9.1-catalog-products` concluída (`done`): BC `catalog` com produto (nome, grupo, ativo, código no PDV), rotas de cadastro, edição e lista, fachada de leitura e permissão `manage_products` (ADRs 9.1.0001 e 9.1.0002, migration `0013`). Step 9 passa a `in_progress` | Execução da Stage 9.1 — issue #340 |
 | 2026-12-28 | Stage `9.2-inventory-ledger` concluída (`done`): cria o BC `inventory` com insumos, livro de lançamentos só de acréscimo, contagem, estorno e saldo por unidade; doc de domínio `inventory/stock-ledger.md`, ADRs 9.2.0001 e 9.2.0002 | Execução da Stage 9.2 — issue #341 |
+| 2026-12-28 | Stage `13.6-module-settings` concluída (`done`): módulos ligados por restaurante em `identity`, com leitura por todo papel, troca só pelo dono sobre a versão esperada e default no código; migration `0023` e ADR 13.6.0001 | Execução da Stage 13.6 — issue #358 |
 
 ## Próxima revisão de roadmap
 
