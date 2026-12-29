@@ -136,7 +136,8 @@ make docker-down             # derruba a stack
 ```
 src/restaurant_hub/
 ├── main.py                  # Entrypoint: inicia uvicorn
-├── composition_root.py      # Único lugar que instancia dependências concretas
+├── composition_root.py      # Ponto de montagem: a ordem dos módulos e o que um lê do outro
+├── composition/             # Um arquivo por módulo: só aqui se instanciam dependências concretas
 ├── features/                # Vertical slices — um diretório por bounded context (vazio no template)
 │   └── <feature>/           # Cada feature do seu projeto (ex.: payments, inventory)
 │       ├── domain/          # Entidades, value objects, serviços de domínio, exceções

@@ -397,6 +397,7 @@ Stages, e seu número fica no `issue_id` do `technical.md`.
 | [#456](https://github.com/MarceloSanC/restaurant-hub/issues/456) | Nome de quem fez a baixa do dia, na consulta da baixa e na tela | inventory | application + adapters/inbound/http + frontend | done | #437 |
 | [#440](https://github.com/MarceloSanC/restaurant-hub/issues/440) | Saída que some da lista à meia-noite, limite próprio para o código que não abre nada (mesa e link do entregador) e baixa do dia aberto | delivery + ordering + inventory | application + adapters + frontend | done | `9.6-sales-depletion`, `11.4-public-table-ordering`, `12.4-courier-link` |
 | [#445](https://github.com/MarceloSanC/restaurant-hub/issues/445) | Item da nota que não é estoque: marcar na prévia, lembrar na próxima nota e nunca lançar (ADR 9.4.0003) | inventory | domain + application + adapters + migration + frontend | done | `9.4-invoice-receiving` |
+| [#380](https://github.com/MarceloSanC/restaurant-hub/issues/380) | Montagem dividida por bounded context: um arquivo por módulo e o contêiner agrupado (ADR 0.0.0042) | shared | composition_root + tooling | done | #376 |
 
 **Legenda de status (issue):** `open`, `blocked`, `placeholder`, `done`. Vocabulário ditado pelo
 consumidor desta tabela, [`PROMPT-issue-single-session.md`](./_arquivo/processo/PROMPT-issue-single-session.md):

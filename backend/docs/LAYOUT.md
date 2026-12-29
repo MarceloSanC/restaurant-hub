@@ -29,7 +29,8 @@ em `shared/`. Tudo que é específico de uma feature fica na feature.
 src/restaurant_hub/
 ├── main.py                         # Entrypoint ASGI
 ├── cli.py                          # Entrypoint dos comandos sem usuário (ADR 10.4.0001)
-├── composition_root.py             # Única wiring point — instancia dependências concretas
+├── composition_root.py             # Ponto de montagem — a ordem dos módulos e o que um lê do outro
+├── composition/                    # A montagem de cada módulo: common.py e um <feature>.py por feature (§6)
 │
 ├── features/                       # Um diretório por bounded context / vertical slice
 │   └── <feature>/                  # Placeholder: cada feature do seu projeto
@@ -105,7 +106,7 @@ adapters  →  application  →  domain
                ↑
            shared/application/ports
                ↑
-           shared/infrastructure  (apenas via composition_root)
+           shared/infrastructure  (apenas via montagem, §6)
 ```
 
 ### Domain
@@ -158,7 +159,7 @@ nenhum módulo de `features/<a>/` importa `features/<b>/`. A única exceção te
 
 **Os use cases que só a fachada chama não autorizam** ([ADR 0.0.0020](./adr/0_0_0020-identity-use-cases-authorize-their-own-target.md)):
 quem autoriza é o consumidor da fachada, então um terceiro importador reabriria a decisão.
-O alcance deles — só `features.identity.application.facade` e o `composition_root` os
+O alcance deles — só `features.identity.application.facade` e `composition/identity.py` os
 importam — é guardado pelo teste CA14 (`test_use_cases_authorize.py`, que varre `src/` por
 AST, inclusive import por string) e repetido na parte estática pelo contrato
 `identity-facade-only-reach` do import-linter (`type = protected`, issue #246). A lista de
@@ -168,7 +169,7 @@ facade-only novo entra nas duas no mesmo commit.
 **O tradutor de acesso também é um adapter da aresta** (issue #47, [ADR 0.0.0016](./adr/0_0_0016-staff-access-guard-is-an-adapter-over-an-identity-access-facade.md),
 que supera o ADR 3.4.0001 §3 e fecha o ADR 3.5.0001 §5): o `AccessGuard` de staff é
 `features/staff/adapters/out/identity/local_access_guard.py`. Ele **autoriza** pela fachada
-de acesso de identity e **autentica** por um chamável que o `composition_root` liga ao
+de acesso de identity e **autentica** por um chamável que a montagem (§6) liga ao
 adapter de entrada de identity (`IdentityGuard.authenticate_principal`), cujo tipo de retorno
 é o publicado pela fachada — o que é HTTP (extrair o Bearer, anotar o ator para o log) fica
 numa cópia só, do lado de identity. Quando o que um BC precisa de outro tem uma metade que é
@@ -179,7 +180,7 @@ outra **injetada** pelo composition root, nunca importada.
 
 - `shared/domain/` — mesmas regras de `domain/`
 - `shared/application/` — mesmas regras de `application/`
-- `shared/infrastructure/` — pode usar qualquer lib externa; é instanciado no composition_root
+- `shared/infrastructure/` — pode usar qualquer lib externa; é instanciado na montagem (§6)
 
 > **Trocar uma dependência operacional** (provedor LLM, banco, scheduler)
 > sem quebrar o port nem perder o rastro de decisão: ver
@@ -283,17 +284,27 @@ composition root ([ADR 2.6.0001](./adr/2_6_0001-identity-unit-of-work-port-and-a
 
 ## 6. Composition Root
 
-`composition_root.py` é o **único ponto de wiring** da aplicação. Ele:
+`composition_root.py` é o **ponto de montagem** da aplicação, e a montagem de cada módulo mora em
+`composition/<módulo>.py` ([ADR 0.0.0042](./adr/0_0_0042-each-bounded-context-is-wired-in-its-own-file.md)):
 
-1. Lê a configuração via `Settings`
-2. Instancia dependências de infraestrutura (engine, clock, id generator)
-3. Instancia repositórios concretos (ex: `PostgresPaymentRepository`)
-4. Injeta tudo nos use cases
-5. Expõe os use cases montados para o restante da aplicação
+| Arquivo | O que faz | O que importa |
+|---|---|---|
+| `composition/common.py` | monta uma vez o que todos dividem (`Common`: configuração, engine, clock, id generator, e-mail) | `shared/` e fachadas |
+| `composition/<módulo>.py` | instancia os adapters e os use cases do módulo e as fachadas que ele oferece (`wire_<módulo>`), liga as rotas (`wire_<módulo>_http`) e, se houver, o trabalho agendado (`wire_<módulo>_command`) | o próprio módulo, `common.py` e a `application/facade.py` dos outros |
+| `composition_root.py` | chama os módulos na ordem, passa a um a fachada do outro e devolve o contêiner agrupado por módulo (`deps.staff.create_employee`) | `composition/`; feature nenhuma |
 
-**O charter, como regra mecânica (issue #45, `check_layout.py` regra 6).** O
-módulo só pode conter classes `@dataclass` (os contêineres), as três funções de
-wiring — `wire_dependencies`, `build_http_wiring` e, desde a Stage 10.4,
+**Módulo novo:** um arquivo em `composition/` e, no `composition_root.py`, o campo em
+`ApplicationDependencies`, a chamada em `wire_dependencies` e a linha em `build_http_wiring`, no fim dos
+blocos: a ordem deles é a das rotas no OpenAPI publicado.
+
+**Quem confere.** Fora da montagem, o import-linter: só `composition` importa `features.*.adapters`
+(`adapters-wired-by-composition`), e só o `composition_root` importa `composition`
+(`composition-only-by-root`). Dentro dela, a regra 6 do `check_layout.py`: cada arquivo só importa o que a
+tabela diz, e toda feature tem o seu.
+
+**O charter, como regra mecânica (issue #45, `check_layout.py` regra 6).** Esses
+arquivos só podem conter classes `@dataclass` (os contêineres), as funções de
+wiring — as da tabela e, no ponto de montagem, `wire_dependencies`, `build_http_wiring` e
 `wire_command_dependencies` — e **nenhum `raise`**: quem
 monta o grafo não recusa pedido. As allowlists **contáveis** do script estão
 **vazias** desde a issue #47, que moveu para `staff/adapters/out/identity/` a única
@@ -301,7 +312,7 @@ exceção que já tiveram (`_IdentityAccessGuard` e o seu helper `_tenant_id_do_
 entrada nova reprova até ser justificada citando a issue que a remove, e entrada
 que já não corresponde a nada em `src/` reprova também.
 
-**A exceção provisória ao item 5 acabou (Stage 4.5).** De 2026-11-16 (Stage 4.4) até a 4.5, o
+**O contêiner expõe use cases, não repositórios, e a exceção provisória acabou (Stage 4.5).** De 2026-11-16 (Stage 4.4) até a 4.5, o
 contêiner `ApplicationDependencies` expôs, além de use cases, três **ports de dados** de
 scheduling — `scheduling_schedules`, `scheduling_settings` e `scheduling_staff_read` —, porque os
 sete use cases do BC exigiam o `AccessGuard` de scheduling, que ainda não existia (concept 4.4 §7
@@ -312,20 +323,20 @@ contêiner tem os use cases e o guard, e nenhum port de dados de scheduling.
 **Por que isso importa:**
 - Mantém o domínio e a application totalmente desacoplados de implementações concretas
 - Facilita trocar uma implementação (ex: Postgres → DynamoDB) sem tocar em nenhuma regra de negócio
-- Torna o grafo de dependências explícito e auditável em um único arquivo
+- Torna explícitas, num arquivo só, a ordem de montagem e as leituras entre módulos
 
 ```python
 # composition_root.py — exemplo de uso
 deps = wire_dependencies()
-app.dependency_overrides[get_create_order_use_case] = lambda: deps.create_order
+app.dependency_overrides[get_create_order_use_case] = lambda: deps.orders.create_order
 ```
 
 **Fronteira aceita — `shared/infrastructure` ↔ `composition_root`.** O arquivo
 `shared/infrastructure/http/app.py` (factory do FastAPI) importa
-`composition_root`, que por sua vez importa adapters de features para fazer o
-wiring. Isso parece quebrar a regra "shared não importa de features", mas é
+`composition_root`, que por sua vez importa a montagem de cada módulo, e ela, os
+adapters. Isso parece quebrar a regra "shared não importa de features", mas é
 exceção declarada: composition_root é o **único** ponto onde o caminho indireto
-`shared → composition_root → features.adapters` é permitido. O
+`shared → composition_root → composition → features.adapters` é permitido. O
 `scripts/check_layout.py` não detecta esse caminho indireto (limitação
 documentada no script) — depende de revisão manual no gate de saída da Stage.
 

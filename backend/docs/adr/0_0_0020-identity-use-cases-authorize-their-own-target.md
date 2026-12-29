@@ -496,3 +496,11 @@ Corrigir o e-mail de um dono pendente exige `manage_platform`. Reemitir o link a
 primeira instrução e, lida a conta, o requisito de criá-la com o papel e em cada unidade que ela tem, como
 na edição de acesso. O use case do fuso passou a cobrir também o nome da unidade; o requisito não mudou.
 Nota *append-only*; o corpo acima não foi editado.
+
+## Nota — quem importa os facade-only passou a ser a montagem de identity
+
+**2026-12-29 — issue #380 ([ADR 0.0.0042](./0_0_0042-each-bounded-context-is-wired-in-its-own-file.md)).**
+Onde o corpo e as notas dizem `composition_root`, leia `composition/identity.py`: é o único arquivo da
+montagem que importa os use cases facade-only e o de `GET /me`. A montagem dos outros módulos recebe as
+fachadas prontas. O alcance ficou menor, e o contrato e o CA14 nomeiam o arquivo novo. Nota *append-only*; o
+corpo acima não foi editado.

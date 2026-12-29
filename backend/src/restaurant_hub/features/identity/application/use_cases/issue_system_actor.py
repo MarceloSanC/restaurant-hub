@@ -5,7 +5,7 @@ cases exigem. O ator nasce preso a **um** restaurante e a **uma** finalidade; o 
 em `SystemPurpose.permissions`, e quem decide continua sendo `AuthorizeActionUseCase`.
 
 **Não autoriza, e é exclusão nomeada do inventário do ADR 0.0.0020**: não há ator antes dele. A
-autoridade é a de quem opera o processo. Por isso só a fachada e o `composition_root` o importam,
+autoridade é a de quem opera o processo. Por isso só a fachada e a montagem de identity o importam,
 e nenhuma borda HTTP o alcança.
 """
 
