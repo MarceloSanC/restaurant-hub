@@ -165,6 +165,17 @@ export default defineConfig([
     },
   },
   {
+    // Rota nova passa pelo cliente amarrado ao contrato. O teste do mock chama também o que a rota recusa.
+    files: ['src/{app,features,entities}/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}', '**/test-utils.tsx'],
+    rules: {
+      'no-restricted-syntax': ['error', {
+        selector: 'ImportSpecifier[imported.name="apiFetch"]',
+        message: 'Use `api` de @/shared/api/routes, que confere rota, corpo e resposta no contrato; rota prevista usa `fetchPlanned` (LAYOUT §4).',
+      }],
+    },
+  },
+  {
     // Fast refresh é conveniência de DEV para PÁGINAS. Provedores (Provider + hook) e
     // primitivas com variantes CVA exportam não-componentes por desenho.
     files: ['src/shared/**/*.{ts,tsx}', 'src/entities/**/*.{ts,tsx}', 'src/app/**/*.{ts,tsx}'],

@@ -61,3 +61,15 @@ describe('fronteiras de camada no lint', () => {
     expect(await rulesBrokenBy(file, code)).toEqual([ALIAS])
   })
 })
+
+describe('cliente HTTP no lint', () => {
+  const code = "import { apiFetch as call } from '@/shared/api/client'\nexport const me = () => call('/me')"
+
+  it.each(['src/features/hub/api.ts', 'src/entities/hub/api.ts', 'src/app/x.ts'])('%s não chama rota sem o contrato', async (file) => {
+    expect(await rulesBrokenBy(file, code)).toEqual(['no-restricted-syntax'])
+  })
+
+  it('o teste pode', async () => {
+    expect(await rulesBrokenBy('src/features/hub/api.test.ts', code)).toEqual([])
+  })
+})
