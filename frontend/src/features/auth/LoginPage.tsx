@@ -11,12 +11,16 @@ import { Field, FieldGroup, FormError } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
 import { safeFrom, useSession } from '@/entities/session'
 import { AuthLayout } from './AuthLayout'
+import { waitBeforeRetry } from './attempt-limit'
 import { loginSchema, type LoginValues } from './schemas'
 import { useSignupAvailability } from './useSignupAvailability'
 
 function loginErrorMessage(error: unknown): string {
   if (isApiError(error) && error.status === 401) {
     return 'E-mail ou senha incorretos. Se você recebeu um convite, defina sua senha pelo link do e-mail antes de entrar.'
+  }
+  if (isApiError(error) && error.status === 429) {
+    return `Foram muitas tentativas de entrar. Espere ${waitBeforeRetry(error)} antes da próxima, mesmo com a senha certa.`
   }
   return error instanceof Error ? error.message : 'Não foi possível entrar.'
 }

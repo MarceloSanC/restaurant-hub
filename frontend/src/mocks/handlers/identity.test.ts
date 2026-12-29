@@ -232,7 +232,7 @@ describe('POST /auth/password-reset-requests (A.3.4)', () => {
     await pub('/auth/password-reset-requests', { email: 'convidado@bellavista.dev' })
     await pub('/auth/password-reset-requests', { email: 'convidado@bellavista.dev' })
     const [secondReset, firstReset, invitation] = await outbox()
-    expect(await apiFailure(pub('/auth/password', { token: tokenOf(firstReset?.link), password: 'x' }))).toMatchObject(UNAUTHORIZED)
+    expect(await apiFailure(pub('/auth/password', { token: tokenOf(firstReset?.link), password: 'nova-senha-123' }))).toMatchObject(UNAUTHORIZED)
     const tokens = getDb().setupTokens
     expect(tokens.find((t) => t.token === tokenOf(invitation?.link))).toMatchObject({ purpose: 'invitation', used: false })
     expect(tokens.find((t) => t.token === tokenOf(secondReset?.link))).toMatchObject({ purpose: 'password_reset', used: false })
@@ -245,6 +245,35 @@ describe('POST /auth/password-reset-requests (A.3.4)', () => {
       detail: "e-mail inválido: 'sem-arroba'",
     })
     expect(await apiFailure(pub('/auth/password-reset-requests', {}))).toMatchObject(SCHEMA)
+  })
+})
+
+describe('limite de tentativas por minuto (ADR 0.0.0038)', () => {
+  /** Começo de um minuto, para a janela não virar no meio do teste. */
+  const atMinute = (second: number) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2027, 0, 1, 10, 0, second))
+  }
+
+  it.each([
+    ['login', 10, (email: string) => login(email, 'errada')],
+    ['redefinição', 2, (email: string) => pub('/auth/password-reset-requests', { email })],
+  ])('%s: a tentativa seguinte ao limite é 429 com a espera, com conta ou sem, e a do outro e-mail passa', async (_, limit, attempt) => {
+    atMinute(15)
+    for (const email of [TEST_ACCOUNTS.manager, 'ninguem@bellavista.dev']) {
+      for (let i = 0; i < limit; i++) await attempt(email).catch((error: unknown) => expect(error).toMatchObject(UNAUTHORIZED))
+      expect(await apiFailure(attempt(email))).toMatchObject({ status: 429, type: 'identity_error', retryAfter: 45 })
+    }
+    // Nem a senha certa entra; virado o minuto, entra.
+    if (limit === 10) expect(await apiFailure(login(TEST_ACCOUNTS.manager, PASSWORD))).toMatchObject({ status: 429 })
+    vi.setSystemTime(new Date(2027, 0, 1, 10, 1, 0))
+    await expect(login(TEST_ACCOUNTS.manager, PASSWORD)).resolves.toMatchObject({ token_type: 'bearer' })
+  })
+
+  it('a origem tem limite próprio, para qualquer e-mail', async () => {
+    atMinute(0)
+    for (let i = 0; i < 60; i++) await apiFailure(login(`${i}@bellavista.dev`, 'errada'))
+    expect(await apiFailure(login('outro@bellavista.dev', 'errada'))).toMatchObject({ status: 429, retryAfter: 60 })
   })
 })
 
@@ -286,7 +315,7 @@ describe('POST /auth/password (A.3.5)', () => {
     await pub('/auth/password-reset-requests', { email: 'convidado@bellavista.dev' })
     const [reset, invitation] = await outbox()
     await pub('/auth/password', { token: tokenOf(reset?.link), password: 'nova-senha-123' })
-    expect(await apiFailure(pub('/auth/password', { token: tokenOf(invitation?.link), password: 'x' }))).toMatchObject(UNAUTHORIZED)
+    expect(await apiFailure(pub('/auth/password', { token: tokenOf(invitation?.link), password: 'nova-senha-123' }))).toMatchObject(UNAUTHORIZED)
     expect(getDb().setupTokens.every((t) => t.used)).toBe(true)
   })
 
@@ -298,7 +327,7 @@ describe('POST /auth/password (A.3.5)', () => {
   })
 
   it('401 constante: token desconhecido e token expirado (30 min)', async () => {
-    expect(await apiFailure(pub('/auth/password', { token: 'inventado', password: 'x' }))).toMatchObject(UNAUTHORIZED)
+    expect(await apiFailure(pub('/auth/password', { token: 'inventado', password: 'nova-senha-123' }))).toMatchObject(UNAUTHORIZED)
     const token = await resetToken(TEST_ACCOUNTS.manager)
     travel(30 * 60_000 + 1000)
     expect(await apiFailure(pub('/auth/password', { token, password: 'nova-senha-123' }))).toMatchObject(UNAUTHORIZED)
@@ -310,13 +339,17 @@ describe('POST /auth/password (A.3.5)', () => {
     const token = await resetToken(TEST_ACCOUNTS.employee)
     const db = getDb()
     db.users = db.users.filter((u) => u.id !== IDS.users.employee)
-    expect(await apiFailure(pub('/auth/password', { token, password: 'x' }))).toMatchObject(UNAUTHORIZED)
+    expect(await apiFailure(pub('/auth/password', { token, password: 'nova-senha-123' }))).toMatchObject(UNAUTHORIZED)
   })
 
-  it('o servidor NÃO tem política de senha: aceita até vazia (a SPA é quem impõe)', async () => {
+  it('senha fora de 12 a 128 caracteres é 422 antes de ler o token, e não o gasta', async () => {
     const token = await resetToken(TEST_ACCOUNTS.manager)
-    await expect(pub('/auth/password', { token, password: '' })).resolves.toBeUndefined()
-    await expect(login(TEST_ACCOUNTS.manager, '')).resolves.toMatchObject({ token_type: 'bearer' })
+    for (const [password, detail] of [['a'.repeat(11), /pelo menos 12/], ['a'.repeat(129), /no máximo 128/]] as const) {
+      const refused = { status: 422, type: 'identity_error', detail: expect.stringMatching(detail) as string }
+      expect(await apiFailure(pub('/auth/password', { token, password }))).toMatchObject(refused)
+      expect(await apiFailure(pub('/auth/password', { token: 'inventado', password }))).toMatchObject(refused)
+    }
+    await expect(pub('/auth/password', { token, password: 'a'.repeat(12) })).resolves.toBeUndefined()
   })
 
   it('422 de schema', async () => {
@@ -653,7 +686,7 @@ describe('POST /users (A.3.9) — "não se concede o que não se detém"', () =>
     await loginAs('owner')
     const user = await post<UserResponse>('/users', {
       email: 'x@bellavista.dev',
-      password: 'p',
+      password: 'nova-senha-123',
       role: 'hr',
       unit_ids: [IDS.centro, IDS.centro, IDS.shopping],
       tenant_id: 'outro-tenant',
@@ -810,7 +843,7 @@ describe('paridade com o backend — ordem de avaliação e rotação', () => {
 
   it('dono criado com unit_ids mantém os vínculos na resposta (o backend grava a membership)', async () => {
     await loginAs('owner')
-    const created = await post<UserResponse>('/users', { email: 'socio@bellavista.dev', password: 'p', role: 'owner', unit_ids: [IDS.shopping] })
+    const created = await post<UserResponse>('/users', { email: 'socio@bellavista.dev', password: 'nova-senha-123', role: 'owner', unit_ids: [IDS.shopping] })
     expect(created).toMatchObject({ role: 'owner', unit_ids: [IDS.shopping] })
   })
 
@@ -939,7 +972,7 @@ describe('lacunas servidas só no mock (previstas): listagem de restaurantes e c
     expect(fixed).toMatchObject({ id: created.owner.id, email: 'certo@x.dev', role: 'owner' })
     const [second, first] = await outbox()
     expect(second?.to).toBe('certo@x.dev')
-    expect(await apiFailure(pub('/auth/password', { token: tokenOf(first?.link), password: 'x' }))).toMatchObject(UNAUTHORIZED)
+    expect(await apiFailure(pub('/auth/password', { token: tokenOf(first?.link), password: 'nova-senha-123' }))).toMatchObject(UNAUTHORIZED)
 
     expect(await apiFailure(patch(path, { email: TEST_ACCOUNTS.manager }))).toMatchObject({ status: 409, type: 'identity_error' })
     expect(await apiFailure(patch(`/restaurants/${created.id}/owners/nao-existe`, { email: 'a@x.dev' }))).toMatchObject({ status: 404 })
@@ -1117,10 +1150,10 @@ describe('desativar e reativar conta (reais — backend #259, ADR 0.0.0036)', ()
     const id = getDb().users.find((u) => u.email === 'nova@x.dev')!.id
     const token = tokenOf((await outbox())[0]?.link)
     await deactivate(id)
-    expect(await apiFailure(pub('/auth/password', { token, password: 'x' }))).toMatchObject(UNAUTHORIZED)
+    expect(await apiFailure(pub('/auth/password', { token, password: 'nova-senha-123' }))).toMatchObject(UNAUTHORIZED)
     expect(await reactivate(id)).toMatchObject({ status: 'pending' })
-    await pub('/auth/password', { token, password: 'x' })
-    expect(await login('nova@x.dev', 'x')).toMatchObject({ token_type: 'bearer' })
+    await pub('/auth/password', { token, password: 'nova-senha-123' })
+    expect(await login('nova@x.dev', 'nova-senha-123')).toMatchObject({ token_type: 'bearer' })
   })
 
   it('RH não alcança dono, outro RH, conta sem unidade nem unidade alheia; gerente não desativa ninguém', async () => {

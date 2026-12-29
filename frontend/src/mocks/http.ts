@@ -27,11 +27,13 @@ interface Route {
 export class HttpError extends Error {
   readonly status: number
   readonly body: unknown
+  readonly retryAfter: number | undefined
 
-  constructor(status: number, body: unknown) {
+  constructor(status: number, body: unknown, retryAfter?: number) {
     super(typeof body === 'object' && body && 'detail' in body ? String((body as { detail: unknown }).detail) : `HTTP ${status}`)
     this.status = status
     this.body = body
+    this.retryAfter = retryAfter
   }
 }
 
@@ -122,7 +124,7 @@ export class MockRouter {
           headers: request.headers,
         })
       } catch (error) {
-        if (error instanceof HttpError) return { status: error.status, body: error.body }
+        if (error instanceof HttpError) return { status: error.status, body: error.body, retryAfter: error.retryAfter }
         console.error('[mock] handler lançou erro não tratado', error)
         return { status: 500, body: 'Internal Server Error' }
       }
