@@ -22,10 +22,12 @@ from fastapi.responses import JSONResponse
 from restaurant_hub.features.delivery.application.errors import (
     CourierLinkNotAvailableError,
     CourierNotFoundError,
+    CourierRequestReusedError,
     CourierVersionConflictError,
     DeliveryApplicationError,
     DeliveryInOpenRunError,
     DeliveryNotFoundError,
+    DeliveryRequestReusedError,
     DeliveryVersionConflictError,
     InvalidDeliveryDayError,
     InvalidImportDayError,
@@ -108,6 +110,9 @@ DELIVERY_ERROR_STATUS: Final[dict[type[DeliveryFailure], int]] = {
     PosShopNeededError: HTTP_CONFLICT,
     PosUnexpectedAnswerError: HTTP_BAD_GATEWAY,
     PosUnavailableError: HTTP_SERVICE_UNAVAILABLE,
+    # Issue #437 — a chave do envio.
+    CourierRequestReusedError: HTTP_CONFLICT,
+    DeliveryRequestReusedError: HTTP_CONFLICT,
 }
 
 _CAMEL_BOUNDARY: Final = re.compile(r"(?<!^)(?=[A-Z])")

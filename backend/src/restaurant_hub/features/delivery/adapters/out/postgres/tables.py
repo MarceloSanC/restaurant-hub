@@ -21,6 +21,9 @@ As regras dos outros BCs: `MetaData` próprio, `Text` com o limite no domínio, 
 6. **`delivery_pos_orders`** — que pedido do PDV virou que entrega (Stage 12.5). A chave primária é
    o que impede o mesmo pedido de virar duas (L-PO1). Fica depois que o dado do cliente é apagado:
    é ela que não deixa o pedido voltar.
+
+`request_key`, em `couriers` e em `deliveries`, é a chave do envio que os criou (issue #437): um
+UUID sorteado por quem envia, sem nada do cliente. Só a criação a grava.
 """
 
 from sqlalchemy import (
@@ -76,9 +79,19 @@ couriers = Table(
     Column("phone", Text, nullable=False),
     Column("active", Boolean, nullable=False),
     Column("version", Integer, nullable=False),
+    Column("request_key", Text, nullable=True),
     PrimaryKeyConstraint("id", name="pk_couriers"),
     UniqueConstraint("tenant_id", "unit_id", "id", name="uq_couriers_address"),
     CheckConstraint("version >= 1", name="ck_couriers_version_positive"),
+    # A chave do envio (L-CO4), só de quem a mandou.
+    Index(
+        "uq_couriers_request",
+        "tenant_id",
+        "unit_id",
+        "request_key",
+        unique=True,
+        postgresql_where=text("request_key IS NOT NULL"),
+    ),
 )
 
 
@@ -100,6 +113,7 @@ deliveries = Table(
     Column("dispatched_at", TIMESTAMP(timezone=True), nullable=True),
     Column("finished_at", TIMESTAMP(timezone=True), nullable=True),
     Column("version", Integer, nullable=False),
+    Column("request_key", Text, nullable=True),
     PrimaryKeyConstraint("id", name="pk_deliveries"),
     UniqueConstraint("tenant_id", "unit_id", "id", name="uq_deliveries_address"),
     ForeignKeyConstraint(
@@ -136,6 +150,15 @@ deliveries = Table(
     ),
     # A lista do dia: a unidade e o intervalo da criação.
     Index("ix_deliveries_unit_created", "tenant_id", "unit_id", "created_at"),
+    # A chave do envio (L-DE6), só de quem a mandou.
+    Index(
+        "uq_deliveries_request",
+        "tenant_id",
+        "unit_id",
+        "request_key",
+        unique=True,
+        postgresql_where=text("request_key IS NOT NULL"),
+    ),
 )
 
 

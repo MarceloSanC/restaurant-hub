@@ -14,6 +14,8 @@
   fica. Repetir não muda nada.
 - **L-DE5 — nenhuma falha mostra a linha.** A mensagem e a cadeia da exceção não levam dado do
   cliente (ADR 12.1.0002).
+- **L-DE6 — a chave do envio grava uma vez por unidade**, como L-CO4. A chave fica depois que o
+  dado do cliente é apagado: não é dado dele.
 """
 
 from collections.abc import Collection
@@ -31,8 +33,8 @@ from restaurant_hub.features.delivery.domain.value_objects.identifiers import (
 class DeliveryRepository(Protocol):
     """As entregas de cada unidade."""
 
-    def add(self, delivery: Delivery) -> None:
-        """Insere a entrega."""
+    def add(self, delivery: Delivery, request_key: str | None = None) -> Delivery:
+        """Insere a entrega, ou devolve a que a chave já gravou (L-DE6)."""
         ...
 
     def update(self, delivery: Delivery) -> None:

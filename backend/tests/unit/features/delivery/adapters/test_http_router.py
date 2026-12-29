@@ -238,6 +238,43 @@ def test_a_entrega_pela_borda(client: TestClient) -> None:
     assert listed == {"day": "2026-12-28", "deliveries": [delivered, created]}
 
 
+@pytest.mark.parametrize(
+    ("nome", "outro", "codigo"),
+    [
+        ("create_courier", {"name": "Bia"}, "courier_request_reused"),
+        ("create_delivery", {"amount_due": "13"}, "delivery_request_reused"),
+    ],
+)
+def test_o_envio_repetido_responde_o_que_ja_foi_criado(
+    client: TestClient, nome: str, outro: dict[str, str], codigo: str
+) -> None:
+    chave = "6f1c1f0e-6a55-4d5c-9a53-0d8f6f1f2a11"
+    _, caminho, corpo, _ = _ROUTES[nome]
+
+    primeiro = _call(client, nome, request_id=chave)
+
+    assert _call(client, nome, request_id=chave.upper()) == primeiro
+    assert "request_id" not in primeiro
+    reusada = client.post(caminho, json={**corpo, **outro, "request_id": chave}, headers=_ANA)
+    assert (reusada.status_code, reusada.json()["code"]) == (409, codigo)
+    malformada = client.post(caminho, json={**corpo, "request_id": "1"}, headers=_ANA)
+    assert malformada.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+@pytest.mark.parametrize("nome", ["update_courier", "update_delivery"])
+def test_a_correcao_nao_aceita_chave_de_envio(client: TestClient, nome: str) -> None:
+    metodo, caminho, corpo, _ = _ROUTES[nome]
+
+    resposta = client.request(
+        metodo,
+        caminho,
+        json={**corpo, "request_id": "6f1c1f0e-6a55-4d5c-9a53-0d8f6f1f2a11"},
+        headers=_ANA,
+    )
+
+    assert resposta.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+
 def test_a_entrega_que_nao_aconteceu_leva_o_motivo(client: TestClient) -> None:
     failed = _call(client, "fail_delivery")
 

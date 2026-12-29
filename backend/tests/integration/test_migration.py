@@ -104,6 +104,8 @@ A issue #426 acrescentou a `0035_stock_entry_request_key`: a chave do envio no l
 
 A issue #437 acrescentou a `0036_account_name`: o nome da pessoa em `users` (ADR 0.0.0039), nulo nas
 contas que já existiam.
+
+E a `0037_delivery_request_keys`: a chave do envio em `couriers` e em `deliveries` (ADR 12.1.0001).
 """
 
 import logging
@@ -1577,6 +1579,51 @@ def test_a_0036_deixa_sem_nome_a_conta_que_ja_existia(engine: Engine, database_u
         command.downgrade(config, anterior)
         with engine.connect() as conexao:
             assert [dict(linha) for linha in conexao.execute(contas).mappings()] == [original]
+    finally:
+        command.upgrade(config, "head")
+        truncar_tudo(engine)
+
+
+# ---------------------------------------------------------------------------
+# Issue #437 — `0037_delivery_request_keys` (ADR 12.1.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_a_0037_poe_a_chave_do_envio_nula_no_que_ja_existia(
+    engine: Engine, database_url: str
+) -> None:
+    """A coluna vai e volta sem tocar no que estava gravado, nas duas tabelas."""
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0037").down_revision
+    assert isinstance(anterior, str), anterior
+    gravar = {
+        "couriers": "INSERT INTO couriers (id, tenant_id, unit_id, name, phone, active, version) "
+        "VALUES ('c', 't', 'u', 'João', '11 97777-6666', true, 1)",
+        "deliveries": "INSERT INTO deliveries (id, tenant_id, unit_id, customer_name, "
+        "customer_address, amount_due, status, created_at, version) "
+        "VALUES ('d', 't', 'u', 'Ana', 'Rua B', 1, 'pending', now(), 1)",
+    }
+
+    def linhas() -> dict[str, dict[str, object]]:
+        with engine.connect() as conexao:
+            return {
+                tabela: dict(conexao.execute(text(f"SELECT * FROM {tabela}")).mappings().one())
+                for tabela in gravar
+            }
+
+    truncar_tudo(engine)
+    try:
+        command.downgrade(config, "0037")
+        command.downgrade(config, anterior)
+        with engine.begin() as conexao:
+            for comando in gravar.values():
+                conexao.execute(text(comando))
+        originais = linhas()
+        command.upgrade(config, "0037")
+        assert linhas() == {t: {**linha, "request_key": None} for t, linha in originais.items()}
+        command.downgrade(config, anterior)
+        assert linhas() == originais
     finally:
         command.upgrade(config, "head")
         truncar_tudo(engine)

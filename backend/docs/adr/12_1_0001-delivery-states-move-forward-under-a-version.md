@@ -5,7 +5,7 @@ when-use: Reference before adding a delivery state or transition, before letting
 keywords: [adr, delivery, courier, state-machine, transition, optimistic-lock, version, not-delivered-reason, soft-state]
 status: accepted
 created_at: 2026-12-28
-updated_at: 2026-12-28
+updated_at: 2026-12-29
 adr_id: 12.1.0001
 decision: 'A delivery goes pending → en route → delivered, or not delivered with a closed reason from pending or en route; finished states are final; the entity owns the transitions and does not know who acts; every write is conditional on the version the caller saw; a courier belongs to one unit and is deactivated, never deleted.'
 context_stage: 12.1-delivery-domain
@@ -94,3 +94,19 @@ Configuração candidata: nenhuma · Reversível: sim
 - Issue #355; `docs/domain/delivery/own-deliveries.md` §3 and §4.
 - [ADR 0.0.0034](./0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md),
   [ADR 4.8.0001](./4_8_0001-scheduling-settings-are-written-forward-only-under-a-version.md).
+
+## Nota — criar entregador e entrega aceita a chave do envio
+
+**2026-12-29 — issue #437.** `POST …/couriers` e `POST …/deliveries` aceitam `request_id`, um UUID opcional,
+no modelo do [ADR 11.4.0001](./11_4_0001-the-table-code-names-the-restaurant-and-opens-only-the-current-service.md)
+§3 e da nota da issue #426 no [ADR 9.2.0001](./9_2_0001-stock-balance-is-read-from-the-last-ledger-line.md). Ele
+fica em `request_key`, único por unidade (`uq_couriers_request` e `uq_deliveries_request`, parciais, migration
+`0037`), e a repetição responde 201 com o que já foi criado, também quando os dois envios chegam juntos (L-CO4 e
+L-DE6). Sem a chave, cada envio cria.
+
+Uma diferença para os outros dois casos: o pedido e o lançamento não mudam, e a entrega e o cadastro mudam. A
+mesma chave com outro conteúdo é 409 `delivery_request_reused` ou `courier_request_reused` **enquanto o registro
+está na primeira versão**; depois disso não há com que comparar, e a repetição recebe o registro como está.
+Guardar o primeiro envio, ou um resumo dele, seria outra cópia do dado do cliente a apagar no prazo do
+[ADR 12.1.0002](./12_1_0002-customer-data-is-kept-for-90-days-and-never-logged.md). Nota *append-only*; o corpo
+acima não foi editado.

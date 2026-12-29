@@ -97,6 +97,23 @@ class TooManyRequestsError(DeliveryApplicationError):
         self.retry_after = retry_after
 
 
+# A chave do envio, ao criar.
+
+
+class CourierRequestReusedError(DeliveryApplicationError):
+    """A chave do envio já serviu a outro cadastro nesta unidade (ADR 12.1.0001)."""
+
+    def __init__(self) -> None:
+        super().__init__("este envio já foi usado para outro cadastro; atualize a lista")
+
+
+class DeliveryRequestReusedError(DeliveryApplicationError):
+    """A chave do envio já serviu a outra entrega nesta unidade (ADR 12.1.0001)."""
+
+    def __init__(self) -> None:
+        super().__init__("este envio já foi usado para outra entrega; atualize a lista")
+
+
 # Stage 12.5 — a importação dos pedidos do PDV.
 
 

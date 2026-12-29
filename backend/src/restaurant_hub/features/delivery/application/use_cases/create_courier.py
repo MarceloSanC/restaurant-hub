@@ -12,6 +12,7 @@ from restaurant_hub.features.delivery.application.ports.out.access_guard import 
 from restaurant_hub.features.delivery.application.ports.out.courier_repository import (
     CourierRepository,
 )
+from restaurant_hub.features.delivery.application.use_cases._request_key import same_courier
 from restaurant_hub.features.delivery.domain.entities.courier import Courier
 from restaurant_hub.features.delivery.domain.value_objects.identifiers import CourierId
 from restaurant_hub.features.delivery.domain.value_objects.phone import Phone
@@ -27,9 +28,10 @@ class CreateCourierUseCase:
         self._guard = guard
 
     def execute(self, command: CreateCourierCommand) -> CourierResult:
-        """Valida, grava e devolve o entregador.
+        """Valida, grava e devolve o entregador; o envio repetido recebe o já gravado.
 
         Raises:
+            CourierRequestReusedError: a chave já serviu a outro cadastro.
             InvalidCourierNameError, InvalidPhoneError: do domínio.
         """
         # Autorização do alvo antes de tudo (ADR 0.0.0020).
@@ -46,5 +48,5 @@ class CreateCourierUseCase:
             name=command.name,
             phone=Phone(command.phone),
         )
-        self._couriers.add(courier)
-        return to_courier_result(courier)
+        stored = self._couriers.add(courier, command.request_key)
+        return to_courier_result(same_courier(stored, courier))

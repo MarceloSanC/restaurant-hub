@@ -73,6 +73,29 @@ def test_de_duas_mudancas_simultaneas_uma_grava(banco_limpo: Engine) -> None:
     assert stored.status is changes[outcomes.index("written")].status
 
 
+def test_envios_simultaneos_com_a_mesma_chave_criam_um_so(banco_limpo: Engine) -> None:
+    """L-CO4 e L-DE6: quem perde a corrida recebe o que o outro gravou."""
+    couriers = PostgresCourierRepository(banco_limpo)
+    repository = PostgresDeliveryRepository(banco_limpo)
+    senders = 6
+    barrier = Barrier(senders, timeout=_TIMEOUT)
+
+    def send(number: int) -> tuple[str, str]:
+        barrier.wait()
+        return (
+            couriers.add(courier(f"c{number}"), "k1").id,
+            repository.add(delivery(f"d{number}"), "k1").id,
+        )
+
+    with ThreadPoolExecutor(senders) as pool:
+        answers = set(pool.map(send, range(senders)))
+
+    ((courier_id, delivery_id),) = answers
+    with banco_limpo.connect() as connection:
+        assert connection.scalars(text("SELECT id FROM couriers")).all() == [courier_id]
+        assert connection.scalars(text("SELECT id FROM deliveries")).all() == [delivery_id]
+
+
 def test_quem_espera_o_lock_rele_a_versao_e_perde(banco_limpo: Engine) -> None:
     """A corrida sem sorte: a segunda mudança já está esperando quando a primeira confirma."""
     repository = PostgresDeliveryRepository(banco_limpo)

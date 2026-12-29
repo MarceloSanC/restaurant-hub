@@ -1,11 +1,13 @@
-"""Adapter Postgres de `DeliveryRepository` — L-DE1 a L-DE5. Uma transação por método."""
+"""Adapter Postgres de `DeliveryRepository` — L-DE1 a L-DE6. Uma transação por método."""
 
 from collections.abc import Collection
 from datetime import datetime
+from typing import Any
 
-from sqlalchemy import Connection, Engine, select
+from sqlalchemy import Connection, Engine, Row, select
 
 from restaurant_hub.features.delivery.adapters.out.postgres import mappers
+from restaurant_hub.features.delivery.adapters.out.postgres._keyed_insert import insert_once
 from restaurant_hub.features.delivery.adapters.out.postgres._versioned_update import (
     write_over_previous_version,
 )
@@ -47,15 +49,16 @@ class PostgresDeliveryRepository:
     def __init__(self, engine: Engine) -> None:
         self._engine = engine
 
-    def add(self, delivery: Delivery) -> None:
-        """`INSERT` puro."""
+    def add(self, delivery: Delivery, request_key: str | None = None) -> Delivery:
+        """L-DE6."""
         row = mappers.delivery_to_row(delivery)
 
-        def write() -> None:
+        def write() -> Row[Any] | None:
             with self._engine.begin() as connection:
-                connection.execute(deliveries.insert().values(row))
+                return insert_once(connection, deliveries, row, request_key)
 
-        without_row_data("inserir entrega", write)
+        stored = without_row_data("inserir entrega", write)
+        return delivery if stored is None else mappers.row_to_delivery(stored)
 
     def update(self, delivery: Delivery) -> None:
         """L-DE2."""

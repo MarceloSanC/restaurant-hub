@@ -1,4 +1,4 @@
-"""As leis de `DeliveryRepository` (L-DE1 a L-DE4), contra o fake e contra o Postgres.
+"""As leis de `DeliveryRepository` (L-DE1 a L-DE4 e L-DE6), contra o fake e contra o Postgres.
 
 A L-DE5 é do adapter: `tests/integration/features/delivery/adapters/out/postgres/`.
 """
@@ -61,6 +61,32 @@ def test_cada_estado_volta_como_foi_gravado(world: World) -> None:
     delivered = en_route.complete(ENDED)
     world.deliveries.update(delivered)
     assert _same(_stored(world), delivered)
+
+
+def test_a_chave_do_envio_grava_uma_vez_e_sobrevive_ao_dado_apagado(world: World) -> None:
+    """L-DE6."""
+    world.deliveries.add(delivery(), "k1")
+    world.deliveries.erase_customer_data(CREATED)
+
+    repeated = world.deliveries.add(delivery("d2"), "k1")
+
+    assert (repeated.id, repeated.customer, repeated.version) == ("d1", None, 2)
+    assert world.deliveries.find_by_id(T1, U1, DeliveryId("d2")) is None
+
+
+def test_a_chave_e_da_unidade_e_sem_chave_sempre_grava(world: World) -> None:
+    """L-DE6."""
+    world.deliveries.add(delivery(), "k1")
+
+    for other, key in (
+        (delivery("d2", unit=U2), "k1"),
+        (delivery("d3", tenant=T2), "k1"),
+        (delivery("d4"), "k2"),
+        (delivery("d5"), None),
+        (delivery("d6"), None),
+    ):
+        assert world.deliveries.add(other, key).id == other.id
+        assert world.deliveries.find_by_id(other.tenant_id, other.unit_id, other.id) is not None
 
 
 @pytest.mark.parametrize("reason", NotDeliveredReason)

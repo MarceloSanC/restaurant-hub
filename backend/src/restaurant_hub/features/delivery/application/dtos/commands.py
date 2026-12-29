@@ -18,13 +18,14 @@ from restaurant_hub.features.delivery.domain.value_objects.identifiers import (
 
 @dataclass(frozen=True)
 class CreateCourierCommand:
-    """Cadastra um entregador, que nasce ativo."""
+    """Cadastra um entregador, que nasce ativo; `request_key` faz o envio repetido não repetir."""
 
     actor: Actor = field(repr=False)
     tenant_id: TenantId
     unit_id: UnitId
     name: str = field(repr=False)
     phone: str = field(repr=False)
+    request_key: str | None = None
 
 
 @dataclass(frozen=True)
@@ -54,12 +55,13 @@ class DeliveryDetails:
 
 @dataclass(frozen=True)
 class CreateDeliveryCommand:
-    """Digita uma entrega, que nasce pendente."""
+    """Digita uma entrega, que nasce pendente; `request_key`, como no entregador."""
 
     actor: Actor = field(repr=False)
     tenant_id: TenantId
     unit_id: UnitId
     details: DeliveryDetails
+    request_key: str | None = None
 
 
 @dataclass(frozen=True)

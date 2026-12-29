@@ -112,6 +112,21 @@ async def test_da_digitacao_a_entrega_e_desativar_nao_apaga_o_historico(
         assert pessoal not in caplog.text
 
 
+@pytest.mark.parametrize(
+    ("caminho", "corpo", "id_"),
+    [("couriers", _ENTREGADOR, "courier_id"), ("deliveries", _CLIENTE, "delivery_id")],
+)
+async def test_o_mesmo_envio_repetido_ao_mesmo_tempo_cria_um_so(
+    client: AsyncClient, cenario: Cenario, caminho: str, corpo: dict[str, Any], id_: str
+) -> None:
+    enviado = {**corpo, "request_id": "6f1c1f0e-6a55-4d5c-9a53-0d8f6f1f2a11"}
+
+    respostas = await asyncio.gather(*(_posta(client, cenario, caminho, enviado) for _ in range(6)))
+
+    assert {r.status_code for r in respostas} == {HTTPStatus.CREATED}
+    assert len({r.json()[id_] for r in respostas}) == 1
+
+
 async def test_duas_mudancas_simultaneas_nao_se_atropelam(
     client: AsyncClient, cenario: Cenario
 ) -> None:
