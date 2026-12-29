@@ -21,6 +21,9 @@ A forma das de staff e de catalog (ADR 4.4.0004): entra e sai primitivo, e **nã
 
 A `PosProductFacade` é outra: consulta o PDV, e quem a consome é a importação de produtos do
 `catalog` (Stage 10.5, ADR 10.5.0001).
+
+A `PosOrderFacade` envia pedido ao PDV, para ordering (Stage 11.5). Mora em `order_facade.py` e é
+publicada por aqui.
 """
 
 from dataclasses import dataclass
@@ -36,6 +39,14 @@ from restaurant_hub.features.pos.application.errors import (
     SalesFeedError,
     SalesFeedUnavailableError,
 )
+from restaurant_hub.features.pos.application.order_facade import PosOrderFacade
+from restaurant_hub.features.pos.application.ports.out.order_intake import (
+    IntakeAnswer,
+    IntakeOutcome,
+    IntakeProblem,
+    PosOrder,
+    PosOrderLine,
+)
 from restaurant_hub.features.pos.application.ports.out.pos_credential_repository import (
     PosCredentialRepository,
 )
@@ -45,12 +56,19 @@ from restaurant_hub.features.pos.application.ports.out.sales_day_repository impo
 from restaurant_hub.features.pos.application.ports.out.sales_feed import SalesFeed
 from restaurant_hub.features.pos.domain.value_objects.identifiers import TenantId, UnitId
 
-# As falhas de `PosProductFacade` saem por aqui: quem a consome não importa outro módulo de pos.
+# O que cada fachada recebe, devolve e levanta sai por aqui: quem a consome não importa outro
+# módulo de pos.
 __all__ = [
     "CredentialEncryptionNotConfiguredError",
     "CredentialUnreadableError",
     "DailyRevenueRecord",
+    "IntakeAnswer",
+    "IntakeOutcome",
+    "IntakeProblem",
     "PosConnectionMissingError",
+    "PosOrder",
+    "PosOrderFacade",
+    "PosOrderLine",
     "PosProductFacade",
     "PosProductRecord",
     "SalesDayRecord",

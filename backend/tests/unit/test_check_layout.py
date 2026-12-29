@@ -1651,6 +1651,10 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     ("features/ordering/application/ports/out/table_code_generator.py", "TableCodeGenerator"): {
         "next_code": _NAO_GRAVA,
     },
+    # Stage 11.5: o envio ao caixa, pela fachada de pos.
+    ("features/pos/application/ports/out/order_intake.py", "OrderIntake"): {
+        "send": _GRAVA,
+    },
     # Stage 13.1 — billing.
     ("features/billing/application/ports/out/access_guard.py", "AccessGuard"): {
         "authenticate": _NAO_GRAVA,

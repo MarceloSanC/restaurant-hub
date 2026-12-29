@@ -640,6 +640,8 @@ GATEWAY_WRITE_METHODS: dict[str, frozenset[str]] = {
     "PaymentProvider": frozenset({"register_payer", "issue_charge", "cancel_charge"}),
     # Billing (Stage 13.5): cria restaurante e dono em identity, pela fachada de cadastro.
     "OwnerAccounts": frozenset({"open_restaurant"}),
+    # Stage 11.5: o pedido criado no PDV do restaurante, que não se desfaz com a transação.
+    "OrderIntake": frozenset({"send"}),
 }
 
 # Ports de saída que não são repositório e **não gravam**, cada um com o motivo
