@@ -6,6 +6,7 @@ import pathlib
 
 import pytest
 
+from restaurant_hub.composition.timeclock import TimeclockDependencies
 from restaurant_hub.composition_root import (
     ApplicationDependencies,
     build_http_wiring,
@@ -52,13 +53,13 @@ def _names() -> set[str]:
 
 
 def test_um_campo_por_use_case_e_o_guard() -> None:
-    fields = {f for f in ApplicationDependencies.__dataclass_fields__ if f.startswith(_PREFIX)}
+    fields = set(TimeclockDependencies.__dataclass_fields__)
 
-    assert fields == {f"{_PREFIX}{name}" for name in _names() | {"access_guard"}}
+    assert fields == _names() | {"access_guard"}
 
 
 def test_os_use_cases_partilham_os_adapters_e_o_engine(deps: ApplicationDependencies) -> None:
-    use_cases = [getattr(deps, f"{_PREFIX}{name}") for name in _names()]
+    use_cases = [getattr(deps.timeclock, name) for name in _names()]
     shared = {
         attribute: {id(vars(u)[attribute]) for u in use_cases if attribute in vars(u)}
         for u in use_cases
@@ -66,7 +67,7 @@ def test_os_use_cases_partilham_os_adapters_e_o_engine(deps: ApplicationDependen
     }
 
     assert {attribute for attribute, ids in shared.items() if len(ids) != 1} == set()
-    report = deps.timeclock_get_attendance
+    report = deps.timeclock.get_attendance
     engines = {
         id(vars(repository)["_engine"])
         for repository in (report._records, report._links, report._config)
@@ -77,7 +78,7 @@ def test_os_use_cases_partilham_os_adapters_e_o_engine(deps: ApplicationDependen
 
 
 def test_a_decisao_de_acesso_e_a_mesma_dos_outros_bcs(deps: ApplicationDependencies) -> None:
-    ours, theirs = deps.timeclock_access_guard, deps.scheduling.access_guard
+    ours, theirs = deps.timeclock.access_guard, deps.scheduling.access_guard
 
     assert isinstance(ours, LocalAccessGuard)
     assert ours._access._authorize_action is theirs._access._authorize_action  # type: ignore[attr-defined]
@@ -85,7 +86,7 @@ def test_a_decisao_de_acesso_e_a_mesma_dos_outros_bcs(deps: ApplicationDependenc
 
 
 def test_o_adapter_resolve_a_fonte_pelo_mesmo_catalogo(deps: ApplicationDependencies) -> None:
-    sync = deps.timeclock_sync_time_records
+    sync = deps.timeclock.sync_time_records
 
     assert isinstance(sync._source, RhidTimeRecordSource)
     assert sync._source._resolve_config == sync._catalog.resolve  # type: ignore[attr-defined]
@@ -95,7 +96,7 @@ def test_o_relogio_fora_do_ar_responde_dentro_do_tempo_de_uma_requisicao(
     deps: ApplicationDependencies,
 ) -> None:
     """Cada tentativa espera o prazo inteiro: o produto é o que a pessoa espera na tela."""
-    client = deps.timeclock_sync_time_records._source._client  # type: ignore[attr-defined]
+    client = deps.timeclock.sync_time_records._source._client  # type: ignore[attr-defined]
 
     assert client._timeout * client._attempts <= 45  # noqa: PLR2004
 
@@ -119,10 +120,10 @@ def test_todo_provedor_da_borda_tem_o_seu_objeto(deps: ApplicationDependencies) 
     for name, provider in providers.items():
         with pytest.raises(RuntimeError, match=f"{_PREFIX}{name}"):
             provider()
-        assert overrides[provider]() is getattr(deps, f"{_PREFIX}{name}")
+        assert overrides[provider]() is getattr(deps.timeclock, name)
     with pytest.raises(RuntimeError, match="timeclock_access_guard"):
         dependencies.get_access_guard()
-    assert overrides[dependencies.get_access_guard]() is deps.timeclock_access_guard
+    assert overrides[dependencies.get_access_guard]() is deps.timeclock.access_guard
 
 
 @pytest.mark.parametrize("key", ["", "curta"])

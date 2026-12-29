@@ -15,7 +15,8 @@ import pytest
 from cryptography.fernet import Fernet
 from sqlalchemy import Engine, text
 
-from restaurant_hub import cli, composition_root
+from restaurant_hub import cli
+from restaurant_hub.composition import timeclock as timeclock_composition
 from restaurant_hub.features.identity.adapters.out.postgres.restaurant_repository import (
     PostgresRestaurantRepository,
 )
@@ -192,7 +193,7 @@ def rhid(production: pytest.MonkeyPatch) -> Iterator[RhidState]:
                 base_url=state.base_url, timeout_seconds=timeout_seconds, attempts=attempts
             )
 
-        production.setattr(composition_root, "RhidClient", local_client)
+        production.setattr(timeclock_composition, "RhidClient", local_client)
         yield state
 
 

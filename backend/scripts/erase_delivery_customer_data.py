@@ -29,7 +29,7 @@ def main() -> int:
     """Ponto de entrada da linha de comando."""
     dependencies = wire_dependencies(Settings(), email_sender=RefusingSender())
     try:
-        erased = dependencies.delivery_erase_customer_data.execute()
+        erased = dependencies.delivery.erase_customer_data.execute()
     except OperationalError as exc:
         print(f"Falha no Postgres: {exc.orig}", file=sys.stderr)
         return 1

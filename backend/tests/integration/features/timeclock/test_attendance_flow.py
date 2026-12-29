@@ -148,7 +148,7 @@ def deps(
     monkeypatch.setenv("TIMECLOCK_SOURCES", json.dumps([source]))
     monkeypatch.setenv("TIMECLOCK_PERSON_KEY", "k" * 32)
     wired = wire_dependencies(Settings(_env_file=None))  # type: ignore[call-arg]
-    wired.timeclock_sync_time_records._source._client = RhidClient(  # type: ignore[attr-defined]
+    wired.timeclock.sync_time_records._source._client = RhidClient(  # type: ignore[attr-defined]
         base_url=rhid.base_url, sleep=lambda _: None
     )
     _seed(banco_limpo)
@@ -195,7 +195,7 @@ def _seed(engine: Engine) -> None:
 
 
 def _report(deps: ApplicationDependencies) -> AttendanceResult:
-    return deps.timeclock_get_attendance.execute(
+    return deps.timeclock.get_attendance.execute(
         GetAttendanceQuery(MANAGER, T1, U1, MONDAY, MONDAY)
     )
 
@@ -205,14 +205,14 @@ def test_do_arquivo_do_relogio_ao_relatorio(
 ) -> None:
     sync = SyncTimeRecordsCommand(MANAGER, T1, U1, CLOCK)
     with caplog.at_level(logging.DEBUG):
-        first = deps.timeclock_sync_time_records.execute(sync)
-        again = deps.timeclock_sync_time_records.execute(sync)
-        people = deps.timeclock_list_clock_people.execute(
+        first = deps.timeclock.sync_time_records.execute(sync)
+        again = deps.timeclock.sync_time_records.execute(sync)
+        people = deps.timeclock.list_clock_people.execute(
             ListClockPeopleQuery(MANAGER, T1, U1)
         ).people
         before = _report(deps)
         ana = next(person for person in people if person.name == "Ana no Relógio")
-        deps.timeclock_link_clock_person.execute(
+        deps.timeclock.link_clock_person.execute(
             LinkClockPersonCommand(MANAGER, T1, U1, EmployeeId("ana"), PersonRef(ana.person_ref))
         )
         after = _report(deps)

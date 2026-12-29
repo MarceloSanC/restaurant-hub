@@ -517,7 +517,7 @@ def test_a_lista_dos_que_autorizam_cobre_todo_use_case_com_autorizador() -> None
     """A totalidade de `_QUE_AUTORIZAM`: todo use case do contêiner, de qualquer
     módulo, que tem `_authorizer` está na conferência acima."""
     deps = wire_dependencies(Settings(_env_file=None))
-    modulos = {"raiz": deps} | {
+    modulos = {
         campo.name: getattr(deps, campo.name)
         for campo in dataclasses.fields(deps)
         if dataclasses.is_dataclass(campo.type)
@@ -529,6 +529,9 @@ def test_a_lista_dos_que_autorizam_cobre_todo_use_case_com_autorizador() -> None
         if hasattr(getattr(conteiner, campo.name), "_authorizer")
     }
 
+    assert set(modulos) == {
+        p.name for p in (_SRC / "features").iterdir() if (p / "domain").is_dir()
+    }
     assert com_autorizador == {("identity", nome) for nome in _QUE_AUTORIZAM}
 
 

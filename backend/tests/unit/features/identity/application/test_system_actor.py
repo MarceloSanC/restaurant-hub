@@ -260,7 +260,7 @@ def _containers() -> list[type]:
     """O contêiner da borda, os de cada módulo dentro dele, e o que cada módulo lê de identity."""
     nested = [f.type for f in dataclasses.fields(ApplicationDependencies)]
     modules = [t for t in nested if isinstance(t, type) and dataclasses.is_dataclass(t)]
-    assert modules
+    assert len(modules) == len(list((_SRC / "features").glob("*/application")))
     return [ApplicationDependencies, HttpWiring, ModuleHttp, IdentityFacades, *modules]
 
 
