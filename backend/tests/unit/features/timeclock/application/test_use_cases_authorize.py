@@ -48,7 +48,7 @@ _CASES: dict[str, tuple[Callable[[Any], Any], str]] = {
     "link_clock_person": (lambda a: LinkClockPersonCommand(a, T1, U1, ANA, REF_ANA), _STAFF),
     "list_clock_people": (lambda a: ListClockPeopleQuery(a, T1, U1), _STAFF),
     "sync_time_records": (lambda a: SyncTimeRecordsCommand(a, T1, U1, CLOCK), _ATTENDANCE),
-    "unlink_clock_person": (lambda a: UnlinkClockPersonCommand(a, T1, U1, REF_ANA), _STAFF),
+    "unlink_clock_person": (lambda a: UnlinkClockPersonCommand(a, T1, U1, ANA), _STAFF),
     "update_tolerances": (lambda a: UpdateTolerancesCommand(a, T1, 10, 10), _TENANT),
 }
 
@@ -100,6 +100,35 @@ def test_uma_autorizacao_so_com_o_alvo_do_command(name: str) -> None:
     world.use_cases()[name].execute(_CASES[name][0](world.actor))
 
     assert world.guard.calls == [_CASES[name][1]]
+
+
+@pytest.mark.parametrize(
+    ("name", "request_of"),
+    [
+        (
+            "link_clock_person",
+            lambda a: LinkClockPersonCommand(a, T1, U1, ANA, REF_ANA, before_first_punch=True),
+        ),
+        (
+            "list_clock_people",
+            lambda a: ListClockPeopleQuery(a, T1, U1, include_never_punched=True),
+        ),
+    ],
+)
+def test_quem_nunca_marcou_exige_tambem_o_restaurante_inteiro(
+    name: str, request_of: Callable[[Any], Any]
+) -> None:
+    world = World()
+    world.guard.tenant_grants.clear()
+    use_case = world.use_cases()[name]
+    for attribute in vars(use_case):
+        if attribute != "_guard":
+            setattr(use_case, attribute, _Untouchable())
+
+    with pytest.raises(FakeAuthorizationRejected):
+        use_case.execute(request_of(world.actor))
+
+    assert world.guard.calls == [_STAFF, _TENANT]
 
 
 @pytest.mark.parametrize("name", sorted(_CASES))

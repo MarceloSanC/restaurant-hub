@@ -8,7 +8,8 @@ traduz é `adapters/out/identity/local_access_guard.py`.
 
 - `manage_attendance`, **por unidade**: ver o previsto contra o realizado e sincronizar o relógio;
 - `manage_staff`, **por unidade**: ver as pessoas do relógio e ligá-las ao cadastro;
-- `manage_tenant`, do **restaurante inteiro**: ler e mudar as tolerâncias.
+- `manage_tenant`, do **restaurante inteiro**: ler e mudar as tolerâncias, e ver e ligar quem
+  está no relógio da empresa e nunca marcou o ponto na unidade (ADR 7.5.0002).
 
 **As leis** (contra o fake e contra o adapter):
 

@@ -73,15 +73,21 @@ def synced(world: World) -> World:
     return world
 
 
-def _link(world: World, employee: EmployeeId = ANA, ref: str = REF_ANA) -> None:
+def _link(
+    world: World,
+    employee: EmployeeId = ANA,
+    ref: str = REF_ANA,
+    *,
+    before_first_punch: bool = False,
+) -> None:
     world.use_cases()["link_clock_person"].execute(
-        LinkClockPersonCommand(world.actor, T1, U1, employee, PersonRef(ref))
+        LinkClockPersonCommand(world.actor, T1, U1, employee, PersonRef(ref), before_first_punch)
     )
 
 
-def _people(world: World) -> ClockPeopleResult:
+def _people(world: World, *, include_never_punched: bool = False) -> ClockPeopleResult:
     result = world.use_cases()["list_clock_people"].execute(
-        ListClockPeopleQuery(world.actor, T1, U1)
+        ListClockPeopleQuery(world.actor, T1, U1, include_never_punched)
     )
     assert isinstance(result, ClockPeopleResult)
     return result
@@ -121,7 +127,7 @@ def test_so_registro_ativo_da_unidade(synced: World) -> None:
 
 
 def test_desvincular_libera_as_duas_pontas_e_guarda_as_marcacoes(synced: World) -> None:
-    command = UnlinkClockPersonCommand(synced.actor, T1, U1, REF_ANA)
+    command = UnlinkClockPersonCommand(synced.actor, T1, U1, ANA)
     unlink = synced.use_cases()["unlink_clock_person"]
     _link(synced)
 
@@ -139,11 +145,44 @@ def test_a_lista_so_traz_quem_marcou_na_unidade(synced: World) -> None:
 
     assert _people(synced) == ClockPeopleResult(
         people=(
-            ClockPersonResult(REF_ANA, "Ana", "0001", ANA),
-            ClockPersonResult(REF_BRUNO, "bruno", "0002", None),
+            ClockPersonResult(REF_ANA, "Ana", "0001", ANA, has_punched=True),
+            ClockPersonResult(REF_BRUNO, "bruno", "0002", None, has_punched=True),
         ),
         without_document=1,
     )
+
+
+def test_o_dono_ve_e_liga_quem_nunca_marcou(synced: World) -> None:
+    before = _people(synced, include_never_punched=True)
+    _link(synced, ANA, "ref-carla", before_first_punch=True)
+
+    assert [(p.name, p.has_punched) for p in before.people] == [
+        ("Ana", True),
+        ("bruno", True),
+        ("Carla", False),
+    ]
+    # Ligada, ela é da unidade, e passa a aparecer também para quem não é dono.
+    assert ("Carla", ANA, False) in [
+        (p.name, p.employee_id, p.has_punched) for p in _people(synced).people
+    ]
+
+
+def test_quem_o_relogio_tambem_nao_conhece_nao_e_ligado(synced: World) -> None:
+    with pytest.raises(ClockPersonNotFoundError):
+        _link(synced, ANA, "ref-ninguem", before_first_punch=True)
+
+    assert synced.links.list_links(T1, U1) == ()
+
+
+def test_ligar_quem_ja_marcou_nao_depende_do_relogio(synced: World) -> None:
+    error = TimeRecordSourceUnavailableError("fora do ar")
+    synced.source.fail_with(ClockSourceRef(T1, CLOCK, SAO_PAULO), error)
+
+    _link(synced, before_first_punch=True)
+    with pytest.raises(TimeRecordSourceUnavailableError):
+        _link(synced, BRUNO, "ref-carla", before_first_punch=True)
+
+    assert synced.links.list_links(T1, U1) == (ClockPersonLink(T1, U1, REF_ANA, ANA),)
 
 
 def test_quem_saiu_do_relogio_continua_na_lista_sem_nome(synced: World) -> None:
@@ -167,7 +206,6 @@ def test_a_referencia_e_o_nome_nao_saem_no_repr(synced: World) -> None:
     shown = [
         repr(_people(synced)),
         repr(LinkClockPersonCommand(None, T1, U1, ANA, REF_ANA)),
-        repr(UnlinkClockPersonCommand(None, T1, U1, REF_ANA)),
     ]
 
     assert not any(secret in text for text in shown for secret in (REF_ANA, REF_BRUNO, "0002"))

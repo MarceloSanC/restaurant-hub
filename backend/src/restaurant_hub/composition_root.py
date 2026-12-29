@@ -1169,9 +1169,12 @@ def wire_dependencies(
             config=timeclock_config, guard=timeclock_access_guard
         ),
         timeclock_link_clock_person=LinkClockPersonUseCase(
+            source=timeclock_source,
+            catalog=timeclock_catalog,
             records=timeclock_records,
             links=timeclock_links,
             staff=timeclock_staff,
+            timezones=timeclock_timezones,
             guard=timeclock_access_guard,
         ),
         timeclock_list_clock_people=ListClockPeopleUseCase(

@@ -9,7 +9,7 @@ from restaurant_hub.features.timeclock.application.ports.out.clock_person_link_r
 )
 from restaurant_hub.features.timeclock.domain.entities.clock_person_link import ClockPersonLink
 from restaurant_hub.features.timeclock.domain.value_objects.identifiers import (
-    PersonRef,
+    EmployeeId,
     TenantId,
     UnitId,
 )
@@ -36,9 +36,9 @@ class InMemoryClockPersonLinkRepository:
             raise EmployeeAlreadyLinkedError(link.employee_id)
         self._links.append(link)
 
-    def remove(self, tenant_id: TenantId, unit_id: UnitId, person_ref: PersonRef) -> bool:
+    def remove(self, tenant_id: TenantId, unit_id: UnitId, employee_id: EmployeeId) -> bool:
         for link in self.list_links(tenant_id, unit_id):
-            if link.person_ref == person_ref:
+            if link.employee_id == employee_id:
                 self._links.remove(link)
                 return True
         return False

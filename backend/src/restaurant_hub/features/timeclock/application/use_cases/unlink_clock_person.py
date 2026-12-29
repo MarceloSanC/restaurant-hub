@@ -22,7 +22,7 @@ class UnlinkClockPersonUseCase:
         """Apaga o vínculo.
 
         Raises:
-            ClockPersonLinkNotFoundError: a pessoa não estava ligada a ninguém na unidade.
+            ClockPersonLinkNotFoundError: o registro não estava ligado a ninguém do relógio.
         """
         # Autorização do alvo antes de tudo (ADR 0.0.0020).
         self._guard.authorize(
@@ -31,5 +31,5 @@ class UnlinkClockPersonUseCase:
             tenant_id=command.tenant_id,
             unit_id=command.unit_id,
         )
-        if not self._links.remove(command.tenant_id, command.unit_id, command.person_ref):
+        if not self._links.remove(command.tenant_id, command.unit_id, command.employee_id):
             raise ClockPersonLinkNotFoundError

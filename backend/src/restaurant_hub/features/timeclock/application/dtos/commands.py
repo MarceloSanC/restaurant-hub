@@ -24,23 +24,29 @@ class SyncTimeRecordsCommand:
 
 @dataclass(frozen=True)
 class LinkClockPersonCommand:
-    """Ligar uma pessoa do relógio a um registro ativo da unidade."""
+    """Ligar uma pessoa do relógio a um registro ativo da unidade.
+
+    Attributes:
+        before_first_punch: aceitar também quem está no relógio e ainda não marcou o ponto na
+            unidade. Só para quem administra o restaurante inteiro (ADR 7.5.0002).
+    """
 
     actor: Actor
     tenant_id: TenantId
     unit_id: UnitId
     employee_id: EmployeeId
     person_ref: PersonRef = field(repr=False)
+    before_first_punch: bool = False
 
 
 @dataclass(frozen=True)
 class UnlinkClockPersonCommand:
-    """Desfazer o vínculo. As marcações ficam, sem identificação."""
+    """Desfazer o vínculo do registro. As marcações ficam, sem identificação."""
 
     actor: Actor
     tenant_id: TenantId
     unit_id: UnitId
-    person_ref: PersonRef = field(repr=False)
+    employee_id: EmployeeId
 
 
 @dataclass(frozen=True)
