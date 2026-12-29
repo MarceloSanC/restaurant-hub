@@ -252,3 +252,10 @@ não detém, e ela entra em `GRANTABLE_WITHOUT_HOLDING` para o `hr` seguir crian
 #269). É por unidade. Base:
 [ADR 12.2.0001](./12_2_0001-one-unit-permission-and-the-unit-calendar-day.md) §1. Nota
 *append-only*; o corpo acima não foi editado.
+
+## Nota — a isenção ganha `view_hub`
+
+**2026-12-28 — Stage 8.2 (issue #399).** O `manager` passou a deter `view_hub` (os painéis do hub), que
+o `hr` não detém, e ela entra em `GRANTABLE_WITHOUT_HOLDING` para o `hr` seguir criando `manager`
+(issue #269). É por unidade. Base: [ADR 8.2.0001](./8_2_0001-view-hub-per-unit-and-the-general-unit-is-what-the-actor-sees.md) §1. Nota *append-only*; o corpo acima não foi
+editado.

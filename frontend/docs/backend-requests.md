@@ -69,7 +69,7 @@ forma, o diff do `openapi.snapshot.json` mostra o que ajustar.
 | Stage do backend | Recurso | Rotas assumidas |
 |---|---|---|
 | 7.5 | ponto | **já entregue** (issue #373), com diferenças: ver "Ponto: do contrato previsto ao real" |
-| 8.2 | hub | `GET /hub/overview?unit_id=<id>|general` |
+| 8.2 | hub | **já entregue** (issue #399), com diferenças: ver "Hub: do contrato previsto ao real" |
 
 ## Ponto: do contrato previsto ao real
 
@@ -108,6 +108,28 @@ mensagem genérica de `errors.ts` esconde o motivo: a tela decide pelo `code`.
 | `time_record_source_not_configured` | 404 | Este relógio não está configurado para a unidade |
 | `clock_person_already_linked`, `employee_already_linked` | 409 | Uma das pontas já tem vínculo: desfazer antes |
 | `clock_person_not_found` | 404 | A pessoa ainda não marcou o ponto nesta unidade |
+
+## Hub: do contrato previsto ao real
+
+A Stage 8.2 do backend (issue #399, ADRs 8.1.0001 e 8.2.0001 de lá) entregou
+`GET /hub/overview?unit_id=<id>|general&first_day&last_day`, com `view_hub`: dono, e gerente nas unidades
+dele. Até 42 dias. A tela e o mock ainda usam o contrato previsto.
+
+| Hoje na SPA | No contrato real |
+|---|---|
+| "Unidade Geral" só para o dono | O gerente também pode pedir `general`: soma só as unidades dele. RH e funcionário recebem 403 |
+| Nada sobre quais unidades entraram | `units: [{unit_id, name, timezone, days_without_schedule, has_clock, covered_until, last_sync_at}]`. É o que diz quem entrou na soma e o que falta saber de cada uma |
+| `demanded_slots`, `filled_slots: number` | `number \| null`; nulos = dia sem escala, que não é cobertura zero nem 100% |
+| `on_demand` com dois números por dia | Três partes que não se repetem: `fixed_minutes`, `extra_period_minutes` (jornada fixa em período que não conta para a carga) e `on_demand_minutes`; nulas no dia sem escala |
+| `scheduled_minutes`, `worked_minutes: number` | `number \| null`; nulo = não se sabe |
+| Trabalhado contra escalado | Comparar `worked_minutes` com `compared_minutes`, o previsto dos mesmos turnos; `unknown_shifts` diz quantos ficaram fora |
+| `contracted_minutes` do período inteiro | Proporcional aos dias **com escala**; nulo para quem é sob demanda |
+| — | Na linha da pessoa: `on_demand`, `extra_period_minutes` e `unscheduled_minutes` (trabalho fora da escala, à parte) |
+| Seis situações de ponto | Sete, com `incomplete`, como na tela de ponto |
+
+Erros: `{detail, type: "hub_error", code}`, com `invalid_hub_period` e `invalid_identifier`, os dois 422;
+`hub_error` é novo em `ServerErrorType`. Unidade sem fuso utilizável sai como `timeclock_error`
+`unit_timezone_unavailable` (409).
 
 ## Pontos em que a SPA depende de uma decisão do backend ainda aberta
 
