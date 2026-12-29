@@ -32,7 +32,7 @@ explica o escopo; não há contrato para construir tela.
 | 8 | Hub v1 | not_started | **prévia**: painéis por unidade e Unidade Geral | Stages 8.1–8.2 |
 | 9 | Estoque de insumos | in_progress (9.1 e 9.2 entregues) | **live** (issue #365): estoque da unidade (saldo, busca, entrada, perda, contagem, histórico com quem e quando, estorno), contagem no celular, cadastro de insumos (renomear é do dono) e produtos (nome, grupo, código do caixa, desativar e reativar) | backend 9.3 → 9.7; frontend 9.2 (ficha técnica) → 9.4 |
 | 10 | Integração Eyemobile | not_started | descrito | backend 10.1 → 10.6; frontend 10.1 → 10.2 |
-| 11 | Pedidos em mesa | not_started | descrito | backend 11.1 → 11.5; frontend 11.1 → 11.2 |
+| 11 | Pedidos em mesa | in_progress (11.1 a 11.3 entregues) | **live** (issue #391): mesas da unidade (criar, renomear, desativar, QR code imprimível e a troca dele), atendimento (abrir, lançar pelo cardápio, cancelar, encerrar com a conta) e fila da cozinha, também em tela fixa; o módulo nasce desligado e é ligado no servidor | backend 11.4 e 11.5; frontend 11.2 |
 | 12 | Delivery | not_started | descrito | backend 12.1 → 12.5; frontend 12.1 → 12.2 |
 | 13 | Auto-cadastro e cobrança | not_started | descrito | backend 13.1 → 13.6; frontend 13.1 → 13.3 |
 
@@ -50,7 +50,7 @@ explica o escopo; não há contrato para construir tela.
 | `9.4-depletion-and-replenishment-screens` | Baixa do dia, vendidos sem ficha e insumos a repor | draft | backend 9.6 e 9.7 |
 | `10.1-sales-screens` | Importar a venda por arquivo; totais do dia e do mês | draft | backend 10.1 |
 | `10.2-eyemobile-connection-screen` | Conectar o Eyemobile, sincronizar e trazer produtos | draft | backend 10.3 e 10.5 |
-| `11.1-tables-and-kitchen-screens` | Mesas, QR code, abrir e encerrar, fila da cozinha | draft | backend 11.2 |
+| `11.1-tables-and-kitchen-screens` | Mesas, QR code, abrir e encerrar, fila da cozinha (issue #391) — [ADR 11.1.0001](adr/11_1_0001-table-qr-code-address.md) | done | backend 11.2 |
 | `11.2-public-table-page` | Página do cliente (celular ou tablet) e edição do cardápio | draft | backend 11.3 e 11.4 |
 | `12.1-delivery-screens` | Entregadores, entregas e saídas | draft | backend 12.2 e 12.3 |
 | `12.2-courier-page` | Página do entregador aberta por link | draft | backend 12.4 |
