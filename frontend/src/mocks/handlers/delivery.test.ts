@@ -90,7 +90,23 @@ describe('entregas', () => {
     before.setUTCDate(before.getUTCDate() - 1)
     const yesterday = await get<DeliveryDay>(`/deliveries?day=${before.toISOString().slice(0, 10)}`)
     expect(yesterday.deliveries.map((d) => d.customer?.name)).toEqual(['Vera Lacerda'])
+    expect(yesterday).toMatchObject({ open_from_previous_days: [], open_from_previous_days_total: 0 })
     expect(await failure(get('/deliveries?day=ontem'))).toMatchObject({ status: 422 })
+  })
+
+  it('a lista de hoje traz à parte o que ficou aberto antes, também com o dia dito', async () => {
+    const today = await get<DeliveryDay>('/deliveries')
+    expect(today.open_from_previous_days.map((d) => d.customer?.name)).toEqual(['Vera Lacerda'])
+    expect(await get(`/deliveries?day=${today.day}`)).toEqual(today)
+
+    for (const run of getDb().deliveryRuns) run.created_at = '2026-01-01T12:00:00Z'
+    const runs = await get<RunDay>('/runs')
+    // A encerrada fica no dia dela.
+    expect(runs.open_from_previous_days.map((run) => run.status)).toEqual(['en_route', 'planned'])
+    expect(runs).toMatchObject({ runs: [], open_from_previous_days_total: 2 })
+    const [left] = today.open_from_previous_days
+    await post(`/deliveries/${left?.delivery_id}/failure`, { reason: 'cancelled', expected_version: left?.version })
+    expect(await get('/deliveries')).toMatchObject({ open_from_previous_days: [], open_from_previous_days_total: 0 })
   })
 })
 

@@ -14,6 +14,7 @@ export function DeliveryCard({
   run,
   attempt,
   courierName,
+  fromDay,
   onEdit,
   onOutcome,
 }: {
@@ -23,6 +24,8 @@ export function DeliveryCard({
   run: DeliveryRun | undefined
   attempt: Attempt | undefined
   courierName: (courierId: string | null) => string
+  /** De que dia anterior ela ficou aberta. */
+  fromDay: string | null
   onEdit: (delivery: Delivery) => void
   onOutcome: (target: OutcomeTarget) => void
 }) {
@@ -35,6 +38,7 @@ export function DeliveryCard({
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <h3 className="text-sm font-semibold wrap-anywhere text-foreground">{name}</h3>
           <Badge variant={DELIVERY_BADGE[status]}>{DELIVERY_LABELS[status]}</Badge>
+          {fromDay && <Badge>{fromDay}</Badge>}
         </div>
         <p className="tabular text-sm font-medium text-foreground">{amountLabel(delivery.amount_due)}</p>
       </div>

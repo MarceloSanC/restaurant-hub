@@ -4,7 +4,7 @@ import { ApiError } from '@/shared/api/errors'
 import { courierSchema, deliverySchema } from '../schemas'
 import { courierLinkUrl, whatsappNumber, whatsappUrl } from './courier-link'
 import { createErrorMessage, deliveriesErrorMessage, isStale } from './messages'
-import { failedAttempts, moved, runCandidates, runTotals } from './runs'
+import { earlierLabel, failedAttempts, moved, runCandidates, runTotals } from './runs'
 
 const delivery = (id: string, over: Partial<Delivery> = {}): Delivery => ({
   delivery_id: id,
@@ -53,7 +53,7 @@ describe('o que pode ir numa saída', () => {
     const held = delivery('presa')
     const candidates = runCandidates({
       deliveries: {
-        yesterday: [delivery('ontem')],
+        earlier: [delivery('ontem', { created_at: '2026-11-30T12:00:00Z' })],
         today: [
           delivery('cancelada', { status: 'not_delivered', not_delivered_reason: 'cancelled' }),
           delivery('ausente', { status: 'not_delivered', not_delivered_reason: 'customer_absent' }),
@@ -65,9 +65,19 @@ describe('o que pode ir numa saída', () => {
         ],
       },
       runs: [run('aberta', [stop(held)]), run('fechada', [stop(delivery('ausente'))], { status: 'finished' })],
+      dayLabel: (createdAt) => earlierLabel(createdAt, 'America/Sao_Paulo', '2026-12-01'),
     })
     expect(candidates.map((c) => c.delivery.delivery_id)).toEqual(['ontem', 'hoje', 'ausente', 'cancelada'])
-    expect(candidates.map((c) => c.fromYesterday)).toEqual([true, false, false, false])
+    expect(candidates.map((c) => c.fromDay)).toEqual(['De ontem', null, null, null])
+  })
+
+  it('o dia é o do calendário da unidade, e não o do aparelho', () => {
+    const label = (at: string, today = '2026-12-02') => earlierLabel(at, 'America/Sao_Paulo', today)
+    expect(label('2026-12-02T02:59:00Z')).toBe('De ontem') // 23:59 do dia 1
+    expect(label('2026-12-02T03:00:00Z')).toBeNull()
+    expect(label('2026-12-01T02:59:00Z')).toBe('De 30/11/2026')
+    expect(earlierLabel('2026-11-01T12:00:00Z', undefined, '2026-12-02')).toBeNull()
+    expect(earlierLabel('2026-11-01T12:00:00Z', 'America/Sao_Paulo', null)).toBeNull()
   })
 
   it('a tentativa anterior é a última que falhou antes do instante pedido', () => {

@@ -9433,15 +9433,28 @@
       },
       "type": "array",
       "title": "Deliveries"
+     },
+     "open_from_previous_days": {
+      "items": {
+       "$ref": "#/components/schemas/DeliveryResponse"
+      },
+      "type": "array",
+      "title": "Open From Previous Days"
+     },
+     "open_from_previous_days_total": {
+      "type": "integer",
+      "title": "Open From Previous Days Total"
      }
     },
     "type": "object",
     "required": [
      "day",
-     "deliveries"
+     "deliveries",
+     "open_from_previous_days",
+     "open_from_previous_days_total"
     ],
     "title": "DeliveryDayResponse",
-    "description": "As entregas digitadas num dia da unidade; `day` diz qual, no calend\u00e1rio dela."
+    "description": "As entregas digitadas num dia da unidade; `day` diz qual, no calend\u00e1rio dela.\n\n`open_from_previous_days` s\u00f3 vem preenchida na lista de hoje: as digitadas antes que ainda n\u00e3o\nterminaram, no m\u00e1ximo as 50 mais recentes. O total conta todas."
    },
    "DeliveryResponse": {
     "properties": {
@@ -13013,15 +13026,28 @@
       },
       "type": "array",
       "title": "Runs"
+     },
+     "open_from_previous_days": {
+      "items": {
+       "$ref": "#/components/schemas/RunResponse"
+      },
+      "type": "array",
+      "title": "Open From Previous Days"
+     },
+     "open_from_previous_days_total": {
+      "type": "integer",
+      "title": "Open From Previous Days Total"
      }
     },
     "type": "object",
     "required": [
      "day",
-     "runs"
+     "runs",
+     "open_from_previous_days",
+     "open_from_previous_days_total"
     ],
     "title": "RunDayResponse",
-    "description": "As sa\u00eddas abertas num dia da unidade; `day` diz qual, no calend\u00e1rio dela."
+    "description": "As sa\u00eddas abertas num dia da unidade; `day` diz qual, no calend\u00e1rio dela.\n\n`open_from_previous_days` s\u00f3 vem preenchida na lista de hoje: as de dias anteriores ainda em\nmontagem ou em rota, no m\u00e1ximo as 50 mais recentes. O total conta todas."
    },
    "RunResponse": {
     "properties": {

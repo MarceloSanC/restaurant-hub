@@ -6,7 +6,18 @@ import { Badge } from '@/shared/ui/badge'
 import { runTotals } from '../lib/runs'
 import { RUN_BADGE, RUN_LABELS } from '../lib/status'
 
-export function RunCard({ unitId, run, courierName }: { unitId: string; run: DeliveryRun; courierName: string }) {
+export function RunCard({
+  unitId,
+  run,
+  courierName,
+  fromDay,
+}: {
+  unitId: string
+  run: DeliveryRun
+  courierName: string
+  /** De que dia anterior ela ficou aberta. */
+  fromDay: string | null
+}) {
   const { due, settledStops } = runTotals(run)
   const count = run.stops.length
   const time =
@@ -26,7 +37,10 @@ export function RunCard({ unitId, run, courierName }: { unitId: string; run: Del
             Saída de {courierName}
           </Link>
         </h3>
-        <Badge variant={RUN_BADGE[run.status]}>{RUN_LABELS[run.status]}</Badge>
+        <span className="flex shrink-0 flex-wrap justify-end gap-1">
+          {fromDay && <Badge>{fromDay}</Badge>}
+          <Badge variant={RUN_BADGE[run.status]}>{RUN_LABELS[run.status]}</Badge>
+        </span>
       </div>
       <p className="text-sm text-muted-foreground">
         {plural(count, 'entrega', 'entregas')}

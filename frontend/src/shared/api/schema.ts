@@ -443,7 +443,7 @@ export type NotDeliveredReason = Schemas['NotDeliveredReason']
 export type Delivery = Schemas['DeliveryResponse']
 export type CreateDeliveryRequest = Schemas['CreateDeliveryRequest']
 export type UpdateDeliveryRequest = Schemas['UpdateDeliveryRequest']
-/** `day` é o dia no fuso da unidade; sem pedir um, é hoje. */
+/** `day` é o dia no fuso da unidade; sem pedir um, é hoje, e só hoje traz o que ficou aberto de dias anteriores. */
 export type DeliveryDay = Schemas['DeliveryDayResponse']
 export type RunStatus = Schemas['RunStatus']
 export type DeliveryRun = Schemas['RunResponse']

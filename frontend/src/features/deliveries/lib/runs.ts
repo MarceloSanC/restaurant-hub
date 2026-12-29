@@ -1,4 +1,6 @@
 import type { CreateRunRequest, Delivery, DeliveryRun, NotDeliveredReason, RunStop } from '@/shared/api/schema'
+import { addDays, dateOf, naiveIn, type IsoDate } from '@/shared/lib/datetime'
+import { formatDate } from '@/shared/lib/format'
 import { fromCents, toCents } from '@/shared/lib/money'
 import type { Recent } from '../hooks'
 
@@ -70,20 +72,27 @@ export function openRunByDelivery(runs: readonly DeliveryRun[]): Map<string, Del
   return new Map(runs.filter(isOpenRun).flatMap((run) => run.stops.map((stop) => [stop.delivery.delivery_id, run] as const)))
 }
 
+/** De que dia anterior é, no calendário da unidade; `null` se é de hoje ou se ainda não se sabe que dia é hoje. */
+export function earlierLabel(createdAt: string, timezone: string | undefined, today: IsoDate | null): string | null {
+  if (!timezone || today === null) return null
+  const day = dateOf(naiveIn(timezone, new Date(createdAt)))
+  if (day >= today) return null
+  return day === addDays(today, -1) ? 'De ontem' : `De ${formatDate(day)}`
+}
+
 export interface Candidate {
   delivery: Delivery
-  fromYesterday: boolean
+  /** De que dia anterior ela ficou; `null` se é de hoje. */
+  fromDay: string | null
 }
 
 const rank = ({ delivery }: Candidate) => (delivery.status === 'pending' ? 0 : delivery.not_delivered_reason === 'cancelled' ? 2 : 1)
 
 /** O que pode entrar numa saída: pendente, ou não entregue que tenta de novo; nunca o que outra saída aberta leva. */
-export function runCandidates({ deliveries, runs }: Pick<Recent, 'deliveries' | 'runs'>): Candidate[] {
+export function runCandidates({ deliveries, runs, dayLabel }: Pick<Recent, 'deliveries' | 'runs' | 'dayLabel'>): Candidate[] {
   const held = openRunByDelivery(runs)
-  return [
-    ...deliveries.yesterday.map((delivery) => ({ delivery, fromYesterday: true })),
-    ...deliveries.today.map((delivery) => ({ delivery, fromYesterday: false })),
-  ]
+  return [...deliveries.earlier, ...deliveries.today]
+    .map((delivery) => ({ delivery, fromDay: dayLabel(delivery.created_at) }))
     .filter(({ delivery }) => delivery.customer && !held.has(delivery.delivery_id) && (delivery.status === 'pending' || delivery.status === 'not_delivered'))
     .sort((a, b) => rank(a) - rank(b))
 }
