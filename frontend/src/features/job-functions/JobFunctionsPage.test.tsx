@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { toast } from '@/shared/ui/misc'
-import { IDS, renderPage } from '@/test/render'
+import { getServerDb, IDS, renderPage } from '@/test/render'
 import { staffApi } from '@/entities/staff'
 import { JobFunctionsPage } from './JobFunctionsPage'
 
@@ -139,6 +139,21 @@ describe('JobFunctionsPage — catálogo', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Apagar Caixa' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(/ainda está em uso por algum funcionário/i)
     expect(within(dialog).getByRole('alert')).toHaveTextContent(/troque a função desses funcionários/i)
+    expect(toastSuccess).not.toHaveBeenCalled()
+  })
+
+  it('explica o 409 de função pedida numa escala: o motivo e a saída, sem id', async () => {
+    await render()
+    const user = userEvent.setup()
+    await screen.findByRole('cell', { name: 'Caixa' })
+    // Ninguém tem a função, e as escalas da semente continuam pedindo.
+    for (const employee of getServerDb().employees) employee.job_function_ids = ['outra']
+    await user.click(screen.getByRole('button', { name: 'Apagar Caixa' }))
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Apagar Caixa' }))
+    const alert = await within(dialog).findByRole('alert')
+    expect(alert).toHaveTextContent(/pedida em alguma escala.*tire a unidade/i)
+    expect(alert).not.toHaveTextContent(/d0000000/)
     expect(toastSuccess).not.toHaveBeenCalled()
   })
 

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { getTransport, setTransport } from '@/shared/api/transport'
 import { toast } from '@/shared/ui/misc'
 import { staffApi } from '@/entities/staff'
-import { IDS, renderPage, type TestAccount } from '@/test/render'
+import { getServerDb, IDS, renderPage, type TestAccount } from '@/test/render'
 import { EmployeeDetailPage } from './EmployeeDetailPage'
 
 // `live` = backend real sem as rotas previstas (o cliente as recusa com `not_available`).
@@ -570,8 +570,11 @@ describe('EmployeeDetailPage — ciclo de vida', () => {
     expect(await within(dialog).findByText(/não tem acesso à unidade de destino/i)).toBeInTheDocument()
   })
 
-  it('apaga um cadastro sem login e volta para a equipe', async () => {
+  it('apaga um cadastro que nem a escala nem o ponto citam e volta para a equipe', async () => {
     await render(BRUNO, { tab: 'acoes' })
+    const db = getServerDb()
+    db.schedules = []
+    db.clockLinks = []
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Apagar cadastro' }))
     const dialog = await screen.findByRole('dialog', { name: 'Apagar o cadastro de Bruno Lima?' })
@@ -579,6 +582,18 @@ describe('EmployeeDetailPage — ciclo de vida', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Apagar cadastro' }))
     expect(await screen.findByText('Lista da equipe')).toBeInTheDocument()
     expect(toastSuccess).toHaveBeenCalledWith('Cadastro de Bruno Lima apagado.')
+  })
+
+  it('explica o 409 ao apagar quem está numa escala: diz o motivo e a saída, sem id', async () => {
+    await render(BRUNO, { tab: 'acoes' })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Apagar cadastro' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Apagar o cadastro de Bruno Lima?' })
+    await user.click(within(dialog).getByRole('button', { name: 'Apagar cadastro' }))
+    const alert = await within(dialog).findByRole('alert')
+    expect(alert).toHaveTextContent(/numa escala ou ligado ao relógio de ponto.*desligue em vez de apagar/i)
+    expect(alert).not.toHaveTextContent(BRUNO)
+    expect(await stored(BRUNO)).toBeDefined()
   })
 
   it('explica o 409 ao apagar cadastro com login: desligue em vez de apagar', async () => {

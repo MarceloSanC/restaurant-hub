@@ -95,7 +95,8 @@ export function LifecycleDialogs({ unitId, employee, units, action, onClose, onD
       >
         <p>
           Apagar é só para <strong className="text-foreground">cadastro criado por engano</strong>: o registro some de vez, sem
-          histórico. Para quem saiu da equipe, o caminho é desligar.
+          histórico. Quem já entrou numa escala ou está ligado ao ponto não pode ser apagado. Para quem saiu da equipe, o
+          caminho é desligar.
         </p>
         {employee.user_id && (
           <Callout tone="warning" title="Este cadastro tem login vinculado">

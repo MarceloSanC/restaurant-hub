@@ -89,7 +89,7 @@ export function JobFunctionsPage() {
             <CardTitle>Catálogo</CardTitle>
             <CardDescription>
               {plural(jobFunctions.length, 'função', 'funções')} no restaurante. Renomear vale para toda a equipe; apagar só é
-              possível quando ninguém tem a função.
+              possível quando ninguém tem a função e nenhuma escala a pede.
             </CardDescription>
           </CardHeader>
           <CardContent className="px-2 pb-2">
@@ -141,7 +141,7 @@ export function JobFunctionsPage() {
                                   </Button>
                                 }
                                 title={`Apagar a função ${jobFunction.name}?`}
-                                description="A função sai do catálogo do restaurante e não pode ser recuperada. Só dá para apagar uma função que nenhum funcionário tem — os desligados também contam."
+                                description="A função sai do catálogo do restaurante e não pode ser recuperada. Só dá para apagar uma função que nenhum funcionário tem — os desligados também contam — e que nenhuma escala pede."
                                 confirmLabel={`Apagar ${jobFunction.name}`}
                                 tone="destructive"
                                 onConfirm={() => deleteJobFunction(jobFunction)}

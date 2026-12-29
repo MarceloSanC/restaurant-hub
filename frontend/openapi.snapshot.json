@@ -1112,7 +1112,7 @@
      "staff"
     ],
     "summary": "Delete Job Function",
-    "description": "Remove uma fun\u00e7\u00e3o do cat\u00e1logo; 409 se algum funcion\u00e1rio ainda a usa.",
+    "description": "Remove uma fun\u00e7\u00e3o do cat\u00e1logo; 409 se algum funcion\u00e1rio ou alguma escala ainda a usa.",
     "operationId": "delete_job_function_api_v1_job_functions__job_function_id__delete",
     "parameters": [
      {
@@ -1416,7 +1416,7 @@
      "staff"
     ],
     "summary": "Delete Employee",
-    "description": "Remove o registro do funcion\u00e1rio endere\u00e7ado.",
+    "description": "Remove o registro do funcion\u00e1rio; 409 se ele tem login ou se a escala ou o ponto o cita.",
     "operationId": "delete_employee_api_v1_units__unit_id__employees__employee_id__delete",
     "parameters": [
      {
