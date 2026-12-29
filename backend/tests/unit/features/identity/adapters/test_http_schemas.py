@@ -136,17 +136,18 @@ def test_a_edicao_de_acesso_so_tem_papel_e_unidades() -> None:
         "tenant_id",
         "unit_ids",
         "status",
+        "name",
     }
 
 
-def test_dono_convidado_so_tem_o_email() -> None:
+def test_dono_convidado_so_tem_o_email_e_o_nome() -> None:
     """ADR 0.0.0018 — a senha do dono não transita pela API de plataforma.
 
     Conjunto **exato**: um campo `password` — ou `role`, que deixaria uma rota
     emitir `platform_admin` (ADR 2.4.0003 §2b) — que voltasse ao schema reprova
     aqui, antes de qualquer rota o ler.
     """
-    assert set(schemas.InviteOwnerRequest.model_fields) == {"email"}
+    assert set(schemas.InviteOwnerRequest.model_fields) == {"email", "name"}
     assert schemas.ProvisionRestaurantRequest.model_fields["owner"].annotation is (
         schemas.InviteOwnerRequest
     )

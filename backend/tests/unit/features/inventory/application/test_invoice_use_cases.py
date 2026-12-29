@@ -15,6 +15,7 @@ from restaurant_hub.features.inventory.application.dtos.invoice_commands import 
     LinkSupplierItemCommand,
     ReceiveInvoiceCommand,
     ReverseInvoiceCommand,
+    SetNotStockCommand,
 )
 from restaurant_hub.features.inventory.application.dtos.invoice_queries import (
     ListInvoicesQuery,
@@ -22,6 +23,8 @@ from restaurant_hub.features.inventory.application.dtos.invoice_queries import (
 )
 from restaurant_hub.features.inventory.application.dtos.invoice_results import (
     InvoicePreviewResult,
+    NotStockItemResult,
+    NotStockResult,
     ReceivedInvoiceResult,
     SupplierItemLinkResult,
 )
@@ -92,6 +95,23 @@ def _link(  # noqa: PLR0913 — a ligação é o que os testes variam
         LinkSupplierItemCommand(
             world.actor, T1, at, supplier, code, unit, ingredient, Decimal(factor)
         ),
+    )
+    return result
+
+
+def _mark(  # noqa: PLR0913 — a marca é o que os testes variam
+    world: World,
+    code: str = "FRETE",
+    unit: str = "UN",
+    *,
+    supplier: str = SUPPLIER,
+    at: UnitId = U1,
+    not_stock: bool = True,
+) -> NotStockResult:
+    result: NotStockResult = _run(
+        world,
+        "set_not_stock",
+        SetNotStockCommand(world.actor, T1, at, supplier, code, unit, not_stock),
     )
     return result
 
@@ -316,6 +336,28 @@ def test_a_lista_traz_as_estornadas_em_paginas(world: World) -> None:
             pagina(None, limit)
 
 
+def test_a_lista_diz_o_nome_de_quem_recebeu_e_de_quem_estornou(world: World) -> None:
+    _link(world)
+    primeira = _receive(world, nfe(number=1))
+    world.actor = world.guard.issue("bia", T1)
+    _receive(world, nfe(number=2))
+    estornada = _reverse(world, primeira.invoice_id)
+    assert (estornada.received_by_name, estornada.reversed_by_name) == (None, None)
+    world.authors.set_name(T1, "bia", "Bia")
+
+    def nomes() -> list[tuple[str | None, str | None]]:
+        lista = _run(world, "list_invoices", ListInvoicesQuery(world.actor, T1, U1, None, 10))
+        return [
+            (n.received_by_name, n.reversed_by_name)
+            for n in sorted(lista, key=lambda n: int(n.number))
+        ]
+
+    assert nomes() == [(None, "Bia"), ("Bia", None)]
+    world.authors.set_name(T1, "ana", "Ana")
+    assert nomes() == [("Ana", "Bia"), ("Bia", None)]
+    assert world.authors.asked == [frozenset({"ana", "bia"})] * 2
+
+
 def test_arquivo_ilegivel_nao_chega_ao_estoque(world: World) -> None:
     for name, message in (
         ("receive_invoice", ReceiveInvoiceCommand(world.actor, T1, U1, b"nota")),
@@ -323,3 +365,101 @@ def test_arquivo_ilegivel_nao_chega_ao_estoque(world: World) -> None:
     ):
         with pytest.raises(UnreadableInvoiceError):
             _run(world, name, message)
+
+
+# Issue #445 — o item que não é estoque (ADR 9.4.0003).
+
+FRETE = Line("FRETE", "FRETE ENTREGA", "UN", "1.0000", "35.00")
+COM_FRETE = nfe(Line(), FRETE)
+
+
+def test_o_item_marcado_entra_com_a_nota_sem_lancar_e_a_proxima_ja_o_traz(world: World) -> None:
+    _link(world)
+    marcada = _mark(world)
+
+    antes = _preview(world, COM_FRETE).items[1]
+    recebida = _receive(world, COM_FRETE)
+    proxima = _preview(world, nfe(Line(), FRETE, number=2)).items
+
+    assert marcada == NotStockResult(SUPPLIER, "FRETE", "UN", not_stock=True)
+    assert (antes.not_stock, antes.pending) == (True, False)
+    assert (antes.ingredient, antes.factor, antes.quantity) == (None, None, None)
+    assert recebida.not_stock_items == (
+        NotStockItemResult(2, "FRETE", "FRETE ENTREGA", "UN", Decimal(1), Decimal(35)),
+    )
+    assert _balances(world) == {I1: Decimal(40)}
+    assert [(i.not_stock, i.pending) for i in proxima] == [(False, False), (True, False)]
+
+
+def test_sem_ligacao_e_sem_marca_o_item_continua_pendente(world: World) -> None:
+    """A marca de um item não cobre os outros, e a recusa diz só os que faltam."""
+    _mark(world)
+    tres = nfe(FRETE, Line(), FARINHA)
+
+    assert [i.pending for i in _preview(world, tres).items] == [False, True, True]
+    with pytest.raises(InvoiceItemsPendingError, match=r": 2, 3$"):
+        _receive(world, tres)
+    assert world.invoices.list_by_unit(T1, U1, before=None, limit=9) == ()
+
+
+@pytest.mark.parametrize(
+    "outra",
+    [{"unit": "CX"}, {"code": "frete"}, {"supplier": OTHER_SUPPLIER}, {"at": U2}],
+)
+def test_a_marca_vale_so_para_o_mesmo_item_do_fornecedor_na_unidade(
+    world: World, outra: dict[str, Any]
+) -> None:
+    _mark(world, **outra)
+
+    item = _preview(world, nfe(FRETE)).items[0]
+
+    assert (item.not_stock, item.pending) == (False, True)
+
+
+def test_a_marca_e_a_ligacao_se_substituem(world: World) -> None:
+    _mark(world, "TOM-01", "CX")
+    _link(world)
+    ligado = _preview(world, nfe()).items[0]
+    _mark(world, "TOM-01", "CX")
+    marcado = _preview(world, nfe()).items[0]
+
+    assert (ligado.not_stock, ligado.pending, ligado.quantity) == (False, False, Decimal(40))
+    assert (marcado.not_stock, marcado.pending, marcado.quantity) == (True, False, None)
+
+
+def test_desfazer_a_marca_devolve_o_item_a_pendente_e_nao_apaga_ligacao(world: World) -> None:
+    _mark(world)
+    for _ in range(2):  # repetir não muda nada
+        assert not _mark(world, not_stock=False).not_stock
+    _link(world)
+    _mark(world, "TOM-01", "CX", not_stock=False)
+
+    tomate, frete = _preview(world, COM_FRETE).items
+
+    assert (tomate.pending, tomate.factor) == (False, Decimal(20))
+    assert (frete.not_stock, frete.pending) == (False, True)
+
+
+def test_a_nota_so_com_itens_marcados_entra_sai_e_nao_toca_no_livro(world: World) -> None:
+    _mark(world)
+    recebida = _receive(world, nfe(FRETE))
+    _mark(world, not_stock=False)  # mudar a marca depois não muda a nota guardada
+
+    estornada = _reverse(world, recebida.invoice_id)
+    _mark(world)
+    _receive(world, nfe(FRETE))
+
+    assert estornada.reversed_by == "ana"
+    assert estornada.not_stock_items == recebida.not_stock_items != ()
+    assert _balances(world) == {}
+
+
+def test_marca_invalida_nao_e_gravada(world: World) -> None:
+    errados: tuple[dict[str, Any], ...] = (
+        {"supplier": "1"},
+        {"code": " "},
+        {"unit": "CAIXOTE"},
+    )
+    for errado in errados:
+        with pytest.raises(InvalidInvoiceError):
+            _mark(world, **errado)

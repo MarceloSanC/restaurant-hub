@@ -143,6 +143,10 @@ ROTAS_DO_PROPRIO_ATOR: dict[tuple[str, str], str] = {
         "lê a conta do próprio token (restaurante e unidades que ela enxerga); não "
         "há alvo além do ator, e uma permissão que todo papel detivesse não decidiria nada"
     ),
+    ("PUT", f"{API}/me/name"): (
+        "troca o nome da conta do próprio token; o pedido não tem como nomear outra conta (ADR "
+        "0.0.0039)"
+    ),
 }
 
 # As rotas que **autorizam** com uma permissão que todo papel do restaurante detém, inclusive o
@@ -521,7 +525,7 @@ def test_cada_rota_publica_declara_o_motivo_de_ser_publica() -> None:
 
 def test_a_allowlist_de_rotas_do_proprio_ator_nao_cresceu() -> None:
     """Rota que autentica e não autoriza reprova aqui até ser deliberada (ADR 0.0.0026)."""
-    assert set(ROTAS_DO_PROPRIO_ATOR) == {("GET", f"{API}/me")}
+    assert set(ROTAS_DO_PROPRIO_ATOR) == {("GET", f"{API}/me"), ("PUT", f"{API}/me/name")}
     assert set(ROTAS_DO_PROPRIO_ATOR).isdisjoint(ROTAS_PUBLICAS)
 
 
@@ -755,10 +759,13 @@ async def test_rota_do_proprio_ator_responde_ao_papel_sem_permissao(
     ninguém notaria. Aqui ela reprova por negar quem não detém permissão nenhuma.
     """
     metodo, caminho = rota
+    corpo = _corpo(metodo, caminho, _spec())
 
-    resposta = await client_gate.request(metodo, _url(caminho), headers=token_sem_permissao)
+    resposta = await client_gate.request(
+        metodo, _url(caminho), json=corpo, headers=token_sem_permissao
+    )
 
-    assert resposta.status_code == HTTPStatus.OK, (
+    assert resposta.is_success, (
         f"{_identificador(rota)} está na allowlist das rotas do próprio ator e "
         f"respondeu {resposta.status_code} a um `employee` autenticado"
     )

@@ -372,6 +372,9 @@ export function registerOrderingHandlers(router: MockRouter): void {
       status_changed_at: new Date().toISOString(),
       version: order.version + 1,
     })
+    // Cancelado antes de sair, o pedido não vai ao caixa.
+    const waiting = getDb().tillSubmissions.find((s) => s.order_id === order.order_id && s.state === 'pending')
+    if (waiting && target === 'cancelled') Object.assign(waiting, { state: 'withdrawn', due_at: null, version: waiting.version + 1 })
     return ok(toOrder(order))
   })
 }

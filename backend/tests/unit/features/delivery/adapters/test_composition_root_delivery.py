@@ -105,7 +105,10 @@ def test_so_o_do_comando_e_os_do_entregador_nao_tem_guard(deps: ApplicationDepen
 
 def test_o_link_que_a_equipe_gera_e_o_que_o_entregador_apresenta() -> None:
     settings = Settings(  # type: ignore[call-arg]
-        _env_file=None, courier_link_origin_limit=7, courier_link_run_limit=5
+        _env_file=None,
+        courier_link_origin_limit=7,
+        courier_link_refused_limit=6,
+        courier_link_run_limit=5,
     )
     deps = wire_dependencies(settings)
     issue, access = deps.delivery_issue_courier_link, deps.delivery_get_courier_run._access
@@ -118,7 +121,7 @@ def test_o_link_que_a_equipe_gera_e_o_que_o_entregador_apresenta() -> None:
         issue._issuer,
         issue._runs,
     )
-    assert access._limits == CourierLimits(per_origin=7, per_run=5)
+    assert access._limits == CourierLimits(per_origin=7, refused_per_origin=6, per_run=5)
     # Contagens separadas: as chaves de origem são as mesmas nos dois.
     assert access._limiter is not deps.ordering_get_customer_menu._access._limiter
 

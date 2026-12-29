@@ -321,11 +321,15 @@ export type SaveRecipeRequest = Schemas['SaveRecipeRequest']
 export type ProductWithoutRecipe = Schemas['ProductWithoutRecipeResponse']
 /** A nota lida, sem nada gravado. */
 export type InvoicePreview = Schemas['InvoicePreviewResponse']
-/** `pending`: falta ligar o item, ou o fator dele não converte a quantidade. */
+/** `pending`: falta ligar o item, ou o fator dele não converte a quantidade. Com `not_stock`, alguém o deixou de fora: não lança nem pende. */
 export type InvoiceItemPreview = Schemas['InvoiceItemPreviewResponse']
+/** Traz em `not_stock_items` o que veio na nota e não lançou. */
 export type ReceivedInvoice = Schemas['ReceivedInvoiceResponse']
 export type LinkSupplierItemRequest = Schemas['LinkSupplierItemRequest']
 export type SupplierItemLink = Schemas['SupplierItemLinkResponse']
+/** Marca o item como "não é estoque" ou desfaz; ligar o item também tira a marca. */
+export type SetNotStockRequest = Schemas['SetNotStockRequest']
+export type NotStockMark = Schemas['NotStockResponse']
 /** A baixa de um dia de venda ao lado do que ele baixaria agora; antes da primeira, é a prévia dela. */
 export type SalesDepletion = Schemas['SalesDepletionResponse']
 /** `consumed` é o que a venda gasta pelas fichas de agora; `depleted`, o que está baixado. */
@@ -369,6 +373,14 @@ export type OrderItemRequest = Schemas['OrderItemRequest']
 export type PlaceOrderRequest = Schemas['PlaceOrderRequest']
 export type ChangeOrderStatusRequest = Schemas['ChangeOrderStatusRequest']
 export type QueuedOrder = Schemas['QueuedOrderResponse']
+
+// ── ordering: a lista do caixa (Stage 11.5 do backend) ──────────────────────
+/** Um pedido que não está no caixa como devia; `version` volta em cada ação como `expected_version`. */
+export type TillOrder = Schemas['TillOrderResponse']
+export type TillTask = Schemas['TillTask']
+export type TillProblem = Schemas['TillProblem']
+export type SettleTillOrderRequest = Schemas['SettleTillOrderRequest']
+export type SeenTillOrderRequest = Schemas['SeenTillOrderRequest']
 
 // ── ordering: o cliente na mesa, sem login (Stage 11.4 do backend) ──────────
 /** `visit_id` é o atendimento aberto e volta no pedido; nulo enquanto a equipe não abre a mesa. */
@@ -448,7 +460,7 @@ export type NotDeliveredReason = Schemas['NotDeliveredReason']
 export type Delivery = Schemas['DeliveryResponse']
 export type CreateDeliveryRequest = Schemas['CreateDeliveryRequest']
 export type UpdateDeliveryRequest = Schemas['UpdateDeliveryRequest']
-/** `day` é o dia no fuso da unidade; sem pedir um, é hoje. */
+/** `day` é o dia no fuso da unidade; sem pedir um, é hoje, e só hoje traz o que ficou aberto de dias anteriores. */
 export type DeliveryDay = Schemas['DeliveryDayResponse']
 export type RunStatus = Schemas['RunStatus']
 export type DeliveryRun = Schemas['RunResponse']

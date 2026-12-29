@@ -179,6 +179,18 @@ class StockEntryResponse(BaseModel):
         )
 
 
+class ListedStockEntryResponse(StockEntryResponse):
+    """Um lançamento do histórico; `recorded_by_name` é nulo quando a conta não tem nome."""
+
+    recorded_by_name: str | None = None
+
+    @classmethod
+    def from_result(cls, result: StockEntryResult) -> "ListedStockEntryResponse":
+        """Result → resposta."""
+        entry = StockEntryResponse.from_result(result)
+        return cls(**entry.model_dump(), recorded_by_name=result.recorded_by_name)
+
+
 # ---------------------------------------------------------------------------
 # Ficha técnica (Stage 9.5)
 # ---------------------------------------------------------------------------

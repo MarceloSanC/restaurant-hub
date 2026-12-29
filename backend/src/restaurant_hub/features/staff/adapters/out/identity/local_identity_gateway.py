@@ -71,6 +71,7 @@ class LocalIdentityGateway:
         self,
         *,
         email: str,
+        name: str,
         tenant_id: TenantId,
         unit_id: UnitId,
         delivery: LoginDelivery,
@@ -89,6 +90,7 @@ class LocalIdentityGateway:
                 tenant_id=str(tenant_id),
                 unit_ids=(str(unit_id),),
                 handed_over=delivery is LoginDelivery.LINK,
+                name=name,
             )
         except EmailAlreadyRegisteredError as exc:
             raise LoginEmailAlreadyInUseError(email) from exc

@@ -29,7 +29,7 @@ from tests.fakes.features.inventory.in_memory_access_guard import (
 )
 from tests.fakes.features.inventory.nfe_builder import SUPPLIER, Line, access_key, nfe
 from tests.fakes.shared.fake_id_generator import FakeIdGenerator
-from tests.unit.features.inventory.application.support import World
+from tests.unit.features.inventory.application.support import T1, World
 
 pytestmark = pytest.mark.unit
 
@@ -45,6 +45,12 @@ _LINK = {
     "item_unit": "CX",
     "ingredient_id": "i1",
     "factor": "20",
+}
+_MARK = {
+    "supplier_tax_id": SUPPLIER,
+    "item_code": "FRETE",
+    "item_unit": "UN",
+    "not_stock": True,
 }
 _UNIT_CALLS = ["authorize(manage_stock,None,u1)", "authorize(manage_stock,t1,u1)"]
 _TENANT_CALLS = ["authorize_tenant(manage_tenant,None)", "authorize_tenant(manage_tenant,t1)"]
@@ -120,6 +126,13 @@ _ROUTES: dict[str, tuple[str, str, Any, HTTPStatus, list[str]]] = {
         "PUT",
         "/units/u1/supplier-items",
         _LINK,
+        HTTPStatus.OK,
+        _UNIT_CALLS,
+    ),
+    "set_not_stock": (
+        "PUT",
+        "/units/u1/supplier-items/not-stock",
+        _MARK,
         HTTPStatus.OK,
         _UNIT_CALLS,
     ),
@@ -263,7 +276,7 @@ def test_sem_credencial_ou_sem_permissao_a_recusa_sobe_e_nada_e_gravado(
     assert world.alerts.list_subscribers("t1", "u1") == frozenset()  # type: ignore[arg-type]
 
 
-def test_o_fluxo_pela_borda(client: TestClient) -> None:
+def test_o_fluxo_pela_borda(world: World, client: TestClient) -> None:
     recebido = _post(client, "receipts", {"quantity": "2.5", "note": "feira"}).json()
     perdido = _post(client, "losses", {"quantity": "4"}).json()
     estorno = _post(client, "reversals", {"entry_number": 2, "note": "era 0.4"}).json()
@@ -294,10 +307,11 @@ def test_o_fluxo_pela_borda(client: TestClient) -> None:
             "negative": False,
         }
     ]
+    world.authors.set_name(T1, "ana", "Ana")
     historico = client.get(
         f"{_STOCK}/entries", params={"before": 4, "limit": 2}, headers=_ANA
     ).json()
-    assert historico == [estorno, perdido]
+    assert historico == [{**e, "recorded_by_name": "Ana"} for e in (estorno, perdido)]
 
 
 @pytest.mark.parametrize("path", ["/units/%20/stock", "/units/u%00/stock", "/units/%00/stock"])
@@ -333,7 +347,7 @@ def test_recorte_extremo_e_422_e_nunca_500(client: TestClient, params: dict[str,
     assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
 
 
-def test_a_nota_pela_borda(client: TestClient) -> None:
+def test_a_nota_pela_borda(world: World, client: TestClient) -> None:
     ligada = client.put("/units/u1/supplier-items", json=_LINK, headers=_ANA)
     duas = nfe(Line(), Line("X", "OUTRO", "UN", "1.0000", "5.00")).encode()
     previa = client.post(f"{_INVOICES}/preview", content=duas, headers=_ANA).json()
@@ -345,6 +359,7 @@ def test_a_nota_pela_borda(client: TestClient) -> None:
     estornada = client.post(
         f"{_INVOICES}/{recebida['invoice_id']}/reversals", json={"note": "errada"}, headers=_ANA
     ).json()
+    world.authors.set_name(T1, "ana", "Ana")
     lista = client.get(_INVOICES, params={"limit": 1}, headers=_ANA).json()
 
     tomate = {"ingredient_id": "i1", "name": "Tomate", "measure": "kg"}
@@ -375,6 +390,7 @@ def test_a_nota_pela_borda(client: TestClient) -> None:
                 "factor": "20.000000",
                 "quantity": "40.000",
                 "pending": False,
+                "not_stock": False,
             },
             {
                 "item_number": 2,
@@ -387,6 +403,7 @@ def test_a_nota_pela_borda(client: TestClient) -> None:
                 "factor": None,
                 "quantity": None,
                 "pending": True,
+                "not_stock": False,
             },
         ],
     }
@@ -402,6 +419,7 @@ def test_a_nota_pela_borda(client: TestClient) -> None:
         "received_at": "2026-12-28T09:00:00Z",
         "reversed_by": None,
         "reversed_at": None,
+        "not_stock_items": [],
     }
     assert [(r.status_code, r.json()["code"]) for r in (pendente, repetida, avulso)] == [
         (409, "invoice_items_pending"),
@@ -416,7 +434,7 @@ def test_a_nota_pela_borda(client: TestClient) -> None:
         "reversed_by": "ana",
         "reversed_at": "2026-12-28T09:00:00Z",
     }
-    assert lista == [estornada]
+    assert lista == [{**estornada, "received_by_name": "Ana", "reversed_by_name": "Ana"}]
 
 
 @pytest.mark.parametrize("rota", ["", "/preview"])
@@ -463,6 +481,51 @@ def test_ligacao_invalida_e_422(client: TestClient, campo: str, valor: str, code
     resposta = client.put("/units/u1/supplier-items", json={**_LINK, campo: valor}, headers=_ANA)
 
     assert (resposta.status_code, resposta.json()["code"]) == (422, code)
+
+
+def test_o_item_que_nao_e_estoque_pela_borda(client: TestClient) -> None:
+    rota = "/units/u1/supplier-items/not-stock"
+    client.put("/units/u1/supplier-items", json=_LINK, headers=_ANA)
+    nota = nfe(Line(), Line("FRETE", "FRETE ENTREGA", "UN", "1.0000", "35.00")).encode()
+
+    marcada = client.put(rota, json=_MARK, headers=_ANA)
+    item = client.post(f"{_INVOICES}/preview", content=nota, headers=_ANA).json()["items"][1]
+    recebida = client.post(_INVOICES, content=nota, headers=_ANA).json()
+    desfeita = client.put(rota, json={**_MARK, "not_stock": False}, headers=_ANA)
+
+    assert marcada.json() == _MARK
+    assert desfeita.json() == {**_MARK, "not_stock": False}
+    assert (item["not_stock"], item["pending"], item["ingredient"]) == (True, False, None)
+    assert recebida["not_stock_items"] == [
+        {
+            "item_number": 2,
+            "item_code": "FRETE",
+            "description": "FRETE ENTREGA",
+            "item_unit": "UN",
+            "sold_quantity": "1.0000",
+            "total": "35.00",
+        }
+    ]
+    listada = {**recebida, "received_by_name": None, "reversed_by_name": None}
+    assert client.get(_INVOICES, headers=_ANA).json() == [listada]
+
+
+@pytest.mark.parametrize(
+    "corpo",
+    [
+        {**_MARK, "not_stock": "true"},
+        {**_MARK, "not_stock": None},
+        {k: v for k, v in _MARK.items() if k != "not_stock"},
+        {**_MARK, "ingredient_id": "i1"},
+        {**_MARK, "item_code": "a\x00"},
+        {**_MARK, "item_unit": "CAIXOTE"},
+        {**_MARK, "supplier_tax_id": "1"},
+    ],
+)
+def test_marca_invalida_e_422(client: TestClient, corpo: dict[str, Any]) -> None:
+    resposta = client.put("/units/u1/supplier-items/not-stock", json=corpo, headers=_ANA)
+
+    assert resposta.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
 
 
 def test_a_pagina_da_lista_comeca_depois_de_uma_nota_da_unidade(client: TestClient) -> None:

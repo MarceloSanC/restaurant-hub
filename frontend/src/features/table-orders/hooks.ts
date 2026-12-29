@@ -6,6 +6,8 @@ import { tableOrdersApi, tableOrdersKeys } from './api'
 /** De quanto em quanto tempo cada tela relê o servidor: a cozinha espera o pedido, o salão confere. */
 const KITCHEN_INTERVAL_MS = 5_000
 const FLOOR_INTERVAL_MS = 10_000
+/** O aviso do caixa nas outras telas: o envio roda a cada minuto no servidor. */
+const TILL_NOTICE_INTERVAL_MS = 30_000
 
 /** Ordem natural em português: "2" antes de "10"; o servidor ordena por byte. */
 const byName = new Intl.Collator('pt-BR', { numeric: true })
@@ -24,6 +26,15 @@ export function useTableService(unitId: string, serviceId: string) {
 
 export function useKitchenQueue(unitId: string) {
   return usePolled(tableOrdersKeys.queue(unitId), () => tableOrdersApi.kitchenQueue(unitId), KITCHEN_INTERVAL_MS)
+}
+
+export function useTillOrders(unitId: string) {
+  return usePolled(tableOrdersKeys.till(unitId), () => tableOrdersApi.tillOrders(unitId), FLOOR_INTERVAL_MS)
+}
+
+/** A mesma lista, para quem só mostra o aviso. */
+export function useTillNotice(unitId: string) {
+  return usePolled(tableOrdersKeys.till(unitId), () => tableOrdersApi.tillOrders(unitId), TILL_NOTICE_INTERVAL_MS)
 }
 
 /** O cardápio de quem anota: preço e esgotado podem mudar com a tela aberta. */

@@ -699,6 +699,7 @@ NON_WRITING_PORTS: dict[str, str] = {
     "PosOrderReader": "delivery lê os pedidos do PDV pela fachada de pos (Stage 12.5); não grava",
     "SalesReadPort": "inventory lê a venda do dia pela fachada de pos (Stage 9.6); não grava",
     "AlertAudienceDirectory": "inventory lê de identity para quem vai o aviso (Stage 9.7)",
+    "AuthorNames": "inventory, ordering e pos leem de identity o nome de quem lançou (issue #437)",
     "Clock": "lê a hora; não grava",
     "IdGenerator": "gera o identificador em memória; não grava",
     "EmailSender": (

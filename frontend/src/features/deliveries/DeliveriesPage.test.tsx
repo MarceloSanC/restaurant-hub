@@ -39,7 +39,7 @@ describe('DeliveriesPage — lista do dia', () => {
     expect(runs[1]).toHaveTextContent(/185,30 a receber/)
     expect(runs[2]).toHaveTextContent(/^.*R\$\s0,00 recebidos$/)
     expect(headings('Entregas')).toEqual([
-      'Renato Dias', 'Laura Siqueira', 'Otávio Brandão', 'Helena Couto', 'Igor Bastos', 'Sônia Prates', 'Marcos Teles', 'Beatriz Nogueira',
+      'Renato Dias', 'Laura Siqueira', 'Otávio Brandão', 'Helena Couto', 'Igor Bastos', 'Sônia Prates', 'Marcos Teles', 'Beatriz Nogueira', 'Vera Lacerda',
     ])
     expect(within(await card('Renato Dias')).getByText('Já pago')).toBeInTheDocument()
     expect(within(await card('Marcos Teles')).getByText(/^Cliente ausente, às .*, com Rita Moraes\.$/)).toBeInTheDocument()
@@ -52,20 +52,58 @@ describe('DeliveriesPage — lista do dia', () => {
     expect(headings('Entregas')).toEqual(['Sônia Prates'])
     const user = userEvent.setup()
     await press(user, /^Pendentes/)
-    expect(headings('Entregas')).toHaveLength(4)
+    expect(headings('Entregas')).toHaveLength(5)
     expect(screen.getByRole('button', { name: /^Pendentes/ })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('avisa o que ficou de ontem e leva até lá', async () => {
+  it('a entrega de ontem ainda aberta está na lista de hoje, dita como tal; a de ontem não muda', async () => {
     await render()
     const user = userEvent.setup()
-    expect(await screen.findByText('1 entrega de ontem ainda está aberta')).toBeInTheDocument()
-    await press(user, 'Ver ontem')
-    expect(await card('Vera Lacerda')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Próximo dia' })).toBeEnabled()
+    expect(await screen.findByText('1 entrega de dias anteriores ainda está aberta')).toBeInTheDocument()
+    expect(within(await card('Vera Lacerda')).getByText('De ontem')).toBeInTheDocument()
+    expect(within(await card('Renato Dias')).queryByText('De ontem')).toBeNull()
+
+    await press(user, 'Dia anterior')
+    await waitFor(() => expect(headings('Entregas')).toEqual(['Vera Lacerda']))
+    expect(within(await card('Vera Lacerda')).queryByText('De ontem')).toBeNull()
+    expect(screen.queryByText(/de dias anteriores/)).toBeNull()
     await press(user, 'Hoje')
     expect(await card('Renato Dias')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Próximo dia' })).toBeDisabled()
+  })
+
+  it('a saída que foi para a rua ontem continua na tela, e a esquecida diz de que dia é', async () => {
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString()
+    await render({
+      before: () => {
+        for (const row of [runIn(RUN.enRoute), deliveryIn(3), deliveryIn(4)]) row.created_at = daysAgo(1)
+        for (const row of [runIn(RUN.planned), deliveryIn(5)]) row.created_at = daysAgo(20)
+      },
+    })
+    await screen.findByRole('list', { name: 'Entregas' })
+    expect(headings('Saídas')).toEqual(['Saída de Carlos Lima', 'Saída de Rita Moraes', 'Saída de Rita Moraes'])
+    const runs = within(screen.getByRole('list', { name: 'Saídas' })).getAllByRole('listitem')
+    await waitFor(() => expect(runs[0]).toHaveTextContent('De ontem'))
+    expect(runs[1]).toHaveTextContent(/De \d{2}\/\d{2}\/\d{4}/)
+    expect(within(await card('Sônia Prates')).getByText('De ontem')).toBeInTheDocument()
+    expect(within(await card('Sônia Prates')).getByRole('link', { name: 'Na saída de Carlos Lima' })).toBeInTheDocument()
+    // A que já foi entregue fica só no dia dela.
+    expect(headings('Entregas')).not.toContain('Igor Bastos')
+  })
+
+  it('esquecidas demais: traz as mais recentes e diz quantas faltam', async () => {
+    await render({
+      before: () => {
+        const db = getDb()
+        for (let n = 0; n < 52; n += 1) {
+          db.deliveries.push({ ...deliveryIn(9), delivery_id: `velha-${n}`, created_at: new Date(Date.now() - (30 * 86_400 + n) * 1000).toISOString() })
+          db.deliveryRuns.push({ ...runIn(RUN.planned), run_id: `velha-${n}`, stops: [], created_at: new Date(Date.now() - (30 * 86_400 + n) * 1000).toISOString() })
+        }
+      },
+    })
+    expect(await screen.findByText('53 entregas de dias anteriores ainda estão abertas')).toBeInTheDocument()
+    expect(screen.getByText(/As outras 3 aparecem quando você encerrar estas/)).toBeInTheDocument()
+    expect(await screen.findByText(/Há mais 2 saídas abertas de dias anteriores/)).toBeInTheDocument()
   })
 
   it('RH e funcionário não entram, e nada é lido', async () => {

@@ -17,6 +17,7 @@ _POS = _REPO / "src" / "restaurant_hub" / "features" / "pos"
 _FEATURES = "restaurant_hub.features."
 _GUARD = "adapters/out/identity/local_access_guard.py"
 _TIMEZONES = "adapters/out/identity/local_unit_timezone_reader.py"
+_AUTHORS = "adapters/out/identity/local_author_names.py"
 _FACADE = "restaurant_hub.features.identity.application.facade"
 
 
@@ -39,7 +40,7 @@ def _imports(tree: ast.AST) -> set[str]:
     return found
 
 
-def test_so_o_guard_e_o_fuso_importam_vizinho_e_so_a_fachada() -> None:
+def test_so_os_adapters_nomeados_importam_vizinho_e_so_a_fachada() -> None:
     neighbours = {
         (name, module)
         for name, tree in _trees().items()
@@ -47,7 +48,7 @@ def test_so_o_guard_e_o_fuso_importam_vizinho_e_so_a_fachada() -> None:
         if module.startswith(_FEATURES) and not module.startswith(f"{_FEATURES}pos")
     }
 
-    assert neighbours == {(_GUARD, _FACADE), (_TIMEZONES, _FACADE)}
+    assert neighbours == {(_GUARD, _FACADE), (_TIMEZONES, _FACADE), (_AUTHORS, _FACADE)}
 
 
 def test_nenhum_modulo_nomeia_papel_ou_permissao_de_identity() -> None:

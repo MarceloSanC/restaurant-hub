@@ -24,9 +24,16 @@ class InMemoryDeliveryRepository:
 
     def __init__(self) -> None:
         self._deliveries: dict[DeliveryId, Delivery] = {}
+        self._keys: dict[tuple[TenantId, UnitId, str], DeliveryId] = {}
 
-    def add(self, delivery: Delivery) -> None:
+    def add(self, delivery: Delivery, request_key: str | None = None) -> Delivery:
+        if request_key is not None:
+            address = (delivery.tenant_id, delivery.unit_id, request_key)
+            if address in self._keys:
+                return self._deliveries[self._keys[address]]
+            self._keys[address] = delivery.id
         self._deliveries[delivery.id] = delivery
+        return delivery
 
     def check(self, delivery: Delivery) -> None:
         """A recusa de `update`, sem gravar: o fake de saídas a confere antes de gravar tudo."""
@@ -63,6 +70,21 @@ class InMemoryDeliveryRepository:
             if (d.tenant_id, d.unit_id) == (tenant_id, unit_id) and start <= d.created_at < end
         ]
         return tuple(sorted(found, key=lambda d: (d.created_at, d.id)))
+
+    def list_open_created_before(
+        self, tenant_id: TenantId, unit_id: UnitId, before: datetime, limit: int
+    ) -> tuple[tuple[Delivery, ...], int]:
+        found = sorted(
+            (
+                d
+                for d in self._deliveries.values()
+                if (d.tenant_id, d.unit_id) == (tenant_id, unit_id)
+                and d.created_at < before
+                and not d.status.is_finished
+            ),
+            key=lambda d: (d.created_at, d.id),
+        )
+        return tuple(found[-limit:]), len(found)
 
     def erase_customer_data(self, created_until: datetime) -> int:
         expired = [

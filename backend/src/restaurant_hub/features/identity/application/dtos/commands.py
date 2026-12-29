@@ -29,6 +29,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
 from restaurant_hub.features.identity.domain.value_objects.module_settings import ModuleSettings
 from restaurant_hub.features.identity.domain.value_objects.new_password import NewPassword
 from restaurant_hub.features.identity.domain.value_objects.permission import Permission
+from restaurant_hub.features.identity.domain.value_objects.person_name import PersonName
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 from restaurant_hub.features.identity.domain.value_objects.system_purpose import SystemPurpose
 
@@ -58,6 +59,7 @@ class ProvisionRestaurantCommand:
     name: str
     owner_email: Email
     acting_tenant_id: RestaurantId | None = None
+    owner_name: PersonName | None = None
 
 
 @dataclass(frozen=True)
@@ -105,6 +107,7 @@ class CreateUserCommand:
         tenant_id: restaurante do usuário; `None` apenas para `platform_admin`.
         unit_ids: unidades a que o usuário fica vinculado (visibilidade).
             Duplicatas são deduplicadas pelo use case.
+        name: o nome da pessoa, opcional (issue #437, ADR 0.0.0039).
     """
 
     actor_id: UserId
@@ -120,6 +123,7 @@ class CreateUserCommand:
     tenant_id: RestaurantId | None
     unit_ids: Sequence[UnitId] = ()
     acting_tenant_id: RestaurantId | None = None
+    name: PersonName | None = None
 
 
 @dataclass(frozen=True)
@@ -306,6 +310,20 @@ class GetMyAccountCommand:
 
 
 @dataclass(frozen=True)
+class ChangeMyNameCommand:
+    """Troca do próprio nome (issue #437, ADR 0.0.0039).
+
+    O sujeito e o tenant vêm do token verificado, como em `GetMyAccountCommand`, e pela mesma
+    razão o use case não autoriza. `name` nulo apaga o nome.
+    """
+
+    actor_id: UserId
+    token_tenant_id: RestaurantId | None
+    name: PersonName | None
+    acting_tenant_id: RestaurantId | None = None
+
+
+@dataclass(frozen=True)
 class GetAccountRoleCommand:
     """Consulta do papel de uma conta (Stage 3.8, ADR 3.8.0001 §3).
 
@@ -357,11 +375,13 @@ class OpenRestaurantCommand:
         restaurant_id: o id que o restaurante terá; billing já gravou o teste com ele.
         name: o nome do restaurante.
         owner_email: o e-mail do dono, já confirmado.
+        owner_name: o nome que o dono deu no cadastro.
     """
 
     restaurant_id: RestaurantId
     name: str
     owner_email: Email
+    owner_name: PersonName | None = None
 
 
 @dataclass(frozen=True)
@@ -404,6 +424,7 @@ class InviteUserCommand:
         tenant_id: restaurante do convidado; vem do **ator**, nunca do corpo da
             requisição (concept §5 regra 12).
         unit_ids: unidades a que o convidado fica vinculado.
+        name: o nome do convidado, opcional.
     """
 
     actor_id: UserId
@@ -412,6 +433,7 @@ class InviteUserCommand:
     tenant_id: RestaurantId | None
     unit_ids: Sequence[UnitId] = ()
     acting_tenant_id: RestaurantId | None = None
+    name: PersonName | None = None
 
 
 @dataclass(frozen=True)
@@ -432,6 +454,7 @@ class InviteOwnerCommand:
     email: Email
     tenant_id: RestaurantId
     acting_tenant_id: RestaurantId | None = None
+    name: PersonName | None = None
 
 
 @dataclass(frozen=True)
@@ -469,6 +492,7 @@ class ProvisionAccountCommand:
         handed_over: `True` quando o link vai ser entregue em mãos (canal
             `link`) — o token ganha o prazo de `handover_ttl`, mais longo que o
             do e-mail. Sem default: quem provisiona decide o canal.
+        name: o nome da pessoa, copiado do cadastro de quem provisiona.
     """
 
     email: Email
@@ -476,6 +500,7 @@ class ProvisionAccountCommand:
     tenant_id: RestaurantId | None
     unit_ids: Sequence[UnitId]
     handed_over: bool
+    name: PersonName | None = None
 
 
 @dataclass(frozen=True)
@@ -576,4 +601,12 @@ class ReadUnitAudienceCommand:
     tenant_id: RestaurantId
     unit_id: UnitId
     permission: Permission
+    user_ids: frozenset[UserId]
+
+
+@dataclass(frozen=True)
+class ReadAccountNamesCommand:
+    """O nome de quem lançou o que uma página mostra (issue #437, ADR 0.0.0039)."""
+
+    tenant_id: RestaurantId
     user_ids: frozenset[UserId]

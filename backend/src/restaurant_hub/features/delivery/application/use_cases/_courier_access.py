@@ -30,16 +30,19 @@ class CourierLimits:
     """Quantas requisições sem login cabem num minuto; os números vêm da configuração.
 
     Attributes:
-        per_origin: de um mesmo endereço de rede, que a operadora de celular divide entre clientes.
+        per_origin: de um mesmo endereço de rede, que a operadora de celular divide entre clientes,
+            só com link que vale.
+        refused_per_origin: do mesmo endereço, com link que não vale.
         per_run: do link de uma mesma saída.
     """
 
     per_origin: int
+    refused_per_origin: int
     per_run: int
 
 
 class CourierAccess:
-    """Resolve o link, com um limite antes e outro depois da resolução."""
+    """Resolve o link e conta a requisição pelo que ele abriu."""
 
     def __init__(
         self,
@@ -58,8 +61,9 @@ class CourierAccess:
     def admit(self, credential: CourierCredential, *, settling: bool = False) -> DeliveryRun:
         """A saída do link, se ele vale agora.
 
-        A origem é contada antes da busca, para que sortear links também gaste o limite; a saída, só
-        depois de achada, para que link inventado não crie contagem.
+        O link que não vale gasta um limite só dele, contado por origem e nunca por link: quem
+        sorteia na rede da operadora não para os entregadores dela (issue #440). A saída é contada
+        antes da origem, para que a insistência num link também não gaste o limite dos outros.
 
         Com `settling`, a saída **encerrada** também passa: o reenvio do último desfecho chega
         depois de ele a ter encerrado. Quem chama só pode responder a esse reenvio.
@@ -69,13 +73,14 @@ class CourierAccess:
             CourierLinkNotAvailableError: link inventado, trocado, revogado, de outro entregador ou
                 de saída encerrada ou cancelada. Um erro só, sem dizer qual.
         """
-        self._count(f"origin:{credential.origin}", self._limits.per_origin)
         run = self._run_of(credential.token)
         if run is None or not (
             run.status.is_open or (settling and run.status is RunStatus.FINISHED)
         ):
+            self._count(f"refused:{credential.origin}", self._limits.refused_per_origin)
             raise CourierLinkNotAvailableError
         self._count(f"run:{run.id}", self._limits.per_run)
+        self._count(f"origin:{credential.origin}", self._limits.per_origin)
         return run
 
     def _run_of(self, token: str) -> DeliveryRun | None:

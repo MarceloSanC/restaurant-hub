@@ -52,6 +52,9 @@ from restaurant_hub.features.identity.domain.value_objects.new_password import (
     MAX_PASSWORD_LENGTH,
     MIN_PASSWORD_LENGTH,
 )
+from restaurant_hub.features.identity.domain.value_objects.person_name import (
+    MAX_PERSON_NAME_LENGTH,
+)
 
 # Campo de resposta que carrega credencial (nota 4 do módulo). A anotação do campo
 # continua `str` — a marca vai para o `FieldInfo` e para o JSON Schema, não para o
@@ -68,6 +71,13 @@ RequestedId = Annotated[str, Field(pattern=r"^[^\x00]+$")]
 ChosenPassword = Annotated[
     SecretStr,
     Field(description=f"De {MIN_PASSWORD_LENGTH} a {MAX_PASSWORD_LENGTH} caracteres quaisquer."),
+]
+
+
+# O nome que alguém dá a uma conta. A regra é do domínio (`PersonName`), como a da senha.
+GivenName = Annotated[
+    str | None,
+    Field(description=f"O nome da pessoa, com até {MAX_PERSON_NAME_LENGTH} caracteres."),
 ]
 
 
@@ -182,14 +192,23 @@ class MeResponse(BaseModel):
     `impersonated_by` é sempre presente (issue #282, ADR 0.0.0029): `null` numa sessão
     normal; na sessão de acesso, o admin que age como dono — e então `role` é
     `owner`, e `restaurant` e `units` são os do restaurante do acesso.
+
+    `name` é `null` na conta sem nome (issue #437).
     """
 
     user_id: str
     email: str
+    name: str | None = None
     role: str
     restaurant: MyRestaurantResponse | None
     units: list[MyUnitResponse]
     impersonated_by: ImpersonatorResponse | None
+
+
+class ChangeMyNameRequest(BaseModel):
+    """`PUT /me/name` — o nome da própria conta; `null` apaga. O campo é obrigatório."""
+
+    name: GivenName
 
 
 class ImpersonationRequest(BaseModel):
@@ -236,6 +255,7 @@ class InviteOwnerRequest(BaseModel):
     """
 
     email: str
+    name: GivenName = None
 
 
 class ProvisionRestaurantRequest(BaseModel):
@@ -261,6 +281,7 @@ class CreateUserRequest(BaseModel):
     password: ChosenPassword
     role: str
     unit_ids: list[RequestedId] = Field(default_factory=list)
+    name: GivenName = None
 
 
 class UserResponse(BaseModel):
@@ -268,11 +289,12 @@ class UserResponse(BaseModel):
 
     Carrega `tenant_id` porque o cliente precisa saber em que tenant a conta
     nasceu — mas o valor é o que o servidor **decidiu**, não o que o request
-    pediu.
+    pediu. `name` é `null` na conta sem nome (issue #437).
     """
 
     id: str
     email: str
+    name: str | None = None
     role: str
     tenant_id: str | None
     unit_ids: list[str]
@@ -329,6 +351,7 @@ class InviteUserRequest(BaseModel):
     email: str
     role: str
     unit_ids: list[RequestedId] = Field(default_factory=list)
+    name: GivenName = None
 
 
 class RequestPasswordResetRequest(BaseModel):

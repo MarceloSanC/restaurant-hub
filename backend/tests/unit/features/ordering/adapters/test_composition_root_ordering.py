@@ -120,6 +120,7 @@ def test_o_acesso_pelo_codigo_usa_os_repositorios_da_equipe_e_os_limites_da_conf
     settings = Settings(  # type: ignore[call-arg]
         _env_file=None,
         table_ordering_origin_limit=7,
+        table_ordering_refused_limit=6,
         table_ordering_table_limit=5,
         table_ordering_order_limit=3,
     )
@@ -128,7 +129,9 @@ def test_o_acesso_pelo_codigo_usa_os_repositorios_da_equipe_e_os_limites_da_conf
 
     assert access._tables is deps.ordering_list_tables._tables
     assert isinstance(access._limiter, InMemoryRequestLimiter)
-    assert access._limits == PublicLimits(per_origin=7, per_table=5, orders_per_table=3)
+    assert access._limits == PublicLimits(
+        per_origin=7, refused_per_origin=6, per_table=5, orders_per_table=3
+    )
     # O módulo desligado na rota de identity é o que fecha esta: o mesmo repositório.
     assert isinstance(access._modules, LocalModuleSwitch)
     read = access._modules._facade._read_module_settings

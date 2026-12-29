@@ -120,3 +120,20 @@ Configuração candidata: nenhuma · Reversível: sim
 
 - Issue #383; roadmap Stage 9.6; `docs/domain/inventory/stock-ledger.md` §9;
   `docs/domain/inventory/recipes.md` §4.
+
+## Nota — a baixa do dia aberto continua aceita, e a tela diz que é parcial
+
+**2026-12-29 — issue #440.** A issue supunha que baixar com o dia aberto, contar e refazer com a venda completa
+descontava a mesma venda duas vezes. **Não desconta:** §3 já encerra o insumo contado depois da baixa
+(`test_com_o_dia_aberto_baixar_contar_e_refazer_nao_desconta_a_venda_duas_vezes`). O que sobra é o limite já
+declarado em §Consequences: o que o insumo contado gastar depois da contagem não sai do estoque.
+
+```
+[decision:P] open-day-depletion — o que fazer com a baixa pedida com o dia aberto?
+Escolha: aceitar, e a tela dizer que a baixa é parcial e o que acontece com o insumo contado · Alternativas: recusar o dia aberto (409); no insumo contado, baixar só a diferença entre a venda completa e a parcial · Recomendada: a primeira
+Base: um exemplo, em ovos: 100 na prateleira, 12 saem até a baixa das 15h, 6 até a contagem das 16h (82) e 12 até o fim do dia; o certo é 70. Aceitar deixa 82, com `counted` e `consumed` maior que `depleted` na linha. Recusar deixa 52: sem a baixa parcial, a contagem com o dia aberto não encerra o insumo (§3), a venda inteira sai por cima dela, e nada na resposta avisa. Baixar só a diferença deixa 64, e desconta duas vezes os 6 vendidos entre a baixa e a contagem
+Verificado: teste e contas desta sessão; decisão aplicada pela sessão, a confirmar pelo dono no PR
+Configuração candidata: nenhuma · Reversível: sim (nada do que é gravado muda)
+```
+
+Nota *append-only*; o corpo acima não foi editado.

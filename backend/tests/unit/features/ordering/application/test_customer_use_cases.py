@@ -377,16 +377,66 @@ def test_dois_envios_iguais_ao_mesmo_tempo_gravam_um_so(world: World) -> None:
 # --- o limite do minuto ----------------------------------------------------------------------
 
 
-def test_a_origem_e_contada_antes_da_busca_tambem_com_codigo_errado(world: World) -> None:
-    for _ in range(LIMITS.per_origin):
+def test_esgotar_o_limite_com_codigo_inventado_nao_para_a_mesa_da_mesma_origem(
+    world: World,
+) -> None:
+    """Issue #440: o wi-fi do restaurante é uma origem só."""
+    for number in range(LIMITS.refused_per_origin):
         with pytest.raises(TableNotAvailableError):
-            _menu(world, TableCredential("sorteado" * 3, "10.0.0.9"))
+            _menu(world, TableCredential(f"sorteado-{number}".ljust(22, "x"), "10.0.0.9"))
     with pytest.raises(TooManyRequestsError) as excinfo:
-        _menu(world, _credential(origin="10.0.0.9"))
+        _menu(world, TableCredential("sorteado" * 3, "10.0.0.9"))
     assert excinfo.value.retry_after == RETRY_AFTER
-    # Código errado não cria contagem de mesa, e outra origem segue atendida.
-    assert set(world.limiter.hits) == {"origin:10.0.0.9"}
+
+    assert _menu(world, _credential(origin="10.0.0.9")).visit_id == S1
+    _place(world, credential=_credential(origin="10.0.0.9"))
+    # A contagem é da origem: nenhum código inventado cria a dele.
+    assert set(world.limiter.hits) == {
+        "refused:10.0.0.9",
+        "origin:10.0.0.9",
+        f"table:{BUSY}",
+        f"orders:{BUSY}",
+    }
+    # E a origem vizinha ainda ouve o "não" de sempre.
+    with pytest.raises(TableNotAvailableError):
+        _menu(world, TableCredential("sorteado" * 3, "10.0.0.8"))
+
+
+@pytest.mark.parametrize("spent", [False, True])
+def test_mesa_fora_de_uso_e_codigo_inexistente_recebem_a_mesma_resposta(
+    world: World, spent: bool
+) -> None:
+    """Antes e depois de gasto o limite das recusas, que é um só para os dois."""
+    if spent:
+        world.limiter.hits["refused:10.0.0.1"] = LIMITS.refused_per_origin
+    expected = TooManyRequestsError if spent else TableNotAvailableError
+
+    for credential in (_credential(OFF), TableCredential("sorteado" * 3, "10.0.0.1")):
+        with pytest.raises(expected):
+            _menu(world, credential)
+    world.modules.enabled.clear()
+    with pytest.raises(expected):
+        _menu(world)
+
+    assert set(world.limiter.hits) == {"refused:10.0.0.1"}
+
+
+def test_a_origem_com_codigo_que_vale_tem_o_limite_dela(world: World) -> None:
+    for number in range(LIMITS.per_origin):
+        _orders(world, _credential((BUSY, FREE)[number % 2], origin="10.0.0.9"))
+    with pytest.raises(TooManyRequestsError):
+        _orders(world, _credential(origin="10.0.0.9"))
     assert _menu(world).visit_id == S1
+
+
+def test_a_mesa_que_passou_do_limite_nao_gasta_o_da_origem(world: World) -> None:
+    for _ in range(LIMITS.per_table):
+        _orders(world)
+    for _ in range(LIMITS.per_origin):
+        with pytest.raises(TooManyRequestsError):
+            _orders(world)
+
+    _orders(world, _credential(FREE))
 
 
 def test_a_mesa_e_contada_somando_as_origens_e_nao_afeta_a_vizinha(world: World) -> None:

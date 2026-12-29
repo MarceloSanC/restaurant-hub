@@ -572,7 +572,11 @@ CAMPOS_DISPENSADOS: dict[tuple[str, str], str] = {
             "é a chave de acesso da NF-e, o número que identifica a nota e vem impresso nela, "
             "como o de um documento; não autentica ninguém"
         )
-        for resposta in ("InvoicePreviewResponse", "ReceivedInvoiceResponse")
+        for resposta in (
+            "InvoicePreviewResponse",
+            "ReceivedInvoiceResponse",
+            "ListedInvoiceResponse",
+        )
     },
     ("ChargeResponse", "payment_page_url"): (
         "é a página do provedor em que se paga a cobrança (ADR 13.3.0001); quem a tem só pode "
@@ -717,6 +721,7 @@ def test_a_allowlist_de_campos_dispensados_nao_cresceu() -> None:
         ("ViolationResponse", "key"),
         ("InvoicePreviewResponse", "access_key"),
         ("ReceivedInvoiceResponse", "access_key"),
+        ("ListedInvoiceResponse", "access_key"),
         ("ChargeResponse", "payment_page_url"),
         ("PosConnectionResponse", "links"),
         ("CourierStopResponse", "map_url"),

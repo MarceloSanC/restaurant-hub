@@ -327,6 +327,24 @@ def test_a_fila_traz_os_pendentes_do_mais_antigo_com_a_mesa(world: World) -> Non
     assert [q.order.order_id for q in world.run("list_kitchen_queue", queue)] == [newer.order_id]
 
 
+def test_a_fila_e_a_conta_dizem_o_nome_do_atendente_numa_leitura_so(world: World) -> None:
+    """O pedido da mesa (`O1`) não tem conta, e a sem nome fica nula."""
+    for conta in ("ana", "ze"):
+        world.actor = world.guard.issue(conta, T1)
+        world.clock.advance(timedelta(minutes=1))
+        pedido = world.run("place_order", PlaceOrderCommand(world.actor, T1, U1, S1, (line(),)))
+        assert pedido.author_name is None
+    world.authors.set_name(T1, "ana", "Ana")
+    esperado = [(None, None), ("ana", "Ana"), ("ze", None)]
+
+    fila = world.run("list_kitchen_queue", ListKitchenQueueQuery(world.actor, T1, U1))
+    conta_da_mesa = world.run("get_table_service", GetTableServiceQuery(world.actor, T1, U1, S1))
+
+    assert [(q.order.author_id, q.order.author_name) for q in fila] == esperado
+    assert [(o.author_id, o.author_name) for o in conta_da_mesa.orders] == esperado
+    assert world.authors.asked == [frozenset({"ana", "ze"})] * 2
+
+
 def test_mudar_o_estado_grava_quem_quando_e_a_versao(world: World) -> None:
     world.clock.advance(timedelta(minutes=5))
 

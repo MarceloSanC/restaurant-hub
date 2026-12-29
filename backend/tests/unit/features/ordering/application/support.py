@@ -82,6 +82,7 @@ from tests.fakes.features.ordering.fake_module_switch import FakeModuleSwitch
 from tests.fakes.features.ordering.fake_table_code_generator import FakeTableCodeGenerator
 from tests.fakes.features.ordering.fake_write_permit import FakeWritePermit
 from tests.fakes.features.ordering.in_memory_access_guard import InMemoryAccessGuard
+from tests.fakes.features.ordering.in_memory_author_names import InMemoryAuthorNames
 from tests.fakes.features.ordering.in_memory_dining_table_repository import (
     InMemoryDiningTableRepository,
 )
@@ -105,7 +106,7 @@ T1, U1 = TenantId("t1"), UnitId("u1")
 FREE, BUSY, OFF = DiningTableId("m1"), DiningTableId("m2"), DiningTableId("m3")
 S1, O1 = TableServiceId("s1"), OrderId("o1")
 NOW = datetime(2026, 12, 28, 20, tzinfo=UTC)
-LIMITS = PublicLimits(per_origin=50, per_table=40, orders_per_table=10)
+LIMITS = PublicLimits(per_origin=50, refused_per_origin=45, per_table=40, orders_per_table=10)
 
 
 def line(product: str = "p1", quantity: int = 1, note: str | None = None) -> OrderLine:
@@ -136,6 +137,7 @@ class World:
     limiter: FakeRequestLimiter = field(default_factory=FakeRequestLimiter)
     till: InMemoryTill = field(default_factory=InMemoryTill)
     product_codes: InMemoryProductCodes = field(default_factory=InMemoryProductCodes)
+    authors: InMemoryAuthorNames = field(default_factory=InMemoryAuthorNames)
     actor: Any = None
 
     def __post_init__(self) -> None:
@@ -169,10 +171,12 @@ class World:
             "create_table": CreateTableUseCase(tables, self.codes, self.ids, guard),
             "get_customer_menu": GetCustomerMenuUseCase(access, services, self.menu),
             "get_customer_orders": GetCustomerOrdersUseCase(access, services, orders),
-            "get_table_service": GetTableServiceUseCase(services, tables, orders, guard),
+            "get_table_service": GetTableServiceUseCase(
+                services, tables, orders, self.authors, guard
+            ),
             "hold_till_order": HoldTillOrderUseCase(submissions, orders, guard),
             "list_due_till_units": ListDueTillUnitsUseCase(submissions, clock),
-            "list_kitchen_queue": ListKitchenQueueUseCase(orders, tables, guard),
+            "list_kitchen_queue": ListKitchenQueueUseCase(orders, tables, self.authors, guard),
             "list_tables": ListTablesUseCase(tables, services, guard),
             "list_till_orders": ListTillOrdersUseCase(
                 submissions, orders, tables, codes, clock, guard

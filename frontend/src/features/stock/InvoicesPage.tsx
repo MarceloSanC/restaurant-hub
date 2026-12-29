@@ -2,7 +2,7 @@ import { FileUp, ReceiptText, Undo2 } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiError } from '@/shared/api/errors'
 import type { ReceivedInvoice } from '@/shared/api/schema'
-import { formatInstant } from '@/shared/lib/format'
+import { formatCurrency, formatDecimal, formatInstant, plural } from '@/shared/lib/format'
 import { BackLink } from '@/shared/ui/back-link'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -93,7 +93,7 @@ function InvoiceCard({
   invoice: ReceivedInvoice
   authorName: (accountId: string) => string
 }) {
-  const { reversed_by, reversed_at } = invoice
+  const { reversed_by, reversed_at, not_stock_items: leftOut } = invoice
   return (
     <li className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3 text-sm shadow-xs sm:flex-row sm:items-end">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -111,6 +111,21 @@ function InvoiceCard({
           <p className="text-xs wrap-anywhere text-muted-foreground">
             Estornada em <time dateTime={reversed_at}>{formatInstant(reversed_at)}</time> · {authorName(reversed_by)}
           </p>
+        )}
+        {leftOut.length > 0 && (
+          <details className="mt-1 text-xs">
+            <summary className="cursor-pointer py-1">{plural(leftOut.length, 'item não é estoque', 'itens não são estoque')}</summary>
+            <ul className="flex flex-col gap-1 pl-4 text-muted-foreground">
+              {leftOut.map((item) => (
+                <li key={item.item_number} className="wrap-anywhere">
+                  {item.description}{' '}
+                  <span className="tabular">
+                    ({formatDecimal(item.sold_quantity, 4)} {item.item_unit} · {formatCurrency(item.total)})
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
       </div>
       {!reversed_at && <ReverseInvoiceDialog unitId={unitId} invoice={invoice} />}

@@ -4,8 +4,10 @@ import { usePolled } from '@/shared/api/polled'
 import type { Courier, Delivery, DeliveryRun } from '@/shared/api/schema'
 import { addDays, type IsoDate } from '@/shared/lib/datetime'
 import { toast } from '@/shared/ui/misc'
+import { useCurrentUnit } from '@/entities/workspace'
 import { deliveriesApi, deliveriesKeys } from './api'
 import { deliveriesErrorMessage, isStale } from './lib/messages'
+import { earlierLabel } from './lib/runs'
 
 /** O que muda enquanto a equipe trabalha, e o que quase não muda. */
 const LIVE_MS = 10_000
@@ -41,19 +43,30 @@ export function useCourierLink(unitId: string, runId: string) {
 export interface Recent {
   /** Hoje na unidade, segundo o servidor. */
   today: IsoDate | null
-  deliveries: { today: Delivery[]; yesterday: Delivery[] }
+  /** `earlier`: as de ontem, e as que ficaram abertas de qualquer dia anterior. */
+  deliveries: { today: Delivery[]; earlier: Delivery[] }
   runs: DeliveryRun[]
+  /** “De ontem”, “De 27/12”; `null` para o que é de hoje. */
+  dayLabel: (createdAt: string) => string | null
   /** Ainda não se sabe o que há para levar. */
   loading: boolean
   failure: Error | null
   retry: () => void
 }
 
+/** Sem repetir: a leitura de uma lista posterior vale sobre a das anteriores. */
+const joined = <T>(idOf: (item: T) => string, ...lists: Array<readonly T[] | undefined>): T[] => [
+  ...new Map(lists.flatMap((list) => list ?? []).map((item) => [idOf(item), item])).values(),
+]
+
 /**
- * Hoje e ontem juntos: o que foi digitado às 23h50 continua no dia dele (ADR 12.2.0001 do backend), e
- * quem está de turno à 0h10 ainda precisa pô-lo numa saída.
+ * Hoje, ontem e o que ficou aberto de antes: o que foi digitado às 23h50 continua no dia dele (ADR
+ * 12.2.0001 do backend), e quem está de turno à 0h10 ainda precisa pô-lo numa saída. Ontem é lido
+ * inteiro porque a não entregue, que já terminou, também pode tentar de novo.
  */
 export function useRecent(unitId: string): Recent {
+  const { unit } = useCurrentUnit()
+  const timezone = unit?.timezone
   const deliveries = useDeliveryDay(unitId, null)
   const runs = useRunDay(unitId, null)
   const today = deliveries.data?.day ?? null
@@ -62,12 +75,22 @@ export function useRecent(unitId: string): Recent {
   const oldRuns = usePolled(deliveriesKeys.runs(unitId, before), () => deliveriesApi.runs(unitId, before), SLOW_MS, before !== null)
   const all = [deliveries, runs, oldDeliveries, oldRuns]
   // Com `before` nulo a chave é a de hoje: o dado dela não é o de ontem.
-  const [yesterday, earlier] = before === null ? [undefined, undefined] : [oldDeliveries.data, oldRuns.data]
+  const [yesterday, yesterdayRuns] = before === null ? [undefined, undefined] : [oldDeliveries.data, oldRuns.data]
+  const dayLabel = useCallback((createdAt: string) => earlierLabel(createdAt, timezone, today), [timezone, today])
   return {
     today,
-    deliveries: { today: deliveries.data?.deliveries ?? [], yesterday: yesterday?.deliveries ?? [] },
-    runs: useMemo(() => [...(earlier?.runs ?? []), ...(runs.data?.runs ?? [])], [earlier, runs.data]),
-    loading: !deliveries.data || !runs.data || !yesterday || !earlier,
+    deliveries: {
+      today: deliveries.data?.deliveries ?? [],
+      earlier: joined((delivery) => delivery.delivery_id, yesterday?.deliveries, deliveries.data?.open_from_previous_days).sort(
+        (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at),
+      ),
+    },
+    runs: useMemo(
+      () => joined((run) => run.run_id, yesterdayRuns?.runs, runs.data?.open_from_previous_days, runs.data?.runs),
+      [yesterdayRuns, runs.data],
+    ),
+    dayLabel,
+    loading: !deliveries.data || !runs.data || !yesterday || !yesterdayRuns,
     failure: all.find((polled) => polled.failure)?.failure ?? null,
     retry: () => all.forEach((polled) => polled.retry()),
   }

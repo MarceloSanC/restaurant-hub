@@ -34,7 +34,9 @@ class OwnerAccounts(Protocol):
         """
         ...
 
-    def open_restaurant(self, tenant_id: TenantId, *, name: str, owner_email: str) -> str:
+    def open_restaurant(
+        self, tenant_id: TenantId, *, name: str, owner_email: str, owner_name: str
+    ) -> str:
         """Cria o restaurante e o dono, e devolve o link em que ele define a senha (L-OA2).
 
         Raises:

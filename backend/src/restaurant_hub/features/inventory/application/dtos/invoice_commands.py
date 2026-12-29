@@ -34,6 +34,26 @@ class LinkSupplierItemCommand:
 
 
 @dataclass(frozen=True)
+class SetNotStockCommand:
+    """Marcar o item de um fornecedor como "não é estoque" nesta unidade, ou desfazer a marca.
+
+    Attributes:
+        supplier_tax_id: CNPJ ou CPF do fornecedor, como veio na nota.
+        item_code: o código do item no fornecedor.
+        item_unit: a unidade de venda, como veio na nota.
+        not_stock: `True` marca; `False` desfaz.
+    """
+
+    actor: Actor
+    tenant_id: TenantId
+    unit_id: UnitId
+    supplier_tax_id: str
+    item_code: str
+    item_unit: str
+    not_stock: bool
+
+
+@dataclass(frozen=True)
 class ReceiveInvoiceCommand:
     """Dar entrada na nota contida em `content`."""
 

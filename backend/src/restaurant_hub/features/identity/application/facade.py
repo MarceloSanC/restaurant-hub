@@ -96,6 +96,10 @@ unidade. Quem pergunta é inventory. Valem as mesmas três propriedades.
 quais são é identity. É a leitura do `GET /me`, sobre o mesmo use case. Classe própria pela mesma
 razão das outras. Enxergar a unidade não é poder agir nela: quem consome ainda autoriza cada uma.
 
+**A fachada dos nomes (`IdentityAccountNameFacade`, issue #437, ADR 0.0.0039)** é a décima: o nome
+de quem lançou, para as leituras de inventory, ordering e pos que guardam só o id da conta. Uma
+chamada por página. Valem as mesmas três propriedades.
+
 A fachada é montada **uma vez**, no `composition_root`, sobre os **mesmos
 repositórios, `EmailSender` e `Clock`** que servem as rotas de identity — um
 grafo, não dois. Os três primeiros use cases por baixo dela nasceram na Stage
@@ -126,6 +130,7 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     IssueSystemActorCommand,
     OpenRestaurantCommand,
     ProvisionAccountCommand,
+    ReadAccountNamesCommand,
     ReadModuleSettingsCommand,
     ReadRestaurantDirectoryCommand,
     ReadUnitAudienceCommand,
@@ -171,6 +176,9 @@ from restaurant_hub.features.identity.application.use_cases.provision_account im
     PROVISIONABLE_ROLES,
     ProvisionAccountUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.read_account_names import (
+    ReadAccountNamesUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.read_module_settings import (
     ReadModuleSettingsUseCase,
 )
@@ -198,6 +206,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
 )
 from restaurant_hub.features.identity.domain.value_objects.module_settings import ProductModule
 from restaurant_hub.features.identity.domain.value_objects.permission import Permission
+from restaurant_hub.features.identity.domain.value_objects.person_name import PersonName
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 from restaurant_hub.features.identity.domain.value_objects.system_purpose import SystemPurpose
 
@@ -276,7 +285,7 @@ class IdentityFacade:
         self._find_account_by_email = find_account_by_email
         self._get_login_emails = get_login_emails
 
-    def provision_account(
+    def provision_account(  # noqa: PLR0913 — os insumos da conta, todos nomeados
         self,
         *,
         email: str,
@@ -284,8 +293,12 @@ class IdentityFacade:
         tenant_id: str,
         unit_ids: Sequence[str],
         handed_over: bool,
+        name: str | None = None,
     ) -> ProvisionedAccount:
         """Cria a conta pendente e devolve o link.
+
+        `name` é o do cadastro de quem pede, copiado. O que a conta não aceita (longo demais, por
+        exemplo) não impede o login: ela nasce sem nome (ADR 0.0.0039).
 
         Raises:
             InvalidRoleError: `role` desconhecido.
@@ -310,6 +323,7 @@ class IdentityFacade:
                 tenant_id=RestaurantId(tenant_id),
                 unit_ids=tuple(UnitId(unit_id) for unit_id in unit_ids),
                 handed_over=handed_over,
+                name=_copied_name(name),
             )
         )
         return ProvisionedAccount(user_id=result.user.id, setup_link=result.setup_link)
@@ -611,6 +625,11 @@ class IdentityRestaurantFacade:
         )
 
 
+def _copied_name(raw: str | None) -> PersonName | None:
+    """O nome copiado de outro cadastro, ou `None` se a conta não o aceita."""
+    return None if raw is None else PersonName.if_valid(raw)
+
+
 def _identifier(raw: str, entity: str) -> str:
     """O identificador como veio, ou a recusa — os três casos do ADR 3.6.0002, sem reescrever.
 
@@ -650,8 +669,13 @@ class IdentitySignupFacade:
             registered=self._check_email.execute(CheckEmailRegisteredCommand(email=email)),
         )
 
-    def open_restaurant(self, *, restaurant_id: str, name: str, owner_email: str) -> str:
+    def open_restaurant(
+        self, *, restaurant_id: str, name: str, owner_email: str, owner_name: str | None = None
+    ) -> str:
         """Cria o restaurante e o dono pendente, e devolve o link em que ele define a senha.
+
+        `owner_name` segue a regra de `IdentityFacade.provision_account`: o que a conta não aceita
+        não impede a confirmação do cadastro.
 
         Raises:
             RestaurantAlreadyExistsError: o id já é de um restaurante.
@@ -663,6 +687,7 @@ class IdentitySignupFacade:
                 restaurant_id=RestaurantId(restaurant_id),
                 name=name,
                 owner_email=Email(owner_email),
+                owner_name=_copied_name(owner_name),
             )
         )
         return result.setup_link
@@ -725,3 +750,23 @@ class IdentityAudienceFacade:
             unit_name=result.unit_name,
             emails={user_id: email.value for user_id, email in result.emails.items()},
         )
+
+
+class IdentityAccountNameFacade:
+    """O nome de quem lançou, em primitivos (issue #437, ADR 0.0.0039)."""
+
+    def __init__(self, read_names: ReadAccountNamesUseCase) -> None:
+        self._read_names = read_names
+
+    def account_names(self, *, tenant_id: str, user_ids: Iterable[str]) -> dict[str, str]:
+        """`user_id` → nome, só das contas do restaurante que têm nome.
+
+        A conta desativada entra. A falha do repositório sobe como é.
+        """
+        result = self._read_names.execute(
+            ReadAccountNamesCommand(
+                tenant_id=RestaurantId(tenant_id),
+                user_ids=frozenset(UserId(user_id) for user_id in user_ids),
+            )
+        )
+        return {user_id: name.value for user_id, name in result.names.items()}

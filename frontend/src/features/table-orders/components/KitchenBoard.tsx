@@ -13,6 +13,7 @@ import { OrderItems, tableTitle } from '@/entities/table-orders'
 import { useKitchenQueue, useNow } from '../hooks'
 import { elapsedSince, PENDING_STATUSES, type PendingStatus } from '../lib/status'
 import { OrderStepButton } from './OrderStepButton'
+import { TillNotice } from './TillNotice'
 
 const COLUMN: Record<PendingStatus, { title: string; empty: string }> = {
   received: { title: 'Recebidos', empty: 'Nenhum pedido esperando' },
@@ -50,6 +51,7 @@ export function KitchenBoard({ unitId, large = false }: { unitId: string; large?
   return (
     <div className="flex flex-col gap-4">
       <ConnectionNotice polled={queue} what="A fila abaixo é a" />
+      <TillNotice unitId={unitId} linked={!large} />
       <p className="sr-only" aria-live="polite">
         {counts}
       </p>

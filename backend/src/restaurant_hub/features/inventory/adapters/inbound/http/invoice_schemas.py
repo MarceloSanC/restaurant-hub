@@ -8,7 +8,7 @@ Quantidade, fator e valor viajam como texto (`schemas.py`).
 from datetime import datetime
 
 from fastapi import Request
-from pydantic import BaseModel
+from pydantic import BaseModel, StrictBool
 
 from restaurant_hub.features.inventory.adapters.inbound.http.dependencies import CurrentActor
 from restaurant_hub.features.inventory.adapters.inbound.http.schemas import (
@@ -18,6 +18,8 @@ from restaurant_hub.features.inventory.adapters.inbound.http.schemas import (
 from restaurant_hub.features.inventory.application.dtos.invoice_results import (
     InvoiceItemPreviewResult,
     InvoicePreviewResult,
+    NotStockItemResult,
+    NotStockResult,
     ReceivedInvoiceResult,
     SupplierItemLinkResult,
 )
@@ -51,6 +53,15 @@ class LinkSupplierItemRequest(StrictRequest):
     factor: str
 
 
+class SetNotStockRequest(StrictRequest):
+    """Marcar o item como "não é estoque" ou desfazer; os três primeiros vêm da prévia."""
+
+    supplier_tax_id: str
+    item_code: str
+    item_unit: str
+    not_stock: StrictBool
+
+
 class ReverseInvoiceRequest(StrictRequest):
     """Estorno da nota inteira."""
 
@@ -78,8 +89,30 @@ class SupplierItemLinkResponse(BaseModel):
         )
 
 
+class NotStockResponse(BaseModel):
+    """A escolha gravada; sem a marca, vale a ligação do item, se houver."""
+
+    supplier_tax_id: str
+    item_code: str
+    item_unit: str
+    not_stock: bool
+
+    @classmethod
+    def from_result(cls, result: NotStockResult) -> "NotStockResponse":
+        """Result → resposta."""
+        return cls(
+            supplier_tax_id=result.supplier_tax_id,
+            item_code=result.item_code,
+            item_unit=result.item_unit,
+            not_stock=result.not_stock,
+        )
+
+
 class InvoiceItemPreviewResponse(BaseModel):
-    """Um item da nota; `pending` diz que falta ligá-lo, ou ligá-lo com um fator que sirva."""
+    """Um item da nota; `pending` diz que falta ligá-lo, ou ligá-lo com um fator que sirva.
+
+    Com `not_stock`, alguém marcou que ele não é estoque: não lança e não está pendente.
+    """
 
     item_number: int
     item_code: str
@@ -91,6 +124,7 @@ class InvoiceItemPreviewResponse(BaseModel):
     factor: str | None
     quantity: str | None
     pending: bool
+    not_stock: bool
 
     @classmethod
     def from_result(cls, result: InvoiceItemPreviewResult) -> "InvoiceItemPreviewResponse":
@@ -107,6 +141,7 @@ class InvoiceItemPreviewResponse(BaseModel):
             factor=None if result.factor is None else str(result.factor),
             quantity=None if result.quantity is None else str(result.quantity),
             pending=result.pending,
+            not_stock=result.not_stock,
         )
 
 
@@ -137,8 +172,34 @@ class InvoicePreviewResponse(BaseModel):
         )
 
 
+class NotStockItemResponse(BaseModel):
+    """Um item que a nota trouxe e que não lançou no estoque."""
+
+    item_number: int
+    item_code: str
+    description: str
+    item_unit: str
+    sold_quantity: str
+    total: str
+
+    @classmethod
+    def from_result(cls, result: NotStockItemResult) -> "NotStockItemResponse":
+        """Result → resposta."""
+        return cls(
+            item_number=result.item_number,
+            item_code=result.item_code,
+            description=result.description,
+            item_unit=result.item_unit,
+            sold_quantity=str(result.sold_quantity),
+            total=str(result.total),
+        )
+
+
 class ReceivedInvoiceResponse(BaseModel):
-    """Uma nota no estoque da unidade; estornada, traz quem estornou e quando."""
+    """Uma nota no estoque da unidade; estornada, traz quem estornou e quando.
+
+    `not_stock_items` são os que estavam marcados como não sendo estoque quando ela entrou.
+    """
 
     invoice_id: str
     access_key: str
@@ -151,6 +212,7 @@ class ReceivedInvoiceResponse(BaseModel):
     received_at: datetime
     reversed_by: str | None
     reversed_at: datetime | None
+    not_stock_items: list[NotStockItemResponse]
 
     @classmethod
     def from_result(cls, result: ReceivedInvoiceResult) -> "ReceivedInvoiceResponse":
@@ -167,4 +229,24 @@ class ReceivedInvoiceResponse(BaseModel):
             received_at=result.received_at,
             reversed_by=result.reversed_by,
             reversed_at=result.reversed_at,
+            not_stock_items=[
+                NotStockItemResponse.from_result(item) for item in result.not_stock_items
+            ],
+        )
+
+
+class ListedInvoiceResponse(ReceivedInvoiceResponse):
+    """Uma nota da lista; os nomes são nulos quando a conta não tem nome."""
+
+    received_by_name: str | None = None
+    reversed_by_name: str | None = None
+
+    @classmethod
+    def from_result(cls, result: ReceivedInvoiceResult) -> "ListedInvoiceResponse":
+        """Result → resposta."""
+        invoice = ReceivedInvoiceResponse.from_result(result)
+        return cls(
+            **invoice.model_dump(),
+            received_by_name=result.received_by_name,
+            reversed_by_name=result.reversed_by_name,
         )

@@ -57,10 +57,15 @@ class DeliveryResult:
 
 @dataclass(frozen=True)
 class DeliveryDayResult:
-    """As entregas de um dia, e que dia é."""
+    """As entregas de um dia, e que dia é.
+
+    `open_from_previous_days` só vem na lista de hoje; o total conta também as que não couberam.
+    """
 
     day: date
     deliveries: tuple[DeliveryResult, ...]
+    open_from_previous_days: tuple[DeliveryResult, ...] = ()
+    open_from_previous_days_total: int = 0
 
 
 @dataclass(frozen=True)
@@ -94,10 +99,12 @@ class RunResult:
 
 @dataclass(frozen=True)
 class RunDayResult:
-    """As saídas abertas num dia, e que dia é."""
+    """As saídas abertas num dia, e que dia é; o resto, como em `DeliveryDayResult`."""
 
     day: date
     runs: tuple[RunResult, ...]
+    open_from_previous_days: tuple[RunResult, ...] = ()
+    open_from_previous_days_total: int = 0
 
 
 @dataclass(frozen=True)

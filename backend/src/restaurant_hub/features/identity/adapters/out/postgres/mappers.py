@@ -50,6 +50,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UserId,
 )
 from restaurant_hub.features.identity.domain.value_objects.module_settings import ModuleSettings
+from restaurant_hub.features.identity.domain.value_objects.person_name import PersonName
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 from restaurant_hub.features.identity.domain.value_objects.unit_membership import (
     UnitMembership,
@@ -127,6 +128,7 @@ def user_to_row(user: User, password_hash: PasswordHash) -> dict[str, Any]:
         "tenant_id": user.tenant_id,
         "password_hash": password_hash,
         "is_active": user.is_active,
+        "name": user.name.value if user.name is not None else None,
     }
 
 
@@ -153,6 +155,7 @@ def row_to_user(row: Row) -> User:
         role=role,
         tenant_id=RestaurantId(row.tenant_id) if row.tenant_id is not None else None,
         is_active=row.is_active,
+        name=PersonName(row.name) if row.name is not None else None,
     )
 
 

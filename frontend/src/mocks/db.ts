@@ -17,6 +17,8 @@ import type {
   ShopLink,
   StockEntryKind,
   TableService,
+  TillOrder,
+  TillTask,
   TimeclockSettings,
   TimeRange,
 } from '@/shared/api/schema'
@@ -217,15 +219,27 @@ export interface MockInvoice {
   received_at: string
   reversed_by: string | null
   reversed_at: string | null
+  /** Ausente nas demos guardadas antes da issue #445. */
+  not_stock_items?: MockNotStockItem[]
 }
 
+export interface MockNotStockItem {
+  item_number: number
+  item_code: string
+  description: string
+  item_unit: string
+  sold_quantity: string
+  total: string
+}
+
+/** Sem insumo e sem fator, é a marca "não é estoque" (issue #445). */
 export interface MockSupplierItemLink {
   unit_id: string
   supplier_tax_id: string
   item_code: string
   item_unit: string
-  ingredient_id: string
-  factor: string
+  ingredient_id: string | null
+  factor: string | null
 }
 
 /** Cardápio de um produto (Stage 11.3): preço em centavos; `null` = ainda sem preço, fora do cardápio. */
@@ -270,6 +284,20 @@ export interface MockTableOrder {
   status: OrderStatus
   status_changed_by: string | null
   status_changed_at: string | null
+  version: number
+}
+
+/** O envio de um pedido ao caixa. `left_out` são as posições dos itens que não foram, a partir de 1. */
+export interface MockTillSubmission {
+  order_id: string
+  unit_id: string
+  state: TillOrder['state']
+  due_at: string | null
+  attempts: number
+  problem: TillOrder['problem']
+  left_out: number[]
+  till_order_id: string | null
+  settled_task: TillTask | null
   version: number
 }
 
@@ -391,6 +419,7 @@ export interface MockDb {
   diningTables: MockDiningTable[]
   tableServices: MockTableService[]
   tableOrders: MockTableOrder[]
+  tillSubmissions: MockTillSubmission[]
   subscriptions: MockSubscription[]
   billing: MockBilling
   signups: MockSignup[]

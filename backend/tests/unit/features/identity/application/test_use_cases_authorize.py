@@ -645,8 +645,12 @@ _EXCLUSOES: dict[str, str] = {
         "só a fachada o chama; o consumidor já tem o restaurante, da mesa gravada (ADR 11.4.0001)"
     ),
     "read_unit_audience": "só a fachada o chama; o consumidor autoriza (ADR 9.7.0001 §4)",
+    "read_account_names": "só a fachada o chama; o consumidor autoriza (ADR 0.0.0039 §5)",
     "get_my_account": (
         "o token verificado é a autoridade; o único alvo é o próprio ator (ADR 0.0.0026 §4)"
+    ),
+    "change_my_name": (
+        "o token verificado é a autoridade; o único alvo é o próprio ator (ADR 0.0.0039)"
     ),
 }
 
@@ -671,6 +675,7 @@ _FACADE_ONLY = frozenset(
         "read_module_settings",
         # Stage 9.7 (ADR 9.7.0001 §4).
         "read_unit_audience",
+        "read_account_names",
     }
 )
 _IMPORTADORES_PERMITIDOS = frozenset(
@@ -756,6 +761,23 @@ def test_so_a_rota_a_fachada_e_o_composition_root_nomeiam_o_use_case_do_proprio_
         str(a.relative_to(_SRC)) for a in set(achados) ^ _NOMEIAM_O_USE_CASE_DO_ATOR
     )
     assert _SO_O_ATOR in _EXCLUSOES
+
+
+def test_so_a_rota_e_o_composition_root_nomeiam_a_troca_do_proprio_nome() -> None:
+    """Issue #437 — a escrita sobre o próprio ator tem alcance ainda mais estreito que a leitura:
+    a fachada não a expõe."""
+    achados = {
+        arquivo.relative_to(_SRC).as_posix()
+        for arquivo in _SRC.rglob("*.py")
+        if "ChangeMyNameUseCase" in (texto := arquivo.read_text("utf-8"))
+        or "change_my_name import" in texto
+    }
+
+    assert achados == {
+        "features/identity/application/use_cases/change_my_name.py",
+        "features/identity/adapters/inbound/http/router.py",
+        "composition_root.py",
+    }
 
 
 def test_a_guarda_de_alcance_do_use_case_do_ator_ve_um_importador_plantado(

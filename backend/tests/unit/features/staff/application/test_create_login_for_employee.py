@@ -317,6 +317,19 @@ def test_email_invalido_sobe_traduzido_e_nada_e_gravado() -> None:
 # ---------------------------------------------------------------------------
 
 
+def test_o_login_nasce_com_o_nome_do_registro() -> None:
+    """Issue #437 — o nome é o do cadastro, e não um campo do pedido."""
+    fakes = _fakes()
+    gateway = _gateway(fakes)
+
+    CreateLoginForEmployeeUseCase(fakes.employees, gateway, guard=PermissiveAccessGuard()).execute(
+        _comando()
+    )
+
+    (login,) = gateway.logins.values()
+    assert login.name == _relido(fakes).name
+
+
 def test_o_vinculo_e_gravado_antes_do_envio() -> None:
     """A ordem literal no ledger único: `employees.link_login` precede o envio.
 

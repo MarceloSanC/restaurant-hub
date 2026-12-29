@@ -144,10 +144,15 @@ describe('ModulePage', () => {
     expect(within(card).queryByRole('link')).not.toBeInTheDocument()
   })
 
-  it('Pedidos em mesa para o funcionário: Mesas, Cozinha e Cardápio da unidade', async () => {
+  it('Pedidos em mesa para o funcionário: Mesas, Cozinha, Pedidos para o caixa e Cardápio da unidade', async () => {
     await renderModule('table-orders', 'employee')
     const card = await screens()
-    expect(linkTargets(card)).toEqual([`/u/${IDS.centro}/mesas`, `/u/${IDS.centro}/cozinha`, `/u/${IDS.centro}/cardapio`])
+    expect(linkTargets(card)).toEqual([
+      `/u/${IDS.centro}/mesas`,
+      `/u/${IDS.centro}/cozinha`,
+      `/u/${IDS.centro}/mesas/caixa`,
+      `/u/${IDS.centro}/cardapio`,
+    ])
   })
 
   it('Vendas: leva às telas da unidade; para o RH, nenhuma', async () => {

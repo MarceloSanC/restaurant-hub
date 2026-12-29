@@ -396,20 +396,44 @@ def test_o_dado_apagado_do_cliente_nao_volta_pelo_link(world: World) -> None:
         assert (stop.delivery.customer, stop.delivery.note, stop.map_url) == (None, None, None)
 
 
-def test_a_origem_que_sorteia_links_e_barrada_antes_da_busca(world: World) -> None:
+def test_quem_sorteia_links_e_barrado_sem_parar_o_entregador_da_mesma_origem(
+    world: World,
+) -> None:
+    """Issue #440: a rede da operadora é uma origem só para muitos celulares."""
     token = _on_the_street(world)
-    for number in range(LIMITS.per_origin):
+    for number in range(LIMITS.refused_per_origin):
         with pytest.raises(CourierLinkNotAvailableError):
             _see(world, f"sorteado-{number}")
-
     with pytest.raises(TooManyRequestsError) as refused:
-        _see(world, token)
-    with pytest.raises(TooManyRequestsError):
-        _mark(world, token, _D1)
+        _see(world, "sorteado")
     assert refused.value.retry_after == RETRY_AFTER
-    assert _see(world, token, origin="10.0.0.2").stops
-    # O link inventado não cria contagem de saída.
-    assert {key for key in world.limiter.hits if not key.startswith("origin:")} == {"run:r1"}
+
+    assert _see(world, token).stops
+    assert _mark(world, token, _D1).outcome is _DELIVERED
+    with pytest.raises(CourierLinkNotAvailableError):
+        _see(world, "sorteado", origin="10.0.0.2")
+    # A contagem é da origem: o link inventado não cria a dele.
+    kinds = {key.partition(":")[0] for key in world.limiter.hits}
+    assert kinds == {"refused", "origin", "run"}
+    assert {key for key in world.limiter.hits if key.startswith("run:")} == {"run:r1"}
+
+
+def test_a_origem_com_link_que_vale_tem_o_limite_dela_e_a_saida_barrada_nao_o_gasta(
+    world: World,
+) -> None:
+    token = _on_the_street(world)
+    for _ in range(LIMITS.per_run):
+        _see(world, token)
+    for _ in range(LIMITS.per_origin):
+        with pytest.raises(TooManyRequestsError):
+            _see(world, token)
+    (origin,) = (key for key in world.limiter.hits if key.startswith("origin:"))
+    assert world.limiter.hits[origin] == LIMITS.per_run
+
+    world.limiter.reset()
+    world.limiter.hits[origin] = LIMITS.per_origin
+    with pytest.raises(TooManyRequestsError):
+        _see(world, token)
 
 
 def test_o_limite_da_saida_vale_de_qualquer_origem_e_so_para_ela(world: World) -> None:

@@ -26,6 +26,7 @@ from restaurant_hub.features.inventory.adapters.inbound.http.schemas import (
     CreateIngredientRequest,
     EntryNumber,
     IngredientResponse,
+    ListedStockEntryResponse,
     ProductWithoutRecipeResponse,
     RecipeResponse,
     RecordCountRequest,
@@ -239,7 +240,7 @@ def list_stock(
 
 
 @router.get(
-    "/units/{unit_id}/stock/{ingredient_id}/entries", response_model=list[StockEntryResponse]
+    "/units/{unit_id}/stock/{ingredient_id}/entries", response_model=list[ListedStockEntryResponse]
 )
 def list_stock_entries(  # noqa: PLR0913 — endereço (2) + página (2) + ator, guard e use case
     unit_id: str,
@@ -249,7 +250,7 @@ def list_stock_entries(  # noqa: PLR0913 — endereço (2) + página (2) + ator,
     use_case: Annotated[ListStockEntriesUseCase, Depends(_get_list_stock_entries)],
     before: Annotated[EntryNumber | None, Query()] = None,
     limit: int = 50,
-) -> list[StockEntryResponse]:
+) -> list[ListedStockEntryResponse]:
     """O histórico, do mais recente; `before` é o menor número da página anterior."""
     unit = validate_identifier(unit_id, entity=_UNIT)
     ingredient = validate_identifier(ingredient_id, entity=_INGREDIENT)
@@ -264,7 +265,7 @@ def list_stock_entries(  # noqa: PLR0913 — endereço (2) + página (2) + ator,
             limit=limit,
         )
     )
-    return [StockEntryResponse.from_result(entry) for entry in result]
+    return [ListedStockEntryResponse.from_result(entry) for entry in result]
 
 
 # ---------------------------------------------------------------------------

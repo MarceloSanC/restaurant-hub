@@ -22,6 +22,7 @@ references:
   - ../../adr/0_0_0036-account-deactivation-is-a-flag-every-access-path-reads.md
   - ../../adr/0_0_0037-only-identity-issues-actors-and-commands-act-as-a-system-actor.md
   - ../../adr/0_0_0038-login-attempts-are-limited-per-origin-and-new-passwords-have-a-minimum-length.md
+  - ../../adr/0_0_0039-an-account-has-an-optional-name-shown-to-whoever-reads-what-it-recorded.md
   - ../../adr/11_4_0001-the-table-code-names-the-restaurant-and-opens-only-the-current-service.md
   - ../../adr/10_4_0001-scheduled-syncs-reread-the-last-closed-week-and-never-replace-a-file-day.md
   - ../../adr/12_4_0001-the-run-link-opens-one-run-and-settles-its-stops.md
@@ -131,7 +132,7 @@ alcança**:
 |---|---|
 | **Restaurante** (tenant) | Cliente da plataforma, isolado dos demais (`overview.md` §9, "Tenant"). O restaurante **é** o tenant: a sua identidade é o `tenant_id` de tudo o que lhe pertence; não existe entidade `Tenant` separada ([ADR 2.1.0001](../../adr/2_1_0001-identity-aggregates-and-membership.md) §Decision). |
 | **Unidade** | Filial de um restaurante. Pertence a exatamente um restaurante, que é o seu tenant ([ADR 2.1.0001](../../adr/2_1_0001-identity-aggregates-and-membership.md) §Decision). "Unidades não compartilham funcionários (não se enxergam)" (`overview.md` §3). Tem fuso próprio, `Unit.timezone` (§3.9). |
-| **Usuário** (conta) | Conta de acesso de uma pessoa: e-mail de login, papel fixo e tenant. Distinto do **registro de funcionário** de staff — uma pessoa tem no máximo uma conta e pode ter vários registros ([`workforce.md`](../staff/workforce.md) §3.1). |
+| **Usuário** (conta) | Conta de acesso de uma pessoa: e-mail de login, papel fixo, tenant e nome opcional (§3.5). Distinto do **registro de funcionário** de staff — uma pessoa tem no máximo uma conta e pode ter vários registros ([`workforce.md`](../staff/workforce.md) §3.1). |
 | **Papel** (de acesso) | Um de **cinco** valores fixos: `platform_admin`, `owner` (dono), `manager` (gerente), `hr` (RH), `employee` (funcionário) (`overview.md` §3 "RBAC"; concept 2.1 §5 regra 5). Não é customizável. |
 | **Permissão** | Capacidade que um papel concede (eixo A). O mapa papel → permissões é fixo e total (concept 2.1 §5 regra 6). "Ver o tenant inteiro" **não** é permissão — é bypass do eixo B (concept 2.1 §7). |
 | **Vínculo** (membership) | Ligação mínima usuário↔unidade, sem papel por unidade ([ADR 2.1.0001](../../adr/2_1_0001-identity-aggregates-and-membership.md) §Decision). É o que dá visibilidade de unidade aos papéis escopados. |
@@ -511,6 +512,18 @@ id nem papel do dono) — fechar isso exigiria rever a unicidade global (idem, �
   sessão nenhuma (§8).
 - **O registro de funcionário não muda.** A pessoa segue ativa em staff e na escala; só deixa de
   receber o aviso de publicação por e-mail enquanto a conta estiver desativada (§9).
+
+**Nome da conta** (issue #437, [ADR 0.0.0039](../../adr/0_0_0039-an-account-has-an-optional-name-shown-to-whoever-reads-what-it-recorded.md)):
+
+- **É opcional**, de 1 a 120 caracteres, guardado como foi escrito. Nenhuma regra de acesso o lê, e as
+  contas anteriores seguem sem nome.
+- **Entra junto com a conta**: cadastro público, convite, conta criada por outra pessoa, restaurante criado
+  pela plataforma e login de funcionário, que copia o nome do registro. É cópia: renomear o registro
+  depois não renomeia a conta (idem, §2–§3).
+- **Só a própria pessoa troca ou apaga o nome** (`PUT /me/name`), e só o da própria conta (idem, §4).
+- **Serve para dizer quem é a pessoa dentro do restaurante**, e não vai a log, mensagem de erro nem
+  endereço de rota. A conta desativada guarda o nome, para o histórico continuar dizendo quem lançou
+  (idem, "Personal data").
 
 ### 3.6 Login, sessão e janela de revogação
 

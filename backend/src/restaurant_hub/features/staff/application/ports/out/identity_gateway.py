@@ -164,6 +164,7 @@ class IdentityGateway(Protocol):
         self,
         *,
         email: str,
+        name: str,
         tenant_id: TenantId,
         unit_id: UnitId,
         delivery: LoginDelivery,
@@ -173,6 +174,9 @@ class IdentityGateway(Protocol):
         Args:
             email: o e-mail de login, **cru** — a validação é de identity
                 (concept §5.7); malformado ⇒ `InvalidLoginEmailError` (L-IG2).
+            name: o nome do registro, copiado para a conta (issue #437). É cópia: trocar o
+                nome do registro depois não troca o da conta. Um nome que identity não
+                aceita não impede o login, que nasce sem nome.
             tenant_id: o restaurante do registro; o login nasce dentro dele.
             unit_id: a unidade do registro; o login nasce membro **só** dela.
             delivery: o canal pelo qual o link será entregue — decide o prazo

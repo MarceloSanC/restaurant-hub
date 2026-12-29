@@ -55,6 +55,7 @@ class StockEntryResult:
         reverses: no estorno, o número do lançamento desfeito.
         invoice_id: na entrada por nota, a nota recebida.
         sales_day: na baixa pela venda, o dia vendido.
+        recorded_by_name: o nome de quem lançou, só no histórico (ADR 0.0.0039); `None` sem nome.
     """
 
     number: int
@@ -68,6 +69,7 @@ class StockEntryResult:
     reverses: int | None
     invoice_id: str | None
     sales_day: date | None
+    recorded_by_name: str | None = None
 
 
 def to_ingredient_result(ingredient: Ingredient) -> IngredientResult:

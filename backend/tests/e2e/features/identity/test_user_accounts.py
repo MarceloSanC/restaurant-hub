@@ -30,7 +30,7 @@ from tests.fakes.shared.recording_email_sender import RecordingEmailSender
 
 pytestmark = [pytest.mark.e2e]
 
-_CAMPOS = {"id", "email", "role", "tenant_id", "unit_ids", "status"}
+_CAMPOS = {"id", "email", "name", "role", "tenant_id", "unit_ids", "status"}
 
 
 @dataclass

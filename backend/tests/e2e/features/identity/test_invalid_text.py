@@ -60,8 +60,11 @@ _CORPOS: dict[tuple[str, str], tuple[str | None, dict[str, Any]]] = {
     ("POST", "/auth/password"): (None, {"token": "x", "password": SENHA_PADRAO}),
     ("POST", "/auth/impersonation"): ("admin", {"restaurant_id": "{restaurant_id}"}),
     ("GET", "/platform/restaurants"): ("admin", {}),
-    ("POST", "/restaurants"): ("admin", {"name": "Bistrô", "owner": {"email": "{novo}"}}),
-    ("POST", "/restaurants/{restaurant_id}/owners"): ("admin", {"email": "{novo}"}),
+    ("POST", "/restaurants"): (
+        "admin",
+        {"name": "Bistrô", "owner": {"email": "{novo}", "name": "Ana"}},
+    ),
+    ("POST", "/restaurants/{restaurant_id}/owners"): ("admin", {"email": "{novo}", "name": "Ana"}),
     ("POST", "/restaurants/{restaurant_id}/units"): (
         "dono",
         {"name": "Centro", "timezone": "America/Manaus"},
@@ -71,6 +74,7 @@ _CORPOS: dict[tuple[str, str], tuple[str | None, dict[str, Any]]] = {
         {"timezone": "America/Manaus"},
     ),
     ("GET", "/me"): ("dono", {}),
+    ("PUT", "/me/name"): ("dono", {"name": "Ana"}),
     ("GET", "/users"): ("dono", {}),
     ("POST", "/users"): (
         "dono",
@@ -79,11 +83,12 @@ _CORPOS: dict[tuple[str, str], tuple[str | None, dict[str, Any]]] = {
             "password": SENHA_PADRAO,
             "role": "manager",
             "unit_ids": ["{unit_id}"],
+            "name": "Bia",
         },
     ),
     ("POST", "/users/invitations"): (
         "dono",
-        {"email": "{novo}", "role": "manager", "unit_ids": ["{unit_id}"]},
+        {"email": "{novo}", "role": "manager", "unit_ids": ["{unit_id}"], "name": "Bia"},
     ),
     ("PATCH", "/users/{user_id}"): ("dono", {"role": "manager", "unit_ids": ["{unit_id}"]}),
     ("POST", "/users/{user_id}/deactivation"): ("dono", {}),

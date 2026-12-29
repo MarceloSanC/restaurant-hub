@@ -1,6 +1,7 @@
 """As rotas de delivery sobre os use cases reais e os fakes, sem banco."""
 
 from collections.abc import Callable, Iterator
+from datetime import timedelta
 from http import HTTPStatus
 from typing import Any
 
@@ -38,6 +39,7 @@ _ROUTERS = (router_module, pos_import_module)
 _PLAN = {"courier_id": "c1", "stops": [{"delivery_id": "d1", "expected_version": 1}]}
 
 # (método, caminho, corpo, status)
+_NOTHING_OPEN = {"open_from_previous_days": [], "open_from_previous_days_total": 0}
 _ROUTES: dict[str, tuple[str, str, Any, HTTPStatus]] = {
     "list_couriers": ("GET", "/units/u1/couriers", None, HTTPStatus.OK),
     "create_courier": ("POST", "/units/u1/couriers", _NEW_COURIER, HTTPStatus.CREATED),
@@ -235,7 +237,44 @@ def test_a_entrega_pela_borda(client: TestClient) -> None:
     assert (dispatched["status"], dispatched["courier_id"]) == ("en_route", "c1")
     assert dispatched["dispatched_at"] == "2026-12-28T22:00:00Z"
     assert (delivered["status"], delivered["finished_at"]) == ("delivered", "2026-12-28T22:00:00Z")
-    assert listed == {"day": "2026-12-28", "deliveries": [delivered, created]}
+    assert listed == {"day": "2026-12-28", "deliveries": [delivered, created], **_NOTHING_OPEN}
+
+
+@pytest.mark.parametrize(
+    ("nome", "outro", "codigo"),
+    [
+        ("create_courier", {"name": "Bia"}, "courier_request_reused"),
+        ("create_delivery", {"amount_due": "13"}, "delivery_request_reused"),
+    ],
+)
+def test_o_envio_repetido_responde_o_que_ja_foi_criado(
+    client: TestClient, nome: str, outro: dict[str, str], codigo: str
+) -> None:
+    chave = "6f1c1f0e-6a55-4d5c-9a53-0d8f6f1f2a11"
+    _, caminho, corpo, _ = _ROUTES[nome]
+
+    primeiro = _call(client, nome, request_id=chave)
+
+    assert _call(client, nome, request_id=chave.upper()) == primeiro
+    assert "request_id" not in primeiro
+    reusada = client.post(caminho, json={**corpo, **outro, "request_id": chave}, headers=_ANA)
+    assert (reusada.status_code, reusada.json()["code"]) == (409, codigo)
+    malformada = client.post(caminho, json={**corpo, "request_id": "1"}, headers=_ANA)
+    assert malformada.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+@pytest.mark.parametrize("nome", ["update_courier", "update_delivery"])
+def test_a_correcao_nao_aceita_chave_de_envio(client: TestClient, nome: str) -> None:
+    metodo, caminho, corpo, _ = _ROUTES[nome]
+
+    resposta = client.request(
+        metodo,
+        caminho,
+        json={**corpo, "request_id": "6f1c1f0e-6a55-4d5c-9a53-0d8f6f1f2a11"},
+        headers=_ANA,
+    )
+
+    assert resposta.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
 
 
 def test_a_entrega_que_nao_aconteceu_leva_o_motivo(client: TestClient) -> None:
@@ -256,7 +295,26 @@ def test_o_dado_vencido_sai_nulo_e_a_entrega_continua(client: TestClient, world:
 def test_o_dia_pedido_vai_ao_use_case(client: TestClient) -> None:
     response = client.get("/units/u1/deliveries?day=2026-12-27", headers=_ANA)
 
-    assert response.json() == {"day": "2026-12-27", "deliveries": []}
+    assert response.json() == {"day": "2026-12-27", "deliveries": [], **_NOTHING_OPEN}
+
+
+def test_o_que_ficou_aberto_ontem_sai_a_parte_na_lista_de_hoje(
+    client: TestClient, world: World
+) -> None:
+    run = _call(client, "create_run")
+    (delivery_,) = (stop["delivery"] for stop in run["stops"])
+    world.clock.advance(timedelta(days=1))
+
+    for name, field, still_open in (
+        ("list_deliveries", "deliveries", delivery_),
+        ("list_runs", "runs", run),
+    ):
+        assert _call(client, name) == {
+            "day": "2026-12-29",
+            field: [],
+            "open_from_previous_days": [still_open],
+            "open_from_previous_days_total": 1,
+        }
 
 
 @pytest.mark.parametrize("day", ["9999-12-31", "hoje", "2026-02-30"])
@@ -330,7 +388,7 @@ def test_a_saida_pela_borda(client: TestClient, world: World) -> None:
         ("not_delivered", "customer_absent", "team"),
         ("delivered", None, "team"),
     ]
-    assert listed == {"day": "2026-12-28", "runs": [ended]}
+    assert listed == {"day": "2026-12-28", "runs": [ended], **_NOTHING_OPEN}
 
 
 @pytest.mark.parametrize(

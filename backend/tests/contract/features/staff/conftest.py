@@ -262,6 +262,7 @@ class GatewaySobContrato:
         unit_id: uma unidade **desse** restaurante que existe deste lado.
         login_role_of: o papel do login criado — o fake responde `"employee"`
             por definição (L-IG1 diz que o papel é do port); o real lê o `User`.
+        login_name_of: o nome com que o login nasceu (issue #437).
         login_scope_of: `(tenant_id, unit_ids)` do login criado — L-IG1, metade
             do escopo: o real lê o `User` e as memberships; o fake, o ledger.
         token_redeems: se `setup_link` redime **aquele** `user_id`.
@@ -292,6 +293,7 @@ class GatewaySobContrato:
     tenant_id: TenantId
     unit_id: UnitId
     login_role_of: Callable[[UserId], str | None]
+    login_name_of: Callable[[UserId], str | None]
     login_scope_of: Callable[[UserId], tuple[str, tuple[str, ...]] | None]
     token_redeems: Callable[[UserId, str], bool]
     entregue_em_maos: Callable[[UserId], bool]
@@ -390,6 +392,7 @@ def _gateway_fake() -> GatewaySobContrato:
         tenant_id=tenant,
         unit_id=unidade,
         login_role_of=login_role_of,
+        login_name_of=lambda user_id: fake.logins[user_id].name,
         login_scope_of=lambda user_id: (
             (str(fake.logins[user_id].tenant_id), (str(fake.logins[user_id].unit_id),))
             if user_id in fake.logins
@@ -540,6 +543,10 @@ def _gateway_real() -> GatewaySobContrato:  # noqa: PLR0915 — um arranjo por l
         usuario = users.find_by_id(IdentityUserId(user_id))
         return None if usuario is None else usuario.role.value
 
+    def login_name_of(user_id: UserId) -> str | None:
+        usuario = users.find_by_id(IdentityUserId(user_id))
+        return None if usuario is None or usuario.name is None else usuario.name.value
+
     def login_scope_of(user_id: UserId) -> tuple[str, tuple[str, ...]] | None:
         usuario = users.find_by_id(IdentityUserId(user_id))
         if usuario is None or usuario.tenant_id is None:
@@ -655,6 +662,7 @@ def _gateway_real() -> GatewaySobContrato:  # noqa: PLR0915 — um arranjo por l
         tenant_id=tenant,
         unit_id=unidade,
         login_role_of=login_role_of,
+        login_name_of=login_name_of,
         login_scope_of=login_scope_of,
         token_redeems=token_redeems,
         entregue_em_maos=entregue_em_maos,

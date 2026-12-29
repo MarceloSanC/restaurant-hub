@@ -392,7 +392,7 @@ def _vincular(fakes: StaffFakes, gateway: InMemoryIdentityGateway) -> UserId:
     medem `store.calls` a partir de um índice tomado **depois** dele.
     """
     login = gateway.provision_employee_login(
-        email=_EMAIL, tenant_id=_A, unit_id=_U1, delivery=LoginDelivery.LINK
+        email=_EMAIL, name="Maria", tenant_id=_A, unit_id=_U1, delivery=LoginDelivery.LINK
     )
     fakes.employees.link_login(_A, _U1, _E1, login.user_id)
     gateway.calls.clear()
@@ -487,7 +487,11 @@ def test_ca09_outros_ativos_da_unidade_sem_o_login_nao_impedem() -> None:
     gateway = _gateway_espelhado(fakes)
     login = _vincular(fakes, gateway)
     outro_login = gateway.provision_employee_login(
-        email="joao@cantina.com", tenant_id=_A, unit_id=_U1, delivery=LoginDelivery.LINK
+        email="joao@cantina.com",
+        name="Maria",
+        tenant_id=_A,
+        unit_id=_U1,
+        delivery=LoginDelivery.LINK,
     ).user_id
     gateway.calls.clear()
     _outro_registro(fakes, "e2", user_id=outro_login)

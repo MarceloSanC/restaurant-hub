@@ -252,7 +252,7 @@ export const MODULE_DETAILS: Record<ModuleId, ModuleDetails> = {
     summary:
       'As mesas de cada unidade: abrir o atendimento, lançar os pedidos pelo cardápio, ver a conta e encerrar. Cada pedido cai na fila da cozinha, que anda de recebido a entregue numa tela fixa ou no celular. Cada mesa tem um QR code para imprimir: com a mesa aberta pela equipe, o cliente vê o cardápio, pede e acompanha pelo próprio celular.',
     businessResult: 'O pedido chega à cozinha sem papel, e todo mundo vê a mesma conta da mesa.',
-    stages: 'Stages 11.1 a 11.4 do backend',
+    stages: 'Stages 11.1 a 11.5 do backend',
     dependencies: [
       {
         label: 'Cardápio com preço',
@@ -275,6 +275,13 @@ export const MODULE_DETAILS: Record<ModuleId, ModuleDetails> = {
         label: 'Cozinha',
         description: 'A fila de pedidos por entregar, que se atualiza sozinha.',
         to: (unitId) => `/u/${unitId}/cozinha`,
+        needsUnit: true,
+        permission: 'operate_ordering',
+      },
+      {
+        label: 'Pedidos para o caixa',
+        description: 'O pedido que devia ir sozinho para o caixa e não foi, com o que fazer em cada um.',
+        to: (unitId) => `/u/${unitId}/mesas/caixa`,
         needsUnit: true,
         permission: 'operate_ordering',
       },

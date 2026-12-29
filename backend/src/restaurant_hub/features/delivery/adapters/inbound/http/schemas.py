@@ -11,6 +11,7 @@ import re
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Final
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
@@ -58,8 +59,23 @@ class _Request(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class CreateCourierRequest(_Request):
-    """Cadastro de entregador, que nasce ativo."""
+class _KeyedRequest(_Request):
+    """O que cria. `request_id` é um UUID sorteado por quem envia, para este envio: repeti-lo com o
+    mesmo valor devolve o que já foi criado. Sem ele, cada envio cria outro.
+    """
+
+    request_id: UUID | None = None
+
+    @property
+    def request_key(self) -> str | None:
+        """A chave do envio, na forma em que se grava."""
+        return None if self.request_id is None else str(self.request_id)
+
+
+class CreateCourierRequest(_KeyedRequest):
+    """Cadastro de entregador, que nasce ativo. `request_id` é um UUID deste envio: repeti-lo
+    devolve o entregador já cadastrado.
+    """
 
     name: str
     phone: str
@@ -74,8 +90,8 @@ class UpdateCourierRequest(_Request):
     expected_version: ExpectedVersion
 
 
-class CreateDeliveryRequest(_Request):
-    """Uma entrega digitada; `amount_due` é o que cobrar na porta (`"0"` se já foi pago)."""
+class _DeliveryRequest(_Request):
+    """Os dados de uma entrega, ao criar e ao corrigir."""
 
     customer_name: str
     address: str
@@ -94,7 +110,13 @@ class CreateDeliveryRequest(_Request):
         )
 
 
-class UpdateDeliveryRequest(CreateDeliveryRequest):
+class CreateDeliveryRequest(_DeliveryRequest, _KeyedRequest):
+    """Uma entrega digitada; `amount_due` é o que cobrar na porta (`"0"` se já foi pago).
+    `request_id` é um UUID deste envio: repeti-lo devolve a entrega já criada.
+    """
+
+
+class UpdateDeliveryRequest(_DeliveryRequest):
     """Os dados inteiros da entrega, corrigidos; telefone ou observação ausente é apagado."""
 
     expected_version: ExpectedVersion
@@ -226,10 +248,16 @@ class DeliveryResponse(BaseModel):
 
 
 class DeliveryDayResponse(BaseModel):
-    """As entregas digitadas num dia da unidade; `day` diz qual, no calendário dela."""
+    """As entregas digitadas num dia da unidade; `day` diz qual, no calendário dela.
+
+    `open_from_previous_days` só vem preenchida na lista de hoje: as digitadas antes que ainda não
+    terminaram, no máximo as 50 mais recentes. O total conta todas.
+    """
 
     day: date
     deliveries: list[DeliveryResponse]
+    open_from_previous_days: list[DeliveryResponse]
+    open_from_previous_days_total: int
 
     @classmethod
     def from_result(cls, result: DeliveryDayResult) -> "DeliveryDayResponse":
@@ -237,6 +265,10 @@ class DeliveryDayResponse(BaseModel):
         return cls(
             day=result.day,
             deliveries=[DeliveryResponse.from_result(item) for item in result.deliveries],
+            open_from_previous_days=[
+                DeliveryResponse.from_result(item) for item in result.open_from_previous_days
+            ],
+            open_from_previous_days_total=result.open_from_previous_days_total,
         )
 
 
@@ -295,15 +327,28 @@ class RunResponse(BaseModel):
 
 
 class RunDayResponse(BaseModel):
-    """As saídas abertas num dia da unidade; `day` diz qual, no calendário dela."""
+    """As saídas abertas num dia da unidade; `day` diz qual, no calendário dela.
+
+    `open_from_previous_days` só vem preenchida na lista de hoje: as de dias anteriores ainda em
+    montagem ou em rota, no máximo as 50 mais recentes. O total conta todas.
+    """
 
     day: date
     runs: list[RunResponse]
+    open_from_previous_days: list[RunResponse]
+    open_from_previous_days_total: int
 
     @classmethod
     def from_result(cls, result: RunDayResult) -> "RunDayResponse":
         """Result → resposta."""
-        return cls(day=result.day, runs=[RunResponse.from_result(run) for run in result.runs])
+        return cls(
+            day=result.day,
+            runs=[RunResponse.from_result(run) for run in result.runs],
+            open_from_previous_days=[
+                RunResponse.from_result(run) for run in result.open_from_previous_days
+            ],
+            open_from_previous_days_total=result.open_from_previous_days_total,
+        )
 
 
 class IssuedCourierLinkResponse(BaseModel):

@@ -14,6 +14,10 @@
   fica. Repetir não muda nada.
 - **L-DE5 — nenhuma falha mostra a linha.** A mensagem e a cadeia da exceção não levam dado do
   cliente (ADR 12.1.0002).
+- **L-DE6 — o que ficou aberto** é o não encerrado criado **antes** do instante. Voltam as `limit`
+  mais recentes, na ordem de L-DE3, e o total, que conta também as que não couberam.
+- **L-DE7 — a chave do envio grava uma vez por unidade**, como L-CO4. A chave fica depois que o
+  dado do cliente é apagado: não é dado dele.
 """
 
 from collections.abc import Collection
@@ -31,8 +35,8 @@ from restaurant_hub.features.delivery.domain.value_objects.identifiers import (
 class DeliveryRepository(Protocol):
     """As entregas de cada unidade."""
 
-    def add(self, delivery: Delivery) -> None:
-        """Insere a entrega."""
+    def add(self, delivery: Delivery, request_key: str | None = None) -> Delivery:
+        """Insere a entrega, ou devolve a que a chave já gravou (L-DE7)."""
         ...
 
     def update(self, delivery: Delivery) -> None:
@@ -60,6 +64,12 @@ class DeliveryRepository(Protocol):
         self, tenant_id: TenantId, unit_id: UnitId, start: datetime, end: datetime
     ) -> tuple[Delivery, ...]:
         """As entregas da unidade criadas em `[start, end)` (L-DE3)."""
+        ...
+
+    def list_open_created_before(
+        self, tenant_id: TenantId, unit_id: UnitId, before: datetime, limit: int
+    ) -> tuple[tuple[Delivery, ...], int]:
+        """As criadas antes do instante e ainda não encerradas, e quantas são ao todo (L-DE6)."""
         ...
 
     def erase_customer_data(self, created_until: datetime) -> int:

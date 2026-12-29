@@ -121,3 +121,10 @@ Configuração candidata: nenhuma · Reversível: sim
 - Issue #367; [ADR 13.5.0002](./13_5_0002-public-signup-hides-accounts-and-limits-attempts.md);
   [ADR 0.0.0018](./0_0_0018-restaurant-owner-is-provisioned-by-invitation.md);
   `docs/domain/billing/subscription.md` §8.
+
+## Nota — a conta passa a ter nome
+
+**2026-12-29 — issue #437 ([ADR 0.0.0039](./0_0_0039-an-account-has-an-optional-name-shown-to-whoever-reads-what-it-recorded.md)).**
+"Accounts have no name in identity" (§Consequences) deixou de valer: a confirmação leva o nome informado no
+cadastro para a conta do dono, que pode trocá-lo ou apagá-lo. A linha do cadastro guarda o nome como foi
+informado, com a prova do aceite. Nota *append-only*; o corpo acima não foi editado.

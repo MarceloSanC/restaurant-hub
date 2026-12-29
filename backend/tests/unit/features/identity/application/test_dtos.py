@@ -39,6 +39,7 @@ from restaurant_hub.features.identity.application.dtos.identifiers import (
     SessionId,
 )
 from restaurant_hub.features.identity.application.dtos.results import (
+    AccountNamesResult,
     AccountRoleResult,
     AccountSummaryResult,
     AuthenticationResult,
@@ -96,6 +97,8 @@ _RESULT_CLASSES = (
     OpenedRestaurantResult,
     # Stage 9.7 — a unidade e quem ainda a alcança (ADR 9.7.0001 §4).
     UnitAudienceResult,
+    # Issue #437 — o nome de quem lançou.
+    AccountNamesResult,
 )
 
 # Prefixo dos módulos de entidade — o que um result nunca pode carregar.
@@ -142,7 +145,9 @@ _ENTITIES_MODULE = "restaurant_hub.features.identity.domain.entities"
 # `OpenedRestaurantResult`.
 # 56 desde a Stage 11.4, que acrescenta `ReadModuleSettingsCommand`.
 # 58 desde a Stage 9.7, que acrescenta `ReadUnitAudienceCommand` e `UnitAudienceResult`.
-_TOTAL_DE_DTOS = 58
+# 61 desde a issue #437, que acrescenta `ChangeMyNameCommand`, `ReadAccountNamesCommand` e
+# `AccountNamesResult`.
+_TOTAL_DE_DTOS = 61
 
 
 def test_create_user_command_tem_unit_ids_vazio_por_padrao() -> None:
@@ -476,9 +481,9 @@ def test_os_commands_com_ator_sao_exatamente_os_que_agem_por_ele() -> None:
         and "actor_id" in {campo.name for campo in dataclasses.fields(obj)}
     }
 
-    assert com_ator - {"AuthorizeActionCommand", "GetMyAccountCommand"} == (
-        _COMMANDS_QUE_AGEM_POR_ATOR
-    )
+    # Os dois do próprio ator não autorizam: a exclusão é nomeada (ADRs 0.0.0026 e 0.0.0039).
+    do_proprio_ator = {"GetMyAccountCommand", "ChangeMyNameCommand"}
+    assert com_ator - {"AuthorizeActionCommand"} - do_proprio_ator == _COMMANDS_QUE_AGEM_POR_ATOR
 
 
 @pytest.mark.parametrize("nome", sorted(_COMMANDS_QUE_AGEM_POR_ATOR))

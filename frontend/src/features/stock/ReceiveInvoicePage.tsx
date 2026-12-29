@@ -1,4 +1,5 @@
-import { FileUp, Link2, Pencil } from 'lucide-react'
+import { useMutation } from '@tanstack/react-query'
+import { FileUp, Link2, PackageX, Pencil, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, errorCode, isApiError } from '@/shared/api/errors'
@@ -149,15 +150,40 @@ function Conference({ unitId, file, invoice, onReread }: ConferenceProps) {
   const [problem, setProblem] = useState<string | null>(null)
 
   const pending = invoice.items.filter((item) => item.pending)
-  const ready = invoice.items.filter((item) => !item.pending)
+  const leftOut = invoice.items.filter((item) => item.not_stock)
+  const ready = invoice.items.filter((item) => !item.pending && !item.not_stock)
   const list = `/u/${unitId}/estoque/notas`
+
+  const mark = useMutation({
+    mutationFn: async ({ item, notStock }: { item: InvoiceItemPreview; notStock: boolean }) => {
+      await stockApi.setNotStock(unitId, {
+        supplier_tax_id: invoice.supplier_tax_id,
+        item_code: item.item_code,
+        item_unit: item.item_unit,
+        not_stock: notStock,
+      })
+      await onReread()
+    },
+    onMutate: () => setProblem(null),
+    onSuccess: (_, { notStock }) => toast.success(notStock ? 'Item fora do estoque, nesta nota e nas próximas.' : 'O item voltou para “Falta ligar”.'),
+    onError: (error) => setProblem(stockErrorMessage(error)),
+  })
+  const rowProps = (item: InvoiceItemPreview) => ({
+    item,
+    marking: mark.isPending && mark.variables.item.item_number === item.item_number,
+    onLink: () => setLinking(item),
+    onMark: (notStock: boolean) => {
+      if (!mark.isPending) mark.mutate({ item, notStock })
+    },
+  })
 
   async function receive() {
     setReceiving(true)
     setProblem(null)
     try {
       await stockApi.receiveInvoice(unitId, file.body)
-      toast.success(`Nota nº ${invoice.number} lançada: ${plural(invoice.items.length, 'item entrou', 'itens entraram')} no estoque.`)
+      const entered = ready.length > 0 ? `${plural(ready.length, 'item entrou', 'itens entraram')} no estoque` : 'nada nela é estoque'
+      toast.success(`Nota nº ${invoice.number} lançada: ${entered}.`)
       refreshStock()
       void navigate(list)
     } catch (error) {
@@ -184,22 +210,29 @@ function Conference({ unitId, file, invoice, onReread }: ConferenceProps) {
         ) : (
           <>
             {pending.length > 0 && (
-              <ItemSection title={`Falta ligar (${pending.length})`} help="Diga a qual insumo cada item corresponde. Na próxima nota deste fornecedor ele já vem ligado.">
+              <ItemSection title={`Falta ligar (${pending.length})`} help="Diga a qual insumo cada item corresponde. O que não é insumo, como frete ou produto de limpeza, marque “Não é estoque”. Nas próximas notas deste fornecedor já vem assim.">
                 {pending.map((item) => (
-                  <ItemRow key={item.item_number} item={item} onLink={() => setLinking(item)} />
+                  <ItemRow key={item.item_number} {...rowProps(item)} />
                 ))}
               </ItemSection>
             )}
             {ready.length > 0 && (
               <ItemSection title={`Prontos (${ready.length})`}>
                 {ready.map((item) => (
-                  <ItemRow key={item.item_number} item={item} onLink={() => setLinking(item)} />
+                  <ItemRow key={item.item_number} {...rowProps(item)} />
+                ))}
+              </ItemSection>
+            )}
+            {leftOut.length > 0 && (
+              <ItemSection title={`Não é estoque (${leftOut.length})`} help="Ficam anotados na nota e não mudam nenhum saldo.">
+                {leftOut.map((item) => (
+                  <ItemRow key={item.item_number} {...rowProps(item)} />
                 ))}
               </ItemSection>
             )}
             <Callout tone="info" title="Nada entra no estoque até você lançar">
-              Pode sair quando quiser: os itens que você já ligou ficam guardados, e a nota não. Para continuar depois, escolha o arquivo de
-              novo.
+              Pode sair quando quiser: o que você já ligou ou deixou de fora fica guardado, e a nota não. Para continuar depois, escolha o
+              arquivo de novo.
             </Callout>
             <FormError message={problem} />
           </>
@@ -210,7 +243,7 @@ function Conference({ unitId, file, invoice, onReread }: ConferenceProps) {
           <Link to={list}>{invoice.already_received ? 'Ver notas de compra' : 'Sair sem lançar'}</Link>
         </Button>
         {!invoice.already_received && (
-          <Button pending={receiving} disabled={pending.length > 0} onClick={() => void receive()}>
+          <Button pending={receiving} disabled={pending.length > 0 || mark.isPending} onClick={() => void receive()}>
             <FileUp aria-hidden />
             {pending.length > 0 ? `Falta ligar ${plural(pending.length, 'item', 'itens')}` : 'Lançar no estoque'}
           </Button>
@@ -260,7 +293,14 @@ function ItemSection({ title, help, children }: { title: string; help?: string; 
   )
 }
 
-function ItemRow({ item, onLink }: { item: InvoiceItemPreview; onLink: () => void }) {
+interface ItemRowProps {
+  item: InvoiceItemPreview
+  marking: boolean
+  onLink: () => void
+  onMark: (notStock: boolean) => void
+}
+
+function ItemRow({ item, marking, onLink, onMark }: ItemRowProps) {
   const { ingredient, factor, quantity } = item
   const perUnit = ingredient && factor ? `1 ${item.item_unit} = ${formatDecimal(factor, 6)} ${UNIT_LABEL[ingredient.measure]}` : null
   return (
@@ -283,16 +323,29 @@ function ItemRow({ item, onLink }: { item: InvoiceItemPreview; onLink: () => voi
           </p>
         )}
       </div>
-      <Button
-        variant={item.pending ? 'default' : 'outline'}
-        size="sm"
-        className="h-9 shrink-0"
-        aria-label={`${ingredient ? 'Trocar insumo de' : 'Ligar'} ${item.description}`}
-        onClick={onLink}
-      >
-        {ingredient ? <Pencil aria-hidden /> : <Link2 aria-hidden />}
-        {ingredient ? 'Trocar' : 'Ligar a um insumo'}
-      </Button>
+      <div className="flex shrink-0 flex-wrap gap-2 sm:flex-col">
+        <Button
+          variant={item.pending ? 'default' : 'outline'}
+          size="sm"
+          className="h-9"
+          aria-label={`${ingredient ? 'Trocar insumo de' : 'Ligar'} ${item.description}`}
+          onClick={onLink}
+        >
+          {ingredient ? <Pencil aria-hidden /> : <Link2 aria-hidden />}
+          {ingredient ? 'Trocar' : 'Ligar a um insumo'}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-9"
+          pending={marking}
+          aria-label={item.not_stock ? `Desfazer: ${item.description} é estoque` : `Não é estoque: ${item.description}`}
+          onClick={() => onMark(!item.not_stock)}
+        >
+          {item.not_stock ? <Undo2 aria-hidden /> : <PackageX aria-hidden />}
+          {item.not_stock ? 'Desfazer' : 'Não é estoque'}
+        </Button>
+      </div>
     </li>
   )
 }

@@ -1413,6 +1413,8 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         "UserRepository.update_access",
         # Issue #259 (ADR 0.0.0036): desativar e reativar conta.
         "UserRepository.update_active",
+        # Issue #437 (ADR 0.0.0039): a pessoa troca o próprio nome.
+        "UserRepository.set_name",
         "SessionRepository.add",
         "SessionRepository.revoke",
         "SessionRepository.revoke_all_for_user",
@@ -1487,6 +1489,8 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         "InvoiceRepository.receive",
         "InvoiceRepository.reverse",
         "SupplierItemLinkRepository.save",
+        # Issue #445: marcar o item como "não é estoque", ou desfazer.
+        "SupplierItemLinkRepository.save_mark",
         # Stage 13.6: grava os módulos ligados sob a versão esperada.
         "ModuleSettingsRepository.save",
         # Stage 9.5: a ficha técnica do produto, substituída inteira.
@@ -1797,6 +1801,16 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
         "AlertAudienceDirectory",
     ): {
         "audience_of": _NAO_GRAVA,
+    },
+    # Issue #437: o nome de quem lançou, lido de identity.
+    ("features/inventory/application/ports/out/author_names.py", "AuthorNames"): {
+        "names_of": _NAO_GRAVA,
+    },
+    ("features/ordering/application/ports/out/author_names.py", "AuthorNames"): {
+        "names_of": _NAO_GRAVA,
+    },
+    ("features/pos/application/ports/out/author_names.py", "AuthorNames"): {
+        "names_of": _NAO_GRAVA,
     },
     ("shared/application/ports/out/clock.py", "Clock"): {"now": _NAO_GRAVA},
     # E-mail depois do commit: fora da contagem por propósito (ADR 2.6.0002 §3).

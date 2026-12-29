@@ -285,6 +285,33 @@ def test_insumo_que_entra_na_ficha_depois_de_contado_nao_e_baixado(cozinha: Cozi
     assert cozinha.saldos() == {OVO: "50.00", SAL: "500", I1: "-0.600"}
 
 
+def test_com_o_dia_aberto_baixar_contar_e_refazer_nao_desconta_a_venda_duas_vezes(
+    cozinha: Cozinha,
+) -> None:
+    """Issue #440. Às 15h saíram 4 omeletes; às 16h, com 6 vendidas, conta-se; no fim foram 10."""
+    cozinha.ficha("omelete", i3="3", i2="5")
+    cozinha.world.clock.advance(datetime(2026, 12, 27, 18, tzinfo=UTC) - NOW)
+    cozinha.recebe(OVO, "100")
+    cozinha.recebe(SAL, "1000")
+    cozinha.world.import_sales(("10", "4"))
+    cozinha.baixa()
+    assert cozinha.saldos() == {OVO: "88.00", SAL: "980"}
+    cozinha.world.clock.advance(HORA)
+    cozinha.conta(OVO, "82")
+
+    cozinha.world.clock.advance(24 * HORA)
+    cozinha.world.import_sales(("10", "10"), ("20", "5"))
+    cozinha.ficha("salada", i3="1")
+    refeita = cozinha.baixa()
+
+    # O ovo fica como a contagem deixou, e a linha diz que o resto da venda não saiu dele.
+    assert _linhas(refeita) == {OVO: ("35.00", "12.00", True), SAL: ("50", "50", False)}
+    assert cozinha.saldos() == {OVO: "82.00", SAL: "950"}
+    livro = cozinha.livro(OVO)
+    assert cozinha.baixa().up_to_date
+    assert cozinha.livro(OVO) == livro
+
+
 def test_a_contagem_de_antes_da_baixa_nao_impede_refazer(cozinha: Cozinha) -> None:
     cozinha.world.clock.advance(-2 * HORA)
     cozinha.conta(OVO, "50")

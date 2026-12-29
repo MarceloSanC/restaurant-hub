@@ -4,12 +4,14 @@ import type {
   IngredientResponse,
   InvoicePreview,
   LinkSupplierItemRequest,
+  NotStockMark,
   ReceivedInvoice,
   RecordCountRequest,
   RecordMovementRequest,
   ReorderPoint,
   ReverseEntryRequest,
   SalesDepletion,
+  SetNotStockRequest,
   SetReorderPointRequest,
   StockAlert,
   StockEntry,
@@ -67,6 +69,9 @@ export const stockApi = {
   /** Vale para as próximas notas do mesmo fornecedor nesta unidade; gravar de novo troca. */
   linkSupplierItem: (unitId: string, body: LinkSupplierItemRequest) =>
     apiFetch<SupplierItemLink>(`${unitPath(unitId)}/supplier-items`, { method: 'PUT', body }),
+  /** O item fica na nota e não lança; vale para as próximas notas, como a ligação, e uma tira a outra (issue #445). */
+  setNotStock: (unitId: string, body: SetNotStockRequest) =>
+    apiFetch<NotStockMark>(`${unitPath(unitId)}/supplier-items/not-stock`, { method: 'PUT', body }),
 
   /** O que o dia gastou e o que está baixado; não grava. 404 `sales_day_not_imported` (Stage 9.6 do backend). */
   depletion: (unitId: string, day: IsoDate) => apiFetch<SalesDepletion>(depletionUrl(unitId, day)),

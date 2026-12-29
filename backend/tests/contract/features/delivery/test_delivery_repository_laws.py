@@ -1,4 +1,4 @@
-"""As leis de `DeliveryRepository` (L-DE1 a L-DE4), contra o fake e contra o Postgres.
+"""As leis de `DeliveryRepository` (L-DE1 a L-DE4, L-DE6 e L-DE7), contra o fake e o Postgres.
 
 A L-DE5 é do adapter: `tests/integration/features/delivery/adapters/out/postgres/`.
 """
@@ -61,6 +61,32 @@ def test_cada_estado_volta_como_foi_gravado(world: World) -> None:
     delivered = en_route.complete(ENDED)
     world.deliveries.update(delivered)
     assert _same(_stored(world), delivered)
+
+
+def test_a_chave_do_envio_grava_uma_vez_e_sobrevive_ao_dado_apagado(world: World) -> None:
+    """L-DE7."""
+    world.deliveries.add(delivery(), "k1")
+    world.deliveries.erase_customer_data(CREATED)
+
+    repeated = world.deliveries.add(delivery("d2"), "k1")
+
+    assert (repeated.id, repeated.customer, repeated.version) == ("d1", None, 2)
+    assert world.deliveries.find_by_id(T1, U1, DeliveryId("d2")) is None
+
+
+def test_a_chave_e_da_unidade_e_sem_chave_sempre_grava(world: World) -> None:
+    """L-DE7."""
+    world.deliveries.add(delivery(), "k1")
+
+    for other, key in (
+        (delivery("d2", unit=U2), "k1"),
+        (delivery("d3", tenant=T2), "k1"),
+        (delivery("d4"), "k2"),
+        (delivery("d5"), None),
+        (delivery("d6"), None),
+    ):
+        assert world.deliveries.add(other, key).id == other.id
+        assert world.deliveries.find_by_id(other.tenant_id, other.unit_id, other.id) is not None
 
 
 @pytest.mark.parametrize("reason", NotDeliveredReason)
@@ -186,3 +212,31 @@ def test_quem_leu_antes_de_apagar_nao_regrava_o_cliente(world: World) -> None:
 
 def _erase(world: World, until: datetime) -> int:
     return world.deliveries.erase_customer_data(until)
+
+
+def test_o_que_ficou_aberto_antes_do_instante_as_mais_recentes_e_o_total(world: World) -> None:
+    """L-DE6."""
+    world.couriers.add(courier())
+    for id_, created_at in (
+        ("oldest", CREATED - 2 * _TICK),
+        ("b", CREATED - _TICK),
+        ("B", CREATED - _TICK),
+        ("now", CREATED),
+    ):
+        world.deliveries.add(delivery(id_, created_at=created_at))
+    world.deliveries.add(
+        delivery("route", created_at=CREATED - 3 * _TICK).dispatch(courier(), LEFT)
+    )
+    world.deliveries.add(
+        delivery("closed", created_at=CREATED - _TICK).fail(NotDeliveredReason.OTHER, ENDED)
+    )
+    world.deliveries.add(delivery("x1", unit=U2, created_at=CREATED - _TICK))
+    world.deliveries.add(delivery("x2", tenant=T2, created_at=CREATED - _TICK))
+
+    def listed(before: datetime, limit: int) -> tuple[list[str], int]:
+        found, total = world.deliveries.list_open_created_before(T1, U1, before, limit)
+        return [d.id for d in found], total
+
+    assert listed(CREATED, 9) == (["route", "oldest", "B", "b"], 4)
+    assert listed(CREATED, 3) == (["oldest", "B", "b"], 4)
+    assert listed(CREATED - 3 * _TICK, 9) == ([], 0)

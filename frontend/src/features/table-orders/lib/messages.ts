@@ -12,6 +12,7 @@ const BY_CODE: Record<string, string> = {
   pending_orders: 'Ainda há pedido por entregar nesta mesa. Entregue ou cancele cada um antes de encerrar.',
   product_sold_out: 'Um dos produtos esgotou agora há pouco. Tire do pedido o que está marcado como esgotado e envie de novo.',
   order_request_reused: 'Este envio já tinha lançado outro pedido. Confira os pedidos já lançados nesta mesa antes de enviar de novo.',
+  till_submission_not_found: 'Este pedido não está mais na lista do caixa. Atualize a lista e tente de novo.',
   product_not_on_menu: 'Um dos produtos saiu do cardápio. Tire do pedido o que está marcado e envie de novo.',
 }
 
@@ -28,6 +29,11 @@ export function placeOrderErrorMessage(error: unknown, edited: boolean): string 
   }
   return tableOrdersErrorMessage(error)
 }
+
+const TILL_CHANGED = new Set(['till_submission_conflict', 'till_task_changed', 'till_hold_refused', 'till_resend_refused'])
+
+/** O envio ao caixa andou, ou outra pessoa agiu, depois que a lista foi lida. */
+export const isStaleTillOrder = (error: unknown) => TILL_CHANGED.has(errorCode(error) ?? '')
 
 /** Outra pessoa mudou o pedido ou o atendimento antes: não é falha, é releitura. */
 export const isStaleOrder = (error: unknown) => {

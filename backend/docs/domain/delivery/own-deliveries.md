@@ -63,6 +63,8 @@ aplicativo (iFood) continua no aplicativo. Ficam fora o pagamento ao entregador 
 2. Não se apaga, desativa-se. O inativo sai da escolha de quem leva e continua nas entregas que fez;
    pode ser reativado.
 3. Desativar não mexe no que ele já está levando: a entrega em rota termina normalmente.
+4. **Repetir o envio do cadastro não cria outro entregador**, se quem envia deu a ele uma chave. Vale a
+   mesma regra da entrega (§4.7).
 
 ## 4. Estados da entrega
 
@@ -84,12 +86,21 @@ não entregue ──► pendente   (só ao entrar em outra saída, §8)
 5. Qualquer outra mudança de estado é recusada.
 6. Duas pessoas mexendo na mesma entrega não se atropelam: quem grava diz sobre qual versão decidiu, e
    a segunda gravação é recusada para que a pessoa olhe de novo.
+7. **Repetir o envio não cria outra entrega**, se quem envia deu a ele uma chave: a repetição recebe a
+   entrega já criada, como está agora. A chave é da unidade, e com outro cliente, valor ou observação é
+   recusada, enquanto a entrega não mudou. Sem chave, cada envio é uma entrega.
 
 ## 5. Lista do dia
 
 O dia é o do calendário no **fuso da unidade**, e a entrega pertence ao dia em que foi digitada. A
-que foi digitada às 23h50 e ainda está em rota à 0h10 aparece na lista do dia anterior. A saída segue
-a mesma regra, pelo momento em que foi aberta. A nova tentativa não muda o dia da entrega.
+saída segue a mesma regra, pelo momento em que foi aberta. A nova tentativa não muda o dia da entrega.
+
+**A lista de hoje traz também, à parte, o que ainda está aberto de dias anteriores**: a entrega
+pendente ou em rota e a saída em montagem ou em rota. A saída que foi para a rua às 23h continua na
+tela às 0h01, e o dia dela não muda. A lista de um dia passado não tem essa parte.
+
+O que foi esquecido aberto não tem prazo para sumir. Vêm no máximo as 50 mais recentes, com o total
+de todas: encerradas estas, aparecem as mais antigas.
 
 ## 6. Quem pode
 

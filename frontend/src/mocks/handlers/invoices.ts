@@ -1,10 +1,10 @@
-import type { InvoiceItemPreview, InvoicePreview, ReceivedInvoice, SupplierItemLink } from '@/shared/api/schema'
+import type { InvoiceItemPreview, InvoicePreview, NotStockMark, ReceivedInvoice, SupplierItemLink } from '@/shared/api/schema'
 import { multiplyDecimals } from '@/shared/lib/decimal'
 import { compareBytes } from '@/shared/lib/utils'
 import { parseXml, xmlChild, xmlText } from '@/shared/lib/xml'
 import { actorOf, authorize, tenantOf } from '../auth'
-import { getDb, type MockIngredient, type MockInvoice, type MockSupplierItemLink } from '../db'
-import { created, HttpError, invalidRequest, notFound, ok, str, unprocessable, type MockRequest, type MockRouter } from '../http'
+import { getDb, type MockIngredient, type MockInvoice, type MockNotStockItem, type MockSupplierItemLink } from '../db'
+import { bool, created, HttpError, invalidRequest, notFound, ok, str, unprocessable, type MockRequest, type MockRouter } from '../http'
 import { append, BC, checkNote, clash, exact, ingredientOf, ledgerOf, MAX_THOUSANDTHS, noteOf, queryInt, refuse, SCALE, toIngredient, written } from './inventory'
 
 /**
@@ -93,8 +93,9 @@ interface Matched {
   item: ReadItem
   link: MockSupplierItemLink | undefined
   ingredient: MockIngredient | undefined
-  /** Em milésimos; `null` = pendente. */
+  /** Em milésimos; `null` = pendente, ou fora do estoque. */
   quantity: number | null
+  notStock: boolean
 }
 
 function match(tenant: string, unitId: string, invoice: ReadInvoice): Matched[] {
@@ -103,32 +104,48 @@ function match(tenant: string, unitId: string, invoice: ReadInvoice): Matched[] 
     const link = supplierItemLinks.find(
       (l) => l.unit_id === unitId && l.supplier_tax_id === invoice.supplier_tax_id && l.item_code === item.code && l.item_unit === item.unit,
     )
+    if (link?.ingredient_id === null) return { item, link: undefined, ingredient: undefined, quantity: null, notStock: true }
     const ingredient = link && ingredients.find((i) => i.id === link.ingredient_id && i.tenant_id === tenant)
-    if (!link || !ingredient) return { item, link: undefined, ingredient: undefined, quantity: null }
+    if (!link?.factor || !ingredient) return { item, link: undefined, ingredient: undefined, quantity: null, notStock: false }
     const thousandths = Math.round(Number(multiplyDecimals(item.quantity, link.factor, SCALE[ingredient.measure])) * 1000)
-    return { item, link, ingredient, quantity: thousandths === 0 || thousandths > MAX_THOUSANDTHS ? null : thousandths }
+    return { item, link, ingredient, quantity: thousandths === 0 || thousandths > MAX_THOUSANDTHS ? null : thousandths, notStock: false }
   })
 }
 
-const toItem = ({ item, link, ingredient, quantity }: Matched): InvoiceItemPreview => ({
+const asWritten = (item: ReadItem): MockNotStockItem => ({
   item_number: item.number,
   item_code: item.code,
   description: item.description,
   item_unit: item.unit,
   sold_quantity: item.quantity,
   total: item.total,
+})
+
+const toItem = ({ item, link, ingredient, quantity, notStock }: Matched): InvoiceItemPreview => ({
+  ...asWritten(item),
   ingredient: ingredient ? toIngredient(ingredient) : null,
   factor: link?.factor ?? null,
   quantity: ingredient && quantity !== null ? written(quantity, ingredient.measure) : null,
-  pending: quantity === null,
+  pending: quantity === null && !notStock,
+  not_stock: notStock,
 })
 
-const toInvoice = ({ id, tenant_id: _tenant, unit_id: _unit, ...invoice }: MockInvoice): ReceivedInvoice => ({
+const toInvoice = ({ id, tenant_id: _tenant, unit_id: _unit, not_stock_items = [], ...invoice }: MockInvoice): ReceivedInvoice => ({
   invoice_id: id,
   series: seriesOf(invoice.access_key),
   number: numberOf(invoice.access_key),
+  not_stock_items,
   ...invoice,
 })
+
+const sameItem = (a: MockSupplierItemLink, b: MockSupplierItemLink) =>
+  a.unit_id === b.unit_id && a.supplier_tax_id === b.supplier_tax_id && a.item_code === b.item_code && a.item_unit === b.item_unit
+
+/** Ligação ou marca: a unidade guarda uma só por item. */
+function replaceDecision(decision: MockSupplierItemLink) {
+  const db = getDb()
+  db.supplierItemLinks = [...db.supplierItemLinks.filter((l) => !sameItem(l, decision)), decision]
+}
 
 function actorOn(req: MockRequest): { actor: ReturnType<typeof actorOf>; tenant: string; unitId: string } {
   const actor = actorOf(req)
@@ -158,10 +175,10 @@ export function registerInvoiceHandlers(router: MockRouter): void {
       throw clash('invoice_already_received', `esta nota já deu entrada no estoque do restaurante: ${read.access_key}`)
     }
     const matched = match(tenant, unitId, { ...read, items })
-    const pending = matched.filter((m) => m.quantity === null)
+    const pending = matched.filter((m) => m.quantity === null && !m.notStock)
     if (pending.length > 0) {
       const numbers = pending.map((m) => m.item.number).join(', ')
-      throw clash('invoice_items_pending', `ligue os itens pendentes a um insumo antes de dar entrada: ${numbers}`)
+      throw clash('invoice_items_pending', `ligue os itens pendentes a um insumo, ou marque-os como fora do estoque, antes de dar entrada: ${numbers}`)
     }
     const invoice: MockInvoice = {
       id: crypto.randomUUID(),
@@ -172,6 +189,7 @@ export function registerInvoiceHandlers(router: MockRouter): void {
       received_at: new Date().toISOString(),
       reversed_by: null,
       reversed_at: null,
+      not_stock_items: matched.filter((m) => m.notStock).map((m) => asWritten(m.item)),
     }
     for (const { ingredient, quantity } of matched) {
       if (ingredient && quantity !== null) append(actor, unitId, ingredient, { kind: 'invoice', delta: quantity, note: null, invoiceId: invoice.id })
@@ -229,19 +247,24 @@ export function registerInvoiceHandlers(router: MockRouter): void {
     if (!/^-?\d{1,20}(\.\d{1,20})?$/.test(raw)) throw invalid('use só dígitos e ponto decimal, como 12.5')
     if (!(Number(raw) > 0 && Number(raw) <= 999_999)) throw invalid('precisa ser maior que zero e até 999999')
     if ((raw.split('.')[1] ?? '').replace(/0+$/, '').length > 6) throw invalid('aceita até 6 casas decimais')
-    const link: MockSupplierItemLink = {
-      unit_id: unitId,
-      supplier_tax_id,
-      item_code,
-      item_unit,
-      ingredient_id: ingredient.id,
-      factor: multiplyDecimals(raw, '1', 6),
-    }
+    const factor = multiplyDecimals(raw, '1', 6)
+    const item = { unit_id: unitId, supplier_tax_id, item_code, item_unit }
+    replaceDecision({ ...item, ingredient_id: ingredient.id, factor })
+    const response: SupplierItemLink = { supplier_tax_id, item_code, item_unit, ingredient: toIngredient(ingredient), factor }
+    return ok(response)
+  })
+
+  router.put('/units/:unitId/supplier-items/not-stock', (req) => {
+    const body = exact(req.body, ['supplier_tax_id', 'item_code', 'item_unit', 'not_stock'])
+    const item = { supplier_tax_id: str(body, 'supplier_tax_id'), item_code: str(body, 'item_code'), item_unit: str(body, 'item_unit') }
+    const not_stock = bool(body, 'not_stock')
+    const { unitId } = actorOn(req)
+    const mark = { unit_id: unitId, ...item, ingredient_id: null, factor: null }
     const db = getDb()
-    const same = (l: MockSupplierItemLink) =>
-      l.unit_id === unitId && l.supplier_tax_id === supplier_tax_id && l.item_code === item_code && l.item_unit === item_unit
-    db.supplierItemLinks = [...db.supplierItemLinks.filter((l) => !same(l)), link]
-    const response: SupplierItemLink = { supplier_tax_id, item_code, item_unit, ingredient: toIngredient(ingredient), factor: link.factor }
+    if (not_stock) replaceDecision(mark)
+    // Desfazer não apaga a ligação que alguém tenha feito no meio.
+    else db.supplierItemLinks = db.supplierItemLinks.filter((l) => !(sameItem(l, mark) && l.ingredient_id === null))
+    const response: NotStockMark = { ...item, not_stock }
     return ok(response)
   })
 }

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { IngredientDepletion, SalesDepletion } from '@/shared/api/schema'
-import { balanceAfter, isClosedByCount, isDayOpen, statusOf } from './depletion'
+import { balanceAfter, isClosedByCount, isDayOpen, isSalePartial, statusOf } from './depletion'
 
 const line = (over: Partial<IngredientDepletion> = {}): IngredientDepletion => ({
   ingredient_id: 'i1',
@@ -59,5 +59,11 @@ describe('isDayOpen', () => {
     vi.setSystemTime(new Date('2026-12-17T08:00:00Z'))
     expect(isDayOpen('2026-12-16', 'America/Sao_Paulo')).toBe(false)
     expect(isDayOpen('2026-12-17', 'America/Sao_Paulo')).toBe(true)
+  })
+
+  it('a venda é parcial se chegou antes do fim do dia dela, seja que dia for hoje', () => {
+    const partial = (sales_imported_at: string) => isSalePartial({ day: '2026-12-16', sales_imported_at }, 'America/Sao_Paulo')
+    expect(partial('2026-12-17T07:59:00Z')).toBe(true)
+    expect(partial('2026-12-17T08:00:00Z')).toBe(false)
   })
 })

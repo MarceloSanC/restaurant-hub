@@ -124,9 +124,40 @@ describe('SalesDepletionPage: dar baixa', () => {
     expect(await screen.findByText('Dia importado, sem nada a baixar')).toBeInTheDocument()
   })
 
-  it('dia que ainda não acabou avisa antes de baixar', async () => {
-    await render({ day: '2026-12-17', before: () => sell([PIZZA], '2026-12-17') })
+  it('dia que ainda não acabou avisa antes de baixar, e depois diz que a baixa é parcial', async () => {
+    const user = await render({ day: '2026-12-17', before: () => sell([PIZZA], '2026-12-17') })
     expect(await screen.findByText('Este dia ainda não acabou')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Dar baixa' }))
+    expect(await screen.findByText('Baixa parcial: este dia ainda não acabou')).toBeInTheDocument()
+  })
+
+  it('baixou com o dia aberto, contou e refez com a venda completa: o contado fica como a contagem deixou', async () => {
+    const user = await render({
+      before: async () => {
+        vi.setSystemTime(new Date('2026-12-16T18:00:00Z'))
+        sell([PIZZA])
+        await apiFetch(`/units/${IDS.centro}/sales-depletions/${DAY}`, { method: 'PUT' })
+        vi.setSystemTime(new Date('2026-12-16T19:00:00Z'))
+        await countOn(1, '20')
+        vi.setSystemTime(new Date('2026-12-17T15:00:00Z'))
+        sell([['101', 'Pizza margherita', '30.000']])
+      },
+    })
+    await user.click(await screen.findByRole('button', { name: 'Refazer baixa' }))
+    expect(await screen.findByText('Baixado')).toBeInTheDocument()
+    expect(leftOut('Insumo já contado').getByRole('listitem')).toHaveTextContent('Gasto na venda: 3,6 kg · baixado: 1,2 kg · saldo agora: 20 kg')
+    expect(screen.getByText(/Se a casa ainda vendia quando contou, .* conte de novo/)).toBeInTheDocument()
+  })
+
+  it('venda importada com o dia aberto: passado o dia, manda conferir se ela está inteira', async () => {
+    await render({
+      before: () => {
+        sell([PIZZA])
+        const sales = getServerDb().salesDays.find((s) => s.day === DAY)
+        if (sales) sales.imported_at = '2026-12-17T01:00:00Z'
+      },
+    })
+    expect(await screen.findByText('A venda foi importada antes de o dia acabar')).toBeInTheDocument()
   })
 
   it('resposta que se perde: diz que repetir é seguro, e a tela mostra o que ficou gravado', async () => {

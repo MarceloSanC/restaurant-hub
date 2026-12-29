@@ -96,6 +96,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UnitId,
     UserId,
 )
+from restaurant_hub.features.identity.domain.value_objects.person_name import PersonName
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 from tests.fakes.features.identity.access_principals import NOT_ISSUED, user_principal
 from tests.fakes.features.identity.fake_password_hasher import FakePasswordHasher
@@ -255,6 +256,7 @@ def _provisionar(  # noqa: PLR0913 — os cinco argumentos nomeados da fachada, 
     tenant_id: str = "rest-a",
     unit_ids: Sequence[str] = ("unit-a1",),
     handed_over: bool = False,
+    name: str | None = None,
 ) -> ProvisionedAccount:
     return fachada.provision_account(
         email=email,
@@ -262,6 +264,7 @@ def _provisionar(  # noqa: PLR0913 — os cinco argumentos nomeados da fachada, 
         tenant_id=tenant_id,
         unit_ids=unit_ids,
         handed_over=handed_over,
+        name=name,
     )
 
 
@@ -730,6 +733,25 @@ class TestSobreOsUseCasesReais:
         assert [m.unit_id for m in users.memberships] == [UnitId("unit-a1")]
         assert conta.setup_link.startswith(f"{_BASE_URL}/definir-senha?token=")
         assert conta.setup_link in sender.sent[0].body_text
+
+    @pytest.mark.parametrize(
+        ("pedido", "gravado"),
+        [
+            ("Zé da Silva", PersonName("Zé da Silva")),
+            (None, None),
+            ("a" * 121, None),
+            ("Zé\x00", None),
+        ],
+    )
+    def test_o_nome_que_a_conta_nao_aceita_nao_impede_o_login(
+        self, pedido: str | None, gravado: PersonName | None
+    ) -> None:
+        """Issue #437 — o nome é cópia do cadastro de funcionários, que não tem teto."""
+        fachada, users, _ = self._fachada_real()
+
+        conta = _provisionar(fachada, name=pedido)
+
+        assert users.users[UserId(conta.user_id)].name == gravado
 
     def test_falha_do_envio_atravessa_trocada_com_o_id_da_conta(self) -> None:
         """Issue #175 — pelo grafo real, a falha do sender chega à fachada trocada.
