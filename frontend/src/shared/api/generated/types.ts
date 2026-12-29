@@ -4089,7 +4089,7 @@ export interface components {
              *       "delivery": false,
              *       "hub": true,
              *       "inventory": false,
-             *       "ordering": true,
+             *       "ordering": false,
              *       "pos": false,
              *       "scheduling": true,
              *       "timeclock": true

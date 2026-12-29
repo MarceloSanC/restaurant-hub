@@ -1,15 +1,16 @@
 import { ArrowRight } from 'lucide-react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ApiError } from '@/shared/api/errors'
-import { PLANNED } from '@/shared/api/planned'
+import { ApiError, errorMessage, isApiError } from '@/shared/api/errors'
 import { Badge, type BadgeVariant } from '@/shared/ui/badge'
+import { Button } from '@/shared/ui/button'
 import { Callout } from '@/shared/ui/callout'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Switch } from '@/shared/ui/controls'
 import { toast } from '@/shared/ui/misc'
 import { useDocumentTitle } from '@/shared/ui/page'
 import { ErrorState } from '@/shared/ui/states'
-import { AVAILABILITY_LABELS, MODULES, useModulePreferences, type ModuleAvailability, type ProductModule } from '@/entities/modules'
+import { AVAILABILITY_LABELS, MODULES, useModules, type ModuleAvailability, type ProductModule } from '@/entities/modules'
 import { useSession } from '@/entities/session'
 
 const FORBIDDEN = new ApiError({ status: 403, type: 'forbidden' })
@@ -22,18 +23,29 @@ const AVAILABILITY_VARIANT: Record<ModuleAvailability, BadgeVariant> = {
 
 /**
  * Configurações → Módulos (`manage_tenant`: só o dono). Liga e desliga o que aparece na
- * navegação. É preferência POR NAVEGADOR para este restaurante (ADR 0.0.0007): a API não
- * tem configuração de módulos, e esconder um módulo não é controle de acesso.
+ * navegação. "Pedidos em mesa" grava no servidor, porque ligá-lo abre o pedido pelo QR code; os
+ * outros são preferência POR NAVEGADOR (ADR 0.0.0007) até a Stage 13.3. Esconder um módulo não é
+ * controle de acesso.
  */
 export function ModulesSettingsPage() {
   useDocumentTitle('Módulos')
   const { can, tenantId } = useSession()
-  const { preferences, setEnabled } = useModulePreferences(tenantId)
+  const { preferences, setEnabled, loading, failure, retry } = useModules(tenantId)
+  const [saving, setSaving] = useState(false)
 
   if (!can('manage_tenant') || !tenantId) return <ErrorState error={FORBIDDEN} />
 
-  function toggle(module: ProductModule, enabled: boolean) {
-    setEnabled(module.id, enabled)
+  async function toggle(module: ProductModule, enabled: boolean) {
+    if (module.id === 'table-orders') setSaving(true)
+    try {
+      await setEnabled(module.id, enabled)
+    } catch (error) {
+      const changed = isApiError(error) && error.isConflict
+      toast.error(changed ? 'Outra pessoa mudou os módulos agora mesmo. Tente de novo.' : `${module.label}: ${errorMessage(error)}`)
+      return
+    } finally {
+      setSaving(false)
+    }
     toast.success(enabled ? `${module.label} voltou para a navegação.` : `${module.label} saiu da navegação.`)
   }
 
@@ -45,12 +57,24 @@ export function ModulesSettingsPage() {
           <CardDescription>Escolha o que aparece na navegação. A mudança vale na hora.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <Callout tone="info" title="Preferência deste navegador, para este restaurante">
-            {PLANNED.modules.title} ainda não existe na API (lacuna registrada para o backend), então a escolha fica
-            guardada neste navegador: em outro computador ou celular, os módulos voltam a aparecer. Esconder um módulo só
-            organiza o menu — <strong className="text-foreground">não é controle de acesso</strong>. Quem tem permissão
-            continua chegando às telas pelo endereço.
+          <Callout tone="info" title="O que vale para todos e o que vale só neste navegador">
+            <strong className="text-foreground">Pedidos em mesa</strong> vale para o restaurante inteiro. Os outros são uma
+            preferência deste navegador: em outro computador ou celular, eles voltam a aparecer. Esconder um módulo só
+            organiza o menu e <strong className="text-foreground">não é controle de acesso</strong>.
           </Callout>
+          {failure && (
+            <Callout
+              tone="negative"
+              title="Não deu para ler se “Pedidos em mesa” está ligado"
+              action={
+                <Button variant="outline" onClick={retry}>
+                  Tentar novamente
+                </Button>
+              }
+            >
+              {errorMessage(failure)}
+            </Callout>
+          )}
           <ul className="flex flex-col divide-y divide-border">
             {MODULES.map((module) => {
               const enabled = preferences[module.id] !== false
@@ -69,6 +93,11 @@ export function ModulesSettingsPage() {
                       <Badge variant="outline">Step {module.step}</Badge>
                     </div>
                     <p className="text-sm text-muted-foreground">{module.description}</p>
+                    {module.id === 'table-orders' && (
+                      <p id={`${switchId}-effect`} className="text-sm text-muted-foreground">
+                        Ligado, quem ler o QR code de uma mesa pode ver o cardápio e pedir sem login quando a página do cliente entrar no ar.
+                      </p>
+                    )}
                     <Link
                       to={`/modulos/${module.id}`}
                       className="inline-flex w-fit items-center gap-1 rounded-sm text-sm text-accent underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
@@ -81,9 +110,9 @@ export function ModulesSettingsPage() {
                     <Switch
                       id={switchId}
                       checked={enabled}
-                      disabled={!module.optional}
-                      onCheckedChange={(checked) => toggle(module, checked)}
-                      aria-describedby={module.optional ? undefined : `${switchId}-fixed`}
+                      disabled={!module.optional || (module.id === 'table-orders' && (saving || loading || failure !== null))}
+                      onCheckedChange={(checked) => void toggle(module, checked)}
+                      aria-describedby={!module.optional ? `${switchId}-fixed` : module.id === 'table-orders' ? `${switchId}-effect` : undefined}
                     />
                     {!module.optional && (
                       <span id={`${switchId}-fixed`} className="text-xs text-muted-foreground">

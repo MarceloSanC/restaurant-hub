@@ -1,0 +1,5 @@
+export { TablesPage } from './TablesPage'
+export { TableServicePage } from './TableServicePage'
+export { NewOrderPage } from './NewOrderPage'
+export { TableCodesPage } from './TableCodesPage'
+export { KitchenPage, KitchenScreenPage } from './KitchenPage'

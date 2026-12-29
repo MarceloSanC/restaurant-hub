@@ -3,10 +3,12 @@ import { compareBytes } from '@/shared/lib/utils'
 import { actorOf, authorize } from '../auth'
 import { getDb, type MockDiningTable, type MockTableOrder, type MockTableService } from '../db'
 import { asObject, conflict, created, invalidRequest, notFound, ok, optStr, str, unprocessable, type MockRequest, type MockRouter } from '../http'
+import { offeredProducts } from '../menu'
 
 /**
- * ordering — mesas, atendimento, pedidos e fila da cozinha (Stages 11.1 e 11.2 do backend). Operar é
- * `operate_ordering` e cadastrar mesa é `manage_tables`, os dois na unidade do path (ADR 11.1.0002).
+ * ordering — mesas, atendimento, pedidos e fila da cozinha (Stages 11.1, 11.2 e 11.4 do backend). Operar
+ * é `operate_ordering` e cadastrar mesa é `manage_tables`, os dois na unidade do path (ADR 11.1.0002). O
+ * nome e o preço do item saem do cardápio; mandá-los é campo a mais (ADR 11.4.0001 §5).
  */
 const BC = 'ordering_error'
 const refuse = (code: string, detail: string) => unprocessable(BC, detail, { code })
@@ -94,30 +96,30 @@ function newCode(): string {
   return btoa(String.fromCharCode(...bytes)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_')
 }
 
-function toItem(raw: unknown): MockTableOrder['items'][number] {
-  const body = exact(raw, ['product_id', 'name', 'unit_price', 'quantity', 'note'])
-  return {
-    product_id: str(body, 'product_id'),
-    name: str(body, 'name'),
-    unit_price: toCents(str(body, 'unit_price')),
-    quantity: strictInt(body, 'quantity'),
-    note: optStr(body, 'note') ?? null,
-  }
+interface RequestedLine {
+  product_id: string
+  quantity: number
+  note: string | null
 }
 
-function toCents(raw: string): number {
-  if (!/^\d{1,5}(\.\d{1,2})?$/.test(raw)) throw refuse('invalid_price', 'preço inválido: use só dígitos e ponto decimal, como 89.90')
-  return Math.round(Number(raw) * 100)
+function toLine(raw: unknown): RequestedLine {
+  const body = exact(raw, ['product_id', 'quantity', 'note'])
+  return { product_id: str(body, 'product_id'), quantity: strictInt(body, 'quantity'), note: optStr(body, 'note') ?? null }
 }
 
-function checkItems(items: MockTableOrder['items']): void {
-  for (const item of items) {
+/** O pedido inteiro é recusado pelo primeiro item que o cardápio de agora não vende. */
+function priced(lines: RequestedLine[], unitId: string, tenantId: string | null): MockTableOrder['items'] {
+  const onSale = new Map(offeredProducts(tenantId, unitId).map((p) => [p.product.id, p]))
+  return lines.map((line) => {
+    const offered = onSale.get(line.product_id)
+    if (!offered) throw clash('product_not_on_menu', `o produto não está no cardápio: '${line.product_id}'`)
+    if (offered.sold_out) throw clash('product_sold_out', `'${offered.product.name}' está esgotado`)
     const invalid = (reason: string) => refuse('invalid_order_item', `item de pedido inválido: ${reason}`)
-    if (item.quantity < 1 || item.quantity > 99) throw invalid('a quantidade vai de 1 a 99')
-    const defect = item.note === null ? null : textDefect(item.note, 200)
+    if (line.quantity < 1 || line.quantity > 99) throw invalid('a quantidade vai de 1 a 99')
+    const defect = line.note === null ? null : textDefect(line.note, 200)
     if (defect) throw invalid(`a observação ${defect}`)
-  }
-  if (items.length < 1 || items.length > 50) throw refuse('invalid_order', 'pedido inválido: um pedido tem de 1 a 50 itens')
+    return { ...line, name: offered.product.name, unit_price: offered.price }
+  })
 }
 
 export function registerOrderingHandlers(router: MockRouter): void {
@@ -219,10 +221,11 @@ export function registerOrderingHandlers(router: MockRouter): void {
     const { actor, unitId, allow } = operate(req)
     const rows = exact(req.body, ['items']).items
     if (!Array.isArray(rows)) throw invalidRequest()
-    const items = rows.map(toItem)
+    const lines = rows.map(toLine)
     allow()
-    checkItems(items)
+    const items = priced(lines, unitId, actor.tenant_id)
     const service = openServiceOf(unitId, req.params.serviceId)
+    if (items.length < 1 || items.length > 50) throw refuse('invalid_order', 'pedido inválido: um pedido tem de 1 a 50 itens')
     const order: MockTableOrder = {
       order_id: crypto.randomUUID(),
       unit_id: unitId,

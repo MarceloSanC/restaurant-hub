@@ -31,7 +31,6 @@ export const PLANNED = {
   timeclock: { stage: '7.4', title: 'O ponto Control iD (previsto × realizado)' },
   timeclockSettings: { stage: '7.2', title: 'As tolerâncias do ponto' },
   hub: { stage: '8.2', title: 'Os painéis do hub de análise' },
-  modules: { stage: null, title: 'A configuração de módulos por restaurante' },
 } as const satisfies Record<string, PlannedRef>
 
 export type PlannedKey = keyof typeof PLANNED

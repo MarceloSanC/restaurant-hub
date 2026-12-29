@@ -155,6 +155,7 @@ describe('HomePage — gestão', () => {
     await renderHome('owner')
     const modules = (await screen.findByRole('heading', { level: 2, name: 'Módulos' })).closest('section')
     if (!modules) throw new Error('faixa de módulos ausente')
+    expect(await within(modules).findByRole('link', { name: /Pedidos em mesa/ })).toBeInTheDocument()
     expect(within(modules).getAllByRole('listitem')).toHaveLength(MODULES.length - 1)
     expect(within(modules).queryByRole('link', { name: /Delivery/ })).not.toBeInTheDocument()
   })

@@ -16,6 +16,7 @@ import {
   type MockRequest,
   type MockRouter,
 } from '../http'
+import { offeredProducts } from '../menu'
 
 /**
  * catalog — os produtos vendidos do restaurante (Stage 9.1 do backend). Uma permissão só,
@@ -127,23 +128,11 @@ export function registerCatalogHandlers(router: MockRouter): void {
     const actor = actorOf(req)
     const unitId = req.params.unitId ?? ''
     authorize(actor, 'operate_menu', unitId)
-    const db = getDb()
     const groups = new Map<string | null, MenuProduct[]>()
-    const lines = db.menuItems
-      .flatMap((item) => {
-        const product = db.products.find((p) => p.id === item.product_id && p.tenant_id === actor.tenant_id)
-        return product && product.active && item.on_menu && item.price !== null ? [{ product, item, price: item.price }] : []
-      })
-      .sort((a, b) => a.item.position - b.item.position || compareBytes(a.product.name, b.product.name))
-    for (const { product, item, price } of lines) {
-      const offered: MenuProduct = {
-        product_id: product.id,
-        name: product.name,
-        description: item.description,
-        price: (price / 100).toFixed(2),
-        sold_out: db.soldOut.some((s) => s.unit_id === unitId && s.product_id === product.id),
-      }
-      groups.set(product.group, [...(groups.get(product.group) ?? []), offered])
+    for (const { product, item, price, sold_out } of offeredProducts(actor.tenant_id, unitId)) {
+      const { id: product_id, name, group } = product
+      const offered: MenuProduct = { product_id, name, description: item.description, price: (price / 100).toFixed(2), sold_out }
+      groups.set(group, [...(groups.get(group) ?? []), offered])
     }
     return ok({ groups: [...groups].map(([name, products]) => ({ name, products })) } satisfies UnitMenu)
   })

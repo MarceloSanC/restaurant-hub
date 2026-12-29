@@ -5,7 +5,7 @@ import { fetchTransport, setTransport } from '@/shared/api/transport'
 import { apiFailure, connectStoredSessionAuth } from '@/test/helpers'
 import { IDS, installMock, loginAs } from '@/test/render'
 
-/** ordering — mesas, atendimento e fila contra o contrato das Stages 11.1 e 11.2 do backend; e o cardápio (11.3). */
+/** ordering — mesas, atendimento e fila contra o contrato das Stages 11.1, 11.2 e 11.4 do backend; e o cardápio (11.3). */
 const at = (path: string, unit = IDS.centro) => `/units/${unit}${path}`
 const get = <T>(path: string) => apiFetch<T>(at(path))
 const post = <T>(path: string, body?: unknown) => apiFetch<T>(at(path), { method: 'POST', body })
@@ -16,7 +16,10 @@ const failure = async (promise: Promise<unknown>) => {
 }
 const newTable = (name: string) => post<DiningTable>('/tables', { name })
 const open = (table: DiningTable) => post<TableService>(`/tables/${table.table_id}/services`)
-const item = (over: Record<string, unknown> = {}) => ({ product_id: 'p1', name: 'Suco', unit_price: '12.00', quantity: 1, ...over })
+const productId = (n: number) => `11000000-0000-4000-8000-00000000000${n}`
+/** Suco de laranja, R$ 12,00. */
+const JUICE = productId(7)
+const item = (over: Record<string, unknown> = {}) => ({ product_id: JUICE, quantity: 1, ...over })
 const place = (service: TableService, ...items: unknown[]) => post<TableOrder>(`/table-services/${service.service_id}/orders`, { items })
 const move = (order: TableOrder, status: string, expected_version = order.version) =>
   patch<TableOrder>(`/orders/${order.order_id}`, { status, expected_version })
@@ -74,9 +77,9 @@ describe('mesas', () => {
 describe('atendimento', () => {
   it('a conta soma os pedidos sem os cancelados, e só encerra sem pendência', async () => {
     const service = await open(await newTable('A'))
-    const kept = await place(service, item({ unit_price: '0.10', quantity: 3 }), item({ note: 'Sem gelo' }))
-    expect(kept).toMatchObject({ total: '12.30', status: 'received', version: 1, author_kind: 'attendant', author_id: IDS.users.manager })
-    expect(kept.items[1]).toMatchObject({ note: 'Sem gelo', total: '12.00' })
+    const kept = await place(service, item({ product_id: productId(6), quantity: 3 }), item({ note: 'Sem gelo' }))
+    expect(kept).toMatchObject({ total: '34.50', status: 'received', version: 1, author_kind: 'attendant', author_id: IDS.users.manager })
+    expect(kept.items[1]).toMatchObject({ name: 'Suco de laranja', unit_price: '12.00', note: 'Sem gelo', total: '12.00' })
     const dropped = await place(service, item())
     const close = () => post<TableService>(`/table-services/${service.service_id}/close`)
     expect(await failure(close())).toMatchObject({ status: 409, code: 'pending_orders' })
@@ -84,7 +87,7 @@ describe('atendimento', () => {
     await move(dropped, 'cancelled')
     await move(await move(await move(kept, 'preparing'), 'ready'), 'delivered')
     const detail = await get<TableServiceDetail>(`/table-services/${service.service_id}`)
-    expect(detail).toMatchObject({ table_name: 'A', total: '12.30' })
+    expect(detail).toMatchObject({ table_name: 'A', total: '34.50' })
     expect(detail.orders).toHaveLength(2)
 
     await expect(close()).resolves.toMatchObject({ closed_by: IDS.users.manager })
@@ -93,14 +96,17 @@ describe('atendimento', () => {
   })
 
   it.each([
-    ['sem item', [], 'invalid_order'],
-    ['quantidade zero', [item({ quantity: 0 })], 'invalid_order_item'],
-    ['observação longa', [item({ note: 'x'.repeat(201) })], 'invalid_order_item'],
-    ['preço com vírgula', [item({ unit_price: '12,00' })], 'invalid_price'],
-    ['quantidade em texto', [item({ quantity: '1' })], undefined],
-  ])('pedido recusado: %s', async (_name, items, code) => {
+    ['sem item', [], 422, 'invalid_order'],
+    ['quantidade zero', [item({ quantity: 0 })], 422, 'invalid_order_item'],
+    ['observação longa', [item({ note: 'x'.repeat(201) })], 422, 'invalid_order_item'],
+    ['quantidade em texto', [item({ quantity: '1' })], 422, undefined],
+    ['preço mandado por quem pede', [item({ unit_price: '0.01' })], 422, undefined],
+    ['produto esgotado', [item({ product_id: productId(5) })], 409, 'product_sold_out'],
+    ['produto desativado', [item({ product_id: productId(8) })], 409, 'product_not_on_menu'],
+    ['produto sem preço', [item({ product_id: productId(9) })], 409, 'product_not_on_menu'],
+  ])('pedido recusado: %s', async (_name, items, status, code) => {
     const service = await open(await newTable('A'))
-    expect(await failure(place(service, ...items))).toMatchObject({ status: 422, code })
+    expect(await failure(place(service, ...items))).toMatchObject({ status, code })
   })
 })
 

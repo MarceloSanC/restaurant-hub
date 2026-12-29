@@ -143,6 +143,9 @@ describe('rotas do shell', () => {
     `u/${IDS.centro}/ponto`,
     `u/${IDS.centro}/estoque`,
     `u/${IDS.centro}/estoque/contagem`,
+    `u/${IDS.centro}/mesas`,
+    `u/${IDS.centro}/mesas/qr-codes`,
+    `u/${IDS.centro}/cozinha`,
     'configuracoes/unidades',
     'configuracoes/usuarios',
     'configuracoes/escala',
@@ -157,6 +160,20 @@ describe('rotas do shell', () => {
     await settle(() => expect(screen.queryByLabelText('Carregando')).toBeNull())
     expect(screen.queryByRole('heading', { name: 'Página não encontrada' })).toBeNull()
     expect(router.state.location.pathname).toBe(`/${path}`)
+  })
+})
+
+describe('tela fixa da cozinha', () => {
+  it('abre sem menu nem cabeçalho, e exige login', async () => {
+    await renderApp(`/u/${IDS.centro}/cozinha/tela-cheia`, 'employee')
+    expect(await screen.findByRole('heading', { level: 1, name: /^Cozinha/ }, SLOW)).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Navegação principal' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Sair da tela cheia' })).toHaveAttribute('href', `/u/${IDS.centro}/cozinha`)
+  })
+
+  it('sem sessão, vai ao login', async () => {
+    const router = await renderApp(`/u/${IDS.centro}/cozinha/tela-cheia`, null)
+    await settle(() => expect(router.state.location.pathname).toBe('/login'))
   })
 })
 

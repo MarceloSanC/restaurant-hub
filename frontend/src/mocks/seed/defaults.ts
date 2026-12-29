@@ -24,3 +24,14 @@ export const DEFAULT_SCHEDULING_SETTINGS: SchedulingSettings = {
   notify_on_publish: false,
   version: 0,
 }
+
+/** Módulos de quem nunca gravou a escolha (`_ENABLED_BY_DEFAULT` do backend, Stage 13.6). */
+export const DEFAULT_MODULES: Record<string, boolean> = {
+  scheduling: true,
+  timeclock: true,
+  inventory: false,
+  pos: false,
+  ordering: false,
+  delivery: false,
+  hub: true,
+}

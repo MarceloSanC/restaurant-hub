@@ -309,6 +309,11 @@ export type ReverseEntryRequest = Schemas['ReverseEntryRequest']
 export type UnitMenu = Schemas['UnitMenuResponse']
 export type MenuProduct = Schemas['OfferedProductResponse']
 
+// ── identity: módulos ligados (Stage 13.6 do backend) ───────────────────────
+/** Cada módulo do produto e se está ligado; `version` volta na edição como `expected_version`. */
+export type ModuleSettings = Schemas['ModuleSettingsResponse']
+export type UpdateModuleSettingsRequest = Schemas['UpdateModuleSettingsRequest']
+
 // ── ordering: mesas, atendimento e fila da cozinha (Stages 11.1 e 11.2 do backend) ──
 export type DiningTable = Schemas['DiningTableResponse']
 export type CreateTableRequest = Schemas['CreateTableRequest']

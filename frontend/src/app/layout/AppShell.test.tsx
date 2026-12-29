@@ -108,18 +108,20 @@ describe('AppShell — navegação por papel', () => {
     const team = await within(sidebar()).findByRole('link', { name: 'Equipe' })
     expect(team).toHaveAttribute('href', `/u/${IDS.centro}/equipe`)
     expect(within(sidebar()).getByText('Centro')).toBeInTheDocument()
+    expect(await within(sidebar()).findByRole('link', { name: 'Mesas' })).toHaveAttribute('href', `/u/${IDS.centro}/mesas`)
     expect(navLabels()).toEqual([
       'Início',
       'Equipe',
       'Escala',
       'PontoPrévia',
       'Estoque',
+      'Mesas',
+      'Cozinha',
       'Minha escala',
       'Funções',
       'Produtos',
       'Hub de análisePrévia',
       'Caixa (Eyemobile)Step 10',
-      'Pedidos em mesaStep 11',
       'DeliveryStep 12',
       'AssinaturaStep 13',
       'Configurações',
@@ -128,14 +130,14 @@ describe('AppShell — navegação por papel', () => {
 
   it('RH: sem hub e sem "em breve"', async () => {
     await renderShell('/', 'hr')
-    await within(sidebar()).findByRole('link', { name: 'Equipe' })
-    expect(navLabels()).toEqual(['Início', 'Equipe', 'Escala', 'PontoPrévia', 'Minha escala', 'Funções', 'Configurações'])
+    await within(sidebar()).findByRole('link', { name: 'Cozinha' })
+    expect(navLabels()).toEqual(['Início', 'Equipe', 'Escala', 'PontoPrévia', 'Mesas', 'Cozinha', 'Minha escala', 'Funções', 'Configurações'])
   })
 
-  it('funcionário: só a própria escala e configurações; sem seletor de unidade', async () => {
+  it('funcionário de uma unidade: mesas, cozinha e a própria escala; sem seletor de unidade', async () => {
     await renderShell('/', 'employee')
-    await screen.findByText('Cantina Bella Vista')
-    expect(navLabels()).toEqual(['Início', 'Minha escala', 'Configurações'])
+    await within(sidebar()).findByRole('link', { name: 'Mesas' })
+    expect(navLabels()).toEqual(['Início', 'Mesas', 'Cozinha', 'Minha escala', 'Configurações'])
     expect(screen.queryByRole('button', { name: 'Trocar de unidade' })).toBeNull()
   })
 

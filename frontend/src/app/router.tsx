@@ -31,6 +31,12 @@ const TimeclockPage = page(() => import('@/features/timeclock'), 'TimeclockPage'
 const StockPage = page(() => import('@/features/stock'), 'StockPage')
 const StockCountPage = page(() => import('@/features/stock'), 'StockCountPage')
 const ProductsPage = page(() => import('@/features/products'), 'ProductsPage')
+const TablesPage = page(() => import('@/features/table-orders'), 'TablesPage')
+const TableServicePage = page(() => import('@/features/table-orders'), 'TableServicePage')
+const NewOrderPage = page(() => import('@/features/table-orders'), 'NewOrderPage')
+const TableCodesPage = page(() => import('@/features/table-orders'), 'TableCodesPage')
+const KitchenPage = page(() => import('@/features/table-orders'), 'KitchenPage')
+const KitchenScreenPage = page(() => import('@/features/table-orders'), 'KitchenScreenPage')
 const HubPage = page(() => import('@/features/hub'), 'HubPage')
 const ModulesOverviewPage = page(() => import('@/features/modules'), 'ModulesOverviewPage')
 const ModulePage = page(() => import('@/features/modules'), 'ModulePage')
@@ -70,6 +76,11 @@ export const routes = [
   { path: '/esqueci-senha', element: <Public><ForgotPasswordPage /></Public> },
   // Path FIXO: é o link que o backend monta no e-mail (`{APP_BASE_URL}/definir-senha?token=`).
   { path: '/definir-senha', element: <Public><SetPasswordPage /></Public> },
+  // Fora do shell: a tela fixa da cozinha não tem menu nem cabeçalho.
+  {
+    path: '/u/:unitId/cozinha/tela-cheia',
+    element: <RequireAuth><Public><KitchenScreenPage /></Public></RequireAuth>,
+  },
   {
     path: '/',
     element: (
@@ -104,6 +115,11 @@ export const routes = [
           { path: 'ponto', element: <TimeclockPage /> },
           { path: 'estoque', element: <StockPage /> },
           { path: 'estoque/contagem', element: <StockCountPage /> },
+          { path: 'mesas', element: <TablesPage /> },
+          { path: 'mesas/qr-codes', element: <TableCodesPage /> },
+          { path: 'mesas/atendimento/:serviceId', element: <TableServicePage /> },
+          { path: 'mesas/atendimento/:serviceId/novo-pedido', element: <NewOrderPage /> },
+          { path: 'cozinha', element: <KitchenPage /> },
         ],
       },
       {

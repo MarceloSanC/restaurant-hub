@@ -151,6 +151,13 @@ export interface MockMenuItem {
   on_menu: boolean
 }
 
+/** Módulos ligados (Stage 13.6); restaurante sem linha aqui nunca gravou a escolha. */
+export interface MockModuleSettings {
+  tenant_id: string
+  modules: Record<string, boolean>
+  version: number
+}
+
 export interface MockDiningTable {
   table_id: string
   unit_id: string
@@ -201,6 +208,7 @@ export interface MockDb {
   products: MockProduct[]
   ingredients: MockIngredient[]
   stockEntries: MockStockEntry[]
+  moduleSettings: MockModuleSettings[]
   menuItems: MockMenuItem[]
   soldOut: Array<{ unit_id: string; product_id: string }>
   diningTables: MockDiningTable[]

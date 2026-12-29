@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/sha
 import { Page, PageHeader } from '@/shared/ui/page'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { EmptyState } from '@/shared/ui/states'
-import { AVAILABILITY_LABELS, getModule, useModulePreferences } from '@/entities/modules'
+import { AVAILABILITY_LABELS, getModule, useModules } from '@/entities/modules'
 import { useSession } from '@/entities/session'
 import { useCurrentUnit, useWorkspace } from '@/entities/workspace'
 import { AvailabilityBadge, EnabledBadge } from './components/ModuleBadges'
@@ -27,7 +27,7 @@ const BackToModules = () => (
 export function ModulePage() {
   const { moduleId = '' } = useParams()
   const { tenantId, can } = useSession()
-  const { preferences } = useModulePreferences(tenantId)
+  const { preferences } = useModules(tenantId)
   const { unit, unitId } = useCurrentUnit()
   // Enquanto as unidades carregam ainda não dá para dizer "nenhuma unidade em foco".
   const loadingUnit = useWorkspace().isPending
