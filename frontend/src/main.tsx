@@ -1,7 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
-import App from './App.tsx'
 import { applyBranding } from './shared/config/branding'
 import { env } from './shared/config/env'
 import { registerDemoAccounts } from './shared/config/demo'
@@ -22,9 +21,12 @@ async function bootstrap() {
     setTransport(mocks.createMockTransport({ scenario: mocks.resolveScenario(env.mockScenario) }))
     registerDemoAccounts(mocks.DEMO_ACCOUNTS, mocks.DEMO_PASSWORD)
   }
+  // A página do entregador é outra raiz, sem o app da equipe no pacote (ADR 12.2.0001 do frontend).
+  const courier = /^\/entrega\/?$/.test(window.location.pathname)
+  const { default: Root } = await (courier ? import('./app/CourierApp') : import('./App'))
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <App />
+      <Root />
     </StrictMode>,
   )
 }

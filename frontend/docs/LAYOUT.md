@@ -40,6 +40,7 @@ mocks  →  shared
 | `shared/` | `shared/*` | qualquer camada acima |
 | `mocks/` | `shared/*` | `app/`, `features/`, `entities/` |
 
+- **A página do entregador é uma raiz à parte** (`app/CourierApp.tsx`, `/entrega`): só ela mesma e `shared/` ([ADR 12.2.0001](adr/12_2_0001-courier-page-is-a-separate-root.md)).
 - **Feature não importa feature.** Composição entre features acontece no `app/` (router, seções de configuração).
 - **Entity pelo index**: `import { useSession } from '@/entities/session'`, nunca `@/entities/session/tokens`.
 - **Tipos de contrato só por `@/shared/api/schema` (real) ou `@/shared/api/planned` (previsto).** Ninguém importa `generated/types.ts`.

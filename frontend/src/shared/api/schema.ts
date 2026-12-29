@@ -387,6 +387,17 @@ export type SavePosCredentialsRequest = Schemas['SavePosCredentialsRequest']
 export type PosShop = Schemas['PosShopResponse']
 export type ShopLink = Schemas['ShopLinkResponse']
 
+// ── delivery: a saída aberta pelo link do entregador (Stage 12.4 do backend) ──
+// Sem login: o código do link vai no cabeçalho `Courier-Token`. Valor a receber em texto decimal (`"45.00"`).
+/** `status` só sai `planned` ou `en_route`: encerrada ou cancelada, o link não abre. */
+export type CourierRun = Schemas['CourierRunResponse']
+/** `customer`, `note` e `map_url` nulos: o dado do cliente venceu o prazo de guarda. */
+export type CourierStop = Schemas['CourierStopResponse']
+export type NotDeliveredReason = Schemas['NotDeliveredReason']
+export type CourierOutcomeRequest = Schemas['DeliveredRequest'] | Schemas['NotDeliveredRequest']
+/** `run_finished`: era a última parada, e o link não abre mais nada. */
+export type CourierOutcome = Schemas['CourierOutcomeResponse']
+
 // ── servidor ────────────────────────────────────────────────────────────────
 /** `GET /health`, na raiz do servidor e sem credencial; `unavailable` vem com 503 (ADR 0.0.0033 do backend). */
 export type HealthResponse = Schemas['HealthResponse']

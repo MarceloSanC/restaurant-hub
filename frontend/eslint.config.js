@@ -28,6 +28,11 @@ const DEEP_ENTITY = {
   message: 'Importe uma entity pelo seu index público (@/entities/<nome>), não por arquivo interno (LAYOUT §2).',
 }
 
+const COURIER_PAGE = [
+  deny(['app', 'entities', 'mocks'], 'A página do entregador só importa shared/ e a própria feature (ADR 12.2.0001).'),
+  { regex: '^@/features/(?!courier-run$)', message: 'A página do entregador não importa outra feature (ADR 12.2.0001).' },
+]
+
 export default defineConfig([
   globalIgnores(['dist', 'coverage', 'src/shared/api/generated/**']),
   {
@@ -97,6 +102,22 @@ export default defineConfig([
     files: ['src/app/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [GENERATED, DEEP_ENTITY] }],
+    },
+  },
+  {
+    // A página do entregador é pública e não leva nada da equipe (ADR 12.2.0001): só ela mesma e
+    // `shared/`. Vem depois das regras de camada porque as substitui nestes arquivos.
+    files: ['src/features/courier-run/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [...COURIER_PAGE, GENERATED] }] },
+  },
+  {
+    files: ['src/app/CourierApp.tsx'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [
+        ...COURIER_PAGE,
+        { group: ['./*', '../*'], message: 'CourierApp não usa providers, roteador nem shell da equipe (ADR 12.2.0001).' },
+      ] }],
     },
   },
   {
