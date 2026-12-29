@@ -61,7 +61,7 @@ Stage cita.
 | Escala | criar semana, editor com validações ao vivo, publicar, calendário, impressão, minha escala, auto-preenchimento | API real |
 | Estoque | saldo por unidade, entrada, perda, contagem (inclusive no celular), histórico e estorno, insumos | API real |
 | Produtos | cadastro do que o restaurante vende, com grupo e código do caixa | API real |
-| Vendas | total por dia e no mês, o dia por produto, importação por arquivo com modelo | API real |
+| Vendas | total por dia e no mês, o dia por produto, importação por arquivo com modelo, ligação e sincronização com o Eyemobile | API real |
 | Ponto | sincronizar Control iD, previsto × realizado, tolerâncias | prévia |
 | Hub | painéis por unidade e Unidade Geral | prévia |
 | Configurações | validações da escala, módulos, aparência, conta, sistema | — |

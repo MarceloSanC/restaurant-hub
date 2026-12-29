@@ -91,6 +91,7 @@ const SETTINGS_SECTIONS = [
   { label: 'Usuários e acessos', path: 'usuarios', permission: 'manage_users' },
   { label: 'Escala e validações', path: 'escala', permission: 'view_schedule' },
   { label: 'Ponto', path: 'ponto', permission: 'view_timeclock' },
+  { label: 'Eyemobile', path: 'eyemobile', permission: 'manage_pos_connection' },
   { label: 'Módulos', path: 'modulos', permission: 'manage_tenant' },
   { label: 'Aparência', path: 'aparencia' },
   { label: 'Minha conta', path: 'conta' },
@@ -401,7 +402,7 @@ async function runAccount(account) {
         await visit(page, path, 'Vendas')
         const text = await mainText(page)
         const rows = await page.$$eval('main ul[aria-label="Dias do mês"] > li', (items) => items.length)
-        report(rows > 0 && text.includes('Total do mês'), label, 'vendas: dias do mês da rota real', text.slice(0, 160))
+        report(rows > 0 && text.includes('Total do mês') && (await hasButton(page, 'Sincronizar')), label, 'vendas: dias do mês da rota real, com "Sincronizar"', text.slice(0, 160))
         if (rows > 0) {
           await page.evaluate(() => document.querySelector('main ul[aria-label="Dias do mês"] button').click())
           await page.waitForFunction(
@@ -424,6 +425,19 @@ async function runAccount(account) {
       await step('vendas pela URL', async () => {
         await visit(page, navPath(/^\/u\/[^/]+\/equipe$/).replace(/equipe$/, 'vendas'), 'Vendas')
         report((await mainText(page)).includes('Acesso negado'), label, 'vendas pela URL: "Acesso negado"', 'não negou')
+      })
+    }
+
+    // Ligação com o Eyemobile (Stage 10.3 do backend): só o dono; não grava nem apaga chave.
+    if (role !== 'platform_admin') {
+      await step('eyemobile', async () => {
+        await visit(page, '/configuracoes/eyemobile', null)
+        const text = await settingsText(page)
+        if (can('manage_pos_connection')) {
+          report(text.includes('Chaves do Eyemobile') && text.includes('Loja de cada unidade'), label, 'eyemobile: chaves e lojas da rota real', text.slice(0, 160))
+        } else {
+          report(text.includes('Acesso negado'), label, 'eyemobile pela URL: "Acesso negado"', 'não negou')
+        }
       })
     }
 
