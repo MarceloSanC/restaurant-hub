@@ -1,9 +1,11 @@
 import type { RestaurantSummary } from '@/shared/api/planned'
+import type { TransportResponse } from '@/shared/api/transport'
 import type { MeResponse, PlatformRestaurant, Role, UnitResponse, UserSummary } from '@/shared/api/schema'
 import {
   actorOf,
   authorize,
   can,
+  canDeactivateRole,
   impersonatorOf,
   issueTokens,
   sessionIdOf,
@@ -30,6 +32,7 @@ import {
   strList,
   unauthorized,
   unprocessable,
+  type MockRequest,
   type MockRouter,
 } from '../http'
 import { DEFAULT_SCHEDULING_SETTINGS } from '../seed/defaults'
@@ -145,6 +148,44 @@ function losesAccess(user: MockUser, role: Role, unitIds: string[]): boolean {
   return role !== 'owner' && user.unit_ids.some((id) => !unitIds.includes(id))
 }
 
+function revokeSessions(user: MockUser): void {
+  getDb().sessions.forEach((s) => {
+    if (s.user_id === user.id) s.revoked = true
+  })
+}
+
+/** O restaurante não fica sem dono que consiga entrar: convidado e desativado não contam. */
+function assertAnotherActiveOwner(owner: MockUser): void {
+  const others = getDb().users.some((u) => u.tenant_id === owner.tenant_id && u.role === 'owner' && u.id !== owner.id && u.status === 'active')
+  if (!others) throw conflict('identity_error', 'o restaurante ficaria sem dono com conta ativa')
+}
+
+/**
+ * Desativar e reativar conta. Ordem do backend: `view_users` → a própria conta (409) → conta do
+ * restaurante (403) → `deactivate_users` em cada unidade dela (sem unidade, só o dono) → alcance
+ * por papel (403) → último dono (409). Pedir o estado que a conta já tem não muda nada; mudar, nos
+ * dois sentidos, derruba as sessões.
+ */
+function changeAccountStatus(req: MockRequest, active: boolean): TransportResponse {
+  const actor = actorOf(req)
+  authorize(actor, 'view_users')
+  const tenant = tenantOf(actor)
+  if (req.params.userId === actor.id) throw conflict('identity_error', 'você não pode alterar o próprio acesso')
+  const target = getDb().users.find((u) => u.id === req.params.userId && u.tenant_id === tenant)
+  if (!target) throw forbidden()
+  authorize(actor, 'deactivate_users')
+  if (actor.role !== 'owner' && target.unit_ids.length === 0) throw forbidden()
+  target.unit_ids.forEach((id) => authorize(actor, 'deactivate_users', id))
+  if (!canDeactivateRole(actor.role, target.role)) throw forbidden()
+  if ((target.status !== 'disabled') !== active) {
+    if (!active && target.role === 'owner') assertAnotherActiveOwner(target)
+    revokeSessions(target)
+    // A conta convidada volta a pendente: o convite não foi consumido.
+    target.status = !active ? 'disabled' : target.password === null ? 'pending' : 'active'
+  }
+  return ok(summary(target))
+}
+
 export function registerIdentityHandlers(router: MockRouter): void {
   // ── auth (público) ────────────────────────────────────────────────────────
   router.post('/auth/login', (req) => {
@@ -153,7 +194,7 @@ export function registerIdentityHandlers(router: MockRouter): void {
     const password = str(body, 'password')
     const email = normalizeEmail(rawEmail)
     const user = getDb().users.find((u) => u.email === email)
-    if (!user || user.password === null || user.password !== password) throw unauthorized()
+    if (!user || user.password === null || user.password !== password || user.status === 'disabled') throw unauthorized()
     return ok(issueTokens(user))
   })
 
@@ -173,7 +214,7 @@ export function registerIdentityHandlers(router: MockRouter): void {
     }
     if (new Date(session.refresh_expires_at).getTime() <= Date.now()) throw unauthorized()
     const user = db.users.find((u) => u.id === session.user_id)
-    if (!user) throw unauthorized()
+    if (!user || user.status === 'disabled') throw unauthorized()
     session.revoked = true
     // A rotação abre uma sessão NOVA (sid novo), como o `RefreshSessionUseCase`. A de acesso
     // (issue #13) continua de acesso — e cai se o restaurante sumiu.
@@ -213,7 +254,7 @@ export function registerIdentityHandlers(router: MockRouter): void {
   router.post('/auth/password-reset-requests', (req) => {
     const email = normalizeEmail(str(asObject(req.body), 'email'))
     const user = getDb().users.find((u) => u.email === email)
-    if (user) sendSetupLink(user, 'password_reset', RESET_TTL_MS)
+    if (user && user.status !== 'disabled') sendSetupLink(user, 'password_reset', RESET_TTL_MS)
     return accepted()
   })
 
@@ -225,7 +266,8 @@ export function registerIdentityHandlers(router: MockRouter): void {
     const record = db.setupTokens.find((t) => t.token === token)
     if (!record || record.used || new Date(record.expires_at).getTime() < Date.now()) throw unauthorized()
     const user = db.users.find((u) => u.id === record.user_id)
-    if (!user) throw unauthorized()
+    // Desativada: a resposta de token desconhecido, e o convite não é consumido.
+    if (!user || user.status === 'disabled') throw unauthorized()
     user.password = password
     if (user.status === 'pending') user.status = 'active'
     // Definir senha revoga todas as sessões e invalida todos os tokens (ADR 2.5.0003).
@@ -436,19 +478,16 @@ export function registerIdentityHandlers(router: MockRouter): void {
     const role = newRole ?? target.role
     const unitIds = [...new Set(rawUnitIds ?? target.unit_ids)]
     authorizeGrant(actor, role, unitIds)
-    if (target.role === 'owner' && role !== 'owner') {
-      const others = db.users.some((u) => u.tenant_id === tenant && u.role === 'owner' && u.id !== target.id && u.status === 'active')
-      if (!others) throw conflict('identity_error', 'o restaurante ficaria sem dono com conta ativa')
-    }
-    if (losesAccess(target, role, unitIds)) {
-      db.sessions.forEach((s) => {
-        if (s.user_id === target.id) s.revoked = true
-      })
-    }
+    if (target.role === 'owner' && role !== 'owner') assertAnotherActiveOwner(target)
+    if (losesAccess(target, role, unitIds)) revokeSessions(target)
     target.role = role
     target.unit_ids = unitIds
     return ok(summary(target))
   })
+
+  // REAL (backend #259, ADR 0.0.0036).
+  router.post('/users/:userId/deactivation', (req) => changeAccountStatus(req, false))
+  router.post('/users/:userId/reactivation', (req) => changeAccountStatus(req, true))
 
   // ── utilitários da demo (só existem no mock) ──────────────────────────────
   router.get('/__mock/outbox', () => ok(getDb().outbox.slice(0, 50)))
@@ -456,6 +495,6 @@ export function registerIdentityHandlers(router: MockRouter): void {
     resetDb()
     return noContent()
   })
-  router.get('/health', () => ok({ status: 'ok', version: 'mock', database: 'ok' }))
+  router.get('/health', () => ok({ status: 'ok' }))
 }
 

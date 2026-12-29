@@ -3,12 +3,14 @@ import { DESKTOP_QUERY, useMediaQuery } from '@/shared/lib/useMediaQuery'
 import { Badge, type BadgeVariant } from '@/shared/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { ROLE_LABELS } from '@/entities/session'
-import { describeUnits, lockReason } from '../access'
+import { canChangeStatus, describeUnits, lockReason } from '../access'
+import { AccountStatusDialog } from './AccountStatusDialog'
 import { EditAccessDialog } from './EditAccessDialog'
 
 const STATUS: Record<AccountStatus, { label: string; variant: BadgeVariant }> = {
   active: { label: 'Ativo', variant: 'positive' },
   pending: { label: 'Convite pendente', variant: 'warning' },
+  disabled: { label: 'Desativado', variant: 'neutral' },
 }
 
 interface UsersTableProps {
@@ -52,7 +54,10 @@ function UserCards({ users, actor, units }: UsersTableProps) {
             {locked ? (
               <p className="text-xs text-muted-foreground">{locked}</p>
             ) : (
-              <EditAccessDialog user={user} actorRole={actor.role} units={units} size="default" />
+              <div className="flex flex-wrap gap-2">
+                <EditAccessDialog user={user} actorRole={actor.role} units={units} size="default" />
+                {canChangeStatus(user, actor, units) && <AccountStatusDialog user={user} size="default" />}
+              </div>
             )}
           </li>
         )
@@ -93,8 +98,9 @@ function UserRows({ users, actor, units }: UsersTableProps) {
                 {locked ? (
                   <p className="text-right text-xs text-muted-foreground">{locked}</p>
                 ) : (
-                  <div className="flex justify-end">
+                  <div className="flex justify-end gap-2">
                     <EditAccessDialog user={user} actorRole={actor.role} units={units} />
+                    {canChangeStatus(user, actor, units) && <AccountStatusDialog user={user} />}
                   </div>
                 )}
               </TableCell>

@@ -1,22 +1,22 @@
-import type { AutofillPreview, UnfilledDemand } from '@/shared/api/planned'
-import type { DayPeriod, ValidationConfig, Violation } from '@/shared/api/schema'
+import type { AutofillImpediment, AutofillPreview, DayPeriod, PolicyKind, UnfilledDemand, ValidationConfig } from '@/shared/api/schema'
+import { POLICY_KINDS } from '@/shared/api/schema'
 import { weekdayOf, type IsoDate, type NaiveDateTime } from '@/shared/lib/datetime'
 import { compareBytes } from '@/shared/lib/utils'
-import type { MockAssignment, MockSchedule } from '../db'
-import { evaluate, introduced } from './evaluator'
+import type { MockAssignment, MockBand, MockDemand, MockSchedule } from '../db'
+import { evaluate } from './evaluator'
 import { allAssignments, isActive, workedMinutes, type StaffMember, type StaffView } from './model'
 
 /**
- * Auto-preenchimento (Step 5 — PRÉVIA do mock; o domínio real nasce na Stage 5.1).
+ * Auto-preenchimento do mock: o contrato é o da Stage 5.2 do backend (ADR 5.2.0001); a escolha é
+ * uma aproximação da estratégia real (ADR 5.1.0001), sem o rodízio pelo histórico.
  * Propõe `assign_employee` para as vagas descobertas, sem gravar:
  *   - só quem DETÉM a função, está ativo e ainda não ocupa vaga na faixa;
- *   - a alocação não pode introduzir NENHUMA violação (indisponibilidade, sobreposição,
- *     descanso, tetos, carga) — avaliada com as políticas todas ligadas e tolerância 0;
+ *   - a alocação não pode violar nenhuma validação LIGADA, em `block` ou `warn`; sobreposição e
+ *     carga contratada (no excesso) valem mesmo desligadas;
  *   - prioridade: jornada fixa dentro da carga → sob demanda como transbordo;
  *   - justiça: preferência de turno atendida, menos turnos de fim de semana (em faixa de
  *     fim de semana), menos minutos na semana.
- * O mapa "período nomeado → horas" é lacuna declarada do Step 5; o mock usa o início da
- * faixa: manhã 05–12, tarde 12–18, noite 18–24, madrugada 00–05.
+ * O período da faixa sai do início dela: manhã 05–12, tarde 12–18, noite 18–24, madrugada 00–05.
  */
 export function periodOfStart(start: NaiveDateTime): DayPeriod {
   const hour = Number(start.slice(11, 13))
@@ -28,30 +28,10 @@ export function periodOfStart(start: NaiveDateTime): DayPeriod {
 
 const isWeekend = (day: IsoDate) => ['saturday', 'sunday'].includes(weekdayOf(day))
 
-/** Config "estrita" da proposta: todas as políticas ligadas, sem tolerância de carga. */
-function strict(config: ValidationConfig): ValidationConfig {
-  const on = { enabled: true, mode: 'warn' as const }
-  return {
-    ...config,
-    overlap: on,
-    rest_between_shifts: on,
-    daily_cap: on,
-    weekly_cap: on,
-    workload: on,
-    function_mismatch: on,
-    over_coverage: on,
-    break_divergence: on,
-    workload_tolerance_minutes: 0,
-    workload_direction: 'excess',
-  }
-}
-
-type Reason = UnfilledDemand['reason']
-
-const AVAILABILITY_POLICIES = new Set(['unavailability', 'overlap', 'rest_between_shifts'])
-
-function reasonOf(violations: Violation[]): Reason {
-  return violations.some((v) => AVAILABILITY_POLICIES.has(v.policy)) ? 'unavailable' : 'workload_exhausted'
+/** Sobreposição e carga no excesso valem sempre; o resto segue a configuração do restaurante. */
+function judgeConfig(config: ValidationConfig): ValidationConfig {
+  const on = { enabled: true, mode: 'block' as const }
+  return { ...config, overlap: on, workload: on, workload_direction: 'excess' }
 }
 
 interface Load {
@@ -86,13 +66,35 @@ export interface AutofillInput {
 export function proposeAutofill(input: AutofillInput): AutofillPreview {
   const { staff, previous, next } = input
   const newId = input.newId ?? (() => crypto.randomUUID())
-  const config = strict(input.validation)
+  const config = judgeConfig(input.validation)
   const working = structuredClone(input.schedule)
   const context = () => ({ schedule: working, staff, previous, next })
   const operations: AutofillPreview['operations'] = []
-  const unfilled: UnfilledDemand[] = []
-  let baseline = evaluate(context(), config)
+  const open: Array<{ band: MockBand; demand: MockDemand; missing: number }> = []
   let loads = loadsOf(working, staff)
+
+  const holdersOf = (demand: MockDemand) =>
+    [...staff.members.values()].filter((m) => m.active && m.job_function_ids.includes(demand.job_function_id))
+  const holds = (demand: MockDemand, member: StaffMember) => demand.assignments.some((a) => a.employee_id === member.employee_id)
+  const isInBand = (band: MockBand, member: StaffMember) => band.demands.some((d) => holds(d, member))
+  /** As validações que a alocação violaria, na ordem de `PolicyKind`; vazio = pode. */
+  const policiesAgainst = (demand: MockDemand, assignment: MockAssignment): PolicyKind[] => {
+    demand.assignments.push(assignment)
+    const violated = new Set(
+      evaluate(context(), config)
+        .filter((v) => v.assignment_ids.includes(assignment.assignment_id))
+        .map((v) => v.policy),
+    )
+    demand.assignments.pop()
+    return POLICY_KINDS.filter((policy) => violated.has(policy))
+  }
+  const assignmentFor = (member: StaffMember): MockAssignment => ({
+    assignment_id: newId(),
+    employee_id: member.employee_id,
+    counts_toward_workload: true,
+    break_minutes: null,
+    function_exception: false,
+  })
 
   const bands = [...working.bands].sort(
     (a, b) => compareBytes(a.time_range.start, b.time_range.start) || compareBytes(a.band_id, b.band_id),
@@ -106,28 +108,11 @@ export function proposeAutofill(input: AutofillInput): AutofillPreview {
     for (const demand of demands) {
       let missing = demand.quantity - demand.assignments.filter((a) => isActive(staff, a.employee_id)).length
       while (missing > 0) {
-        const holders = [...staff.members.values()].filter((m) => m.active && m.job_function_ids.includes(demand.job_function_id))
-        const rejections: Reason[] = []
         const candidates: Array<{ member: StaffMember; assignment: MockAssignment; rank: [number, number, number, number] }> = []
-        for (const member of holders) {
-          if (band.demands.some((d) => d.assignments.some((a) => a.employee_id === member.employee_id))) {
-            rejections.push('unavailable')
-            continue
-          }
-          const assignment: MockAssignment = {
-            assignment_id: newId(),
-            employee_id: member.employee_id,
-            counts_toward_workload: true,
-            break_minutes: null,
-            function_exception: false,
-          }
-          demand.assignments.push(assignment)
-          const brought = introduced(baseline, evaluate(context(), config))
-          demand.assignments.pop()
-          if (brought.length > 0) {
-            rejections.push(reasonOf(brought))
-            continue
-          }
+        for (const member of holdersOf(demand)) {
+          if (isInBand(band, member)) continue
+          const assignment = assignmentFor(member)
+          if (policiesAgainst(demand, assignment).length > 0) continue
           const load = loads.get(member.employee_id) ?? { minutes: 0, weekendShifts: 0 }
           const prefers = !member.shift_preference || member.shift_preference.length === 0 || member.shift_preference.includes(period)
           candidates.push({
@@ -146,9 +131,7 @@ export function proposeAutofill(input: AutofillInput): AutofillPreview {
             compareBytes(a.member.employee_id, b.member.employee_id),
         )[0]
         if (!best) {
-          const reason: Reason =
-            holders.length === 0 ? 'no_eligible_staff' : rejections.every((r) => r === 'unavailable') ? 'unavailable' : 'workload_exhausted'
-          unfilled.push({ demand_id: demand.demand_id, missing, reason })
+          open.push({ band, demand, missing })
           break
         }
         demand.assignments.push(best.assignment)
@@ -157,13 +140,35 @@ export function proposeAutofill(input: AutofillInput): AutofillPreview {
           assignment_id: best.assignment.assignment_id,
           demand_id: demand.demand_id,
           employee_id: best.member.employee_id,
+          counts_toward_workload: true,
         })
-        baseline = evaluate(context(), config)
         loads = loadsOf(working, staff)
         missing -= 1
       }
     }
   }
+
+  // O motivo é julgado contra a proposta FINAL, a que a tela mostra.
+  const unfilled = open.map<UnfilledDemand>(({ band, demand, missing }) => {
+    const holders = holdersOf(demand)
+    const impediments = holders
+      .filter((member) => !holds(demand, member))
+      .sort((a, b) => compareBytes(a.employee_id, b.employee_id))
+      .map<AutofillImpediment>((member) => {
+        const inBand = isInBand(band, member)
+        return {
+          employee_id: member.employee_id,
+          already_in_band: inBand,
+          policies: inBand ? [] : policiesAgainst(demand, assignmentFor(member)),
+        }
+      })
+    return {
+      demand_id: demand.demand_id,
+      missing,
+      reason: holders.length === 0 ? 'no_active_holder' : 'holders_impeded',
+      impediments,
+    }
+  })
 
   const fairness = [...staff.members.values()]
     .filter((m) => m.active)

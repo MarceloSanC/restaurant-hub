@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ROLES, type Role } from '@/shared/api/schema'
-import { GRANTABLE_WITHOUT_HOLDING, grantableRoles, hasPermission, isUnitScoped, permissionsOf, ROLE_DESCRIPTIONS, ROLE_LABELS, type Permission } from './access'
+import { canDeactivateRole, GRANTABLE_WITHOUT_HOLDING, grantableRoles, hasPermission, isUnitScoped, permissionsOf, ROLE_DESCRIPTIONS, ROLE_LABELS, type Permission } from './access'
 
 const ALL: Permission[] = [
   'manage_platform',
@@ -14,14 +14,16 @@ const ALL: Permission[] = [
   'view_own_schedule',
   'manage_schedule_settings',
   'view_schedule_settings',
+  'deactivate_users',
+  'manage_products',
+  'manage_stock',
   'view_timeclock',
   'view_hub',
 ]
 
 /**
- * Matriz papel × permissão. As seis primeiras colunas são o mapa REAL do backend
- * (catálogo B.1, `role.py`); as de escala seguem o ADR 4.1.0004 (RH lê, não edita);
- * as três últimas são nomes provisórios da SPA.
+ * Matriz papel × permissão: o mapa REAL do backend (`role.py`), mais os dois nomes
+ * provisórios da SPA no fim (`view_timeclock`, `view_hub`).
  */
 const MATRIX: Record<Role, Permission[]> = {
   platform_admin: ['manage_platform'],
@@ -35,10 +37,22 @@ const MATRIX: Record<Role, Permission[]> = {
     'manage_schedule',
     'view_own_schedule',
     'view_schedule_settings',
+    'manage_products',
+    'manage_stock',
     'view_timeclock',
     'view_hub',
   ],
-  hr: ['manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule', 'view_schedule_settings', 'view_timeclock'],
+  hr: [
+    'manage_users',
+    'view_users',
+    'manage_staff',
+    'manage_job_functions',
+    'view_schedule',
+    'view_own_schedule',
+    'view_schedule_settings',
+    'deactivate_users',
+    'view_timeclock',
+  ],
   employee: ['view_own_schedule', 'view_schedule_settings'],
 }
 
@@ -71,6 +85,12 @@ describe('mapa de permissões', () => {
   it('configuração de escala: só o dono grava (4.8); todo papel do restaurante lê, o admin não (#319)', () => {
     expect(ROLES.filter((r) => hasPermission(r, 'manage_schedule_settings'))).toEqual(['owner'])
     expect(ROLES.filter((r) => hasPermission(r, 'view_schedule_settings'))).toEqual(['owner', 'manager', 'hr', 'employee'])
+  })
+
+  it('desativar conta é do dono e do RH; produtos e estoque, do dono e do gerente', () => {
+    expect(ROLES.filter((r) => hasPermission(r, 'deactivate_users'))).toEqual(['owner', 'hr'])
+    expect(ROLES.filter((r) => hasPermission(r, 'manage_products'))).toEqual(['owner', 'manager'])
+    expect(ROLES.filter((r) => hasPermission(r, 'manage_stock'))).toEqual(['owner', 'manager'])
   })
 
   it('sem papel (anônimo) nada é permitido', () => {
@@ -115,8 +135,8 @@ describe('grantableRoles ("não se concede o que não se detém", A.3.9)', () =>
     for (const role of ROLES) expect(grantableRoles(role), role).toEqual(expected[role])
   })
 
-  it('GRANTABLE_WITHOUT_HOLDING é lista explícita de um membro só (fail-closed)', () => {
-    expect([...GRANTABLE_WITHOUT_HOLDING]).toEqual(['manage_schedule'])
+  it('GRANTABLE_WITHOUT_HOLDING é a lista explícita do backend (fail-closed)', () => {
+    expect([...GRANTABLE_WITHOUT_HOLDING]).toEqual(['manage_schedule', 'deactivate_users', 'manage_products', 'manage_stock'])
     // a configuração de escala (tenant-wide, só do dono) NÃO é isenta: alargá-la ao gerente
     // tem de reprovar esta matriz, não abrir ao RH a criação de quem a detém em silêncio.
     expect(GRANTABLE_WITHOUT_HOLDING.has('manage_schedule_settings')).toBe(false)
@@ -138,6 +158,15 @@ describe('grantableRoles ("não se concede o que não se detém", A.3.9)', () =>
 
   it('só concede quem tem manage_users', () => {
     for (const role of ROLES) expect(grantableRoles(role).length > 0).toBe(hasPermission(role, 'manage_users'))
+  })
+})
+
+describe('canDeactivateRole (alcance por papel, ADR 0.0.0036 do backend)', () => {
+  it('dono alcança todo papel do restaurante; RH, gerente e funcionário; os demais, ninguém', () => {
+    const reach = (actor: Role) => ROLES.filter((target) => canDeactivateRole(actor, target))
+    expect(reach('owner')).toEqual(['owner', 'manager', 'hr', 'employee'])
+    expect(reach('hr')).toEqual(['manager', 'employee'])
+    for (const actor of ['platform_admin', 'manager', 'employee'] as const) expect(reach(actor)).toEqual([])
   })
 })
 

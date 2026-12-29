@@ -17,8 +17,9 @@ const FORBIDDEN = new ApiError({ status: 403, type: 'forbidden' })
 /**
  * Configurações → Usuários e acessos (`manage_users`: dono, gerente e RH).
  *
- * Listar, convidar, criar com senha e editar papel e unidades (backend #328). O servidor decide
- * quais contas cada papel vê; a tela só oferece editar o que ele aceitaria (`lockReason`).
+ * Listar, convidar, criar com senha, editar papel e unidades (backend #328) e desativar ou reativar
+ * a conta (backend #259: dono e RH). O servidor decide quais contas cada papel vê; a tela só oferece
+ * o que ele aceitaria (`lockReason`, `canChangeStatus`).
  */
 export function UsersSettingsPage() {
   useDocumentTitle('Usuários e acessos')

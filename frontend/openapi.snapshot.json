@@ -575,6 +575,94 @@
     }
    }
   },
+  "/api/v1/users/{user_id}/deactivation": {
+   "post": {
+    "tags": [
+     "identity"
+    ],
+    "summary": "Deactivate Account",
+    "description": "Desativa uma conta do restaurante do **ator**; as sess\u00f5es dela caem (issue #259).\n\nDono e RH; o RH alcan\u00e7a gerente e funcion\u00e1rio cujas unidades s\u00e3o todas suas. N\u00e3o desliga\no funcion\u00e1rio (`POST \u2026/termination`, em staff), nem o desligamento chama esta rota. A\nborda confere `view_users`; o resto depende da conta e \u00e9 do use case (ADR 0.0.0036).\n\n- 403 de corpo constante: papel ou unidade fora do alcance do ator, conta de outro\n  restaurante e conta inexistente, sem distin\u00e7\u00e3o.\n- 409: a pr\u00f3pria conta, ou a do \u00faltimo dono que consegue entrar.\n\nConta j\u00e1 desativada responde 200 e nada muda.",
+    "operationId": "deactivate_account_api_v1_users__user_id__deactivation_post",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[^\\x00]+$",
+       "title": "User Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserSummaryResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/users/{user_id}/reactivation": {
+   "post": {
+    "tags": [
+     "identity"
+    ],
+    "summary": "Reactivate Account",
+    "description": "Devolve \u00e0 conta o papel, as unidades e a senha que ela tinha (issue #259).\n\nMesmas recusas da desativa\u00e7\u00e3o. A pessoa entra de novo: nenhuma sess\u00e3o antiga volta.",
+    "operationId": "reactivate_account_api_v1_users__user_id__reactivation_post",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[^\\x00]+$",
+       "title": "User Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserSummaryResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/users/invitations": {
    "post": {
     "tags": [
@@ -2296,6 +2384,68 @@
     }
    }
   },
+  "/api/v1/units/{unit_id}/schedules/{schedule_id}/autofill-preview": {
+   "post": {
+    "tags": [
+     "scheduling"
+    ],
+    "summary": "Preview Autofill",
+    "description": "Prop\u00f5e aloca\u00e7\u00f5es para as vagas abertas \u2014 **200**: nada \u00e9 gravado; aplicar \u00e9 o S4.",
+    "operationId": "preview_autofill_api_v1_units__unit_id__schedules__schedule_id__autofill_preview_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "schedule_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Schedule Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PreviewAutofillRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AutofillPreviewResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/scheduling-settings": {
    "get": {
     "tags": [
@@ -2357,6 +2507,697 @@
      }
     }
    }
+  },
+  "/api/v1/products": {
+   "post": {
+    "tags": [
+     "catalog"
+    ],
+    "summary": "Create Product",
+    "description": "Cadastra um produto; 409 se o c\u00f3digo do PDV j\u00e1 for de outro.",
+    "operationId": "create_product_api_v1_products_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateProductRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProductResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "catalog"
+    ],
+    "summary": "List Products",
+    "description": "Os produtos do restaurante por nome, uma p\u00e1gina por vez.",
+    "operationId": "list_products_api_v1_products_get",
+    "parameters": [
+     {
+      "name": "include_inactive",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": false,
+       "title": "Include Inactive"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 100,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 1000000,
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProductPageResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/products/{product_id}": {
+   "put": {
+    "tags": [
+     "catalog"
+    ],
+    "summary": "Update Product",
+    "description": "Substitui o cadastro sobre `expected_version`; 409 se outra edi\u00e7\u00e3o entrou antes.",
+    "operationId": "update_product_api_v1_products__product_id__put",
+    "parameters": [
+     {
+      "name": "product_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Product Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UpdateProductRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProductResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/ingredients": {
+   "post": {
+    "tags": [
+     "inventory"
+    ],
+    "summary": "Create Ingredient",
+    "description": "Cadastra um insumo do restaurante; ele passa a valer em todas as unidades.",
+    "operationId": "create_ingredient_api_v1_units__unit_id__ingredients_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateIngredientRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IngredientResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/ingredients/{ingredient_id}": {
+   "patch": {
+    "tags": [
+     "inventory"
+    ],
+    "summary": "Rename Ingredient",
+    "description": "Renomeia o insumo em todas as unidades \u2014 s\u00f3 o dono.",
+    "operationId": "rename_ingredient_api_v1_ingredients__ingredient_id__patch",
+    "parameters": [
+     {
+      "name": "ingredient_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Ingredient Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RenameIngredientRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IngredientResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/ingredients/{ingredient_id}": {
+   "delete": {
+    "tags": [
+     "inventory"
+    ],
+    "summary": "Delete Ingredient",
+    "description": "Apaga o insumo sem lan\u00e7amentos em nenhuma unidade; com algum, 409.",
+    "operationId": "delete_ingredient_api_v1_units__unit_id__ingredients__ingredient_id__delete",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "ingredient_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Ingredient Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/stock": {
+   "get": {
+    "tags": [
+     "inventory"
+    ],
+    "summary": "List Stock",
+    "description": "Todo insumo do restaurante, com o saldo na unidade.",
+    "operationId": "list_stock_api_v1_units__unit_id__stock_get",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/StockItemResponse"
+         },
+         "title": "Response List Stock Api V1 Units  Unit Id  Stock Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/stock/{ingredient_id}/entries": {
+   "get": {
+    "tags": [
+     "inventory"
+    ],
+    "summary": "List Stock Entries",
+    "description": "O hist\u00f3rico, do mais recente; `before` \u00e9 o menor n\u00famero da p\u00e1gina anterior.",
+    "operationId": "list_stock_entries_api_v1_units__unit_id__stock__ingredient_id__entries_get",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "ingredient_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Ingredient Id"
+      }
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "maximum": 2147483647,
+         "minimum": 1
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Before"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "default": 50,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/StockEntryResponse"
+         },
+         "title": "Response List Stock Entries Api V1 Units  Unit Id  Stock  Ingredient Id  Entries Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/stock/{ingredient_id}/receipts": {
+   "post": {
+    "tags": [
+     "inventory"
+    ],
+    "summary": "Record Receipt",
+    "description": "Entrada manual.",
+    "operationId": "record_receipt_api_v1_units__unit_id__stock__ingredient_id__receipts_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "ingredient_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Ingredient Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RecordMovementRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StockEntryResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/stock/{ingredient_id}/losses": {
+   "post": {
+    "tags": [
+     "inventory"
+    ],
+    "summary": "Record Loss",
+    "description": "Perda; o saldo pode ficar negativo, e a resposta avisa.",
+    "operationId": "record_loss_api_v1_units__unit_id__stock__ingredient_id__losses_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "ingredient_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Ingredient Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RecordMovementRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StockEntryResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/stock/{ingredient_id}/counts": {
+   "post": {
+    "tags": [
+     "inventory"
+    ],
+    "summary": "Record Count",
+    "description": "Contagem; o saldo passa a ser o contado.",
+    "operationId": "record_count_api_v1_units__unit_id__stock__ingredient_id__counts_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "ingredient_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Ingredient Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RecordCountRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StockEntryResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/stock/{ingredient_id}/reversals": {
+   "post": {
+    "tags": [
+     "inventory"
+    ],
+    "summary": "Reverse Entry",
+    "description": "Estorno de uma entrada ou perda lan\u00e7ada errado.",
+    "operationId": "reverse_entry_api_v1_units__unit_id__stock__ingredient_id__reversals_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "ingredient_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Ingredient Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReverseEntryRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StockEntryResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
   }
  },
  "components": {
@@ -2365,10 +3206,11 @@
     "type": "string",
     "enum": [
      "pending",
-     "active"
+     "active",
+     "disabled"
     ],
     "title": "AccountStatus",
-    "description": "`PENDING`: convidada, ainda sem senha definida, mesmo que o convite tenha vencido.\n\nConta desativada n\u00e3o existe (issue #259)."
+    "description": "`PENDING`: convidada, ainda sem senha definida, mesmo que o convite tenha vencido.\n\n`DISABLED`: desativada (issue #259, ADR 0.0.0036). Vence `PENDING`: uma conta convidada\ne desativada n\u00e3o entra nem aceitando o convite."
    },
    "AcknowledgementPayload": {
     "properties": {
@@ -2497,6 +3339,39 @@
     ],
     "title": "AssignmentResponse",
     "description": "Uma aloca\u00e7\u00e3o de registro ativo."
+   },
+   "AutofillPreviewResponse": {
+    "properties": {
+     "operations": {
+      "items": {
+       "$ref": "#/components/schemas/ProposedAssignmentResponse"
+      },
+      "type": "array",
+      "title": "Operations"
+     },
+     "unfilled": {
+      "items": {
+       "$ref": "#/components/schemas/UnfilledDemandResponse"
+      },
+      "type": "array",
+      "title": "Unfilled"
+     },
+     "fairness": {
+      "items": {
+       "$ref": "#/components/schemas/StaffLoadResponse"
+      },
+      "type": "array",
+      "title": "Fairness"
+     }
+    },
+    "type": "object",
+    "required": [
+     "operations",
+     "unfilled",
+     "fairness"
+    ],
+    "title": "AutofillPreviewResponse",
+    "description": "A proposta de auto-preenchimento (Stage 5.2, ADR 5.2.0001)."
    },
    "BandResponse": {
     "properties": {
@@ -2726,6 +3601,25 @@
     "title": "CreateEmployeeRequest",
     "description": "Cria\u00e7\u00e3o de funcion\u00e1rio na unidade do endere\u00e7o.\n\nSem `unit_id`: a unidade \u00e9 o recurso pai e vem do **path** (ADR 3.4.0007)."
    },
+   "CreateIngredientRequest": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "measure": {
+      "$ref": "#/components/schemas/Measure"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "name",
+     "measure"
+    ],
+    "title": "CreateIngredientRequest",
+    "description": "Cadastro de insumo; a unidade de medida n\u00e3o muda depois."
+   },
    "CreateJobFunctionRequest": {
     "properties": {
      "name": {
@@ -2777,6 +3671,42 @@
     ],
     "title": "CreateLoginRequest",
     "description": "Cria\u00e7\u00e3o do login de um funcion\u00e1rio (R17, Stage 3.5).\n\nDois campos, os dois sem default. `email` viaja como **texto**: n\u00e3o \u00e9\nidentificador de staff (n\u00e3o passa por `validate_identifier`) e n\u00e3o vira VO\naqui \u2014 e-mail \u00e9 vocabul\u00e1rio de identity, que o valida atr\u00e1s do gateway\n(concept 3.5 \u00a75.7). `delivery` \u00e9 o canal do link de defini\u00e7\u00e3o de senha:\n`\"email\"` (identity envia) ou `\"link\"` (volta na resposta, para entrega em\nm\u00e3os). Sem default porque o canal decide o **prazo** do link e a **exposi\u00e7\u00e3o**\ndo segredo \u2014 \u00e9 o gestor que decide, explicitamente."
+   },
+   "CreateProductRequest": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "group": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group"
+     },
+     "pos_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pos Code"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "title": "CreateProductRequest",
+    "description": "`POST /products` \u2014 o produto nasce ativo."
    },
    "CreateScheduleRequest": {
     "properties": {
@@ -3366,6 +4296,33 @@
     "title": "HealthResponse",
     "description": "Estado da aplica\u00e7\u00e3o, sem detalhe interno."
    },
+   "ImpedimentResponse": {
+    "properties": {
+     "employee_id": {
+      "type": "string",
+      "title": "Employee Id"
+     },
+     "already_in_band": {
+      "type": "boolean",
+      "title": "Already In Band"
+     },
+     "policies": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Policies"
+     }
+    },
+    "type": "object",
+    "required": [
+     "employee_id",
+     "already_in_band",
+     "policies"
+    ],
+    "title": "ImpedimentResponse",
+    "description": "Por que um registro ativo com a fun\u00e7\u00e3o n\u00e3o cobre a vaga, em c\u00f3digos.\n\n`policies` traz os mesmos c\u00f3digos de `ViolationResponse.policy`; vazia s\u00f3 quando\n`already_in_band` (o registro j\u00e1 ocupa outra vaga da mesma faixa)."
+   },
    "ImpersonationRequest": {
     "properties": {
      "restaurant_id": {
@@ -3399,6 +4356,29 @@
     ],
     "title": "ImpersonatorResponse",
     "description": "O `platform_admin` que age como dono numa sess\u00e3o de acesso (ADR 0.0.0029)."
+   },
+   "IngredientResponse": {
+    "properties": {
+     "ingredient_id": {
+      "type": "string",
+      "title": "Ingredient Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "measure": {
+      "$ref": "#/components/schemas/Measure"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ingredient_id",
+     "name",
+     "measure"
+    ],
+    "title": "IngredientResponse",
+    "description": "O insumo cadastrado."
    },
    "InviteOwnerRequest": {
     "properties": {
@@ -3567,6 +4547,18 @@
     ],
     "title": "MeResponse",
     "description": "A conta autenticada, o restaurante e as unidades que ela enxerga (ADR 0.0.0026).\n\n`restaurant` \u00e9 `null` para `platform_admin`, que n\u00e3o tem tenant; `units` vem em\nordem de nome e id. Enxergar a unidade n\u00e3o \u00e9 ter registro de funcion\u00e1rio nela.\n\n`impersonated_by` \u00e9 sempre presente (issue #282, ADR 0.0.0029): `null` numa sess\u00e3o\nnormal; na sess\u00e3o de acesso, o admin que age como dono \u2014 e ent\u00e3o `role` \u00e9\n`owner`, e `restaurant` e `units` s\u00e3o os do restaurante do acesso."
+   },
+   "Measure": {
+    "type": "string",
+    "enum": [
+     "kg",
+     "g",
+     "l",
+     "ml",
+     "piece"
+    ],
+    "title": "Measure",
+    "description": "Conjunto fechado das unidades de medida de insumo."
    },
    "MyRestaurantResponse": {
     "properties": {
@@ -3816,6 +4808,130 @@
     "title": "PolicyRulePayload",
     "description": "Habilita\u00e7\u00e3o e modo de uma pol\u00edtica configur\u00e1vel (`mode`: `block` ou `warn`)."
    },
+   "PreviewAutofillRequest": {
+    "properties": {
+     "expected_version": {
+      "type": "integer",
+      "title": "Expected Version"
+     }
+    },
+    "type": "object",
+    "required": [
+     "expected_version"
+    ],
+    "title": "PreviewAutofillRequest",
+    "description": "S8 \u2014 a vers\u00e3o da escala que o editor viu; a proposta \u00e9 sobre a escala gravada."
+   },
+   "ProductPageResponse": {
+    "properties": {
+     "products": {
+      "items": {
+       "$ref": "#/components/schemas/ProductResponse"
+      },
+      "type": "array",
+      "title": "Products"
+     },
+     "has_more": {
+      "type": "boolean",
+      "title": "Has More"
+     }
+    },
+    "type": "object",
+    "required": [
+     "products",
+     "has_more"
+    ],
+    "title": "ProductPageResponse",
+    "description": "Uma p\u00e1gina de produtos."
+   },
+   "ProductResponse": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "group": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group"
+     },
+     "pos_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pos Code"
+     },
+     "active": {
+      "type": "boolean",
+      "title": "Active"
+     },
+     "version": {
+      "type": "integer",
+      "title": "Version"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "group",
+     "pos_code",
+     "active",
+     "version"
+    ],
+    "title": "ProductResponse",
+    "description": "O cadastro de um produto; `version` volta na edi\u00e7\u00e3o como `expected_version`."
+   },
+   "ProposedAssignmentResponse": {
+    "properties": {
+     "op": {
+      "type": "string",
+      "const": "assign_employee",
+      "title": "Op"
+     },
+     "assignment_id": {
+      "type": "string",
+      "title": "Assignment Id"
+     },
+     "demand_id": {
+      "type": "string",
+      "title": "Demand Id"
+     },
+     "employee_id": {
+      "type": "string",
+      "title": "Employee Id"
+     },
+     "counts_toward_workload": {
+      "type": "boolean",
+      "title": "Counts Toward Workload"
+     }
+    },
+    "type": "object",
+    "required": [
+     "op",
+     "assignment_id",
+     "demand_id",
+     "employee_id",
+     "counts_toward_workload"
+    ],
+    "title": "ProposedAssignmentResponse",
+    "description": "Uma aloca\u00e7\u00e3o proposta, na forma da opera\u00e7\u00e3o `assign_employee`: volta como veio no S4."
+   },
    "ProvisionRestaurantRequest": {
     "properties": {
      "name": {
@@ -3938,6 +5054,58 @@
     "title": "PublishScheduleRequest",
     "description": "S4 \u2014 o lote a publicar, com os aceites dos avisos que ele introduz."
    },
+   "RecordCountRequest": {
+    "properties": {
+     "counted_quantity": {
+      "type": "string",
+      "title": "Counted Quantity"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "counted_quantity"
+    ],
+    "title": "RecordCountRequest",
+    "description": "Contagem: o que h\u00e1 na prateleira."
+   },
+   "RecordMovementRequest": {
+    "properties": {
+     "quantity": {
+      "type": "string",
+      "title": "Quantity"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "quantity"
+    ],
+    "title": "RecordMovementRequest",
+    "description": "Entrada manual ou perda, conforme a rota."
+   },
    "RedeclareBandBreakOperation": {
     "properties": {
      "op": {
@@ -4015,6 +5183,21 @@
     "title": "RenameEmployeeRequest",
     "description": "Renomea\u00e7\u00e3o de funcion\u00e1rio."
    },
+   "RenameIngredientRequest": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "title": "RenameIngredientRequest",
+    "description": "O nome novo do insumo."
+   },
    "RenameJobFunctionRequest": {
     "properties": {
      "name": {
@@ -4075,6 +5258,34 @@
     ],
     "title": "RescheduleBandOperation",
     "description": "Move os limites da faixa."
+   },
+   "ReverseEntryRequest": {
+    "properties": {
+     "entry_number": {
+      "type": "integer",
+      "maximum": 2147483647.0,
+      "minimum": 1.0,
+      "title": "Entry Number"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "entry_number"
+    ],
+    "title": "ReverseEntryRequest",
+    "description": "Estorno do lan\u00e7amento de n\u00famero `entry_number`."
    },
    "ScheduleResponse": {
     "properties": {
@@ -4216,6 +5427,149 @@
     "title": "SetPasswordRequest",
     "description": "Reden\u00e7\u00e3o do token: define a senha da conta.\n\n**Sem campo de usu\u00e1rio, e a aus\u00eancia \u00e9 a defesa.** O usu\u00e1rio alvo sai do\nregistro que o servidor gravou ao emitir o token. Se houvesse um `user_id`\naqui, quem pedisse uma redefini\u00e7\u00e3o para a pr\u00f3pria conta definiria a senha de\nqualquer outra.\n\nOs dois campos s\u00e3o `SecretStr`: um \u00e9 credencial bearer viva, o outro \u00e9 senha\nem claro. Nenhum dos dois pode aparecer num traceback com `--showlocals`."
    },
+   "StaffLoadResponse": {
+    "properties": {
+     "employee_id": {
+      "type": "string",
+      "title": "Employee Id"
+     },
+     "display_name": {
+      "type": "string",
+      "title": "Display Name"
+     },
+     "proposed_minutes": {
+      "type": "integer",
+      "title": "Proposed Minutes"
+     },
+     "contracted_minutes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contracted Minutes"
+     },
+     "weekend_shifts": {
+      "type": "integer",
+      "title": "Weekend Shifts"
+     }
+    },
+    "type": "object",
+    "required": [
+     "employee_id",
+     "display_name",
+     "proposed_minutes",
+     "contracted_minutes",
+     "weekend_shifts"
+    ],
+    "title": "StaffLoadResponse",
+    "description": "A semana de um registro ativo com a proposta aplicada."
+   },
+   "StockEntryResponse": {
+    "properties": {
+     "number": {
+      "type": "integer",
+      "title": "Number"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "delta": {
+      "type": "string",
+      "title": "Delta"
+     },
+     "balance_after": {
+      "type": "string",
+      "title": "Balance After"
+     },
+     "negative": {
+      "type": "boolean",
+      "title": "Negative"
+     },
+     "recorded_by": {
+      "type": "string",
+      "title": "Recorded By"
+     },
+     "recorded_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Recorded At"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "reverses": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reverses"
+     }
+    },
+    "type": "object",
+    "required": [
+     "number",
+     "kind",
+     "delta",
+     "balance_after",
+     "negative",
+     "recorded_by",
+     "recorded_at",
+     "note",
+     "reverses"
+    ],
+    "title": "StockEntryResponse",
+    "description": "Um lan\u00e7amento; na contagem, `balance_after` \u00e9 a quantidade contada."
+   },
+   "StockItemResponse": {
+    "properties": {
+     "ingredient_id": {
+      "type": "string",
+      "title": "Ingredient Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "measure": {
+      "$ref": "#/components/schemas/Measure"
+     },
+     "balance": {
+      "type": "string",
+      "title": "Balance"
+     },
+     "negative": {
+      "type": "boolean",
+      "title": "Negative"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ingredient_id",
+     "name",
+     "measure",
+     "balance",
+     "negative"
+    ],
+    "title": "StockItemResponse",
+    "description": "Um insumo e o saldo na unidade; `negative` avisa que falta algum lan\u00e7amento."
+   },
    "TokenResponse": {
     "properties": {
      "access_token": {
@@ -4296,6 +5650,38 @@
     "title": "UnavailabilityPayload",
     "description": "Um per\u00edodo de indisponibilidade no fio.\n\n`start` e `end` viajam **ing\u00eanuos** (ADR 3.6.0003 \u00a7Decision 3): s\u00e3o\nwall-clock do fuso da unidade, e um offset aqui deslocaria o que o gerente\ndeclarou. Um valor de entrada com `Z` \u00e9 parsado como tz-aware e recusado por\n`UnavailabilityPeriod` (422) \u2014 **n\u00e3o** convertido em sil\u00eancio."
    },
+   "UnfilledDemandResponse": {
+    "properties": {
+     "demand_id": {
+      "type": "string",
+      "title": "Demand Id"
+     },
+     "missing": {
+      "type": "integer",
+      "title": "Missing"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     },
+     "impediments": {
+      "items": {
+       "$ref": "#/components/schemas/ImpedimentResponse"
+      },
+      "type": "array",
+      "title": "Impediments"
+     }
+    },
+    "type": "object",
+    "required": [
+     "demand_id",
+     "missing",
+     "reason",
+     "impediments"
+    ],
+    "title": "UnfilledDemandResponse",
+    "description": "Uma demanda que a proposta n\u00e3o completa.\n\n`reason`: `no_active_holder` (ningu\u00e9m ativo na unidade exerce a fun\u00e7\u00e3o) ou\n`holders_impeded` (quem exerce n\u00e3o pode; o porqu\u00ea de cada um est\u00e1 em `impediments`)."
+   },
    "UnitResponse": {
     "properties": {
      "id": {
@@ -4324,6 +5710,55 @@
     ],
     "title": "UnitResponse",
     "description": "Unidade criada, ou como ficou depois de alterada."
+   },
+   "UpdateProductRequest": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "group": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group"
+     },
+     "pos_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pos Code"
+     },
+     "active": {
+      "type": "boolean",
+      "title": "Active"
+     },
+     "expected_version": {
+      "type": "integer",
+      "minimum": 1.0,
+      "title": "Expected Version"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "group",
+     "pos_code",
+     "active",
+     "expected_version"
+    ],
+    "title": "UpdateProductRequest",
+    "description": "`PUT /products/{product_id}` \u2014 o cadastro inteiro sobre a vers\u00e3o vista.\n\nTodo campo \u00e9 obrigat\u00f3rio: um `group` esquecido viraria \"sem grupo\" sem aviso."
    },
    "UpdateSchedulingSettingsRequest": {
     "properties": {
@@ -4475,7 +5910,7 @@
      "status"
     ],
     "title": "UserSummaryResponse",
-    "description": "Uma conta do restaurante na listagem, ou como ficou depois de editada (issue #328).\n\n`status`: `pending` para quem foi convidado e ainda n\u00e3o definiu a senha, `active`\npara os demais. `unit_ids` traz todos os v\u00ednculos da conta, inclusive os de unidade\nque quem pede n\u00e3o enxerga \u2014 conta com v\u00ednculo assim s\u00f3 o dono edita (ADR 0.0.0035)."
+    "description": "Uma conta do restaurante na listagem, ou como ficou depois de editada (issue #328).\n\n`status`: `disabled` para a conta desativada (issue #259), `pending` para quem foi\nconvidado e ainda n\u00e3o definiu a senha, `active` para os demais. `unit_ids` traz todos os\nv\u00ednculos da conta, inclusive os de unidade que quem pede n\u00e3o enxerga \u2014 conta com v\u00ednculo\nassim s\u00f3 o dono edita (ADR 0.0.0035)."
    },
    "ValidationConfigPayload": {
     "properties": {

@@ -1,6 +1,6 @@
 import { apiFetch } from '@/shared/api/client'
-import { type AutofillPreview, PLANNED } from '@/shared/api/planned'
 import type {
+  AutofillPreview,
   CalendarResult,
   CreateScheduleRequest,
   EvaluateScheduleRequest,
@@ -18,8 +18,8 @@ const enc = encodeURIComponent
 const base = (unitId: string) => `/units/${enc(unitId)}`
 
 /**
- * Escala — as 7 rotas da Stage 4.5 e as 2 da configuração (Stage 4.8) do backend são REAIS
- * (unidade no path, tenant do token); o auto-preenchimento (Step 5) continua PREVISTO.
+ * Escala — as 7 rotas da Stage 4.5, as 2 da configuração (4.8) e a prévia do
+ * auto-preenchimento (5.2) do backend, todas REAIS (unidade no path, tenant do token).
  */
 export const scheduleApi = {
   create: (unitId: string, body: CreateScheduleRequest) =>
@@ -46,11 +46,11 @@ export const scheduleApi = {
    */
   mySchedule: (unitId: string, firstDay: IsoDate, lastDay: IsoDate) =>
     apiFetch<MySchedule>(`${base(unitId)}/my-schedule`, { query: { first_day: firstDay, last_day: lastDay } }),
+  /** Propõe alocações para a escala GRAVADA, sem gravar; aplicar é publicar as operações dela. */
   autofillPreview: (unitId: string, scheduleId: string, expectedVersion: number) =>
     apiFetch<AutofillPreview>(`${base(unitId)}/schedules/${enc(scheduleId)}/autofill-preview`, {
       method: 'POST',
       body: { expected_version: expectedVersion },
-      planned: PLANNED.autofill,
     }),
 
   // ── configuração do restaurante (Stage 4.8): tenant-wide; lê todo papel, grava o dono ──
@@ -65,6 +65,8 @@ export const scheduleKeys = {
   all: ['schedule'] as const,
   unit: (unitId: string) => ['schedule', unitId] as const,
   detail: (unitId: string, scheduleId: string) => ['schedule', unitId, 'detail', scheduleId] as const,
+  /** Fora do prefixo da escala: a proposta é função da versão na chave, e recarregar a escala não a refaz. */
+  autofill: (unitId: string, scheduleId: string, version: number) => ['schedule-autofill', unitId, scheduleId, version] as const,
   past: (unitId: string, before: IsoDate) => ['schedule', unitId, 'past', before] as const,
   calendar: (unitId: string, firstDay: IsoDate, lastDay: IsoDate) =>
     ['schedule', unitId, 'calendar', firstDay, lastDay] as const,

@@ -45,15 +45,15 @@ const PERMISSIONS = {
   owner: [
     'manage_tenant', 'manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule',
     'manage_schedule', 'view_own_schedule', 'manage_schedule_settings', 'view_schedule_settings',
-    'view_timeclock', 'view_hub',
+    'deactivate_users', 'manage_products', 'manage_stock', 'view_timeclock', 'view_hub',
   ],
   manager: [
     'manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'manage_schedule',
-    'view_own_schedule', 'view_schedule_settings', 'view_timeclock', 'view_hub',
+    'view_own_schedule', 'view_schedule_settings', 'manage_products', 'manage_stock', 'view_timeclock', 'view_hub',
   ],
   hr: [
     'manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule',
-    'view_schedule_settings', 'view_timeclock',
+    'view_schedule_settings', 'deactivate_users', 'view_timeclock',
   ],
   employee: ['view_own_schedule', 'view_schedule_settings'],
 }
@@ -183,6 +183,10 @@ async function hasButton(page, name) {
   )
 }
 
+async function clickButton(page, name) {
+  await page.evaluate((n) => [...document.querySelectorAll('main button')].find((el) => el.textContent.trim() === n).click(), name)
+}
+
 async function visit(page, path, title) {
   await page.goto(`${SPA}${path}`, { waitUntil: 'domcontentloaded' })
   await waitPage(page, title)
@@ -300,6 +304,27 @@ async function runAccount(account) {
         const expected = can('manage_schedule')
         report(present === expected, label, `escala: "Adicionar turno" ${expected ? 'presente' : 'ausente'}`, present ? 'apareceu' : 'não apareceu')
       })
+      // Auto-preenchimento (Stage 5.2 do backend): abre a proposta e fecha sem aplicar.
+      if (can('manage_schedule')) {
+        await step('auto-preenchimento', async () => {
+          const check = 'escala: "Preencher automaticamente" traz a proposta do servidor'
+          if (!(await hasButton(page, 'Preencher automaticamente'))) {
+            emit('PULADO', label, check, 'a semana em foco não tem escala criada')
+            return
+          }
+          await clickButton(page, 'Preencher automaticamente')
+          await page.waitForFunction(
+            () => {
+              const dialog = document.querySelector('[role="dialog"]')
+              return dialog && !dialog.querySelector('[aria-busy="true"]')
+            },
+            { timeout: TIMEOUT },
+          )
+          const dialog = await page.evaluate(() => document.querySelector('[role="dialog"]').innerText.replace(/\s+/g, ' '))
+          report(dialog.includes('Alocações propostas') && !/Prévia|em desenvolvimento/.test(dialog), label, check, dialog.slice(0, 200))
+          await page.keyboard.press('Escape')
+        })
+      }
     }
 
     // 7. Minha escala: o admin da plataforma não tem escala própria.
@@ -359,6 +384,13 @@ async function runAccount(account) {
           return row ? { text: row.textContent, editable: Boolean(row.querySelector('button')) } : null
         }, email.trim().toLowerCase())
         report(own !== null && own.text.includes('Você') && !own.editable, label, 'usuários: a própria conta aparece e não é editável', own ? own.text : 'a própria conta não está na lista')
+        // Desativar conta (issue #259 do backend): dono e RH, nunca o gerente. Confere só a oferta.
+        const offered = await page.$$eval('main button', (buttons) => buttons.some((b) => /^(Desativar|Reativar) conta de /.test(b.getAttribute('aria-label') ?? '')))
+        const editable = await page.$$eval('main tr button', (buttons) => buttons.length > 0)
+        const expected = can('deactivate_users')
+        const check = `usuários: "Desativar" ${expected ? 'presente' : 'ausente'}`
+        if (expected && !editable) emit('PULADO', label, check, 'nenhuma outra conta ao alcance deste papel')
+        else report(offered === expected, label, check, offered ? 'apareceu' : 'não apareceu')
       })
     }
 
@@ -374,7 +406,7 @@ async function runAccount(account) {
 
     // 13. Configuração da escala (GET/PUT /scheduling-settings, Stage 4.8 + issue #319 do backend):
     // todo papel do restaurante lê (`view_schedule_settings`) e só o dono grava. O dono a abre
-    // editável; gerente, RH e funcionária, em somente leitura, sem o botão de salvar (o passo 14
+    // editável; gerente, RH e funcionária, em somente leitura, sem o botão de salvar (o passo 15
     // pega o 403 se a SPA pedir o que o papel não alcança).
     if (role !== 'platform_admin') {
       await step('configuração da escala', async () => {
@@ -394,7 +426,17 @@ async function runAccount(account) {
       })
     }
 
-    // 14. Sessão inteira: nenhum 403 da API e console limpo.
+    // 14. Sistema e API: a verificação chama o `GET /health` do servidor (issue #329 do backend).
+    await step('sistema', async () => {
+      await visit(page, '/configuracoes/sistema', null)
+      if (args.demo) return // a demonstração não tem servidor para verificar
+      await clickButton(page, 'Verificar o servidor')
+      await page.waitForFunction(() => /Servidor no ar|O servidor não respondeu/.test(document.querySelector('main').innerText), { timeout: TIMEOUT })
+      const text = await settingsText(page)
+      report(text.includes('O servidor e o banco de dados estão respondendo'), label, 'sistema: servidor e banco respondendo', text.slice(0, 200))
+    })
+
+    // 15. Sessão inteira: nenhum 403 da API e console limpo.
     const forbidden = apiResponses.filter((r) => r.status === 403)
     reportInfo(
       forbidden.length === 0,

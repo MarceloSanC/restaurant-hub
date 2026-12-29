@@ -1082,6 +1082,76 @@ describe('GET /users e PATCH /users/{id} (reais — backend #328, ADR 0.0.0035)'
   })
 })
 
+describe('desativar e reativar conta (reais — backend #259, ADR 0.0.0036)', () => {
+  const deactivate = (id: string) => post<UserSummary>(`/users/${id}/deactivation`)
+  const reactivate = (id: string) => post<UserSummary>(`/users/${id}/reactivation`)
+
+  it('desativar corta o acesso na hora: token vivo, refresh, login e redefinição de senha', async () => {
+    const target = await loginTokens('employee')
+    await loginAs('owner')
+    expect(await deactivate(IDS.users.employee)).toMatchObject({ id: IDS.users.employee, role: 'employee', status: 'disabled' })
+    expect(await apiFailure(refresh(target.refresh_token))).toMatchObject(UNAUTHORIZED)
+    expect(await apiFailure(login(TEST_ACCOUNTS.employee, PASSWORD))).toMatchObject(UNAUTHORIZED)
+    await pub('/auth/password-reset-requests', { email: TEST_ACCOUNTS.employee })
+    expect(await outbox()).toEqual([])
+
+    writeStoredSession(toStoredSession(target))
+    expect(await apiFailure(apiFetch('/me'))).toMatchObject(UNAUTHORIZED)
+  })
+
+  it('reativar devolve a conta como estava, sem ressuscitar sessão; pedir de novo não derruba ninguém', async () => {
+    const old = await loginTokens('employee')
+    await loginAs('hr')
+    await deactivate(IDS.users.employee)
+    expect(await reactivate(IDS.users.employee)).toMatchObject({ role: 'employee', unit_ids: [IDS.centro], status: 'active' })
+    expect(await apiFailure(refresh(old.refresh_token))).toMatchObject(UNAUTHORIZED)
+
+    const current = await login(TEST_ACCOUNTS.employee, PASSWORD)
+    expect(await reactivate(IDS.users.employee)).toMatchObject({ status: 'active' })
+    expect(await refresh(current.refresh_token)).toMatchObject({ token_type: 'bearer' })
+  })
+
+  it('convite em aberto: recusado enquanto desativada, e volta a valer na reativação', async () => {
+    await loginAs('owner')
+    await post('/users/invitations', { email: 'nova@x.dev', role: 'hr', unit_ids: [IDS.centro] })
+    const id = getDb().users.find((u) => u.email === 'nova@x.dev')!.id
+    const token = tokenOf((await outbox())[0]?.link)
+    await deactivate(id)
+    expect(await apiFailure(pub('/auth/password', { token, password: 'x' }))).toMatchObject(UNAUTHORIZED)
+    expect(await reactivate(id)).toMatchObject({ status: 'pending' })
+    await pub('/auth/password', { token, password: 'x' })
+    expect(await login('nova@x.dev', 'x')).toMatchObject({ token_type: 'bearer' })
+  })
+
+  it('RH não alcança dono, outro RH, conta sem unidade nem unidade alheia; gerente não desativa ninguém', async () => {
+    const db = getDb()
+    db.users.push({ id: 'rh2', email: 'rh2@x.dev', role: 'hr', tenant_id: IDS.restaurant, unit_ids: [IDS.centro], password: 'p', status: 'active' })
+    db.users.push({ id: 'solta', email: 'solta@x.dev', role: 'employee', tenant_id: IDS.restaurant, unit_ids: [], password: 'p', status: 'active' })
+    db.users.push({ id: 'alheia', email: 'y@y.dev', role: 'employee', tenant_id: 'outro', unit_ids: [], password: 'p', status: 'active' })
+    await loginAs('hr')
+    for (const id of [IDS.users.owner, 'rh2', 'solta', 'alheia', 'nao-existe']) expect(await apiFailure(deactivate(id)), id).toMatchObject(FORBIDDEN)
+    expect(await deactivate(IDS.users.manager)).toMatchObject({ status: 'disabled' })
+    await reactivate(IDS.users.manager)
+    db.users.find((u) => u.id === IDS.users.hr)!.unit_ids = [IDS.shopping]
+    expect(await apiFailure(deactivate(IDS.users.manager))).toMatchObject(FORBIDDEN)
+    await loginAs('manager')
+    expect(await apiFailure(deactivate(IDS.users.employee))).toMatchObject(FORBIDDEN)
+  })
+
+  it('409 na própria conta e no último dono que consegue entrar (convidado e desativado não contam)', async () => {
+    const db = getDb()
+    db.users.push({ id: 'socia', email: 'socia@x.dev', role: 'owner', tenant_id: IDS.restaurant, unit_ids: [], password: 'p', status: 'disabled' })
+    await loginAs('owner')
+    expect(await apiFailure(deactivate(IDS.users.owner))).toMatchObject({ status: 409, detail: 'você não pode alterar o próprio acesso' })
+
+    await loginAs('admin')
+    writeStoredSession(toStoredSession(await post<TokenResponse>('/auth/impersonation', { restaurant_id: IDS.restaurant })))
+    expect(await apiFailure(deactivate(IDS.users.owner))).toMatchObject({ status: 409, detail: 'o restaurante ficaria sem dono com conta ativa' })
+    await reactivate('socia')
+    expect(await deactivate(IDS.users.owner)).toMatchObject({ status: 'disabled' })
+  })
+})
+
 describe('acesso do admin a um restaurante (previsto — issue #13)', () => {
   const impersonate = (restaurantId: string) => post<TokenResponse>('/auth/impersonation', { restaurant_id: restaurantId })
   const adopt = (tokens: TokenResponse) => writeStoredSession(toStoredSession(tokens))

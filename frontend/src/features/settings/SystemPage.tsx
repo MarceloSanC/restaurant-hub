@@ -1,13 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { Activity, FlaskConical, Server } from 'lucide-react'
 import { API_PREFIX } from '@/shared/api/client'
-import { isApiError } from '@/shared/api/errors'
-import { PLANNED } from '@/shared/api/planned'
 import { branding } from '@/shared/config/branding'
 import { env } from '@/shared/config/env'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
-import { Callout, PreviewBadge } from '@/shared/ui/callout'
+import { Callout } from '@/shared/ui/callout'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card'
 import { useDocumentTitle } from '@/shared/ui/page'
 import { systemApi, systemKeys } from './api'
@@ -67,7 +65,7 @@ export function SystemPage() {
               {mock && <span className="text-muted-foreground">Configurado, mas não é chamado no modo demonstração.</span>}
             </dd>
           </dl>
-          <HealthCheck />
+          {!mock && <HealthCheck />}
         </CardContent>
       </Card>
 
@@ -91,37 +89,34 @@ export function SystemPage() {
   )
 }
 
-/** Healthcheck SOB DEMANDA — rota prevista (Stage 6.3): não roda sozinha ao abrir a tela. */
+/**
+ * Verificação SOB DEMANDA (`GET /health`): não roda sozinha ao abrir a tela. Só existe com a API
+ * real, porque a demonstração não tem servidor para verificar.
+ */
 function HealthCheck() {
   const health = useQuery({ queryKey: systemKeys.health(), queryFn: systemApi.health, enabled: false, retry: false, gcTime: 0 })
-  const notAvailable = isApiError(health.error) && health.error.isNotAvailable
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" size="sm" pending={health.isFetching} onClick={() => void health.refetch()}>
-          <Activity aria-hidden />
-          Verificar o servidor
-        </Button>
-        {env.apiMode === 'mock' && <PreviewBadge planned={PLANNED.health} />}
+      <Button variant="outline" size="sm" className="w-fit" pending={health.isFetching} onClick={() => void health.refetch()}>
+        <Activity aria-hidden />
+        Verificar o servidor
+      </Button>
+      <div aria-live="polite">
+        {health.isFetching ? null : health.isError ? (
+          <Callout tone="negative" title="O servidor não respondeu">
+            {health.error.message}
+          </Callout>
+        ) : health.data?.status === 'ok' ? (
+          <Callout tone="positive" title="Servidor no ar">
+            O servidor e o banco de dados estão respondendo.
+          </Callout>
+        ) : health.data ? (
+          <Callout tone="warning" title="Servidor no ar, banco de dados sem resposta">
+            As telas não conseguem ler nem gravar até o banco voltar. A causa está no registro do servidor.
+          </Callout>
+        ) : null}
       </div>
-      {health.isFetching ? null : notAvailable ? (
-        <Callout tone="info" title="Verificação do servidor em desenvolvimento">
-          {PLANNED.health.title} chega com a Stage {PLANNED.health.stage} do backend. Até lá, se as telas carregam, o servidor
-          está respondendo.
-        </Callout>
-      ) : health.isError ? (
-        <Callout tone="negative" title="O servidor não respondeu">
-          {health.error.message}
-        </Callout>
-      ) : health.data ? (
-        <Callout
-          tone={health.data.status === 'ok' && health.data.database === 'ok' ? 'positive' : 'warning'}
-          title={health.data.status === 'ok' ? 'Servidor respondendo' : 'Servidor respondendo com degradação'}
-        >
-          Versão {health.data.version} · banco de dados {health.data.database === 'ok' ? 'disponível' : 'indisponível'}.
-        </Callout>
-      ) : null}
     </div>
   )
 }

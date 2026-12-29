@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { apiFetch, configureAuth } from '@/shared/api/client'
 import { isApiError } from '@/shared/api/errors'
-import type { AutofillPreview } from '@/shared/api/planned'
 import type { SchedulingSettings } from '@/shared/api/schema'
 import type {
+  AutofillPreview,
   CalendarResult,
   EvaluationResult,
   MySchedule,
@@ -292,6 +292,7 @@ describe('criar, avaliar e publicar', () => {
     expect(preview.operations.length).toBeGreaterThan(0)
     expect(preview.operations.every((o) => o.op === 'assign_employee')).toBe(true)
     expect(preview.unfilled.length).toBeGreaterThan(0)
+    expect(preview.unfilled.every((u) => u.reason === 'holders_impeded' || u.impediments.length === 0)).toBe(true)
     expect(preview.fairness.map((f) => f.display_name)).not.toContain('Karina Duarte')
     // A proposta, aplicada como lote, não introduz nada.
     const evaluation = await evaluate(id, version, preview.operations)

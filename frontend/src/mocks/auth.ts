@@ -95,7 +95,8 @@ export function actorOf(req: MockRequest): MockUser {
   // `exp <= agora` já é expirado (mesma fronteira do PyJWT no backend).
   if (!claims.exp || claims.exp * 1000 <= Date.now()) throw unauthorized()
   const user = getDb().users.find((u) => u.id === claims.sub)
-  if (!user) throw unauthorized()
+  // Conta desativada perde o acesso na requisição seguinte: 401, não 403 (ADR 0.0.0036).
+  if (!user || user.status === 'disabled') throw unauthorized()
   const tenant = claims.tenant_id
   if (claims.act?.sub === user.id && user.role === 'platform_admin' && tenant) {
     if (!getDb().restaurants.some((r) => r.id === tenant)) throw unauthorized()
@@ -137,6 +138,9 @@ type Perm =
   | 'view_own_schedule'
   | 'manage_schedule_settings'
   | 'view_schedule_settings'
+  | 'deactivate_users'
+  | 'manage_products'
+  | 'manage_stock'
 
 const PERMS: Record<Role, Perm[]> = {
   platform_admin: ['manage_platform'],
@@ -151,6 +155,9 @@ const PERMS: Record<Role, Perm[]> = {
     'view_own_schedule',
     'manage_schedule_settings',
     'view_schedule_settings',
+    'deactivate_users',
+    'manage_products',
+    'manage_stock',
   ],
   manager: [
     'manage_users',
@@ -161,16 +168,27 @@ const PERMS: Record<Role, Perm[]> = {
     'manage_schedule',
     'view_own_schedule',
     'view_schedule_settings',
+    'manage_products',
+    'manage_stock',
   ],
-  hr: ['manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule', 'view_schedule_settings'],
+  hr: [
+    'manage_users',
+    'view_users',
+    'manage_staff',
+    'manage_job_functions',
+    'view_schedule',
+    'view_own_schedule',
+    'view_schedule_settings',
+    'deactivate_users',
+  ],
   employee: ['view_own_schedule', 'view_schedule_settings'],
 }
 
 /**
  * Concedidas sem deter — espelho de `GRANTABLE_WITHOUT_HOLDING` do backend (issue #269):
- * lista explícita (fail-closed), hoje só `manage_schedule`, que deixa o RH criar gerente.
+ * lista explícita (fail-closed). Deixa o RH criar gerente e o gerente criar RH.
  */
-const GRANTABLE_WITHOUT_HOLDING: ReadonlySet<Perm> = new Set<Perm>(['manage_schedule'])
+const GRANTABLE_WITHOUT_HOLDING: ReadonlySet<Perm> = new Set<Perm>(['manage_schedule', 'deactivate_users', 'manage_products', 'manage_stock'])
 
 /**
  * Permissões que o ator precisa deter para criar o papel — "não se concede o que não se
@@ -183,6 +201,16 @@ export function requiredToGrant(role: Role): readonly Perm[] {
 /** `true` se trocar o papel `from` por `to` tira alguma permissão. */
 export function permissionsLost(from: Role, to: Role): boolean {
   return PERMS[from].some((perm) => !PERMS[to].includes(perm))
+}
+
+/** De que papéis cada papel desativa e reativa a conta — espelho de `Role.can_deactivate`. */
+const DEACTIVATION_REACH: Partial<Record<Role, readonly Role[]>> = {
+  owner: ['owner', 'manager', 'hr', 'employee'],
+  hr: ['manager', 'employee'],
+}
+
+export function canDeactivateRole(actor: Role, target: Role): boolean {
+  return DEACTIVATION_REACH[actor]?.includes(target) ?? false
 }
 
 export function can(user: MockUser, perm: Perm): boolean {

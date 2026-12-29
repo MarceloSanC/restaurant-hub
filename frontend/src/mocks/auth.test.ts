@@ -165,9 +165,9 @@ describe('actorOf', () => {
 describe('can — mapa papel → permissão (catálogo B.1 + ADR 4.1.0004)', () => {
   const MATRIX: Record<Role, string[]> = {
     platform_admin: ['manage_platform'],
-    owner: ['manage_tenant', 'manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'manage_schedule', 'view_own_schedule', 'manage_schedule_settings'],
-    manager: ['manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'manage_schedule', 'view_own_schedule'],
-    hr: ['manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule'],
+    owner: ['manage_tenant', 'manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'manage_schedule', 'view_own_schedule', 'manage_schedule_settings', 'deactivate_users', 'manage_products', 'manage_stock'],
+    manager: ['manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'manage_schedule', 'view_own_schedule', 'manage_products', 'manage_stock'],
+    hr: ['manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule', 'deactivate_users'],
     employee: ['view_own_schedule'],
   }
   const PERMS = [
@@ -181,6 +181,9 @@ describe('can — mapa papel → permissão (catálogo B.1 + ADR 4.1.0004)', () 
     'manage_schedule',
     'view_own_schedule',
     'manage_schedule_settings',
+    'deactivate_users',
+    'manage_products',
+    'manage_stock',
   ] as const
 
   it.each(ROLES)('%s', (role) => {
@@ -190,7 +193,7 @@ describe('can — mapa papel → permissão (catálogo B.1 + ADR 4.1.0004)', () 
 })
 
 describe('requiredToGrant — "não se concede o que não se detém" com a isenção do backend (issue #269)', () => {
-  it('criar um papel exige as permissões dele menos manage_schedule, e só ela', () => {
+  it('criar um papel exige as permissões dele menos as isentas', () => {
     expect(requiredToGrant('manager')).toEqual([
       'manage_users',
       'view_users',
@@ -202,7 +205,9 @@ describe('requiredToGrant — "não se concede o que não se detém" com a isen�
     ])
     expect(requiredToGrant('owner')).toContain('manage_tenant')
     expect(requiredToGrant('employee')).toEqual(['view_own_schedule', 'view_schedule_settings'])
-    for (const role of ROLES) expect(requiredToGrant(role)).not.toContain('manage_schedule')
+    for (const exempt of ['manage_schedule', 'deactivate_users', 'manage_products', 'manage_stock'] as const) {
+      for (const role of ROLES) expect(requiredToGrant(role)).not.toContain(exempt)
+    }
   })
 
   it('a isenção não dá a permissão: o RH segue sem manage_schedule', () => {

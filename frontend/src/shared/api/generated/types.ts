@@ -394,6 +394,58 @@ export interface paths {
         patch: operations["update_user_access_api_v1_users__user_id__patch"];
         trace?: never;
     };
+    "/api/v1/users/{user_id}/deactivation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deactivate Account
+         * @description Desativa uma conta do restaurante do **ator**; as sessões dela caem (issue #259).
+         *
+         *     Dono e RH; o RH alcança gerente e funcionário cujas unidades são todas suas. Não desliga
+         *     o funcionário (`POST …/termination`, em staff), nem o desligamento chama esta rota. A
+         *     borda confere `view_users`; o resto depende da conta e é do use case (ADR 0.0.0036).
+         *
+         *     - 403 de corpo constante: papel ou unidade fora do alcance do ator, conta de outro
+         *       restaurante e conta inexistente, sem distinção.
+         *     - 409: a própria conta, ou a do último dono que consegue entrar.
+         *
+         *     Conta já desativada responde 200 e nada muda.
+         */
+        post: operations["deactivate_account_api_v1_users__user_id__deactivation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{user_id}/reactivation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reactivate Account
+         * @description Devolve à conta o papel, as unidades e a senha que ela tinha (issue #259).
+         *
+         *     Mesmas recusas da desativação. A pessoa entra de novo: nenhuma sessão antiga volta.
+         */
+        post: operations["reactivate_account_api_v1_users__user_id__reactivation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/invitations": {
         parameters: {
             query?: never;
@@ -979,6 +1031,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/units/{unit_id}/schedules/{schedule_id}/autofill-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Autofill
+         * @description Propõe alocações para as vagas abertas — **200**: nada é gravado; aplicar é o S4.
+         */
+        post: operations["preview_autofill_api_v1_units__unit_id__schedules__schedule_id__autofill_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/scheduling-settings": {
         parameters: {
             query?: never;
@@ -1003,6 +1075,230 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Products
+         * @description Os produtos do restaurante por nome, uma página por vez.
+         */
+        get: operations["list_products_api_v1_products_get"];
+        put?: never;
+        /**
+         * Create Product
+         * @description Cadastra um produto; 409 se o código do PDV já for de outro.
+         */
+        post: operations["create_product_api_v1_products_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products/{product_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Product
+         * @description Substitui o cadastro sobre `expected_version`; 409 se outra edição entrou antes.
+         */
+        put: operations["update_product_api_v1_products__product_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/ingredients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Ingredient
+         * @description Cadastra um insumo do restaurante; ele passa a valer em todas as unidades.
+         */
+        post: operations["create_ingredient_api_v1_units__unit_id__ingredients_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ingredients/{ingredient_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Rename Ingredient
+         * @description Renomeia o insumo em todas as unidades — só o dono.
+         */
+        patch: operations["rename_ingredient_api_v1_ingredients__ingredient_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/ingredients/{ingredient_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Ingredient
+         * @description Apaga o insumo sem lançamentos em nenhuma unidade; com algum, 409.
+         */
+        delete: operations["delete_ingredient_api_v1_units__unit_id__ingredients__ingredient_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Stock
+         * @description Todo insumo do restaurante, com o saldo na unidade.
+         */
+        get: operations["list_stock_api_v1_units__unit_id__stock_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/stock/{ingredient_id}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Stock Entries
+         * @description O histórico, do mais recente; `before` é o menor número da página anterior.
+         */
+        get: operations["list_stock_entries_api_v1_units__unit_id__stock__ingredient_id__entries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/stock/{ingredient_id}/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Receipt
+         * @description Entrada manual.
+         */
+        post: operations["record_receipt_api_v1_units__unit_id__stock__ingredient_id__receipts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/stock/{ingredient_id}/losses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Loss
+         * @description Perda; o saldo pode ficar negativo, e a resposta avisa.
+         */
+        post: operations["record_loss_api_v1_units__unit_id__stock__ingredient_id__losses_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/stock/{ingredient_id}/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Count
+         * @description Contagem; o saldo passa a ser o contado.
+         */
+        post: operations["record_count_api_v1_units__unit_id__stock__ingredient_id__counts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/stock/{ingredient_id}/reversals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reverse Entry
+         * @description Estorno de uma entrada ou perda lançada errado.
+         */
+        post: operations["reverse_entry_api_v1_units__unit_id__stock__ingredient_id__reversals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1011,10 +1307,11 @@ export interface components {
          * AccountStatus
          * @description `PENDING`: convidada, ainda sem senha definida, mesmo que o convite tenha vencido.
          *
-         *     Conta desativada não existe (issue #259).
+         *     `DISABLED`: desativada (issue #259, ADR 0.0.0036). Vence `PENDING`: uma conta convidada
+         *     e desativada não entra nem aceitando o convite.
          * @enum {string}
          */
-        AccountStatus: "pending" | "active";
+        AccountStatus: "pending" | "active" | "disabled";
         /**
          * AcknowledgementPayload
          * @description Aceite consciente de uma violação `warn`: a `key` e a medida que a gerente viu.
@@ -1077,6 +1374,18 @@ export interface components {
             break_minutes: number | null;
             /** Worked Minutes */
             worked_minutes: number;
+        };
+        /**
+         * AutofillPreviewResponse
+         * @description A proposta de auto-preenchimento (Stage 5.2, ADR 5.2.0001).
+         */
+        AutofillPreviewResponse: {
+            /** Operations */
+            operations: components["schemas"]["ProposedAssignmentResponse"][];
+            /** Unfilled */
+            unfilled: components["schemas"]["UnfilledDemandResponse"][];
+            /** Fairness */
+            fairness: components["schemas"]["StaffLoadResponse"][];
         };
         /**
          * BandResponse
@@ -1196,6 +1505,15 @@ export interface components {
             shift_preference?: string[] | null;
         };
         /**
+         * CreateIngredientRequest
+         * @description Cadastro de insumo; a unidade de medida não muda depois.
+         */
+        CreateIngredientRequest: {
+            /** Name */
+            name: string;
+            measure: components["schemas"]["Measure"];
+        };
+        /**
          * CreateJobFunctionRequest
          * @description Criação de função de trabalho no catálogo do tenant.
          *
@@ -1234,6 +1552,18 @@ export interface components {
              * @enum {string}
              */
             delivery: "email" | "link";
+        };
+        /**
+         * CreateProductRequest
+         * @description `POST /products` — o produto nasce ativo.
+         */
+        CreateProductRequest: {
+            /** Name */
+            name: string;
+            /** Group */
+            group?: string | null;
+            /** Pos Code */
+            pos_code?: string | null;
         };
         /**
          * CreateScheduleRequest
@@ -1515,6 +1845,21 @@ export interface components {
             status: "ok" | "unavailable";
         };
         /**
+         * ImpedimentResponse
+         * @description Por que um registro ativo com a função não cobre a vaga, em códigos.
+         *
+         *     `policies` traz os mesmos códigos de `ViolationResponse.policy`; vazia só quando
+         *     `already_in_band` (o registro já ocupa outra vaga da mesma faixa).
+         */
+        ImpedimentResponse: {
+            /** Employee Id */
+            employee_id: string;
+            /** Already In Band */
+            already_in_band: boolean;
+            /** Policies */
+            policies: string[];
+        };
+        /**
          * ImpersonationRequest
          * @description O restaurante em que o `platform_admin` quer agir como dono (ADR 0.0.0029).
          *
@@ -1534,6 +1879,17 @@ export interface components {
             user_id: string;
             /** Email */
             email: string;
+        };
+        /**
+         * IngredientResponse
+         * @description O insumo cadastrado.
+         */
+        IngredientResponse: {
+            /** Ingredient Id */
+            ingredient_id: string;
+            /** Name */
+            name: string;
+            measure: components["schemas"]["Measure"];
         };
         /**
          * InviteOwnerRequest
@@ -1637,6 +1993,12 @@ export interface components {
             units: components["schemas"]["MyUnitResponse"][];
             impersonated_by: components["schemas"]["ImpersonatorResponse"] | null;
         };
+        /**
+         * Measure
+         * @description Conjunto fechado das unidades de medida de insumo.
+         * @enum {string}
+         */
+        Measure: "kg" | "g" | "l" | "ml" | "piece";
         /**
          * MyRestaurantResponse
          * @description O restaurante da conta autenticada (issue #258).
@@ -1774,6 +2136,61 @@ export interface components {
             mode: string;
         };
         /**
+         * PreviewAutofillRequest
+         * @description S8 — a versão da escala que o editor viu; a proposta é sobre a escala gravada.
+         */
+        PreviewAutofillRequest: {
+            /** Expected Version */
+            expected_version: number;
+        };
+        /**
+         * ProductPageResponse
+         * @description Uma página de produtos.
+         */
+        ProductPageResponse: {
+            /** Products */
+            products: components["schemas"]["ProductResponse"][];
+            /** Has More */
+            has_more: boolean;
+        };
+        /**
+         * ProductResponse
+         * @description O cadastro de um produto; `version` volta na edição como `expected_version`.
+         */
+        ProductResponse: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Group */
+            group: string | null;
+            /** Pos Code */
+            pos_code: string | null;
+            /** Active */
+            active: boolean;
+            /** Version */
+            version: number;
+        };
+        /**
+         * ProposedAssignmentResponse
+         * @description Uma alocação proposta, na forma da operação `assign_employee`: volta como veio no S4.
+         */
+        ProposedAssignmentResponse: {
+            /**
+             * Op
+             * @constant
+             */
+            op: "assign_employee";
+            /** Assignment Id */
+            assignment_id: string;
+            /** Demand Id */
+            demand_id: string;
+            /** Employee Id */
+            employee_id: string;
+            /** Counts Toward Workload */
+            counts_toward_workload: boolean;
+        };
+        /**
          * ProvisionRestaurantRequest
          * @description Provisionamento de um tenant: o restaurante e o seu primeiro `owner`.
          *
@@ -1809,6 +2226,26 @@ export interface components {
             operations: (components["schemas"]["EnableBandOperation"] | components["schemas"]["RescheduleBandOperation"] | components["schemas"]["RedeclareBandBreakOperation"] | components["schemas"]["DisableBandOperation"] | components["schemas"]["DeclareDemandOperation"] | components["schemas"]["ChangeDemandQuantityOperation"] | components["schemas"]["WithdrawDemandOperation"] | components["schemas"]["AssignEmployeeOperation"] | components["schemas"]["UnassignEmployeeOperation"] | components["schemas"]["DeclareWorkloadCountingOperation"] | components["schemas"]["DeclareAllocationBreakOperation"])[];
             /** Acknowledgements */
             acknowledgements?: components["schemas"]["AcknowledgementPayload"][];
+        };
+        /**
+         * RecordCountRequest
+         * @description Contagem: o que há na prateleira.
+         */
+        RecordCountRequest: {
+            /** Counted Quantity */
+            counted_quantity: string;
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * RecordMovementRequest
+         * @description Entrada manual ou perda, conforme a rota.
+         */
+        RecordMovementRequest: {
+            /** Quantity */
+            quantity: string;
+            /** Note */
+            note?: string | null;
         };
         /**
          * RedeclareBandBreakOperation
@@ -1861,6 +2298,14 @@ export interface components {
             name: string;
         };
         /**
+         * RenameIngredientRequest
+         * @description O nome novo do insumo.
+         */
+        RenameIngredientRequest: {
+            /** Name */
+            name: string;
+        };
+        /**
          * RenameJobFunctionRequest
          * @description Renomeação de função de trabalho.
          */
@@ -1901,6 +2346,16 @@ export interface components {
              * Format: date-time
              */
             end: string;
+        };
+        /**
+         * ReverseEntryRequest
+         * @description Estorno do lançamento de número `entry_number`.
+         */
+        ReverseEntryRequest: {
+            /** Entry Number */
+            entry_number: number;
+            /** Note */
+            note?: string | null;
         };
         /**
          * ScheduleResponse
@@ -1986,6 +2441,64 @@ export interface components {
             password: string;
         };
         /**
+         * StaffLoadResponse
+         * @description A semana de um registro ativo com a proposta aplicada.
+         */
+        StaffLoadResponse: {
+            /** Employee Id */
+            employee_id: string;
+            /** Display Name */
+            display_name: string;
+            /** Proposed Minutes */
+            proposed_minutes: number;
+            /** Contracted Minutes */
+            contracted_minutes: number | null;
+            /** Weekend Shifts */
+            weekend_shifts: number;
+        };
+        /**
+         * StockEntryResponse
+         * @description Um lançamento; na contagem, `balance_after` é a quantidade contada.
+         */
+        StockEntryResponse: {
+            /** Number */
+            number: number;
+            /** Kind */
+            kind: string;
+            /** Delta */
+            delta: string;
+            /** Balance After */
+            balance_after: string;
+            /** Negative */
+            negative: boolean;
+            /** Recorded By */
+            recorded_by: string;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Note */
+            note: string | null;
+            /** Reverses */
+            reverses: number | null;
+        };
+        /**
+         * StockItemResponse
+         * @description Um insumo e o saldo na unidade; `negative` avisa que falta algum lançamento.
+         */
+        StockItemResponse: {
+            /** Ingredient Id */
+            ingredient_id: string;
+            /** Name */
+            name: string;
+            measure: components["schemas"]["Measure"];
+            /** Balance */
+            balance: string;
+            /** Negative */
+            negative: boolean;
+        };
+        /**
          * TokenResponse
          * @description Par de tokens emitido por login ou rotação.
          *
@@ -2051,6 +2564,23 @@ export interface components {
             end: string;
         };
         /**
+         * UnfilledDemandResponse
+         * @description Uma demanda que a proposta não completa.
+         *
+         *     `reason`: `no_active_holder` (ninguém ativo na unidade exerce a função) ou
+         *     `holders_impeded` (quem exerce não pode; o porquê de cada um está em `impediments`).
+         */
+        UnfilledDemandResponse: {
+            /** Demand Id */
+            demand_id: string;
+            /** Missing */
+            missing: number;
+            /** Reason */
+            reason: string;
+            /** Impediments */
+            impediments: components["schemas"]["ImpedimentResponse"][];
+        };
+        /**
          * UnitResponse
          * @description Unidade criada, ou como ficou depois de alterada.
          */
@@ -2063,6 +2593,24 @@ export interface components {
             name: string;
             /** Timezone */
             timezone: string;
+        };
+        /**
+         * UpdateProductRequest
+         * @description `PUT /products/{product_id}` — o cadastro inteiro sobre a versão vista.
+         *
+         *     Todo campo é obrigatório: um `group` esquecido viraria "sem grupo" sem aviso.
+         */
+        UpdateProductRequest: {
+            /** Name */
+            name: string;
+            /** Group */
+            group: string | null;
+            /** Pos Code */
+            pos_code: string | null;
+            /** Active */
+            active: boolean;
+            /** Expected Version */
+            expected_version: number;
         };
         /**
          * UpdateSchedulingSettingsRequest
@@ -2114,9 +2662,10 @@ export interface components {
          * UserSummaryResponse
          * @description Uma conta do restaurante na listagem, ou como ficou depois de editada (issue #328).
          *
-         *     `status`: `pending` para quem foi convidado e ainda não definiu a senha, `active`
-         *     para os demais. `unit_ids` traz todos os vínculos da conta, inclusive os de unidade
-         *     que quem pede não enxerga — conta com vínculo assim só o dono edita (ADR 0.0.0035).
+         *     `status`: `disabled` para a conta desativada (issue #259), `pending` para quem foi
+         *     convidado e ainda não definiu a senha, `active` para os demais. `unit_ids` traz todos os
+         *     vínculos da conta, inclusive os de unidade que quem pede não enxerga — conta com vínculo
+         *     assim só o dono edita (ADR 0.0.0035).
          */
         UserSummaryResponse: {
             /** Id */
@@ -2650,6 +3199,68 @@ export interface operations {
                 "application/json": components["schemas"]["UpdateUserAccessRequest"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSummaryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deactivate_account_api_v1_users__user_id__deactivation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSummaryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reactivate_account_api_v1_users__user_id__reactivation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -3745,6 +4356,42 @@ export interface operations {
             };
         };
     };
+    preview_autofill_api_v1_units__unit_id__schedules__schedule_id__autofill_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                schedule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewAutofillRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutofillPreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_scheduling_settings_api_v1_scheduling_settings_get: {
         parameters: {
             query?: never;
@@ -3785,6 +4432,417 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SchedulingSettingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_products_api_v1_products_get: {
+        parameters: {
+            query?: {
+                include_inactive?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductPageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_product_api_v1_products_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProductRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_product_api_v1_products__product_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProductRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_ingredient_api_v1_units__unit_id__ingredients_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateIngredientRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngredientResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_ingredient_api_v1_ingredients__ingredient_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ingredient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameIngredientRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngredientResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_ingredient_api_v1_units__unit_id__ingredients__ingredient_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                ingredient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_stock_api_v1_units__unit_id__stock_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockItemResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_stock_entries_api_v1_units__unit_id__stock__ingredient_id__entries_get: {
+        parameters: {
+            query?: {
+                before?: number | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                unit_id: string;
+                ingredient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockEntryResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_receipt_api_v1_units__unit_id__stock__ingredient_id__receipts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                ingredient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordMovementRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockEntryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_loss_api_v1_units__unit_id__stock__ingredient_id__losses_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                ingredient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordMovementRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockEntryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_count_api_v1_units__unit_id__stock__ingredient_id__counts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                ingredient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordCountRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockEntryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reverse_entry_api_v1_units__unit_id__stock__ingredient_id__reversals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                ingredient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseEntryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockEntryResponse"];
                 };
             };
             /** @description Validation Error */
