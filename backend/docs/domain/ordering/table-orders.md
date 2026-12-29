@@ -151,6 +151,10 @@ Vale só para a unidade ligada ao PDV quando o pedido é feito. Sem ligação, n
    Quem não quiser esperar **primeiro tira o pedido da fila** e depois digita. Digitar com ele na fila é pedir
    para que entre duas vezes.
 
+   A lista vem vazia sem pendência e também sem envio. Quem opera pedidos lê à parte se os pedidos da
+   unidade vão sozinhos ao caixa (`GET /units/{u}/till-sending`), pelo mesmo critério do lançamento. A
+   resposta não diz por que não vão: a ligação com o PDV é assunto do dono.
+
 5. **Cancelado antes de sair não vai.** Depois, o sistema não consegue cancelar no PDV: só avisa.
 6. Quem opera pedidos vê a lista e dá a tarefa por feita. Fica gravado quem foi. Se outra pessoa agiu antes, a
    segunda é avisada e relê.

@@ -716,6 +716,9 @@ from restaurant_hub.features.ordering.application.use_cases.get_customer_orders 
 from restaurant_hub.features.ordering.application.use_cases.get_table_service import (
     GetTableServiceUseCase,
 )
+from restaurant_hub.features.ordering.application.use_cases.get_till_sending import (
+    GetTillSendingUseCase,
+)
 from restaurant_hub.features.ordering.application.use_cases.hold_till_order import (
     HoldTillOrderUseCase,
 )
@@ -1274,6 +1277,8 @@ class ApplicationDependencies:
     ordering_get_customer_orders: GetCustomerOrdersUseCase
     ordering_place_customer_order: PlaceCustomerOrderUseCase
     # Stage 11.5 — o envio ao caixa: quatro rotas, e dois que só o comando agendado usa.
+    # Issue #453 — e a rota que diz se a unidade envia.
+    ordering_get_till_sending: GetTillSendingUseCase
     ordering_hold_till_order: HoldTillOrderUseCase
     ordering_list_till_orders: ListTillOrdersUseCase
     ordering_resend_till_order: ResendTillOrderUseCase
@@ -2365,6 +2370,9 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             clock=clock,
             till=ordering_till,
         ),
+        ordering_get_till_sending=GetTillSendingUseCase(
+            till=ordering_till, guard=ordering_access_guard
+        ),
         ordering_hold_till_order=HoldTillOrderUseCase(
             submissions=ordering_submissions,
             orders=ordering_orders,
@@ -2992,6 +3000,9 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
     # A lista do caixa (Stage 11.5).
     overrides.update(
         {
+            ordering_till_router_module._get_get_till_sending: lambda: (
+                deps.ordering_get_till_sending
+            ),
             ordering_till_router_module._get_hold_till_order: lambda: deps.ordering_hold_till_order,
             ordering_till_router_module._get_list_till_orders: lambda: (
                 deps.ordering_list_till_orders

@@ -273,6 +273,13 @@ def to_customer_order_result(order: Order) -> CustomerOrderResult:
     )
 
 
+@dataclass(frozen=True)
+class TillSendingResult:
+    """Se o pedido lançado agora na unidade vai sozinho ao caixa."""
+
+    sends_orders: bool
+
+
 def to_till_order_result(
     submission: TillSubmission, order: Order, table_name: str, codes: Mapping[ProductId, str]
 ) -> TillOrderResult:
