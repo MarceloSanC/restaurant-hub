@@ -1875,6 +1875,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/units/{unit_id}/till-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Till Orders
+         * @description O que falta fazer no caixa, na ordem dos pedidos; vazia na unidade sem PDV ligado.
+         */
+        get: operations["list_till_orders_api_v1_units__unit_id__till_orders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/till-orders/{order_id}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle Till Order
+         * @description A pessoa fez no caixa o que `task` pedia; se o que falta já é outra coisa, 409.
+         */
+        post: operations["settle_till_order_api_v1_units__unit_id__till_orders__order_id__settle_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/till-orders/{order_id}/hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hold Till Order
+         * @description Tira da fila o pedido que alguém vai digitar, **antes de digitar**; com 409, não digite.
+         */
+        post: operations["hold_till_order_api_v1_units__unit_id__till_orders__order_id__hold_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/till-orders/{order_id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resend Till Order
+         * @description Envia de novo o que falhou ou ficou sem certeza, **depois de olhar o caixa**.
+         */
+        post: operations["resend_till_order_api_v1_units__unit_id__till_orders__order_id__resend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/subscription": {
         parameters: {
             query?: never;
@@ -2642,6 +2722,26 @@ export interface paths {
         get: operations["get_hub_overview_api_v1_hub_overview_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/deliveries/pos-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Pos Orders
+         * @description Traz do PDV os pedidos de entrega própria do dia; repetir não duplica nem desfaz nada.
+         */
+        post: operations["import_pos_orders_api_v1_units__unit_id__deliveries_pos_import_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3921,6 +4021,14 @@ export interface components {
             email: string;
         };
         /**
+         * ImportPosOrdersRequest
+         * @description O dia dos pedidos: hoje, se ausente, ou ontem, para quem fecha depois da meia-noite.
+         */
+        ImportPosOrdersRequest: {
+            /** Day */
+            day?: string | null;
+        };
+        /**
          * ImportPosProductsRequest
          * @description `POST /products/pos-import` — o que a pessoa confirmou da prévia.
          */
@@ -4645,18 +4753,6 @@ export interface components {
             /** Items */
             items: components["schemas"]["PosImportItemResponse"][];
         };
-        /**
-         * PosImportResponse
-         * @description O que a confirmação fez.
-         */
-        PosImportResponse: {
-            /** Created */
-            created: components["schemas"]["ProductResponse"][];
-            /** Linked */
-            linked: components["schemas"]["ProductResponse"][];
-            /** Skipped */
-            skipped: components["schemas"]["SkippedPosProductResponse"][];
-        };
         /** @enum {string} */
         PosImportSkipReason: "already_linked" | "code_taken" | "product_has_code" | "product_not_found" | "changed";
         /** @enum {string} */
@@ -5271,6 +5367,14 @@ export interface components {
             version: number;
         };
         /**
+         * SeenTillOrderRequest
+         * @description A versão que a pessoa viu, para tirar da fila ou enviar de novo.
+         */
+        SeenTillOrderRequest: {
+            /** Expected Version */
+            expected_version: number;
+        };
+        /**
          * SetJobFunctionUnitsRequest
          * @description Substituição das unidades em que uma função vale (Stage 3.11, ADR 3.11.0001 §5).
          *
@@ -5333,6 +5437,15 @@ export interface components {
             enabled: boolean;
         };
         /**
+         * SettleTillOrderRequest
+         * @description O que a pessoa fez no caixa, sobre a versão que ela viu.
+         */
+        SettleTillOrderRequest: {
+            task: components["schemas"]["TillTask"];
+            /** Expected Version */
+            expected_version: number;
+        };
+        /**
          * SettledBy
          * @description Pela equipe, com conta, ou pelo link do entregador, que não é conta de ninguém.
          * @enum {string}
@@ -5374,6 +5487,28 @@ export interface components {
             email: string;
             /** Accepted Terms Version */
             accepted_terms_version: string;
+        };
+        /**
+         * SkippedOrderReason
+         * @description Por que um pedido não virou entrega. Corrigido no PDV, ele entra na próxima vez.
+         * @enum {string}
+         */
+        SkippedOrderReason: "address_missing" | "address_too_long" | "customer_name_missing" | "awaiting_payment" | "invalid_data";
+        /**
+         * SkippedOrderResponse
+         * @description Um pedido que não virou entrega, e por quê; corrigido no PDV, entra na próxima vez.
+         */
+        SkippedOrderResponse: {
+            /** Order Id */
+            order_id: string;
+            /**
+             * Ordered At
+             * Format: date-time
+             */
+            ordered_at: string;
+            /** Customer Name */
+            customer_name: string | null;
+            reason: components["schemas"]["SkippedOrderReason"];
         };
         /**
          * SkippedPosProductResponse
@@ -5651,6 +5786,78 @@ export interface components {
             /** Closed At */
             closed_at: string | null;
         };
+        /**
+         * TillOrderItemResponse
+         * @description Um item como se digita; `pos_code` nulo é produto sem código do caixa.
+         */
+        TillOrderItemResponse: {
+            /** Name */
+            name: string;
+            /** Pos Code */
+            pos_code: string | null;
+            /** Unit Price */
+            unit_price: string;
+            /** Quantity */
+            quantity: number;
+            /** Total */
+            total: string;
+            /** Left Out */
+            left_out: boolean;
+        };
+        /**
+         * TillOrderResponse
+         * @description Um pedido que não está no caixa como devia.
+         *
+         *     `task` nulo é o que só espera a próxima tentativa, em `next_attempt_at`; sem `problem`, é o que
+         *     já devia ter saído. Em `type_items`, só os itens com `left_out` faltam lá.
+         */
+        TillOrderResponse: {
+            /** Order Id */
+            order_id: string;
+            /** Service Id */
+            service_id: string;
+            /** Table Name */
+            table_name: string;
+            /**
+             * Placed At
+             * Format: date-time
+             */
+            placed_at: string;
+            order_status: components["schemas"]["OrderStatus"];
+            /** Items */
+            items: components["schemas"]["TillOrderItemResponse"][];
+            /** Total */
+            total: string;
+            state: components["schemas"]["TillState"];
+            task: components["schemas"]["TillTask"] | null;
+            problem: components["schemas"]["TillProblem"] | null;
+            /** Attempts */
+            attempts: number;
+            /** Next Attempt At */
+            next_attempt_at: string | null;
+            /** Till Order Id */
+            till_order_id: string | null;
+            /** Version */
+            version: number;
+        };
+        /**
+         * TillProblem
+         * @description Por que o pedido, ou parte dele, não está no caixa.
+         * @enum {string}
+         */
+        TillProblem: "unavailable" | "busy" | "keys_refused" | "not_connected" | "no_open_event" | "refused" | "answer_lost" | "no_pos_code" | "late" | "held";
+        /**
+         * TillState
+         * @description Onde o envio do pedido está.
+         * @enum {string}
+         */
+        TillState: "pending" | "sending" | "sent" | "uncertain" | "failed" | "by_hand" | "withdrawn";
+        /**
+         * TillTask
+         * @description O que uma pessoa tem de fazer no caixa.
+         * @enum {string}
+         */
+        TillTask: "type_order" | "type_items" | "check_order" | "remove_order";
         /**
          * TimeclockSettingsRequest
          * @description As duas tolerâncias, de 0 a 120 minutos.
@@ -6056,6 +6263,41 @@ export interface components {
             op: "withdraw_demand";
             /** Demand Id */
             demand_id: string;
+        };
+        /**
+         * PosImportResponse
+         * @description O que a confirmação fez.
+         */
+        restaurant_hub__features__catalog__adapters__inbound__http__schemas__PosImportResponse: {
+            /** Created */
+            created: components["schemas"]["ProductResponse"][];
+            /** Linked */
+            linked: components["schemas"]["ProductResponse"][];
+            /** Skipped */
+            skipped: components["schemas"]["SkippedPosProductResponse"][];
+        };
+        /**
+         * PosImportResponse
+         * @description O que a importação fez.
+         *
+         *     `amount_due` das entregas criadas é a soma dos itens no PDV, que não informa se o pedido já foi
+         *     pago nem a taxa de entrega: confira antes de despachar. `cancelled_after_leaving` são as que já
+         *     tinham saído quando a venda foi cancelada no PDV: não mudaram, e pedem que alguém decida.
+         */
+        restaurant_hub__features__delivery__adapters__inbound__http__pos_import_schemas__PosImportResponse: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Imported */
+            imported: components["schemas"]["DeliveryResponse"][];
+            /** Cancelled */
+            cancelled: components["schemas"]["DeliveryResponse"][];
+            /** Cancelled After Leaving */
+            cancelled_after_leaving: components["schemas"]["DeliveryResponse"][];
+            /** Skipped */
+            skipped: components["schemas"]["SkippedOrderResponse"][];
         };
     };
     responses: never;
@@ -7910,7 +8152,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PosImportResponse"];
+                    "application/json": components["schemas"]["restaurant_hub__features__catalog__adapters__inbound__http__schemas__PosImportResponse"];
                 };
             };
             /** @description Validation Error */
@@ -9162,6 +9404,139 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CustomerOrderResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_till_orders_api_v1_units__unit_id__till_orders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TillOrderResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    settle_till_order_api_v1_units__unit_id__till_orders__order_id__settle_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettleTillOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hold_till_order_api_v1_units__unit_id__till_orders__order_id__hold_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeenTillOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resend_till_order_api_v1_units__unit_id__till_orders__order_id__resend_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeenTillOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -10752,6 +11127,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HubOverviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_pos_orders_api_v1_units__unit_id__deliveries_pos_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportPosOrdersRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["restaurant_hub__features__delivery__adapters__inbound__http__pos_import_schemas__PosImportResponse"];
                 };
             };
             /** @description Validation Error */

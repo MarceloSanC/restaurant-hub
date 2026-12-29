@@ -2775,7 +2775,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/PosImportResponse"
+         "$ref": "#/components/schemas/restaurant_hub__features__catalog__adapters__inbound__http__schemas__PosImportResponse"
         }
        }
       }
@@ -4731,6 +4731,218 @@
         }
        }
       }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/till-orders": {
+   "get": {
+    "tags": [
+     "ordering"
+    ],
+    "summary": "List Till Orders",
+    "description": "O que falta fazer no caixa, na ordem dos pedidos; vazia na unidade sem PDV ligado.",
+    "operationId": "list_till_orders_api_v1_units__unit_id__till_orders_get",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/TillOrderResponse"
+         },
+         "title": "Response List Till Orders Api V1 Units  Unit Id  Till Orders Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/till-orders/{order_id}/settle": {
+   "post": {
+    "tags": [
+     "ordering"
+    ],
+    "summary": "Settle Till Order",
+    "description": "A pessoa fez no caixa o que `task` pedia; se o que falta j\u00e1 \u00e9 outra coisa, 409.",
+    "operationId": "settle_till_order_api_v1_units__unit_id__till_orders__order_id__settle_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Order Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SettleTillOrderRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/till-orders/{order_id}/hold": {
+   "post": {
+    "tags": [
+     "ordering"
+    ],
+    "summary": "Hold Till Order",
+    "description": "Tira da fila o pedido que algu\u00e9m vai digitar, **antes de digitar**; com 409, n\u00e3o digite.",
+    "operationId": "hold_till_order_api_v1_units__unit_id__till_orders__order_id__hold_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Order Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SeenTillOrderRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/till-orders/{order_id}/resend": {
+   "post": {
+    "tags": [
+     "ordering"
+    ],
+    "summary": "Resend Till Order",
+    "description": "Envia de novo o que falhou ou ficou sem certeza, **depois de olhar o caixa**.",
+    "operationId": "resend_till_order_api_v1_units__unit_id__till_orders__order_id__resend_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Order Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SeenTillOrderRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
      },
      "422": {
       "description": "Validation Error",
@@ -7291,6 +7503,59 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/HubOverviewResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/deliveries/pos-import": {
+   "post": {
+    "tags": [
+     "delivery"
+    ],
+    "summary": "Import Pos Orders",
+    "description": "Traz do PDV os pedidos de entrega pr\u00f3pria do dia; repetir n\u00e3o duplica nem desfaz nada.",
+    "operationId": "import_pos_orders_api_v1_units__unit_id__deliveries_pos_import_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ImportPosOrdersRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/restaurant_hub__features__delivery__adapters__inbound__http__pos_import_schemas__PosImportResponse"
         }
        }
       }
@@ -10227,6 +10492,26 @@
     "title": "ImpersonatorResponse",
     "description": "O `platform_admin` que age como dono numa sess\u00e3o de acesso (ADR 0.0.0029)."
    },
+   "ImportPosOrdersRequest": {
+    "properties": {
+     "day": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Day"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "ImportPosOrdersRequest",
+    "description": "O dia dos pedidos: hoje, se ausente, ou ontem, para quem fecha depois da meia-noite."
+   },
    "ImportPosProductsRequest": {
     "properties": {
      "create": {
@@ -11761,39 +12046,6 @@
     "title": "PosImportPreviewResponse",
     "description": "`GET /products/pos-import` \u2014 todos os produtos do PDV, sem p\u00e1gina."
    },
-   "PosImportResponse": {
-    "properties": {
-     "created": {
-      "items": {
-       "$ref": "#/components/schemas/ProductResponse"
-      },
-      "type": "array",
-      "title": "Created"
-     },
-     "linked": {
-      "items": {
-       "$ref": "#/components/schemas/ProductResponse"
-      },
-      "type": "array",
-      "title": "Linked"
-     },
-     "skipped": {
-      "items": {
-       "$ref": "#/components/schemas/SkippedPosProductResponse"
-      },
-      "type": "array",
-      "title": "Skipped"
-     }
-    },
-    "type": "object",
-    "required": [
-     "created",
-     "linked",
-     "skipped"
-    ],
-    "title": "PosImportResponse",
-    "description": "O que a confirma\u00e7\u00e3o fez."
-   },
    "PosImportSkipReason": {
     "type": "string",
     "enum": [
@@ -13140,6 +13392,21 @@
     "title": "SchedulingSettingsResponse",
     "description": "A configura\u00e7\u00e3o vigente e a vers\u00e3o dela (0: os defaults, nunca gravada)."
    },
+   "SeenTillOrderRequest": {
+    "properties": {
+     "expected_version": {
+      "type": "integer",
+      "title": "Expected Version"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "expected_version"
+    ],
+    "title": "SeenTillOrderRequest",
+    "description": "A vers\u00e3o que a pessoa viu, para tirar da fila ou enviar de novo."
+   },
    "SetJobFunctionUnitsRequest": {
     "properties": {
      "unit_ids": {
@@ -13232,6 +13499,25 @@
     "title": "SetStockAlertRequest",
     "description": "Ligar ou desligar o pr\u00f3prio aviso."
    },
+   "SettleTillOrderRequest": {
+    "properties": {
+     "task": {
+      "$ref": "#/components/schemas/TillTask"
+     },
+     "expected_version": {
+      "type": "integer",
+      "title": "Expected Version"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "task",
+     "expected_version"
+    ],
+    "title": "SettleTillOrderRequest",
+    "description": "O que a pessoa fez no caixa, sobre a vers\u00e3o que ela viu."
+   },
    "SettledBy": {
     "type": "string",
     "enum": [
@@ -13314,6 +13600,54 @@
     ],
     "title": "SignupRequest",
     "description": "O formul\u00e1rio. `accepted_terms_version` \u00e9 a vers\u00e3o que a tela mostrou."
+   },
+   "SkippedOrderReason": {
+    "type": "string",
+    "enum": [
+     "address_missing",
+     "address_too_long",
+     "customer_name_missing",
+     "awaiting_payment",
+     "invalid_data"
+    ],
+    "title": "SkippedOrderReason",
+    "description": "Por que um pedido n\u00e3o virou entrega. Corrigido no PDV, ele entra na pr\u00f3xima vez."
+   },
+   "SkippedOrderResponse": {
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "title": "Order Id"
+     },
+     "ordered_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Ordered At"
+     },
+     "customer_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Name"
+     },
+     "reason": {
+      "$ref": "#/components/schemas/SkippedOrderReason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "order_id",
+     "ordered_at",
+     "customer_name",
+     "reason"
+    ],
+    "title": "SkippedOrderResponse",
+    "description": "Um pedido que n\u00e3o virou entrega, e por qu\u00ea; corrigido no PDV, entra na pr\u00f3xima vez."
    },
    "SkippedPosProductResponse": {
     "properties": {
@@ -14008,6 +14342,202 @@
     ],
     "title": "TableServiceResponse",
     "description": "O atendimento; `closed_by` e `closed_at` nulos enquanto aberto."
+   },
+   "TillOrderItemResponse": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "pos_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pos Code"
+     },
+     "unit_price": {
+      "type": "string",
+      "title": "Unit Price"
+     },
+     "quantity": {
+      "type": "integer",
+      "title": "Quantity"
+     },
+     "total": {
+      "type": "string",
+      "title": "Total"
+     },
+     "left_out": {
+      "type": "boolean",
+      "title": "Left Out"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "pos_code",
+     "unit_price",
+     "quantity",
+     "total",
+     "left_out"
+    ],
+    "title": "TillOrderItemResponse",
+    "description": "Um item como se digita; `pos_code` nulo \u00e9 produto sem c\u00f3digo do caixa."
+   },
+   "TillOrderResponse": {
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "title": "Order Id"
+     },
+     "service_id": {
+      "type": "string",
+      "title": "Service Id"
+     },
+     "table_name": {
+      "type": "string",
+      "title": "Table Name"
+     },
+     "placed_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Placed At"
+     },
+     "order_status": {
+      "$ref": "#/components/schemas/OrderStatus"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/TillOrderItemResponse"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "type": "string",
+      "title": "Total"
+     },
+     "state": {
+      "$ref": "#/components/schemas/TillState"
+     },
+     "task": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TillTask"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TillProblem"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "attempts": {
+      "type": "integer",
+      "title": "Attempts"
+     },
+     "next_attempt_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Attempt At"
+     },
+     "till_order_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Till Order Id"
+     },
+     "version": {
+      "type": "integer",
+      "title": "Version"
+     }
+    },
+    "type": "object",
+    "required": [
+     "order_id",
+     "service_id",
+     "table_name",
+     "placed_at",
+     "order_status",
+     "items",
+     "total",
+     "state",
+     "task",
+     "problem",
+     "attempts",
+     "next_attempt_at",
+     "till_order_id",
+     "version"
+    ],
+    "title": "TillOrderResponse",
+    "description": "Um pedido que n\u00e3o est\u00e1 no caixa como devia.\n\n`task` nulo \u00e9 o que s\u00f3 espera a pr\u00f3xima tentativa, em `next_attempt_at`; sem `problem`, \u00e9 o que\nj\u00e1 devia ter sa\u00eddo. Em `type_items`, s\u00f3 os itens com `left_out` faltam l\u00e1."
+   },
+   "TillProblem": {
+    "type": "string",
+    "enum": [
+     "unavailable",
+     "busy",
+     "keys_refused",
+     "not_connected",
+     "no_open_event",
+     "refused",
+     "answer_lost",
+     "no_pos_code",
+     "late",
+     "held"
+    ],
+    "title": "TillProblem",
+    "description": "Por que o pedido, ou parte dele, n\u00e3o est\u00e1 no caixa."
+   },
+   "TillState": {
+    "type": "string",
+    "enum": [
+     "pending",
+     "sending",
+     "sent",
+     "uncertain",
+     "failed",
+     "by_hand",
+     "withdrawn"
+    ],
+    "title": "TillState",
+    "description": "Onde o envio do pedido est\u00e1."
+   },
+   "TillTask": {
+    "type": "string",
+    "enum": [
+     "type_order",
+     "type_items",
+     "check_order",
+     "remove_order"
+    ],
+    "title": "TillTask",
+    "description": "O que uma pessoa tem de fazer no caixa."
    },
    "TimeclockSettingsRequest": {
     "properties": {
@@ -14920,6 +15450,86 @@
     ],
     "title": "WithdrawDemandOperation",
     "description": "Retira a demanda."
+   },
+   "restaurant_hub__features__catalog__adapters__inbound__http__schemas__PosImportResponse": {
+    "properties": {
+     "created": {
+      "items": {
+       "$ref": "#/components/schemas/ProductResponse"
+      },
+      "type": "array",
+      "title": "Created"
+     },
+     "linked": {
+      "items": {
+       "$ref": "#/components/schemas/ProductResponse"
+      },
+      "type": "array",
+      "title": "Linked"
+     },
+     "skipped": {
+      "items": {
+       "$ref": "#/components/schemas/SkippedPosProductResponse"
+      },
+      "type": "array",
+      "title": "Skipped"
+     }
+    },
+    "type": "object",
+    "required": [
+     "created",
+     "linked",
+     "skipped"
+    ],
+    "title": "PosImportResponse",
+    "description": "O que a confirma\u00e7\u00e3o fez."
+   },
+   "restaurant_hub__features__delivery__adapters__inbound__http__pos_import_schemas__PosImportResponse": {
+    "properties": {
+     "day": {
+      "type": "string",
+      "format": "date",
+      "title": "Day"
+     },
+     "imported": {
+      "items": {
+       "$ref": "#/components/schemas/DeliveryResponse"
+      },
+      "type": "array",
+      "title": "Imported"
+     },
+     "cancelled": {
+      "items": {
+       "$ref": "#/components/schemas/DeliveryResponse"
+      },
+      "type": "array",
+      "title": "Cancelled"
+     },
+     "cancelled_after_leaving": {
+      "items": {
+       "$ref": "#/components/schemas/DeliveryResponse"
+      },
+      "type": "array",
+      "title": "Cancelled After Leaving"
+     },
+     "skipped": {
+      "items": {
+       "$ref": "#/components/schemas/SkippedOrderResponse"
+      },
+      "type": "array",
+      "title": "Skipped"
+     }
+    },
+    "type": "object",
+    "required": [
+     "day",
+     "imported",
+     "cancelled",
+     "cancelled_after_leaving",
+     "skipped"
+    ],
+    "title": "PosImportResponse",
+    "description": "O que a importa\u00e7\u00e3o fez.\n\n`amount_due` das entregas criadas \u00e9 a soma dos itens no PDV, que n\u00e3o informa se o pedido j\u00e1 foi\npago nem a taxa de entrega: confira antes de despachar. `cancelled_after_leaving` s\u00e3o as que j\u00e1\ntinham sa\u00eddo quando a venda foi cancelada no PDV: n\u00e3o mudaram, e pedem que algu\u00e9m decida."
    }
   }
  }
