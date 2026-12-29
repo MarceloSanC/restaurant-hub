@@ -13,6 +13,7 @@ references:
   - ../../adr/13_1_0002-a-payment-is-identified-by-the-period-it-pays.md
   - ../../adr/13_1_0003-payment-provider-port-speaks-of-collections-and-charges.md
   - ../../adr/13_2_0001-billing-http-access-and-restaurant-directory.md
+  - ../../adr/13_4_0001-a-suspended-restaurant-only-reads-through-one-write-gate.md
   - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
 ---
 
@@ -59,7 +60,7 @@ fora também a nota fiscal de serviço e a cobrança por módulo.
    suspender acontecem sozinhos.
 2. **Sem nada gravado, o restaurante está em teste sem prazo.** Vale para os que já existiam e para
    os que o admin criar: quem os criou combinou as condições por fora.
-3. **Estado não é permissão.** O que o restaurante em atraso ou suspenso pode fazer é da Stage 13.4.
+3. **Estado não é permissão.** O que o restaurante em atraso ou suspenso pode fazer está no §7.
 4. **O dia é o de Brasília**, para todos: quem cobra é a plataforma.
 
 ## 4. Período e pagamento
@@ -94,3 +95,18 @@ Decidido no [ADR 13.2.0001](../../adr/13_2_0001-billing-http-access-and-restaura
 - O **dono** vê a assinatura do restaurante dele. Gerente, RH e funcionário não.
 - O **admin da plataforma** vê todas e marca pagamento. Quando entra como dono de um restaurante,
   é dono: vê aquela assinatura e não marca pagamento.
+
+## 7. O que o restaurante em atraso pode fazer
+
+Decidido no [ADR 13.4.0001](../../adr/13_4_0001-a-suspended-restaurant-only-reads-through-one-write-gate.md).
+Só vale com o bloqueio ligado na configuração do servidor; desligado, nenhum estado tem efeito.
+
+1. **Em teste, ativa e em atraso: tudo.** Em atraso, o dono vê o dia em que passa a só consulta.
+2. **Suspensa ou cancelada: só consulta.** Toda gravação é recusada, para todo papel, com um motivo
+   que a tela sabe explicar. Continuam abertos entrar, sair, trocar a senha, ver a assinatura e pagar.
+3. **Pagou, volta na hora**, sem entrar de novo.
+4. **O admin da plataforma não é afetado.** Quando age como dono, segue a regra do restaurante.
+5. **Sem login também não se grava num restaurante suspenso** (o pedido pelo código da mesa). O
+   cliente não fica sabendo da assinatura. O aviso de pagamento do provedor é sempre aceito.
+6. **Se a assinatura não puder ser lida, a gravação passa** e o defeito vai para o log: um problema
+   nosso não para quem está em dia.
