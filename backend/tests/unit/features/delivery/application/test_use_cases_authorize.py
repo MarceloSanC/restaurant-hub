@@ -33,6 +33,7 @@ from restaurant_hub.features.delivery.application.dtos.commands import (
     UpdateDeliveryCommand,
     UpdateRunCommand,
 )
+from restaurant_hub.features.delivery.application.dtos.pos_import import ImportPosOrdersCommand
 from restaurant_hub.features.delivery.application.dtos.queries import (
     GetCourierLinkQuery,
     GetCourierRunQuery,
@@ -82,6 +83,7 @@ _CASES: dict[str, Callable[[Any], Any]] = {
     "issue_courier_link": lambda a: IssueCourierLinkCommand(a, T1, U1, _R1),
     "get_courier_link": lambda a: GetCourierLinkQuery(a, T1, U1, _R1),
     "revoke_courier_link": lambda a: RevokeCourierLinkCommand(a, T1, U1, _R1),
+    "import_pos_orders": lambda a: ImportPosOrdersCommand(a, T1, U1, None),
 }
 _ON_A_RUN = {
     "update_run",

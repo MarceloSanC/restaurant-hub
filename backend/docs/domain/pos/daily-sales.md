@@ -5,7 +5,7 @@ when-use: Consultar antes de qualquer Stage que grave venda (10.2 a 10.4) ou que
 keywords: [domain, pos, daily-sales, venda, faturamento, pdv, codigo-pdv, csv, arquivo-modelo, importacao, eyemobile, sincronizacao, chave, loja, lingua-ubiqua]
 status: accepted
 created_at: 2026-12-28
-updated_at: 2026-12-28
+updated_at: 2026-12-29
 bounded_context: pos
 subdomain: daily-sales
 references:
@@ -17,6 +17,7 @@ references:
   - ../../adr/10_3_0002-the-owner-connects-the-shop-and-the-manager-syncs.md
   - ../../adr/10_4_0001-scheduled-syncs-reread-the-last-closed-week-and-never-replace-a-file-day.md
   - ../../adr/10_5_0001-pdv-products-are-previewed-then-created-or-linked-never-overwritten.md
+  - ../../adr/12_5_0001-pdv-delivery-orders-enter-once-and-never-overwrite-the-delivery.md
   - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
 ---
 
@@ -118,7 +119,11 @@ Pela fachada de leitura (`application/facade.py`), que não autoriza (quem conso
 - **os produtos cadastrados no PDV** (código, nome e ativo), lidos na hora com as chaves do restaurante,
   para o `catalog` os importar
   ([ADR 10.5.0001](../../adr/10_5_0001-pdv-products-are-previewed-then-created-or-linked-never-overwritten.md)).
-  As chaves não saem do `pos`.
+  As chaves não saem do `pos`;
+- **os pedidos de entrega própria** de uma unidade num intervalo, lidos na hora, para o `delivery`
+  ([ADR 12.5.0001](../../adr/12_5_0001-pdv-delivery-orders-enter-once-and-never-overwrite-the-delivery.md)).
+  É a única leitura que devolve dado do cliente final, e só nome, telefone, endereço e observação de entrega. O `pos` não
+  grava nada dela, e a venda diária continua sem nenhum.
 
 ## 7. A ligação com o Eyemobile
 
@@ -144,7 +149,8 @@ Pela fachada de leitura (`application/facade.py`), que não autoriza (quem conso
 ## 8. O que só a chave real prova (lista da Stage 10.6)
 
 O cliente do Eyemobile foi escrito pela especificação pública 1.10.0, sem chamar a API. Cada item é uma
-suposição, com o lugar dela no código (`adapters/out/eyemobile/assumptions.py`, quando houver número E).
+suposição, com o lugar dela no código (`adapters/out/eyemobile/assumptions.py`, quando houver número E, e
+`delivery_order_assumptions.py` ao lado, nos números P).
 
 | # | O que se supôs | Como conferir com a chave |
 |---|---|---|
@@ -155,6 +161,13 @@ suposição, com o lugar dela no código (`adapters/out/eyemobile/assumptions.py
 | E5 | O código do produto é o `id` dele, igual em todas as lojas da conta | Comparar o `id` com o código do relatório que o restaurante usa no arquivo; vender o mesmo produto em duas lojas |
 | E6 | O `total` do item já tem o desconto da venda e os complementos | O contador de vendas que não fecham, `unmatched_sale_count`, tem de dar zero num dia com desconto, com complemento e com taxa de serviço |
 | E7 | `shift.date` à meia-noite é data; com hora, é um instante no fuso da unidade | Olhar o valor cru de um turno aberto às 22h |
+| P1 | O pedido de outro aplicativo não vem com `provider` 0; a especificação só lista Eyemobile e iFood | Olhar o pedido de cada aplicativo que o restaurante usa, inclusive o redigitado no caixa |
+| P2 | `GET /orders` vem do mais novo para o mais antigo. Sem indício disso, lê-se até 60 pedidos antigos e depois falha | Olhar a hora dos itens dos primeiros e dos últimos pedidos da lista |
+| P3 | A hora do pedido é a do primeiro item, e a situação sai da dos itens: cancelado é o que tem todos cancelados ou rejeitados | Cancelar um pedido inteiro e um item só; cancelar a **venda** no caixa e ver se os itens mudam |
+| P4 | A hora sem fuso é a do relógio da loja | Comparar `registered_time` com o relógio |
+| P5 | A entrega registrada no caixa aparece em `/orders`, e não só como venda com endereço | Registrar uma no caixa e procurá-la |
+| P6 | O valor é a soma dos itens não cancelados; não se sabe se foi pago nem onde fica a taxa de entrega. O que aguarda pagamento (4) fica de fora | Registrar uma entrega paga, uma a pagar na porta (ver se fica em 4) e uma com taxa |
+| P7 | O item "entregue" (3) ou "coletado" (9) não diz que o cliente recebeu | Marcar como entregue na cozinha e ver o que muda |
 | — | `quantity` pode vir como número ou texto; `data` das listas é uma lista, embora a especificação a declare objeto em lojas e produtos | A primeira leitura de cada rota |
 | — | Não há limite de requisições documentado: um 429 é repetido, e respeita `Retry-After` até 10 s | Medir quantas páginas e quantos segundos leva sincronizar 7 dias; o prazo é de 50 s |
 | — | O valor do dia bate com o relatório do Eyemobile | O aceite da 10.6 |

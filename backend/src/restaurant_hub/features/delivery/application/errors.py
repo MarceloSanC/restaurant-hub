@@ -95,3 +95,29 @@ class TooManyRequestsError(DeliveryApplicationError):
     def __init__(self, retry_after: int) -> None:
         super().__init__("muitas requisições; espere um pouco e tente de novo")
         self.retry_after = retry_after
+
+
+# Stage 12.5 — a importação dos pedidos do PDV.
+
+
+class InvalidImportDayError(DeliveryApplicationError):
+    """Só se trazem os pedidos de hoje ou de ontem, no relógio da unidade."""
+
+    def __init__(self) -> None:
+        super().__init__("só dá para trazer os pedidos de hoje ou de ontem")
+
+
+class PosKeysNeededError(DeliveryApplicationError):
+    """Faltam as chaves do PDV, ou precisam ser gravadas de novo; a mensagem diz qual dos dois."""
+
+
+class PosShopNeededError(DeliveryApplicationError):
+    """Falta ligar a unidade a uma loja do PDV, ou a ligada não existe mais."""
+
+
+class PosUnavailableError(DeliveryApplicationError):
+    """Não deu para consultar o PDV agora; repetir depois pode resolver."""
+
+
+class PosUnexpectedAnswerError(DeliveryApplicationError):
+    """O PDV respondeu algo que não se entende."""

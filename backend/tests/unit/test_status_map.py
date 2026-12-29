@@ -569,6 +569,8 @@ _FORA_DA_FAMILIA_4XX: dict[str, dict[str, int]] = {
     # Stage 10.5 (ADR 10.5.0001): quem falhou foi o PDV consultado na prévia da importação.
     "catalog": {"PosUnavailableError": 503, "PosUnexpectedAnswerError": 502},
     "identity": {"InvitationNotSentError": 500},
+    # Stage 12.5 (ADR 12.5.0001): quem falhou foi o PDV consultado na importação dos pedidos.
+    "delivery": {"PosUnavailableError": 503, "PosUnexpectedAnswerError": 502},
     "billing": {"PaymentProviderUnavailableError": 503},
     # Stage 10.2 (ADR 10.3.0002 §7): quem falhou foi o PDV que consultamos, e nada que o cliente
     # enviou está errado (RFC 9110 §15.6.3 e §15.6.4).

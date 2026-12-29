@@ -44,6 +44,16 @@ from restaurant_hub.features.delivery.domain.value_objects.identifiers import (
 )
 
 
+def write_closed_delivery(
+    connection: Connection, delivery: Delivery, settle: Callable[[DeliveryRun], DeliveryRun]
+) -> None:
+    """L-RU4, na transação de quem chama — aqui e na importação do PDV (L-PO3)."""
+    write_delivery(connection, delivery)
+    run = _locked_open_run_with(connection, delivery)
+    if run is not None:
+        _replace_run(connection, settle(run))
+
+
 class PostgresDeliveryRunRepository:
     """Implementação PostgreSQL do port `DeliveryRunRepository`. Uma transação por método."""
 
@@ -76,13 +86,10 @@ class PostgresDeliveryRunRepository:
     ) -> None:
         """L-RU4 — depois de `write_delivery`, a entrega não entra em saída nenhuma até o commit."""
 
-        def write(connection: Connection) -> None:
-            write_delivery(connection, delivery)
-            run = _locked_open_run_with(connection, delivery)
-            if run is not None:
-                _replace_run(connection, settle(run))
-
-        self._write("encerrar entrega", write)
+        self._write(
+            "encerrar entrega",
+            lambda connection: write_closed_delivery(connection, delivery, settle),
+        )
 
     def find_by_id(self, tenant_id: TenantId, unit_id: UnitId, run_id: RunId) -> DeliveryRun | None:
         """L-RU1."""

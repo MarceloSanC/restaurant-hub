@@ -1,8 +1,8 @@
 ---
 title: Domínio delivery/own-deliveries — entregadores e entregas próprias (teoria canônica)
-description: Camada teórica do subdomínio own-deliveries do BC delivery — entregador, entrega digitada, estados, motivo da não entrega, saída com paradas, link do entregador, link do mapa, lista do dia, acesso e prazo de guarda do dado do cliente
+description: Camada teórica do subdomínio own-deliveries do BC delivery — entregador, entrega digitada, estados, motivo da não entrega, saída com paradas, link do entregador, link do mapa, lista do dia, pedidos trazidos do PDV, acesso e prazo de guarda do dado do cliente
 when-use: Consultar antes de escrever qualquer Stage do Step 12 que crie, mude ou liste entrega ou entregador, e antes de guardar, exibir ou registrar em log dado de cliente final
-keywords: [domain, delivery, own-deliveries, entrega, entregador, estado, transicao, motivo, saida, parada, link-do-entregador, mapa, valor-a-receber, lista-do-dia, fuso, lgpd, retencao, dado-pessoal, lingua-ubiqua]
+keywords: [domain, delivery, own-deliveries, entrega, entregador, estado, transicao, motivo, saida, parada, link-do-entregador, mapa, valor-a-receber, lista-do-dia, pdv, importacao, fuso, lgpd, retencao, dado-pessoal, lingua-ubiqua]
 status: accepted
 created_at: 2026-12-28
 updated_at: 2026-12-29
@@ -15,6 +15,7 @@ references:
   - ../../adr/12_3_0001-a-run-copies-the-outcome-the-delivery-decided.md
   - ../../adr/12_4_0001-the-run-link-opens-one-run-and-settles-its-stops.md
   - ../../adr/13_4_0001-a-suspended-restaurant-only-reads-through-one-write-gate.md
+  - ../../adr/12_5_0001-pdv-delivery-orders-enter-once-and-never-overwrite-the-delivery.md
   - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
 ---
 
@@ -27,9 +28,11 @@ references:
 > (dado do cliente), no
 > [ADR 12.2.0001](../../adr/12_2_0001-one-unit-permission-and-the-unit-calendar-day.md)
 > (acesso e dia), no
-> [ADR 12.3.0001](../../adr/12_3_0001-a-run-copies-the-outcome-the-delivery-decided.md) (saída) e no
+> [ADR 12.3.0001](../../adr/12_3_0001-a-run-copies-the-outcome-the-delivery-decided.md) (saída), no
 > [ADR 12.4.0001](../../adr/12_4_0001-the-run-link-opens-one-run-and-settles-its-stops.md)
-> (link do entregador).
+> (link do entregador) e no
+> [ADR 12.5.0001](../../adr/12_5_0001-pdv-delivery-orders-enter-once-and-never-overwrite-the-delivery.md)
+> (pedidos do PDV).
 
 ## 1. Propósito e escopo
 
@@ -52,6 +55,7 @@ aplicativo (iFood) continua no aplicativo. Ficam fora o pagamento ao entregador 
 | **Parada** | O lugar de uma entrega na saída. Depois do desfecho, guarda o que aconteceu ali. |
 | **Saída aberta** | Em montagem ou em rota. |
 | **Link do entregador** | O que abre, no celular e sem login, **uma saída** para quem a leva. |
+| **Pedido do PDV** | Um pedido de entrega própria registrado no caixa. Trazido, vira uma entrega pendente. |
 
 ## 3. Entregador
 
@@ -91,7 +95,7 @@ a mesma regra, pelo momento em que foi aberta. A nova tentativa não muda o dia 
 
 | | Dono | Gerente, nas unidades dele | RH, funcionário, admin da plataforma |
 |---|---|---|---|
-| Ver, cadastrar e mudar entregador, entrega e saída | sim | sim | não |
+| Ver, cadastrar e mudar entregador, entrega e saída; trazer os pedidos do PDV | sim | sim | não |
 
 O admin da plataforma alcança as entregas quando entra no restaurante como dono. O entregador não tem
 conta: o que ele alcança é o do link (§9).
@@ -102,7 +106,8 @@ conta: o que ele alcança é o do link (§9).
    O restaurante é o controlador; nós, operadores.
 2. **Prazo de guarda: 90 dias**, contados de quando a entrega foi digitada. Depois disso o nome, o
    telefone, o endereço e a observação são apagados; a entrega fica, com valor, estado, motivo,
-   horários e entregador, que é o que os relatórios usam.
+   horários e entregador, que é o que os relatórios usam. O número do pedido no PDV também fica, para ele não
+   voltar (§10); aqui não identifica ninguém, mas no PDV leva ao cliente.
 3. **Por que 90.** A lei não dá um número: manda eliminar quando o dado deixa de ser necessário
    (LGPD, arts. 15, I, e 16). A necessidade depois da entrega é responder à reclamação, e o consumidor
    tem 30 dias para reclamar de produto não durável (CDC, art. 26, I); os outros 60 são folga para
@@ -161,12 +166,36 @@ em montagem ──► em rota ──► encerrada
 7. Quem recebe o link encaminhado vê os clientes daquela saída enquanto ela está aberta. Encerrar a saída,
    trocar ou revogar o link acaba com isso.
 
-## 10. O que vem depois
+## 10. Pedidos trazidos do PDV
 
-- **Entregas vindas do PDV** (12.5): seguem as mesmas regras e o mesmo prazo. Uma nova sincronização
-  não pode trazer de volta o que já foi apagado, e o dia da venda não é o desta lista (§5).
+1. **Uma pessoa pede**, por unidade, os pedidos de hoje ou de ontem no fuso da unidade. Ontem existe para
+   quem fecha depois da meia-noite. Nada vem sozinho.
+2. Só entra a **entrega própria** da loja ligada à unidade. A do iFood, a retirada e a mesa ficam fora.
+3. **Cada pedido entra uma vez.** Trazer de novo, ou duas pessoas ao mesmo tempo, não duplica nem desfaz edição ou
+   desfecho. O que mudar no PDV depois não chega aqui, exceto o cancelamento. O pedido cujo dado já foi apagado (§7) não volta.
+4. A entrega conta como digitada na hora em que veio: o dia dela (§5) e o prazo de guarda (§7) correm daí, e
+   não da venda.
+5. **O valor a receber é a soma dos itens não cancelados. O PDV não informa se já foi pago**, e a taxa de entrega só entra se
+   for um item: a pessoa confere antes de despachar.
+6. **Fica de fora, com o motivo**, o pedido sem endereço, com endereço que não cabe na entrega, sem nome de cliente, com dado que a
+   entrega recusa ou que ainda aguarda pagamento. Corrigido no PDV, ele entra na próxima vez. Telefone inválido não
+   impede: a entrega entra sem ele.
+7. A hora combinada do pedido agendado vai no começo da observação.
+8. **Venda cancelada no PDV:** a entrega pendente é encerrada como cancelada e sai da saída em montagem. Se já estava
+   em rota ou entregue, a resposta avisa e nada muda. O cancelamento age só na primeira vez que é visto: se
+   alguém puser a entrega em outra saída depois disso, a próxima importação não a encerra.
+9. **Limites.** O cancelamento só é visto ao trazer o dia em que o pedido foi registrado. O pedido agendado para daqui a
+   dias tem de ser trazido até o dia seguinte ao do registro, e aparece na lista do dia em que veio. O que já foi digitado à mão
+   entra de novo, como outra entrega.
+10. Do cliente vêm só nome, telefone, endereço e observação de entrega. Documento, e-mail e a observação de preparo
+   não são lidos.
 
-## 11. Fontes
+## 11. O que vem depois
+
+- **Prova com a chave real** (10.6): o que se supôs dos pedidos do Eyemobile está em
+  [`daily-sales.md`](../pos/daily-sales.md) §8, itens P1 a P7.
+
+## 12. Fontes
 
 - BRASIL. **Lei nº 13.709/2018** (LGPD), arts. 6º, III; 15, I; 16.
   <https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm>. Acesso em: 28 dez. 2026.

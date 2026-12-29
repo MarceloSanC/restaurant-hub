@@ -21,10 +21,13 @@ A forma das de staff e de catalog (ADR 4.4.0004): entra e sai primitivo, e **nã
 
 A `PosProductFacade` é outra: consulta o PDV, e quem a consome é a importação de produtos do
 `catalog` (Stage 10.5, ADR 10.5.0001).
+
+A `PosDeliveryOrderFacade` também: é a única que entrega dado do cliente final, e só a `delivery`,
+que o guarda com prazo (Stage 12.5, ADR 12.5.0001).
 """
 
-from dataclasses import dataclass
-from datetime import date, datetime
+from dataclasses import dataclass, field
+from datetime import date, datetime, tzinfo
 from decimal import Decimal
 
 from restaurant_hub.features.pos.application.errors import (
@@ -34,7 +37,12 @@ from restaurant_hub.features.pos.application.errors import (
     SalesFeedBusyError,
     SalesFeedCredentialsRefusedError,
     SalesFeedError,
+    SalesFeedShopNotFoundError,
     SalesFeedUnavailableError,
+    UnitNotLinkedError,
+)
+from restaurant_hub.features.pos.application.ports.out.delivery_order_feed import (
+    DeliveryOrderFeed,
 )
 from restaurant_hub.features.pos.application.ports.out.pos_credential_repository import (
     PosCredentialRepository,
@@ -43,23 +51,32 @@ from restaurant_hub.features.pos.application.ports.out.sales_day_repository impo
     SalesDayRepository,
 )
 from restaurant_hub.features.pos.application.ports.out.sales_feed import SalesFeed
+from restaurant_hub.features.pos.application.ports.out.shop_link_repository import (
+    ShopLinkRepository,
+)
+from restaurant_hub.features.pos.application.use_cases._feed_sales import connection_of
 from restaurant_hub.features.pos.domain.value_objects.identifiers import TenantId, UnitId
 
-# As falhas de `PosProductFacade` saem por aqui: quem a consome não importa outro módulo de pos.
+# As falhas das fachadas que consultam o PDV saem por aqui: quem as consome não importa outro módulo
+# de pos.
 __all__ = [
     "CredentialEncryptionNotConfiguredError",
     "CredentialUnreadableError",
     "DailyRevenueRecord",
     "PosConnectionMissingError",
+    "PosDeliveryOrderFacade",
+    "PosDeliveryOrderRecord",
     "PosProductFacade",
     "PosProductRecord",
     "SalesDayRecord",
     "SalesFeedBusyError",
     "SalesFeedCredentialsRefusedError",
     "SalesFeedError",
+    "SalesFeedShopNotFoundError",
     "SalesFeedUnavailableError",
     "SalesReadFacade",
     "SoldProductRecord",
+    "UnitNotLinkedError",
 ]
 
 
@@ -167,4 +184,71 @@ class PosProductFacade:
         return tuple(
             PosProductRecord(code=product.code, name=product.name, active=product.active)
             for product in self._feed.list_products(credentials)
+        )
+
+
+@dataclass(frozen=True)
+class PosDeliveryOrderRecord:
+    """Um pedido de entrega própria do PDV, com o que a entrega guarda do cliente e nada mais.
+
+    Attributes:
+        state: `open`, `awaiting_payment` ou `cancelled`.
+        amount: a soma dos itens. O PDV não diz se já foi pago.
+        scheduled_for: a hora combinada, em UTC, se é pedido agendado.
+    """
+
+    order_id: str
+    ordered_at: datetime
+    scheduled_for: datetime | None
+    state: str
+    amount: Decimal
+    customer_name: str | None = field(repr=False)
+    customer_phone: str | None = field(repr=False)
+    address: str | None = field(repr=False)
+    note: str | None = field(repr=False)
+
+
+class PosDeliveryOrderFacade:
+    """Os pedidos de entrega própria da loja da unidade, lidos na hora, sem autorizar.
+
+    Nada é gravado em pos. A chave não sai daqui, e a mensagem do erro não leva dado do cliente.
+    """
+
+    def __init__(
+        self,
+        credentials: PosCredentialRepository,
+        links: ShopLinkRepository,
+        feed: DeliveryOrderFeed,
+    ) -> None:
+        self._credentials = credentials
+        self._links = links
+        self._feed = feed
+
+    def list_orders(
+        self, tenant_id: str, unit_id: str, start: datetime, end: datetime, timezone: tzinfo
+    ) -> tuple[PosDeliveryOrderRecord, ...]:
+        """Os registrados em `[start, end)`, em ordem; `timezone` é o relógio da unidade.
+
+        Raises:
+            PosConnectionMissingError: não há chaves gravadas.
+            UnitNotLinkedError: a unidade não tem loja.
+            CredentialUnreadableError, CredentialEncryptionNotConfiguredError: elas não abrem.
+            SalesFeedError: o PDV recusou as chaves, não tem a loja ou não respondeu.
+        """
+        keys, shop_id = connection_of(
+            self._credentials, self._links, TenantId(tenant_id), UnitId(unit_id)
+        )
+        return tuple(
+            PosDeliveryOrderRecord(
+                order_id=order.order_id,
+                ordered_at=order.ordered_at,
+                scheduled_for=order.scheduled_for,
+                state=order.state.value,
+                amount=order.amount,
+                customer_name=order.customer_name,
+                customer_phone=order.customer_phone,
+                address=order.address,
+                note=order.note,
+            )
+            for order in self._feed.read_delivery_orders(keys, shop_id, start, end, timezone)
         )

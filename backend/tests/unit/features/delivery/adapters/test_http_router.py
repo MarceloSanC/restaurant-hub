@@ -9,6 +9,9 @@ from fastapi import FastAPI
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
+from restaurant_hub.features.delivery.adapters.inbound.http import (
+    pos_import_router as pos_import_module,
+)
 from restaurant_hub.features.delivery.adapters.inbound.http import router as router_module
 from restaurant_hub.features.delivery.adapters.inbound.http.dependencies import get_access_guard
 from restaurant_hub.features.delivery.adapters.inbound.http.error_handlers import (
@@ -30,6 +33,8 @@ _ADDRESSED = "/units/u1/deliveries/d1"
 _NEW_DELIVERY = {"customer_name": "Ana", "address": "Rua B, 2", "amount_due": "12.5"}
 _NEW_COURIER = {"name": "Rui", "phone": "11 90000-0000"}
 _RUN = "/units/u1/runs/r1"
+# As duas do BC: a da importação do PDV mora em módulo próprio (Stage 12.5).
+_ROUTERS = (router_module, pos_import_module)
 _PLAN = {"courier_id": "c1", "stops": [{"delivery_id": "d1", "expected_version": 1}]}
 
 # (método, caminho, corpo, status)
@@ -79,6 +84,7 @@ _ROUTES: dict[str, tuple[str, str, Any, HTTPStatus]] = {
     "get_courier_link": ("GET", f"{_RUN}/courier-link", None, HTTPStatus.OK),
     "issue_courier_link": ("POST", f"{_RUN}/courier-link", None, HTTPStatus.CREATED),
     "revoke_courier_link": ("DELETE", f"{_RUN}/courier-link", None, HTTPStatus.NO_CONTENT),
+    "import_pos_orders": ("POST", "/units/u1/deliveries/pos-import", {}, HTTPStatus.OK),
 }
 # As que agem sobre a saída `r1`, que o teste monta antes.
 _ON_STOPS = {"complete_stop", "fail_stop"}
@@ -98,13 +104,14 @@ def _provides(use_case: object) -> Callable[[], object]:
 @pytest.fixture
 def client(world: World) -> Iterator[TestClient]:
     app = FastAPI()
-    app.include_router(router_module.router)
+    for module in _ROUTERS:
+        app.include_router(module.router)
     register_delivery_error_handlers(app)
     app.dependency_overrides[get_access_guard] = lambda: world.guard
     for name, use_case in world.use_cases().items():
         # Os do entregador, sem login, são de `courier_router.py`.
-        provider = getattr(router_module, f"_get_{name}", None)
-        if provider is not None:
+        for module in (m for m in _ROUTERS if hasattr(m, f"_get_{name}")):
+            provider = getattr(module, f"_get_{name}")
             app.dependency_overrides[provider] = _provides(use_case)
     with TestClient(app) as test_client:
         yield test_client
@@ -119,7 +126,7 @@ def _call(client: TestClient, name: str, **changes: object) -> Any:  # noqa: ANN
 
 
 def test_a_tabela_cobre_o_router_inteiro() -> None:
-    routes = {r.name for r in router_module.router.routes if isinstance(r, APIRoute)}
+    routes = {r.name for m in _ROUTERS for r in m.router.routes if isinstance(r, APIRoute)}
 
     assert routes == set(_ROUTES)
 
@@ -128,7 +135,8 @@ def test_nenhuma_rota_leva_dado_de_cliente_no_endereco() -> None:
     """Path e query vão para o log de acesso (ADR 12.1.0002)."""
     addressed = {
         param.name
-        for route in router_module.router.routes
+        for module in _ROUTERS
+        for route in module.router.routes
         if isinstance(route, APIRoute)
         for param in (*route.dependant.path_params, *route.dependant.query_params)
     }
