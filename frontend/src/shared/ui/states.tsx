@@ -91,7 +91,7 @@ export function NotAvailableState({ planned, className }: { planned?: PlannedRef
   )
 }
 
-/** Erro de carregamento com retry. Reconhece 403 e "em desenvolvimento" e muda o tom. */
+/** Erro de carregamento com retry. Reconhece 403, o restaurante que só consulta e "em desenvolvimento", e muda o tom. */
 export function ErrorState({
   error,
   onRetry,
@@ -108,6 +108,13 @@ export function ErrorState({
     return (
       <StateFrame icon={Lock} tone="warning" title="Acesso negado" className={className} role="alert">
         Seu papel não permite ver este conteúdo, ou a unidade não está entre as suas. Peça acesso ao dono do restaurante.
+      </StateFrame>
+    )
+  }
+  if (isApiError(error) && error.isReadOnly) {
+    return (
+      <StateFrame icon={Lock} tone="warning" title="O restaurante só pode consultar" className={className} role="alert">
+        {error.message}
       </StateFrame>
     )
   }

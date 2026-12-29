@@ -309,6 +309,17 @@ export type ReverseEntryRequest = Schemas['ReverseEntryRequest']
 export type ModuleSettings = Schemas['ModuleSettingsResponse']
 export type UpdateModuleSettingsRequest = Schemas['UpdateModuleSettingsRequest']
 
+// ── billing: assinatura do restaurante e cobrança (Stages 13.2 e 13.3 do backend) ──
+// Dinheiro viaja em texto decimal com ponto e duas casas (`"150.00"`), nos dois sentidos.
+/** `unit_price` e `monthly_amount` são `null` sem preço definido; `read_only*`, com o bloqueio desligado no servidor. */
+export type Subscription = Schemas['SubscriptionResponse']
+export type SubscriptionStatus = Schemas['SubscriptionStatus']
+export type PaymentMethod = Schemas['PaymentMethod']
+export type IssueChargeRequest = Schemas['IssueChargeRequest']
+/** `paid`: já estava paga, e a assinatura foi estendida; `payment_page_url` só vem na aberta. */
+export type Charge = Schemas['ChargeResponse']
+export type RecordPaymentRequest = Schemas['RecordPaymentRequest']
+
 // ── servidor ────────────────────────────────────────────────────────────────
 /** `GET /health`, na raiz do servidor e sem credencial; `unavailable` vem com 503 (ADR 0.0.0033 do backend). */
 export type HealthResponse = Schemas['HealthResponse']

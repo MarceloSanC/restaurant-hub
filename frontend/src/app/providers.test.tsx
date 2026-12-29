@@ -136,6 +136,7 @@ describe('SETTINGS_SECTIONS', () => {
       escala: 'view_schedule',
       ponto: 'view_timeclock',
       modulos: 'manage_tenant',
+      assinatura: 'manage_tenant',
     })
   })
 

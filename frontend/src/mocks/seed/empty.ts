@@ -1,5 +1,5 @@
 import type { MockDb } from '../db'
-import { DEFAULT_SCHEDULING_SETTINGS } from './defaults'
+import { DEFAULT_BILLING, DEFAULT_SCHEDULING_SETTINGS } from './defaults'
 import { DEMO_PASSWORD, IDS } from './pilot'
 
 /** Semente "empty": restaurante recém-provisionado — exercita os estados vazios. */
@@ -37,6 +37,8 @@ export function seedEmpty(): MockDb {
     ingredients: [],
     stockEntries: [],
     moduleSettings: [],
+    subscriptions: [],
+    billing: { ...DEFAULT_BILLING },
     outbox: [],
   }
 }

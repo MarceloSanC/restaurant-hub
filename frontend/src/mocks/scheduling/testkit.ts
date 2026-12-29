@@ -77,6 +77,8 @@ export function buildDb(schedules: MockSchedule[] = [emptySchedule()], employees
     ingredients: [],
     stockEntries: [],
     moduleSettings: [],
+    subscriptions: [],
+    billing: { unit_price: null, blocks_writes: false, online_payment: false },
     outbox: [],
   }
 }

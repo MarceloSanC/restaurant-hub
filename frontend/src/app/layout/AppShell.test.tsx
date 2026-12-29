@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { addDays, today } from '@/shared/lib/datetime'
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchTransport, setTransport } from '@/shared/api/transport'
@@ -9,7 +10,7 @@ vi.mock('@/shared/config/env', () => ({ env: envState }))
 
 import { RequireAuth } from '@/entities/session'
 import { readStoredSession, spyOnTransport } from '@/test/helpers'
-import { IDS, installMock, loginAs, Providers, setServerModules, type TestAccount } from '@/test/render'
+import { IDS, installMock, loginAs, Providers, setServerModules, setServerSubscription, type TestAccount } from '@/test/render'
 import { AppShell } from './AppShell'
 
 function Where({ label }: { label: string }) {
@@ -141,7 +142,7 @@ describe('AppShell — navegação por papel', () => {
   it('admin da plataforma: escolher empresa e restaurantes; sem seletor de unidade nem rodapé de restaurante', async () => {
     await renderShell('/', 'admin')
     expect(await within(sidebar()).findByRole('link', { name: 'Restaurantes' })).toHaveAttribute('href', '/plataforma/restaurantes')
-    expect(navLabels()).toEqual(['Escolher empresa', 'Restaurantes', 'Configurações'])
+    expect(navLabels()).toEqual(['Escolher empresa', 'Restaurantes', 'Assinaturas', 'Configurações'])
     expect(screen.queryByRole('button', { name: 'Trocar de unidade' })).toBeNull()
     expect(screen.queryByText('Cantina Bella Vista')).toBeNull()
   })
@@ -296,5 +297,57 @@ describe('AppShell — menu no celular', () => {
     await user.click(within(dialog).getByRole('link', { name: 'Funções' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/funcoes'))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull())
+  })
+})
+
+describe('AppShell — aviso da assinatura', () => {
+  async function renderWith(as: TestAccount, dates: Parameters<typeof setServerSubscription>[0], route = '/funcoes', blocks = true) {
+    installMock()
+    setServerSubscription({ billing_day: 1, ...dates }, { blocks_writes: blocks })
+    await loginAs(as)
+    render(
+      <Providers>
+        <RouterProvider router={createMemoryRouter([{ path: '*', element: <AppShell /> }], { initialEntries: [route] })} />
+      </Providers>,
+    )
+    await screen.findByText('Cantina Bella Vista')
+  }
+  const notice = () => screen.findByRole('region', { name: 'Situação da assinatura' })
+
+  it('suspensa: o dono vê que só consulta e o caminho para pagar', async () => {
+    await renderWith('owner', { paid_through: addDays(today(), -30) })
+    expect(await notice()).toHaveTextContent('Assinatura suspensa: o restaurante só pode consultar')
+    expect(within(await notice()).getByRole('link', { name: 'Ver assinatura e pagar' })).toHaveAttribute('href', '/configuracoes/assinatura')
+  })
+
+  it('em atraso: diz a partir de quando só vai consultar', async () => {
+    await renderWith('owner', { paid_through: addDays(today(), -2) })
+    expect(await notice()).toHaveTextContent('Assinatura em atraso')
+    expect(await notice()).toHaveTextContent(/a partir de \d{2}\/\d{2}\/\d{4} o restaurante só vai poder consultar/)
+  })
+
+  it('com o bloqueio desligado no servidor, não promete bloqueio', async () => {
+    await renderWith('owner', { paid_through: addDays(today(), -30) }, '/funcoes', false)
+    expect(await notice()).toHaveTextContent('Assinatura suspensa')
+    expect(await notice()).not.toHaveTextContent('só pode consultar')
+  })
+
+  it('o gerente não recebe o aviso nem pergunta pela assinatura', async () => {
+    installMock()
+    const spy = spyOnTransport()
+    await loginAs('manager')
+    render(
+      <Providers>
+        <RouterProvider router={createMemoryRouter([{ path: '*', element: <AppShell /> }])} />
+      </Providers>,
+    )
+    await screen.findByText('Cantina Bella Vista')
+    expect(spy.to('/subscription')).toHaveLength(0)
+    expect(screen.queryByRole('region', { name: 'Situação da assinatura' })).toBeNull()
+  })
+
+  it('a tela da assinatura já traz o aviso: a faixa não o repete', async () => {
+    await renderWith('owner', { paid_through: addDays(today(), -30) }, '/configuracoes/assinatura')
+    expect(screen.queryByRole('region', { name: 'Situação da assinatura' })).toBeNull()
   })
 })

@@ -1,6 +1,7 @@
 import { API_PREFIX } from '@/shared/api/client'
 import type { Transport } from '@/shared/api/transport'
 import { configureDb, getDb, saveDb } from './db'
+import { refuseWriteWhenReadOnly, registerBillingHandlers } from './handlers/billing'
 import { registerCatalogHandlers } from './handlers/catalog'
 import { registerHubHandlers } from './handlers/hub'
 import { registerIdentityHandlers } from './handlers/identity'
@@ -37,6 +38,7 @@ export function buildMockRouter(): MockRouter {
   registerCatalogHandlers(router)
   registerInventoryHandlers(router)
   registerModuleHandlers(router)
+  registerBillingHandlers(router)
   return router
 }
 
@@ -57,7 +59,7 @@ export function createMockTransport(options: MockOptions = {}): Transport {
     if (latency > 0) await new Promise((resolve) => setTimeout(resolve, latency))
     // O corpo atravessa o "fio" como JSON — o handler nunca segura referência do chamador.
     const body = request.body === undefined ? undefined : (JSON.parse(JSON.stringify(request.body)) as unknown)
-    const response = await router.handle({ ...request, body }, API_PREFIX)
+    const response = refuseWriteWhenReadOnly(request) ?? (await router.handle({ ...request, body }, API_PREFIX))
     if (request.method !== 'GET') saveDb()
     // `undefined` não existe em JSON: handler sem corpo responde `null`, como um 204.
     const empty = response.body === null || response.body === undefined

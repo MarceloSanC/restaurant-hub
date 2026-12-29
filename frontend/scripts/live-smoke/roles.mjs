@@ -73,6 +73,7 @@ const ACCOUNTS = [
  */
 const NAV_ITEMS = [
   { name: 'Restaurantes', path: /^\/plataforma\/restaurantes$/, shown: (role, can) => can('manage_platform') },
+  { name: 'Assinaturas', path: /^\/plataforma\/assinaturas$/, shown: (role, can) => can('manage_platform') },
   { name: 'Equipe', path: /^\/u\/[^/]+\/equipe$/, shown: (role, can) => tenantUnitRole(role) && can('manage_staff') },
   { name: 'Escala', path: /^\/u\/[^/]+\/escala$/, shown: (role, can) => tenantUnitRole(role) && can('view_schedule') },
   { name: 'Estoque', path: /^\/u\/[^/]+\/estoque$/, module: 'inventory', shown: (role, can) => tenantUnitRole(role) && can('manage_stock') },
@@ -88,6 +89,7 @@ const SETTINGS_SECTIONS = [
   { label: 'Escala e validações', path: 'escala', permission: 'view_schedule' },
   { label: 'Ponto', path: 'ponto', permission: 'view_timeclock', module: 'timeclock' },
   { label: 'Módulos', path: 'modulos', permission: 'manage_tenant' },
+  { label: 'Assinatura', path: 'assinatura', permission: 'manage_tenant' },
   { label: 'Aparência', path: 'aparencia' },
   { label: 'Minha conta', path: 'conta' },
   { label: 'Sistema e API', path: 'sistema' },
@@ -205,6 +207,8 @@ async function runAccount(account) {
   // Módulos ligados no restaurante, pela última resposta do servidor. O admin e a demo (sem HTTP) não têm:
   // `moduleOn` cai no default do backend.
   let modules = null
+  // A assinatura, pela última resposta do servidor: só o dono a lê.
+  let subscription = null
   const moduleOn = (name) => !name || (modules?.[name] ?? true)
   page.on('console', (msg) => {
     if (msg.type() === 'error') consoleErrors.push(msg.text())
@@ -214,6 +218,9 @@ async function runAccount(account) {
     if (response.url().includes('/api/v1/')) apiResponses.push({ url: response.url(), status: response.status() })
     if (response.url().endsWith('/api/v1/module-settings') && response.ok() && response.request().method() !== 'OPTIONS') {
       response.json().then((body) => (modules = body.modules), () => {})
+    }
+    if (response.url().endsWith('/api/v1/subscription') && response.ok() && response.request().method() === 'GET') {
+      response.json().then((body) => (subscription = body), () => {})
     }
   })
 
@@ -419,6 +426,19 @@ async function runAccount(account) {
       report(restricted !== expected, label, `restaurantes: ${expected ? 'acessível' : '"Área restrita"'}`, restricted ? 'mostrou Área restrita' : 'não restringiu')
     })
 
+    // Assinaturas da plataforma (GET /platform/subscriptions): só o admin. Não marca pagamento.
+    await step('assinaturas', async () => {
+      await visit(page, '/plataforma/assinaturas', 'Assinaturas')
+      const text = await mainText(page)
+      if (can('manage_platform')) {
+        const rows = await page.$$eval('main ul[aria-label="Assinaturas"] > li', (items) => items.length)
+        const loaded = rows > 0 || text.includes('Nenhum restaurante cadastrado')
+        report(loaded && !/Não foi possível carregar/.test(text), label, `assinaturas: ${rows} restaurante(s) da rota real`, text.slice(0, 160))
+      } else {
+        report(text.includes('Área restrita'), label, 'assinaturas: "Área restrita"', 'não restringiu')
+      }
+    })
+
     // 11. Configurações: as seções que o papel vê.
     await step('configurações', async () => {
       await visit(page, '/configuracoes', null)
@@ -488,6 +508,28 @@ async function runAccount(account) {
         if (args.demo) return
         const on = switches.filter(Boolean).length
         report(on === onServer, label, 'módulos: as chaves ligadas são as do servidor', `${on} na tela, ${onServer} no servidor`)
+      })
+    }
+
+    // Assinatura (GET /subscription, Stage 13.2 do backend): só o dono. O aviso no topo das outras telas
+    // aparece quando o servidor diz que o restaurante só consulta, ou vai passar a só consultar. Não pede
+    // cobrança nenhuma: isso fala com o provedor de pagamento.
+    if (can('manage_tenant')) {
+      await step('assinatura', async () => {
+        await visit(page, '/funcoes', 'Funções')
+        const banner = Boolean(await page.$('[role="region"][aria-label="Situação da assinatura"]'))
+        if (args.demo) report(!banner, label, 'assinatura em dia: sem aviso no topo', 'mostrou o aviso')
+        else {
+          if (!subscription) throw new Error('a tela não leu GET /subscription')
+          const due = ['overdue', 'suspended', 'cancelled'].includes(subscription.status) || subscription.read_only_from !== null
+          report(banner === due, label, `assinatura ${subscription.status}: aviso no topo ${due ? 'presente' : 'ausente'}`, banner ? 'apareceu' : 'não apareceu')
+        }
+        await visit(page, '/configuracoes/assinatura', null)
+        const text = await settingsText(page)
+        const live = text.includes('Assinatura do Restaurant Hub') && text.includes('Próximo período') && !/Acesso negado|Não foi possível carregar/.test(text)
+        report(live, label, 'assinatura: situação e próximo período da rota real', text.slice(0, 160))
+        const payable = args.demo || Number(subscription.monthly_amount ?? 0) > 0
+        report((await hasButton(page, 'Pagar o próximo período')) === payable, label, `assinatura: "Pagar o próximo período" ${payable ? 'presente' : 'ausente, sem valor a cobrar'}`, text.slice(0, 160))
       })
     }
 

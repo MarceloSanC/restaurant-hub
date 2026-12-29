@@ -2,6 +2,7 @@ import {
   Blocks,
   Building2,
   CalendarCog,
+  CreditCard,
   Fingerprint,
   Palette,
   ServerCog,
@@ -20,6 +21,7 @@ const UsersSettingsPage = page(() => import('@/features/users'), 'UsersSettingsP
 const SchedulingSettingsPage = page(() => import('@/features/scheduling-settings'), 'SchedulingSettingsPage')
 const TimeclockSettingsPage = page(() => import('@/features/timeclock'), 'TimeclockSettingsPage')
 const ModulesSettingsPage = page(() => import('@/features/settings'), 'ModulesSettingsPage')
+const SubscriptionPage = page(() => import('@/features/billing'), 'SubscriptionPage')
 const AppearancePage = page(() => import('@/features/settings'), 'AppearancePage')
 const AccountPage = page(() => import('@/features/settings'), 'AccountPage')
 const SystemPage = page(() => import('@/features/settings'), 'SystemPage')
@@ -36,6 +38,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { path: 'escala', label: 'Escala e validações', icon: CalendarCog, element: <SchedulingSettingsPage />, permission: 'view_schedule', group: 'Restaurante' },
   { path: 'ponto', label: 'Ponto', icon: Fingerprint, element: <TimeclockSettingsPage />, permission: 'view_timeclock', module: 'timeclock', group: 'Restaurante', badge: 'Prévia' },
   { path: 'modulos', label: 'Módulos', icon: Blocks, element: <ModulesSettingsPage />, permission: 'manage_tenant', group: 'Restaurante' },
+  { path: 'assinatura', label: 'Assinatura', icon: CreditCard, element: <SubscriptionPage />, permission: 'manage_tenant', group: 'Restaurante' },
   { path: 'aparencia', label: 'Aparência', icon: Palette, element: <AppearancePage />, group: 'Pessoal' },
   { path: 'conta', label: 'Minha conta', icon: UserRound, element: <AccountPage />, group: 'Pessoal' },
   { path: 'sistema', label: 'Sistema e API', icon: ServerCog, element: <SystemPage />, group: 'Pessoal' },

@@ -1,7 +1,7 @@
 import type { DayPeriod, Employee } from '@/shared/api/schema'
 import { addDays, combine, startOfWeek, today, type IsoDate } from '@/shared/lib/datetime'
-import type { MockAssignment, MockBand, MockDb, MockSchedule } from '../db'
-import { DEFAULT_SCHEDULING_SETTINGS } from './defaults'
+import type { MockAssignment, MockBand, MockDb, MockSchedule, MockSubscription } from '../db'
+import { DEFAULT_BILLING, DEFAULT_SCHEDULING_SETTINGS } from './defaults'
 import { seedProducts, seedStock } from './stock'
 
 /**
@@ -187,6 +187,12 @@ function buildSchedule(n: number, firstDay: IsoDate, unitId: string, withViolati
   }
 }
 
+/** Em dia: pagou o período que termina daqui a 20 dias. */
+function seedSubscription(tenantId: string): MockSubscription {
+  const paidThrough = addDays(today(), 20)
+  return { tenant_id: tenantId, trial_ends_on: null, paid_through: paidThrough, billing_day: Number(addDays(paidThrough, 1).slice(8)), cancelled_on: null }
+}
+
 export function seedPilot(): MockDb {
   const week = currentWeek()
   return {
@@ -237,6 +243,8 @@ export function seedPilot(): MockDb {
     products: seedProducts(IDS.restaurant),
     ...seedStock(IDS),
     moduleSettings: [],
+    subscriptions: [seedSubscription(IDS.restaurant)],
+    billing: { ...DEFAULT_BILLING },
     outbox: [],
   }
 }

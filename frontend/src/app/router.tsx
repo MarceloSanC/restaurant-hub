@@ -21,6 +21,7 @@ const SetPasswordPage = page(() => import('@/features/auth'), 'SetPasswordPage')
 const HomePage = page(() => import('@/features/home'), 'HomePage')
 const RestaurantsPage = page(() => import('@/features/platform'), 'RestaurantsPage')
 const ChooseRestaurantPage = page(() => import('@/features/platform'), 'ChooseRestaurantPage')
+const SubscriptionsPage = page(() => import('@/features/billing'), 'SubscriptionsPage')
 const JobFunctionsPage = page(() => import('@/features/job-functions'), 'JobFunctionsPage')
 const EmployeesPage = page(() => import('@/features/employees'), 'EmployeesPage')
 const NewEmployeePage = page(() => import('@/features/employees'), 'NewEmployeePage')
@@ -81,6 +82,7 @@ export const routes = [
     children: [
       { index: true, element: <HomeRoute /> },
       { path: 'plataforma/restaurantes', element: <RestaurantsPage /> },
+      { path: 'plataforma/assinaturas', element: <SubscriptionsPage /> },
       { path: 'funcoes', element: <JobFunctionsPage /> },
       // Path FIXO: é o link do e-mail de publicação (`{APP_BASE_URL}/minha-escala?semana=`).
       { path: 'minha-escala', element: <MySchedulePage /> },

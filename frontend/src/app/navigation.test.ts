@@ -55,7 +55,7 @@ describe('buildNavigation — por papel (todos os módulos ligados, com unidade 
   it('admin da plataforma: escolher empresa e restaurantes — nada de tenant', () => {
     expect(labels(nav('platform_admin', { unitId: null, unitName: null }))).toEqual([
       [null, ['Escolher empresa']],
-      ['Plataforma', ['Restaurantes']],
+      ['Plataforma', ['Restaurantes', 'Assinaturas']],
       [null, ['Configurações']],
     ])
     expect(labels(nav('platform_admin'))).toEqual(labels(nav('platform_admin', { unitId: null })))
