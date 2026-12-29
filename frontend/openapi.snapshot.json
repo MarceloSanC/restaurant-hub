@@ -11557,6 +11557,18 @@
       },
       "type": "array",
       "title": "Items"
+     },
+     "request_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Request Id"
      }
     },
     "additionalProperties": false,
@@ -11565,7 +11577,7 @@
      "items"
     ],
     "title": "PlaceOrderRequest",
-    "description": "O que a mesa pediu desta vez."
+    "description": "O que a mesa pediu desta vez.\n\n`request_id` \u00e9 um UUID sorteado na tela para este envio: repeti-lo com o mesmo valor devolve o\npedido j\u00e1 lan\u00e7ado. Sem ele, cada envio \u00e9 um pedido."
    },
    "PlatformRestaurantResponse": {
     "properties": {
@@ -12341,6 +12353,18 @@
        }
       ],
       "title": "Note"
+     },
+     "request_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Request Id"
      }
     },
     "additionalProperties": false,
@@ -12349,7 +12373,7 @@
      "quantity"
     ],
     "title": "RecordMovementRequest",
-    "description": "Entrada manual ou perda, conforme a rota."
+    "description": "Entrada manual ou perda, conforme a rota.\n\n`request_id` \u00e9 um UUID sorteado por quem envia, para este envio: repeti-lo com o mesmo valor\ndevolve o lan\u00e7amento j\u00e1 gravado. Sem ele, cada envio lan\u00e7a."
    },
    "RecordPaymentRequest": {
     "properties": {
