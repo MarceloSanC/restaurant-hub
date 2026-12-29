@@ -341,6 +341,8 @@ export type SetNotStockRequest = Schemas['SetNotStockRequest']
 export type NotStockMark = Schemas['NotStockResponse']
 /** A baixa de um dia de venda ao lado do que ele baixaria agora; antes da primeira, é a prévia dela. */
 export type SalesDepletion = Schemas['SalesDepletionResponse']
+/** A baixa consultada, com o nome de quem a fez; a resposta da escrita não o traz. */
+export type ConsultedSalesDepletion = Schemas['ConsultedSalesDepletionResponse']
 /** `consumed` é o que a venda gasta pelas fichas de agora; `depleted`, o que está baixado. */
 export type IngredientDepletion = Schemas['IngredientDepletionResponse']
 export type NotDepleted = Schemas['NotDepletedResponse']

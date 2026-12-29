@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { PackageMinus, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import type { IngredientDepletion, SalesDepletion } from '@/shared/api/schema'
+import type { ConsultedSalesDepletion, IngredientDepletion, SalesDepletion } from '@/shared/api/schema'
 import { formatDate, formatInstant, plural } from '@/shared/lib/format'
 import { cn } from '@/shared/lib/utils'
 import { Badge } from '@/shared/ui/badge'
@@ -11,7 +11,7 @@ import { Card, CardContent } from '@/shared/ui/card'
 import { FormError } from '@/shared/ui/field'
 import { toast } from '@/shared/ui/misc'
 import { formatQuantity, stockKeys, useRefreshStock } from '@/entities/inventory'
-import { useAuthorName } from '@/entities/users'
+import { useAuthorLabel } from '@/entities/users'
 import { stockApi } from '../api'
 import { balanceAfter, isClosedByCount, isDayOpen, isPending, isSalePartial, statusOf, type DepletionStatus } from '../lib/depletion'
 import { depletionErrorMessage } from '../lib/messages'
@@ -40,10 +40,10 @@ function announce(day: SalesDepletion, redone: boolean) {
 }
 
 /** Como está o dia, quem o baixou e a ação que falta. */
-export function DepletionSummary({ unitId, depletion, timezone }: { unitId: string; depletion: SalesDepletion; timezone: string | null }) {
+export function DepletionSummary({ unitId, depletion, timezone }: { unitId: string; depletion: ConsultedSalesDepletion; timezone: string | null }) {
   const queryClient = useQueryClient()
   const refresh = useRefreshStock()
-  const authorName = useAuthorName()
+  const authorLabel = useAuthorLabel()
   const status = statusOf(depletion)
   const { label, tone, text } = STATUS[status]
   const redo = status === 'to_redo'
@@ -68,7 +68,7 @@ export function DepletionSummary({ unitId, depletion, timezone }: { unitId: stri
             {depletion.depleted_at && depletion.depleted_by && (
               <p className="text-xs wrap-anywhere text-muted-foreground">
                 Última baixa em <time dateTime={depletion.depleted_at}>{formatInstant(depletion.depleted_at)}</time> ·{' '}
-                {authorName(depletion.depleted_by)}
+                {authorLabel(depletion.depleted_by, depletion.depleted_by_name)}
               </p>
             )}
           </div>

@@ -1,5 +1,6 @@
 import { apiFetch } from '@/shared/api/client'
 import type {
+  ConsultedSalesDepletion,
   CreateIngredientRequest,
   IngredientResponse,
   InvoicePreview,
@@ -76,7 +77,7 @@ export const stockApi = {
     apiFetch<NotStockMark>(`${unitPath(unitId)}/supplier-items/not-stock`, { method: 'PUT', body }),
 
   /** O que o dia gastou e o que está baixado; não grava. 404 `sales_day_not_imported` (Stage 9.6 do backend). */
-  depletion: (unitId: string, day: IsoDate) => apiFetch<SalesDepletion>(depletionUrl(unitId, day)),
+  depletion: (unitId: string, day: IsoDate) => apiFetch<ConsultedSalesDepletion>(depletionUrl(unitId, day)),
   /** Baixa o dia, ou refaz: a nova substitui a anterior, e repetir não soma. */
   deplete: (unitId: string, day: IsoDate) => apiFetch<SalesDepletion>(depletionUrl(unitId, day), { method: 'PUT' }),
 

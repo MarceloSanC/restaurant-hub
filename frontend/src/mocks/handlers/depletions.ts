@@ -1,7 +1,7 @@
-import type { IngredientDepletion, Measure, NotDepleted, SalesDepletion } from '@/shared/api/schema'
+import type { ConsultedSalesDepletion, IngredientDepletion, Measure, NotDepleted, SalesDepletion } from '@/shared/api/schema'
 import { combine, naiveIn, parseIsoDate, type IsoDate } from '@/shared/lib/datetime'
 import { compareBytes } from '@/shared/lib/utils'
-import { actorOf, authorize, tenantOf } from '../auth'
+import { actorOf, authorize, authorNameOf, tenantOf } from '../auth'
 import { getDb, type MockIngredient, type MockSalesDay, type MockUser } from '../db'
 import { invalidRequest, notFound, ok, type MockRequest, type MockRouter } from '../http'
 import { append, balanceOf, BC, ledgerOf, MAX_THOUSANDTHS, refuse, SCALE, toIngredient, written } from './inventory'
@@ -137,7 +137,8 @@ export function registerDepletionHandlers(router: MockRouter): void {
 
   router.get('/units/:unitId/sales-depletions/:day', (req) => {
     const { tenant, unitId, sales } = dayScope(req)
-    return ok(toResponse(tenant, unitId, sales))
+    const day = toResponse(tenant, unitId, sales)
+    return ok({ ...day, depleted_by_name: authorNameOf(tenant, day.depleted_by) } satisfies ConsultedSalesDepletion)
   })
 
   router.put('/units/:unitId/sales-depletions/:day', (req) => {

@@ -7443,7 +7443,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/SalesDepletionResponse"
+         "$ref": "#/components/schemas/ConsultedSalesDepletionResponse"
         }
        }
       }
@@ -8708,6 +8708,90 @@
     ],
     "title": "ConfirmSignupResponse",
     "description": "O link em que o dono define a senha, a mesma tela do convite.\n\nA marca `x-credential` tira a resposta de todo cache (issue #61)."
+   },
+   "ConsultedSalesDepletionResponse": {
+    "properties": {
+     "day": {
+      "type": "string",
+      "format": "date",
+      "title": "Day"
+     },
+     "sales_imported_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Sales Imported At"
+     },
+     "recipes_as_of": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Recipes As Of"
+     },
+     "depleted_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Depleted By"
+     },
+     "depleted_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Depleted At"
+     },
+     "up_to_date": {
+      "type": "boolean",
+      "title": "Up To Date"
+     },
+     "ingredients": {
+      "items": {
+       "$ref": "#/components/schemas/IngredientDepletionResponse"
+      },
+      "type": "array",
+      "title": "Ingredients"
+     },
+     "not_depleted": {
+      "items": {
+       "$ref": "#/components/schemas/NotDepletedResponse"
+      },
+      "type": "array",
+      "title": "Not Depleted"
+     },
+     "depleted_by_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Depleted By Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "day",
+     "sales_imported_at",
+     "recipes_as_of",
+     "depleted_by",
+     "depleted_at",
+     "up_to_date",
+     "ingredients",
+     "not_depleted"
+    ],
+    "title": "ConsultedSalesDepletionResponse",
+    "description": "A baixa consultada; o nome \u00e9 nulo sem baixa, ou quando a conta n\u00e3o tem nome."
    },
    "CopyEmployeeRequest": {
     "properties": {

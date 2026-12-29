@@ -89,10 +89,26 @@ describe('SalesDepletionPage: dar baixa', () => {
     const user = await render()
     await user.click(await screen.findByRole('button', { name: 'Dar baixa' }))
     expect(await screen.findByText('Baixado')).toBeInTheDocument()
-    expect(screen.getByText(/Última baixa em/)).toHaveTextContent('17/12/2026')
+    expect(screen.getByText(/Última baixa em/)).toHaveTextContent(/17\/12\/2026.*· Você$/)
     expect(await line('Tomate italiano')).toHaveTextContent('-1,2 kgSaldo agora 21,3 kg')
     expect(screen.queryByRole('button', { name: /baixa/i })).toBeNull()
     expect((await entriesOf(1))[0]).toMatchObject({ kind: 'sale', sales_day: DAY, delta: '-1.200' })
+  })
+
+  it.each([
+    ['Sílvio Barros', 'Sílvio Barros'],
+    [null, 'Nome não informado'],
+  ])('a baixa do dono, que o gerente não vê na lista de usuários, traz o nome dele: %s', async (name, shown) => {
+    await render({
+      before: () => {
+        sell([PIZZA])
+        const db = getServerDb()
+        const at = '2026-12-17T13:00:00Z'
+        for (const user of db.users) if (user.id === IDS.users.owner) user.name = name
+        db.salesDepletions.push({ unit_id: IDS.centro, day: DAY, first_at: at, depleted_by: IDS.users.owner, depleted_at: at })
+      },
+    })
+    expect(await screen.findByText(/Última baixa em/)).toHaveTextContent(new RegExp(`· ${shown}$`))
   })
 
   it('refazer mostra o que muda e diz que substitui, não soma', async () => {
