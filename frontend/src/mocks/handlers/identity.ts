@@ -495,6 +495,6 @@ export function registerIdentityHandlers(router: MockRouter): void {
     resetDb()
     return noContent()
   })
-  router.get('/health', () => ok({ status: 'ok', version: 'mock', database: 'ok' }))
+  router.get('/health', () => ok({ status: 'ok' }))
 }
 

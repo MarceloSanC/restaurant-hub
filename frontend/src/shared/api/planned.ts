@@ -31,7 +31,6 @@ export const PLANNED = {
   timeclock: { stage: '7.4', title: 'O ponto Control iD (previsto × realizado)' },
   timeclockSettings: { stage: '7.2', title: 'As tolerâncias do ponto' },
   hub: { stage: '8.2', title: 'Os painéis do hub de análise' },
-  health: { stage: '6.3', title: 'O healthcheck do servidor' },
   modules: { stage: null, title: 'A configuração de módulos por restaurante' },
 } as const satisfies Record<string, PlannedRef>
 
@@ -130,12 +129,6 @@ export type ModuleId = 'scheduling' | 'timeclock' | 'hub' | 'inventory' | 'pos' 
 
 export interface ModuleSettings {
   enabled: Record<ModuleId, boolean>
-}
-
-export interface HealthResponse {
-  status: 'ok' | 'degraded'
-  version: string
-  database: 'ok' | 'down'
 }
 
 /** Re-exports convenientes para quem só lida com contratos previstos. */

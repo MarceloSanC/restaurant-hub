@@ -239,9 +239,9 @@ describe('integração com apiFetch', () => {
     expect(error).toHaveBeenCalled()
   })
 
-  it('GET /health e GET /__mock/outbox existem só no mock', async () => {
+  it('GET /health na raiz, como no backend, e a caixa de saída que só existe no mock', async () => {
     setTransport(createMockTransport({ persist: false, latencyMs: 0 }))
-    await expect(apiFetch('/health', { auth: false })).resolves.toEqual({ status: 'ok', version: 'mock', database: 'ok' })
+    await expect(apiFetch('/health', { auth: false, root: true })).resolves.toEqual({ status: 'ok' })
     await expect(apiFetch('/__mock/outbox', { auth: false })).resolves.toEqual([])
   })
 

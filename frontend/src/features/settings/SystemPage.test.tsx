@@ -1,8 +1,8 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PLANNED } from '@/shared/api/planned'
-import { getTransport, setTransport } from '@/shared/api/transport'
+import { getTransport, setTransport, type TransportRequest } from '@/shared/api/transport'
 import { renderPage, type TestAccount } from '@/test/render'
 import { authApi } from '@/entities/session'
 import { appPath } from './api'
@@ -37,30 +37,18 @@ describe('SystemPage (modo demonstração)', () => {
 
     const rows = within(screen.getByRole('table')).getAllByRole('row')
     expect(rows).toHaveLength(Object.keys(PLANNED).length + 1)
-    const health = screen.getByText(PLANNED.health.title).closest('tr') as HTMLElement
-    expect(within(health).getByText('Stage 6.3')).toBeInTheDocument()
-    expect(within(health).getByText('Prévia com dados de exemplo')).toBeInTheDocument()
+    const timeclock = screen.getByText(PLANNED.timeclock.title).closest('tr') as HTMLElement
+    expect(within(timeclock).getByText('Stage 7.4')).toBeInTheDocument()
+    expect(within(timeclock).getByText('Prévia com dados de exemplo')).toBeInTheDocument()
     const gap = screen.getByText(PLANNED.restaurantList.title).closest('tr') as HTMLElement
     expect(within(gap).getByText('Lacuna — sem Stage')).toBeInTheDocument()
     expect(screen.getByText(/recursos previstos: \d+ com stage definida/i)).toBeInTheDocument()
   })
 
-  it('verifica o servidor sob demanda', async () => {
+  it('não oferece verificar o servidor: a demonstração não tem um', async () => {
     await render()
-    const user = userEvent.setup()
-    expect(screen.queryByText('Servidor respondendo')).not.toBeInTheDocument()
-    await user.click(await screen.findByRole('button', { name: 'Verificar o servidor' }))
-    expect(await screen.findByText('Servidor respondendo')).toBeInTheDocument()
-    expect(screen.getByText(/versão mock · banco de dados disponível/i)).toBeInTheDocument()
-  })
-
-  it('mostra falha de rede na verificação do servidor', async () => {
-    await render()
-    const user = userEvent.setup()
-    const real = getTransport()
-    setTransport(async (request) => (request.url.endsWith('/health') ? { status: 0, body: null } : real(request)))
-    await user.click(await screen.findByRole('button', { name: 'Verificar o servidor' }))
-    expect(await screen.findByText('O servidor não respondeu')).toBeInTheDocument()
+    expect(await screen.findByText('Demonstração')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Verificar o servidor' })).not.toBeInTheDocument()
   })
 
   it('lista a caixa de saída simulada com o link de definir senha', async () => {
@@ -113,16 +101,42 @@ describe('SystemPage (modo live)', () => {
 
   it('não oferece as ferramentas de demonstração e marca os recursos como em desenvolvimento', async () => {
     await render('employee')
-    const user = userEvent.setup()
     expect(await screen.findByText('API real')).toBeInTheDocument()
     expect(screen.queryByText('Ferramentas de demonstração')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Restaurar dados de demonstração' })).not.toBeInTheDocument()
     expect(screen.getAllByText('Em desenvolvimento')).toHaveLength(Object.keys(PLANNED).length)
     expect(screen.queryByText('Prévia com dados de exemplo')).not.toBeInTheDocument()
+  })
 
-    await user.click(screen.getByRole('button', { name: 'Verificar o servidor' }))
-    await waitFor(() => expect(screen.getByText('Verificação do servidor em desenvolvimento')).toBeInTheDocument())
-    expect(screen.getByText(/chega com a stage 6\.3 do backend/i)).toBeInTheDocument()
+  it('verifica o servidor sob demanda, na raiz e sem credencial (GET /health)', async () => {
+    await render()
+    const user = userEvent.setup()
+    const requests: TransportRequest[] = []
+    const real = getTransport()
+    setTransport(async (request) => {
+      if (request.url.includes('health')) requests.push(request)
+      return real(request)
+    })
+    const button = await screen.findByRole('button', { name: 'Verificar o servidor' })
+    expect(requests).toHaveLength(0)
+    await user.click(button)
+    expect(await screen.findByText('Servidor no ar')).toBeInTheDocument()
+    expect(requests).toHaveLength(1)
+    expect(requests[0]).toMatchObject({ method: 'GET', url: '/health' })
+    expect(requests[0]?.headers).not.toHaveProperty('Authorization')
+  })
+
+  it.each([
+    ['503 do backend: o banco não responde', { status: 503, body: { status: 'unavailable' } }, 'Servidor no ar, banco de dados sem resposta'],
+    ['503 de um proxy: não se sabe do servidor', { status: 503, body: 'Service Unavailable' }, 'O servidor não respondeu'],
+    ['sem rede', { status: 0, body: null }, 'O servidor não respondeu'],
+  ])('%s', async (_, response, title) => {
+    await render()
+    const user = userEvent.setup()
+    const real = getTransport()
+    setTransport(async (request) => (request.url === '/health' ? response : real(request)))
+    await user.click(await screen.findByRole('button', { name: 'Verificar o servidor' }))
+    expect(await screen.findByText(title)).toBeInTheDocument()
   })
 })
 

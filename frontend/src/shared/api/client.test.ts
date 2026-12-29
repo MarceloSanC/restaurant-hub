@@ -66,6 +66,12 @@ describe('buildUrl', () => {
     expect(buildUrl('/job-functions', {})).toBe('/api/v1/job-functions')
   })
 
+  it('rota na raiz do servidor (`root`) sai sem o prefixo', async () => {
+    const transport = install({ status: 200, body: { status: 'ok' } })
+    await apiFetch('/health', { root: true, auth: false })
+    expect(call(transport).url).toBe('/health')
+  })
+
   it('serializa string, número e booleano e descarta null/undefined', () => {
     expect(buildUrl('/x', { a: 'b', n: 10, zero: 0, on: true, off: false, vazio: '', nulo: null, indef: undefined })).toBe(
       '/api/v1/x?a=b&n=10&zero=0&on=true&off=false&vazio=',

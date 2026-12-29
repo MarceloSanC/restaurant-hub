@@ -13,6 +13,8 @@ export interface RequestOptions {
   signal?: AbortSignal
   /** `false` para rotas públicas (login, refresh, definir senha). Default: `true`. */
   auth?: boolean
+  /** `true` para rota na raiz do servidor, fora de `/api/v1` (hoje só `GET /health`). */
+  root?: boolean
   /**
    * Marca a rota como PREVISTA (o backend ainda não a expõe). No modo `live` o cliente
    * não chama a rede: lança `ApiError` `not_available` com a Stage que a entrega, e a
@@ -44,20 +46,20 @@ export function configureAuth(handlers: AuthHandlers | null): void {
   auth = handlers
 }
 
-export function buildUrl(path: string, query?: Record<string, QueryValue>): string {
+export function buildUrl(path: string, query?: Record<string, QueryValue>, prefix: string = API_PREFIX): string {
   const search = new URLSearchParams()
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value === undefined || value === null) continue
     search.set(key, String(value))
   }
   const qs = search.toString()
-  return `${API_PREFIX}${path}${qs ? `?${qs}` : ''}`
+  return `${prefix}${path}${qs ? `?${qs}` : ''}`
 }
 
 /**
  * Cliente HTTP tipado — o ÚNICO caminho de rede do app.
  *
- * - Prefixa `/api/v1`, serializa query e corpo JSON.
+ * - Prefixa `/api/v1` (salvo `root`), serializa query e corpo JSON.
  * - Injeta `Authorization: Bearer` pela porta de auth.
  * - 401 numa rota autenticada → renova a sessão UMA vez (single-flight na entity
  *   `session`) e repete; se a renovação falhar, encerra a sessão.
@@ -95,7 +97,7 @@ async function send(path: string, options: RequestOptions, useAuth: boolean): Pr
   try {
     return await getTransport()({
       method: options.method ?? 'GET',
-      url: buildUrl(path, options.query),
+      url: buildUrl(path, options.query, options.root ? '' : API_PREFIX),
       headers,
       body: options.body,
       signal: options.signal,
