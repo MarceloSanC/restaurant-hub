@@ -11,6 +11,7 @@ technical da Stage cita.
 | `invoice-and-recipe.mjs` | `node scripts/live-smoke/invoice-and-recipe.mjs` | o caminho completo da nota de compra e da ficha técnica, em largura de celular, com XML **fictício** (`src/test/nfe.ts`). **Grava** no restaurante da conta: use um de teste. Variáveis no cabeçalho do arquivo |
 | `table-orders.mjs` | `node scripts/live-smoke/table-orders.mjs --out <arquivo>` | mesas, pedidos e cozinha com o dono e a funcionária ao mesmo tempo, cada um no seu navegador (Stage 11.1): módulo desligado e ligado, abrir a mesma mesa, pedido no celular de 375 px, encerrar com pendência, versão velha na cozinha, queda de rede, tela fixa, troca do QR code. **Grava**: liga "Pedidos em mesa", cadastra um produto com preço se o cardápio estiver vazio e deixa uma mesa desativada. Precisa de `API_URL`; `--shots <pasta>` guarda as telas |
 | `courier-run.mjs` | `node scripts/live-smoke/courier-run.mjs --out <arquivo>` | a página do entregador num celular de 375 px (Stage 12.2): saída em montagem e em rota, código fora do endereço e das URLs, recarregar, marcar, queda de sinal com reenvio, parada que a equipe marcou antes, link trocado e última parada. **Grava** um entregador, cinco entregas inventadas e duas saídas. Precisa de `API_URL`; `--shots <pasta>` guarda as telas |
+| `product-import.mjs` | `node scripts/live-smoke/product-import.mjs --out <arquivo>` | a importação de produtos do Eyemobile, com o dono e o gerente, em 375 px (Stage 10.3): sem as chaves, prévia que não grava, nome e grupo conferidos, produto ligado sem mudar o resto, código usado por outra pessoa no meio e segunda leitura. **Grava** as chaves e os produtos: precisa de um restaurante sem chaves e do backend apontado para o Eyemobile falso (cabeçalho do arquivo) |
 | `me-units.mjs` | `node scripts/live-smoke/me-units.mjs` | unidades da sessão pelo `GET /me` (Stage 2.1; variáveis no cabeçalho do arquivo) |
 
 O esperado de cada papel em `roles.mjs` sai do mapa papel → permissões do backend
@@ -66,7 +67,8 @@ contagem saem como `PULADO`. Sem escala criada na semana corrente, a verificaç�
 | `LIVE_PASSWORD` | sim | senha comum das contas |
 | `LIVE_ADMIN`, `LIVE_OWNER`, `LIVE_MANAGER`, `LIVE_HR`, `LIVE_EMPLOYEE` | não | e-mail de cada papel; o papel sem conta sai como `PULADO` |
 | `SPA_URL` | não | default `http://localhost:5173` |
-| `API_URL` | não | só o `table-orders.mjs` e o `courier-run.mjs`; default `http://localhost:8000` |
+| `API_URL` | não | só os roteiros que preparam pela API (`table-orders.mjs`, `courier-run.mjs`, `product-import.mjs`); default `http://localhost:8000` |
+| `POS_ACCESS_KEY`, `POS_SECRET_KEY` | só no `product-import.mjs` | as chaves que o Eyemobile falso aceita |
 | `CHROME_PATH` | não | caminho do Chrome, se não estiver no lugar usual |
 | `LIVE_TIMEOUT_MS` | não | espera máxima por tela, default `15000` |
 
