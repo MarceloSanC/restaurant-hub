@@ -107,9 +107,9 @@ dono porque o gerente que ligasse a unidade dele à loja de outra veria o fatura
 
 Pela fachada de leitura (`application/facade.py`), que não autoriza (quem consome já autorizou):
 
-- **a venda de um dia**, por código no PDV, com o instante da importação. A baixa de estoque (9.6)
-  guarda esse instante com o que calculou: se ele mudou, o dia foi enviado de novo, e ela compara os
-  produtos antes de refazer, porque o reenvio pode trazer a mesma venda.
+- **a venda de um dia**, por código no PDV, com o instante da importação. A baixa de estoque
+  compara o consumo do dia com o que já baixou, e não o instante: o reenvio pode trazer a mesma
+  venda, e a ficha pode mudar sem reenvio ([`stock-ledger.md`](../inventory/stock-ledger.md) §9).
   Código sem produto no `catalog` é pendência, e não erro
   ([ADR 0.0.0034](../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md) §2);
 - **o faturamento por dia** num intervalo, para o hub.

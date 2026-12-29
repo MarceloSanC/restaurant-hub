@@ -672,9 +672,10 @@ NON_WRITING_PORTS: dict[str, str] = {
     "ClockSourceCatalog": "timeclock lê da configuração os relógios da unidade (Stage 7.4)",
     "ScheduleReadPort": "timeclock lê a escala pela fachada de scheduling (Stage 7.4)",
     "UnitTimezonePort": "timeclock lê o fuso da unidade pela fachada de identity (Stage 7.4)",
-    "UnitTimezoneReader": "delivery e pos leem o fuso da unidade em identity; não grava",
+    "UnitTimezoneReader": "delivery, pos e inventory leem o fuso da unidade em identity; não grava",
     "InvoiceReader": "inventory lê o XML da nota em memória (Stage 9.3); não grava",
     "SalesFeed": "pos lê a venda no PDV do restaurante (Stage 10.2); não grava",
+    "SalesReadPort": "inventory lê a venda do dia pela fachada de pos (Stage 9.6); não grava",
     "Clock": "lê a hora; não grava",
     "IdGenerator": "gera o identificador em memória; não grava",
     "EmailSender": (

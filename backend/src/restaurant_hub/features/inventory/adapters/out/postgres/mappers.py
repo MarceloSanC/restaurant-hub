@@ -7,6 +7,10 @@ from sqlalchemy import Row
 
 from restaurant_hub.features.inventory.domain.entities.ingredient import Ingredient
 from restaurant_hub.features.inventory.domain.entities.received_invoice import ReceivedInvoice
+from restaurant_hub.features.inventory.domain.entities.sales_depletion import (
+    SalesDayAddress,
+    SalesDepletion,
+)
 from restaurant_hub.features.inventory.domain.entities.stock_entry import (
     EntryKind,
     EntryStamp,
@@ -31,6 +35,7 @@ from restaurant_hub.features.inventory.domain.value_objects.invoice_origin impor
     InvoiceOrigin,
 )
 from restaurant_hub.features.inventory.domain.value_objects.measure import Measure
+from restaurant_hub.features.inventory.domain.value_objects.sales_day_origin import SalesDayOrigin
 from restaurant_hub.features.inventory.domain.value_objects.stock_address import StockAddress
 
 
@@ -70,6 +75,8 @@ def entry_to_row(entry: StockEntry) -> dict[str, Any]:
         "reverses": entry.reverses,
         "invoice_id": None if entry.invoice is None else entry.invoice.invoice_id,
         "invoice_item": None if entry.invoice is None else entry.invoice.item_number,
+        "sales_day": None if entry.sales is None else entry.sales.day,
+        "sales_revision": None if entry.sales is None else entry.sales.revision,
     }
 
 
@@ -88,6 +95,7 @@ def row_to_entry(row: Row[Any]) -> StockEntry:
         invoice=None
         if row.invoice_id is None
         else InvoiceOrigin(InvoiceId(row.invoice_id), row.invoice_item),
+        sales=None if row.sales_day is None else SalesDayOrigin(row.sales_day, row.sales_revision),
     )
 
 
@@ -154,4 +162,30 @@ def row_to_invoice(row: Row[Any]) -> ReceivedInvoice:
         reversal=None
         if row.reversed_at is None
         else EntryStamp(row.reversed_by, _utc(row.reversed_at)),
+    )
+
+
+# Stage 9.6 — baixa pela venda do dia.
+
+
+def depletion_to_row(depletion: SalesDepletion) -> dict[str, Any]:
+    """`SalesDepletion` → colunas de `sales_depletions`."""
+    return {
+        "tenant_id": depletion.address.tenant_id,
+        "unit_id": depletion.address.unit_id,
+        "day": depletion.address.day,
+        "revision": depletion.revision,
+        "first_depleted_at": depletion.first_at,
+        "depleted_by": depletion.stamp.recorded_by,
+        "depleted_at": depletion.stamp.recorded_at,
+    }
+
+
+def row_to_depletion(row: Row[Any]) -> SalesDepletion:
+    """Linha de `sales_depletions` → `SalesDepletion`."""
+    return SalesDepletion(
+        address=SalesDayAddress(TenantId(row.tenant_id), UnitId(row.unit_id), row.day),
+        revision=row.revision,
+        first_at=_utc(row.first_depleted_at),
+        stamp=EntryStamp(row.depleted_by, _utc(row.depleted_at)),
     )

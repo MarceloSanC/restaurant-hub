@@ -399,13 +399,22 @@ from restaurant_hub.features.inventory.adapters.inbound.http import (
 from restaurant_hub.features.inventory.adapters.inbound.http import (
     router as inventory_router_module,
 )
+from restaurant_hub.features.inventory.adapters.inbound.http import (
+    sales_depletions_router as inventory_sales_depletions_router_module,
+)
 from restaurant_hub.features.inventory.adapters.out.catalog.local_product_read_adapter import (
     LocalProductReadAdapter,
 )
 from restaurant_hub.features.inventory.adapters.out.identity.local_access_guard import (
     LocalAccessGuard as InventoryLocalAccessGuard,
 )
+from restaurant_hub.features.inventory.adapters.out.identity.local_unit_timezone_reader import (
+    LocalUnitTimezoneReader as InventoryUnitTimezoneReader,
+)
 from restaurant_hub.features.inventory.adapters.out.nfe.xml_invoice_reader import XmlInvoiceReader
+from restaurant_hub.features.inventory.adapters.out.pos.local_sales_read_adapter import (
+    LocalSalesReadAdapter,
+)
 from restaurant_hub.features.inventory.adapters.out.postgres.ingredient_repository import (
     PostgresIngredientRepository,
 )
@@ -414,6 +423,9 @@ from restaurant_hub.features.inventory.adapters.out.postgres.invoice_repository 
 )
 from restaurant_hub.features.inventory.adapters.out.postgres.recipe_repository import (
     PostgresRecipeRepository,
+)
+from restaurant_hub.features.inventory.adapters.out.postgres.sales_depletion_repository import (
+    PostgresSalesDepletionRepository,
 )
 from restaurant_hub.features.inventory.adapters.out.postgres.stock_entry_repository import (
     PostgresStockEntryRepository,
@@ -430,7 +442,13 @@ from restaurant_hub.features.inventory.application.use_cases.create_ingredient i
 from restaurant_hub.features.inventory.application.use_cases.delete_ingredient import (
     DeleteIngredientUseCase,
 )
+from restaurant_hub.features.inventory.application.use_cases.deplete_sales_day import (
+    DepleteSalesDayUseCase,
+)
 from restaurant_hub.features.inventory.application.use_cases.get_recipe import GetRecipeUseCase
+from restaurant_hub.features.inventory.application.use_cases.get_sales_depletion import (
+    GetSalesDepletionUseCase,
+)
 from restaurant_hub.features.inventory.application.use_cases.link_supplier_item import (
     LinkSupplierItemUseCase,
 )
@@ -587,6 +605,7 @@ from restaurant_hub.features.pos.adapters.out.postgres.sales_day_repository impo
 from restaurant_hub.features.pos.adapters.out.postgres.shop_link_repository import (
     PostgresShopLinkRepository,
 )
+from restaurant_hub.features.pos.application.facade import SalesReadFacade
 from restaurant_hub.features.pos.application.ports.out.access_guard import (
     AccessGuard as PosAccessGuard,
 )
@@ -1097,6 +1116,10 @@ class ApplicationDependencies:
     billing_handle_payment_notice: HandlePaymentNoticeUseCase | None
     billing_notice_authenticator: NoticeAuthenticator | None
 
+    # --- inventory, baixa pela venda do dia (Stage 9.6) -----------------------
+    inventory_deplete_sales_day: DepleteSalesDayUseCase
+    inventory_get_sales_depletion: GetSalesDepletionUseCase
+
     # --- operação (issue #329) -----------------------------------------------
     # A sonda do `GET /health`, com `Engine` próprio (ADR 0.0.0033).
     database_health_check: DatabaseHealthCheck
@@ -1405,6 +1428,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     timeclock_links = PostgresClockPersonLinkRepository(engine)
     timeclock_config = PostgresToleranceConfigRepository(engine)
     # Uma `IdentityUnitFacade` só (ADR 4.1.0005), lida por timeclock e delivery.
+    # Inventory também a lê, na baixa pela venda do dia (Stage 9.6).
     unit_timezones = IdentityUnitFacade(get_unit_timezone=GetUnitTimezoneUseCase(units=units))
     timeclock_timezones = LocalUnitTimezone(unit_timezones)
     timeclock_staff = TimeclockLocalStaffReadAdapter(
@@ -1456,6 +1480,12 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             ),
         )
     )
+
+    # Baixa pela venda do dia (Stage 9.6): a venda vem da fachada de pos, sobre a **mesma**
+    # instância de repositório das rotas de pos, e o fuso, da fachada da unidade.
+    inventory_sales = LocalSalesReadAdapter(SalesReadFacade(sales=pos_sales))
+    inventory_timezones = InventoryUnitTimezoneReader(unit_timezones)
+    inventory_depletions = PostgresSalesDepletionRepository(engine)
 
     return ApplicationDependencies(
         identity_authenticate_user=AuthenticateUserUseCase(
@@ -2181,6 +2211,26 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             if cfg.asaas_webhook_token is not None
             else None
         ),
+        inventory_deplete_sales_day=DepleteSalesDayUseCase(
+            sales=inventory_sales,
+            products=inventory_products,
+            recipes=inventory_recipes,
+            ingredients=inventory_ingredients,
+            timezones=inventory_timezones,
+            depletions=inventory_depletions,
+            clock=clock,
+            guard=inventory_access_guard,
+        ),
+        inventory_get_sales_depletion=GetSalesDepletionUseCase(
+            sales=inventory_sales,
+            products=inventory_products,
+            recipes=inventory_recipes,
+            ingredients=inventory_ingredients,
+            timezones=inventory_timezones,
+            depletions=inventory_depletions,
+            clock=clock,
+            guard=inventory_access_guard,
+        ),
         database_health_check=DatabaseHealthCheck(cfg.database_url),
     )
 
@@ -2517,6 +2567,18 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         }
     )
 
+    # Inventory, baixa pela venda do dia (Stage 9.6).
+    overrides.update(
+        {
+            inventory_sales_depletions_router_module._get_deplete_sales_day: lambda: (
+                deps.inventory_deplete_sales_day
+            ),
+            inventory_sales_depletions_router_module._get_get_sales_depletion: lambda: (
+                deps.inventory_get_sales_depletion
+            ),
+        }
+    )
+
     return HttpWiring(
         routers=(
             router_module.router,
@@ -2535,6 +2597,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             billing_payment_router_module.router,
             *billing_notice_routers,
             timeclock_router_module.router,
+            inventory_sales_depletions_router_module.router,
         ),
         register_error_handlers=(
             error_handlers_module.register_identity_error_handlers,

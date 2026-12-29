@@ -93,6 +93,8 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     "recipe_items",
     "recipes",
     "stock_entries",
+    # Stage 9.6 — os dias baixados, depois dos lançamentos que os apontam.
+    "sales_depletions",
     # Stage 9.4 — as notas, depois dos lançamentos que as apontam, e as ligações de item.
     "invoices",
     "supplier_item_links",

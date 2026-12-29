@@ -29,13 +29,16 @@ from restaurant_hub.features.inventory.application.errors import (
     InvoiceTooLargeError,
     ProductNotFoundError,
     RecipeVersionConflictError,
+    SalesDayNotImportedError,
     StockEntryNotFoundError,
+    UnitTimezoneUnavailableError,
     UnreadableInvoiceError,
 )
 from restaurant_hub.features.inventory.domain.exceptions.errors import (
     DuplicateRecipeIngredientError,
     EntryAlreadyReversedError,
     EntryBelongsToInvoiceError,
+    EntryBelongsToSalesDayError,
     EntryNotReversibleError,
     EntryPrecedesCountError,
     InvalidConversionFactorError,
@@ -94,6 +97,10 @@ INVENTORY_ERROR_STATUS: Final[dict[type[InventoryFailure], int]] = {
     DuplicateRecipeIngredientError: HTTP_UNPROCESSABLE,
     # Entrada por totalidade: a versão esperada negativa já para no schema.
     InvalidRecipeVersionError: HTTP_UNPROCESSABLE,
+    # Stage 9.6 — baixa pela venda do dia.
+    SalesDayNotImportedError: HTTP_NOT_FOUND,
+    UnitTimezoneUnavailableError: HTTP_CONFLICT,
+    EntryBelongsToSalesDayError: HTTP_CONFLICT,
 }
 
 _CAMEL_BOUNDARY: Final = re.compile(r"(?<!^)(?=[A-Z])")

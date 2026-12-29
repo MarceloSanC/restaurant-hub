@@ -17,16 +17,15 @@ from restaurant_hub.features.inventory.adapters.out.postgres import mappers
 from restaurant_hub.features.inventory.adapters.out.postgres.integrity_errors import violates
 from restaurant_hub.features.inventory.adapters.out.postgres.stock_entry_repository import (
     entry_history,
+    hold_ingredients,
     locked_position,
 )
 from restaurant_hub.features.inventory.adapters.out.postgres.tables import (
     UQ_INVOICES_ACTIVE_ACCESS_KEY,
-    ingredients,
     invoices,
     stock_entries,
 )
 from restaurant_hub.features.inventory.application.errors import (
-    IngredientNotFoundError,
     InvoiceAlreadyReceivedError,
     InvoiceNotFoundError,
 )
@@ -65,7 +64,7 @@ class PostgresInvoiceRepository:
         try:
             with self._engine.begin() as connection:
                 connection.execute(invoices.insert().values(mappers.invoice_to_row(invoice)))
-                _hold_ingredients(connection, invoice.tenant_id, ingredient_ids)
+                hold_ingredients(connection, invoice.tenant_id, ingredient_ids)
                 _append(connection, decide(_positions(connection, invoice, ingredient_ids)))
         except IntegrityError as error:
             if violates(error, UQ_INVOICES_ACTIVE_ACCESS_KEY):
@@ -150,21 +149,6 @@ class PostgresInvoiceRepository:
                 statement.order_by(*(column.desc() for column in order)).limit(limit)
             ).all()
         return tuple(mappers.row_to_invoice(row) for row in rows)
-
-
-def _hold_ingredients(
-    connection: Connection, tenant_id: TenantId, ingredient_ids: frozenset[IngredientId]
-) -> None:
-    """Os insumos existem, e nenhum é apagado até o fim da transação."""
-    found = connection.execute(
-        select(ingredients.c.id)
-        .where(ingredients.c.tenant_id == tenant_id, ingredients.c.id.in_(ingredient_ids))
-        .order_by(ingredients.c.id)
-        .with_for_update(key_share=True, read=True)
-    ).scalars()
-    missing = ingredient_ids - set(found)
-    if missing:
-        raise IngredientNotFoundError(min(missing))
 
 
 def _positions(

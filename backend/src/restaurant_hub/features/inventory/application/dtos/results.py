@@ -5,7 +5,7 @@ Quantidade e saldo saem escritos na escala da unidade de medida do insumo.
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from restaurant_hub.features.inventory.application.ports.out.product_read_port import ProductRecord
@@ -45,7 +45,7 @@ class StockEntryResult:
 
     Attributes:
         number: a posição no livro do insumo na unidade.
-        kind: `receipt`, `loss`, `count`, `reversal` ou `invoice`.
+        kind: `receipt`, `loss`, `count`, `reversal`, `invoice` ou `sale`.
         delta: a variação, com sinal.
         balance_after: o saldo depois dele; na contagem, a quantidade contada.
         negative: o saldo ficou negativo (ADR 9.2.0001 §4).
@@ -54,6 +54,7 @@ class StockEntryResult:
         note: a observação, se houve.
         reverses: no estorno, o número do lançamento desfeito.
         invoice_id: na entrada por nota, a nota recebida.
+        sales_day: na baixa pela venda, o dia vendido.
     """
 
     number: int
@@ -66,6 +67,7 @@ class StockEntryResult:
     note: str | None
     reverses: int | None
     invoice_id: str | None
+    sales_day: date | None
 
 
 def to_ingredient_result(ingredient: Ingredient) -> IngredientResult:
@@ -97,6 +99,7 @@ def to_stock_entry_result(entry: StockEntry, measure: Measure) -> StockEntryResu
         note=entry.stamp.note,
         reverses=entry.reverses,
         invoice_id=None if entry.invoice is None else entry.invoice.invoice_id,
+        sales_day=None if entry.sales is None else entry.sales.day,
     )
 
 
