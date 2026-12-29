@@ -116,6 +116,7 @@ describe('AppShell — navegação por papel', () => {
       'Escala',
       'PontoPrévia',
       'Estoque',
+      'Vendas',
       'Mesas',
       'Cozinha',
       'Minha escala',

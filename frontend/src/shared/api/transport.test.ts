@@ -37,6 +37,13 @@ describe('fetchTransport', () => {
     expect(result).toEqual({ status: 201, body: { id: '1' } })
   })
 
+  it('arquivo (`Blob`) vai como está, sem virar JSON', async () => {
+    const fetchMock = stubFetch(new Response('{}', { status: 200 }))
+    const file = new Blob(['dia;codigo'], { type: 'text/csv' })
+    await fetchTransport({ method: 'POST', url: '/api/v1/x', headers: {}, body: file })
+    expect(fetchMock.mock.calls[0]?.[1]?.body).toBe(file)
+  })
+
   it('sem corpo não envia body; null vira "null"', async () => {
     const fetchMock = stubFetch(new Response('[]', { status: 200 }))
     await fetchTransport({ method: 'GET', url: '/api/v1/x', headers: {}, body: undefined })

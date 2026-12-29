@@ -33,11 +33,11 @@ describe('catálogo de módulos', () => {
     expect(MODULES.filter((m) => !m.optional).map((m) => m.id)).toEqual(['scheduling'])
   })
 
-  it('disponibilidade: escala, estoque e pedidos em mesa reais; ponto e hub em prévia; os outros Steps 10+ planejados', () => {
-    expect(MODULES.filter((m) => m.availability === 'live').map((m) => m.id)).toEqual(['scheduling', 'inventory', 'table-orders'])
+  it('disponibilidade: escala, estoque, vendas e pedidos em mesa reais; ponto e hub em prévia; delivery planejado', () => {
+    expect(MODULES.filter((m) => m.availability === 'live').map((m) => m.id)).toEqual(['scheduling', 'inventory', 'pos', 'table-orders'])
     expect(MODULES.filter((m) => m.availability === 'preview').map((m) => m.id)).toEqual(['timeclock', 'hub'])
-    expect(MODULES.filter((m) => m.availability === 'planned').map((m) => m.id)).toEqual(['pos', 'delivery'])
-    expect(MODULES.filter((m) => m.availability === 'planned').every((m) => m.step >= 10)).toBe(true)
+    expect(MODULES.filter((m) => m.availability === 'planned').map((m) => m.id)).toEqual(['delivery'])
+    expect(MODULES.filter((m) => m.availability === 'planned').every((m) => m.step >= 12)).toBe(true)
     expect(AVAILABILITY_LABELS).toEqual({ live: 'Disponível', preview: 'Prévia', planned: 'Planejado' })
   })
 
@@ -49,7 +49,7 @@ describe('catálogo de módulos', () => {
 })
 
 describe('módulos ligados, lidos do servidor', () => {
-  const ON_BY_DEFAULT = { scheduling: true, timeclock: true, hub: true, inventory: true, pos: false, 'table-orders': false, delivery: false }
+  const ON_BY_DEFAULT = { scheduling: true, timeclock: true, hub: true, inventory: true, pos: true, 'table-orders': false, delivery: false }
 
   function renderModules(tenantId: string | null = IDS.restaurant) {
     const client = createTestQueryClient()

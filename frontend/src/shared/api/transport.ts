@@ -14,7 +14,7 @@ export interface TransportRequest {
   /** Path com prefixo e query string (`/api/v1/units/u1/employees?include_inactive=true`). */
   url: string
   headers: Record<string, string>
-  /** `Blob` segue como está (o XML da nota); o resto vai em JSON. */
+  /** `Blob` (arquivo) segue como está; o resto vai em JSON. */
   body: unknown
   signal?: AbortSignal
 }

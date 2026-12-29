@@ -45,6 +45,8 @@ const NewOrderPage = page(() => import('@/features/table-orders'), 'NewOrderPage
 const TableCodesPage = page(() => import('@/features/table-orders'), 'TableCodesPage')
 const KitchenPage = page(() => import('@/features/table-orders'), 'KitchenPage')
 const KitchenScreenPage = page(() => import('@/features/table-orders'), 'KitchenScreenPage')
+const SalesPage = page(() => import('@/features/sales'), 'SalesPage')
+const ImportSalesPage = page(() => import('@/features/sales'), 'ImportSalesPage')
 const HubPage = page(() => import('@/features/hub'), 'HubPage')
 const ModulesOverviewPage = page(() => import('@/features/modules'), 'ModulesOverviewPage')
 const ModulePage = page(() => import('@/features/modules'), 'ModulePage')
@@ -148,6 +150,14 @@ export const routes = [
               { path: 'contagem', element: <StockCountPage /> },
               { path: 'notas', element: <InvoicesPage /> },
               { path: 'notas/nova', element: <ReceiveInvoicePage /> },
+            ],
+          },
+          {
+            path: 'vendas',
+            element: <ModuleRoute id="pos" />,
+            children: [
+              { index: true, element: <SalesPage /> },
+              { path: 'importar', element: <ImportSalesPage /> },
             ],
           },
           { path: 'mesas', element: <TablesPage /> },

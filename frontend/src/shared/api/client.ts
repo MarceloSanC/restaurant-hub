@@ -8,7 +8,7 @@ type QueryValue = string | number | boolean | null | undefined
 
 export interface RequestOptions {
   method?: HttpMethod
-  /** Vai em JSON; um `Blob` vai como está, com o tipo dele (o arquivo da nota de compra). */
+  /** Vai em JSON; um `Blob` (arquivo) vai como está, com o tipo dele. */
   body?: unknown
   query?: Record<string, QueryValue>
   signal?: AbortSignal
@@ -119,6 +119,7 @@ const SERVER_TYPES: ReadonlySet<string> = new Set([
   'inventory_error',
   'ordering_error',
   'billing_error',
+  'pos_error',
   'validation_error',
   'domain_error',
   'internal_error',

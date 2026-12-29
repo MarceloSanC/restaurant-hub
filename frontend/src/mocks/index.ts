@@ -10,6 +10,7 @@ import { registerInvoiceHandlers } from './handlers/invoices'
 import { registerRecipeHandlers } from './handlers/recipes'
 import { registerModuleHandlers } from './handlers/modules'
 import { registerOrderingHandlers } from './handlers/ordering'
+import { registerPosHandlers } from './handlers/pos'
 import { registerSchedulingHandlers } from './handlers/scheduling'
 import { registerSettingsHandlers } from './handlers/settings'
 import { registerSignupHandlers } from './handlers/signup'
@@ -47,6 +48,7 @@ export function buildMockRouter(): MockRouter {
   registerOrderingHandlers(router)
   registerBillingHandlers(router)
   registerSignupHandlers(router)
+  registerPosHandlers(router)
   return router
 }
 

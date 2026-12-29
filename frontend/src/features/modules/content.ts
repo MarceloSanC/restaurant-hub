@@ -190,17 +190,42 @@ export const MODULE_DETAILS: Record<ModuleId, ModuleDetails> = {
   },
   pos: {
     summary:
-      'Integração com o PDV Getnet Eyemobile: o fechamento de caixa de cada dia entra sozinho no sistema, com o resumo do mês, e passa a alimentar a baixa de estoque.',
-    businessResult: 'O fechamento de caixa entra sozinho no sistema.',
-    pendingReason:
-      'A forma de obter os dados do Eyemobile (API ou exportação) ainda precisa de um spike próprio antes de virar Stages.',
+      'A venda de cada dia, por produto, com o total do dia e do mês. Vem do Eyemobile, a pedido, ou de um arquivo no nosso modelo. Trazer um dia de novo substitui o que havia, e a tela avisa antes, com o total que está gravado.',
+    businessResult: 'O dono e o gerente veem quanto cada unidade vendeu e quais dias ainda faltam.',
+    stages: 'Stages 10.1 → 10.2',
     dependencies: [
       {
-        label: 'Acesso aos dados do PDV Getnet Eyemobile',
-        reason: 'API ou arquivo de exportação do fechamento — é o que o spike vai confirmar.',
+        label: 'Produtos com o código do caixa',
+        reason: 'É pelo código que o vendido se liga ao produto cadastrado; o que não tem código aparece como “sem produto ligado”.',
+      },
+      {
+        label: 'Chaves do Eyemobile, para sincronizar',
+        reason: 'O suporte do Eyemobile as entrega ao restaurante; sem elas, a venda entra por arquivo.',
       },
     ],
-    links: [],
+    links: [
+      {
+        label: 'Vendas',
+        description: 'Total de cada dia e do mês, com o que foi vendido.',
+        to: (unitId) => `/u/${unitId}/vendas`,
+        needsUnit: true,
+        permission: 'manage_sales',
+      },
+      {
+        label: 'Importar vendas',
+        description: 'Subir a venda dos dias em um arquivo CSV.',
+        to: (unitId) => `/u/${unitId}/vendas/importar`,
+        needsUnit: true,
+        permission: 'manage_sales',
+      },
+      {
+        label: 'Ligação com o Eyemobile',
+        description: 'Chaves do restaurante e a loja de cada unidade.',
+        to: () => '/configuracoes/eyemobile',
+        needsUnit: false,
+        permission: 'manage_pos_connection',
+      },
+    ],
   },
   'table-orders': {
     summary:

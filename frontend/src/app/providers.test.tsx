@@ -135,6 +135,7 @@ describe('SETTINGS_SECTIONS', () => {
       // quem vê a escala vê a seção; editar segue só do dono (a tela fica em somente leitura)
       escala: 'view_schedule',
       ponto: 'view_timeclock',
+      eyemobile: 'manage_pos_connection',
       modulos: 'manage_tenant',
       assinatura: 'manage_tenant',
     })

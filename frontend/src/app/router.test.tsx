@@ -151,6 +151,8 @@ describe('rotas do shell', () => {
     `u/${IDS.centro}/mesas`,
     `u/${IDS.centro}/mesas/qr-codes`,
     `u/${IDS.centro}/cozinha`,
+    `u/${IDS.centro}/vendas`,
+    `u/${IDS.centro}/vendas/importar`,
     'configuracoes/unidades',
     'configuracoes/usuarios',
     'configuracoes/escala',

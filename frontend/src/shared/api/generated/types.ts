@@ -5382,7 +5382,7 @@ export interface components {
              *       "hub": true,
              *       "inventory": true,
              *       "ordering": false,
-             *       "pos": false,
+             *       "pos": true,
              *       "scheduling": true,
              *       "timeclock": true
              *     }

@@ -31,6 +31,9 @@ export type Permission =
   | 'operate_menu'
   | 'operate_ordering'
   | 'manage_tables'
+  // venda e faturamento da unidade (Stage 10.1): dono e gerente; a ligação com o PDV (10.3) é só do dono
+  | 'manage_sales'
+  | 'manage_pos_connection'
   // previstas sem nome no backend (lacuna da 7.x/8.x) — nomes provisórios da SPA
   | 'view_timeclock'
   | 'view_hub'
@@ -54,6 +57,8 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'operate_menu',
     'operate_ordering',
     'manage_tables',
+    'manage_sales',
+    'manage_pos_connection',
     'view_timeclock',
     'view_hub',
   ],
@@ -71,11 +76,12 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'operate_menu',
     'operate_ordering',
     'manage_tables',
+    'manage_sales',
     'view_timeclock',
     'view_hub',
   ],
   // RH = gerente no cadastro da equipe; desativa contas, o que o gerente não faz (ADR 0.0.0036);
-  // na escala só LÊ (ADR 4.1.0004) e não alcança produtos nem estoque.
+  // na escala só LÊ (ADR 4.1.0004) e não alcança produtos, estoque nem venda.
   hr: [
     'manage_users',
     'view_users',
@@ -140,6 +146,8 @@ const SERVER_PERMISSIONS: ReadonlySet<Permission> = new Set([
   'operate_menu',
   'operate_ordering',
   'manage_tables',
+  'manage_sales',
+  'manage_pos_connection',
 ])
 
 const TENANT_ROLES: readonly Role[] = ['owner', 'manager', 'hr', 'employee']
@@ -147,8 +155,8 @@ const TENANT_ROLES: readonly Role[] = ['owner', 'manager', 'hr', 'employee']
 /**
  * Permissões que o ator concede sem deter — espelho de `GRANTABLE_WITHOUT_HOLDING` do backend
  * (`identity/application/ports/out/action_authorizer.py`, issue #269 do backend, ADR 4.5.0001
- * nota de 2026-12-02). `manage_schedule`, `manage_products`, `manage_stock` e `manage_tables` deixam o
- * RH criar gerente sem detê-las; `deactivate_users` deixa o gerente criar RH.
+ * nota de 2026-12-02). `manage_schedule`, `manage_products`, `manage_stock`, `manage_tables` e
+ * `manage_sales` deixam o RH criar gerente sem detê-las; `deactivate_users` deixa o gerente criar RH.
  *
  * **Lista explícita, não família derivada** (fail-closed, como no backend): isentar "as de
  * escala" em bloco isentaria também `manage_schedule_settings`, e o RH passaria a criar quem a
@@ -161,6 +169,7 @@ export const GRANTABLE_WITHOUT_HOLDING: ReadonlySet<Permission> = new Set<Permis
   'manage_products',
   'manage_stock',
   'manage_tables',
+  'manage_sales',
 ])
 
 /** De que papéis cada papel desativa e reativa a conta — espelho de `Role.can_deactivate` (ADR 0.0.0036 do backend). */

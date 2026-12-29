@@ -21,6 +21,7 @@ export type ServerErrorType =
   | 'inventory_error'
   | 'ordering_error'
   | 'billing_error'
+  | 'pos_error'
   | 'validation_error'
   | 'domain_error'
   | 'internal_error'
@@ -93,7 +94,7 @@ export function isApiError(value: unknown): value is ApiError {
   return value instanceof ApiError
 }
 
-/** `code` da recusa (scheduling, catalog, inventory, ordering e billing o mandam), ou `null` quando o corpo não traz. */
+/** `code` da recusa (todos menos identity e staff o mandam), ou `null` quando o corpo não traz. */
 export function errorCode(error: unknown): string | null {
   return isApiError(error) ? codeOf(error.payload) : null
 }

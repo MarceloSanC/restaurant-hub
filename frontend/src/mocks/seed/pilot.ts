@@ -3,6 +3,7 @@ import { addDays, combine, startOfWeek, today, type IsoDate } from '@/shared/lib
 import type { MockAssignment, MockBand, MockDb, MockSchedule, MockSubscription } from '../db'
 import { DEFAULT_BILLING, DEFAULT_MODULES, DEFAULT_SCHEDULING_SETTINGS } from './defaults'
 import { seedOrdering } from './ordering'
+import { seedSales } from './sales'
 import { seedInvoices, seedProducts, seedRecipes, seedStock } from './stock'
 
 /**
@@ -251,6 +252,7 @@ export function seedPilot(): MockDb {
     subscriptions: [seedSubscription(IDS.restaurant)],
     billing: { ...DEFAULT_BILLING },
     signups: [],
+    ...seedSales(IDS),
     outbox: [],
   }
 }

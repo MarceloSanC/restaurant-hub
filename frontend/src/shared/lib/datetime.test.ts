@@ -16,6 +16,7 @@ import {
   startOfWeek,
   timeOf,
   today,
+  todayIn,
   toIsoDate,
   toNaive,
   weekdayOf,
@@ -255,6 +256,16 @@ describe('today', () => {
     expect(today()).toBe('2026-11-10')
     vi.setSystemTime(new Date(2026, 10, 11, 0, 30))
     expect(today()).toBe('2026-11-11')
+  })
+})
+
+describe('todayIn', () => {
+  it('é o dia no fuso da unidade, não no do navegador', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-18T02:30:00Z') })
+    expect(todayIn('America/Sao_Paulo')).toBe('2026-12-17')
+    expect(todayIn('Asia/Tokyo')).toBe('2026-12-18')
+    expect(todayIn('Fuso/Inexistente')).toBe(today())
+    vi.useRealTimers()
   })
 })
 

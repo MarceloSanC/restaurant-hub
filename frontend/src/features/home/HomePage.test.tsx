@@ -92,8 +92,8 @@ describe('HomePage — gestão', () => {
 
     const modules = screen.getByRole('heading', { level: 2, name: 'Módulos' }).closest('section')
     if (!modules) throw new Error('faixa de módulos ausente')
-    // Os dois sem tela nascem desligados no servidor.
-    expect(within(modules).getAllByRole('listitem')).toHaveLength(MODULES.length - 2)
+    // Delivery, ainda sem tela, nasce desligado no servidor.
+    expect(within(modules).getAllByRole('listitem')).toHaveLength(MODULES.length - 1)
     expect(within(modules).getByRole('link', { name: /Hub de análise/ })).toHaveAttribute('href', '/modulos/hub')
     expect(within(modules).getByRole('link', { name: 'Ver todos os módulos' })).toHaveAttribute('href', '/modulos')
   })
@@ -155,7 +155,7 @@ describe('HomePage — gestão', () => {
     await renderHome('owner', undefined, { pos: true, hub: false })
     const modules = (await screen.findByRole('heading', { level: 2, name: 'Módulos' })).closest('section')
     if (!modules) throw new Error('faixa de módulos ausente')
-    expect(await within(modules).findByRole('link', { name: /Caixa/ })).toBeInTheDocument()
+    expect(await within(modules).findByRole('link', { name: /Vendas/ })).toBeInTheDocument()
     expect(within(modules).queryByRole('link', { name: /Hub de análise/ })).not.toBeInTheDocument()
     expect(within(modules).queryByRole('link', { name: /Delivery/ })).not.toBeInTheDocument()
   })

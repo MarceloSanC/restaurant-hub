@@ -31,7 +31,7 @@ export const DEFAULT_MODULES: Record<string, boolean> = {
   scheduling: true,
   timeclock: true,
   inventory: true,
-  pos: false,
+  pos: true,
   ordering: false,
   delivery: false,
   hub: true,
