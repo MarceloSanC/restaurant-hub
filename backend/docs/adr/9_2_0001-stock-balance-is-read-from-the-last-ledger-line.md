@@ -5,7 +5,7 @@ when-use: Reference before changing how stock is written or read, before storing
 keywords: [adr, inventory, stock, ledger, balance, append-only, advisory-lock, decimal, negative-balance, reversal]
 status: accepted
 created_at: 2026-12-28
-updated_at: 2026-12-28
+updated_at: 2026-12-29
 adr_id: 9.2.0001
 decision: 'Each (restaurant, unit, ingredient) has an append-only ledger numbered 1, 2, 3; every line stores the signed change and the balance after it, so the balance is read from the last line through the primary key and there is no second table to keep in step; the domain decides the line inside a callback the repository runs under a transaction advisory lock of that ledger; quantity is an exact Decimal with the scale fixed by the measure and excess decimals are refused; a negative balance is accepted and flagged; a mistake is undone by a reversal line.'
 context_stage: 9.2-inventory-ledger
@@ -106,3 +106,14 @@ Configuração candidata: separate balance table, if one unit ever has thousands
 **2026-12-28 — "Excess decimals are refused, not rounded" (§3) superada em parte pelo
 [ADR 9.4.0001](./9_4_0001-an-invoice-enters-the-ledger-whole-and-once-and-leaves-whole.md) §4.** Vale
 para a quantidade digitada; a conversão do item da nota de compra arredonda uma vez, no fim.
+
+**2026-12-29 — "the POST routes have no idempotency key" (§Consequences) superada em parte pela issue
+#426.** `POST …/receipts` e `POST …/losses` aceitam `request_id`, um UUID opcional, no modelo do
+[ADR 11.4.0001](./11_4_0001-the-table-code-names-the-restaurant-and-opens-only-the-current-service.md)
+§3. Ele fica em `stock_entries.request_key`, único por livro (`uq_stock_entries_request`, parcial), e
+`record` o procura com o livro já travado. A repetição responde com o lançamento gravado, sem lançar e
+sem avisar (L-SE7 e L-SE8), também para outra conta e depois de um estorno; com outro tipo, quantidade
+ou observação é 409 `entry_request_reused`. Sem a chave, tudo segue como antes: o limite continua
+valendo para quem não a manda. A chave é por livro, e não por unidade, porque é o livro que o lock
+protege; mandada a outro insumo, ela é outra. A contagem e o estorno ficam sem chave: contar de novo
+grava a diferença zero, e o segundo estorno já é recusado.

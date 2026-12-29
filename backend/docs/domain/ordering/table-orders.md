@@ -92,6 +92,10 @@ Ficam fora: pagamento, divisão de conta, impressora, juntar ou trocar mesas. O 
    Sem isso, o cancelamento do salão e o "em preparo" da cozinha se apagariam.
 6. Fica gravado quem mudou o estado por último, e quando.
 7. O pedido feito pela mesa não tem conta de usuário: a autoria dele é a mesa do atendimento.
+8. **Repetir o envio não cria outro pedido**, se quem envia deu a ele uma chave: a repetição recebe o
+   pedido já feito, mesmo que o produto tenha esgotado depois. A mesma chave com outros itens é
+   recusada. O celular do cliente sempre manda a chave; a tela da equipe pode não mandar, e então cada
+   envio é um pedido.
 
 ## 6. Quem pode
 
@@ -113,8 +117,7 @@ conta: o acesso dele é o da seção 7.
    anterior não pede na conta do seguinte.
 4. Código inexistente, trocado, de mesa desativada ou de restaurante com o módulo desligado têm **a mesma
    resposta**. O módulo começa desligado, e só o dono o liga.
-5. **Repetir o envio não cria outro pedido:** o celular dá uma chave a cada envio, e a repetição recebe o
-   pedido já feito. A mesma chave com outro conteúdo é recusada.
+5. **O envio do cliente sempre leva a chave** da seção 5, regra 8.
 6. O cliente vê prato, preço, observação, hora e estado. Não vê quem atende, nem id de pedido, unidade ou
    restaurante.
 7. Há limite de requisições por minuto, por mesa e por endereço de rede.

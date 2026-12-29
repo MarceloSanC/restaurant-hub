@@ -1,14 +1,12 @@
 """Use case: o cliente pede da mesa, sem login (Stage 11.4)."""
 
 from restaurant_hub.features.ordering.application.dtos.commands import (
-    OrderLine,
     PlaceCustomerOrderCommand,
 )
 from restaurant_hub.features.ordering.application.dtos.results import (
     CustomerOrderResult,
     to_customer_order_result,
 )
-from restaurant_hub.features.ordering.application.errors import OrderRequestReusedError
 from restaurant_hub.features.ordering.application.ports.out.menu import Menu
 from restaurant_hub.features.ordering.application.ports.out.order_repository import OrderRepository
 from restaurant_hub.features.ordering.application.ports.out.table_service_repository import (
@@ -16,6 +14,7 @@ from restaurant_hub.features.ordering.application.ports.out.table_service_reposi
 )
 from restaurant_hub.features.ordering.application.ports.out.till import Till
 from restaurant_hub.features.ordering.application.use_cases._priced_items import priced_items
+from restaurant_hub.features.ordering.application.use_cases._request_key import refuse_reused_key
 from restaurant_hub.features.ordering.application.use_cases._table_access import TableAccess
 from restaurant_hub.features.ordering.domain.entities.dining_table import DiningTable
 from restaurant_hub.features.ordering.domain.entities.order import Order
@@ -71,8 +70,7 @@ class PlaceCustomerOrderUseCase:
         )
         if order is None:
             order = self._place(table, command)
-        if not _asks_for(order, command.lines):
-            raise OrderRequestReusedError
+        refuse_reused_key(order, command.lines)
         return to_customer_order_result(order)
 
     def _place(self, table: DiningTable, command: PlaceCustomerOrderCommand) -> Order:
@@ -94,9 +92,3 @@ class PlaceCustomerOrderUseCase:
             # O envio fica gravado com o pedido; quem o leva ao PDV é o comando (ADR 11.5.0001).
             to_till=self._till.is_connected(table.tenant_id, table.unit_id),
         )
-
-
-def _asks_for(order: Order, lines: tuple[OrderLine, ...]) -> bool:
-    """Se o pedido é o destas linhas; nome e preço ficam de fora, porque o cardápio muda."""
-    asked = [(line.product_id, line.quantity, line.note) for line in lines]
-    return asked == [(item.product_id, item.quantity, item.note) for item in order.items]

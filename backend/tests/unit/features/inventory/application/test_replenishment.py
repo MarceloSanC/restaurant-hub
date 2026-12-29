@@ -209,6 +209,22 @@ def test_um_email_por_cruzamento_e_de_novo_depois_de_repor(cozinha: _Cozinha) ->
     assert contagem == [0, 1, 1, 1, 1, 1, 2, 2]
 
 
+def test_o_envio_repetido_nao_avisa_de_novo_nem_depois_de_repor(cozinha: _Cozinha) -> None:
+    baixa = RecordLossCommand(cozinha.world.actor, T1, U1, I1, Decimal(6), None, "k1")
+    chegada = RecordReceiptCommand(cozinha.world.actor, T1, U1, I1, Decimal(6), None, "k2")
+    for nome, comando in (
+        ("record_loss", baixa),
+        ("record_loss", baixa),
+        ("record_receipt", chegada),
+        ("record_loss", baixa),
+        ("record_receipt", chegada),
+    ):
+        cozinha.faz(nome, comando)
+
+    assert cozinha.enviados == 1
+    assert [str(p.balance) for p in cozinha.lista()] == ["10.000"]
+
+
 def test_a_mensagem_diz_a_unidade_o_insumo_o_saldo_e_o_ponto(cozinha: _Cozinha) -> None:
     cozinha.perde("5.25")
 

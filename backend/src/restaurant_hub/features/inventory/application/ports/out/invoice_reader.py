@@ -6,7 +6,8 @@
   `DOCTYPE`, entidade e referência externa são recusados, e nunca resolvidos. Nenhum conteúdo
   levanta exceção fora das declaradas.
 - **L-IR2 — só nota que dá entrada**: NF-e modelo 55, autorizada, em produção, de saída do
-  fornecedor e de finalidade normal. As outras são `InvoiceNotAcceptedError`, com o motivo.
+  fornecedor e de finalidade normal. As outras são `InvoiceNotAcceptedError`, com um
+  `InvoiceRefusal` por motivo.
 - **L-IR3 — quantidade e valor são exatos**: `Decimal` lido do texto, sem ponto flutuante.
 - **L-IR4 — campo desconhecido é ignorado**: o leiaute ganha campos, e isso não quebra a leitura.
 - **L-IR5 — a assinatura digital não é conferida**: quem sobe a nota já pode lançar entrada à mão.

@@ -4563,10 +4563,15 @@ export interface components {
         /**
          * PlaceOrderRequest
          * @description O que a mesa pediu desta vez.
+         *
+         *     `request_id` é um UUID sorteado na tela para este envio: repeti-lo com o mesmo valor devolve o
+         *     pedido já lançado. Sem ele, cada envio é um pedido.
          */
         PlaceOrderRequest: {
             /** Items */
             items: components["schemas"]["OrderItemRequest"][];
+            /** Request Id */
+            request_id?: string | null;
         };
         /**
          * PlatformRestaurantResponse
@@ -4879,12 +4884,17 @@ export interface components {
         /**
          * RecordMovementRequest
          * @description Entrada manual ou perda, conforme a rota.
+         *
+         *     `request_id` é um UUID sorteado por quem envia, para este envio: repeti-lo com o mesmo valor
+         *     devolve o lançamento já gravado. Sem ele, cada envio lança.
          */
         RecordMovementRequest: {
             /** Quantity */
             quantity: string;
             /** Note */
             note?: string | null;
+            /** Request Id */
+            request_id?: string | null;
         };
         /**
          * RecordPaymentRequest

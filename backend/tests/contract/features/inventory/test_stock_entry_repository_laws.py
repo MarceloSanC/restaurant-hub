@@ -1,6 +1,6 @@
-"""As leis L-SE1 a L-SE6 do `StockEntryRepository`, contra o fake e o Postgres.
+"""As leis L-SE1 a L-SE6 e L-SE8 do `StockEntryRepository`, contra o fake e o Postgres.
 
-A metade concorrente de L-SE1 só o banco prova: `test_stock_ledger_concurrency.py`.
+A metade concorrente de L-SE1 e de L-SE8 só o banco prova: `test_stock_ledger_concurrency.py`.
 """
 
 from decimal import Decimal
@@ -164,3 +164,28 @@ def test_l_se6_o_historico_vem_do_mais_recente_em_paginas(world: World) -> None:
     assert numeros(4, 2) == [3, 2]
     assert numeros(2, 2) == [1]
     assert numeros(1, 2) == []
+
+
+def test_l_se8_a_chave_repetida_devolve_o_gravado_sem_lancar_nem_avisar(world: World) -> None:
+    primeiro = receive(world.entries, at("i1"), "5", "k1")
+    lose(world.entries, at("i1"), "2")
+    world.recorded.clear()
+
+    repetido = receive(world.entries, at("i1"), "5", "k1")
+    de_outro_tipo = lose(world.entries, at("i1"), "9", "k1")
+
+    assert repetido == de_outro_tipo == primeiro
+    assert (primeiro.number, primeiro.request_key) == (1, "k1")
+    livro = world.entries.list_entries(at("i1"), before=None, limit=10)
+    assert [(e.number, e.request_key) for e in livro] == [(2, None), (1, "k1")]
+    assert world.recorded == []
+
+
+def test_l_se8_a_chave_e_do_livro_e_sem_chave_cada_envio_lanca(world: World) -> None:
+    receive(world.entries, at("i1"), "5", "k1")
+
+    assert receive(world.entries, at("i1"), "5", "k2").number == 2  # noqa: PLR2004
+    assert receive(world.entries, at("i2"), "5", "k1").number == 1
+    assert receive(world.entries, at("i1", U2), "5", "k1").number == 1
+    assert receive(world.entries, at("x1", tenant=T2), "5", "k1").number == 1
+    assert [receive(world.entries, at("i1"), "5").number for _ in range(2)] == [3, 4]

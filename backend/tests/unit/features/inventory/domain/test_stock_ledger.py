@@ -9,6 +9,7 @@ import pytest
 
 from restaurant_hub.features.inventory.domain.entities.stock_entry import (
     MAX_NOTE_LENGTH,
+    MAX_REQUEST_KEY_LENGTH,
     EntryKind,
     EntryStamp,
     StockEntry,
@@ -192,3 +193,18 @@ def test_endereco_sem_uma_das_partes_e_recusado(vazio: str) -> None:
     partes: dict[str, Any] = {vazio: " "}
     with pytest.raises(InvalidIdentifierError):
         dataclasses.replace(ADDRESS, **partes)
+
+
+def test_so_a_entrada_e_a_perda_levam_a_chave_do_envio() -> None:
+    limite = "k" * MAX_REQUEST_KEY_LENGTH
+
+    assert at("10").receive(kg("1"), STAMP, limite).request_key == limite
+    assert at("10").lose(kg("1"), STAMP, "k1").request_key == "k1"
+    assert at("10").receive(kg("1"), STAMP).request_key is None
+    assert at("10").count(kg("1"), STAMP).request_key is None
+
+
+@pytest.mark.parametrize("chave", ["", " ", "k\x00", "k" * (MAX_REQUEST_KEY_LENGTH + 1)])
+def test_chave_do_envio_invalida(chave: str) -> None:
+    with pytest.raises(InvalidStockEntryError, match="chave"):
+        at("10").receive(kg("1"), STAMP, chave)

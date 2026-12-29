@@ -6,7 +6,8 @@ identity, com corpo constante (L-IG1).
 
 O corpo é o de scheduling (ADR 4.5.0002): `{"detail", "type": "inventory_error", "code"}`, em
 que `code` é o nome da classe em snake_case sem `Error`, e é por ele que o cliente decide.
-Duas recusas da ficha técnica levam também o estado que as explica (`refusal_state`).
+Três recusas levam também o que as explica (`refusal_state`): duas da ficha técnica, e a da nota que
+não dá entrada, com o motivo em `reason`.
 """
 
 import re
@@ -17,6 +18,7 @@ from fastapi.responses import JSONResponse
 
 from restaurant_hub.features.inventory.application.errors import (
     DuplicateIngredientNameError,
+    EntryRequestReusedError,
     IngredientInRecipeError,
     IngredientInUseError,
     IngredientNotFoundError,
@@ -101,6 +103,8 @@ INVENTORY_ERROR_STATUS: Final[dict[type[InventoryFailure], int]] = {
     SalesDayNotImportedError: HTTP_NOT_FOUND,
     UnitTimezoneUnavailableError: HTTP_CONFLICT,
     EntryBelongsToSalesDayError: HTTP_CONFLICT,
+    # Issue #426 — a chave do envio.
+    EntryRequestReusedError: HTTP_CONFLICT,
 }
 
 _CAMEL_BOUNDARY: Final = re.compile(r"(?<!^)(?=[A-Z])")
@@ -121,7 +125,9 @@ def error_code(exc: BaseException) -> str:
 
 
 def refusal_state(exc: InventoryFailure) -> dict[str, object]:
-    """O que o cliente precisa para sair da recusa, além do `code` (ADR 9.5.0001)."""
+    """O que o cliente precisa para sair da recusa, além do `code` (ADRs 9.3.0001 e 9.5.0001)."""
+    if isinstance(exc, InvoiceNotAcceptedError):
+        return {"reason": exc.reason.value}
     if isinstance(exc, RecipeVersionConflictError):
         return {"expected_version": exc.expected_version, "current_version": exc.current_version}
     if isinstance(exc, IngredientInRecipeError):

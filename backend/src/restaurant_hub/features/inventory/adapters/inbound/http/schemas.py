@@ -12,6 +12,7 @@ import re
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Final
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
@@ -81,10 +82,20 @@ class RenameIngredientRequest(StrictRequest):
 
 
 class RecordMovementRequest(StrictRequest):
-    """Entrada manual ou perda, conforme a rota."""
+    """Entrada manual ou perda, conforme a rota.
+
+    `request_id` é um UUID sorteado por quem envia, para este envio: repeti-lo com o mesmo valor
+    devolve o lançamento já gravado. Sem ele, cada envio lança.
+    """
 
     quantity: str
     note: str | None = None
+    request_id: UUID | None = None
+
+    @property
+    def request_key(self) -> str | None:
+        """A chave do envio, na forma em que se grava."""
+        return None if self.request_id is None else str(self.request_id)
 
 
 class RecordCountRequest(StrictRequest):

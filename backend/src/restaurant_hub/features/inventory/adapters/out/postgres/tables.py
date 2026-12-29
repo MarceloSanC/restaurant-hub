@@ -1,7 +1,7 @@
 """Schema PostgreSQL do BC inventory, em SQLAlchemy Core — a fonte única dele.
 
-As migrations `0014_inventory`, `0015_invoices`, `0022_recipes` e `0027_sales_depletions` são o
-registro congelado. As tabelas:
+As migrations `0014_inventory`, `0015_invoices`, `0022_recipes`, `0027_sales_depletions` e
+`0035_stock_entry_request_key` são o registro congelado. As tabelas:
 
 1. **`ingredients`** — o cadastro do restaurante. `uq_ingredients_tenant_id` não é redundante
    com a PK: é a âncora da FK composta dos lançamentos.
@@ -113,6 +113,7 @@ stock_entries = Table(
     Column("invoice_item", Integer, nullable=True),
     Column("sales_day", Date, nullable=True),
     Column("sales_revision", Integer, nullable=True),
+    Column("request_key", Text, nullable=True),
     PrimaryKeyConstraint(
         "tenant_id", "unit_id", "ingredient_id", "number", name="pk_stock_entries"
     ),
@@ -199,6 +200,16 @@ stock_entries = Table(
         "ingredient_id",
         "recorded_at",
         postgresql_where=text("kind = 'count'"),
+    ),
+    # Issue #426 — o envio repetido não vira outro lançamento; é também por onde ele se acha.
+    Index(
+        "uq_stock_entries_request",
+        "tenant_id",
+        "unit_id",
+        "ingredient_id",
+        "request_key",
+        unique=True,
+        postgresql_where=text("request_key IS NOT NULL"),
     ),
 )
 

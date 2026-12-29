@@ -82,13 +82,17 @@ class OrderLine:
 
 @dataclass(frozen=True)
 class PlaceOrderCommand:
-    """Lançar um pedido no atendimento; o autor é o ator autenticado."""
+    """Lançar um pedido no atendimento; o autor é o ator autenticado.
+
+    `request_key` é a chave que a tela deu a este envio e repete se precisar reenviá-lo.
+    """
 
     actor: Actor
     tenant_id: TenantId
     unit_id: UnitId
     service_id: TableServiceId
     lines: tuple[OrderLine, ...]
+    request_key: str | None = None
 
 
 @dataclass(frozen=True)

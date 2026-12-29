@@ -211,3 +211,17 @@ def test_o_saldo_e_lido_pelo_indice_da_chave(
 
     assert "Index Scan Backward using pk_stock_entries" in plano
     assert entries.list_balances(T1, _LIVRO.unit_id) == {"i1": Decimal(20000)}
+
+
+def test_envios_iguais_ao_mesmo_tempo_gravam_um_lancamento_e_avisam_uma_vez(
+    banco_limpo: Engine,
+) -> None:
+    PostgresIngredientRepository(banco_limpo).add(ingredient("i1"))
+    avisos: list[tuple[StockEntry, ...]] = []
+    entries = PostgresStockEntryRepository(banco_limpo, avisos.append)
+
+    respostas = _juntos(*(lambda: receive(entries, _LIVRO, "5", "k1") for _ in range(4)))
+
+    (gravado,) = _livro(entries)
+    assert respostas == [gravado] * 4
+    assert avisos == [(gravado,)]

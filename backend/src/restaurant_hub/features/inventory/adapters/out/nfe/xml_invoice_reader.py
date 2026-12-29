@@ -18,6 +18,7 @@ from defusedxml.common import DefusedXmlException
 
 from restaurant_hub.features.inventory.application.errors import (
     InvoiceNotAcceptedError,
+    InvoiceRefusal,
     InvoiceTooLargeError,
     UnreadableInvoiceError,
 )
@@ -39,7 +40,19 @@ _ID_PREFIX: Final = "NFe"
 
 # Autorizado, e autorizado fora de prazo (MOC 7.0, Anexo I, tabela de `cStat`).
 _AUTHORIZED: Final = frozenset({"100", "150"})
+# Cancelamento homologado, no prazo e fora dele; os mesmos três que a tela lê. Fontes de terceiros:
+# a tabela oficial não foi conferida, e um código a menos aqui só troca o motivo da recusa.
+_CANCELED: Final = frozenset({"101", "151", "155"})
 _PRODUCTION: Final = "1"
+_OUTBOUND: Final = "1"
+_NORMAL_PURPOSE: Final = "1"
+_OTHER_PURPOSES: Final = {
+    "2": InvoiceRefusal.COMPLEMENT,
+    "3": InvoiceRefusal.ADJUSTMENT,
+    "4": InvoiceRefusal.RETURN,
+}
+# A NFC-e, o cupom do consumidor.
+_OTHER_MODELS: Final = {"65": InvoiceRefusal.CONSUMER_RECEIPT}
 
 # Os tipos `TDec_1104v`, `TDec_1302` e `TDateTimeUTC` do schema, sem o que o domínio já confere.
 _QUANTITY: Final = re.compile(r"[0-9]{1,11}(\.[0-9]{1,4})?")
@@ -99,17 +112,35 @@ def _text(parent: Element, path: str) -> str:
 def _refuse_what_is_not_a_purchase(info: Element, protocol: Element) -> None:
     """L-IR2."""
     if info.get("versao") != "4.00":
-        raise InvoiceNotAcceptedError("só o leiaute 4.00 da NF-e é lido")
-    if _text(info, "n:ide/n:mod") != "55":
-        raise InvoiceNotAcceptedError("não é uma NF-e modelo 55 (cupom fiscal não serve)")
-    if {_text(info, "n:ide/n:tpAmb"), _text(protocol, "n:tpAmb")} != {_PRODUCTION}:
-        raise InvoiceNotAcceptedError("foi emitida em ambiente de teste, sem valor fiscal")
-    if _text(protocol, "n:cStat") not in _AUTHORIZED:
-        raise InvoiceNotAcceptedError("a SEFAZ não autorizou o uso dela")
-    if _text(info, "n:ide/n:tpNF") != "1" or _text(info, "n:ide/n:finNFe") != "1":
         raise InvoiceNotAcceptedError(
+            InvoiceRefusal.UNSUPPORTED_LAYOUT, "só o leiaute 4.00 da NF-e é lido"
+        )
+    model = _text(info, "n:ide/n:mod")
+    if model != "55":
+        raise InvoiceNotAcceptedError(
+            _OTHER_MODELS.get(model, InvoiceRefusal.OTHER_DOCUMENT),
+            "não é uma NF-e modelo 55 (cupom fiscal não serve)",
+        )
+    if {_text(info, "n:ide/n:tpAmb"), _text(protocol, "n:tpAmb")} != {_PRODUCTION}:
+        raise InvoiceNotAcceptedError(
+            InvoiceRefusal.TEST_ENVIRONMENT, "foi emitida em ambiente de teste, sem valor fiscal"
+        )
+    status = _text(protocol, "n:cStat")
+    if status in _CANCELED:
+        raise InvoiceNotAcceptedError(InvoiceRefusal.CANCELED, "ela consta como cancelada na SEFAZ")
+    if status not in _AUTHORIZED:
+        raise InvoiceNotAcceptedError(
+            InvoiceRefusal.NOT_AUTHORIZED, "a SEFAZ não autorizou o uso dela"
+        )
+    # A finalidade antes do sentido: a devolução costuma ser também nota de entrada.
+    purpose, direction = _text(info, "n:ide/n:finNFe"), _text(info, "n:ide/n:tpNF")
+    if purpose != _NORMAL_PURPOSE or direction != _OUTBOUND:
+        raise InvoiceNotAcceptedError(
+            InvoiceRefusal.INBOUND
+            if purpose == _NORMAL_PURPOSE
+            else _OTHER_PURPOSES.get(purpose, InvoiceRefusal.OTHER_PURPOSE),
             "só nota de venda normal do fornecedor; devolução, ajuste, complemento e nota de "
-            "entrada se lançam à mão"
+            "entrada se lançam à mão",
         )
 
 

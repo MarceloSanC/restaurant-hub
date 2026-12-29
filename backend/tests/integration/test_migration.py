@@ -98,6 +98,9 @@ marcado (ADR 12.4.0001). O desfecho que já existia fica como da equipe.
 
 A Stage 11.5 acrescentou a `0033_till_submissions`: o envio de cada pedido ao caixa, sem backfill
 (ADR 11.5.0001).
+
+A issue #426 acrescentou a `0035_stock_entry_request_key`: a chave do envio no livro de estoque
+(ADR 9.2.0001).
 """
 
 import logging
@@ -1503,3 +1506,37 @@ def test_a_0033_cria_o_envio_vazio_e_o_downgrade_remove_so_ele(
     finally:
         command.upgrade(config, "head")
     assert _tabelas(engine) == no_head
+
+
+# ---------------------------------------------------------------------------
+# Issue #426 — `0035_stock_entry_request_key` (ADR 9.2.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_a_0035_poe_a_chave_do_envio_nula_no_lancamento_que_ja_existia(
+    engine: Engine, database_url: str
+) -> None:
+    """A coluna vai e volta sem tocar no livro gravado, e só ela muda em `stock_entries`."""
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0035").down_revision
+    assert isinstance(anterior, str), anterior
+    livro = text("SELECT * FROM stock_entries ORDER BY number")
+    truncar_tudo(engine)
+    try:
+        command.downgrade(config, "0035")
+        command.downgrade(config, anterior)
+        with engine.begin() as conexao:
+            conexao.execute(text("INSERT INTO ingredients VALUES ('i1', 't1', 'Tomate', 'kg')"))
+            conexao.execute(text(_LANCAMENTO_MANUAL))
+            (original,) = [dict(linha) for linha in conexao.execute(livro).mappings()]
+        command.upgrade(config, "0035")
+        with engine.connect() as conexao:
+            depois = [dict(linha) for linha in conexao.execute(livro).mappings()]
+        assert depois == [{**original, "request_key": None}]
+        command.downgrade(config, anterior)
+        with engine.connect() as conexao:
+            assert [dict(linha) for linha in conexao.execute(livro).mappings()] == [original]
+    finally:
+        command.upgrade(config, "head")
+        truncar_tudo(engine)

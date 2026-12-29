@@ -35,12 +35,16 @@ def kg(text: str) -> Quantity:
     return Quantity(Decimal(text), Measure.KILOGRAM)
 
 
-def receive(entries: StockEntryRepository, address: StockAddress, text: str) -> StockEntry:
-    return entries.record(address, lambda position: position.receive(kg(text), STAMP))
+def receive(
+    entries: StockEntryRepository, address: StockAddress, text: str, key: str | None = None
+) -> StockEntry:
+    return entries.record(address, lambda position: position.receive(kg(text), STAMP, key))
 
 
-def lose(entries: StockEntryRepository, address: StockAddress, text: str) -> StockEntry:
-    return entries.record(address, lambda position: position.lose(kg(text), STAMP))
+def lose(
+    entries: StockEntryRepository, address: StockAddress, text: str, key: str | None = None
+) -> StockEntry:
+    return entries.record(address, lambda position: position.lose(kg(text), STAMP, key))
 
 
 def count(entries: StockEntryRepository, address: StockAddress, text: str) -> StockEntry:

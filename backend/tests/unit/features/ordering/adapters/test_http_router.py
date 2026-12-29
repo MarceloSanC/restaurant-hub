@@ -287,3 +287,18 @@ def test_versao_que_nao_e_a_gravada_e_409(client: TestClient, version: int) -> N
     )
 
     assert (response.status_code, response.json()["code"]) == (409, "order_version_conflict")
+
+
+def test_o_envio_repetido_responde_o_mesmo_pedido(client: TestClient) -> None:
+    path = "/units/u1/table-services/s1/orders"
+    body = {"items": [_ITEM], "request_id": "6f1c1f0e-6a55-4d5c-9a53-0d8f6f1f2a11"}
+    first = client.post(path, json=body, headers=_ANA)
+
+    again = client.post(path, json=body, headers=_ANA)
+    other = client.post(path, json={**body, "items": [_ITEM, _ITEM]}, headers=_ANA)
+    malformed = client.post(path, json={**body, "request_id": "1"}, headers=_ANA)
+
+    assert (first.status_code, again.status_code) == (HTTPStatus.CREATED, HTTPStatus.CREATED)
+    assert again.json() == first.json()
+    assert (other.status_code, other.json()["code"]) == (409, "order_request_reused")
+    assert malformed.status_code == HTTPStatus.UNPROCESSABLE_ENTITY

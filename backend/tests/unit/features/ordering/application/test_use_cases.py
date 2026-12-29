@@ -1,5 +1,6 @@
 """Os use cases de ordering sobre os fakes: o que cada um grava, devolve e recusa."""
 
+import dataclasses
 from datetime import timedelta
 from decimal import Decimal
 
@@ -10,6 +11,7 @@ from restaurant_hub.features.ordering.application.dtos.commands import (
     CloseTableServiceCommand,
     CreateTableCommand,
     OpenTableServiceCommand,
+    OrderLine,
     PlaceOrderCommand,
     RotateTableCodeCommand,
     UpdateTableCommand,
@@ -27,6 +29,7 @@ from restaurant_hub.features.ordering.application.errors import (
     DiningTableNotFoundError,
     DuplicateTableNameError,
     OrderNotFoundError,
+    OrderRequestReusedError,
     OrderVersionConflictError,
     ProductNotOnMenuError,
     ProductSoldOutError,
@@ -248,6 +251,67 @@ def test_pedido_sem_item_e_recusado(world: World) -> None:
     with pytest.raises(InvalidOrderError):
         world.run("place_order", PlaceOrderCommand(world.actor, T1, U1, S1, ()))
     assert set(world.store.orders) == {O1}
+
+
+def test_repetir_o_envio_devolve_o_mesmo_pedido_ate_com_o_cardapio_mudado(world: World) -> None:
+    command = PlaceOrderCommand(world.actor, T1, U1, S1, (line(note="sem sal"), line("p2")), "k1")
+    placed = world.run("place_order", command)
+    world.menu.sell(T1, U1, "p1", "Moqueca", "99.90")
+    world.menu.sell_out(T1, U1, "p2")
+
+    assert world.run("place_order", command) == placed
+    assert len(world.store.orders) == 2  # noqa: PLR2004 — o da mesa e este
+
+    # Encerrada a conta, quem repete ainda recebe o que lançou, no estado de agora.
+    _move(world, OrderStatus.CANCELLED, 1)
+    cancel = ChangeOrderStatusCommand(
+        world.actor, T1, U1, OrderId(placed.order_id), OrderStatus.CANCELLED, 1
+    )
+    world.run("change_order_status", cancel)
+    world.run("close_table_service", CloseTableServiceCommand(world.actor, T1, U1, S1))
+    again = world.run("place_order", command)
+    assert (again.order_id, again.status) == (placed.order_id, "cancelled")
+
+
+def test_sem_chave_cada_envio_e_um_pedido(world: World) -> None:
+    loose = PlaceOrderCommand(world.actor, T1, U1, S1, (line(),))
+    assert world.run("place_order", loose).order_id != world.run("place_order", loose).order_id
+
+
+@pytest.mark.parametrize(
+    "lines", [(line(quantity=2),), (line(note="sem sal"),), (line("p2"),), (line(), line("p2"))]
+)
+def test_a_mesma_chave_com_outro_pedido_e_recusada(
+    world: World, lines: tuple[OrderLine, ...]
+) -> None:
+    command = PlaceOrderCommand(world.actor, T1, U1, S1, (line(),), "k1")
+    world.run("place_order", command)
+
+    with pytest.raises(OrderRequestReusedError):
+        world.run("place_order", dataclasses.replace(command, lines=lines))
+    assert len(world.store.orders) == 2  # noqa: PLR2004
+
+
+@pytest.mark.parametrize("same", [True, False])
+def test_o_envio_que_entra_entre_a_busca_e_a_gravacao(world: World, same: bool) -> None:
+    """A busca não acha nada, e a chave já está gravada quando o repositório trava a mesa."""
+
+    class Late(InMemoryOrderRepository):
+        def find_by_request_key(self, *_address: object) -> None:
+            return None
+
+    command = PlaceOrderCommand(world.actor, T1, U1, S1, (line(),), "k1")
+    first = world.run("place_order", command)
+    late = Late(world.store)
+    late.place = world.orders.place  # type: ignore[method-assign]
+    world.orders = late
+
+    if same:
+        assert world.run("place_order", command) == first
+    else:
+        with pytest.raises(OrderRequestReusedError):
+            world.run("place_order", dataclasses.replace(command, lines=(line("p2"),)))
+    assert len(world.store.orders) == 2  # noqa: PLR2004
 
 
 def test_a_fila_traz_os_pendentes_do_mais_antigo_com_a_mesa(world: World) -> None:

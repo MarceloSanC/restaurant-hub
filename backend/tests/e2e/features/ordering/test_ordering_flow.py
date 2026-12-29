@@ -4,6 +4,7 @@ import asyncio
 from collections import Counter
 from http import HTTPStatus
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from httpx import AsyncClient, Response
@@ -174,6 +175,26 @@ async def test_pessoas_ao_mesmo_tempo_nao_se_atropelam(
         )
     )
     assert Counter(r.status_code for r in mudancas) == {200: 1, 409: 7}
+
+
+async def test_o_envio_repetido_do_atendente_cria_um_pedido(
+    client: AsyncClient, cenario: Cenario, cardapio: Cardapio
+) -> None:
+    quem, onde = cenario.manager, cenario.unidade_a
+    aberta = await _mesa_aberta(client, cenario, cardapio, "12")
+    caminho = f"/table-services/{aberta['servico']}/orders"
+    corpo = {"items": [cardapio.agua], "request_id": str(uuid4())}
+
+    respostas = await asyncio.gather(
+        *(_pede(client, quem, onde, "POST", caminho, corpo) for _ in range(4))
+    )
+    outro = await _pede(client, quem, onde, "POST", caminho, {**corpo, "items": [cardapio.moqueca]})
+
+    assert {r.status_code for r in respostas} == {HTTPStatus.CREATED}
+    assert len({r.text for r in respostas}) == 1
+    assert (outro.status_code, outro.json()["code"]) == (409, "order_request_reused")
+    fila = await _ok(client, quem, onde, "GET", "/kitchen-queue")
+    assert len(fila) == 2  # noqa: PLR2004 — o de `_mesa_aberta` e este
 
 
 async def test_as_recusas_de_negocio(
