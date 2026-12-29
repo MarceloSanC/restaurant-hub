@@ -218,7 +218,9 @@ async function runAccount(account) {
   let subscription = null
   const moduleOn = (name) => !name || (modules?.[name] ?? true)
   page.on('console', (msg) => {
-    if (msg.type() === 'error') consoleErrors.push(msg.text())
+    // Dia que ninguém importou é 404 esperado: o navegador o escreve no console e a tela o explica.
+    const notImported = /404/.test(msg.text()) && /\/(sales\/days|sales-depletions)\/[\d-]+$/.test(msg.location().url ?? '')
+    if (msg.type() === 'error' && !notImported) consoleErrors.push(msg.text())
   })
   page.on('pageerror', (error) => consoleErrors.push(error.message))
   page.on('response', (response) => {
@@ -364,6 +366,13 @@ async function runAccount(account) {
         const invoices = await mainText(page)
         const listed = /Nenhuma nota lançada|Nota nº/.test(invoices) && (await hasButton(page, 'Lançar nota'))
         report(listed, label, 'notas de compra: lista da rota real, com "Lançar nota"', invoices.slice(0, 160))
+        await visit(page, `${path}/baixa`, 'Baixa do dia')
+        const depletion = await mainText(page)
+        const depletionRead = /não foi importada|sem nada a baixar|Ainda não baixado|Falta refazer|Baixado|Nada a baixar/.test(depletion)
+        report(depletionRead, label, 'baixa do dia: o dia da rota real', depletion.slice(0, 160))
+        await visit(page, `${path}/reposicao`, 'Reposição')
+        const reorder = await mainText(page)
+        report(/Avisar por e-mail|Nenhum insumo ainda/.test(reorder), label, 'reposição: lista e aviso da rota real', reorder.slice(0, 160))
         await visit(page, path, 'Estoque')
 
         const history = 'estoque: histórico do insumo carrega'
