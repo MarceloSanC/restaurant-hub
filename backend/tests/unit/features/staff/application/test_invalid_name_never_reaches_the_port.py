@@ -78,11 +78,12 @@ _U1 = UnitId("u1")
 _F1 = JobFunctionId("f1")
 _E1 = EmployeeId("e1")
 
-# Os três nomes que o domínio recusa (3.1 + ADR 3.4.0003). O NUL entra **junto**
+# Os quatro nomes que o domínio recusa (3.1 + ADR 3.4.0003). O NUL entra **junto**
 # com os dois vazios de propósito: o desvio de ordem é o mesmo nos três, e tratar
 # só o NUL sugeriria que o defeito é do Postgres — ele não é. O NUL é apenas a
 # espécie em que a consulta inútil vira 500 em vez de consulta inútil.
-NOMES_INVALIDOS: Final = ("", "   ", "Ana\x00Souza")
+# O comprido demais entrou com o teto do nome novo (issue #451, ADR 0.0.0041).
+NOMES_INVALIDOS: Final = ("", "   ", "Ana\x00Souza", "n" * 121)
 
 # O use case que a nota de §5.16 isenta, com a razão. Nomeado aqui — e não
 # esquecido — porque a guarda de domínio abaixo cobra que toda entrada nova seja
@@ -92,7 +93,7 @@ COMMAND_EXCETUADO: Final = CreateEmployeeCommand
 # Cardinalidades esperadas, nomeadas para que a asserção diga **o que** conta:
 # quatro commands carregam `name`, um deles é a exceção documentada.
 CASOS_ESPERADOS: Final = 3
-NOMES_INVALIDOS_ESPERADOS: Final = 3
+NOMES_INVALIDOS_ESPERADOS: Final = 4
 
 
 def _com_registros() -> StaffFakes:

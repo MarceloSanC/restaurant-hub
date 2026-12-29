@@ -36,7 +36,10 @@ from restaurant_hub.features.identity.domain.exceptions.errors import (
     InvalidNameError,
     InvalidTimezoneError,
 )
-from restaurant_hub.features.identity.domain.value_objects._text import is_storable_text
+from restaurant_hub.features.identity.domain.value_objects._text import (
+    assert_name_length,
+    is_storable_text,
+)
 from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     RestaurantId,
     UnitId,
@@ -74,7 +77,8 @@ class Unit:
     Attributes:
         id: identidade da unidade.
         restaurant_id: restaurante dono da unidade — também o seu `tenant_id`.
-        name: nome da unidade (não vazio).
+        name: nome da unidade (não vazio). O teto é conferido por `create` e `rename`, pela mesma
+            razão do fuso: um nome gravado antes dele continua legível.
         timezone: chave IANA do fuso da unidade; default `America/Sao_Paulo`.
             Validada por `create`, não pelo construtor (docstring do módulo).
     """
@@ -93,7 +97,7 @@ class Unit:
         name: str,
         timezone: str = DEFAULT_TIMEZONE,
     ) -> "Unit":
-        """Unidade nova, com o fuso conferido contra a base IANA do processo.
+        """Unidade nova, com o teto do nome e o fuso conferido contra a base IANA do processo.
 
         É o caminho de quem cria a unidade; quem altera o fuso usa
         `change_timezone`. A reidratação usa o construtor, que não consulta a base.
@@ -102,6 +106,7 @@ class Unit:
             InvalidTimezoneError: `timezone` não é chave IANA conhecida.
             InvalidIdentifierError, InvalidNameError: as do construtor.
         """
+        assert_name_length("unidade", name)
         _assert_iana_key(timezone)
         return cls(id=id, restaurant_id=restaurant_id, name=name, timezone=timezone)
 
@@ -118,6 +123,17 @@ class Unit:
         """
         _assert_iana_key(timezone)
         return replace(self, timezone=timezone)
+
+    def rename(self, name: str) -> "Unit":
+        """A mesma unidade, com outro nome (issue #451); id, restaurante e fuso intactos.
+
+        Renomear para o nome atual não é erro.
+
+        Raises:
+            InvalidNameError: nome vazio, longo demais ou com caractere que o banco não guarda.
+        """
+        assert_name_length("unidade", name)
+        return replace(self, name=name)
 
     def __post_init__(self) -> None:
         if not self.id.strip():

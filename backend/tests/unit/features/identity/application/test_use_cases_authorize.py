@@ -26,6 +26,7 @@ import pathlib
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import get_type_hints
 
 import pytest
@@ -33,7 +34,7 @@ import pytest
 from restaurant_hub.features.identity.application.dtos.commands import (
     AuthorizeActionCommand,
     ChangeAccountStatusCommand,
-    ChangeUnitTimezoneCommand,
+    CorrectOwnerEmailCommand,
     CreateUnitCommand,
     CreateUserCommand,
     GetModuleSettingsCommand,
@@ -42,20 +43,30 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     ListPlatformRestaurantsCommand,
     ListUsersCommand,
     ProvisionRestaurantCommand,
+    ReissueSetupLinkCommand,
     StartImpersonationCommand,
     UpdateModuleSettingsCommand,
+    UpdateUnitCommand,
     UpdateUserAccessCommand,
 )
-from restaurant_hub.features.identity.application.dtos.identifiers import PasswordHash, SessionId
+from restaurant_hub.features.identity.application.dtos.identifiers import (
+    PasswordHash,
+    SessionId,
+    SetupTokenId,
+)
 from restaurant_hub.features.identity.application.dtos.session import Session
+from restaurant_hub.features.identity.application.dtos.setup_tokens import (
+    PasswordSetupToken,
+    SetupTokenPurpose,
+)
 from restaurant_hub.features.identity.application.ports.out.action_authorizer import (
     ActionAuthorizer,
 )
 from restaurant_hub.features.identity.application.use_cases.change_account_status import (
     ChangeAccountStatusUseCase,
 )
-from restaurant_hub.features.identity.application.use_cases.change_unit_timezone import (
-    ChangeUnitTimezoneUseCase,
+from restaurant_hub.features.identity.application.use_cases.correct_owner_email import (
+    CorrectOwnerEmailUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.create_unit import (
     CreateUnitUseCase,
@@ -81,11 +92,17 @@ from restaurant_hub.features.identity.application.use_cases.list_users import (
 from restaurant_hub.features.identity.application.use_cases.provision_restaurant import (
     ProvisionRestaurantUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.reissue_setup_link import (
+    ReissueSetupLinkUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.start_impersonation import (
     StartImpersonationUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.update_module_settings import (
     UpdateModuleSettingsUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.update_unit import (
+    UpdateUnitUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.update_user_access import (
     UpdateUserAccessUseCase,
@@ -142,7 +159,14 @@ U2 = UnitId("unit-2")
 UNIDADES_PEDIDAS = (U2, U1, U2)
 # Os parâmetros de construtor que não são port: não têm o que espionar.
 ESCALARES = frozenset(
-    {"invitation_ttl", "base_url", "authorizer", "access_token_ttl", "refresh_token_ttl"}
+    {
+        "invitation_ttl",
+        "handover_ttl",
+        "base_url",
+        "authorizer",
+        "access_token_ttl",
+        "refresh_token_ttl",
+    }
 )
 
 
@@ -259,14 +283,14 @@ def _create_unit(autorizador: object) -> Montagem:
     )
 
 
-def _change_unit_timezone(autorizador: object) -> Montagem:
+def _update_unit(autorizador: object) -> Montagem:
     grafo = _grafo_de_convite()
     return montar(
-        ChangeUnitTimezoneUseCase,
-        ChangeUnitTimezoneCommand(
-            actor_id=ATOR, restaurant_id=TENANT, unit_id=U1, timezone="America/Manaus"
+        UpdateUnitUseCase,
+        UpdateUnitCommand(
+            actor_id=ATOR, restaurant_id=TENANT, unit_id=U1, name="Novo", timezone="America/Manaus"
         ),
-        {"units": grafo["units"]},
+        {k: grafo[k] for k in ("units", "unit_of_work")},
         autorizador,
     )
 
@@ -345,7 +369,7 @@ def _list_platform_restaurants(autorizador: object) -> Montagem:
     return montar(
         ListPlatformRestaurantsUseCase,
         ListPlatformRestaurantsCommand(actor_id=ATOR),
-        {"restaurants": grafo["restaurants"], "units": grafo["units"]},
+        {k: grafo[k] for k in ("restaurants", "units", "users", "tokens")},
         autorizador,
     )
 
@@ -416,6 +440,49 @@ def _change_account_status(autorizador: object) -> Montagem:
     )
 
 
+def _com_convite_aberto(grafo: dict[str, object], papel: Role) -> dict[str, object]:
+    """O grafo de contas, com o alvo no papel dado e à espera de definir a senha."""
+    users, tokens = grafo["users"], grafo["tokens"]
+    assert isinstance(users, InMemoryUserRepository)
+    assert isinstance(tokens, InMemoryPasswordSetupTokenRepository)
+    users.users[ALVO] = users.users[ALVO].change_role(papel)
+    tokens.add(
+        PasswordSetupToken(
+            id=SetupTokenId("convite"),
+            user_id=ALVO,
+            purpose=SetupTokenPurpose.INVITATION,
+            token_fingerprint="tfp::convite",
+            issued_at=_AGORA,
+            expires_at=_AGORA + timedelta(hours=72),
+        )
+    )
+    emissao = {k: _grafo_de_convite()[k] for k in ("token_issuer", "id_generator")}
+    return {k: grafo[k] for k in ("users", "tokens", "clock", "unit_of_work")} | emissao
+
+
+def _correct_owner_email(autorizador: object) -> Montagem:
+    return montar(
+        CorrectOwnerEmailUseCase,
+        CorrectOwnerEmailCommand(
+            actor_id=ATOR, restaurant_id=TENANT, user_id=ALVO, email=Email("certo@x.com")
+        ),
+        _com_convite_aberto(_grafo_de_contas(), Role.OWNER)
+        | {"email_sender": RecordingEmailSender()},
+        autorizador,
+        _ESCALARES_DE_CONVITE,
+    )
+
+
+def _reissue_setup_link(autorizador: object) -> Montagem:
+    return montar(
+        ReissueSetupLinkUseCase,
+        ReissueSetupLinkCommand(actor_id=ATOR, tenant_id=TENANT, user_id=ALVO),
+        _com_convite_aberto(_grafo_de_contas(), Role.MANAGER),
+        autorizador,
+        {"handover_ttl": timedelta(hours=168), "base_url": "https://app.exemplo.com"},
+    )
+
+
 def _get_module_settings(autorizador: object) -> Montagem:
     return montar(
         GetModuleSettingsUseCase,
@@ -443,7 +510,7 @@ CENARIOS: dict[str, Callable[[object], Montagem]] = {
     "provision_restaurant": _provision_restaurant,
     "create_unit": _create_unit,
     # Issue #236 — o dono altera o fuso de uma unidade já criada.
-    "change_unit_timezone": _change_unit_timezone,
+    "update_unit": _update_unit,
     "create_user": _create_user,
     "invite_user": _invite_user,
     # Issue #282 (ADR 0.0.0029) — as duas ações de plataforma do acesso como dono.
@@ -454,6 +521,9 @@ CENARIOS: dict[str, Callable[[object], Montagem]] = {
     "update_user_access": _update_user_access,
     # Issue #259 (ADR 0.0.0036) — desativar e reativar conta.
     "change_account_status": _change_account_status,
+    # Issue #451 (ADR 0.0.0040) — a plataforma corrige o e-mail de um dono pendente.
+    "correct_owner_email": _correct_owner_email,
+    "reissue_setup_link": _reissue_setup_link,
     # Stage 13.6 (ADR 13.6.0001) — ler e gravar os módulos ligados.
     "get_module_settings": _get_module_settings,
     "update_module_settings": _update_module_settings,
@@ -498,6 +568,20 @@ def _composto(command: object) -> list[AuthorizeActionCommand]:
     return [_pedido(command, p, command.tenant_id, u) for p in permissoes for u in command.unit_ids]
 
 
+def _do_papel(
+    command: object, role: Role, unit_ids: tuple[UnitId, ...]
+) -> list[AuthorizeActionCommand]:
+    """O requisito de criar a conta com o papel e as unidades que ela já tem (issue #451)."""
+    alvo = SimpleNamespace(
+        actor_id=command.actor_id,
+        tenant_id=command.tenant_id,
+        acting_tenant_id=command.acting_tenant_id,
+        role=role,
+        unit_ids=unit_ids,
+    )
+    return _composto(alvo)
+
+
 def _edicao_de_acesso(command: object) -> list[AuthorizeActionCommand]:
     """Issue #328 (ADR 0.0.0035): `view_users` antes de tudo e, já conhecida a conta, o
     requisito de criá-la **como está** (gerente da unidade 1, em `_grafo_de_contas`) e
@@ -519,9 +603,7 @@ _MATRIZ_R3: dict[str, Callable[[object], list[AuthorizeActionCommand]]] = {
     "invite_owner": lambda c: [_pedido(c, Permission.MANAGE_PLATFORM, c.tenant_id)],
     "provision_restaurant": lambda c: [_pedido(c, Permission.MANAGE_PLATFORM, None)],
     "create_unit": lambda c: [_pedido(c, Permission.MANAGE_TENANT, c.restaurant_id)],
-    "change_unit_timezone": lambda c: [
-        _pedido(c, Permission.MANAGE_TENANT, c.restaurant_id, c.unit_id)
-    ],
+    "update_unit": lambda c: [_pedido(c, Permission.MANAGE_TENANT, c.restaurant_id, c.unit_id)],
     "create_user": _composto,
     "invite_user": _composto,
     "start_impersonation": lambda c: [_pedido(c, Permission.MANAGE_PLATFORM, None)],
@@ -532,6 +614,12 @@ _MATRIZ_R3: dict[str, Callable[[object], list[AuthorizeActionCommand]]] = {
     "change_account_status": lambda c: [
         _pedido(c, Permission.VIEW_USERS, c.tenant_id),
         _pedido(c, Permission.DEACTIVATE_USERS, c.tenant_id, U1),
+    ],
+    "correct_owner_email": lambda c: [_pedido(c, Permission.MANAGE_PLATFORM, None)],
+    # Issue #451 — `view_users` e, lida a conta, o requisito de criá-la como está.
+    "reissue_setup_link": lambda c: [
+        _pedido(c, Permission.VIEW_USERS, c.tenant_id),
+        *_do_papel(c, Role.MANAGER, (U1,)),
     ],
     "get_module_settings": lambda c: [_pedido(c, Permission.VIEW_MODULE_SETTINGS, c.tenant_id)],
     "update_module_settings": lambda c: [_pedido(c, Permission.MANAGE_TENANT, c.tenant_id)],
@@ -589,6 +677,8 @@ _SEM_TENANT_NO_RESULT = frozenset(
         "list_users",
         "get_module_settings",
         "update_module_settings",
+        # Issue #451 — devolve só o link; o alcance é de `test_reissue_setup_link.py`.
+        "reissue_setup_link",
     }
 )
 
@@ -691,7 +781,7 @@ _FORMA_R3: dict[str, tuple[str, str, str | None]] = {
     "provision_restaurant": ("frozenset({Permission.MANAGE_PLATFORM})", "None", None),
     "invite_owner": ("frozenset({Permission.MANAGE_PLATFORM})", "<p>.tenant_id", None),
     "create_unit": ("frozenset({Permission.MANAGE_TENANT})", "<p>.restaurant_id", None),
-    "change_unit_timezone": (
+    "update_unit": (
         "frozenset({Permission.MANAGE_TENANT})",
         "<p>.restaurant_id",
         "(<p>.unit_id,)",
@@ -712,6 +802,8 @@ _FORMA_R3: dict[str, tuple[str, str, str | None]] = {
     "list_users": ("frozenset({Permission.VIEW_USERS})", "<p>.tenant_id", None),
     "update_user_access": ("frozenset({Permission.VIEW_USERS})", "<p>.tenant_id", None),
     "change_account_status": ("frozenset({Permission.VIEW_USERS})", "<p>.tenant_id", None),
+    "correct_owner_email": ("frozenset({Permission.MANAGE_PLATFORM})", "None", None),
+    "reissue_setup_link": ("frozenset({Permission.VIEW_USERS})", "<p>.tenant_id", None),
     "get_module_settings": (
         "frozenset({Permission.VIEW_MODULE_SETTINGS})",
         "<p>.tenant_id",

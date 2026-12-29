@@ -45,7 +45,7 @@ class CreateIngredientUseCase:
             tenant_id=command.tenant_id,
             unit_id=command.unit_id,
         )
-        ingredient = Ingredient(
+        ingredient = Ingredient.create(
             id=IngredientId(str(self._ids.next_id())),
             tenant_id=command.tenant_id,
             name=command.name,

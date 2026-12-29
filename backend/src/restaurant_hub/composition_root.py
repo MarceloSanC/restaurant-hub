@@ -401,11 +401,11 @@ from restaurant_hub.features.identity.application.use_cases.change_account_statu
 from restaurant_hub.features.identity.application.use_cases.change_my_name import (
     ChangeMyNameUseCase,
 )
-from restaurant_hub.features.identity.application.use_cases.change_unit_timezone import (
-    ChangeUnitTimezoneUseCase,
-)
 from restaurant_hub.features.identity.application.use_cases.check_email_registered import (
     CheckEmailRegisteredUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.correct_owner_email import (
+    CorrectOwnerEmailUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.create_unit import (
     CreateUnitUseCase,
@@ -470,6 +470,9 @@ from restaurant_hub.features.identity.application.use_cases.read_unit_audience i
 from restaurant_hub.features.identity.application.use_cases.refresh_session import (
     RefreshSessionUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.reissue_setup_link import (
+    ReissueSetupLinkUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.request_password_reset import (
     RequestPasswordResetUseCase,
 )
@@ -490,6 +493,9 @@ from restaurant_hub.features.identity.application.use_cases.start_impersonation 
 )
 from restaurant_hub.features.identity.application.use_cases.update_module_settings import (
     UpdateModuleSettingsUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.update_unit import (
+    UpdateUnitUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.update_user_access import (
     UpdateUserAccessUseCase,
@@ -1101,7 +1107,7 @@ class ApplicationDependencies:
     identity_revoke_session: RevokeSessionUseCase
     identity_provision_restaurant: ProvisionRestaurantUseCase
     identity_create_unit: CreateUnitUseCase
-    identity_change_unit_timezone: ChangeUnitTimezoneUseCase
+    identity_update_unit: UpdateUnitUseCase
     identity_get_my_account: GetMyAccountUseCase
     identity_change_my_name: ChangeMyNameUseCase
     identity_start_impersonation: StartImpersonationUseCase
@@ -1112,6 +1118,8 @@ class ApplicationDependencies:
     identity_change_account_status: ChangeAccountStatusUseCase
     identity_invite_user: InviteUserUseCase
     identity_invite_owner: InviteOwnerUseCase
+    identity_correct_owner_email: CorrectOwnerEmailUseCase
+    identity_reissue_setup_link: ReissueSetupLinkUseCase
     identity_request_password_reset: RequestPasswordResetUseCase
     identity_set_password_with_token: SetPasswordWithTokenUseCase
     identity_authorize_action: AuthorizeActionUseCase
@@ -1904,8 +1912,8 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             id_generator=id_generator,
             authorizer=authorize_action,
         ),
-        identity_change_unit_timezone=ChangeUnitTimezoneUseCase(
-            units=units, authorizer=authorize_action
+        identity_update_unit=UpdateUnitUseCase(
+            units=units, unit_of_work=identity_unit_of_work, authorizer=authorize_action
         ),
         identity_get_my_account=identity_get_my_account,
         identity_change_my_name=ChangeMyNameUseCase(users=users),
@@ -1921,7 +1929,11 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             authorizer=authorize_action,
         ),
         identity_list_platform_restaurants=ListPlatformRestaurantsUseCase(
-            restaurants=restaurants, units=units, authorizer=authorize_action
+            restaurants=restaurants,
+            units=units,
+            users=users,
+            tokens=setup_tokens,
+            authorizer=authorize_action,
         ),
         identity_create_user=CreateUserUseCase(
             users=users,
@@ -1979,6 +1991,29 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             id_generator=id_generator,
             clock=clock,
             invitation_ttl=invitation_ttl,
+            base_url=cfg.app_base_url,
+            unit_of_work=identity_unit_of_work,
+            authorizer=authorize_action,
+        ),
+        identity_correct_owner_email=CorrectOwnerEmailUseCase(
+            users=users,
+            tokens=setup_tokens,
+            token_issuer=setup_token_issuer,
+            email_sender=sender,
+            id_generator=id_generator,
+            clock=clock,
+            invitation_ttl=invitation_ttl,
+            base_url=cfg.app_base_url,
+            unit_of_work=identity_unit_of_work,
+            authorizer=authorize_action,
+        ),
+        identity_reissue_setup_link=ReissueSetupLinkUseCase(
+            users=users,
+            tokens=setup_tokens,
+            token_issuer=setup_token_issuer,
+            id_generator=id_generator,
+            clock=clock,
+            handover_ttl=handover_ttl,
             base_url=cfg.app_base_url,
             unit_of_work=identity_unit_of_work,
             authorizer=authorize_action,
@@ -2788,7 +2823,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         router_module._get_revoke_session: lambda: deps.identity_revoke_session,
         router_module._get_provision_restaurant: lambda: deps.identity_provision_restaurant,
         router_module._get_create_unit: lambda: deps.identity_create_unit,
-        router_module._get_change_unit_timezone: lambda: deps.identity_change_unit_timezone,
+        router_module._get_update_unit: lambda: deps.identity_update_unit,
         router_module._get_create_user: lambda: deps.identity_create_user,
         router_module._get_list_users: lambda: deps.identity_list_users,
         router_module._get_update_user_access: lambda: deps.identity_update_user_access,
@@ -2801,6 +2836,8 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         ),
         router_module._get_invite_user: lambda: deps.identity_invite_user,
         router_module._get_invite_owner: lambda: deps.identity_invite_owner,
+        router_module._get_correct_owner_email: lambda: deps.identity_correct_owner_email,
+        router_module._get_reissue_setup_link: lambda: deps.identity_reissue_setup_link,
         router_module._get_request_password_reset: (lambda: deps.identity_request_password_reset),
         router_module._get_set_password_with_token: (lambda: deps.identity_set_password_with_token),
         router_module._get_guard: lambda: deps.identity_guard,

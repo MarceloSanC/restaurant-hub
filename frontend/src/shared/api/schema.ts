@@ -21,11 +21,14 @@ export type SetPasswordRequest = Schemas['SetPasswordRequest']
 export type ProvisionRestaurantRequest = Schemas['ProvisionRestaurantRequest']
 export type ProvisionedRestaurantResponse = Schemas['ProvisionedRestaurantResponse']
 export type InviteOwnerRequest = Schemas['InviteOwnerRequest']
+export type CorrectOwnerEmailRequest = Schemas['CorrectOwnerEmailRequest']
 export type CreateUnitRequest = Schemas['CreateUnitRequest']
 export type UnitResponse = Schemas['UnitResponse']
-/** `PATCH /restaurants/{r}/units/{u}` (backend #236, ADR 0.0.0032): só o fuso — não há renomear. */
-export type ChangeUnitTimezoneRequest = Schemas['ChangeUnitTimezoneRequest']
+/** `PATCH /restaurants/{r}/units/{u}` (backend #236 e #451, ADR 0.0.0032): nome, fuso ou os dois. */
+export type UpdateUnitRequest = Schemas['UpdateUnitRequest']
 export type CreateUserRequest = Schemas['CreateUserRequest']
+/** `POST /users/{u}/setup-link` (backend #451, ADR 0.0.0040): o link é credencial e só sai nesta resposta. */
+export type SetupLinkResponse = Schemas['SetupLinkResponse']
 export type InviteUserRequest = Schemas['InviteUserRequest']
 /** `PUT /me/name`: a própria pessoa troca o nome da conta; `null` apaga (issue #437 do backend, ADR 0.0.0039). */
 export type ChangeMyNameRequest = Schemas['ChangeMyNameRequest']

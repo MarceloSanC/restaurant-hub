@@ -5,7 +5,7 @@ import type { Role, UserSummary } from '@/shared/api/schema'
 import { getTransport, setTransport, type TransportRequest, type TransportResponse } from '@/shared/api/transport'
 import { DESKTOP_QUERY } from '@/shared/lib/useMediaQuery'
 import { renderPage, type TestAccount } from '@/test/render'
-import { accessChange, canChangeStatus, describeUnits, lockReason } from './access'
+import { accessChange, canChangeStatus, canIssueSetupLink, describeUnits, lockReason } from './access'
 import { buildNewUserSchema, resolveUnitIds } from './schemas'
 import { UsersSettingsPage } from './UsersSettingsPage'
 
@@ -366,6 +366,40 @@ describe('UsersSettingsPage', () => {
     await waitFor(() => expect(within(confirm).getByRole('alert')).toHaveTextContent(/fora do seu alcance/))
   })
 
+  it('gera um link novo para quem ainda não tem senha, e mostra-o uma vez', async () => {
+    await render()
+    const user = userEvent.setup()
+    await screen.findByText('novo.gerente@bellavista.dev')
+    expect(screen.getAllByRole('button', { name: /^gerar novo link/i })).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'Gerar novo link para novo.gerente@bellavista.dev' }))
+    const confirmation = await screen.findByRole('alertdialog')
+    expect(confirmation).toHaveTextContent(/já tinha para de valer/i)
+    await user.click(within(confirmation).getByRole('button', { name: 'Gerar novo link' }))
+
+    const dialog = await screen.findByRole('dialog', { name: 'Link de acesso gerado' })
+    // O que faz a impressão sair só com o cartão (index.css).
+    expect(dialog).toHaveAttribute('data-print-only')
+    expect(within(dialog).getByText(/\/definir-senha\?token=[0-9a-f]+$/)).toBeInTheDocument()
+    expect(within(dialog).getByText('novo.gerente@bellavista.dev')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    await user.click(within(dialog).getByRole('button', { name: 'Já entreguei, fechar' }))
+    await waitFor(() => expect(screen.queryByText(/definir-senha/)).not.toBeInTheDocument())
+  })
+
+  it('explica no diálogo quando a conta já definiu a senha (409) ou saiu do alcance (403)', async () => {
+    await render()
+    const user = userEvent.setup()
+    const isReissue = (request: TransportRequest) => request.url.endsWith('/setup-link')
+    await user.click(await screen.findByRole('button', { name: 'Gerar novo link para novo.gerente@bellavista.dev' }))
+    const dialog = await screen.findByRole('alertdialog')
+    intercept(isReissue, { status: 409, body: { detail: 'a conta não está à espera de definir a senha', type: 'identity_error' } })
+    await user.click(within(dialog).getByRole('button', { name: 'Gerar novo link' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/já definiu a senha ou foi desativada/i)
+    intercept(isReissue, { status: 403, body: { detail: 'acesso negado', type: 'forbidden' } })
+    await user.click(within(dialog).getByRole('button', { name: 'Gerar novo link' }))
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent(/fora do seu alcance/i))
+  })
+
   it('mostra o erro da listagem com a opção de tentar de novo', async () => {
     await render()
     await screen.findByText('ana@bellavista.dev')
@@ -436,6 +470,19 @@ describe('regras de acesso (puras)', () => {
     expect(by('hr', { unit_ids: ['u1', 'zz'] })).toBe(false)
     expect(by('hr', { unit_ids: [] })).toBe(false)
     expect(by('manager', {})).toBe(false)
+  })
+
+  it('link novo: só conta sem senha, ao alcance de quem a criaria, e nunca o de um dono para o admin', () => {
+    const by = (role: Role, over: Partial<UserSummary>, impersonating = false) =>
+      canIssueSetupLink(target({ status: 'pending', ...over }), { id: 'me', role, impersonating }, units)
+    expect(by('owner', { role: 'owner', unit_ids: [] })).toBe(true)
+    expect(by('owner', { role: 'owner', unit_ids: [] }, true)).toBe(false)
+    expect(by('owner', { role: 'manager' }, true)).toBe(true)
+    expect(by('owner', { status: 'active' })).toBe(false)
+    expect(by('owner', { status: 'disabled' })).toBe(false)
+    expect(by('manager', { role: 'employee' })).toBe(true)
+    expect(by('manager', { role: 'owner' })).toBe(false)
+    expect(by('hr', { unit_ids: [] })).toBe(false)
   })
 
   it('o corpo da edição leva só o que mudou (a ordem das unidades não conta)', () => {

@@ -28,6 +28,7 @@ from restaurant_hub.features.staff.domain.value_objects.identifiers import (
     TenantId,
     UnitId,
 )
+from restaurant_hub.features.staff.domain.value_objects.new_name import assert_new_name
 from restaurant_hub.features.staff.domain.value_objects.unit_enablement import UnitEnablement
 
 
@@ -72,6 +73,7 @@ class JobFunction:
 
     def rename(self, name: str) -> "JobFunction":
         """Renomeia a função — nova instância revalidada (nome verbatim)."""
+        assert_new_name("função", name)
         return dataclasses.replace(self, name=name)
 
     def with_enablement(self, unit_enablement: UnitEnablement) -> "JobFunction":

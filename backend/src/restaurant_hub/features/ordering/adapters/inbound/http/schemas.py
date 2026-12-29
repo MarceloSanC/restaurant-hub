@@ -24,6 +24,7 @@ from restaurant_hub.features.ordering.application.dtos.results import (
 )
 from restaurant_hub.features.ordering.domain.value_objects.order_author import AuthorKind
 from restaurant_hub.features.ordering.domain.value_objects.order_status import OrderStatus
+from restaurant_hub.shared.application.input_limits import MAX_ID_LENGTH, MAX_LIST_ITEMS
 
 
 class _Request(BaseModel):
@@ -46,7 +47,7 @@ class UpdateTableRequest(_Request):
 class OrderItemRequest(_Request):
     """Um item do pedido; o nome e o preço são os do cardápio."""
 
-    product_id: str
+    product_id: Annotated[str, Field(max_length=MAX_ID_LENGTH)]
     quantity: Annotated[int, Field(strict=True)]
     note: str | None = None
 
@@ -58,7 +59,7 @@ class PlaceOrderRequest(_Request):
     pedido já lançado. Sem ele, cada envio é um pedido.
     """
 
-    items: list[OrderItemRequest]
+    items: Annotated[list[OrderItemRequest], Field(max_length=MAX_LIST_ITEMS)]
     request_id: UUID | None = None
 
 

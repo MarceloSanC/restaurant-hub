@@ -116,6 +116,12 @@ from restaurant_hub.features.scheduling.domain.value_objects.violation import (
     Violation,
     ViolationKey,
 )
+from restaurant_hub.shared.application.input_limits import (
+    MAX_ID_LENGTH,
+    MAX_LIST_ITEMS,
+    MAX_MEASURE_LENGTH,
+    MAX_WORD_LENGTH,
+)
 
 MAX_BATCH: Final = 500
 # O teto de uma medida de violação no aceite: 15 dígitos inteiros. Acima disso, a subtração do
@@ -133,6 +139,11 @@ _EMPLOYEE, _FUNCTION = "funcionário", "função de trabalho"
 _OPERATION_CONFIG: Final = ConfigDict(extra="forbid")
 
 
+# Os tetos comuns do que chega em texto e em lista (ADR 0.0.0041).
+RequestedId = Annotated[str, Field(max_length=MAX_ID_LENGTH)]
+Word = Annotated[str, Field(max_length=MAX_WORD_LENGTH)]
+MeasureText = Annotated[str, Field(max_length=MAX_MEASURE_LENGTH)]
+
 # ---------------------------------------------------------------------------
 # Requests
 # ---------------------------------------------------------------------------
@@ -149,7 +160,7 @@ class EnableBandOperation(BaseModel):
 
     model_config = _OPERATION_CONFIG
     op: Literal["enable_band"]
-    band_id: str
+    band_id: RequestedId
     start: datetime
     end: datetime
     break_minutes: StrictInt = 0
@@ -160,7 +171,7 @@ class RescheduleBandOperation(BaseModel):
 
     model_config = _OPERATION_CONFIG
     op: Literal["reschedule_band"]
-    band_id: str
+    band_id: RequestedId
     start: datetime
     end: datetime
 
@@ -170,7 +181,7 @@ class RedeclareBandBreakOperation(BaseModel):
 
     model_config = _OPERATION_CONFIG
     op: Literal["redeclare_band_break"]
-    band_id: str
+    band_id: RequestedId
     break_minutes: StrictInt
 
 
@@ -179,7 +190,7 @@ class DisableBandOperation(BaseModel):
 
     model_config = _OPERATION_CONFIG
     op: Literal["disable_band"]
-    band_id: str
+    band_id: RequestedId
 
 
 class DeclareDemandOperation(BaseModel):
@@ -187,9 +198,9 @@ class DeclareDemandOperation(BaseModel):
 
     model_config = _OPERATION_CONFIG
     op: Literal["declare_demand"]
-    demand_id: str
-    band_id: str
-    job_function_id: str
+    demand_id: RequestedId
+    band_id: RequestedId
+    job_function_id: RequestedId
     quantity: StrictInt
 
 
@@ -198,7 +209,7 @@ class ChangeDemandQuantityOperation(BaseModel):
 
     model_config = _OPERATION_CONFIG
     op: Literal["change_demand_quantity"]
-    demand_id: str
+    demand_id: RequestedId
     quantity: StrictInt
 
 
@@ -207,7 +218,7 @@ class WithdrawDemandOperation(BaseModel):
 
     model_config = _OPERATION_CONFIG
     op: Literal["withdraw_demand"]
-    demand_id: str
+    demand_id: RequestedId
 
 
 class AssignEmployeeOperation(BaseModel):
@@ -215,9 +226,9 @@ class AssignEmployeeOperation(BaseModel):
 
     model_config = _OPERATION_CONFIG
     op: Literal["assign_employee"]
-    assignment_id: str
-    demand_id: str
-    employee_id: str
+    assignment_id: RequestedId
+    demand_id: RequestedId
+    employee_id: RequestedId
     counts_toward_workload: StrictBool = True
 
 
@@ -226,7 +237,7 @@ class UnassignEmployeeOperation(BaseModel):
 
     model_config = _OPERATION_CONFIG
     op: Literal["unassign_employee"]
-    assignment_id: str
+    assignment_id: RequestedId
 
 
 class DeclareWorkloadCountingOperation(BaseModel):
@@ -234,7 +245,7 @@ class DeclareWorkloadCountingOperation(BaseModel):
 
     model_config = _OPERATION_CONFIG
     op: Literal["declare_workload_counting"]
-    assignment_id: str
+    assignment_id: RequestedId
     counts: StrictBool
 
 
@@ -243,7 +254,7 @@ class DeclareAllocationBreakOperation(BaseModel):
 
     model_config = _OPERATION_CONFIG
     op: Literal["declare_allocation_break"]
-    assignment_id: str
+    assignment_id: RequestedId
     break_minutes: StrictInt | None
 
 
@@ -267,11 +278,11 @@ class ViolationKeyPayload(BaseModel):
     """A identidade de aceite de uma violação, ecoada como a resposta a trouxe."""
 
     model_config = _OPERATION_CONFIG
-    policy: str
-    employee_id: str | None
-    demand_id: str | None
-    operational_days: list[date]
-    assignment_ids: list[str]
+    policy: Word
+    employee_id: RequestedId | None
+    demand_id: RequestedId | None
+    operational_days: Annotated[list[date], Field(max_length=MAX_LIST_ITEMS)]
+    assignment_ids: Annotated[list[RequestedId], Field(max_length=MAX_LIST_ITEMS)]
 
 
 class AcknowledgementPayload(BaseModel):
@@ -279,8 +290,8 @@ class AcknowledgementPayload(BaseModel):
 
     model_config = _OPERATION_CONFIG
     key: ViolationKeyPayload
-    observed: str
-    limit: str
+    observed: MeasureText
+    limit: MeasureText
 
 
 class EvaluateScheduleRequest(BaseModel):
@@ -321,7 +332,7 @@ class PolicyRulePayload(BaseModel):
     model_config = _SETTINGS_CONFIG
 
     enabled: StrictBool
-    mode: str
+    mode: Word
 
 
 class OperationalCalendarPayload(BaseModel):
@@ -329,8 +340,8 @@ class OperationalCalendarPayload(BaseModel):
 
     model_config = _SETTINGS_CONFIG
 
-    week_start: str
-    day_cutoff: str
+    week_start: Word
+    day_cutoff: Word
 
 
 class ValidationConfigPayload(BaseModel):
@@ -350,7 +361,7 @@ class ValidationConfigPayload(BaseModel):
     daily_cap_minutes: StrictInt
     weekly_cap_minutes: StrictInt
     workload_tolerance_minutes: StrictInt
-    workload_direction: str
+    workload_direction: Word
 
 
 class UpdateSchedulingSettingsRequest(BaseModel):

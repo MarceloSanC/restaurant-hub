@@ -5,7 +5,7 @@ when-use: Reference before adding or changing an identity use case that creates,
 keywords: [adr, identity, authorization, application, fail-closed, defense-in-depth, second-driver, platform-admin, escalation, transversal, issue-115]
 status: accepted
 created_at: 2026-11-09
-updated_at: 2026-12-28
+updated_at: 2026-12-29
 adr_id: "0.0.0020"
 decision: 'Identity adopts the ADR 3.7.0001 shape for the four use cases that act on behalf of an authenticated actor (ProvisionRestaurant, CreateUnit, CreateUser, InviteUser): the actor travels in the command, and the use case declares its own access requirement and runs it through AuthorizeActionUseCase before any other statement, while the HTTP boundary keeps authorizing as defense in depth. The ten other identity use cases are out by kind (credential-as-authority, the decision itself, facade-only) and the inventory says why. Implementation is Stage 2.7-identity-application-authorization. With a third bounded context following it, the rule "every use case that acts for an actor authorizes its own target" is transversal (ADR 4.3.0002 §5 trigger): each bounded context keeps its own port shape.'
 context_stage: 0.0-global
@@ -488,3 +488,11 @@ rota e o `composition_root` a nomeiam. Nota *append-only*; o corpo acima não fo
 O nome de quem lançou, atrás de `IdentityAccountNameFacade`, para as leituras de inventory, ordering e pos.
 Fica **fora**, facade-only, pela mesma razão das anteriores: o consumidor autoriza a página antes de ler, e
 o restaurante faz parte do endereço. Nota *append-only*; o corpo acima não foi editado.
+
+## Nota — `CorrectOwnerEmailUseCase` e `ReissueSetupLinkUseCase` entram como afetados; `ChangeUnitTimezoneUseCase` virou `UpdateUnitUseCase`
+
+**2026-12-29 — issue #451 ([ADR 0.0.0040](./0_0_0040-a-pending-account-is-repaired-in-place.md) §2 e §5; [ADR 0.0.0032](./0_0_0032-the-owner-changes-a-unit-timezone-through-patch.md), nota de mesma data).**
+Corrigir o e-mail de um dono pendente exige `manage_platform`. Reemitir o link autoriza `view_users` na
+primeira instrução e, lida a conta, o requisito de criá-la com o papel e em cada unidade que ela tem, como
+na edição de acesso. O use case do fuso passou a cobrir também o nome da unidade; o requisito não mudou.
+Nota *append-only*; o corpo acima não foi editado.

@@ -166,6 +166,16 @@ class UserRepository(Protocol):
         """
         ...
 
+    def update_email(self, user: User) -> None:
+        """Grava **só** o e-mail de login, `user.email` (issue #451, ADR 0.0.0040).
+
+        Mesmo endereço e mesma recusa de `update_access`: conta inexistente ou de outro
+        restaurante levanta `UserNotFoundError`. E-mail de **outra** conta, em qualquer
+        restaurante, levanta `EmailAlreadyRegisteredError`, como em `add`; o e-mail que a
+        própria conta já tem não é conflito. Não invalida token: é de quem orquestra.
+        """
+        ...
+
     def set_name(self, user_id: UserId, name: PersonName | None) -> None:
         """Grava **só** o nome da conta; `None` apaga (issue #437, ADR 0.0.0039).
 

@@ -81,7 +81,7 @@ class OpenRestaurantUseCase:
             EmailAlreadyRegisteredError: o e-mail do dono já tem conta. Quem decide as duas
                 últimas é o banco, dentro da unidade, e nada fica gravado.
         """
-        restaurant = Restaurant(id=command.restaurant_id, name=command.name)
+        restaurant = Restaurant.create(id=command.restaurant_id, name=command.name)
         owner = User(
             id=UserId(str(self._id_generator.next_id())),
             email=command.owner_email,

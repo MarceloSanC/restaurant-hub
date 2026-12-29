@@ -36,6 +36,7 @@ from restaurant_hub.features.identity.adapters.inbound.http.dependencies import 
     authenticated_actor_id,
 )
 from restaurant_hub.features.identity.application.errors import (
+    AccountNotPendingError,
     ActorNotIssuedError,
     EmailAlreadyRegisteredError,
     IdentityApplicationError,
@@ -174,6 +175,8 @@ IDENTITY_ERROR_STATUS: Final[dict[type[IdentityFailure], int]] = {
     # Só chega aqui quem já passou da autorização; a mensagem não nomeia ninguém.
     OwnAccessChangeError: HTTP_CONFLICT,
     LastOwnerError: HTTP_CONFLICT,
+    # Issue #451 — corrigir ou reemitir o convite de quem já definiu a senha (ADR 0.0.0040).
+    AccountNotPendingError: HTTP_CONFLICT,
     # Stage 13.6 — outra edição dos módulos entrou antes (ADR 13.6.0001).
     ModuleSettingsVersionConflictError: HTTP_CONFLICT,
     # 429 — limite de tentativas do minuto, com `Retry-After` (ADR 0.0.0038).

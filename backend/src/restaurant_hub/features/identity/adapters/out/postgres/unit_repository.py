@@ -51,11 +51,18 @@ class PostgresUnitRepository:
         O `rowcount`, e não um `SELECT` antes, faz da checagem e da escrita a mesma
         instrução, como em `PostgresUserRepository.set_password_hash`.
         """
+        self._update(unit, timezone=unit.timezone)
+
+    def update_name(self, unit: Unit) -> None:
+        """`UPDATE` do nome, com o endereço e a recusa de `update_timezone`."""
+        self._update(unit, name=unit.name)
+
+    def _update(self, unit: Unit, **values: str) -> None:
         with for_write(self._engine) as connection:
             result = connection.execute(
                 units.update()
                 .where(units.c.id == unit.id, units.c.restaurant_id == unit.restaurant_id)
-                .values(timezone=unit.timezone)
+                .values(**values)
             )
             if result.rowcount == 0:
                 raise UnitNotFoundError(unit.id)

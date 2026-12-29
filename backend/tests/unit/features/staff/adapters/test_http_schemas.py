@@ -210,6 +210,11 @@ _CARGAS_RECUSADAS_PELO_CONVERSOR = [
     pytest.param(" 40", id="espaco-a-esquerda"),
     pytest.param("40 ", id="espaco-a-direita"),
     pytest.param("40\n", id="quebra-de-linha"),
+    # Issue #451 — constroem, e estourariam a coluna ou passam da semana.
+    pytest.param("168.01", id="mais-que-a-semana"),
+    pytest.param("1E+200000", id="expoente-enorme"),
+    pytest.param("1E-200000", id="expoente-minimo"),
+    pytest.param("1." + "1" * 40, id="comprido"),
 ]
 
 
@@ -218,15 +223,15 @@ def test_o_conversor_de_carga_recusa_o_que_viraria_500_e_o_que_seria_aparado(raw
     """Duas famílias numa asserção só, e as duas terminam em erro de **domínio**.
 
     Os três primeiros levantariam `decimal.InvalidOperation` — `ArithmeticError`,
-    que nenhum handler alcança — e virariam 500. Os quatro últimos construiriam
+    que nenhum handler alcança — e virariam 500. Os quatro seguintes construiriam
     um `Decimal` **diferente do que o cliente escreveu**, em silêncio: é o
-    ADR 2.3.0005 aplicado a este campo (D-3B1).
+    ADR 2.3.0005 aplicado a este campo (D-3B1). Os quatro últimos não cabem (issue #451).
     """
     with pytest.raises(InvalidWeeklyHoursError):
         schemas.to_weekly_hours(raw)
 
 
-@pytest.mark.parametrize("raw", ["40", "40.0", "22.50", "0.5"])
+@pytest.mark.parametrize("raw", ["40", "40.0", "22.50", "0.5", "168"])
 def test_o_conversor_de_carga_aceita_o_numero_bem_formado_preservando_a_escala(raw: str) -> None:
     """A escala faz parte do valor: `"22.50"` não é `"22.5"` no fio."""
     convertido = schemas.to_weekly_hours(raw)

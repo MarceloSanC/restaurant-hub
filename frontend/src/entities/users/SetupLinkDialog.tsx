@@ -10,20 +10,22 @@ export interface IssuedSetupLink {
   /** URL completo `…/definir-senha?token=…` — vem UMA vez na resposta do servidor. */
   link: string
   email: string
-  employeeName: string
+  /** `null` quando a conta não tem nome: o cartão mostra só o e-mail. */
+  name: string | null
 }
 
 /**
- * Mostra o link de definição de senha do canal "entregar em mãos". O servidor não tem
- * rota que o reemita (A.4): fechou, perdeu — por isso não fecha ao clicar fora e o aviso
- * vem antes de tudo. O cartão é o bloco de impressão: na impressão só ele aparece
- * (o resto do diálogo e a ficha por trás levam `data-print-hide`).
+ * Mostra o link de definição de senha do canal "entregar em mãos", no login do funcionário e em
+ * Usuários e acessos. O servidor não mostra o mesmo link outra vez, só emite outro — por isso não
+ * fecha ao clicar fora e o aviso vem antes de tudo. Na impressão só o cartão aparece
+ * (`data-print-only` some com a tela por trás).
  */
 export function SetupLinkDialog({ issued, onClose }: { issued: IssuedSetupLink | null; onClose: () => void }) {
   return (
     <Dialog open={issued !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         size="md"
+        data-print-only
         onInteractOutside={(event) => event.preventDefault()}
         onEscapeKeyDown={(event) => event.preventDefault()}
         className="print:static print:max-h-none print:max-w-none print:translate-x-0 print:translate-y-0 print:border-0 print:p-0 print:shadow-none print:[&>button]:hidden"
@@ -52,11 +54,11 @@ function SetupLinkBody({ issued, onClose }: { issued: IssuedSetupLink; onClose: 
       <div data-print-hide className="flex flex-col gap-4">
         <DialogHeader
           title="Link de acesso gerado"
-          description={`Entregue este link a ${issued.employeeName}: é por ele que a senha é definida.`}
+          description={`Entregue este link a ${issued.name ?? issued.email}: é por ele que a senha é definida.`}
         />
         <Callout tone="warning" title="Copie ou imprima agora — este link não aparece de novo">
-          Depois de fechar esta janela não há como ver o link outra vez. Se ele se perder, a pessoa abre a tela de login,
-          toca em “Esqueci minha senha” e informa o e-mail abaixo para receber um link novo.
+          Depois de fechar esta janela não há como ver o link outra vez. Se ele se perder, gere outro em Configurações,
+          “Usuários e acessos”: o anterior para de valer.
         </Callout>
       </div>
 
@@ -66,7 +68,7 @@ function SetupLinkBody({ issued, onClose }: { issued: IssuedSetupLink; onClose: 
       >
         <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{branding.appName} · primeiro acesso</p>
         <div className="flex flex-col gap-0.5">
-          <p className="text-base font-semibold">{issued.employeeName}</p>
+          {issued.name && <p className="text-base font-semibold">{issued.name}</p>}
           <p className="text-muted-foreground">
             Seu login: <span className="font-medium text-foreground">{issued.email}</span>
           </p>

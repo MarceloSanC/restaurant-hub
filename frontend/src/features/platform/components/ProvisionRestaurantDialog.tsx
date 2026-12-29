@@ -12,18 +12,13 @@ import { toast } from '@/shared/ui/misc'
 import { platformApi, platformKeys } from '../api'
 import { EMAIL_TAKEN_MESSAGE, isInviteNotSent } from '../errors'
 import { provisionSchema, RESTAURANT_NAME_MAX, type ProvisionValues } from '../schemas'
-import type { SessionOwner } from '../session-restaurants'
 import { InviteNotSentCallout } from './InviteNotSentCallout'
 
 /**
  * Provisiona o restaurante e o primeiro dono (REAL — `POST /restaurants`). O dono é
  * convidado por e-mail: não há senha no formulário, de propósito.
  */
-export function ProvisionRestaurantDialog({
-  onProvisioned,
-}: {
-  onProvisioned: (restaurant: { id: string; name: string }, owner: SessionOwner) => void
-}) {
+export function ProvisionRestaurantDialog() {
   const uid = useId()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -46,7 +41,6 @@ export function ProvisionRestaurantDialog({
     setServerError(null)
     try {
       const created = await mutation.mutateAsync({ name: values.name, owner: { email: values.ownerEmail } })
-      onProvisioned({ id: created.id, name: created.name }, { id: created.owner.id, email: created.owner.email })
       await queryClient.invalidateQueries({ queryKey: platformKeys.restaurants() })
       toast.success(`Restaurante ${created.name} provisionado. Convite enviado para ${created.owner.email}.`)
       onOpenChange(false)

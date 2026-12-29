@@ -38,10 +38,16 @@ class InMemoryUnitRepository:
     def update_timezone(self, unit: Unit) -> None:
         # `UPDATE` por (restaurante, unidade): ausente ou de outro restaurante levanta
         # e nada muda, como o `rowcount == 0` do Postgres. Grava só o fuso.
+        self.units[unit.id] = replace(self._gravada(unit), timezone=unit.timezone)
+
+    def update_name(self, unit: Unit) -> None:
+        self.units[unit.id] = replace(self._gravada(unit), name=unit.name)
+
+    def _gravada(self, unit: Unit) -> Unit:
         gravada = self.units.get(unit.id)
         if gravada is None or gravada.restaurant_id != unit.restaurant_id:
             raise UnitNotFoundError(unit.id)
-        self.units[unit.id] = replace(gravada, timezone=unit.timezone)
+        return gravada
 
     def find_by_id(self, unit_id: UnitId) -> Unit | None:
         self.find_calls += 1

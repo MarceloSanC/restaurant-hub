@@ -5,7 +5,7 @@ when-use: Reference before adding another editable field to a unit, before addin
 keywords: [adr, identity, unit, timezone, iana, patch, repository, authorization, issue-236]
 status: accepted
 created_at: 2026-12-27
-updated_at: 2026-12-27
+updated_at: 2026-12-29
 adr_id: "0.0.0032"
 decision: 'An owner changes the timezone of an existing unit through `PATCH /restaurants/{restaurant_id}/units/{unit_id}` with body `{"timezone": "<IANA key>"}` and gets the unit back (200, `UnitResponse`); `ChangeUnitTimezoneUseCase` authorizes `manage_tenant` on the path restaurant with the unit in the request, so another tenant, a foreign unit and a missing unit share the constant 403; the key is checked by `Unit.change_timezone`, the same check as `Unit.create` (422, nothing written); `UnitRepository.update_timezone(unit)` is an UPDATE by (restaurant, unit) that writes only the timezone and raises `UnitNotFoundError` when no row matches.'
 context_stage: 0.0-global
@@ -86,3 +86,14 @@ convention (below). The number was checked free on every branch of `origin` on 2
 - Issue #236; PR #232 (issue #198); ADR 4.1.0005 and its notes; ADR 0.0.0020 (note of 2026-12-27);
   ADR 2.4.0001 §5; ADR 0.0.0005.
 - RFC 5789, *PATCH Method for HTTP*, §2 — https://www.rfc-editor.org/rfc/rfc5789#section-2.
+
+## Nota — o nome entra no mesmo `PATCH` (issue #451)
+
+**2026-12-29.** O campo previsto em §Decision 1 chegou: o corpo é `UpdateUnitRequest {name?, timezone?}`, com
+ao menos um dos dois, e campo ausente ou `null` mantém o gravado. O use case passou a se chamar
+`UpdateUnitUseCase`. Das duas saídas deixadas em §Alternatives considered, vale a primeira: o nome tem a
+sua escrita, `UnitRepository.update_name`, com o endereço e a recusa de `update_timezone`. As duas correm na
+mesma unidade de trabalho, e trocar o nome não desfaz uma troca de fuso feita ao mesmo tempo por outra
+pessoa. O nome novo tem até 120 caracteres, conferidos por `Unit.create` e `Unit.rename`, e não pelo
+construtor: um nome gravado antes do teto continua legível, como a chave que sai da base IANA. Nota
+*append-only*; o corpo acima não foi editado.

@@ -1,6 +1,6 @@
 import { apiFetch } from '@/shared/api/client'
-import { PLANNED, type CorrectOwnerEmailRequest, type RestaurantSummary } from '@/shared/api/planned'
 import type {
+  CorrectOwnerEmailRequest,
   InviteOwnerRequest,
   PlatformRestaurant,
   ProvisionRestaurantRequest,
@@ -10,13 +10,10 @@ import type {
 
 const enc = encodeURIComponent
 
-/** Plataforma (só `platform_admin`): provisionar e convidar são REAIS; listar e corrigir são previstas. */
+/** Plataforma (só `platform_admin`): todas as rotas são REAIS. */
 export const platformApi = {
-  /** LACUNA — sem Stage: o backend não lista restaurantes. */
-  listRestaurants: () => apiFetch<RestaurantSummary[]>('/restaurants', { planned: PLANNED.restaurantList }),
-
-  /** IMPLEMENTADO (backend #282) — restaurantes com as unidades, em ordem de nome, para o admin entrar como dono. */
-  listAccessible: () => apiFetch<PlatformRestaurant[]>('/platform/restaurants'),
+  /** IMPLEMENTADO (backend #282 e #451) — restaurantes com as unidades e os donos, em ordem de nome. */
+  listRestaurants: () => apiFetch<PlatformRestaurant[]>('/platform/restaurants'),
 
   /** IMPLEMENTADO (A.3.6) — restaurante + primeiro dono, tudo ou nada; o dono é CONVIDADO. */
   provisionRestaurant: (body: ProvisionRestaurantRequest) =>
@@ -26,18 +23,18 @@ export const platformApi = {
   inviteOwner: (restaurantId: string, body: InviteOwnerRequest) =>
     apiFetch<UserResponse>(`/restaurants/${enc(restaurantId)}/owners`, { method: 'POST', body }),
 
-  /** PREVISTO (issue #172) — corrige o e-mail de um dono PENDENTE e reemite o convite. */
+  /**
+   * IMPLEMENTADO (backend #451, ADR 0.0.0040) — corrige o e-mail de um dono PENDENTE e reemite o convite.
+   * O mesmo endereço também vale: é como se reenvia um convite que não saiu.
+   */
   correctOwnerEmail: (restaurantId: string, userId: string, body: CorrectOwnerEmailRequest) =>
     apiFetch<UserResponse>(`/restaurants/${enc(restaurantId)}/owners/${enc(userId)}`, {
       method: 'PATCH',
       body,
-      planned: PLANNED.ownerEmailFix,
     }),
 }
 
 export const platformKeys = {
   all: ['platform'] as const,
   restaurants: () => ['platform', 'restaurants'] as const,
-  accessible: () => ['platform', 'accessible-restaurants'] as const,
-  session: (userId: string) => ['platform', 'session', userId] as const,
 }

@@ -201,6 +201,16 @@ class LastOwnerError(IdentityError):
         super().__init__("o restaurante ficaria sem dono com conta ativa")
 
 
+class AccountNotPendingError(IdentityError):
+    """A ação só vale para conta que ainda não definiu a senha (ADR 0.0.0040).
+
+    Conta desativada também é recusada: o convite dela não funciona enquanto não a reativarem.
+    """
+
+    def __init__(self) -> None:
+        super().__init__("a conta não está à espera de definir a senha")
+
+
 class RestaurantAlreadyExistsError(IdentityApplicationError):
     """Restaurante com o mesmo id já gravado.
 

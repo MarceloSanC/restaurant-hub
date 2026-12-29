@@ -65,13 +65,14 @@ _CORPOS: dict[tuple[str, str], tuple[str | None, dict[str, Any]]] = {
         {"name": "Bistrô", "owner": {"email": "{novo}", "name": "Ana"}},
     ),
     ("POST", "/restaurants/{restaurant_id}/owners"): ("admin", {"email": "{novo}", "name": "Ana"}),
+    ("PATCH", "/restaurants/{restaurant_id}/owners/{user_id}"): ("admin", {"email": "{novo}"}),
     ("POST", "/restaurants/{restaurant_id}/units"): (
         "dono",
         {"name": "Centro", "timezone": "America/Manaus"},
     ),
     ("PATCH", "/restaurants/{restaurant_id}/units/{unit_id}"): (
         "dono",
-        {"timezone": "America/Manaus"},
+        {"name": "Centro", "timezone": "America/Manaus"},
     ),
     ("GET", "/me"): ("dono", {}),
     ("PUT", "/me/name"): ("dono", {"name": "Ana"}),
@@ -93,6 +94,7 @@ _CORPOS: dict[tuple[str, str], tuple[str | None, dict[str, Any]]] = {
     ("PATCH", "/users/{user_id}"): ("dono", {"role": "manager", "unit_ids": ["{unit_id}"]}),
     ("POST", "/users/{user_id}/deactivation"): ("dono", {}),
     ("POST", "/users/{user_id}/reactivation"): ("dono", {}),
+    ("POST", "/users/{user_id}/setup-link"): ("dono", {}),
     ("GET", "/module-settings"): ("dono", {}),
     ("PUT", "/module-settings"): ("dono", {"modules": {"scheduling": True}, "expected_version": 0}),
     ("GET", "/signups/availability"): (None, {}),

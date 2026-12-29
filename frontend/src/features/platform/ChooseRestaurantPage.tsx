@@ -39,7 +39,7 @@ export function ChooseRestaurantPage() {
   const navigate = useNavigate()
   const { startImpersonation } = useSession()
   const workspace = useWorkspace()
-  const list = useQuery({ queryKey: platformKeys.accessible(), queryFn: platformApi.listAccessible })
+  const list = useQuery({ queryKey: platformKeys.restaurants(), queryFn: platformApi.listRestaurants })
   const [search, setSearch] = useState('')
   const visible = useMemo(() => filterRestaurants(list.data ?? [], search), [list.data, search])
 

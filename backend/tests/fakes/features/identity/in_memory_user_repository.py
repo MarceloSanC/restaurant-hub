@@ -159,6 +159,17 @@ class InMemoryUserRepository:
         # Só a situação, como no `UPDATE` do Postgres.
         self.users[user.id] = gravado.reactivate() if user.is_active else gravado.deactivate()
 
+    def update_email(self, user: User) -> None:
+        gravado = self.users.get(user.id)
+        if gravado is None or gravado.tenant_id != user.tenant_id:
+            raise UserNotFoundError(user.id)
+        if self.emails.get(user.email.value, user.id) != user.id:
+            raise EmailAlreadyRegisteredError(user.email.value)
+        del self.emails[gravado.email.value]
+        self.emails[user.email.value] = user.id
+        # Só o e-mail, como no `UPDATE` do Postgres.
+        self.users[user.id] = gravado.change_email(user.email)
+
     def set_name(self, user_id: UserId, name: PersonName | None) -> None:
         if user_id not in self.users:
             raise UserNotFoundError(user_id)

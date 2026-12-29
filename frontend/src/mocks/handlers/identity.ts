@@ -1,6 +1,5 @@
-import type { RestaurantSummary } from '@/shared/api/planned'
 import type { TransportResponse } from '@/shared/api/transport'
-import type { MeResponse, PlatformRestaurant, Role, UnitResponse, UserSummary } from '@/shared/api/schema'
+import type { MeResponse, PlatformRestaurant, Role, SetupLinkResponse, UnitResponse, UserSummary } from '@/shared/api/schema'
 import { passwordLength, PASSWORD_MAX, PASSWORD_MIN } from '@/shared/lib/password'
 import {
   actorOf,
@@ -40,10 +39,9 @@ import {
 import { DEFAULT_SCHEDULING_SETTINGS } from '../seed/defaults'
 
 /**
- * identity — rotas REAIS (A.3 e `GET /me`) com a mesma semântica do backend, mais as
- * lacunas (listagem de restaurantes, correção do e-mail do dono) que a SPA consome no modo mock.
+ * identity — rotas REAIS (A.3 e `GET /me`) com a mesma semântica do backend.
  *
- * As rotas reais seguem a ORDEM de avaliação do backend (`router.py` de identity):
+ * As rotas seguem a ORDEM de avaliação do backend (`router.py` de identity):
  * autenticar (401) → schema do corpo (422 constante) → papel (422) → autorizar (403) →
  * e-mail como value object (422) → caso de uso (409/404/422 de domínio).
  */
@@ -51,10 +49,14 @@ const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 const ROLES: readonly Role[] = ['platform_admin', 'owner', 'manager', 'hr', 'employee']
 const INVITE_TTL_MS = 72 * 3600_000
 const RESET_TTL_MS = 30 * 60_000
+const HANDOVER_TTL_MS = 168 * 3600_000
+/** Tetos do que chega de fora (ADR 0.0.0041 do backend). */
+const NAME_MAX = 120
+const EMAIL_MAX = 254
 
 export function normalizeEmail(raw: string): string {
   const email = raw.trim().toLowerCase()
-  if (!EMAIL_RE.test(email) || email.includes('\u0000')) {
+  if (!EMAIL_RE.test(email) || email.includes('\u0000') || email.length > EMAIL_MAX) {
     throw unprocessable('identity_error', `e-mail inválido: '${raw}'`)
   }
   return email
@@ -99,14 +101,18 @@ function checkedName(raw: string | undefined): string | null {
   return raw
 }
 
+function checkName(name: string, entity: 'restaurante' | 'unidade'): void {
+  if (name.trim() === '') throw unprocessable('identity_error', `nome de ${entity} não pode ser vazio`)
+  if (name.length > NAME_MAX) throw unprocessable('identity_error', `nome de ${entity} pode ter no máximo ${NAME_MAX} caracteres`)
+}
+
 function ensureEmailFree(email: string): void {
   if (getDb().users.some((u) => u.email === email)) {
     throw conflict('identity_error', `e-mail já registrado: '${email}'`)
   }
 }
 
-/** Emite token de definição de senha e "envia" o e-mail para a caixa de saída simulada. */
-export function sendSetupLink(user: MockUser, purpose: 'invitation' | 'password_reset', ttlMs: number): string {
+function issueSetupLink(user: MockUser, purpose: 'invitation' | 'password_reset', ttlMs: number): string {
   const db = getDb()
   // Emitir invalida os tokens pendentes do MESMO propósito (ADR 2.5.0002).
   db.setupTokens.forEach((t) => {
@@ -114,8 +120,21 @@ export function sendSetupLink(user: MockUser, purpose: 'invitation' | 'password_
   })
   const token = crypto.randomUUID().replace(/-/g, '')
   db.setupTokens.push({ token, user_id: user.id, purpose, expires_at: new Date(Date.now() + ttlMs).toISOString(), used: false })
-  const link = `${window.location.origin}/definir-senha?token=${token}`
-  db.outbox.unshift({
+  return `${window.location.origin}/definir-senha?token=${token}`
+}
+
+/** Conta à espera da senha: os links que ela tinha, de convite e de redefinição, param de valer (ADR 0.0.0040). */
+function requirePendingAndDropLinks(user: MockUser): void {
+  if (user.status !== 'pending') throw conflict('identity_error', 'a conta não está à espera de definir a senha')
+  getDb().setupTokens.forEach((t) => {
+    if (t.user_id === user.id) t.used = true
+  })
+}
+
+/** Emite token de definição de senha e "envia" o e-mail para a caixa de saída simulada. */
+export function sendSetupLink(user: MockUser, purpose: 'invitation' | 'password_reset', ttlMs: number): string {
+  const link = issueSetupLink(user, purpose, ttlMs)
+  getDb().outbox.unshift({
     id: crypto.randomUUID(),
     to: user.email,
     subject: purpose === 'invitation' ? 'Você foi convidado para o Restaurant Hub' : 'Redefinição de senha',
@@ -369,7 +388,7 @@ export function registerIdentityHandlers(router: MockRouter): void {
     return noContent()
   })
 
-  // REAL (backend #282): restaurantes com as unidades, para o admin escolher onde entrar.
+  // REAL (backend #282 e #451): restaurantes com as unidades e os donos.
   router.get('/platform/restaurants', (req) => {
     authorize(actorOf(req), 'manage_platform')
     const db = getDb()
@@ -381,26 +400,16 @@ export function registerIdentityHandlers(router: MockRouter): void {
           .filter((u) => u.restaurant_id === r.id)
           .map(({ id, name, timezone }) => ({ id, name, timezone }))
           .sort((a, b) => byCodePoint(a.name, b.name) || byCodePoint(a.id, b.id)),
+        owners: db.users
+          .filter((u) => u.tenant_id === r.id && u.role === 'owner')
+          .map(({ id, email, status }) => ({ id, email, name: null, status }))
+          .sort((a, b) => byCodePoint(a.email, b.email)),
       }))
       .sort((a, b) => byCodePoint(a.name, b.name) || byCodePoint(a.id, b.id))
     return ok(list)
   })
 
   // ── plataforma ────────────────────────────────────────────────────────────
-  router.get('/restaurants', (req) => {
-    authorize(actorOf(req), 'manage_platform')
-    const db = getDb()
-    const list: RestaurantSummary[] = db.restaurants.map((r) => ({
-      id: r.id,
-      name: r.name,
-      unit_count: db.units.filter((u) => u.restaurant_id === r.id).length,
-      owners: db.users
-        .filter((u) => u.tenant_id === r.id && u.role === 'owner')
-        .map((u) => ({ ...toUserResponse(u), status: u.status })),
-    }))
-    return ok(list)
-  })
-
   router.post('/restaurants', (req) => {
     const actor = actorOf(req)
     const body = asObject(req.body)
@@ -410,7 +419,7 @@ export function registerIdentityHandlers(router: MockRouter): void {
     authorize(actor, 'manage_platform')
     const email = normalizeEmail(rawEmail)
     const ownerName = checkedName(rawName)
-    if (name.trim() === '') throw unprocessable('identity_error', 'nome de restaurante não pode ser vazio')
+    checkName(name, 'restaurante')
     ensureEmailFree(email)
     const db = getDb()
     const restaurant: { id: string; name: string } = { id: crypto.randomUUID(), name }
@@ -440,14 +449,17 @@ export function registerIdentityHandlers(router: MockRouter): void {
     return created(toUserResponse(user))
   })
 
-  // Issue #172 (prevista): corrigir e-mail de dono PENDENTE e reemitir o convite.
+  // REAL (backend #451, ADR 0.0.0040): corrigir o e-mail de dono PENDENTE e reemitir o convite. O
+  // mesmo endereço também vale, e reenvia.
   router.patch('/restaurants/:restaurantId/owners/:userId', (req) => {
-    authorize(actorOf(req), 'manage_platform')
+    const actor = actorOf(req)
+    const rawEmail = str(asObject(req.body), 'email')
+    authorize(actor, 'manage_platform')
+    const email = normalizeEmail(rawEmail)
     const user = getDb().users.find((u) => u.id === req.params.userId && u.tenant_id === req.params.restaurantId)
     if (!user || user.role !== 'owner') throw notFound('identity_error', `usuário não encontrado: '${req.params.userId}'`)
-    if (user.status !== 'pending') throw conflict('identity_error', 'só é possível corrigir o e-mail de um convite pendente')
-    const email = normalizeEmail(str(asObject(req.body), 'email'))
-    if (email !== user.email) ensureEmailFree(email)
+    if (user.status === 'pending' && email !== user.email) ensureEmailFree(email)
+    requirePendingAndDropLinks(user)
     user.email = email
     sendSetupLink(user, 'invitation', INVITE_TTL_MS)
     return ok(toUserResponse(user))
@@ -460,24 +472,31 @@ export function registerIdentityHandlers(router: MockRouter): void {
     const name = str(body, 'name')
     const timezone = body.timezone === undefined ? 'America/Sao_Paulo' : str(body, 'timezone')
     if (!can(actor, 'manage_tenant') || actor.tenant_id !== req.params.restaurantId) throw forbidden()
-    if (name.trim() === '') throw unprocessable('identity_error', 'nome de unidade não pode ser vazio')
+    checkName(name, 'unidade')
     if (!isIanaZone(timezone)) throw unprocessable('identity_error', `fuso horário inválido: '${timezone}' não é chave IANA conhecida`)
     const unit = { id: crypto.randomUUID(), restaurant_id: actor.tenant_id, name, timezone }
     getDb().units.push(unit)
     return created({ id: unit.id, restaurant_id: unit.restaurant_id, name: unit.name, timezone: unit.timezone })
   })
 
-  // REAL (backend #236, ADR 0.0.0032): só o fuso. Restaurante alheio, unidade alheia e unidade
-  // inexistente são o mesmo 403; a chave IANA só é conferida depois da autorização (422).
+  // REAL (backend #236 e #451, ADR 0.0.0032): nome, fuso ou os dois. Restaurante alheio, unidade
+  // alheia e inexistente são o mesmo 403; nome e chave IANA só se conferem depois da autorização (422).
   router.patch('/restaurants/:restaurantId/units/:unitId', (req) => {
     const actor = actorOf(req)
-    const timezone = str(asObject(req.body), 'timezone')
+    const body = asObject(req.body)
+    const name = optStr(body, 'name')
+    const timezone = optStr(body, 'timezone')
+    if (name === undefined && timezone === undefined) throw invalidRequest()
     if (actor.tenant_id !== req.params.restaurantId) throw forbidden()
     authorize(actor, 'manage_tenant', req.params.unitId)
     const unit = getDb().units.find((u) => u.id === req.params.unitId)
     if (!unit) throw forbidden()
-    if (!isIanaZone(timezone)) throw unprocessable('identity_error', `fuso horário inválido: '${timezone}' não é chave IANA conhecida`)
-    unit.timezone = timezone
+    if (name !== undefined) checkName(name, 'unidade')
+    if (timezone !== undefined && !isIanaZone(timezone)) {
+      throw unprocessable('identity_error', `fuso horário inválido: '${timezone}' não é chave IANA conhecida`)
+    }
+    unit.name = name ?? unit.name
+    unit.timezone = timezone ?? unit.timezone
     return ok({ ...unit })
   })
 
@@ -555,6 +574,21 @@ export function registerIdentityHandlers(router: MockRouter): void {
     target.role = role
     target.unit_ids = unitIds
     return ok(summary(target))
+  })
+
+  // REAL (backend #451, ADR 0.0.0040): link novo para entregar em mãos a uma conta sem senha. Quem
+  // pode é quem criaria a conta como ela está; conta alheia e inexistente são o mesmo 403.
+  router.post('/users/:userId/setup-link', (req) => {
+    const actor = actorOf(req)
+    authorize(actor, 'view_users')
+    const tenant = tenantOf(actor)
+    const target = getDb().users.find((u) => u.id === req.params.userId && u.tenant_id === tenant)
+    if (!target) throw forbidden()
+    authorizeGrant(actor, target.role, target.unit_ids)
+    // O admin que entrou como dono não recebe o link de um dono: seria entrar na conta dele.
+    if (impersonatorOf(req) && target.role === 'owner') throw forbidden()
+    requirePendingAndDropLinks(target)
+    return ok({ setup_link: issueSetupLink(target, 'invitation', HANDOVER_TTL_MS) } satisfies SetupLinkResponse)
   })
 
   // REAL (backend #259, ADR 0.0.0036).

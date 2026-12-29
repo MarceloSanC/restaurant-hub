@@ -5,9 +5,12 @@ com as suas unidades, em ordem de nome (e id, para desempatar). Ação de
 **plataforma**: exige `manage_platform`, que só o `platform_admin` detém, e uma
 sessão de acesso como dono não o detém (age como `owner`).
 
-Lê unidade por restaurante (`list_by_restaurant`): N+1 leituras, aceito para uma tela
-de operador com dezenas de restaurantes. Uma leitura de todas as unidades entra quando
-um consumidor medir o custo.
+Cada restaurante traz também os donos e a situação da conta de cada um: é o endereço de
+que `CorrectOwnerEmailUseCase` precisa (issue #451, ADR 0.0.0040). Só os donos; as outras
+contas do restaurante a plataforma vê agindo como dono.
+
+Lê unidades e contas por restaurante: 2N+1 leituras, aceito para uma tela de operador com
+dezenas de restaurantes. Uma leitura de tudo entra quando um consumidor medir o custo.
 """
 
 from restaurant_hub.features.identity.application.dtos.commands import (
@@ -15,10 +18,15 @@ from restaurant_hub.features.identity.application.dtos.commands import (
 )
 from restaurant_hub.features.identity.application.dtos.results import (
     PlatformRestaurantResult,
+    UserSummaryResult,
     to_platform_restaurant_result,
+    to_user_summary_result,
 )
 from restaurant_hub.features.identity.application.ports.out.action_authorizer import (
     ActionAuthorizer,
+)
+from restaurant_hub.features.identity.application.ports.out.password_setup_token_repository import (
+    PasswordSetupTokenRepository,
 )
 from restaurant_hub.features.identity.application.ports.out.restaurant_repository import (
     RestaurantRepository,
@@ -26,10 +34,15 @@ from restaurant_hub.features.identity.application.ports.out.restaurant_repositor
 from restaurant_hub.features.identity.application.ports.out.unit_repository import (
     UnitRepository,
 )
+from restaurant_hub.features.identity.application.ports.out.user_repository import (
+    UserRepository,
+)
 from restaurant_hub.features.identity.application.use_cases.authorize_action import (
     authorize_requirement,
 )
+from restaurant_hub.features.identity.domain.value_objects.identifiers import RestaurantId
 from restaurant_hub.features.identity.domain.value_objects.permission import Permission
+from restaurant_hub.features.identity.domain.value_objects.role import Role
 
 
 class ListPlatformRestaurantsUseCase:
@@ -39,10 +52,14 @@ class ListPlatformRestaurantsUseCase:
         self,
         restaurants: RestaurantRepository,
         units: UnitRepository,
+        users: UserRepository,
+        tokens: PasswordSetupTokenRepository,
         authorizer: ActionAuthorizer,
     ) -> None:
         self._restaurants = restaurants
         self._units = units
+        self._users = users
+        self._tokens = tokens
         self._authorizer = authorizer
 
     def execute(
@@ -72,6 +89,19 @@ class ListPlatformRestaurantsUseCase:
                         key=lambda unit: (unit.name, unit.id),
                     )
                 ),
+                self._owners_of(restaurant.id),
             )
             for restaurant in restaurants
+        )
+
+    def _owners_of(self, restaurant_id: RestaurantId) -> tuple[UserSummaryResult, ...]:
+        """As contas de dono do restaurante, em ordem de e-mail."""
+        owners = sorted(
+            (u for u in self._users.list_by_tenant(restaurant_id) if u.role is Role.OWNER),
+            key=lambda owner: owner.email.value,
+        )
+        pending = self._tokens.list_users_with_open_invitation([owner.id for owner in owners])
+        return tuple(
+            to_user_summary_result(owner, (), has_open_invitation=owner.id in pending)
+            for owner in owners
         )

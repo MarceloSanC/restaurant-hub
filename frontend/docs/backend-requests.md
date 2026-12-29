@@ -18,13 +18,9 @@ tem dono lá na issue #272 (rota composta de "minha escala").
 
 | # | Pedido | Por que | O que a SPA faz hoje | Sai quando |
 |---|---|---|---|---|
-| 5 | **Listar restaurantes** (admin da plataforma) | Admin provisiona e não vê o que existe; "convidar dono extra" exige o id | lista da sessão atual + campo para informar o id | `GET /restaurants` |
 | 6 | **Refresh token em cookie httpOnly + SameSite** (ou equivalente) | O refresh vai no corpo JSON e a SPA precisa guardá-lo em storage legível por script — não atende plenamente o ASVS 4.0.3 V3.2.3 | localStorage com mitigação (ADR 0.0.0006) | o backend oferecer transporte por cookie |
 | 10 | **`GET` de um funcionário por id** | A tela de detalhe lê a lista inteira da unidade (com desligados) para achar um | lê da listagem em cache | rota de leitura |
-| 11 | **Reemitir o link entregue em mãos** | O `setup_link` sai uma vez; quem não tem e-mail e perde o link fica sem caminho | a tela avisa que não dá para mostrar de novo | rota de reemissão (gatilho da issue #82) |
-| 12 | **Renomear unidade** (a troca do fuso foi atendida, ver abaixo) | O `PATCH` da unidade só aceita `timezone`; o ADR 0.0.0032 do backend prevê um campo `name` opcional no mesmo corpo | nada: a tela só oferece trocar o fuso | campo `name` no `PATCH /restaurants/{r}/units/{u}` |
 | 13 | **Erro de validação que diga o campo** (ou catálogo de códigos estável) | O 422 de schema é constante; a SPA duplica as regras para apontar o campo | validação espelhada no cliente | decisão do backend (o corpo é uma constante em `error_handlers.py` › `_VALIDATION_422_BODY`) |
-| 14 | **Limites de tamanho** em nomes e listas | Nome de 5 MiB é aceito; alguns extremos dão 500 (auditoria de 2026-09-28); o nome do insumo também não tem teto | tetos no cliente (nome ≤ 120, horas ≤ 80) | validação no domínio |
 | 21 | **CNPJ da unidade (ou do restaurante)**, comparado com o destinatário da nota de compra | O sistema não guarda o CNPJ, então o servidor aceita a nota emitida para outra empresa (limite declarado no ADR 9.3.0001 do backend, §4) | mostra na conferência para quem a nota foi emitida, lido do XML no navegador, e pede que a pessoa confira | campo de CNPJ no cadastro e recusa própria na prévia e na entrada |
 | 450a | **`depleted_by_name` em `GET /units/{u}/sales-depletions/{day}`**, ao lado de `depleted_by` | A baixa da venda ficou fora das leituras com nome da issue #437: a resposta traz só o id de quem baixou | procura a conta no `GET /users` (`useAuthorName`) e mostra o nome, ou o e-mail de quem não tem nome; o gerente lê “Conta fora do seu acesso” quando foi o dono |
 
@@ -38,10 +34,15 @@ tem dono lá na issue #272 (rota composta de "minha escala").
 
 ## Atendidos
 
-Fechados na Stage 3.1 do frontend (backend `211d02be`), na Stage 2.1 (backend `294d3463`) e nas issues #13 (backend #282, PR #284), #342, #361, #365, #389, #391, #402, #420, #438, #450 e #453.
+Fechados na Stage 3.1 do frontend (backend `211d02be`), na Stage 2.1 (backend `294d3463`) e nas issues #13 (backend #282, PR #284), #342, #361, #365, #389, #391, #402, #420, #438, #450, #451 e #453.
 
 | Stage do backend | Recurso | Rota real | Diferença para o previsto |
 |---|---|---|---|
+| issue #451 (pedido #5) | restaurantes da plataforma com os donos | `GET /platform/restaurants` ganhou `owners`: `{id, email, name, status}` | rota da #282, não `GET /restaurants`; só o admin da plataforma; donos em ordem de e-mail. Saiu a lista da sessão |
+| issue #451 (issue #172) | corrigir o e-mail do dono convidado | `PATCH /restaurants/{r}/owners/{u}` `{email}` → `UserResponse` | só `manage_platform` e só conta sem senha (409 com senha, desativada ou e-mail de outra conta); o convite anterior para de valer; o mesmo endereço reenvia; 500 `internal_error` quer dizer gravado sem e-mail enviado, e repetir reenvia (ADR 0.0.0040 do backend) |
+| issue #451 (pedido #11) | novo link entregue em mãos | `POST /users/{u}/setup-link` → `{setup_link}` | pela conta, não pelo funcionário; quem poderia criar a conta como ela está; 409 se já tem senha ou está desativada; o admin que entrou como dono recebe 403 no link de um dono; `no-store` |
+| issue #451 (pedido #12) | renomear unidade | `PATCH /restaurants/{r}/units/{u}` `{name?, timezone?}` → `UnitResponse` | ao menos um dos dois (422); só o dono |
+| issue #451 (pedido #14) | tetos de tamanho | todo texto e toda lista de pedido, em toda rota | nome de até 120 caracteres (422 com a frase do domínio); horas semanais até 168 (o cliente segue em 80); identificador até 200 e lista até 1000 (422 de schema). O que já estava gravado continua legível (ADR 0.0.0041 do backend) |
 | issue #453 (pedido 444a) | se os pedidos de mesa vão sozinhos ao caixa | `GET /units/{u}/till-sending` → `{sends_orders}`, com `operate_ordering` | rota à parte, para a lista do caixa não mudar de forma; usa o critério do lançamento do pedido; `false` não diz por quê: a ligação com o PDV segue só do dono. Consumido na mesma issue |
 | issue #437 (pedidos #19, #23 e #26) | nome de quem lançou | `recorded_by_name` em `GET /units/{u}/stock/{i}/entries`; `received_by_name` e `reversed_by_name` em `GET /units/{u}/invoices`; `author_name` nos pedidos de `GET /units/{u}/table-services/{s}` e `GET /units/{u}/kitchen-queue`; `imported_by_name` em `GET /units/{u}/sales/days/{day}` | ao lado do id, e só nas leituras: a resposta da escrita não o traz; nulo quando a conta não tem nome (as anteriores à issue) ou é do admin da plataforma; é o nome de hoje, também nos lançamentos antigos. Consumido na issue #450; sem nome, a tela diz “Nome não informado” (no pedido, “pela equipe”) |
 | issue #437 | nome na conta | `name` em `GET /me`, `GET /users` e na criação; `PUT /me/name` com `{"name": …}` responde 204 | opcional em toda parte, até 120 caracteres; `null` apaga; só a própria pessoa edita, e quem entra como dono edita a própria conta; o cadastro público e o login de funcionário já o preenchem. Consumido na issue #450, menos no convite do dono pela plataforma, que ainda não o pergunta |

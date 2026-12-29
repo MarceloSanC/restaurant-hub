@@ -155,6 +155,8 @@ _EMISSORES = {
     "provision_restaurant.py": "ProvisionRestaurantUseCase",
     "provision_account.py": "ProvisionAccountUseCase",
     "request_password_reset.py": "RequestPasswordResetUseCase",
+    "correct_owner_email.py": "CorrectOwnerEmailUseCase",
+    "reissue_setup_link.py": "ReissueSetupLinkUseCase",
 }
 
 

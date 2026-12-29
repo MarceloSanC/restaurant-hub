@@ -38,6 +38,7 @@ from restaurant_hub.features.staff.application.use_cases._unit_enablement import
 )
 from restaurant_hub.features.staff.domain.entities.employee import Employee
 from restaurant_hub.features.staff.domain.value_objects.identifiers import EmployeeId
+from restaurant_hub.features.staff.domain.value_objects.new_name import assert_new_name
 from restaurant_hub.shared.application.ports.out.id_generator import IdGenerator
 
 
@@ -89,6 +90,7 @@ class CreateEmployeeUseCase:
         require_enabled_in_unit(found, command.unit_id)
 
         # (2) Construção — o registro nasce ativo (ADR 3.2.0006).
+        assert_new_name("funcionário", command.name)
         employee = Employee(
             id=EmployeeId(str(self._id_generator.next_id())),
             tenant_id=command.tenant_id,

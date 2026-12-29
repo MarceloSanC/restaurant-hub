@@ -38,6 +38,7 @@ from restaurant_hub.features.staff.domain.value_objects.identifiers import (
     UnitId,
     UserId,
 )
+from restaurant_hub.features.staff.domain.value_objects.new_name import assert_new_name
 from restaurant_hub.features.staff.domain.value_objects.shift_preference import ShiftPreference
 from restaurant_hub.features.staff.domain.value_objects.unavailability_period import (
     UnavailabilityPeriod,
@@ -119,6 +120,7 @@ class Employee:
 
     def rename(self, name: str) -> "Employee":
         """Renomeia o registro — nova instância revalidada (nome verbatim)."""
+        assert_new_name("funcionário", name)
         return dataclasses.replace(self, name=name)
 
     def assign_job_functions(self, ids: frozenset[JobFunctionId]) -> "Employee":

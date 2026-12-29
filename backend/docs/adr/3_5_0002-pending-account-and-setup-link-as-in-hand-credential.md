@@ -5,7 +5,7 @@ when-use: Reference before adding any credential-delivery path, before letting a
 keywords: [adr, login, invitation, setup-token, setup-link, pending-account, unusable-hash, provisional-password, delivery-channel, staff, identity]
 status: accepted
 created_at: 2026-09-12
-updated_at: 2026-12-28
+updated_at: 2026-12-29
 adr_id: 3.5.0002
 decision: there is no provisional password — an employee login is born as a pending account (unusable hash + single-use setup token, ADR 2.5.0002/0004) and the manager chooses the delivery channel of the setup link (`email` sent by identity, or `link` returned once in the 201 body to an actor holding `manage_users`); identity exposes `provision_account` and `send_invitation` as separate operations so that staff writes `user_id` between them, the link handed over in person lives under its own configurable TTL (`handover_link_ttl_hours`, default 168h), `InviteUserUseCase` is left intact (only the link/message composition moves to a shared helper), and forced password change is structural because the handed-over secret can only define a password, never authenticate
 context_stage: 3.5-employee-login-link
@@ -273,3 +273,10 @@ O link de definição de senha sai também na resposta da confirmação do cadas
 (`POST /signups/confirmations`), com a mesma marca de resposta sem cache. A autoridade não é uma
 permissão, e sim a posse do link enviado ao e-mail do dono. Fora essas duas, nenhuma resposta leva o
 link. Nota *append-only*; o corpo acima não foi editado.
+
+## Nota — o link em mãos pode ser emitido de novo (issue #451)
+
+**2026-12-29 — [ADR 0.0.0040](./0_0_0040-a-pending-account-is-repaired-in-place.md) §5–§7.** `POST /users/{user_id}/setup-link` devolve outro link para a conta que
+ainda não definiu a senha, com o prazo da entrega em mãos, e todo link anterior deixa de valer. É a terceira
+resposta que o leva, com a mesma marca de resposta sem cache. Fecha o beco do link perdido por quem não lê
+e-mail, declarado em §Neutral / trade-offs accepted. Nota *append-only*; o corpo acima não foi editado.

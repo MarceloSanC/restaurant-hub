@@ -33,6 +33,7 @@ from restaurant_hub.features.delivery.domain.value_objects.delivery_status impor
 )
 from restaurant_hub.features.delivery.domain.value_objects.run_status import RunStatus
 from restaurant_hub.features.delivery.domain.value_objects.settled_by import SettledBy
+from restaurant_hub.shared.application.input_limits import MAX_ID_LENGTH, MAX_LIST_ITEMS
 
 # O maior número que a coluna `INTEGER` guarda; acima dele o driver levantaria `DataError`.
 MAX_VERSION: Final = 2**31 - 1
@@ -125,7 +126,7 @@ class UpdateDeliveryRequest(_DeliveryRequest):
 class DispatchDeliveryRequest(_Request):
     """Saída para entrega, com quem leva."""
 
-    courier_id: str
+    courier_id: Annotated[str, Field(max_length=MAX_ID_LENGTH)]
     expected_version: ExpectedVersion
 
 
@@ -145,15 +146,15 @@ class FailDeliveryRequest(_Request):
 class StopRequest(_Request):
     """Uma entrega da saída, na versão que a pessoa viu."""
 
-    delivery_id: str
+    delivery_id: Annotated[str, Field(max_length=MAX_ID_LENGTH)]
     expected_version: ExpectedVersion
 
 
 class CreateRunRequest(_Request):
     """Uma saída em montagem: quem leva e as entregas, na ordem das paradas."""
 
-    courier_id: str
-    stops: list[StopRequest]
+    courier_id: Annotated[str, Field(max_length=MAX_ID_LENGTH)]
+    stops: Annotated[list[StopRequest], Field(max_length=MAX_LIST_ITEMS)]
 
 
 class UpdateRunRequest(CreateRunRequest):

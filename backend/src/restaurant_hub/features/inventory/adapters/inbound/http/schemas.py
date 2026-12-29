@@ -28,6 +28,7 @@ from restaurant_hub.features.inventory.domain.exceptions.errors import (
     InvalidQuantityError,
 )
 from restaurant_hub.features.inventory.domain.value_objects.measure import Measure
+from restaurant_hub.shared.application.input_limits import MAX_ID_LENGTH, MAX_LIST_ITEMS
 
 # O maior número de lançamento que a coluna `INTEGER` guarda; acima dele o driver levantaria
 # `DataError`, que responderia 500.
@@ -199,14 +200,14 @@ class ListedStockEntryResponse(StockEntryResponse):
 class RecipeItemRequest(StrictRequest):
     """Um insumo da ficha; `quantity` é por porção vendida, na unidade de medida do insumo."""
 
-    ingredient_id: str
+    ingredient_id: Annotated[str, Field(max_length=MAX_ID_LENGTH)]
     quantity: str
 
 
 class SaveRecipeRequest(StrictRequest):
     """A ficha inteira sobre a versão vista; `expected_version` zero é "não havia ficha"."""
 
-    items: list[RecipeItemRequest]
+    items: Annotated[list[RecipeItemRequest], Field(max_length=MAX_LIST_ITEMS)]
     # O teto deixa a versão seguinte caber na coluna `INTEGER`.
     expected_version: StrictInt = Field(ge=0, lt=2**31 - 1)
 

@@ -93,6 +93,8 @@ _ROTAS_DE_HOJE = frozenset(
         ("POST", f"{API}/units/{{unit_id}}/employees/{{employee_id}}/login"),
         # Stage 13.5 — o caminho feliz está em `features/billing/test_signup_flow.py`.
         ("POST", f"{API}/signups/confirmations"),
+        # Issue #451 — o caminho feliz está em `features/identity/test_reissue_setup_link.py`.
+        ("POST", f"{API}/users/{{user_id}}/setup-link"),
     }
 )
 

@@ -12,6 +12,7 @@ import { useWorkspace } from '@/entities/workspace'
 import { ChangeTimezoneDialog } from './components/ChangeTimezoneDialog'
 import { CopyId } from './components/CopyId'
 import { CreateUnitDialog } from './components/CreateUnitDialog'
+import { RenameUnitDialog } from './components/RenameUnitDialog'
 import { timezoneLabel } from './timezones'
 
 const FORBIDDEN = new ApiError({ status: 403, type: 'forbidden' })
@@ -19,8 +20,7 @@ const FORBIDDEN = new ApiError({ status: 403, type: 'forbidden' })
 /**
  * Configurações → Restaurante e unidades (`manage_tenant`: só o dono).
  *
- * A listagem é a do `GET /me` (para o dono, todas as unidades do restaurante). Criar e trocar o
- * fuso têm rota; renomear não existe na API (pedido #12 de `docs/backend-requests.md`).
+ * A listagem é a do `GET /me` (para o dono, todas as unidades do restaurante).
  */
 export function UnitsSettingsPage() {
   useDocumentTitle('Restaurante e unidades')
@@ -102,7 +102,10 @@ function UnitCards({ restaurantId, units }: UnitsListProps) {
             <CopyId id={unit.id} label={`Copiar identificador de ${unit.name}`} />
             <span className="text-sm text-muted-foreground">{timezoneLabel(unit.timezone)}</span>
           </div>
-          <ChangeTimezoneDialog restaurantId={restaurantId} unit={unit} size="default" />
+          <div className="flex flex-wrap gap-2">
+            <RenameUnitDialog restaurantId={restaurantId} unit={unit} size="default" />
+            <ChangeTimezoneDialog restaurantId={restaurantId} unit={unit} size="default" />
+          </div>
         </li>
       ))}
     </ul>
@@ -132,7 +135,8 @@ function UnitsTable({ restaurantId, units }: UnitsListProps) {
             </TableCell>
             <TableCell>{timezoneLabel(unit.timezone)}</TableCell>
             <TableCell>
-              <div className="flex justify-end">
+              <div className="flex justify-end gap-2">
+                <RenameUnitDialog restaurantId={restaurantId} unit={unit} />
                 <ChangeTimezoneDialog restaurantId={restaurantId} unit={unit} />
               </div>
             </TableCell>

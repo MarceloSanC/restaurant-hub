@@ -39,6 +39,15 @@ class UnitRepository(Protocol):
         """
         ...
 
+    def update_name(self, unit: Unit) -> None:
+        """Grava o nome da unidade recebida, e só ele (issue #451, ADR 0.0.0032).
+
+        O endereço e a recusa são os de `update_timezone`: `UPDATE` por (restaurante, unidade),
+        `UnitNotFoundError` sem gravar nada quando a linha não existe. Uma escrita por campo:
+        trocar o nome não desfaz uma troca de fuso feita por outra pessoa ao mesmo tempo.
+        """
+        ...
+
     def find_by_id(self, unit_id: UnitId) -> Unit | None:
         """Devolve a unidade, ou `None` se não existir."""
         ...
