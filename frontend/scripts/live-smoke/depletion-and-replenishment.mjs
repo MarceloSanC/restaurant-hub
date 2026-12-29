@@ -176,7 +176,8 @@ try {
   await expectText(new RegExp(`${names.flour} -4,5 kg Era -2,5 kg · Saldo 7,5 kg → 5,5 kg`), 'refazer mostra o que era e o que fica')
   await shot('baixa-4-refazer')
   await click('Refazer baixa')
-  await expectText(/Baixado .*Tudo o que foi vendido tem produto e ficha/, 'refeita, sem pendência')
+  // Sem olhar as contagens: no mesmo dia, a do roteiro anterior continua na lista.
+  await expectText(/^(?!.*(Código sem produto|sem ficha técnica)).*Baixado .*Última baixa em/, 'refeita, sem código nem ficha pendente')
   last = await newest(flour)
   report(last.balance_after === '5.500', 'refazer substituiu: o saldo desceu 4,5 kg ao todo, e não 7', JSON.stringify(last))
   await api('PUT', `/units/${unitId}/sales-depletions/${day}`)
@@ -188,7 +189,7 @@ try {
     [codes.buffet, names.buffet, '4'],
   ])
   await open(`${stock}/baixa?dia=${day}`)
-  await expectText(new RegExp(`Insumo já contado 1 .*${names.cheese} Gasto na venda: 2 kg · baixado: 1 kg · saldo agora: 3 kg`), 'insumo contado depois fica de fora, com o motivo')
+  await expectText(new RegExp(`Insumo já contado \\d+ .*${names.cheese} Gasto na venda: 2 kg · baixado: 1 kg · saldo agora: 3 kg`), 'insumo contado depois fica de fora, com o motivo')
   await shot('baixa-5-contado')
   await click('Refazer baixa')
   await expectText(/Baixado .*Última baixa em/, 'os outros insumos seguem')
