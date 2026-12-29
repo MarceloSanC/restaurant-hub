@@ -22,6 +22,9 @@ chama o port.
   algum naquela unidade; insumo sem lançamento não aparece.
 - **L-SE6** — `list_entries` traz os mais recentes primeiro, no máximo `limit`, só os de
   número menor que `before` quando informado.
+- **L-SE7** — todo repositório que lança no livro, este e os outros, chama o `OnRecorded` que
+  recebeu uma vez por gravação, **depois** do commit, com todos os lançamentos dela, que são de
+  uma unidade só. Gravação recusada, ou sem lançamento, não chama. Quem recebe não levanta.
 """
 
 from collections.abc import Callable, Mapping
@@ -39,6 +42,8 @@ from restaurant_hub.features.inventory.domain.value_objects.identifiers import (
     UnitId,
 )
 from restaurant_hub.features.inventory.domain.value_objects.stock_address import StockAddress
+
+type OnRecorded = Callable[[tuple[StockEntry, ...]], None]
 
 
 class StockEntryRepository(Protocol):

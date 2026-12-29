@@ -1472,6 +1472,10 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         "ModuleSettingsRepository.save",
         # Stage 9.5: a ficha técnica do produto, substituída inteira.
         "RecipeRepository.save",
+        # Stage 9.7: o ponto de reposição de um insumo na unidade, e quem ligou o aviso.
+        "ReorderPointRepository.save",
+        "ReorderPointRepository.delete",
+        "StockAlertRepository.save",
     }
     assert check_layout.is_write("IdentityGateway", "provision_employee_login", portas)
     assert check_layout.is_write("IdentityGateway", "revoke_login_sessions", portas)
@@ -1670,6 +1674,13 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     # Stage 9.3: o XML da nota de compra, lido em memória.
     ("features/inventory/application/ports/out/invoice_reader.py", "InvoiceReader"): {
         "read": _NAO_GRAVA,
+    },
+    # Stage 9.7: para quem vai o aviso de estoque, lido de identity.
+    (
+        "features/inventory/application/ports/out/alert_audience_directory.py",
+        "AlertAudienceDirectory",
+    ): {
+        "audience_of": _NAO_GRAVA,
     },
     ("shared/application/ports/out/clock.py", "Clock"): {"now": _NAO_GRAVA},
     # E-mail depois do commit: fora da contagem por propósito (ADR 2.6.0002 §3).

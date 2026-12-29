@@ -210,6 +210,7 @@ from restaurant_hub.features.identity.adapters.out.security.setup_token_issuer i
 )
 from restaurant_hub.features.identity.application.facade import (
     IdentityAccessFacade,
+    IdentityAudienceFacade,
     IdentityFacade,
     IdentityRestaurantFacade,
     IdentityUnitFacade,
@@ -271,6 +272,9 @@ from restaurant_hub.features.identity.application.use_cases.provision_restaurant
 from restaurant_hub.features.identity.application.use_cases.read_restaurant_directory import (
     ReadRestaurantDirectoryUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.read_unit_audience import (
+    ReadUnitAudienceUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.refresh_session import (
     RefreshSessionUseCase,
 )
@@ -309,6 +313,11 @@ from restaurant_hub.features.inventory.adapters.inbound.http import (
 from restaurant_hub.features.inventory.adapters.inbound.http import (
     invoices_router as inventory_invoices_router_module,
 )
+
+# --- inventory, ponto de reposição e aviso (Stage 9.7)
+from restaurant_hub.features.inventory.adapters.inbound.http import (
+    replenishment_router as inventory_replenishment_router_module,
+)
 from restaurant_hub.features.inventory.adapters.inbound.http import (
     router as inventory_router_module,
 )
@@ -317,6 +326,9 @@ from restaurant_hub.features.inventory.adapters.out.catalog.local_product_read_a
 )
 from restaurant_hub.features.inventory.adapters.out.identity.local_access_guard import (
     LocalAccessGuard as InventoryLocalAccessGuard,
+)
+from restaurant_hub.features.inventory.adapters.out.identity.local_alert_audience import (
+    LocalAlertAudienceDirectory,
 )
 from restaurant_hub.features.inventory.adapters.out.nfe.xml_invoice_reader import XmlInvoiceReader
 from restaurant_hub.features.inventory.adapters.out.postgres.ingredient_repository import (
@@ -328,6 +340,12 @@ from restaurant_hub.features.inventory.adapters.out.postgres.invoice_repository 
 from restaurant_hub.features.inventory.adapters.out.postgres.recipe_repository import (
     PostgresRecipeRepository,
 )
+from restaurant_hub.features.inventory.adapters.out.postgres.reorder_point_repository import (
+    PostgresReorderPointRepository,
+)
+from restaurant_hub.features.inventory.adapters.out.postgres.stock_alert_repository import (
+    PostgresStockAlertRepository,
+)
 from restaurant_hub.features.inventory.adapters.out.postgres.stock_entry_repository import (
     PostgresStockEntryRepository,
 )
@@ -337,6 +355,12 @@ from restaurant_hub.features.inventory.adapters.out.postgres.supplier_item_link_
 from restaurant_hub.features.inventory.application.ports.out.access_guard import (
     AccessGuard as InventoryAccessGuard,
 )
+from restaurant_hub.features.inventory.application.use_cases._replenishment_notice import (
+    ReplenishmentNotifier,
+)
+from restaurant_hub.features.inventory.application.use_cases.clear_reorder_point import (
+    ClearReorderPointUseCase,
+)
 from restaurant_hub.features.inventory.application.use_cases.create_ingredient import (
     CreateIngredientUseCase,
 )
@@ -344,6 +368,9 @@ from restaurant_hub.features.inventory.application.use_cases.delete_ingredient i
     DeleteIngredientUseCase,
 )
 from restaurant_hub.features.inventory.application.use_cases.get_recipe import GetRecipeUseCase
+from restaurant_hub.features.inventory.application.use_cases.get_stock_alert import (
+    GetStockAlertUseCase,
+)
 from restaurant_hub.features.inventory.application.use_cases.link_supplier_item import (
     LinkSupplierItemUseCase,
 )
@@ -352,6 +379,9 @@ from restaurant_hub.features.inventory.application.use_cases.list_invoices impor
 )
 from restaurant_hub.features.inventory.application.use_cases.list_products_without_recipe import (
     ListProductsWithoutRecipeUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.list_reorder_points import (
+    ListReorderPointsUseCase,
 )
 from restaurant_hub.features.inventory.application.use_cases.list_stock import (
     ListStockUseCase,
@@ -384,6 +414,12 @@ from restaurant_hub.features.inventory.application.use_cases.reverse_invoice imp
     ReverseInvoiceUseCase,
 )
 from restaurant_hub.features.inventory.application.use_cases.save_recipe import SaveRecipeUseCase
+from restaurant_hub.features.inventory.application.use_cases.set_reorder_point import (
+    SetReorderPointUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.set_stock_alert import (
+    SetStockAlertUseCase,
+)
 
 # --- ordering (Stage 11.2) — adapters, o guard e os use cases, num bloco próprio
 from restaurant_hub.features.ordering.adapters.inbound.http import (
@@ -904,6 +940,13 @@ class ApplicationDependencies:
     inventory_receive_invoice: ReceiveInvoiceUseCase
     inventory_reverse_invoice: ReverseInvoiceUseCase
 
+    # --- inventory, ponto de reposição e aviso (Stage 9.7) ---------------------
+    inventory_clear_reorder_point: ClearReorderPointUseCase
+    inventory_get_stock_alert: GetStockAlertUseCase
+    inventory_list_reorder_points: ListReorderPointsUseCase
+    inventory_set_reorder_point: SetReorderPointUseCase
+    inventory_set_stock_alert: SetStockAlertUseCase
+
     # --- operação (issue #329) -----------------------------------------------
     # A sonda do `GET /health`, com `Engine` próprio (ADR 0.0.0033).
     database_health_check: DatabaseHealthCheck
@@ -1089,7 +1132,19 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     # Inventory (Stage 9.2): os dois repositórios sobre o **mesmo** `Engine`, e o `AccessGuard`
     # sobre o **mesmo** `AuthorizeActionUseCase` e o **mesmo** `IdentityGuard` dos outros BCs.
     inventory_ingredients = PostgresIngredientRepository(engine)
-    inventory_entries = PostgresStockEntryRepository(engine)
+    # Ponto de reposição (Stage 9.7): o aviso ouve todo repositório que lança no livro (L-SE7).
+    inventory_points = PostgresReorderPointRepository(engine)
+    inventory_alerts = PostgresStockAlertRepository(engine)
+    inventory_notifier = ReplenishmentNotifier(
+        points=inventory_points,
+        alerts=inventory_alerts,
+        ingredients=inventory_ingredients,
+        audience=LocalAlertAudienceDirectory(
+            IdentityAudienceFacade(ReadUnitAudienceUseCase(users=users, units=units))
+        ),
+        email_sender=sender,
+    )
+    inventory_entries = PostgresStockEntryRepository(engine, inventory_notifier.entries_recorded)
     inventory_access_guard = InventoryLocalAccessGuard(
         access=IdentityAccessFacade(authorize_action=authorize_action),
         authenticate_request=guard.authenticate_principal,
@@ -1176,7 +1231,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     delivery_timezones = LocalUnitTimezoneReader(unit_timezones)
 
     # Nota de compra (Stage 9.4): os repositórios sobre o mesmo `Engine`, e o leitor do XML.
-    inventory_invoices = PostgresInvoiceRepository(engine)
+    inventory_invoices = PostgresInvoiceRepository(engine, inventory_notifier.entries_recorded)
     inventory_links = PostgresSupplierItemLinkRepository(engine)
     inventory_invoice_reader = XmlInvoiceReader()
 
@@ -1756,6 +1811,31 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             clock=clock,
             guard=inventory_access_guard,
         ),
+        inventory_clear_reorder_point=ClearReorderPointUseCase(
+            points=inventory_points,
+            ingredients=inventory_ingredients,
+            guard=inventory_access_guard,
+        ),
+        inventory_get_stock_alert=GetStockAlertUseCase(
+            alerts=inventory_alerts,
+            guard=inventory_access_guard,
+        ),
+        inventory_list_reorder_points=ListReorderPointsUseCase(
+            points=inventory_points,
+            ingredients=inventory_ingredients,
+            entries=inventory_entries,
+            guard=inventory_access_guard,
+        ),
+        inventory_set_reorder_point=SetReorderPointUseCase(
+            points=inventory_points,
+            ingredients=inventory_ingredients,
+            entries=inventory_entries,
+            guard=inventory_access_guard,
+        ),
+        inventory_set_stock_alert=SetStockAlertUseCase(
+            alerts=inventory_alerts,
+            guard=inventory_access_guard,
+        ),
         database_health_check=DatabaseHealthCheck(cfg.database_url),
     )
 
@@ -2007,6 +2087,27 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         }
     )
 
+    # Inventory, ponto de reposição e aviso (Stage 9.7).
+    overrides.update(
+        {
+            inventory_replenishment_router_module._get_clear_reorder_point: lambda: (
+                deps.inventory_clear_reorder_point
+            ),
+            inventory_replenishment_router_module._get_get_stock_alert: lambda: (
+                deps.inventory_get_stock_alert
+            ),
+            inventory_replenishment_router_module._get_list_reorder_points: lambda: (
+                deps.inventory_list_reorder_points
+            ),
+            inventory_replenishment_router_module._get_set_reorder_point: lambda: (
+                deps.inventory_set_reorder_point
+            ),
+            inventory_replenishment_router_module._get_set_stock_alert: lambda: (
+                deps.inventory_set_stock_alert
+            ),
+        }
+    )
+
     return HttpWiring(
         routers=(
             router_module.router,
@@ -2019,6 +2120,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             billing_router_module.router,
             delivery_router_module.router,
             inventory_invoices_router_module.router,
+            inventory_replenishment_router_module.router,
         ),
         register_error_handlers=(
             error_handlers_module.register_identity_error_handlers,

@@ -24,6 +24,10 @@ tabelas:
 5. **`supplier_item_links`** — item de fornecedor → insumo e fator, por unidade (ADR 9.4.0002).
    A FK do insumo é `CASCADE`: apagado o insumo sem lançamentos, a ligação some com ele.
 
+6. **`reorder_points`** — o ponto de reposição do insumo na unidade (Stage 9.7). A FK do insumo é
+   `CASCADE`, como a da ligação: é configuração, não histórico.
+7. **`stock_alert_subscriptions`** — as contas que ligaram o aviso na unidade (Stage 9.7).
+
 O lançamento de nota aponta a nota e o item dela, na mesma unidade: a FK leva `unit_id`.
 
 Quantidade é `NUMERIC(20, 3)`: exata, com as três casas da unidade de medida mais fina.
@@ -70,6 +74,7 @@ FK_STOCK_ENTRIES_INGREDIENT = "fk_stock_entries_ingredient"
 UQ_INVOICES_ACTIVE_ACCESS_KEY = "uq_invoices_active_access_key"
 FK_SUPPLIER_ITEM_LINKS_INGREDIENT = "fk_supplier_item_links_ingredient"
 FK_RECIPE_ITEMS_INGREDIENT = "fk_recipe_items_ingredient"
+FK_REORDER_POINTS_INGREDIENT = "fk_reorder_points_ingredient"
 
 
 ingredients = Table(
@@ -254,4 +259,33 @@ recipe_items = Table(
     ),
     CheckConstraint("quantity > 0", name="ck_recipe_items_quantity_positive"),
     Index("ix_recipe_items_ingredient", "tenant_id", "ingredient_id"),
+)
+
+
+# Stage 9.7 — ponto de reposição e aviso (ADR 9.7.0001).
+reorder_points = Table(
+    "reorder_points",
+    inventory_metadata,
+    Column("tenant_id", Text, nullable=False),
+    Column("unit_id", Text, nullable=False),
+    Column("ingredient_id", Text, nullable=False),
+    Column("quantity", _QUANTITY, nullable=False),
+    PrimaryKeyConstraint("tenant_id", "unit_id", "ingredient_id", name="pk_reorder_points"),
+    ForeignKeyConstraint(
+        ["tenant_id", "ingredient_id"],
+        ["ingredients.tenant_id", "ingredients.id"],
+        name=FK_REORDER_POINTS_INGREDIENT,
+        ondelete="CASCADE",
+    ),
+    CheckConstraint("quantity >= 0", name="ck_reorder_points_quantity_not_negative"),
+)
+
+
+stock_alert_subscriptions = Table(
+    "stock_alert_subscriptions",
+    inventory_metadata,
+    Column("tenant_id", Text, nullable=False),
+    Column("unit_id", Text, nullable=False),
+    Column("user_id", Text, nullable=False),
+    PrimaryKeyConstraint("tenant_id", "unit_id", "user_id", name="pk_stock_alert_subscriptions"),
 )

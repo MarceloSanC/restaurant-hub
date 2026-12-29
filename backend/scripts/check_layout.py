@@ -663,6 +663,7 @@ NON_WRITING_PORTS: dict[str, str] = {
     "UnitTimezonePort": "timeclock lê o fuso da unidade pela fachada de identity (Stage 7.4)",
     "UnitTimezoneReader": "delivery lê o fuso da unidade em identity (Stage 12.1); não grava",
     "InvoiceReader": "inventory lê o XML da nota em memória (Stage 9.3); não grava",
+    "AlertAudienceDirectory": "inventory lê de identity para quem vai o aviso (Stage 9.7)",
     "Clock": "lê a hora; não grava",
     "IdGenerator": "gera o identificador em memória; não grava",
     "EmailSender": (

@@ -55,6 +55,7 @@ class InMemoryInvoiceRepository:
         decided = decide({i: self._entries.position(_at(invoice, i)) for i in ingredient_ids})
         self._append(decided)
         self._invoices[invoice.id] = invoice
+        self._entries.on_recorded(decided)
 
     def reverse(
         self,
@@ -80,6 +81,7 @@ class InMemoryInvoiceRepository:
         )
         self._append(decided)
         self._invoices[invoice_id] = reversed_invoice
+        self._entries.on_recorded(decided)
         return reversed_invoice
 
     def find_active(self, tenant_id: TenantId, access_key: AccessKey) -> ReceivedInvoice | None:

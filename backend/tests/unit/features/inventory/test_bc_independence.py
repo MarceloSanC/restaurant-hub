@@ -1,6 +1,7 @@
 """Inventory só conhece identity e catalog, cada um pela fachada e a partir de um adapter.
 
-Identity pelo guard (ADR 9.2.0002); catalog pela leitura de produtos (ADR 0.0.0034, item 3).
+Identity pelo guard (ADR 9.2.0002) e pelos destinatários do aviso (ADR 9.7.0001); catalog pela
+leitura de produtos (ADR 0.0.0034, item 3).
 
 O contrato `bc-independence` cobra o import; aqui se cobra que o contrato não foi afrouxado e
 que o BC não nomeia o vocabulário de decisão de identity. A forma é a de scheduling.
@@ -19,6 +20,7 @@ _INVENTORY = _REPO / "src" / "restaurant_hub" / "features" / "inventory"
 _FEATURES = "restaurant_hub.features."
 _GUARD = "adapters/out/identity/local_access_guard.py"
 _FACADE = "restaurant_hub.features.identity.application.facade"
+_AUDIENCE = "adapters/out/identity/local_alert_audience.py"
 _PRODUCT_READ = "adapters/out/catalog/local_product_read_adapter.py"
 _CATALOG_FACADE = "restaurant_hub.features.catalog.application.facade"
 
@@ -42,7 +44,7 @@ def _imports(tree: ast.AST) -> set[str]:
     return found
 
 
-def test_so_os_dois_adapters_importam_vizinho_e_so_a_fachada() -> None:
+def test_so_os_adapters_nomeados_importam_vizinho_e_so_a_fachada() -> None:
     neighbours = {
         (name, module)
         for name, tree in _trees().items()
@@ -50,7 +52,11 @@ def test_so_os_dois_adapters_importam_vizinho_e_so_a_fachada() -> None:
         if module.startswith(_FEATURES) and not module.startswith(f"{_FEATURES}inventory")
     }
 
-    assert neighbours == {(_GUARD, _FACADE), (_PRODUCT_READ, _CATALOG_FACADE)}
+    assert neighbours == {
+        (_GUARD, _FACADE),
+        (_AUDIENCE, _FACADE),  # Stage 9.7
+        (_PRODUCT_READ, _CATALOG_FACADE),
+    }
 
 
 def test_nenhum_modulo_nomeia_papel_ou_permissao_de_identity() -> None:

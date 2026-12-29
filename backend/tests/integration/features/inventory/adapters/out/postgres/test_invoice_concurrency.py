@@ -56,14 +56,14 @@ def cadastro(banco_limpo: Engine) -> PostgresIngredientRepository:
 
 @pytest.fixture
 def notas(banco_limpo: Engine, cadastro: PostgresIngredientRepository) -> PostgresInvoiceRepository:
-    return PostgresInvoiceRepository(banco_limpo)
+    return PostgresInvoiceRepository(banco_limpo, lambda _entries: None)
 
 
 @pytest.fixture
 def livro(
     banco_limpo: Engine, cadastro: PostgresIngredientRepository
 ) -> PostgresStockEntryRepository:
-    return PostgresStockEntryRepository(banco_limpo)
+    return PostgresStockEntryRepository(banco_limpo, lambda _entries: None)
 
 
 def _juntos[T](*tarefas: Callable[[], T]) -> list[T]:

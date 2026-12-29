@@ -39,6 +39,13 @@ from restaurant_hub.features.inventory.application.dtos.queries import (
     ListStockEntriesQuery,
     ListStockQuery,
 )
+from restaurant_hub.features.inventory.application.dtos.replenishment import (
+    ClearReorderPointCommand,
+    GetStockAlertQuery,
+    ListReorderPointsQuery,
+    SetReorderPointCommand,
+    SetStockAlertCommand,
+)
 from restaurant_hub.features.inventory.application.use_cases import create_ingredient
 from restaurant_hub.features.inventory.domain.value_objects.invoice_origin import InvoiceId
 from restaurant_hub.features.inventory.domain.value_objects.measure import Measure
@@ -79,6 +86,15 @@ _CASES: dict[str, tuple[Callable[[Any], Any], str]] = {
     "rename_ingredient": (lambda a: RenameIngredientCommand(a, T1, I1, "Outro"), _TENANT_CALL),
     "reverse_entry": (lambda a: ReverseEntryCommand(a, T1, U1, I1, 1), _UNIT_CALL),
     "save_recipe": (lambda a: SaveRecipeCommand(a, T1, P1, (), 0), _RECIPE_CALL),
+    # Stage 9.7.
+    "clear_reorder_point": (lambda a: ClearReorderPointCommand(a, T1, U1, I1), _UNIT_CALL),
+    "get_stock_alert": (lambda a: GetStockAlertQuery(a, T1, U1), _UNIT_CALL),
+    "list_reorder_points": (lambda a: ListReorderPointsQuery(a, T1, U1, False), _UNIT_CALL),
+    "set_reorder_point": (
+        lambda a: SetReorderPointCommand(a, T1, U1, I1, Decimal(1)),
+        _UNIT_CALL,
+    ),
+    "set_stock_alert": (lambda a: SetStockAlertCommand(a, T1, U1, True), _UNIT_CALL),
 }
 
 

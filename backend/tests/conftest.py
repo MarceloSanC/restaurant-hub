@@ -96,6 +96,9 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     # Stage 9.4 — as notas, depois dos lançamentos que as apontam, e as ligações de item.
     "invoices",
     "supplier_item_links",
+    # Stage 9.7 — o ponto de reposição (FK `CASCADE` para o insumo) e quem recebe o aviso.
+    "reorder_points",
+    "stock_alert_subscriptions",
     "ingredients",
     # Stage 10.1 — BC pos: os produtos vendidos antes do dia, a que pertencem.
     "sales_day_products",
