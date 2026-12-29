@@ -14,7 +14,7 @@ from functools import lru_cache
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-from pydantic import field_validator
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 # Os valores de `APP_ENV` em que valem os defaults e adapters de desenvolvimento
@@ -188,6 +188,17 @@ class Settings(BaseSettings):
     # recuperado pelo pedido público de redefinição de senha, como qualquer
     # convite. Em horas, como o do convite, porque é o mesmo tipo de coisa.
     handover_link_ttl_hours: int = 168
+
+    # ---------------------------------------------------------------------------
+    # Ligação com o PDV (Stage 10.3, ADR 10.3.0001)
+    # ---------------------------------------------------------------------------
+    # As chaves que cifram a credencial do PDV no banco: `id:chave`, separadas por vírgula. A
+    # primeira cifra; todas abrem. Vazio: a API sobe, e gravar a credencial é recusado. Quem lê o
+    # formato é o composition root, para a migration e o backup não dependerem dele.
+    pos_credential_keys: SecretStr = SecretStr("")
+
+    # O endereço da API do Eyemobile. Só muda nos testes, para um servidor local.
+    eyemobile_base_url: str = "https://api.eyemobile.com.br/v1"
 
     # ---------------------------------------------------------------------------
     # Logging

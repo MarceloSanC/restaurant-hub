@@ -5,12 +5,14 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from restaurant_hub.features.pos.application.ports.out.sales_day_repository import SalesDayTotal
+from restaurant_hub.features.pos.application.ports.out.sales_feed import FeedShop
+from restaurant_hub.features.pos.application.ports.out.shop_link_repository import ShopLink
 from restaurant_hub.features.pos.domain.entities.sales_day import SalesDay
 
 
 @dataclass(frozen=True)
 class ImportedDayResult:
-    """Um dia gravado pela importação.
+    """Um dia gravado, pelo arquivo ou pela sincronização.
 
     Attributes:
         replaced: já havia venda neste dia, e ela foi substituída.
@@ -45,7 +47,7 @@ class SalesDayResult:
 
     Attributes:
         source: `file` ou `sync`.
-        imported_by: a conta que enviou o arquivo; `None` na fonte automática.
+        imported_by: a conta que enviou o arquivo ou pediu a sincronização; `None` na agendada.
     """
 
     day: date
@@ -80,6 +82,80 @@ class SalesMonthResult:
     first_day: date
     amount: Decimal
     days: tuple[SalesDayTotalResult, ...]
+
+
+@dataclass(frozen=True)
+class SyncSalesResult:
+    """O que a sincronização fez.
+
+    Attributes:
+        days: os dias gravados, em ordem.
+        kept_days: os dias em que o PDV não tem venda e havia venda enviada por arquivo, que ficou.
+        refund_count: devoluções do período, que não são descontadas do faturamento.
+        unmatched_sale_count: vendas em que a soma dos itens difere do total cobrado.
+    """
+
+    days: tuple[ImportedDayResult, ...]
+    kept_days: tuple[date, ...]
+    refund_count: int
+    unmatched_sale_count: int
+
+
+@dataclass(frozen=True)
+class ShopLinkResult:
+    """A loja do PDV de uma unidade; `shop_name` é o nome que ela tinha ao ser ligada."""
+
+    unit_id: str
+    shop_id: str
+    shop_name: str
+    linked_at: datetime
+
+
+@dataclass(frozen=True)
+class PosConnectionResult:
+    """A situação da ligação. Não leva a chave, nem parte dela.
+
+    Attributes:
+        saved_at: quando as chaves foram gravadas; `None` se não há.
+        links: as unidades ligadas, em ordem de id; ficam mesmo sem as chaves.
+    """
+
+    saved_at: datetime | None
+    links: tuple[ShopLinkResult, ...]
+
+
+@dataclass(frozen=True)
+class PosShopResult:
+    """Uma loja da conta do PDV."""
+
+    shop_id: str
+    name: str
+    active: bool
+
+
+def to_imported_day_result(sales: SalesDay, *, replaced: bool) -> ImportedDayResult:
+    """`SalesDay` recém-gravado → result."""
+    return ImportedDayResult(
+        day=sales.day,
+        replaced=replaced,
+        product_count=len(sales.products),
+        amount=sales.amount,
+    )
+
+
+def to_shop_link_result(link: ShopLink) -> ShopLinkResult:
+    """`ShopLink` → result, sem o autor."""
+    return ShopLinkResult(
+        unit_id=link.unit_id,
+        shop_id=link.shop_id,
+        shop_name=link.shop_name,
+        linked_at=link.linked_at,
+    )
+
+
+def to_pos_shop_result(shop: FeedShop) -> PosShopResult:
+    """`FeedShop` → result."""
+    return PosShopResult(shop_id=shop.shop_id, name=shop.name, active=shop.active)
 
 
 def to_sales_day_result(sales: SalesDay) -> SalesDayResult:

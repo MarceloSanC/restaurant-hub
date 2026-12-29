@@ -106,6 +106,7 @@ from restaurant_hub.features.identity.adapters.out.security.setup_token_issuer i
 from restaurant_hub.features.identity.application.facade import (
     IdentityAccessFacade,
     IdentityFacade,
+    IdentityUnitFacade,
 )
 from restaurant_hub.features.identity.application.use_cases.authenticate_user import (
     AuthenticateUserUseCase,
@@ -136,6 +137,9 @@ from restaurant_hub.features.identity.application.use_cases.get_login_emails imp
 )
 from restaurant_hub.features.identity.application.use_cases.get_my_account import (
     GetMyAccountUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.get_unit_timezone import (
+    GetUnitTimezoneUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.invite_owner import (
     InviteOwnerUseCase,
@@ -230,7 +234,7 @@ from restaurant_hub.features.inventory.application.use_cases.reverse_entry impor
     ReverseEntryUseCase,
 )
 
-# --- pos (Stage 10.1) — adapters, o guard e os use cases, num bloco próprio
+# --- pos (Stages 10.1 e 10.3) — adapters, o guard e os use cases, num bloco próprio
 from restaurant_hub.features.pos.adapters.inbound.http import (
     dependencies as pos_dependencies_module,
 )
@@ -240,21 +244,56 @@ from restaurant_hub.features.pos.adapters.inbound.http import (
 from restaurant_hub.features.pos.adapters.inbound.http import (
     router as pos_router_module,
 )
+from restaurant_hub.features.pos.adapters.out.eyemobile.eyemobile_client import EyemobileClient
+from restaurant_hub.features.pos.adapters.out.eyemobile.eyemobile_sales_feed import (
+    EyemobileSalesFeed,
+)
+from restaurant_hub.features.pos.adapters.out.fernet.credential_cipher import CredentialCipher
 from restaurant_hub.features.pos.adapters.out.identity.local_access_guard import (
     LocalAccessGuard as PosLocalAccessGuard,
+)
+from restaurant_hub.features.pos.adapters.out.identity.local_unit_timezone_reader import (
+    LocalUnitTimezoneReader as PosLocalUnitTimezoneReader,
+)
+from restaurant_hub.features.pos.adapters.out.postgres.pos_credential_repository import (
+    PostgresPosCredentialRepository,
 )
 from restaurant_hub.features.pos.adapters.out.postgres.sales_day_repository import (
     PostgresSalesDayRepository,
 )
+from restaurant_hub.features.pos.adapters.out.postgres.shop_link_repository import (
+    PostgresShopLinkRepository,
+)
 from restaurant_hub.features.pos.application.ports.out.access_guard import (
     AccessGuard as PosAccessGuard,
+)
+from restaurant_hub.features.pos.application.use_cases.delete_pos_credentials import (
+    DeletePosCredentialsUseCase,
 )
 from restaurant_hub.features.pos.application.use_cases.import_sales_file import (
     ImportSalesFileUseCase,
 )
+from restaurant_hub.features.pos.application.use_cases.link_unit_shop import (
+    LinkUnitShopUseCase,
+)
+from restaurant_hub.features.pos.application.use_cases.list_pos_shops import (
+    ListPosShopsUseCase,
+)
+from restaurant_hub.features.pos.application.use_cases.read_pos_connection import (
+    ReadPosConnectionUseCase,
+)
 from restaurant_hub.features.pos.application.use_cases.read_sales_day import ReadSalesDayUseCase
 from restaurant_hub.features.pos.application.use_cases.read_sales_month import (
     ReadSalesMonthUseCase,
+)
+from restaurant_hub.features.pos.application.use_cases.save_pos_credentials import (
+    SavePosCredentialsUseCase,
+)
+from restaurant_hub.features.pos.application.use_cases.sync_sales import (
+    SyncSalesUseCase,
+)
+from restaurant_hub.features.pos.application.use_cases.unlink_unit_shop import (
+    UnlinkUnitShopUseCase,
 )
 
 # --- scheduling (Stages 4.4 e 4.5) — adapters, o guard e os sete use cases, num bloco próprio
@@ -563,6 +602,13 @@ class ApplicationDependencies:
     pos_import_sales_file: ImportSalesFileUseCase
     pos_read_sales_day: ReadSalesDayUseCase
     pos_read_sales_month: ReadSalesMonthUseCase
+    pos_delete_pos_credentials: DeletePosCredentialsUseCase
+    pos_link_unit_shop: LinkUnitShopUseCase
+    pos_list_pos_shops: ListPosShopsUseCase
+    pos_read_pos_connection: ReadPosConnectionUseCase
+    pos_save_pos_credentials: SavePosCredentialsUseCase
+    pos_sync_sales: SyncSalesUseCase
+    pos_unlink_unit_shop: UnlinkUnitShopUseCase
     # Anotado com o port, como o guard dos outros BCs: é o consumido pela borda.
     pos_access_guard: PosAccessGuard
 
@@ -763,6 +809,13 @@ def wire_dependencies(
         access=IdentityAccessFacade(authorize_action=authorize_action),
         authenticate_request=guard.authenticate_principal,
     )
+    # A ligação com o PDV (Stage 10.3): a cifra lê as chaves do servidor aqui, e a malformada
+    # derruba o boot; sem nenhuma, só a ligação fica de fora (ADR 10.3.0001).
+    pos_credentials = PostgresPosCredentialRepository(
+        engine, CredentialCipher(cfg.pos_credential_keys.get_secret_value())
+    )
+    pos_shop_links = PostgresShopLinkRepository(engine)
+    pos_feed = EyemobileSalesFeed(EyemobileClient(base_url=cfg.eyemobile_base_url))
 
     return ApplicationDependencies(
         identity_authenticate_user=AuthenticateUserUseCase(
@@ -1106,6 +1159,37 @@ def wire_dependencies(
         ),
         pos_read_sales_day=ReadSalesDayUseCase(sales=pos_sales, guard=pos_access_guard),
         pos_read_sales_month=ReadSalesMonthUseCase(sales=pos_sales, guard=pos_access_guard),
+        pos_delete_pos_credentials=DeletePosCredentialsUseCase(
+            credentials=pos_credentials, guard=pos_access_guard
+        ),
+        pos_link_unit_shop=LinkUnitShopUseCase(
+            credentials=pos_credentials,
+            links=pos_shop_links,
+            feed=pos_feed,
+            clock=clock,
+            guard=pos_access_guard,
+        ),
+        pos_list_pos_shops=ListPosShopsUseCase(
+            credentials=pos_credentials, feed=pos_feed, guard=pos_access_guard
+        ),
+        pos_read_pos_connection=ReadPosConnectionUseCase(
+            credentials=pos_credentials, links=pos_shop_links, guard=pos_access_guard
+        ),
+        pos_save_pos_credentials=SavePosCredentialsUseCase(
+            credentials=pos_credentials, clock=clock, guard=pos_access_guard
+        ),
+        pos_sync_sales=SyncSalesUseCase(
+            credentials=pos_credentials,
+            links=pos_shop_links,
+            timezones=PosLocalUnitTimezoneReader(
+                IdentityUnitFacade(get_unit_timezone=GetUnitTimezoneUseCase(units=units))
+            ),
+            feed=pos_feed,
+            sales=pos_sales,
+            clock=clock,
+            guard=pos_access_guard,
+        ),
+        pos_unlink_unit_shop=UnlinkUnitShopUseCase(links=pos_shop_links, guard=pos_access_guard),
         pos_access_guard=pos_access_guard,
         database_health_check=DatabaseHealthCheck(cfg.database_url),
     )
@@ -1267,6 +1351,13 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             pos_router_module._get_import_sales_file: lambda: deps.pos_import_sales_file,
             pos_router_module._get_read_sales_day: lambda: deps.pos_read_sales_day,
             pos_router_module._get_read_sales_month: lambda: deps.pos_read_sales_month,
+            pos_router_module._get_delete_pos_credentials: lambda: deps.pos_delete_pos_credentials,
+            pos_router_module._get_link_unit_shop: lambda: deps.pos_link_unit_shop,
+            pos_router_module._get_list_pos_shops: lambda: deps.pos_list_pos_shops,
+            pos_router_module._get_read_pos_connection: lambda: deps.pos_read_pos_connection,
+            pos_router_module._get_save_pos_credentials: lambda: deps.pos_save_pos_credentials,
+            pos_router_module._get_sync_sales: lambda: deps.pos_sync_sales,
+            pos_router_module._get_unlink_unit_shop: lambda: deps.pos_unlink_unit_shop,
         }
     )
 
