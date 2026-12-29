@@ -69,6 +69,62 @@ from restaurant_hub.features.catalog.application.use_cases.list_products import 
 from restaurant_hub.features.catalog.application.use_cases.update_product import (
     UpdateProductUseCase,
 )
+
+# --- delivery (Stage 12.2) — adapters, o guard e os use cases, num bloco próprio
+from restaurant_hub.features.delivery.adapters.inbound.http import (
+    dependencies as delivery_dependencies_module,
+)
+from restaurant_hub.features.delivery.adapters.inbound.http import (
+    error_handlers as delivery_error_handlers_module,
+)
+from restaurant_hub.features.delivery.adapters.inbound.http import (
+    router as delivery_router_module,
+)
+from restaurant_hub.features.delivery.adapters.out.identity.local_access_guard import (
+    LocalAccessGuard as DeliveryLocalAccessGuard,
+)
+from restaurant_hub.features.delivery.adapters.out.identity.local_unit_timezone_reader import (
+    LocalUnitTimezoneReader,
+)
+from restaurant_hub.features.delivery.adapters.out.postgres.courier_repository import (
+    PostgresCourierRepository,
+)
+from restaurant_hub.features.delivery.adapters.out.postgres.delivery_repository import (
+    PostgresDeliveryRepository,
+)
+from restaurant_hub.features.delivery.application.ports.out.access_guard import (
+    AccessGuard as DeliveryAccessGuard,
+)
+from restaurant_hub.features.delivery.application.use_cases.complete_delivery import (
+    CompleteDeliveryUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.create_courier import (
+    CreateCourierUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.create_delivery import (
+    CreateDeliveryUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.dispatch_delivery import (
+    DispatchDeliveryUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.erase_customer_data import (
+    EraseCustomerDataUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.fail_delivery import (
+    FailDeliveryUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.list_couriers import (
+    ListCouriersUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.list_deliveries import (
+    ListDeliveriesUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.update_courier import (
+    UpdateCourierUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.update_delivery import (
+    UpdateDeliveryUseCase,
+)
 from restaurant_hub.features.identity.adapters.inbound.http import (
     dependencies as dependencies_module,
 )
@@ -106,6 +162,7 @@ from restaurant_hub.features.identity.adapters.out.security.setup_token_issuer i
 from restaurant_hub.features.identity.application.facade import (
     IdentityAccessFacade,
     IdentityFacade,
+    IdentityUnitFacade,
 )
 from restaurant_hub.features.identity.application.use_cases.authenticate_user import (
     AuthenticateUserUseCase,
@@ -136,6 +193,9 @@ from restaurant_hub.features.identity.application.use_cases.get_login_emails imp
 )
 from restaurant_hub.features.identity.application.use_cases.get_my_account import (
     GetMyAccountUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.get_unit_timezone import (
+    GetUnitTimezoneUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.invite_owner import (
     InviteOwnerUseCase,
@@ -532,6 +592,21 @@ class ApplicationDependencies:
     # Anotado com o port, como o guard dos outros BCs: é o consumido pela borda.
     inventory_access_guard: InventoryAccessGuard
 
+    # --- delivery (Stage 12.2) ------------------------------------------------
+    delivery_create_courier: CreateCourierUseCase
+    delivery_update_courier: UpdateCourierUseCase
+    delivery_list_couriers: ListCouriersUseCase
+    delivery_create_delivery: CreateDeliveryUseCase
+    delivery_update_delivery: UpdateDeliveryUseCase
+    delivery_dispatch_delivery: DispatchDeliveryUseCase
+    delivery_complete_delivery: CompleteDeliveryUseCase
+    delivery_fail_delivery: FailDeliveryUseCase
+    delivery_list_deliveries: ListDeliveriesUseCase
+    # Sem rota: roda pelo comando `scripts/erase_delivery_customer_data.py` (ADR 12.1.0002).
+    delivery_erase_customer_data: EraseCustomerDataUseCase
+    # Anotado com o port, como o guard dos outros BCs.
+    delivery_access_guard: DeliveryAccessGuard
+
     # --- operação (issue #329) -----------------------------------------------
     # A sonda do `GET /health`, com `Engine` próprio (ADR 0.0.0033).
     database_health_check: DatabaseHealthCheck
@@ -720,6 +795,19 @@ def wire_dependencies(
     inventory_access_guard = InventoryLocalAccessGuard(
         access=IdentityAccessFacade(authorize_action=authorize_action),
         authenticate_request=guard.authenticate_principal,
+    )
+
+    # Delivery (Stage 12.2): os dois repositórios sobre o **mesmo** `Engine`, o `AccessGuard` como
+    # o dos outros BCs, e o fuso da unidade lido de identity, sobre o mesmo repositório de unidades.
+    # É a primeira montagem da `IdentityUnitFacade` (ADR 4.1.0005).
+    delivery_couriers = PostgresCourierRepository(engine)
+    delivery_deliveries = PostgresDeliveryRepository(engine)
+    delivery_access_guard = DeliveryLocalAccessGuard(
+        access=IdentityAccessFacade(authorize_action=authorize_action),
+        authenticate_request=guard.authenticate_principal,
+    )
+    delivery_timezones = LocalUnitTimezoneReader(
+        IdentityUnitFacade(get_unit_timezone=GetUnitTimezoneUseCase(units))
     )
 
     return ApplicationDependencies(
@@ -1059,6 +1147,56 @@ def wire_dependencies(
             guard=inventory_access_guard,
         ),
         inventory_access_guard=inventory_access_guard,
+        delivery_create_courier=CreateCourierUseCase(
+            couriers=delivery_couriers,
+            ids=id_generator,
+            guard=delivery_access_guard,
+        ),
+        delivery_update_courier=UpdateCourierUseCase(
+            couriers=delivery_couriers,
+            guard=delivery_access_guard,
+        ),
+        delivery_list_couriers=ListCouriersUseCase(
+            couriers=delivery_couriers,
+            guard=delivery_access_guard,
+        ),
+        delivery_create_delivery=CreateDeliveryUseCase(
+            deliveries=delivery_deliveries,
+            ids=id_generator,
+            clock=clock,
+            guard=delivery_access_guard,
+        ),
+        delivery_update_delivery=UpdateDeliveryUseCase(
+            deliveries=delivery_deliveries,
+            guard=delivery_access_guard,
+        ),
+        delivery_dispatch_delivery=DispatchDeliveryUseCase(
+            deliveries=delivery_deliveries,
+            couriers=delivery_couriers,
+            clock=clock,
+            guard=delivery_access_guard,
+        ),
+        delivery_complete_delivery=CompleteDeliveryUseCase(
+            deliveries=delivery_deliveries,
+            clock=clock,
+            guard=delivery_access_guard,
+        ),
+        delivery_fail_delivery=FailDeliveryUseCase(
+            deliveries=delivery_deliveries,
+            clock=clock,
+            guard=delivery_access_guard,
+        ),
+        delivery_list_deliveries=ListDeliveriesUseCase(
+            deliveries=delivery_deliveries,
+            timezones=delivery_timezones,
+            clock=clock,
+            guard=delivery_access_guard,
+        ),
+        delivery_erase_customer_data=EraseCustomerDataUseCase(
+            deliveries=delivery_deliveries,
+            clock=clock,
+        ),
+        delivery_access_guard=delivery_access_guard,
         database_health_check=DatabaseHealthCheck(cfg.database_url),
     )
 
@@ -1212,6 +1350,22 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         }
     )
 
+    # Delivery (Stage 12.2): o guard e os use cases, um a um.
+    overrides.update(
+        {
+            delivery_dependencies_module.get_access_guard: lambda: deps.delivery_access_guard,
+            delivery_router_module._get_create_courier: lambda: deps.delivery_create_courier,
+            delivery_router_module._get_update_courier: lambda: deps.delivery_update_courier,
+            delivery_router_module._get_list_couriers: lambda: deps.delivery_list_couriers,
+            delivery_router_module._get_create_delivery: lambda: deps.delivery_create_delivery,
+            delivery_router_module._get_update_delivery: lambda: deps.delivery_update_delivery,
+            delivery_router_module._get_dispatch_delivery: lambda: deps.delivery_dispatch_delivery,
+            delivery_router_module._get_complete_delivery: lambda: deps.delivery_complete_delivery,
+            delivery_router_module._get_fail_delivery: lambda: deps.delivery_fail_delivery,
+            delivery_router_module._get_list_deliveries: lambda: deps.delivery_list_deliveries,
+        }
+    )
+
     return HttpWiring(
         routers=(
             router_module.router,
@@ -1219,6 +1373,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             scheduling_router_module.router,
             catalog_router_module.router,
             inventory_router_module.router,
+            delivery_router_module.router,
         ),
         register_error_handlers=(
             error_handlers_module.register_identity_error_handlers,
@@ -1226,6 +1381,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             scheduling_error_handlers_module.register_scheduling_error_handlers,
             catalog_error_handlers_module.register_catalog_error_handlers,
             inventory_error_handlers_module.register_inventory_error_handlers,
+            delivery_error_handlers_module.register_delivery_error_handlers,
         ),
         dependency_overrides=overrides,
     )

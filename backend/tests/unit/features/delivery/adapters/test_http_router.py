@@ -1,0 +1,256 @@
+"""As rotas de delivery sobre os use cases reais e os fakes, sem banco."""
+
+from collections.abc import Callable, Iterator
+from http import HTTPStatus
+from typing import Any
+
+import pytest
+from fastapi import FastAPI
+from fastapi.routing import APIRoute
+from fastapi.testclient import TestClient
+
+from restaurant_hub.features.delivery.adapters.inbound.http import router as router_module
+from restaurant_hub.features.delivery.adapters.inbound.http.dependencies import get_access_guard
+from restaurant_hub.features.delivery.adapters.inbound.http.error_handlers import (
+    register_delivery_error_handlers,
+)
+from tests.fakes.features.delivery.in_memory_access_guard import (
+    FakeAuthenticationRejected,
+    FakeAuthorizationRejected,
+)
+from tests.unit.features.delivery.application.support import World
+from tests.unit.features.delivery.domain.support import T1, U1, courier
+
+pytestmark = pytest.mark.unit
+
+_ANA = {"Authorization": "Bearer ana"}
+_CALLS = ["authorize(manage_deliveries,None,u1)", "authorize(manage_deliveries,t1,u1)"]
+_ADDRESSED = "/units/u1/deliveries/d1"
+_NEW_DELIVERY = {"customer_name": "Ana", "address": "Rua B, 2", "amount_due": "12.5"}
+_NEW_COURIER = {"name": "Rui", "phone": "11 90000-0000"}
+
+# (método, caminho, corpo, status)
+_ROUTES: dict[str, tuple[str, str, Any, HTTPStatus]] = {
+    "list_couriers": ("GET", "/units/u1/couriers", None, HTTPStatus.OK),
+    "create_courier": ("POST", "/units/u1/couriers", _NEW_COURIER, HTTPStatus.CREATED),
+    "update_courier": (
+        "PUT",
+        "/units/u1/couriers/c1",
+        {**_NEW_COURIER, "active": False, "expected_version": 1},
+        HTTPStatus.OK,
+    ),
+    "list_deliveries": ("GET", "/units/u1/deliveries", None, HTTPStatus.OK),
+    "create_delivery": ("POST", "/units/u1/deliveries", _NEW_DELIVERY, HTTPStatus.CREATED),
+    "update_delivery": (
+        "PUT",
+        _ADDRESSED,
+        {**_NEW_DELIVERY, "expected_version": 1},
+        HTTPStatus.OK,
+    ),
+    "dispatch_delivery": (
+        "POST",
+        f"{_ADDRESSED}/dispatch",
+        {"courier_id": "c1", "expected_version": 1},
+        HTTPStatus.OK,
+    ),
+    "complete_delivery": (
+        "POST",
+        f"{_ADDRESSED}/completion",
+        {"expected_version": 2},
+        HTTPStatus.OK,
+    ),
+    "fail_delivery": (
+        "POST",
+        f"{_ADDRESSED}/failure",
+        {"reason": "cancelled", "expected_version": 1},
+        HTTPStatus.OK,
+    ),
+}
+
+
+@pytest.fixture
+def world() -> World:
+    return World()
+
+
+def _provides(use_case: object) -> Callable[[], object]:
+    return lambda: use_case
+
+
+@pytest.fixture
+def client(world: World) -> Iterator[TestClient]:
+    app = FastAPI()
+    app.include_router(router_module.router)
+    register_delivery_error_handlers(app)
+    app.dependency_overrides[get_access_guard] = lambda: world.guard
+    for name, use_case in world.use_cases().items():
+        provider = getattr(router_module, f"_get_{name}")
+        app.dependency_overrides[provider] = _provides(use_case)
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def _call(client: TestClient, name: str, **changes: object) -> Any:  # noqa: ANN401 — o JSON
+    method, path, body, status = _ROUTES[name]
+    json = {**body, **changes} if body is not None else None
+    response = client.request(method, path, json=json, headers=_ANA)
+    assert response.status_code == status, response.text
+    return response.json()
+
+
+def test_a_tabela_cobre_o_router_inteiro() -> None:
+    routes = {r.name for r in router_module.router.routes if isinstance(r, APIRoute)}
+
+    assert routes == set(_ROUTES)
+
+
+def test_nenhuma_rota_leva_dado_de_cliente_no_endereco() -> None:
+    """Path e query vão para o log de acesso (ADR 12.1.0002)."""
+    addressed = {
+        param.name
+        for route in router_module.router.routes
+        if isinstance(route, APIRoute)
+        for param in (*route.dependant.path_params, *route.dependant.query_params)
+    }
+
+    assert addressed == {"unit_id", "courier_id", "delivery_id", "day", "include_inactive"}
+
+
+@pytest.mark.parametrize("name", sorted(_ROUTES))
+def test_a_rota_autoriza_a_unidade_do_path_e_o_use_case_de_novo(
+    client: TestClient, world: World, name: str
+) -> None:
+    if name == "complete_delivery":
+        _call(client, "dispatch_delivery")
+        world.guard.calls.clear()
+
+    _call(client, name)
+
+    assert world.guard.calls == ["authenticate", *_CALLS]
+
+
+@pytest.mark.parametrize("name", sorted(_ROUTES))
+def test_sem_credencial_ou_sem_permissao_a_recusa_sobe_e_nada_e_gravado(
+    client: TestClient, world: World, name: str
+) -> None:
+    method, path, body, _ = _ROUTES[name]
+    world.guard.grants.clear()
+    couriers, deliveries = dict(world.couriers._couriers), dict(world.deliveries._deliveries)
+
+    with pytest.raises(FakeAuthenticationRejected):
+        client.request(method, path, json=body)
+    with pytest.raises(FakeAuthorizationRejected):
+        client.request(method, path, json=body, headers=_ANA)
+
+    assert world.guard.calls == ["authenticate", "authenticate", _CALLS[0]]
+    assert (world.couriers._couriers, world.deliveries._deliveries) == (couriers, deliveries)
+
+
+def test_o_entregador_pela_borda(client: TestClient, world: World) -> None:
+    world.couriers.add(courier("c2", name="Bia", active=False))
+
+    created = _call(client, "create_courier")
+    updated = _call(client, "update_courier")
+    active = client.get("/units/u1/couriers", headers=_ANA).json()
+    everyone = client.get("/units/u1/couriers?include_inactive=true", headers=_ANA).json()
+
+    assert created == {**_NEW_COURIER, "courier_id": created["courier_id"], "active": True} | {
+        "version": 1
+    }
+    assert updated == {**_NEW_COURIER, "courier_id": "c1", "active": False, "version": 2}
+    assert active == [created]
+    assert [c["name"] for c in everyone] == ["Bia", "Rui", "Rui"]
+    assert updated in everyone
+
+
+def test_a_entrega_pela_borda(client: TestClient) -> None:
+    created = _call(client, "create_delivery", customer_phone="11 95555-4444", note="Sem cebola")
+    edited = _call(client, "update_delivery")
+    dispatched = _call(client, "dispatch_delivery", expected_version=2)
+    delivered = _call(client, "complete_delivery", expected_version=3)
+    listed = _call(client, "list_deliveries")
+
+    assert created == {
+        "delivery_id": created["delivery_id"],
+        "status": "pending",
+        "customer": {"name": "Ana", "address": "Rua B, 2", "phone": "11 95555-4444"},
+        "amount_due": "12.50",
+        "note": "Sem cebola",
+        "courier_id": None,
+        "not_delivered_reason": None,
+        "created_at": "2026-12-28T22:00:00Z",
+        "dispatched_at": None,
+        "finished_at": None,
+        "version": 1,
+    }
+    assert edited["customer"] == {"name": "Ana", "address": "Rua B, 2", "phone": None}
+    assert (edited["note"], edited["version"]) == (None, 2)
+    assert (dispatched["status"], dispatched["courier_id"]) == ("en_route", "c1")
+    assert dispatched["dispatched_at"] == "2026-12-28T22:00:00Z"
+    assert (delivered["status"], delivered["finished_at"]) == ("delivered", "2026-12-28T22:00:00Z")
+    assert listed == {"day": "2026-12-28", "deliveries": [delivered, created]}
+
+
+def test_a_entrega_que_nao_aconteceu_leva_o_motivo(client: TestClient) -> None:
+    failed = _call(client, "fail_delivery")
+
+    assert (failed["status"], failed["not_delivered_reason"]) == ("not_delivered", "cancelled")
+
+
+def test_o_dado_vencido_sai_nulo_e_a_entrega_continua(client: TestClient, world: World) -> None:
+    world.deliveries.erase_customer_data(world.clock.now())
+
+    (erased,) = _call(client, "list_deliveries")["deliveries"]
+
+    assert (erased["customer"], erased["note"]) == (None, None)
+    assert erased["amount_due"] == "45.90"
+
+
+def test_o_dia_pedido_vai_ao_use_case(client: TestClient) -> None:
+    response = client.get("/units/u1/deliveries?day=2026-12-27", headers=_ANA)
+
+    assert response.json() == {"day": "2026-12-27", "deliveries": []}
+
+
+@pytest.mark.parametrize("day", ["9999-12-31", "hoje", "2026-02-30"])
+def test_dia_impossivel_e_422_e_nunca_500(client: TestClient, day: str) -> None:
+    response = client.get("/units/u1/deliveries", params={"day": day}, headers=_ANA)
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+def test_unidade_sem_fuso_e_409(client: TestClient, world: World) -> None:
+    world.timezones.zones.pop((T1, U1))
+
+    response = client.get("/units/u1/deliveries", headers=_ANA)
+
+    assert (response.status_code, response.json()["code"]) == (409, "unit_timezone_unavailable")
+
+
+@pytest.mark.parametrize("name", sorted(_ROUTES))
+@pytest.mark.parametrize("segment", ["u1", "c1", "d1"])
+def test_identificador_invalido_no_path_e_422_sem_autorizar(
+    client: TestClient, world: World, name: str, segment: str
+) -> None:
+    method, path, body, _ = _ROUTES[name]
+    if f"/{segment}" not in path:
+        return
+
+    for broken in ("%00", "%20"):
+        response = client.request(
+            method, path.replace(f"/{segment}", f"/{broken}"), json=body, headers=_ANA
+        )
+        assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+        assert response.json()["code"] == "invalid_identifier"
+    assert world.guard.calls == ["authenticate"] * 2
+
+
+def test_entregador_invalido_no_corpo_e_422_sem_autorizar(client: TestClient, world: World) -> None:
+    response = client.post(
+        f"{_ADDRESSED}/dispatch",
+        json={"courier_id": "c\x00", "expected_version": 1},
+        headers=_ANA,
+    )
+
+    assert (response.status_code, response.json()["code"]) == (422, "invalid_identifier")
+    assert world.guard.calls == ["authenticate"]
