@@ -442,7 +442,9 @@ def _composto(command: object) -> list[AuthorizeActionCommand]:
 
     Menos `manage_schedule` (issue #269), `deactivate_users` (issue #259), `manage_products`
     (ADR 9.1.0002) e `manage_stock` (ADR 9.2.0002), que se concedem sem deter — transcritos aqui
-    como literais, sem importar a isenção do port, para continuar a terceira voz."""
+    como literais, sem importar a isenção do port, para continuar a terceira voz.
+
+    Também `manage_sales` (ADR 10.1.0003)."""
     permissoes = sorted(
         ({Permission.MANAGE_USERS} | command.role.permissions)
         - {
@@ -450,6 +452,7 @@ def _composto(command: object) -> list[AuthorizeActionCommand]:
             Permission.DEACTIVATE_USERS,
             Permission.MANAGE_PRODUCTS,
             Permission.MANAGE_STOCK,
+            Permission.MANAGE_SALES,
         }
     )
     return [_pedido(command, p, command.tenant_id, u) for p in permissoes for u in command.unit_ids]
