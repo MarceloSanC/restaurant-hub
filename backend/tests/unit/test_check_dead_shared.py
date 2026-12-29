@@ -43,7 +43,9 @@ _SCRIPT = _REPO_ROOT / "scripts" / "check_dead_shared.py"
 # - `EmailSender`/`EmailMessage` — port promovido na 2.5 com o segundo
 #   consumidor já nomeado (Stage 4.6), o critério do ADR 2.5.0001;
 # - `RequestLimiter`/`network_origin` — limite de pedidos das rotas sem login, consumido por
-#   ordering (Stage 11.4) e delivery (Stage 12.4).
+#   ordering (Stage 11.4) e delivery (Stage 12.4);
+# - os `MAX_*` de `input_limits.py` — tetos dos textos e listas de pedido, usados pelos schemas
+#   dos bounded contexts (issue #451, ADR 0.0.0041).
 _NOMES_PUBLICOS_DE_SHARED = frozenset(
     {
         "ApplicationError",
@@ -52,6 +54,11 @@ _NOMES_PUBLICOS_DE_SHARED = frozenset(
         "EmailMessage",
         "EmailSender",
         "IdGenerator",
+        "MAX_ID_LENGTH",
+        "MAX_LIST_ITEMS",
+        "MAX_MEASURE_LENGTH",
+        "MAX_SECRET_LENGTH",
+        "MAX_WORD_LENGTH",
         "RequestLimiter",
         "network_origin",
     }

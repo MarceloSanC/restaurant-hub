@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { apiFetch } from '@/shared/api/client'
-import type { Subscription } from '@/shared/api/schema'
+import { api } from '@/shared/api/routes'
 import { useSession } from '@/entities/session'
 
 export const subscriptionKeys = {
@@ -16,7 +15,7 @@ export function useSubscription() {
   const { can, tenantId } = useSession()
   return useQuery({
     queryKey: subscriptionKeys.own(tenantId),
-    queryFn: () => apiFetch<Subscription>('/subscription'),
+    queryFn: () => api.get('/subscription'),
     enabled: tenantId !== null && can('manage_tenant'),
     staleTime: 60_000,
     // Quem paga o faz em outra aba: voltando a esta, a situação nova aparece.

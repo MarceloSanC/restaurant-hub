@@ -42,6 +42,7 @@ mocks  →  shared
 
 - **A página do entregador é uma raiz à parte** (`app/CourierApp.tsx`, `/entrega`): só ela mesma e `shared/` ([ADR 12.2.0001](adr/12_2_0001-courier-page-is-a-separate-root.md)).
 - **A página do cliente na mesa é uma raiz à parte** (`app/TableApp.tsx`, `/mesa`): só ela mesma, `entities/table-orders` e `shared/` ([ADR 11.2.0001](adr/11_2_0001-table-page-is-a-separate-root.md)).
+- **Import relativo só dentro do módulo** (a feature, a entity, ou a camada inteira nas demais). Para sair dele, o alias `@/`: é o que as fronteiras conferem ([ADR 0.0.0008](adr/0_0_0008-relative-imports-and-typed-routes.md)).
 - **Feature não importa feature.** Composição entre features acontece no `app/` (router, seções de configuração).
 - **Entity pelo index**: `import { useSession } from '@/entities/session'`, nunca `@/entities/session/tokens`.
 - **Tipos de contrato só por `@/shared/api/schema` (real) ou `@/shared/api/planned` (previsto).** Ninguém importa `generated/types.ts`.
@@ -72,12 +73,16 @@ mocks  →  shared
 
 ## 4. Rotas reais × previstas (ADR 0.0.0004)
 
-- Toda chamada passa por `apiFetch` (`shared/api/client.ts`).
-- Rota **prevista** leva `planned: PLANNED.<chave>`. No modo `live` o cliente não chama a rede e lança
+- Rota **real** é chamada por `api.get|post|put|patch|delete` (`shared/api/routes.ts`), com o caminho do OpenAPI sem
+  `/api/v1` e os parâmetros à parte: `api.get('/units/{unit_id}/stock', { path: { unit_id: unitId } })`. Caminho, método,
+  parâmetro, corpo ou resposta fora do contrato gerado reprova no `npm run typecheck`
+  ([ADR 0.0.0008](adr/0_0_0008-relative-imports-and-typed-routes.md)). `apiFetch` é a base dela: fora de `shared/`, só em teste.
+- Rota **prevista** usa `fetchPlanned`, com `planned: PLANNED.<chave>`. No modo `live` o cliente não chama a rede e lança
   `ApiError` `not_available`; a tela mostra `NotAvailableState` com a Stage do backend. No modo `mock`
   o servidor em memória a serve e a tela mostra `PreviewNotice`.
 - Quando o backend entregar: rodar `npm run gen:api`, trocar o tipo em `planned.ts` por alias em `schema.ts`,
-  tirar o `planned:` da chamada e a entrada de `PLANNED`. A feature não muda.
+  passar a chamada de `fetchPlanned` para `api` e tirar a entrada de `PLANNED`. A feature não muda.
+- Utilitário que só existe no servidor de demonstração (`/__mock/…`) usa `fetchMockOnly`.
 
 ## 5. Molde de uma tela de dados
 

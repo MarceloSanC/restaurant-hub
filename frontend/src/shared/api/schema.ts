@@ -224,6 +224,10 @@ export interface PublishScheduleRequest extends EvaluateScheduleRequest {
   acknowledgements: Acknowledgement[]
 }
 
+/** Os mesmos corpos como o gerado os descreve, com `counts_toward_workload` obrigatório: é o que a chamada tipada pede. */
+export type EvaluateScheduleBody = Schemas['EvaluateScheduleRequest']
+export type PublishScheduleBody = Schemas['PublishScheduleRequest']
+
 // ── scheduling: configuração do restaurante (Stage 4.8 do backend) ─────────
 // `GET /scheduling-settings` de todo papel do restaurante (`view_schedule_settings`, issue #319 do
 // backend); `PUT` só do dono (`manage_schedule_settings`, ADR 4.8.0001). O

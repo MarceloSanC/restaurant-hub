@@ -1,11 +1,10 @@
-import { apiFetch } from '@/shared/api/client'
-import type { StockItem } from '@/shared/api/schema'
+import { api } from '@/shared/api/routes'
 import type { IsoDate } from '@/shared/lib/datetime'
 
 /** O cadastro de insumos se lê por unidade, com o saldo dela (Stage 9.2 do backend): exige `manage_stock`. */
 export const inventoryApi = {
   /** Todo insumo do restaurante, com o saldo nesta unidade. */
-  listStock: (unitId: string) => apiFetch<StockItem[]>(`/units/${encodeURIComponent(unitId)}/stock`),
+  listStock: (unitId: string) => api.get('/units/{unit_id}/stock', { path: { unit_id: unitId } }),
 }
 
 /** A tela da baixa de um dia, aberta também a partir das vendas. */

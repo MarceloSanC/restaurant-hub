@@ -1281,7 +1281,7 @@ describe('acesso do admin a um restaurante (previsto — issue #13)', () => {
           { id: IDS.centro, name: 'Centro', timezone: 'America/Sao_Paulo' },
           { id: IDS.shopping, name: 'Shopping Norte', timezone: 'America/Sao_Paulo' },
         ],
-        owners: [{ id: IDS.users.owner, email: TEST_ACCOUNTS.owner, name: null, status: 'active' }],
+        owners: [{ id: IDS.users.owner, email: TEST_ACCOUNTS.owner, name: 'Sílvio Barros', status: 'active' }],
       },
     ])
   })

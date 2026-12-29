@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { errorMessage, isApiError } from '@/shared/api/errors'
+import { PERSON_NAME_MAX } from '@/shared/lib/person-name'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTrigger } from '@/shared/ui/dialog'
 import { Field, FieldGroup, FormError } from '@/shared/ui/field'
@@ -24,7 +25,7 @@ export function ProvisionRestaurantDialog() {
   const [open, setOpen] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
   const [inviteNotSentTo, setInviteNotSentTo] = useState<string | null>(null)
-  const form = useForm<ProvisionValues>({ resolver: zodResolver(provisionSchema), defaultValues: { name: '', ownerEmail: '' } })
+  const form = useForm<ProvisionValues>({ resolver: zodResolver(provisionSchema), defaultValues: { name: '', ownerName: '', ownerEmail: '' } })
   const { errors } = form.formState
   const mutation = useMutation({ mutationFn: platformApi.provisionRestaurant })
 
@@ -40,7 +41,10 @@ export function ProvisionRestaurantDialog() {
   async function submit(values: ProvisionValues) {
     setServerError(null)
     try {
-      const created = await mutation.mutateAsync({ name: values.name, owner: { email: values.ownerEmail } })
+      const created = await mutation.mutateAsync({
+        name: values.name,
+        owner: { name: values.ownerName || null, email: values.ownerEmail },
+      })
       await queryClient.invalidateQueries({ queryKey: platformKeys.restaurants() })
       toast.success(`Restaurante ${created.name} provisionado. Convite enviado para ${created.owner.email}.`)
       onOpenChange(false)
@@ -83,6 +87,14 @@ export function ProvisionRestaurantDialog() {
             <FieldGroup>
               <Field id={`${uid}-name`} label="Nome do restaurante" error={errors.name?.message} required>
                 {(aria) => <Input autoFocus autoComplete="off" maxLength={RESTAURANT_NAME_MAX + 1} {...aria} {...form.register('name')} />}
+              </Field>
+              <Field
+                id={`${uid}-owner-name`}
+                label="Nome do dono (opcional)"
+                description="Mostra à equipe quem lançou cada coisa. Depois, só a própria pessoa o muda, em Minha conta."
+                error={errors.ownerName?.message}
+              >
+                {(aria) => <Input autoComplete="off" maxLength={PERSON_NAME_MAX} {...aria} {...form.register('ownerName')} />}
               </Field>
               <Field
                 id={`${uid}-email`}

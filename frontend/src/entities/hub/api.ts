@@ -1,5 +1,4 @@
-import { apiFetch } from '@/shared/api/client'
-import type { HubOverview } from '@/shared/api/schema'
+import { api } from '@/shared/api/routes'
 import type { IsoDate } from '@/shared/lib/datetime'
 
 /** Valor de `unit_id` que pede a "Unidade Geral": todas as unidades que a pessoa enxerga. */
@@ -9,7 +8,7 @@ export const GENERAL_SCOPE = 'general'
 export const hubApi = {
   /** `scope` = id de uma unidade ou `GENERAL_SCOPE`; até 42 dias. */
   overview: (scope: string, firstDay: IsoDate, lastDay: IsoDate, signal?: AbortSignal) =>
-    apiFetch<HubOverview>('/hub/overview', { query: { unit_id: scope, first_day: firstDay, last_day: lastDay }, signal }),
+    api.get('/hub/overview', { query: { unit_id: scope, first_day: firstDay, last_day: lastDay }, signal }),
 }
 
 export const hubKeys = {

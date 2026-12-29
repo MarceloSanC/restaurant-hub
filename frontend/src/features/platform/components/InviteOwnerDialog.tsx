@@ -4,14 +4,15 @@ import { UserPlus } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { errorMessage, isApiError } from '@/shared/api/errors'
+import { PERSON_NAME_MAX } from '@/shared/lib/person-name'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTrigger } from '@/shared/ui/dialog'
-import { Field, FormError } from '@/shared/ui/field'
+import { Field, FieldGroup, FormError } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
 import { toast } from '@/shared/ui/misc'
 import { platformApi, platformKeys } from '../api'
 import { EMAIL_TAKEN_MESSAGE, isInviteNotSent } from '../errors'
-import { ownerEmailSchema, type OwnerEmailValues } from '../schemas'
+import { inviteOwnerSchema, type InviteOwnerValues } from '../schemas'
 import { InviteNotSentCallout } from './InviteNotSentCallout'
 
 /** Convida MAIS UM dono para um restaurante existente (REAL — `POST /restaurants/{id}/owners`). */
@@ -21,8 +22,11 @@ export function InviteOwnerDialog({ restaurant }: { restaurant: { id: string; na
   const [open, setOpen] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
   const [inviteNotSentTo, setInviteNotSentTo] = useState<string | null>(null)
-  const form = useForm<OwnerEmailValues>({ resolver: zodResolver(ownerEmailSchema), defaultValues: { email: '' } })
-  const mutation = useMutation({ mutationFn: (email: string) => platformApi.inviteOwner(restaurant.id, { email }) })
+  const form = useForm<InviteOwnerValues>({ resolver: zodResolver(inviteOwnerSchema), defaultValues: { name: '', email: '' } })
+  const { errors } = form.formState
+  const mutation = useMutation({
+    mutationFn: ({ name, email }: InviteOwnerValues) => platformApi.inviteOwner(restaurant.id, { name: name || null, email }),
+  })
 
   function onOpenChange(next: boolean) {
     setOpen(next)
@@ -33,10 +37,10 @@ export function InviteOwnerDialog({ restaurant }: { restaurant: { id: string; na
     }
   }
 
-  async function submit(values: OwnerEmailValues) {
+  async function submit(values: InviteOwnerValues) {
     setServerError(null)
     try {
-      const owner = await mutation.mutateAsync(values.email)
+      const owner = await mutation.mutateAsync(values)
       await queryClient.invalidateQueries({ queryKey: platformKeys.restaurants() })
       toast.success(`Convite enviado para ${owner.email}.`)
       onOpenChange(false)
@@ -76,9 +80,19 @@ export function InviteOwnerDialog({ restaurant }: { restaurant: { id: string; na
           </>
         ) : (
           <form onSubmit={form.handleSubmit(submit)} noValidate className="flex flex-col gap-5">
-            <Field id={`${uid}-email`} label="E-mail do novo dono" error={form.formState.errors.email?.message} required>
-              {(aria) => <Input type="email" autoFocus autoComplete="off" spellCheck={false} {...aria} {...form.register('email')} />}
-            </Field>
+            <FieldGroup>
+              <Field
+                id={`${uid}-name`}
+                label="Nome (opcional)"
+                description="Mostra à equipe quem lançou cada coisa. Depois, só a própria pessoa o muda, em Minha conta."
+                error={errors.name?.message}
+              >
+                {(aria) => <Input autoFocus autoComplete="off" maxLength={PERSON_NAME_MAX} {...aria} {...form.register('name')} />}
+              </Field>
+              <Field id={`${uid}-email`} label="E-mail do novo dono" error={errors.email?.message} required>
+                {(aria) => <Input type="email" autoComplete="off" spellCheck={false} {...aria} {...form.register('email')} />}
+              </Field>
+            </FieldGroup>
             <FormError message={serverError} />
             <DialogFooter>
               <DialogClose asChild>

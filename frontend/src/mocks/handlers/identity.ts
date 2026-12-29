@@ -402,7 +402,7 @@ export function registerIdentityHandlers(router: MockRouter): void {
           .sort((a, b) => byCodePoint(a.name, b.name) || byCodePoint(a.id, b.id)),
         owners: db.users
           .filter((u) => u.tenant_id === r.id && u.role === 'owner')
-          .map(({ id, email, status }) => ({ id, email, name: null, status }))
+          .map(({ id, email, name, status }) => ({ id, email, name: name ?? null, status }))
           .sort((a, b) => byCodePoint(a.email, b.email)),
       }))
       .sort((a, b) => byCodePoint(a.name, b.name) || byCodePoint(a.id, b.id))

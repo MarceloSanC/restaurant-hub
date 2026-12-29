@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { personNameField } from '@/shared/lib/person-name'
 
 /** Mesmo regex do backend (catálogo A.7): o servidor faz trim + minúsculas. */
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
@@ -22,8 +23,11 @@ const restaurantNameField = z
   .max(RESTAURANT_NAME_MAX, `O nome pode ter no máximo ${RESTAURANT_NAME_MAX} caracteres.`)
   .refine((value) => !CONTROL_RE.test(value), 'O nome não pode ter quebras de linha nem caracteres de controle.')
 
-export const provisionSchema = z.object({ name: restaurantNameField, ownerEmail: emailField })
+export const provisionSchema = z.object({ name: restaurantNameField, ownerName: personNameField, ownerEmail: emailField })
 export type ProvisionValues = z.infer<typeof provisionSchema>
+
+export const inviteOwnerSchema = z.object({ name: personNameField, email: emailField })
+export type InviteOwnerValues = z.infer<typeof inviteOwnerSchema>
 
 export const ownerEmailSchema = z.object({ email: emailField })
 export type OwnerEmailValues = z.infer<typeof ownerEmailSchema>

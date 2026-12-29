@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { getTransport, setTransport, type TransportRequest } from '@/shared/api/transport'
+import { getDb } from '@/test/helpers'
 import { IDS, renderPage } from '@/test/render'
 import { RestaurantsPage } from './RestaurantsPage'
 
@@ -38,6 +39,7 @@ describe('RestaurantsPage', () => {
     await render()
     expect(await screen.findByText('Cantina Bella Vista')).toBeInTheDocument()
     expect(screen.getByText('dono@bellavista.dev')).toBeInTheDocument()
+    expect(screen.getByText('Sílvio Barros')).toBeInTheDocument()
     expect(screen.getByText('Ativo')).toBeInTheDocument()
     expect(screen.getByText('2 unidades')).toBeInTheDocument()
     expect(screen.queryByText(/prévia|em desenvolvimento/i)).not.toBeInTheDocument()
@@ -106,6 +108,33 @@ describe('RestaurantsPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Corrigir e reenviar convite' }))
     expect(await screen.findByText('socia@bellavista.dev')).toBeInTheDocument()
     expect(screen.queryByText('socia@bellavsta.dev')).not.toBeInTheDocument()
+  })
+
+  it('leva o nome do dono, aparado, ao provisionar e ao convidar; em branco, a conta fica sem nome', async () => {
+    await render()
+    const user = userEvent.setup()
+    const nameOf = (email: string) => getDb().users.find((u) => u.email === email)?.name
+    const invite = async (email: string, name?: string) => {
+      await user.click(await screen.findByRole('button', { name: 'Convidar dono para Cantina Bella Vista' }))
+      const dialog = await screen.findByRole('dialog')
+      if (name) await user.type(within(dialog).getByLabelText('Nome (opcional)'), name)
+      await user.type(within(dialog).getByLabelText(/e-mail do novo dono/i), email)
+      await user.click(within(dialog).getByRole('button', { name: 'Enviar convite' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    }
+    await invite('socia@bellavista.dev', ' Sofia Lima ')
+    await invite('socio@bellavista.dev')
+    expect(nameOf('socia@bellavista.dev')).toBe('Sofia Lima')
+    expect(nameOf('socio@bellavista.dev')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Novo restaurante' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText(/nome do restaurante/i), 'Pizzaria Nova')
+    await user.type(within(dialog).getByLabelText('Nome do dono (opcional)'), 'Davi Rocha')
+    await user.type(within(dialog).getByLabelText(/e-mail do dono/i), 'davi@pizzaria.dev')
+    await user.click(within(dialog).getByRole('button', { name: 'Provisionar restaurante' }))
+    expect(await screen.findByText('Pizzaria Nova')).toBeInTheDocument()
+    expect(nameOf('davi@pizzaria.dev')).toBe('Davi Rocha')
   })
 
   it('mostra o conflito do servidor ao corrigir para um e-mail já registrado', async () => {

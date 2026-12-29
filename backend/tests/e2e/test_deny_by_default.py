@@ -189,6 +189,8 @@ _CORPOS_SOB_MEDIDA: dict[tuple[str, str], dict[str, Any]] = {
     },
     # Issue #328 — os dois campos são opcionais, mas o corpo vazio é 422.
     ("PATCH", f"{API}/users/{{user_id}}"): {"role": Role.EMPLOYEE.value},
+    # Issue #451 — nome e fuso são opcionais, mas o corpo vazio é 422.
+    ("PATCH", f"{API}/restaurants/{{restaurant_id}}/units/{{unit_id}}"): {"name": "x"},
     # Stage 13.2 — o valor é texto decimal, e o "x" da síntese é 422.
     ("PUT", f"{API}/platform/subscriptions/{{tenant_id}}/payments/{{period_starts_on}}"): {
         "amount": "100.00",
