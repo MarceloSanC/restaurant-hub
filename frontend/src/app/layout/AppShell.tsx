@@ -102,7 +102,7 @@ function UnitSwitcher({ fallback }: { fallback: string }) {
         {units.map((u) => (
           <MenuItem key={u.id} onSelect={() => select(u.id)} className={cn(u.id === unit?.id && 'font-medium')}>
             <Store aria-hidden />
-            <span className="flex-1 truncate">{u.name}</span>
+            <span className="min-w-0 flex-1 wrap-anywhere">{u.name}</span>
             {u.id === unit?.id && <span className="text-xs text-muted-foreground">atual</span>}
           </MenuItem>
         ))}

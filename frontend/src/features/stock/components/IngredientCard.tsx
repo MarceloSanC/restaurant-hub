@@ -30,7 +30,7 @@ export function IngredientCard({
       )}
     >
       <div className="flex items-baseline gap-2">
-        <h2 className="min-w-0 flex-1 truncate text-sm font-medium" title={item.name}>
+        <h2 className="min-w-0 flex-1 text-sm font-medium wrap-anywhere">
           {item.name}
         </h2>
         {item.negative && <Badge variant="negative">Negativo</Badge>}

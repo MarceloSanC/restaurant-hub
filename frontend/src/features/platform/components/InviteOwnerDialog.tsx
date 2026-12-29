@@ -16,7 +16,14 @@ import { inviteOwnerSchema, type InviteOwnerValues } from '../schemas'
 import { InviteNotSentCallout } from './InviteNotSentCallout'
 
 /** Convida MAIS UM dono para um restaurante existente (REAL — `POST /restaurants/{id}/owners`). */
-export function InviteOwnerDialog({ restaurant }: { restaurant: { id: string; name: string } }) {
+export function InviteOwnerDialog({
+  restaurant,
+  size = 'sm',
+}: {
+  restaurant: { id: string; name: string }
+  /** Tamanho do botão que abre: `default` no celular, pelo alvo de toque. */
+  size?: 'sm' | 'default'
+}) {
   const uid = useId()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -59,7 +66,7 @@ export function InviteOwnerDialog({ restaurant }: { restaurant: { id: string; na
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" aria-label={`Convidar dono para ${restaurant.name}`}>
+        <Button variant="outline" size={size} aria-label={`Convidar dono para ${restaurant.name}`}>
           <UserPlus aria-hidden />
           Convidar dono
         </Button>

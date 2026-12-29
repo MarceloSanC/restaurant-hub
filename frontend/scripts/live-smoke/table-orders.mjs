@@ -164,6 +164,8 @@ try {
     await owner.go('/configuracoes/modulos')
     await owner.page.waitForSelector('#module-table-orders:not([disabled])', { timeout: TIMEOUT })
     await owner.page.click('#module-table-orders')
+    // O módulo abre um acesso sem login: a tela pede a confirmação antes de gravar.
+    await owner.click('Ligar Pedidos em mesa')
     await owner.page.waitForSelector(`nav a[href="${base}/mesas"]`, { timeout: TIMEOUT })
     return (await api('GET', '/module-settings')).modules.ordering
   })

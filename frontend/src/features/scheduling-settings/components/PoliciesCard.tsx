@@ -29,7 +29,7 @@ function parametersOf(policy: ConfigurablePolicy, form: Form): ReactNode {
           <DurationInput form={form} name="workload_tolerance" label="Tolerância" />
           <label className="flex flex-col gap-1 text-xs text-muted-foreground">
             Apontar quando a pessoa ficar
-            <Select className="min-w-52" {...form.register('workload_direction')}>
+            <Select className="w-44" {...form.register('workload_direction')}>
               <option value="excess">Só acima da carga contratada</option>
               <option value="both">Acima ou abaixo da carga contratada</option>
             </Select>
@@ -47,7 +47,7 @@ function PolicyRow({ policy, form }: { policy: ConfigurablePolicy; form: Form })
   return (
     <TableRow>
       <TableCell className="align-top">
-        <div className="flex max-w-xs min-w-48 flex-col gap-0.5">
+        <div className="flex max-w-xs min-w-40 flex-col gap-0.5">
           <span className="font-medium text-foreground">{info.label}</span>
           <span className="text-xs text-muted-foreground">{info.description}</span>
         </div>
@@ -135,21 +135,16 @@ export function PoliciesCard({ form, readOnly = false }: { form: Form; readOnly?
             ))}
             <TableRow>
               <TableCell className="align-top">
-                <div className="flex max-w-xs min-w-48 flex-col gap-0.5">
+                <div className="flex max-w-xs min-w-40 flex-col gap-0.5">
                   <span className="font-medium text-foreground">{fixed.label}</span>
                   <span className="text-xs text-muted-foreground">{fixed.description}</span>
                 </div>
               </TableCell>
-              <TableCell className="align-top">
+              {/* Uma célula só: duas etiquetas largas empurravam os limites para fora do cartão em 1280 px. */}
+              <TableCell colSpan={2} className="align-top">
                 <Badge variant="neutral">
                   <Lock aria-hidden />
-                  Sempre ativa
-                </Badge>
-              </TableCell>
-              <TableCell className="align-top">
-                <Badge variant="neutral">
-                  <Lock aria-hidden />
-                  Sempre bloqueia
+                  Sempre ativa e bloqueia
                 </Badge>
               </TableCell>
               <TableCell className="align-top text-xs text-muted-foreground">Não é configurável.</TableCell>

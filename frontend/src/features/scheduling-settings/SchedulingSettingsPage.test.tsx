@@ -48,7 +48,7 @@ describe('SchedulingSettingsPage — dono', () => {
     expect(screen.getByLabelText('Ao violar: Sobreposição de turnos')).toHaveValue('block')
     expect(screen.getByLabelText('Ao violar: Carga contratada')).toHaveValue('warn')
     expect(screen.getByLabelText(/apontar quando a pessoa ficar/i)).toHaveValue('excess')
-    expect(screen.getByText('Sempre bloqueia')).toBeInTheDocument()
+    expect(screen.getByText('Sempre ativa e bloqueia')).toBeInTheDocument()
     expect(screen.getByText(/CLT art\. 66\)/, { selector: 'p' })).toBeInTheDocument()
     // `notify_on_publish` (Stage 4.6): desligado nos defaults, editável pelo dono.
     expect(screen.getByRole('switch', { name: /notificar a equipe por e-mail/i })).not.toBeChecked()

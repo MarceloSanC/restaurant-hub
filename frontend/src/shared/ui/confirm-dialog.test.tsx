@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/shared/api/errors'
 import { Button } from './button'
@@ -163,5 +164,29 @@ describe('ConfirmDialog', () => {
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
     rerender(dialog(false))
     expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('aberto pela tela, sem gatilho: cancelar devolve o foco ao botão que abriu', async () => {
+    function Row() {
+      const [open, setOpen] = useState(false)
+      return (
+        <>
+          <Button onClick={() => setOpen(true)}>Desligar</Button>
+          <ConfirmDialog
+            open={open}
+            onOpenChange={setOpen}
+            title="Desligar Ana Souza?"
+            description="Ela sai da listagem."
+            confirmLabel="Desligar Ana"
+            onConfirm={vi.fn()}
+          />
+        </>
+      )
+    }
+    render(<Row />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Desligar' }))
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Desligar' })).toHaveFocus())
   })
 })

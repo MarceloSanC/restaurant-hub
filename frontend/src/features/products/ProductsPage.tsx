@@ -262,8 +262,9 @@ function ProductCard({ product, recipes, noRecipe, onEdit }: { product: Product;
   const { search, state } = useLocation() as { search: string; state: ProductsOrigin | null }
   return (
     <li className={cn('flex min-w-0 flex-col gap-1 rounded-lg border border-border p-3 shadow-xs', product.active ? 'bg-card' : 'bg-muted')}>
-      <div className="flex items-baseline gap-2">
-        <h3 className={cn('min-w-0 flex-1 truncate text-sm font-medium', !product.active && 'text-muted-foreground')} title={product.name}>
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        {/* O nome inteiro, sempre: no celular não há como ler o que foi cortado. */}
+        <h3 className={cn('min-w-0 grow text-sm font-medium wrap-anywhere', !product.active && 'text-muted-foreground')}>
           {product.name}
         </h3>
         {!product.active && <Badge variant="outline">Desativado</Badge>}

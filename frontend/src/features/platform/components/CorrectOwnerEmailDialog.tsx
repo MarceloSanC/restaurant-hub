@@ -20,9 +20,12 @@ import { ownerEmailSchema, type OwnerEmailValues } from '../schemas'
 export function CorrectOwnerEmailDialog({
   restaurant,
   owner,
+  size = 'sm',
 }: {
   restaurant: { id: string; name: string }
   owner: { id: string; email: string }
+  /** Tamanho do botão que abre: `default` no celular, pelo alvo de toque. */
+  size?: 'sm' | 'default'
 }) {
   const uid = useId()
   const queryClient = useQueryClient()
@@ -60,7 +63,7 @@ export function CorrectOwnerEmailDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
-        <Button variant="link" size="sm" aria-label={`Corrigir e-mail de ${owner.email}`}>
+        <Button variant={size === 'sm' ? 'link' : 'outline'} size={size} aria-label={`Corrigir e-mail de ${owner.email}`}>
           Corrigir e-mail
         </Button>
       </DialogTrigger>

@@ -275,7 +275,7 @@ function EmployeeCards({ unitId, employees, functionsOf }: ListProps) {
             <Avatar name={employee.name} />
             <Link
               to={`/u/${unitId}/equipe/${employee.id}`}
-              className="min-w-0 flex-1 truncate rounded-sm py-2 font-medium text-foreground underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
+              className="min-w-0 flex-1 rounded-sm py-2 wrap-anywhere font-medium text-foreground underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
             >
               {employee.name}
             </Link>
