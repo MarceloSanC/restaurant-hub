@@ -255,7 +255,7 @@ graph LR
 | `13.2-billing-http` | API da assinatura e pagamento marcado pelo admin | adapters/out/postgres + adapters/inbound/http (billing) | done | `13.1-billing-domain` |
 | `13.3-payment-gateway-adapter` | Cobrança pelo provedor de pagamento | vertical (billing) | draft | `13.2-billing-http` |
 | `13.4-overdue-access-policy` | Acesso do restaurante em atraso | vertical (billing) + shared/infrastructure/http | draft | `13.2-billing-http` |
-| `13.5-self-signup` | Cadastro público do restaurante | vertical (billing) + identity (fachada) | draft | `13.2-billing-http` |
+| `13.5-self-signup` | Cadastro público do restaurante | vertical (billing) + identity (fachada) | done | `13.2-billing-http` |
 | `13.6-module-settings` | Módulos ligados por restaurante | vertical (identity) | draft | `2.7-identity-application-authorization` |
 
 **Legenda de status (Stage):** `draft`, `in_progress`, `review`, `done`, `archived`.
@@ -609,6 +609,7 @@ esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que em
 | 2026-12-28 | Stage `9.2-inventory-ledger` concluída (`done`): cria o BC `inventory` com insumos, livro de lançamentos só de acréscimo, contagem, estorno e saldo por unidade; doc de domínio `inventory/stock-ledger.md`, ADRs 9.2.0001 e 9.2.0002 | Execução da Stage 9.2 — issue #341 |
 | 2026-12-28 | Stage `13.1-billing-domain` concluída (`done`): cria o BC `billing` com plano, assinatura, período e pagamento, o estado calculado pelas datas, a fachada de leitura do estado e o port do provedor de cobrança (cartão, Pix e boleto) com fake e leis; doc de domínio `billing/subscription.md`, ADRs 13.1.0001 a 13.1.0003. Step 13 passa a `in_progress` | Execução da Stage 13.1 — issue #356 |
 | 2026-12-28 | Stage `13.2-billing-http` concluída (`done`): o dono vê a assinatura, o admin da plataforma lista todas e marca pagamento recebido por fora, com o período pago no endereço; migration `0019` sem preencher linha para quem já existia, `IdentityRestaurantFacade` em identity e preço só por configuração; ADR 13.2.0001 | Execução da Stage 13.2 — issue #356 |
+| 2026-12-28 | Stage `13.5-self-signup` concluída (`done`): cadastro público em `POST /signups`, desligado por padrão, que só cria restaurante, dono e teste de 14 dias quando o dono confirma o e-mail; mesma resposta com ou sem conta, limite de tentativas por endereço e por e-mail, aceite dos termos com versão e instante; migration `0024`, `IdentitySignupFacade` em identity e ADRs 13.5.0001 e 13.5.0002. Falta a tela | Execução da Stage 13.5 — issue #367 |
 
 ## Próxima revisão de roadmap
 
