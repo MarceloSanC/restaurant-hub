@@ -73,6 +73,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UserId,
 )
 from restaurant_hub.features.identity.domain.value_objects.module_settings import ModuleSettings
+from restaurant_hub.features.identity.domain.value_objects.person_name import PersonName
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 from tests.contract.features.identity.conftest import Repositorios
 
@@ -144,6 +145,7 @@ def _retrato(repos: Repositorios) -> tuple[object, ...]:
         # O papel, não a entidade: `User` também compara por identidade.
         user_1.role if user_1 is not None else None,
         user_1.is_active if user_1 is not None else None,
+        user_1.name if user_1 is not None else None,
         repos.usuarios.list_memberships(UserId("user-1")),
         repos.usuarios.find_by_id(UserId("user-2")),
         repos.usuarios.list_memberships(UserId("user-2")),
@@ -201,6 +203,8 @@ _ESCRITAS: dict[str, Callable[[Repositorios], object]] = {
     "usuarios.update_access": _editar_acesso_do_user_1,
     # Issue #259 (ADR 0.0.0036).
     "usuarios.update_active": _desativar_user_1,
+    # Issue #437 (ADR 0.0.0039).
+    "usuarios.set_name": lambda r: r.usuarios.set_name(UserId("user-1"), PersonName("Ana")),
     "sessoes.add": lambda r: r.sessoes.add(_sessao("2")),
     "sessoes.revoke": lambda r: r.sessoes.revoke(SessionId("sess-1"), _AGORA),
     "sessoes.revoke_all_for_user": lambda r: r.sessoes.revoke_all_for_user(
@@ -360,6 +364,11 @@ _LEITURAS: dict[str, _Leitura] = {
     ),
     "usuarios.find_by_id": _Leitura(
         _vincular_user_2, lambda r: r.usuarios.find_by_id(UserId("user-2")) is not None
+    ),
+    # Issue #437 — o nome de quem lançou, em lote.
+    "usuarios.list_names": _Leitura(
+        _ESCRITAS["usuarios.set_name"],
+        lambda r: bool(r.usuarios.list_names(RestaurantId("rest-a"), {UserId("user-1")})),
     ),
     "usuarios.exists_by_email": _Leitura(
         _vincular_user_2, lambda r: r.usuarios.exists_by_email(Email("dois@x.com"))

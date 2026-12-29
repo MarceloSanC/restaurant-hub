@@ -111,7 +111,7 @@ async def test_do_formulario_ao_restaurante_em_teste_sem_ver_nada_de_outro(
     eu = (await client.get(f"{API}/me", headers=auth(dono))).json()
     assert cenario.restaurante_id not in str(eu)
     contas = (await client.get(f"{API}/users", headers=auth(dono))).json()
-    assert [conta["email"] for conta in contas] == [_NOVO]
+    assert [(conta["email"], conta["name"]) for conta in contas] == [(_NOVO, "Ana")]
     for caminho in (
         f"/units/{cenario.unidade_a}/employees",
         f"/units/{cenario.unidade_a}/stock",

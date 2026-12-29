@@ -63,6 +63,8 @@ aplicativo (iFood) continua no aplicativo. Ficam fora o pagamento ao entregador 
 2. Não se apaga, desativa-se. O inativo sai da escolha de quem leva e continua nas entregas que fez;
    pode ser reativado.
 3. Desativar não mexe no que ele já está levando: a entrega em rota termina normalmente.
+4. **Repetir o envio do cadastro não cria outro entregador**, se quem envia deu a ele uma chave. Vale a
+   mesma regra da entrega (§4.7).
 
 ## 4. Estados da entrega
 
@@ -84,6 +86,9 @@ não entregue ──► pendente   (só ao entrar em outra saída, §8)
 5. Qualquer outra mudança de estado é recusada.
 6. Duas pessoas mexendo na mesma entrega não se atropelam: quem grava diz sobre qual versão decidiu, e
    a segunda gravação é recusada para que a pessoa olhe de novo.
+7. **Repetir o envio não cria outra entrega**, se quem envia deu a ele uma chave: a repetição recebe a
+   entrega já criada, como está agora. A chave é da unidade, e com outro cliente, valor ou observação é
+   recusada, enquanto a entrega não mudou. Sem chave, cada envio é uma entrega.
 
 ## 5. Lista do dia
 

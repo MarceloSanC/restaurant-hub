@@ -29,7 +29,7 @@ from tests.fakes.features.inventory.in_memory_access_guard import (
 )
 from tests.fakes.features.inventory.nfe_builder import SUPPLIER, Line, access_key, nfe
 from tests.fakes.shared.fake_id_generator import FakeIdGenerator
-from tests.unit.features.inventory.application.support import World
+from tests.unit.features.inventory.application.support import T1, World
 
 pytestmark = pytest.mark.unit
 
@@ -263,7 +263,7 @@ def test_sem_credencial_ou_sem_permissao_a_recusa_sobe_e_nada_e_gravado(
     assert world.alerts.list_subscribers("t1", "u1") == frozenset()  # type: ignore[arg-type]
 
 
-def test_o_fluxo_pela_borda(client: TestClient) -> None:
+def test_o_fluxo_pela_borda(world: World, client: TestClient) -> None:
     recebido = _post(client, "receipts", {"quantity": "2.5", "note": "feira"}).json()
     perdido = _post(client, "losses", {"quantity": "4"}).json()
     estorno = _post(client, "reversals", {"entry_number": 2, "note": "era 0.4"}).json()
@@ -294,10 +294,11 @@ def test_o_fluxo_pela_borda(client: TestClient) -> None:
             "negative": False,
         }
     ]
+    world.authors.set_name(T1, "ana", "Ana")
     historico = client.get(
         f"{_STOCK}/entries", params={"before": 4, "limit": 2}, headers=_ANA
     ).json()
-    assert historico == [estorno, perdido]
+    assert historico == [{**e, "recorded_by_name": "Ana"} for e in (estorno, perdido)]
 
 
 @pytest.mark.parametrize("path", ["/units/%20/stock", "/units/u%00/stock", "/units/%00/stock"])
@@ -333,7 +334,7 @@ def test_recorte_extremo_e_422_e_nunca_500(client: TestClient, params: dict[str,
     assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
 
 
-def test_a_nota_pela_borda(client: TestClient) -> None:
+def test_a_nota_pela_borda(world: World, client: TestClient) -> None:
     ligada = client.put("/units/u1/supplier-items", json=_LINK, headers=_ANA)
     duas = nfe(Line(), Line("X", "OUTRO", "UN", "1.0000", "5.00")).encode()
     previa = client.post(f"{_INVOICES}/preview", content=duas, headers=_ANA).json()
@@ -345,6 +346,7 @@ def test_a_nota_pela_borda(client: TestClient) -> None:
     estornada = client.post(
         f"{_INVOICES}/{recebida['invoice_id']}/reversals", json={"note": "errada"}, headers=_ANA
     ).json()
+    world.authors.set_name(T1, "ana", "Ana")
     lista = client.get(_INVOICES, params={"limit": 1}, headers=_ANA).json()
 
     tomate = {"ingredient_id": "i1", "name": "Tomate", "measure": "kg"}
@@ -416,7 +418,7 @@ def test_a_nota_pela_borda(client: TestClient) -> None:
         "reversed_by": "ana",
         "reversed_at": "2026-12-28T09:00:00Z",
     }
-    assert lista == [estornada]
+    assert lista == [{**estornada, "received_by_name": "Ana", "reversed_by_name": "Ana"}]
 
 
 @pytest.mark.parametrize("rota", ["", "/preview"])

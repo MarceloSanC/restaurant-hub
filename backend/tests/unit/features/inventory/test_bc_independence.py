@@ -21,6 +21,7 @@ _FEATURES = "restaurant_hub.features."
 _GUARD = "adapters/out/identity/local_access_guard.py"
 _FACADE = "restaurant_hub.features.identity.application.facade"
 _AUDIENCE = "adapters/out/identity/local_alert_audience.py"
+_AUTHORS = "adapters/out/identity/local_author_names.py"
 _PRODUCT_READ = "adapters/out/catalog/local_product_read_adapter.py"
 _CATALOG_FACADE = "restaurant_hub.features.catalog.application.facade"
 _TIMEZONE = "adapters/out/identity/local_unit_timezone_reader.py"
@@ -59,6 +60,7 @@ def test_so_os_adapters_nomeados_importam_vizinho_e_so_a_fachada() -> None:
         (_GUARD, _FACADE),
         (_TIMEZONE, _FACADE),
         (_AUDIENCE, _FACADE),  # Stage 9.7
+        (_AUTHORS, _FACADE),  # issue #437
         (_PRODUCT_READ, _CATALOG_FACADE),
         (_SALES_READ, _POS_FACADE),
     }

@@ -30,11 +30,16 @@ class LocalOwnerAccounts:
             raise InvalidSignupError("e-mail inválido") from exc
         return OwnerEmail(address=found.address, has_account=found.registered)
 
-    def open_restaurant(self, tenant_id: TenantId, *, name: str, owner_email: str) -> str:
+    def open_restaurant(
+        self, tenant_id: TenantId, *, name: str, owner_email: str, owner_name: str
+    ) -> str:
         """L-OA2 e L-OA3."""
         try:
             return self._signup.open_restaurant(
-                restaurant_id=tenant_id, name=name, owner_email=owner_email
+                restaurant_id=tenant_id,
+                name=name,
+                owner_email=owner_email,
+                owner_name=owner_name,
             )
         except (RestaurantAlreadyExistsError, EmailAlreadyRegisteredError) as exc:
             raise InvalidSignupLinkError() from exc

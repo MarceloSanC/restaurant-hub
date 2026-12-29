@@ -44,6 +44,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UserId,
 )
 from restaurant_hub.features.identity.domain.value_objects.module_settings import ModuleSettings
+from restaurant_hub.features.identity.domain.value_objects.person_name import PersonName
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 from restaurant_hub.features.identity.domain.value_objects.unit_membership import (
     UnitMembership,
@@ -69,6 +70,7 @@ class UserResult:
     role: Role
     tenant_id: RestaurantId | None
     unit_ids: tuple[UnitId, ...]
+    name: PersonName | None = None
 
 
 @dataclass(frozen=True)
@@ -86,6 +88,7 @@ class UserSummaryResult:
     tenant_id: RestaurantId | None
     unit_ids: tuple[UnitId, ...]
     status: AccountStatus
+    name: PersonName | None = None
 
 
 @dataclass(frozen=True)
@@ -204,7 +207,7 @@ class MyAccountResult:
     """A própria conta, para o login autenticado (issue #258, ADR 0.0.0026).
 
     Attributes:
-        user_id, email, role: a conta gravada.
+        user_id, email, role, name: a conta gravada; `name` é `None` em quem não o deu.
         restaurant_id, restaurant_name: o restaurante da conta; `None` para
             `platform_admin`.
         units: as unidades do tenant que a conta **enxerga** (`User.can_view_unit`),
@@ -223,6 +226,7 @@ class MyAccountResult:
     units: tuple[UnitResult, ...]
     impersonated_by_user_id: UserId | None = None
     impersonated_by_email: Email | None = None
+    name: PersonName | None = None
 
 
 @dataclass(frozen=True)
@@ -291,6 +295,7 @@ def to_user_result(user: User, memberships: tuple[UnitMembership, ...]) -> UserR
         role=user.role,
         tenant_id=user.tenant_id,
         unit_ids=tuple(membership.unit_id for membership in memberships),
+        name=user.name,
     )
 
 
@@ -306,6 +311,7 @@ def to_user_summary_result(
         tenant_id=user.tenant_id,
         unit_ids=tuple(sorted(membership.unit_id for membership in memberships)),
         status=status if user.is_active else AccountStatus.DISABLED,
+        name=user.name,
     )
 
 
@@ -336,6 +342,7 @@ def to_my_account_result(
         units=tuple(to_unit_result(unit) for unit in units),
         impersonated_by_user_id=impersonator.id if impersonator is not None else None,
         impersonated_by_email=impersonator.email if impersonator is not None else None,
+        name=user.name,
     )
 
 
@@ -387,3 +394,10 @@ class UnitAudienceResult:
 
     unit_name: str
     emails: Mapping[UserId, Email]
+
+
+@dataclass(frozen=True)
+class AccountNamesResult:
+    """O nome das contas pedidas que o têm; a ausente não se distingue da sem nome (issue #437)."""
+
+    names: Mapping[UserId, PersonName]

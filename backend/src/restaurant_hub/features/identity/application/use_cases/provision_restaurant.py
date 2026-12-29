@@ -159,6 +159,7 @@ class ProvisionRestaurantUseCase:
             email=command.owner_email,
             role=Role.OWNER,
             tenant_id=restaurant.id,
+            name=command.owner_name,
         )
 
         # O hash inutilizável, e não `dummy_hash()` — ADR 2.5.0004: o dummy é

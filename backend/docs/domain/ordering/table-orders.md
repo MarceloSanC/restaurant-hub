@@ -15,6 +15,7 @@ references:
   - ../../adr/11_4_0001-the-table-code-names-the-restaurant-and-opens-only-the-current-service.md
   - ../../adr/11_5_0001-table-orders-reach-the-pdv-through-a-stored-submission.md
   - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
+  - ../../adr/0_0_0039-an-account-has-an-optional-name-shown-to-whoever-reads-what-it-recorded.md
 ---
 
 # Domínio ordering/table-orders — mesa, atendimento, pedido e fila
@@ -96,6 +97,9 @@ Ficam fora: pagamento, divisão de conta, impressora, juntar ou trocar mesas. O 
    pedido já feito, mesmo que o produto tenha esgotado depois. A mesma chave com outros itens é
    recusada. O celular do cliente sempre manda a chave; a tela da equipe pode não mandar, e então cada
    envio é um pedido.
+9. **O atendimento e a fila da cozinha dizem o nome do atendente** ([ADR 0.0.0039](../../adr/0_0_0039-an-account-has-an-optional-name-shown-to-whoever-reads-what-it-recorded.md)).
+   O pedido guarda só a conta: o nome é o de hoje, lido de `identity`, e conta sem nome fica sem nome.
+   O cliente na mesa não o vê.
 
 ## 6. Quem pode
 

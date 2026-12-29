@@ -275,7 +275,11 @@ def _arranjo() -> tuple[StaffFakes, InMemoryIdentityGateway, UserId]:
     fakes = staff_repositories()
     gateway = InMemoryIdentityGateway()
     login = gateway.provision_employee_login(
-        email="maria@cantina.com", tenant_id=_A, unit_id=_U1, delivery=LoginDelivery.LINK
+        email="maria@cantina.com",
+        name="Maria",
+        tenant_id=_A,
+        unit_id=_U1,
+        delivery=LoginDelivery.LINK,
     ).user_id
     gateway.calls.clear()
     return fakes, gateway, login

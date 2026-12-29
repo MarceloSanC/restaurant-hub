@@ -15,7 +15,7 @@ contrato e mudá-lo depois custa caro:
    de terceiro não abre buraco de visibilidade, e o teste prova isso.
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import Protocol
 
 from restaurant_hub.features.identity.application.dtos.credentials import UserCredentials
@@ -26,6 +26,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     RestaurantId,
     UserId,
 )
+from restaurant_hub.features.identity.domain.value_objects.person_name import PersonName
 from restaurant_hub.features.identity.domain.value_objects.unit_membership import (
     UnitMembership,
 )
@@ -133,6 +134,17 @@ class UserRepository(Protocol):
         """
         ...
 
+    def list_names(
+        self, tenant_id: RestaurantId, user_ids: Collection[UserId]
+    ) -> Mapping[UserId, PersonName]:
+        """O nome das contas pedidas que são do restaurante e têm nome (issue #437, ADR 0.0.0039).
+
+        Uma leitura só, qualquer que seja o número de contas. A desativada entra: o histórico
+        segue dizendo quem lançou. Conta sem nome, inexistente, de outro restaurante ou de
+        restaurante nenhum fica de fora, sem distinção.
+        """
+        ...
+
     def update_access(self, user: User, memberships: Sequence[UnitMembership]) -> None:
         """Grava o papel da conta e **substitui** os vínculos dela (issue #328).
 
@@ -151,5 +163,14 @@ class UserRepository(Protocol):
 
         Mesmo endereço e mesma recusa de `update_access`: conta inexistente ou de outro
         restaurante levanta `UserNotFoundError`. Não revoga sessão, idem.
+        """
+        ...
+
+    def set_name(self, user_id: UserId, name: PersonName | None) -> None:
+        """Grava **só** o nome da conta; `None` apaga (issue #437, ADR 0.0.0039).
+
+        É `UPDATE`, não upsert, como `set_password_hash`: conta inexistente levanta
+        `UserNotFoundError`. O endereço é só a conta porque quem troca o nome é ela mesma, e o
+        admin da plataforma não tem restaurante.
         """
         ...

@@ -65,6 +65,9 @@ class ConfirmSignupUseCase:
             raise InvalidSignupLinkError()
         return ConfirmedSignupResult(
             setup_link=self._accounts.open_restaurant(
-                signup.tenant_id, name=signup.restaurant_name, owner_email=signup.owner_email
+                signup.tenant_id,
+                name=signup.restaurant_name,
+                owner_email=signup.owner_email,
+                owner_name=signup.owner_name,
             )
         )

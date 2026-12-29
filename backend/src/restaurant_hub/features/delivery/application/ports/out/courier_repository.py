@@ -7,6 +7,9 @@
 - **L-CO2 — `update` é condicional à versão anterior.** Grava só se a versão gravada for
   `courier.version - 1`; senão nada muda.
 - **L-CO3 — ordem total**: por nome e, no empate, por id, em ordem de codepoint (ADR 3.3.0003).
+- **L-CO4 — a chave do envio grava uma vez por unidade.** `add` com uma chave que já gravou não
+  insere: devolve o entregador que ela gravou, **como está agora**. Vale também para dois envios
+  simultâneos. Conferir se o pedido é o mesmo é de quem chama. Sem chave, sempre insere.
 
 Não há remoção: entregador se desativa (ADR 12.1.0001).
 """
@@ -24,8 +27,8 @@ from restaurant_hub.features.delivery.domain.value_objects.identifiers import (
 class CourierRepository(Protocol):
     """Os entregadores de cada unidade."""
 
-    def add(self, courier: Courier) -> None:
-        """Insere o entregador."""
+    def add(self, courier: Courier, request_key: str | None = None) -> Courier:
+        """Insere o entregador, ou devolve o que a chave já gravou (L-CO4)."""
         ...
 
     def update(self, courier: Courier) -> None:

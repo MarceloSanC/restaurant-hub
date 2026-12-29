@@ -24,9 +24,16 @@ class InMemoryDeliveryRepository:
 
     def __init__(self) -> None:
         self._deliveries: dict[DeliveryId, Delivery] = {}
+        self._keys: dict[tuple[TenantId, UnitId, str], DeliveryId] = {}
 
-    def add(self, delivery: Delivery) -> None:
+    def add(self, delivery: Delivery, request_key: str | None = None) -> Delivery:
+        if request_key is not None:
+            address = (delivery.tenant_id, delivery.unit_id, request_key)
+            if address in self._keys:
+                return self._deliveries[self._keys[address]]
+            self._keys[address] = delivery.id
         self._deliveries[delivery.id] = delivery
+        return delivery
 
     def check(self, delivery: Delivery) -> None:
         """A recusa de `update`, sem gravar: o fake de saídas a confere antes de gravar tudo."""

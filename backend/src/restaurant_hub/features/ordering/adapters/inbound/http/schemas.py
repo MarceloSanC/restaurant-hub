@@ -184,16 +184,30 @@ class OrderResponse(BaseModel):
         )
 
 
+class ListedOrderResponse(OrderResponse):
+    """Um pedido lido; `author_name` é nulo quando foi a mesa ou a conta não tem nome."""
+
+    author_name: str | None = None
+
+    @classmethod
+    def from_result(cls, result: OrderResult) -> "ListedOrderResponse":
+        """Result → resposta."""
+        order = OrderResponse.from_result(result)
+        return cls(**order.model_dump(), author_name=result.author_name)
+
+
 class QueuedOrderResponse(BaseModel):
     """Um pedido na fila da cozinha e a mesa a que vai."""
 
     table_name: str
-    order: OrderResponse
+    order: ListedOrderResponse
 
     @classmethod
     def from_result(cls, result: QueuedOrderResult) -> "QueuedOrderResponse":
         """Result → resposta."""
-        return cls(table_name=result.table_name, order=OrderResponse.from_result(result.order))
+        return cls(
+            table_name=result.table_name, order=ListedOrderResponse.from_result(result.order)
+        )
 
 
 class TableServiceDetailResponse(BaseModel):
@@ -201,7 +215,7 @@ class TableServiceDetailResponse(BaseModel):
 
     service: TableServiceResponse
     table_name: str
-    orders: list[OrderResponse]
+    orders: list[ListedOrderResponse]
     total: str
 
     @classmethod
@@ -210,6 +224,6 @@ class TableServiceDetailResponse(BaseModel):
         return cls(
             service=TableServiceResponse.from_result(result.service),
             table_name=result.table_name,
-            orders=[OrderResponse.from_result(order) for order in result.orders],
+            orders=[ListedOrderResponse.from_result(order) for order in result.orders],
             total=str(result.total),
         )

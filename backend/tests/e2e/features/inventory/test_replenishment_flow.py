@@ -97,7 +97,7 @@ async def test_falha_no_envio_responde_201_e_o_lancamento_fica(
     historico = await client.get(
         f"{API}/units/{cenario.unidade_a}/stock/{insumo}/entries", headers=auth(cenario.manager)
     )
-    assert historico.json()[0] == perda.json()
+    assert historico.json()[0] == {**perda.json(), "recorded_by_name": None}
 
 
 async def test_gerente_que_saiu_da_unidade_para_de_receber(

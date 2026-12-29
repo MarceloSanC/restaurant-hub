@@ -170,6 +170,7 @@ class InviteUserUseCase:
             email=command.email,
             role=command.role,
             tenant_id=command.tenant_id,
+            name=command.name,
         )
         memberships = link_units(user, command.unit_ids, self._units)
 

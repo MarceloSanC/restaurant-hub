@@ -20,9 +20,16 @@ class InMemoryCourierRepository:
 
     def __init__(self) -> None:
         self._couriers: dict[CourierId, Courier] = {}
+        self._keys: dict[tuple[TenantId, UnitId, str], CourierId] = {}
 
-    def add(self, courier: Courier) -> None:
+    def add(self, courier: Courier, request_key: str | None = None) -> Courier:
+        if request_key is not None:
+            address = (courier.tenant_id, courier.unit_id, request_key)
+            if address in self._keys:
+                return self._couriers[self._keys[address]]
+            self._keys[address] = courier.id
         self._couriers[courier.id] = courier
+        return courier
 
     def update(self, courier: Courier) -> None:
         stored = self.find_by_id(courier.tenant_id, courier.unit_id, courier.id)

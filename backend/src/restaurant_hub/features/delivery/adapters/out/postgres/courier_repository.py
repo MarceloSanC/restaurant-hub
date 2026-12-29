@@ -1,8 +1,11 @@
-"""Adapter Postgres de `CourierRepository` — L-CO1 a L-CO3. Uma transação por método."""
+"""Adapter Postgres de `CourierRepository` — L-CO1 a L-CO4. Uma transação por método."""
 
-from sqlalchemy import Engine, select
+from typing import Any
+
+from sqlalchemy import Engine, Row, select
 
 from restaurant_hub.features.delivery.adapters.out.postgres import mappers
+from restaurant_hub.features.delivery.adapters.out.postgres._keyed_insert import insert_once
 from restaurant_hub.features.delivery.adapters.out.postgres._versioned_update import (
     Refused,
     write_over_previous_version,
@@ -29,15 +32,16 @@ class PostgresCourierRepository:
     def __init__(self, engine: Engine) -> None:
         self._engine = engine
 
-    def add(self, courier: Courier) -> None:
-        """`INSERT` puro."""
+    def add(self, courier: Courier, request_key: str | None = None) -> Courier:
+        """L-CO4."""
         row = mappers.courier_to_row(courier)
 
-        def write() -> None:
+        def write() -> Row[Any] | None:
             with self._engine.begin() as connection:
-                connection.execute(couriers.insert().values(row))
+                return insert_once(connection, couriers, row, request_key)
 
-        without_row_data("inserir entregador", write)
+        stored = without_row_data("inserir entregador", write)
+        return courier if stored is None else mappers.row_to_courier(stored)
 
     def update(self, courier: Courier) -> None:
         """L-CO2."""

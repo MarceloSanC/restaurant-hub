@@ -206,6 +206,8 @@ def test_a_confirmacao_cria_restaurante_dono_e_teste_que_conta_a_partir_dela(
     assert mundo.accounts.restaurants == {
         tenant_id: ("Cantina http://golpe.test", "ze@cantina.com")
     }
+    # O dono leva para a conta o nome que deu no cadastro (issue #437).
+    assert mundo.accounts.owner_names == {tenant_id: mundo.signups.signups[tenant_id].owner_name}
     # Confirmado no dia 11 de Brasília: mais 14 dias.
     assert mundo.signups.subscriptions.subscriptions == {
         tenant_id: Subscription(tenant_id, trial_ends_on=date(2027, 1, 25))

@@ -11,7 +11,8 @@ da fronteira, e a ordem em que o faz é contrato (concept 3.5 §5.4):
    de qualquer chamada ao gateway: uma conta em identity não pode nascer para
    um vínculo que o domínio vai recusar — seria conta órfã, com e-mail ocupado e
    sem registro que a aponte.
-3. **Provisionar** em identity: a conta pendente e o token, com o prazo do canal.
+3. **Provisionar** em identity: a conta pendente, com o nome do registro, e o token, com o
+   prazo do canal.
 4. **Gravar o vínculo antes de entregar** o segredo (ADR 3.5.0002 §4), pela
    escrita própria e condicional do port (`link_login`, issue #68): as guardas
    do passo 2 rodam de novo sobre o **gravado**, na mesma operação que grava. Se o envio
@@ -104,6 +105,7 @@ class CreateLoginForEmployeeUseCase:
 
         provisioned = self._gateway.provision_employee_login(
             email=command.email,
+            name=employee.name,
             tenant_id=command.tenant_id,
             unit_id=command.unit_id,
             delivery=command.delivery,

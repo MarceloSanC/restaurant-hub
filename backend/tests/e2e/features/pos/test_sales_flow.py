@@ -79,9 +79,12 @@ async def test_do_arquivo_modelo_aos_totais_e_a_reimportacao(
         {"day": "2026-12-02", "replaced": True, "product_count": 2, "amount": "0.30"}
     ]
 
+    nomeado = await client.put(f"{API}/me/name", json={"name": "Bia"}, headers=auth(cenario.owner))
+    assert nomeado.status_code == HTTPStatus.NO_CONTENT, nomeado.text
     dia = (await _dia(client, cenario, unidade, "2026-12-02")).json()
     dono = (await client.get(f"{API}/me", headers=auth(cenario.owner))).json()
     assert (dia["amount"], dia["imported_by"]) == ("0.30", dono["user_id"])
+    assert dia["imported_by_name"] == "Bia"
     assert [(p["product_code"], p["product_name"], p["quantity"]) for p in dia["products"]] == [
         ("102", "Café expresso", "0.100"),
         ("9", "Pão", "0.200"),

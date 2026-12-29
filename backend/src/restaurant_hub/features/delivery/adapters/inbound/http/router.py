@@ -271,6 +271,7 @@ def create_courier(
             unit_id=UnitId(unit),
             name=payload.name,
             phone=payload.phone,
+            request_key=payload.request_key,
         )
     )
     return CourierResponse.from_result(result)
@@ -358,6 +359,7 @@ def create_delivery(
             tenant_id=scope.tenant_id,
             unit_id=UnitId(unit),
             details=payload.to_details(),
+            request_key=payload.request_key,
         )
     )
     return DeliveryResponse.from_result(result)

@@ -316,6 +316,28 @@ def test_a_lista_traz_as_estornadas_em_paginas(world: World) -> None:
             pagina(None, limit)
 
 
+def test_a_lista_diz_o_nome_de_quem_recebeu_e_de_quem_estornou(world: World) -> None:
+    _link(world)
+    primeira = _receive(world, nfe(number=1))
+    world.actor = world.guard.issue("bia", T1)
+    _receive(world, nfe(number=2))
+    estornada = _reverse(world, primeira.invoice_id)
+    assert (estornada.received_by_name, estornada.reversed_by_name) == (None, None)
+    world.authors.set_name(T1, "bia", "Bia")
+
+    def nomes() -> list[tuple[str | None, str | None]]:
+        lista = _run(world, "list_invoices", ListInvoicesQuery(world.actor, T1, U1, None, 10))
+        return [
+            (n.received_by_name, n.reversed_by_name)
+            for n in sorted(lista, key=lambda n: int(n.number))
+        ]
+
+    assert nomes() == [(None, "Bia"), ("Bia", None)]
+    world.authors.set_name(T1, "ana", "Ana")
+    assert nomes() == [("Ana", "Bia"), ("Bia", None)]
+    assert world.authors.asked == [frozenset({"ana", "bia"})] * 2
+
+
 def test_arquivo_ilegivel_nao_chega_ao_estoque(world: World) -> None:
     for name, message in (
         ("receive_invoice", ReceiveInvoiceCommand(world.actor, T1, U1, b"nota")),

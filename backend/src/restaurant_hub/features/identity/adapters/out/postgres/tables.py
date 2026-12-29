@@ -120,6 +120,8 @@ users = Table(
     # Issue #259 (ADR 0.0.0036) — falso na conta desativada; criada pela `0012`. O default do
     # banco é o do domínio: conta nasce ativa.
     Column("is_active", Boolean, nullable=False, server_default=text("true")),
+    # Issue #437 (ADR 0.0.0039) — o nome da pessoa, opcional; criada pela `0036`.
+    Column("name", Text, nullable=True),
     PrimaryKeyConstraint("id", name="pk_users"),
     # Unicidade **global** de e-mail, sem tenant na chave (decisão de kickoff #2).
     # Um índice `(tenant_id, email)` passaria no uso comum e deixaria o mesmo

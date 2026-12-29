@@ -1,5 +1,6 @@
 """Os use cases de delivery sobre os fakes."""
 
+import dataclasses
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -27,8 +28,10 @@ from restaurant_hub.features.delivery.application.dtos.results import (
 )
 from restaurant_hub.features.delivery.application.errors import (
     CourierNotFoundError,
+    CourierRequestReusedError,
     CourierVersionConflictError,
     DeliveryNotFoundError,
+    DeliveryRequestReusedError,
     DeliveryVersionConflictError,
     InvalidDeliveryDayError,
     UnitTimezoneUnavailableError,
@@ -241,6 +244,70 @@ def test_toda_mudanca_confere_a_unidade_e_a_versao(
         _run(world, name, command, DeliveryId("d2"), *args, 1)
     with pytest.raises(DeliveryVersionConflictError, match=r"esperada 7, atual 1"):
         _run(world, name, command, _D1, *args, 7)
+
+
+def test_repetir_o_envio_devolve_o_entregador_ja_cadastrado(world: World) -> None:
+    pedido = ("Bia", "11 90000-0000", "k1")
+    primeiro = _run(world, "create_courier", CreateCourierCommand, *pedido)
+
+    assert _run(world, "create_courier", CreateCourierCommand, *pedido) == primeiro
+    for nome, telefone in (("Bia Lima", "11 90000-0000"), ("Bia", "11 90000-0001")):
+        with pytest.raises(CourierRequestReusedError):
+            _run(world, "create_courier", CreateCourierCommand, nome, telefone, "k1")
+    assert len(_run(world, "list_couriers", ListCouriersQuery, True)) == 2  # noqa: PLR2004
+
+    # Editado depois, volta como está: o conteúdo do primeiro envio não fica guardado.
+    editado = _run(
+        world,
+        "update_courier",
+        UpdateCourierCommand,
+        CourierId(primeiro.courier_id),
+        "Bia Lima",
+        "11 90000-0000",
+        False,
+        1,
+    )
+    assert _run(world, "create_courier", CreateCourierCommand, *pedido) == editado
+
+
+def test_repetir_o_envio_devolve_a_entrega_ja_criada(world: World) -> None:
+    primeira = _run(world, "create_delivery", CreateDeliveryCommand, DETAILS, "k1")
+    antes = len(_day(world, None).deliveries)
+    world.clock.advance(timedelta(minutes=1))
+
+    # `12.50` e `12.5` são o mesmo valor, e o instante é o do primeiro envio.
+    igual = dataclasses.replace(DETAILS, amount_due=Decimal("12.5"))
+    assert _run(world, "create_delivery", CreateDeliveryCommand, igual, "k1") == primeira
+
+    for mudanca in (
+        {"customer_name": "Bia"},
+        {"address": "Rua C, 3"},
+        {"customer_phone": None},
+        {"amount_due": Decimal(13)},
+        {"note": None},
+    ):
+        outra: Any = dataclasses.replace(DETAILS, **mudanca)
+        with pytest.raises(DeliveryRequestReusedError):
+            _run(world, "create_delivery", CreateDeliveryCommand, outra, "k1")
+    assert len(_day(world, None).deliveries) == antes
+
+    cancelada = _run(
+        world,
+        "fail_delivery",
+        FailDeliveryCommand,
+        DeliveryId(primeira.delivery_id),
+        NotDeliveredReason.CANCELLED,
+        1,
+    )
+    assert _run(world, "create_delivery", CreateDeliveryCommand, DETAILS, "k1") == cancelada
+
+
+def test_sem_chave_cada_envio_cria(world: World) -> None:
+    ids = {
+        _run(world, "create_delivery", CreateDeliveryCommand, DETAILS).delivery_id for _ in range(2)
+    }
+
+    assert len(ids) == 2  # noqa: PLR2004
 
 
 def test_dado_invalido_e_recusado_sem_gravar(world: World) -> None:

@@ -119,6 +119,7 @@ from tests.fakes.features.inventory.in_memory_access_guard import InMemoryAccess
 from tests.fakes.features.inventory.in_memory_alert_audience_directory import (
     InMemoryAlertAudienceDirectory,
 )
+from tests.fakes.features.inventory.in_memory_author_names import InMemoryAuthorNames
 from tests.fakes.features.inventory.in_memory_ingredient_repository import (
     InMemoryIngredientRepository,
 )
@@ -165,6 +166,7 @@ class World:
     ingredients: InMemoryIngredientRepository = field(default_factory=InMemoryIngredientRepository)
     clock: FakeClock = field(default_factory=lambda: FakeClock(NOW))
     ids: FakeIdGenerator = field(default_factory=FakeIdGenerator)
+    authors: InMemoryAuthorNames = field(default_factory=InMemoryAuthorNames)
     actor: Any = None
 
     def __post_init__(self) -> None:
@@ -250,10 +252,10 @@ class World:
             "get_sales_depletion": GetSalesDepletionUseCase(*sales_day),
             "get_recipe": GetRecipeUseCase(rec, ing, products, guard),
             "link_supplier_item": LinkSupplierItemUseCase(links, ing, guard),
-            "list_invoices": ListInvoicesUseCase(inv, guard),
+            "list_invoices": ListInvoicesUseCase(inv, self.authors, guard),
             "list_products_without_recipe": ListProductsWithoutRecipeUseCase(rec, products, guard),
             "list_stock": ListStockUseCase(ing, ent, guard),
-            "list_stock_entries": ListStockEntriesUseCase(ing, ent, guard),
+            "list_stock_entries": ListStockEntriesUseCase(ing, ent, self.authors, guard),
             "preview_invoice": PreviewInvoiceUseCase(reader, inv, links, ing, guard),
             "receive_invoice": ReceiveInvoiceUseCase(
                 reader, inv, links, ing, self.ids, clock, guard

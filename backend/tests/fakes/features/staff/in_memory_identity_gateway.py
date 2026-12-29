@@ -92,6 +92,7 @@ class ProvisionedLoginRecord:
     """Uma linha do ledger: o que o fake "criou" para um login."""
 
     email: str
+    name: str
     tenant_id: TenantId
     unit_id: UnitId
     delivery: LoginDelivery
@@ -167,6 +168,7 @@ class InMemoryIdentityGateway:
         self,
         *,
         email: str,
+        name: str,
         tenant_id: TenantId,
         unit_id: UnitId,
         delivery: LoginDelivery,
@@ -191,6 +193,7 @@ class InMemoryIdentityGateway:
         setup_link = f"fake://definir-senha?token=token-de-{user_id}"
         self.logins[user_id] = ProvisionedLoginRecord(
             email=email,
+            name=name,
             tenant_id=tenant_id,
             unit_id=unit_id,
             delivery=delivery,
@@ -260,6 +263,7 @@ class InMemoryIdentityGateway:
         """
         self.logins[user_id] = ProvisionedLoginRecord(
             email=f"{user_id}@funcionario.invalid",
+            name="Funcionário",
             tenant_id=tenant_id,
             unit_id=unit_id,
             delivery=LoginDelivery.EMAIL,
@@ -278,6 +282,7 @@ class InMemoryIdentityGateway:
         """
         self.logins[user_id] = ProvisionedLoginRecord(
             email=f"{user_id}@outro-papel.invalid",
+            name="Funcionário",
             tenant_id=tenant_id,
             unit_id=unit_id,
             delivery=LoginDelivery.EMAIL,
@@ -310,6 +315,7 @@ class InMemoryIdentityGateway:
         if tenant_id is not None:
             self.logins[user_id] = ProvisionedLoginRecord(
                 email=email,
+                name="Funcionário",
                 tenant_id=tenant_id,
                 unit_id=next(iter(sorted(unit_ids)), UnitId("sem-unidade")),
                 delivery=LoginDelivery.EMAIL,

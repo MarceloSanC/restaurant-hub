@@ -206,6 +206,25 @@ def test_o_historico_vem_em_paginas_do_mais_recente(world: World) -> None:
     assert pagina(1, 1) == []
 
 
+def test_o_historico_diz_o_nome_de_quem_lancou_numa_leitura_so(world: World) -> None:
+    for conta in ("bia", "ze", "ana", "bia"):
+        world.actor = world.guard.issue(conta, T1)
+        assert _receive(world, "1").recorded_by_name is None
+    world.authors.set_name(T1, "ana", "Ana")
+    world.authors.set_name(T1, "bia", "Bia")
+
+    pagina = _run(
+        world, "list_stock_entries", ListStockEntriesQuery(world.actor, T1, U1, I1, None, 3)
+    )
+
+    assert [(e.recorded_by, e.recorded_by_name) for e in pagina] == [
+        ("bia", "Bia"),
+        ("ana", "Ana"),
+        ("ze", None),
+    ]
+    assert world.authors.asked == [frozenset({"ana", "bia", "ze"})]
+
+
 @pytest.mark.parametrize(("before", "limit"), [(None, 0), (None, 201), (0, 10), (None, -1)])
 def test_recorte_fora_da_faixa_e_recusado(world: World, before: int | None, limit: int) -> None:
     query = ListStockEntriesQuery(world.actor, T1, U1, I1, before, limit)

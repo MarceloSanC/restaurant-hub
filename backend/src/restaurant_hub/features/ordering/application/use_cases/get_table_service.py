@@ -5,7 +5,6 @@ from decimal import Decimal
 from restaurant_hub.features.ordering.application.dtos.queries import GetTableServiceQuery
 from restaurant_hub.features.ordering.application.dtos.results import (
     TableServiceDetailResult,
-    to_order_result,
     to_service_result,
 )
 from restaurant_hub.features.ordering.application.errors import (
@@ -16,6 +15,7 @@ from restaurant_hub.features.ordering.application.ports.out.access_guard import 
     PERMISSION_OPERATE_ORDERING,
     AccessGuard,
 )
+from restaurant_hub.features.ordering.application.ports.out.author_names import AuthorNames
 from restaurant_hub.features.ordering.application.ports.out.dining_table_repository import (
     DiningTableRepository,
 )
@@ -23,6 +23,7 @@ from restaurant_hub.features.ordering.application.ports.out.order_repository imp
 from restaurant_hub.features.ordering.application.ports.out.table_service_repository import (
     TableServiceRepository,
 )
+from restaurant_hub.features.ordering.application.use_cases._author_names import named_orders
 
 
 class GetTableServiceUseCase:
@@ -33,11 +34,13 @@ class GetTableServiceUseCase:
         services: TableServiceRepository,
         tables: DiningTableRepository,
         orders: OrderRepository,
+        authors: AuthorNames,
         guard: AccessGuard,
     ) -> None:
         self._services = services
         self._tables = tables
         self._orders = orders
+        self._authors = authors
         self._guard = guard
 
     def execute(self, query: GetTableServiceQuery) -> TableServiceDetailResult:
@@ -63,6 +66,6 @@ class GetTableServiceUseCase:
         return TableServiceDetailResult(
             service=to_service_result(service),
             table_name=table.name,
-            orders=tuple(to_order_result(order) for order in orders),
+            orders=named_orders(query.tenant_id, orders, self._authors),
             total=sum((order.amount_due for order in orders), Decimal("0.00")),
         )

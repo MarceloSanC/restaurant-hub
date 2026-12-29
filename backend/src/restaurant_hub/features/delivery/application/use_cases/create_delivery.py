@@ -16,6 +16,7 @@ from restaurant_hub.features.delivery.application.use_cases._details import (
     amount_due_of,
     customer_of,
 )
+from restaurant_hub.features.delivery.application.use_cases._request_key import same_delivery
 from restaurant_hub.features.delivery.domain.entities.delivery import Delivery
 from restaurant_hub.features.delivery.domain.value_objects.identifiers import DeliveryId
 from restaurant_hub.shared.application.ports.out.clock import Clock
@@ -34,9 +35,10 @@ class CreateDeliveryUseCase:
         self._guard = guard
 
     def execute(self, command: CreateDeliveryCommand) -> DeliveryResult:
-        """Valida, grava e devolve a entrega.
+        """Valida, grava e devolve a entrega; o envio repetido recebe a já gravada.
 
         Raises:
+            DeliveryRequestReusedError: a chave já serviu a outra entrega.
             InvalidCustomerError, InvalidPhoneError, InvalidAmountDueError,
             InvalidDeliveryNoteError: do domínio.
         """
@@ -56,5 +58,5 @@ class CreateDeliveryUseCase:
             note=command.details.note,
             created_at=self._clock.now(),
         )
-        self._deliveries.add(delivery)
-        return to_delivery_result(delivery)
+        stored = self._deliveries.add(delivery, command.request_key)
+        return to_delivery_result(same_delivery(stored, delivery))

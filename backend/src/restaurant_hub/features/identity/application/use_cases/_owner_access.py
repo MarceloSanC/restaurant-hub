@@ -47,4 +47,10 @@ def effective_actor(user: User, acting_tenant_id: RestaurantId | None) -> User:
         return user
     if user.role is not Role.PLATFORM_ADMIN:
         raise InvalidAccessTokenError()
-    return User(id=user.id, email=user.email, role=Role.OWNER, tenant_id=acting_tenant_id)
+    return User(
+        id=user.id,
+        email=user.email,
+        role=Role.OWNER,
+        tenant_id=acting_tenant_id,
+        name=user.name,
+    )

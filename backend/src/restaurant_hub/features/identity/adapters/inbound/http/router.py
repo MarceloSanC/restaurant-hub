@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, Path, Request, Response, status
 from restaurant_hub.features.identity.application.dtos.commands import (
     AuthenticateUserCommand,
     ChangeAccountStatusCommand,
+    ChangeMyNameCommand,
     ChangeUnitTimezoneCommand,
     CreateUnitCommand,
     CreateUserCommand,
@@ -60,6 +61,9 @@ from restaurant_hub.features.identity.application.use_cases.authenticate_user im
 )
 from restaurant_hub.features.identity.application.use_cases.change_account_status import (
     ChangeAccountStatusUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.change_my_name import (
+    ChangeMyNameUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.change_unit_timezone import (
     ChangeUnitTimezoneUseCase,
@@ -121,11 +125,13 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
 from restaurant_hub.features.identity.domain.value_objects.module_settings import ModuleSettings
 from restaurant_hub.features.identity.domain.value_objects.new_password import NewPassword
 from restaurant_hub.features.identity.domain.value_objects.permission import Permission
+from restaurant_hub.features.identity.domain.value_objects.person_name import PersonName
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 from restaurant_hub.shared.application.network_origin import network_origin
 
 from .dependencies import AuthenticatedActor, IdentityGuard
 from .schemas import (
+    ChangeMyNameRequest,
     ChangeUnitTimezoneRequest,
     CreateUnitRequest,
     CreateUserRequest,
@@ -227,6 +233,10 @@ def _get_get_my_account() -> GetMyAccountUseCase:
     _not_wired("get_my_account")
 
 
+def _get_change_my_name() -> ChangeMyNameUseCase:
+    _not_wired("change_my_name")
+
+
 def _get_start_impersonation() -> StartImpersonationUseCase:
     _not_wired("start_impersonation")
 
@@ -276,6 +286,14 @@ def _authenticated_actor(
     return guard.authenticate(request)
 
 
+def _person_name(raw: str | None) -> PersonName | None:
+    return None if raw is None else PersonName(raw)
+
+
+def _name_text(name: PersonName | None) -> str | None:
+    return None if name is None else name.value
+
+
 def _unit_response(result: UnitResult) -> UnitResponse:
     return UnitResponse(
         id=result.id,
@@ -289,6 +307,7 @@ def _user_response(result: UserResult) -> UserResponse:
     return UserResponse(
         id=result.id,
         email=result.email.value,
+        name=_name_text(result.name),
         role=result.role.value,
         tenant_id=result.tenant_id,
         unit_ids=list(result.unit_ids),
@@ -299,6 +318,7 @@ def _user_summary_response(result: UserSummaryResult) -> UserSummaryResponse:
     return UserSummaryResponse(
         id=result.id,
         email=result.email.value,
+        name=_name_text(result.name),
         role=result.role.value,
         tenant_id=result.tenant_id,
         unit_ids=list(result.unit_ids),
@@ -315,6 +335,7 @@ def _me_response(result: MyAccountResult) -> MeResponse:
     return MeResponse(
         user_id=result.user_id,
         email=result.email.value,
+        name=_name_text(result.name),
         role=result.role.value,
         restaurant=restaurant,
         units=[MyUnitResponse(id=u.id, name=u.name, timezone=u.timezone) for u in result.units],
@@ -517,6 +538,7 @@ def provision_restaurant(
             actor_id=actor.claims.subject,
             name=payload.name,
             owner_email=Email(payload.owner.email),
+            owner_name=_person_name(payload.owner.name),
             acting_tenant_id=actor.acting_tenant_id,
         )
     )
@@ -572,6 +594,7 @@ def create_restaurant_owner(
         InviteOwnerCommand(
             actor_id=actor.claims.subject,
             email=Email(payload.email),
+            name=_person_name(payload.name),
             tenant_id=RestaurantId(restaurant_id),
             acting_tenant_id=actor.acting_tenant_id,
         )
@@ -681,6 +704,27 @@ def read_me(
     return _me_response(result)
 
 
+@router.put("/me/name", status_code=status.HTTP_204_NO_CONTENT)
+def change_my_name(
+    payload: ChangeMyNameRequest,
+    actor: Annotated[AuthenticatedActor, Depends(_authenticated_actor)],
+    use_case: Annotated[ChangeMyNameUseCase, Depends(_get_change_my_name)],
+) -> None:
+    """A pessoa troca ou apaga o próprio nome (issue #437, ADR 0.0.0039).
+
+    **Autentica e não autoriza**, como `GET /me`: o alvo é o próprio ator, e não há como nomear
+    outra conta. O nome vai no corpo, nunca no endereço, que fica nos logs de acesso.
+    """
+    use_case.execute(
+        ChangeMyNameCommand(
+            actor_id=actor.claims.subject,
+            token_tenant_id=actor.claims.tenant_id,
+            name=_person_name(payload.name),
+            acting_tenant_id=actor.acting_tenant_id,
+        )
+    )
+
+
 @router.post(
     "/users",
     response_model=UserResponse,
@@ -723,6 +767,7 @@ def create_user(
         CreateUserCommand(
             actor_id=actor.claims.subject,
             email=Email(payload.email),
+            name=_person_name(payload.name),
             new_password=NewPassword(payload.password.get_secret_value()),
             role=target_role,
             tenant_id=authorized.actor_tenant_id,
@@ -897,6 +942,7 @@ def invite_user(
         InviteUserCommand(
             actor_id=actor.claims.subject,
             email=Email(payload.email),
+            name=_person_name(payload.name),
             role=target_role,
             tenant_id=authorized.actor_tenant_id,
             unit_ids=unit_ids,

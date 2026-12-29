@@ -70,6 +70,8 @@ class ReceivedInvoiceResult:
     Attributes:
         reversed_by: quem estornou, ou `None`.
         reversed_at: quando foi estornada, ou `None`.
+        received_by_name: o nome de quem recebeu, só na lista (ADR 0.0.0039); `None` sem nome.
+        reversed_by_name: o de quem estornou, idem.
     """
 
     invoice_id: str
@@ -83,6 +85,8 @@ class ReceivedInvoiceResult:
     received_at: datetime
     reversed_by: str | None
     reversed_at: datetime | None
+    received_by_name: str | None = None
+    reversed_by_name: str | None = None
 
 
 def to_received_invoice_result(invoice: ReceivedInvoice) -> ReceivedInvoiceResult:

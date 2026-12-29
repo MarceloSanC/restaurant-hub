@@ -103,11 +103,15 @@ class SoldProductResponse(BaseModel):
 
 
 class SalesDayResponse(BaseModel):
-    """A venda do dia, em ordem de código do produto."""
+    """A venda do dia, em ordem de código do produto.
+
+    `imported_by_name` é nulo quando ninguém pediu a importação ou a conta não tem nome.
+    """
 
     day: date
     source: str
     imported_by: str | None
+    imported_by_name: str | None = None
     imported_at: datetime
     amount: str
     products: list[SoldProductResponse]
@@ -119,6 +123,7 @@ class SalesDayResponse(BaseModel):
             day=result.day,
             source=result.source,
             imported_by=result.imported_by,
+            imported_by_name=result.imported_by_name,
             imported_at=result.imported_at,
             amount=str(result.amount),
             products=[SoldProductResponse.from_result(product) for product in result.products],

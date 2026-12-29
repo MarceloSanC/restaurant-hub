@@ -40,6 +40,7 @@ from restaurant_hub.features.pos.application.use_cases.unlink_unit_shop import (
 from restaurant_hub.features.pos.domain.value_objects.pos_credentials import PosCredentials
 from tests.contract.features.pos.support import NOW, T1, U1
 from tests.fakes.features.pos.in_memory_access_guard import InMemoryAccessGuard
+from tests.fakes.features.pos.in_memory_author_names import InMemoryAuthorNames
 from tests.fakes.features.pos.in_memory_pos_credential_repository import (
     InMemoryPosCredentialRepository,
 )
@@ -77,6 +78,7 @@ class World:
     feed: InMemorySalesFeed = field(
         default_factory=lambda: InMemorySalesFeed(KEYS, shops=[CENTRO, PRAIA])
     )
+    authors: InMemoryAuthorNames = field(default_factory=InMemoryAuthorNames)
     actor: Any = None
 
     def __post_init__(self) -> None:
@@ -96,7 +98,7 @@ class World:
         """Todos os use cases do BC, pelo nome do módulo."""
         return {
             "import_sales_file": ImportSalesFileUseCase(self.sales, self.clock, self.guard),
-            "read_sales_day": ReadSalesDayUseCase(self.sales, self.guard),
+            "read_sales_day": ReadSalesDayUseCase(self.sales, self.authors, self.guard),
             "read_sales_month": ReadSalesMonthUseCase(self.sales, self.guard),
             "read_pos_connection": ReadPosConnectionUseCase(
                 self.credentials, self.links, self.guard

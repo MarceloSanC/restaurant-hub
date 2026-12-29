@@ -30,6 +30,8 @@ _FAIXAS = {
         "courier_link_not_available",
     },
     409: {
+        "courier_request_reused",
+        "delivery_request_reused",
         "courier_version_conflict",
         "delivery_version_conflict",
         "invalid_delivery_transition",

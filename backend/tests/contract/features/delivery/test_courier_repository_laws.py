@@ -1,4 +1,4 @@
-"""As leis de `CourierRepository` (L-CO1 a L-CO3), contra o fake e contra o Postgres."""
+"""As leis de `CourierRepository` (L-CO1 a L-CO4), contra o fake e contra o Postgres."""
 
 import dataclasses
 
@@ -28,6 +28,32 @@ def test_le_de_volta_o_que_gravou(world: World) -> None:
 
     assert found is not None
     assert dataclasses.asdict(found) == dataclasses.asdict(courier())
+
+
+def test_a_chave_do_envio_grava_uma_vez_e_devolve_como_esta_agora(world: World) -> None:
+    """L-CO4."""
+    assert world.couriers.add(courier(), "k1").id == "c1"
+    world.couriers.update(_edited(courier()))
+
+    repeated = world.couriers.add(courier("c2", name="Rui"), "k1")
+
+    assert (repeated.id, repeated.name, repeated.version) == ("c1", "Beto", 2)
+    assert world.couriers.find_by_id(T1, U1, CourierId("c2")) is None
+
+
+def test_a_chave_e_da_unidade_e_sem_chave_sempre_grava(world: World) -> None:
+    """L-CO4."""
+    world.couriers.add(courier(), "k1")
+
+    for other, key in (
+        (courier("c2", unit=U2), "k1"),
+        (courier("c3", tenant=T2), "k1"),
+        (courier("c4"), "k2"),
+        (courier("c5"), None),
+        (courier("c6"), None),
+    ):
+        assert world.couriers.add(other, key).id == other.id
+        assert world.couriers.find_by_id(other.tenant_id, other.unit_id, other.id) is not None
 
 
 def test_o_entregador_so_existe_na_unidade_dele(world: World) -> None:

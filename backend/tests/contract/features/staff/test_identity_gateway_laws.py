@@ -50,16 +50,18 @@ _EMAIL = "ana@cantina.com"
 _OUTRO_EMAIL = "bruno@cantina.com"
 
 
-def _provisionar(
+def _provisionar(  # noqa: PLR0913 — os insumos do port, todos com default
     gateway: GatewaySobContrato,
     email: str = _EMAIL,
     *,
     delivery: LoginDelivery = LoginDelivery.LINK,
+    name: str = "Ana",
     tenant_id: TenantId | None = None,
     unit_id: UnitId | None = None,
 ) -> ProvisionedLogin:
     return gateway.gateway.provision_employee_login(
         email=email,
+        name=name,
         tenant_id=tenant_id if tenant_id is not None else gateway.tenant_id,
         unit_id=unit_id if unit_id is not None else gateway.unit_id,
         delivery=delivery,
@@ -76,6 +78,15 @@ def test_l_ig1_o_login_criado_e_de_funcionario(gateway: GatewaySobContrato) -> N
     login = _provisionar(gateway)
 
     assert gateway.login_role_of(login.user_id) == "employee"
+
+
+def test_l_ig1_o_login_leva_o_nome_do_registro(gateway: GatewaySobContrato) -> None:
+    """Issue #437 — cada login com o nome que o gateway recebeu."""
+    ana = _provisionar(gateway)
+    ze = _provisionar(gateway, _OUTRO_EMAIL, name="Zé Ø")
+
+    assert gateway.login_name_of(ana.user_id) == "Ana"
+    assert gateway.login_name_of(ze.user_id) == "Zé Ø"
 
 
 def test_l_ig1_o_login_e_escopado_ao_tenant_e_a_unidade_do_registro(
@@ -206,6 +217,7 @@ def test_l_ig2_qualquer_outra_falha_sobe_crua(gateway: GatewaySobContrato, arran
     with pytest.raises(cenario.tipo_esperado) as excecao:
         gateway.gateway.provision_employee_login(
             email=_EMAIL,
+            name="Ana",
             tenant_id=TenantId(cenario.valor)
             if cenario.argumento == "tenant_id"
             else gateway.tenant_id,

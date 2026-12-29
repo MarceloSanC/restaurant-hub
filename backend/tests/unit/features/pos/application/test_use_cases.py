@@ -22,6 +22,7 @@ from restaurant_hub.features.pos.application.errors import (
     SalesDayNotFoundError,
     SalesFileRejectedError,
 )
+from restaurant_hub.features.pos.domain.entities.sales_day import SalesDay, SalesSource
 from tests.contract.features.pos.support import D1, D2, NOW, T1, U1, sales_day, sold
 from tests.unit.features.pos.application.support import World, sheet
 
@@ -96,6 +97,24 @@ def test_o_dia_por_produto(world: World) -> None:
             SoldProductResult("2", "B", Decimal("0.5"), Decimal("0.20")),
         ),
     )
+
+
+def test_o_dia_diz_o_nome_de_quem_importou(world: World) -> None:
+    _import(world, "01/12/2026;1;A;2;10")
+    world.authors.set_name(T1, "ana", "Ana")
+
+    result = world.use_cases()["read_sales_day"].execute(ReadSalesDayQuery(world.actor, T1, U1, D1))
+
+    assert (result.imported_by, result.imported_by_name) == ("ana", "Ana")
+
+
+def test_a_importacao_agendada_nao_tem_nome_a_procurar(world: World) -> None:
+    world.sales.replace_days(T1, U1, [SalesDay(D1, SalesSource.SYNC, None, NOW, ())])
+
+    result = world.use_cases()["read_sales_day"].execute(ReadSalesDayQuery(world.actor, T1, U1, D1))
+
+    assert (result.imported_by, result.imported_by_name) == (None, None)
+    assert world.authors.asked == []
 
 
 def test_o_dia_que_ninguem_importou(world: World) -> None:

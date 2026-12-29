@@ -20,6 +20,7 @@ references:
   - ../../adr/12_5_0001-pdv-delivery-orders-enter-once-and-never-overwrite-the-delivery.md
   - ../../adr/11_5_0001-table-orders-reach-the-pdv-through-a-stored-submission.md
   - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
+  - ../../adr/0_0_0039-an-account-has-an-optional-name-shown-to-whoever-reads-what-it-recorded.md
 ---
 
 # Domínio pos/daily-sales — a venda diária
@@ -136,7 +137,8 @@ Ela chama a rede, então não entra em transação, e responde o que se sabe do 
    quando foram gravadas. Sem a chave de cifragem no servidor (`POS_CREDENTIAL_KEYS`), gravar é recusado.
    Gravar de novo substitui; apagar deixa a venda e as ligações.
 2. **A sincronização pedida é de uma pessoa**, por unidade, de até 7 dias e até hoje no fuso da unidade. A
-   venda gravada leva o nome de quem pediu. A agendada não tem autor.
+   venda gravada leva a conta de quem pediu. A agendada não tem autor. A venda do dia diz também o nome da
+   conta, se ela tem um ([ADR 0.0.0039](../../adr/0_0_0039-an-account-has-an-optional-name-shown-to-whoever-reads-what-it-recorded.md)).
 3. **Lê tudo antes de gravar.** Se o Eyemobile cai, demora ou responde torto no meio, nenhum dia muda, e a
    resposta diz se é caso de esperar ou de corrigir a ligação.
 4. **O dia sincronizado substitui o que havia**, também o do arquivo. **Exceção:** o dia sem venda no PDV não

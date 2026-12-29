@@ -24,7 +24,7 @@ visibilidade não depende dele, e é justamente por isso que o fake da 2.2 mant�
 gancho `leak_foreign_memberships`, que simula um adapter permissivo.
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 
 from sqlalchemy import Connection, Engine, select
 from sqlalchemy.exc import IntegrityError
@@ -52,6 +52,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     RestaurantId,
     UserId,
 )
+from restaurant_hub.features.identity.domain.value_objects.person_name import PersonName
 from restaurant_hub.features.identity.domain.value_objects.unit_membership import (
     UnitMembership,
 )
@@ -63,6 +64,7 @@ _ACCOUNT_COLUMNS = (
     users.c.role,
     users.c.tenant_id,
     users.c.is_active,
+    users.c.name,
 )
 
 
@@ -155,6 +157,19 @@ class PostgresUserRepository:
                 .with_for_update(key_share=True)
             )
 
+    def list_names(
+        self, tenant_id: RestaurantId, user_ids: Collection[UserId]
+    ) -> Mapping[UserId, PersonName]:
+        with for_read(self._engine) as connection:
+            rows = connection.execute(
+                select(users.c.id, users.c.name).where(
+                    users.c.tenant_id == tenant_id,
+                    users.c.id.in_(user_ids),
+                    users.c.name.is_not(None),
+                )
+            ).all()
+        return {UserId(row.id): PersonName(row.name) for row in rows}
+
     def update_access(self, user: User, memberships: Sequence[UnitMembership]) -> None:
         """Papel e vínculos numa transação; `rowcount == 0` é conta fora do restaurante."""
         try:
@@ -182,6 +197,16 @@ class PostgresUserRepository:
             )
             if result.rowcount == 0:
                 raise UserNotFoundError(user.id)
+
+    def set_name(self, user_id: UserId, name: PersonName | None) -> None:
+        with for_write(self._engine) as connection:
+            result = connection.execute(
+                users.update()
+                .where(users.c.id == user_id)
+                .values(name=name.value if name is not None else None)
+            )
+            if result.rowcount == 0:
+                raise UserNotFoundError(user_id)
 
     # ---- núcleo sobre `Connection` (a mesma dentro ou fora da unidade de trabalho) ----
 
