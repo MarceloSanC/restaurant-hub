@@ -16,8 +16,8 @@ async function render(as: TestAccount = 'manager', prepare: () => void = () => {
     path: '/produtos/importar',
     as,
     before: () => {
-      prepare()
       server = spyOnTransport()
+      prepare()
     },
   })
   return userEvent.setup()
@@ -109,12 +109,33 @@ describe('ImportProductsPage — gravar', () => {
     await waitFor(() => expect(within(buffet).getByRole('option', { name: 'Ligar a Agua gasosa (desativado)' })).toBeInTheDocument())
     expect(within(buffet).getByRole('option', { name: 'Ligar a Suco de laranja' })).toBeDisabled()
     await user.selectOptions(within(buffet).getByRole('combobox', { name: 'O que fazer' }), 'agua')
-    const juice = await adjust(user, 'SUCO DE  LARANJA')
+    const juice = await adjust(user, 'SUCO DE LARANJA')
     await user.selectOptions(within(juice).getByRole('combobox', { name: 'O que fazer' }), '')
     expect(within(juice).getByText(/Já há um produto com este nome/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Cadastrar 2 e ligar 1' }))
     await screen.findByText('2 produtos cadastrados e 1 ligado')
     expect(sent()[0]?.link).toEqual([{ pos_code: '905', product_id: 'agua' }])
+  })
+
+  it('o mesmo produto em duas linhas segura o envio, que o servidor recusaria inteiro', async () => {
+    const user = await render()
+    await user.click(within(await row('SUCO')).getByRole('checkbox'))
+    const buffet = await adjust(user, 'Buffet por quilo')
+    await waitFor(() => expect(within(buffet).getByRole('option', { name: 'Ligar a Suco de laranja' })).toBeEnabled())
+    await user.selectOptions(within(buffet).getByRole('combobox', { name: 'O que fazer' }), 'Ligar a Suco de laranja')
+    await user.click(screen.getByRole('button', { name: 'Marcar todos' }))
+    expect(screen.getByText('“Suco de laranja” está em mais de uma linha. Deixe uma só: um produto tem um código.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Cadastrar .* e ligar 2$/ })).toBeDisabled()
+    await user.click(within(await row('SUCO')).getByRole('checkbox'))
+    expect(screen.getByRole('button', { name: /^Cadastrar .* e ligar 1$/ })).toBeEnabled()
+  })
+
+  it('sem a lista de produtos daqui, o ajuste ainda mostra a quem está ligado', async () => {
+    const user = await render('manager', () =>
+      server.intercept((r) => (r.url.includes('/products?') ? { status: 500, body: 'erro' } : undefined)),
+    )
+    const juice = await adjust(user, 'SUCO DE LARANJA')
+    expect(within(juice).getByRole('combobox', { name: 'O que fazer' })).toHaveDisplayValue('Ligar a Suco de laranja')
   })
 
   it('o que não coube volta com o motivo, e o resto entra', async () => {
@@ -150,6 +171,8 @@ describe('ImportProductsPage — gravar', () => {
     server.intercept((r) => (r.method === 'POST' ? { status: 500, body: 'erro' } : undefined))
     await user.click(screen.getByRole('button', { name: 'Cadastrar 2 e ligar 1' }))
     expect(await screen.findByText(/repetir não duplica nada/)).toBeInTheDocument()
+    // O pedido pode ter entrado antes da falha: a lista de produtos é relida.
+    await waitFor(() => expect(server.to('/products', 'GET')).toHaveLength(2))
     server.clearIntercept()
     await user.click(screen.getByRole('button', { name: 'Cadastrar 2 e ligar 1' }))
     expect(await screen.findByText('2 produtos cadastrados e 1 ligado')).toBeInTheDocument()

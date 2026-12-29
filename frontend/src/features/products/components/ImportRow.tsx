@@ -27,7 +27,9 @@ export function ImportRow({ item, choice, candidates, taken, onChange }: ImportR
   const [adjusting, setAdjusting] = useState(false)
   const code = item.pos_code
   const id = `pos-${code}`
-  const target = [...item.same_name, ...candidates].find((product) => product.id === choice.productId)
+  // Os de mesmo nome vieram na prévia: servem mesmo que a lista de produtos não carregue.
+  const options = [...item.same_name, ...candidates.filter(({ id: other }) => !item.same_name.some((twin) => twin.id === other))]
+  const target = options.find((product) => product.id === choice.productId)
   const twins = item.same_name.length
 
   return (
@@ -61,7 +63,7 @@ export function ImportRow({ item, choice, candidates, taken, onChange }: ImportR
             {(aria) => (
               <Select className={TOUCH} value={choice.productId} onChange={(event) => onChange(code, { productId: event.target.value, picked: true })} {...aria}>
                 <option value="">Cadastrar um produto novo</option>
-                {candidates.map((product) => (
+                {options.map((product) => (
                   <option key={product.id} value={product.id} disabled={product.id !== choice.productId && taken.has(product.id)}>
                     Ligar a {product.name}
                     {product.active ? '' : ' (desativado)'}

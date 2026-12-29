@@ -42,7 +42,6 @@ export function ImportProductsPage() {
 }
 
 function Importer() {
-  const queryClient = useQueryClient()
   const [result, setResult] = useState<PosImportResult | null>(null)
   // Só relê quando a pessoa pede: a leitura vai ao Eyemobile, e a conferência não pode mudar sozinha.
   const preview = useQuery({
@@ -72,10 +71,7 @@ function Importer() {
     <Review
       key={preview.dataUpdatedAt}
       items={preview.data?.items ?? []}
-      onDone={(done) => {
-        setResult(done)
-        void queryClient.invalidateQueries({ queryKey: productsKeys.all })
-      }}
+      onDone={setResult}
       onReread={reread}
     />
   )
@@ -115,6 +111,7 @@ interface ReviewProps {
 }
 
 function Review({ items, onDone, onReread }: ReviewProps) {
+  const queryClient = useQueryClient()
   const fresh = useMemo(() => items.filter((item) => item.status === 'new'), [items])
   const linked = items.filter((item) => item.status === 'linked')
   const invalid = items.filter((item) => item.status === 'invalid')
@@ -132,6 +129,10 @@ function Review({ items, onDone, onReread }: ReviewProps) {
   const creates = picked.length - links.length
   const unnamed = picked.filter((choice) => !choice.productId && choice.name.trim() === '').length
   const taken = new Set(links.map((choice) => choice.productId))
+  // Desmarcar uma linha solta o produto para outra; marcá-la de novo repete, e o servidor recusaria tudo.
+  const repeated =
+    links.length > taken.size ? links.find((choice, index) => links.findIndex((other) => other.productId === choice.productId) < index) : undefined
+  const repeatedName = repeated && [...fresh.flatMap((item) => item.same_name), ...candidates].find(({ id }) => id === repeated.productId)?.name
 
   const visible = useMemo(() => {
     const needle = foldText(search.trim())
@@ -165,6 +166,8 @@ function Review({ items, onDone, onReread }: ReviewProps) {
       if (entered > 0) toast.success(`${plural(entered, 'produto trazido', 'produtos trazidos')} do Eyemobile.`)
       onDone(total)
     },
+    // Também na falha: com mais de um pedido, os primeiros podem ter entrado.
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: productsKeys.all }),
   })
 
   if (items.length === 0) {
@@ -278,12 +281,15 @@ function Review({ items, onDone, onReread }: ReviewProps) {
           )}
           <FormError message={unnamed > 0 ? `${plural(unnamed, 'produto marcado está', 'produtos marcados estão')} sem nome.` : null} />
           <FormError
+            message={repeated ? `“${repeatedName ?? 'O mesmo produto'}” está em mais de uma linha. Deixe uma só: um produto tem um código.` : null}
+          />
+          <FormError
             message={send.isError ? `${productErrorMessage(send.error)} Se não souber o que entrou, tente de novo: repetir não duplica nada.` : null}
           />
           <Button
             className="w-full max-md:h-11 sm:w-fit"
             pending={send.isPending}
-            disabled={picked.length === 0 || unnamed > 0}
+            disabled={picked.length === 0 || unnamed > 0 || repeated !== undefined}
             onClick={() => send.mutate()}
           >
             {actionLabel(creates, links.length)}
