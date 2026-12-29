@@ -4,7 +4,7 @@ import { compareBytes } from '@/shared/lib/utils'
 import { parseXml, xmlChild, xmlText } from '@/shared/lib/xml'
 import { actorOf, authorize, tenantOf } from '../auth'
 import { getDb, type MockIngredient, type MockInvoice, type MockSupplierItemLink } from '../db'
-import { created, HttpError, invalidRequest, notFound, ok, str, type MockRequest, type MockRouter } from '../http'
+import { created, HttpError, invalidRequest, notFound, ok, str, unprocessable, type MockRequest, type MockRouter } from '../http'
 import { append, BC, checkNote, clash, exact, ingredientOf, ledgerOf, MAX_THOUSANDTHS, noteOf, queryInt, refuse, SCALE, toIngredient, written } from './inventory'
 
 /**
@@ -30,7 +30,10 @@ interface ReadInvoice {
 }
 
 const unreadable = (reason: string) => refuse('unreadable_invoice', `não foi possível ler a nota: ${reason}`)
-const notAccepted = (reason: string) => refuse('invoice_not_accepted', `a nota não dá entrada no estoque: ${reason}`)
+const notAccepted = (reason: string, detail: string) =>
+  unprocessable(BC, `a nota não dá entrada no estoque: ${detail}`, { code: 'invoice_not_accepted', reason })
+const CANCELED = ['101', '151', '155']
+const PURPOSES: Record<string, string> = { '1': 'inbound', '2': 'complement', '3': 'adjustment', '4': 'return' }
 
 /** As recusas do leitor do backend (`xml_invoice_reader.py`), na mesma ordem. */
 async function readInvoice(body: unknown): Promise<ReadInvoice> {
@@ -44,14 +47,20 @@ async function readInvoice(body: unknown): Promise<ReadInvoice> {
   const info = xmlChild(root, 'NFe/infNFe')
   const protocol = xmlChild(root, 'protNFe/infProt')
   if (!info || !protocol) throw unreadable('falta o campo NFe/infNFe')
-  if (info.getAttribute('versao') !== '4.00') throw notAccepted('só o leiaute 4.00 da NF-e é lido')
-  if (xmlText(info, 'ide/mod') !== '55') throw notAccepted('não é uma NF-e modelo 55 (cupom fiscal não serve)')
-  if (xmlText(info, 'ide/tpAmb') !== '1' || xmlText(protocol, 'tpAmb') !== '1') {
-    throw notAccepted('foi emitida em ambiente de teste, sem valor fiscal')
+  if (info.getAttribute('versao') !== '4.00') throw notAccepted('unsupported_layout', 'só o leiaute 4.00 da NF-e é lido')
+  const model = xmlText(info, 'ide/mod')
+  if (model !== '55') {
+    throw notAccepted(model === '65' ? 'consumer_receipt' : 'other_document', 'não é uma NF-e modelo 55 (cupom fiscal não serve)')
   }
-  if (!['100', '150'].includes(xmlText(protocol, 'cStat'))) throw notAccepted('a SEFAZ não autorizou o uso dela')
-  if (xmlText(info, 'ide/tpNF') !== '1' || xmlText(info, 'ide/finNFe') !== '1') {
-    throw notAccepted('só nota de venda normal do fornecedor; devolução, ajuste, complemento e nota de entrada se lançam à mão')
+  if (xmlText(info, 'ide/tpAmb') !== '1' || xmlText(protocol, 'tpAmb') !== '1') {
+    throw notAccepted('test_environment', 'foi emitida em ambiente de teste, sem valor fiscal')
+  }
+  const status = xmlText(protocol, 'cStat')
+  if (CANCELED.includes(status)) throw notAccepted('canceled', 'ela consta como cancelada na SEFAZ')
+  if (!['100', '150'].includes(status)) throw notAccepted('not_authorized', 'a SEFAZ não autorizou o uso dela')
+  const purpose = xmlText(info, 'ide/finNFe')
+  if (xmlText(info, 'ide/tpNF') !== '1' || purpose !== '1') {
+    throw notAccepted(PURPOSES[purpose] ?? 'other_purpose', 'só nota de venda normal do fornecedor; devolução, ajuste, complemento e nota de entrada se lançam à mão')
   }
   const key = (info.getAttribute('Id') ?? '').replace(/^NFe/, '')
   if (key !== xmlText(protocol, 'chNFe')) throw unreadable('a chave da nota não é a do protocolo de autorização')

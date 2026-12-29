@@ -2,6 +2,24 @@ import { errorCode, errorMessage, isApiError, isUnconfirmed } from '@/shared/api
 
 const GONE = 'Este insumo não existe mais: alguém o apagou. Feche e confira a lista.'
 
+const BY_HAND = 'Se a mercadoria entrou, lance pela “Entrada” de cada insumo no Estoque.'
+export const TOO_LARGE = 'O arquivo passa de 1 MB, e o XML de uma nota não chega a isso. Confira se escolheu o arquivo certo.'
+
+/** O `reason` do 422 `invoice_not_accepted`: por que a nota, legível, não dá entrada (ADR 9.3.0001 do backend). */
+const BY_REASON: Record<string, string> = {
+  unsupported_layout: `Esta nota está em um formato que o sistema não lê. ${BY_HAND}`,
+  consumer_receipt: `Este é um cupom fiscal de consumidor (NFC-e), não uma nota de compra. ${BY_HAND}`,
+  other_document: 'Este XML não é de uma nota de compra (NF-e). Confira se escolheu o arquivo certo.',
+  test_environment: 'Esta nota é de teste e não tem valor. Peça ao fornecedor a nota de verdade.',
+  canceled: 'Esta nota foi cancelada pelo fornecedor e não vale mais. Peça a nota que ficou no lugar dela.',
+  not_authorized: 'A SEFAZ não autorizou esta nota, então ela não vale. Fale com o fornecedor.',
+  complement: `Esta nota é complementar, não de compra. ${BY_HAND}`,
+  adjustment: `Esta nota é de ajuste, não de compra. ${BY_HAND}`,
+  return: `Esta nota é de devolução, não de compra. ${BY_HAND}`,
+  other_purpose: `Esta nota não é de compra. ${BY_HAND}`,
+  inbound: `Esta é uma nota de entrada emitida por quem recebeu, não uma venda do fornecedor. ${BY_HAND}`,
+}
+
 /** Recusas do estoque em português de quem usa; o `detail` do servidor traz ids e nomes internos. */
 const BY_CODE: Record<string, string> = {
   ingredient_not_found: GONE,
@@ -16,6 +34,9 @@ const BY_CODE: Record<string, string> = {
   sales_day_not_imported: 'A venda deste dia não está mais importada. Atualize a página.',
   unit_timezone_unavailable: 'O fuso horário desta unidade não é válido. O dono o corrige em Configurações › Restaurante e unidades.',
   invalid_conversion_factor: 'Confira quanto vem em cada unidade da nota: precisa ser maior que zero e ter até seis casas depois da vírgula.',
+  invoice_too_large: TOO_LARGE,
+  unreadable_invoice:
+    'Este arquivo não é o XML autorizado de uma nota de compra (NF-e). Peça ao fornecedor o .xml que ele envia ao contador: o PDF (DANFE) e o aviso de cancelamento não servem.',
   invoice_already_received: 'Esta nota já deu entrada no estoque do restaurante, e cada nota entra uma vez só.',
   invoice_items_pending: 'Alguém mudou uma ligação desta nota enquanto você conferia. Ligue o item que ficou pendente e lance de novo.',
   invoice_not_found: 'Esta nota não foi encontrada. Atualize a página e confira a lista.',
@@ -37,7 +58,8 @@ export function stockErrorMessage(error: unknown): string {
   if (errorCode(error) === 'ingredient_in_recipe') {
     return `Este insumo está na ficha técnica de ${productsUsing(error)}. Tire-o da ficha, em Produtos, antes de apagar.`
   }
-  return BY_CODE[errorCode(error) ?? ''] ?? errorMessage(error)
+  const { reason } = ((isApiError(error) && error.payload) || {}) as { reason?: string }
+  return BY_CODE[errorCode(error) ?? ''] ?? BY_REASON[reason ?? ''] ?? errorMessage(error)
 }
 
 /** Nota e estorno dela não se repetem: o servidor recusa o segundo, então tentar de novo é seguro. */

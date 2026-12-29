@@ -114,7 +114,7 @@ try {
   await upload('devolucao.xml', invoice(1, { purpose: '4' }))
   await expectText(/é de devolução, não de compra/, 'nota de devolução: recusa explicada')
   await upload('danfe.xml', '%PDF-1.7')
-  await expectText(/O PDF da nota \(DANFE\) não serve/, 'PDF: recusa explicada')
+  await expectText(/o PDF \(DANFE\) e o aviso de cancelamento não servem/, 'PDF: recusa explicada')
 
   await upload('nota.xml', invoice(1))
   await expectText(/Emitida para Cantina Fictícia/, 'nota lida pelo servidor, com o destinatário à vista')
