@@ -1,4 +1,4 @@
-"""Os três use cases de catalog e a fachada de leitura, sobre os fakes."""
+"""Os use cases do cadastro e as leituras de produto da fachada, sobre os fakes."""
 
 import dataclasses
 
@@ -179,7 +179,7 @@ def _fachada() -> tuple[CatalogReadFacade, ProductResult, ProductResult]:
         edit_of(world, world.created("Peixada", pos_code="002"), active=False)
     )
     world.created("Do outro", pos_code="001", by=world.other_owner)
-    return CatalogReadFacade(world.products), ativo, inativo
+    return CatalogReadFacade(world.products, world.menu), ativo, inativo
 
 
 def test_a_fachada_le_por_id_so_do_restaurante_com_os_desativados() -> None:

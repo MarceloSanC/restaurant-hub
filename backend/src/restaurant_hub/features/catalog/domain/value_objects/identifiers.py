@@ -9,3 +9,4 @@ from typing import NewType
 
 ProductId = NewType("ProductId", str)
 TenantId = NewType("TenantId", str)
+UnitId = NewType("UnitId", str)

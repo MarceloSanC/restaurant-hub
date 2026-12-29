@@ -24,7 +24,7 @@ pytestmark = pytest.mark.e2e
 
 type Corpo = dict[str, Any]
 
-# Cada rota de catalog e um corpo que ela aceita.
+# Cada rota do cadastro e um corpo que ela aceita. As do cardápio: `test_menu_flow.py`.
 _ROTAS: dict[tuple[str, str], object] = {
     ("POST", "/products"): {"name": "Moqueca"},
     ("GET", "/products"): None,
@@ -93,7 +93,7 @@ def test_a_tabela_de_rotas_e_o_router() -> None:
     assert set(_ROTAS) == {
         (metodo, rota.path)
         for rota in router.routes
-        if isinstance(rota, APIRoute)
+        if isinstance(rota, APIRoute) and rota.path.startswith("/products")
         for metodo in rota.methods or ()
     }
 

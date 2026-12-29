@@ -1434,6 +1434,9 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         # Stage 9.1: o produto do catalog.
         "ProductRepository.add",
         "ProductRepository.update",
+        # Stage 11.3: o item de cardápio e o esgotado por unidade.
+        "MenuRepository.save",
+        "MenuRepository.set_sold_out",
         # Stage 9.2: insumos e o livro de lançamentos, só de acréscimo.
         "IngredientRepository.add",
         "IngredientRepository.rename",
@@ -1533,6 +1536,7 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     },
     ("features/catalog/application/ports/out/access_guard.py", "AccessGuard"): {
         "authenticate": _NAO_GRAVA,
+        "authorize": _NAO_GRAVA,
         "authorize_tenant": _NAO_GRAVA,
     },
     ("features/scheduling/application/ports/out/staff_read_port.py", "StaffReadPort"): {

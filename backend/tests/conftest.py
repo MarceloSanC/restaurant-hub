@@ -83,6 +83,9 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     "schedule_bands",
     "schedules",
     "scheduling_settings",
+    # Stage 11.3 — o cardápio, antes de `products`, que as duas referenciam com `RESTRICT`.
+    "sold_out_products",
+    "menu_items",
     # Stage 9.1 — BC catalog.
     "products",
     # Stage 9.2 — BC inventory: o livro antes do insumo, que ele referencia com `RESTRICT`.

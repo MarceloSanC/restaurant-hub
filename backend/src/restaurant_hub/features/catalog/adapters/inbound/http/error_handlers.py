@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 
 from restaurant_hub.features.catalog.application.errors import (
     CatalogApplicationError,
+    MenuItemVersionConflictError,
     PosCodeAlreadyUsedError,
     ProductAlreadyExistsError,
     ProductNotFoundError,
@@ -25,7 +26,11 @@ from restaurant_hub.features.catalog.application.errors import (
 from restaurant_hub.features.catalog.domain.exceptions.errors import (
     CatalogError,
     InvalidIdentifierError,
+    InvalidMenuDescriptionError,
+    InvalidMenuItemVersionError,
+    InvalidMenuPositionError,
     InvalidPosCodeError,
+    InvalidPriceError,
     InvalidProductGroupError,
     InvalidProductNameError,
     InvalidProductVersionError,
@@ -44,11 +49,16 @@ CATALOG_ERROR_STATUS: Final[dict[type[CatalogFailure], int]] = {
     ProductVersionConflictError: HTTP_CONFLICT,
     ProductAlreadyExistsError: HTTP_CONFLICT,
     PosCodeAlreadyUsedError: HTTP_CONFLICT,
+    MenuItemVersionConflictError: HTTP_CONFLICT,
     InvalidIdentifierError: HTTP_UNPROCESSABLE,
     InvalidProductNameError: HTTP_UNPROCESSABLE,
     InvalidProductGroupError: HTTP_UNPROCESSABLE,
     InvalidPosCodeError: HTTP_UNPROCESSABLE,
     InvalidProductVersionError: HTTP_UNPROCESSABLE,
+    InvalidPriceError: HTTP_UNPROCESSABLE,
+    InvalidMenuDescriptionError: HTTP_UNPROCESSABLE,
+    InvalidMenuPositionError: HTTP_UNPROCESSABLE,
+    InvalidMenuItemVersionError: HTTP_UNPROCESSABLE,
 }
 
 _CAMEL_BOUNDARY: Final = re.compile(r"(?<!^)(?=[A-Z])")
@@ -75,7 +85,7 @@ def build_error_response(exc: CatalogFailure) -> JSONResponse:
         "type": CATALOG_ERROR_TYPE,
         "code": error_code(exc),
     }
-    if isinstance(exc, ProductVersionConflictError):
+    if isinstance(exc, ProductVersionConflictError | MenuItemVersionConflictError):
         content["expected_version"] = exc.expected_version
         content["current_version"] = exc.current_version
     return JSONResponse(status_code=resolve_status(exc), content=content)

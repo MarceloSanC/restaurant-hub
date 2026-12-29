@@ -49,6 +49,9 @@ A Stage 9.1 acrescentou a `0013_catalog_products`: a tabela `products`, a primei
 (ADR 9.1.0001). O `downgrade` de um passo remove só ela.
 
 A Stage 9.2 acrescentou a `0014_inventory`: as duas tabelas do BC inventory (ADR 9.2.0001).
+
+A Stage 11.3 acrescentou a `0021_catalog_menu`: as duas tabelas do cardápio e a chave
+`(tenant_id, id)` de `products` (ADR 11.3.0001). O produto que já existia fica fora do cardápio.
 """
 
 import logging
@@ -737,8 +740,11 @@ def test_0013_cria_products_e_o_downgrade_remove_so_ela(engine: Engine, database
     antes = _tabelas(engine)
     assert "products" in antes
     try:
+        # Primeiro até a própria 0013: as revisões seguintes também removem tabelas.
+        command.downgrade(config, "0013")
+        na_0013 = _tabelas(engine)
         command.downgrade(config, anterior)
-        assert antes - _tabelas(engine) == {"products"}
+        assert na_0013 - _tabelas(engine) == {"products"}
     finally:
         command.upgrade(config, "head")
     assert _tabelas(engine) == antes
@@ -766,3 +772,42 @@ def test_downgrade_da_0014_remove_so_as_tabelas_de_inventory(
     finally:
         command.upgrade(config, "head")
     assert _tabelas(engine) >= _TABELAS_DE_INVENTORY
+
+
+# ---------------------------------------------------------------------------
+# Stage 11.3 — `0021_catalog_menu` (ADR 11.3.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_0021_cria_o_cardapio_preserva_o_produto_e_o_downgrade_desfaz(
+    engine: Engine, database_url: str
+) -> None:
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0021").down_revision
+    assert isinstance(anterior, str)
+    chave = text("SELECT count(*) FROM pg_constraint WHERE conname = 'uq_products_tenant_id'")
+    try:
+        command.downgrade(config, "0021")
+        na_0021 = _tabelas(engine)
+        command.downgrade(config, anterior)
+        assert na_0021 - _tabelas(engine) == {"menu_items", "sold_out_products"}
+        with engine.begin() as conexao:
+            assert conexao.execute(chave).scalar_one() == 0
+            conexao.execute(
+                text(
+                    "INSERT INTO products (id, tenant_id, name, active, version) "
+                    "VALUES ('p-0021', 't-0021', 'Moqueca', true, 1)"
+                )
+            )
+        command.upgrade(config, "head")
+        with engine.connect() as conexao:
+            assert conexao.execute(chave).scalar_one() == 1
+            assert conexao.execute(text("SELECT count(*) FROM menu_items")).scalar_one() == 0
+            assert conexao.execute(
+                text("SELECT name FROM products WHERE id = 'p-0021'")
+            ).scalar_one()
+    finally:
+        with engine.begin() as conexao:
+            conexao.execute(text("DELETE FROM products WHERE id = 'p-0021'"))
+        command.upgrade(config, "head")

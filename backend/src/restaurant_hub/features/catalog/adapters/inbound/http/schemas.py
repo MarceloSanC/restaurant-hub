@@ -2,14 +2,44 @@
 
 Nenhum request tem o restaurante: ele vem do token (ADR 0.0.0005). Os limites de texto são do
 domínio, que responde com a regra violada; aqui só se confere a forma.
+
+**Preço viaja como texto**, nos dois sentidos (`"12.50"`), como a quantidade do estoque: um
+número JSON passa por ponto flutuante em quase todo cliente. Número no lugar do texto é 422.
 """
+
+import re
+from decimal import Decimal
+from typing import Final
 
 from pydantic import BaseModel, Field, StrictBool, StrictInt
 
 from restaurant_hub.features.catalog.application.dtos.results import (
+    MenuGroupResult,
+    MenuItemPageResult,
+    MenuItemResult,
+    OfferedProductResult,
     ProductPageResult,
     ProductResult,
+    UnitMenuResult,
 )
+from restaurant_hub.features.catalog.domain.exceptions.errors import InvalidPriceError
+
+# Só dígitos ASCII, ponto decimal e sinal. `Decimal()` aceitaria também `1_000`, `1e3`, `NaN`,
+# espaço em volta e dígitos de outros alfabetos.
+_DECIMAL_TEXT: Final = re.compile(r"-?[0-9]{1,20}(\.[0-9]{1,20})?")
+
+
+def to_price_amount(raw: str | None) -> Decimal | None:
+    """Texto → `Decimal`; sinal, casas e teto são do domínio.
+
+    Raises:
+        InvalidPriceError: não é um número decimal com ponto (422).
+    """
+    if raw is None:
+        return None
+    if _DECIMAL_TEXT.fullmatch(raw) is None:
+        raise InvalidPriceError("aceita só dígitos e ponto decimal, como 12.50")
+    return Decimal(raw)
 
 
 class CreateProductRequest(BaseModel):
@@ -69,3 +99,113 @@ class ProductPageResponse(BaseModel):
             products=[ProductResponse.from_result(product) for product in result.products],
             has_more=result.has_more,
         )
+
+
+class EditMenuItemRequest(BaseModel):
+    """`PUT /menu/items/{product_id}` — os dados de cardápio inteiros sobre a versão vista.
+
+    `expected_version` é 0 para o produto cujo cardápio ninguém gravou ainda.
+    """
+
+    price: str | None
+    description: str | None
+    position: StrictInt
+    on_menu: StrictBool
+    expected_version: StrictInt = Field(ge=0)
+
+
+class SetSoldOutRequest(BaseModel):
+    """`PUT /units/{unit_id}/menu/{product_id}/sold-out` — o estado pedido."""
+
+    sold_out: StrictBool
+
+
+class MenuItemResponse(BaseModel):
+    """Os dados de cardápio de um produto, para quem edita."""
+
+    product_id: str
+    name: str
+    group: str | None
+    active: bool
+    price: str | None
+    description: str | None
+    position: int
+    on_menu: bool
+    version: int
+
+    @classmethod
+    def from_result(cls, result: MenuItemResult) -> "MenuItemResponse":
+        """Do result da application."""
+        return cls(
+            product_id=result.product_id,
+            name=result.name,
+            group=result.group,
+            active=result.active,
+            price=str(result.price) if result.price is not None else None,
+            description=result.description,
+            position=result.position,
+            on_menu=result.on_menu,
+            version=result.version,
+        )
+
+
+class MenuItemPageResponse(BaseModel):
+    """Uma página de dados de cardápio."""
+
+    items: list[MenuItemResponse]
+    has_more: bool
+
+    @classmethod
+    def from_result(cls, result: MenuItemPageResult) -> "MenuItemPageResponse":
+        """Do result da application."""
+        return cls(
+            items=[MenuItemResponse.from_result(item) for item in result.items],
+            has_more=result.has_more,
+        )
+
+
+class OfferedProductResponse(BaseModel):
+    """Um produto no cardápio da unidade."""
+
+    product_id: str
+    name: str
+    description: str | None
+    price: str
+    sold_out: bool
+
+    @classmethod
+    def from_result(cls, result: OfferedProductResult) -> "OfferedProductResponse":
+        """Do result da application."""
+        return cls(
+            product_id=result.product_id,
+            name=result.name,
+            description=result.description,
+            price=str(result.price),
+            sold_out=result.sold_out,
+        )
+
+
+class MenuGroupResponse(BaseModel):
+    """Um grupo do cardápio; `name` nulo reúne os produtos sem grupo."""
+
+    name: str | None
+    products: list[OfferedProductResponse]
+
+    @classmethod
+    def from_result(cls, result: MenuGroupResult) -> "MenuGroupResponse":
+        """Do result da application."""
+        return cls(
+            name=result.name,
+            products=[OfferedProductResponse.from_result(product) for product in result.products],
+        )
+
+
+class UnitMenuResponse(BaseModel):
+    """O cardápio de uma unidade, na ordem de exibição."""
+
+    groups: list[MenuGroupResponse]
+
+    @classmethod
+    def from_result(cls, result: UnitMenuResult) -> "UnitMenuResponse":
+        """Do result da application."""
+        return cls(groups=[MenuGroupResponse.from_result(group) for group in result.groups])
