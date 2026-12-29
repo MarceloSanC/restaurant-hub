@@ -153,6 +153,15 @@ export function optStr(obj: Record<string, unknown>, key: string): string | unde
   return value
 }
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+
+/** A chave do envio, na forma em que o backend a guarda. */
+export function optUuid(obj: Record<string, unknown>, key: string): string | undefined {
+  const value = optStr(obj, key)
+  if (value !== undefined && !UUID.test(value)) throw invalidRequest()
+  return value?.toLowerCase()
+}
+
 export function strList(obj: Record<string, unknown>, key: string, fallback?: string[]): string[] {
   const value = obj[key]
   if (value === undefined && fallback) return fallback

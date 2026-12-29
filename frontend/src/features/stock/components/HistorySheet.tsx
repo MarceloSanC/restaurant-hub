@@ -17,7 +17,7 @@ import { useAuthorName } from '@/entities/users'
 import { stockApi } from '../api'
 import { useReorderPoints, useStockEntries } from '../hooks'
 import { reversalState } from '../lib/ledger'
-import { movementErrorMessage } from '../lib/messages'
+import { reversalErrorMessage } from '../lib/messages'
 import { DeleteIngredientDialog, RenameIngredientDialog } from './IngredientDialogs'
 import { ReorderPointDialog, type ReorderTarget } from './ReorderPointDialog'
 
@@ -203,7 +203,7 @@ function ReverseDialog({ unitId, item, entry }: { unitId: string; item: StockIte
     try {
       await stockApi.reverse(unitId, item.ingredient_id, { entry_number: entry.number })
     } catch (error) {
-      throw new Error(movementErrorMessage(error), { cause: error })
+      throw new Error(reversalErrorMessage(error), { cause: error })
     }
     refresh()
     toast.success(`${entry.kind === 'receipt' ? 'Entrada' : 'Perda'} de ${quantity} estornada.`)

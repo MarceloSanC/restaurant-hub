@@ -1,4 +1,4 @@
-import { errorCode, errorMessage, isApiError } from '@/shared/api/errors'
+import { errorCode, errorMessage, isApiError, isUnconfirmed } from '@/shared/api/errors'
 
 const GONE = 'Este insumo não existe mais: alguém o apagou. Feche e confira a lista.'
 
@@ -22,6 +22,7 @@ const BY_CODE: Record<string, string> = {
   invoice_already_reversed: 'Esta nota já foi estornada por outra pessoa. Feche para ver a lista atualizada.',
   invoice_precedes_count:
     'Depois desta nota houve contagem de algum item dela, que já acertou o saldo. Se outro item está errado, conte-o também.',
+  entry_request_reused: 'Este envio já tinha gravado outro lançamento. Confira o histórico deste insumo antes de lançar de novo.',
   stock_entry_not_found: 'Este lançamento não foi encontrado. Feche para ver o histórico atualizado.',
 }
 
@@ -39,9 +40,6 @@ export function stockErrorMessage(error: unknown): string {
   return BY_CODE[errorCode(error) ?? ''] ?? errorMessage(error)
 }
 
-/** A resposta não chegou: o que se pediu pode ter sido gravado. */
-const isUnconfirmed = (error: unknown): boolean => isApiError(error) && (error.type === 'network' || error.status >= 500)
-
 /** Nota e estorno dela não se repetem: o servidor recusa o segundo, então tentar de novo é seguro. */
 export function invoiceErrorMessage(error: unknown): string {
   if (isUnconfirmed(error)) return 'Não deu para confirmar se foi gravado. Pode tentar de novo: a mesma nota não conta duas vezes.'
@@ -57,13 +55,23 @@ export function depletionErrorMessage(error: unknown): string {
   return stockErrorMessage(error)
 }
 
-/**
- * Entrada e perda somam a cada envio. Quando a resposta não chega, o lançamento pode ter sido
- * gravado, e repetir sem olhar o contaria duas vezes. A contagem não corre esse risco.
- */
-export function movementErrorMessage(error: unknown): string {
+/** O estorno não tem chave de envio: na dúvida, quem diz se ele entrou é o histórico. */
+export function reversalErrorMessage(error: unknown): string {
   if (isUnconfirmed(error)) {
     return 'Não deu para confirmar se o lançamento foi gravado. Confira o saldo e o histórico deste insumo antes de repetir.'
+  }
+  return stockErrorMessage(error)
+}
+
+/**
+ * Entrada e perda somam a cada envio, e só o envio igual repete a chave. `edited`: o que está na tela já
+ * não é o que foi enviado, e mandá-lo soma ao que talvez tenha sido gravado.
+ */
+export function movementErrorMessage(error: unknown, edited: boolean): string {
+  if (isUnconfirmed(error)) {
+    return edited
+      ? 'O lançamento anterior pode ter sido gravado, e este soma a ele. Confira o saldo antes de enviar.'
+      : 'Não deu para confirmar se o lançamento foi gravado. Pode tentar de novo aqui: o mesmo envio não conta duas vezes.'
   }
   return stockErrorMessage(error)
 }

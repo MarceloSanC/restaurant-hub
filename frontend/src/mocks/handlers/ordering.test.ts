@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { apiFetch, configureAuth } from '@/shared/api/client'
 import type { DiningTable, QueuedOrder, TableOrder, TableOverview, TableService, TableServiceDetail, UnitMenu } from '@/shared/api/schema'
 import { fetchTransport, setTransport } from '@/shared/api/transport'
-import { apiFailure, connectStoredSessionAuth } from '@/test/helpers'
+import { apiFailure, connectStoredSessionAuth, getDb } from '@/test/helpers'
 import { IDS, installMock, loginAs } from '@/test/render'
 
 /** ordering — mesas, atendimento e fila contra o contrato das Stages 11.1, 11.2 e 11.4 do backend; e o cardápio (11.3). */
@@ -75,6 +75,19 @@ describe('mesas', () => {
 })
 
 describe('atendimento', () => {
+  it('a mesma chave devolve o pedido como está agora, mesmo esgotado e com a conta encerrada; com outros itens é 409', async () => {
+    const service = await open(await newTable('Balcão'))
+    const request_id = '0c0f2f0e-6a53-4f0a-9d0a-0000000000ab'
+    const send = (...items: unknown[]) => post<TableOrder>(`/table-services/${service.service_id}/orders`, { items, request_id })
+    const order = await send(item())
+    expect(order).not.toHaveProperty('request_key')
+    const cancelled = await move(order, 'cancelled')
+    getDb().soldOut.push({ unit_id: IDS.centro, product_id: JUICE })
+    await post(`/table-services/${service.service_id}/close`)
+    await expect(send(item())).resolves.toEqual(cancelled)
+    expect(await failure(send(item({ quantity: 2 })))).toMatchObject({ status: 409, code: 'order_request_reused' })
+  })
+
   it('a conta soma os pedidos sem os cancelados, e só encerra sem pendência', async () => {
     const service = await open(await newTable('A'))
     const kept = await place(service, item({ product_id: productId(6), quantity: 3 }), item({ note: 'Sem gelo' }))
