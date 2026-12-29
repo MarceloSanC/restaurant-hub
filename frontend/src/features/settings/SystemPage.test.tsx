@@ -37,10 +37,10 @@ describe('SystemPage (modo demonstração)', () => {
 
     const rows = within(screen.getByRole('table')).getAllByRole('row')
     expect(rows).toHaveLength(Object.keys(PLANNED).length + 1)
-    const gap = screen.getByText(PLANNED.restaurantList.title).closest('tr') as HTMLElement
+    const gap = screen.getByText(PLANNED.scheduleChanges.title).closest('tr') as HTMLElement
     expect(within(gap).getByText('Lacuna — sem Stage')).toBeInTheDocument()
     expect(within(gap).getByText('Prévia com dados de exemplo')).toBeInTheDocument()
-    expect(screen.getByText(/recursos previstos: \d+ com stage definida/i)).toBeInTheDocument()
+    expect(screen.getByText(/recursos? previstos?: \d+ com stage definida/i)).toBeInTheDocument()
   })
 
   it('não oferece verificar o servidor: a demonstração não tem um', async () => {

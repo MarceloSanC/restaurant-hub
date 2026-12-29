@@ -1,23 +1,16 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { getTransport, setTransport, type TransportRequest } from '@/shared/api/transport'
 import { IDS, renderPage } from '@/test/render'
 import { RestaurantsPage } from './RestaurantsPage'
-import { withOwner } from './session-restaurants'
 
-// `env` mutável: cada teste escolhe o modo (o mock real continua servindo as rotas REAIS).
+// Modo LIVE no arquivo inteiro: rota ainda marcada como prevista falharia aqui com "em
+// desenvolvimento" (o cliente não chamaria o transporte); o mock com o contrato real responde.
 const envState = vi.hoisted(() => ({
-  env: { apiBaseUrl: 'http://localhost:8000', apiMode: 'mock' as 'mock' | 'live', mockScenario: undefined },
+  env: { apiBaseUrl: 'http://localhost:8000', apiMode: 'live', mockScenario: undefined },
 }))
 vi.mock('@/shared/config/env', () => envState)
-
-beforeEach(() => {
-  envState.env.apiMode = 'mock'
-})
-afterEach(() => {
-  window.sessionStorage.clear()
-})
 
 /** Simula o 500 `internal_error` do backend: a operação GRAVA, mas o e-mail não sai. */
 function failInviteEmail(match: (request: TransportRequest) => boolean): void {
@@ -40,14 +33,14 @@ async function provision(user: ReturnType<typeof userEvent.setup>, name: string,
   await user.click(within(dialog).getByRole('button', { name: 'Provisionar restaurante' }))
 }
 
-describe('RestaurantsPage (modo demonstração)', () => {
+describe('RestaurantsPage', () => {
   it('lista os restaurantes com donos, estado da conta e unidades', async () => {
     await render()
     expect(await screen.findByText('Cantina Bella Vista')).toBeInTheDocument()
     expect(screen.getByText('dono@bellavista.dev')).toBeInTheDocument()
     expect(screen.getByText('Ativo')).toBeInTheDocument()
     expect(screen.getByText('2 unidades')).toBeInTheDocument()
-    expect(screen.getByText(/prévia com dados de demonstração/i)).toBeInTheDocument()
+    expect(screen.queryByText(/prévia|em desenvolvimento/i)).not.toBeInTheDocument()
   })
 
   it('provisiona restaurante com o primeiro dono convidado (sem senha)', async () => {
@@ -89,7 +82,7 @@ describe('RestaurantsPage (modo demonstração)', () => {
     const dialog = await screen.findByRole('dialog')
     expect(await within(dialog).findByText(/gravado, mas o convite não foi enviado/i)).toBeInTheDocument()
     expect(within(dialog).getByText(/criaria um segundo restaurante/i)).toBeInTheDocument()
-    expect(within(dialog).getByText(/esqueci minha senha/i)).toBeInTheDocument()
+    expect(within(dialog).getByText(/corrigir e-mail/i)).toBeInTheDocument()
     // Dois "Fechar": o do rodapé e o X do diálogo — qualquer um serve.
     await user.click(within(dialog).getAllByRole('button', { name: 'Fechar' })[0] as HTMLElement)
     expect(await screen.findByText('Bistrô Sem Email')).toBeInTheDocument()
@@ -129,6 +122,28 @@ describe('RestaurantsPage (modo demonstração)', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(/e-mail já registrado/i)
   })
 
+  it('avisa que a correção foi gravada quando o convite não sai (500) e reenvia no mesmo diálogo', async () => {
+    await render()
+    const user = userEvent.setup()
+    await screen.findByText('Cantina Bella Vista')
+    await provision(user, 'Pizzaria Nova', 'dona@pizarianova.com')
+    await user.click(await screen.findByRole('button', { name: 'Corrigir e-mail de dona@pizarianova.com' }))
+    const dialog = await screen.findByRole('dialog')
+    const field = within(dialog).getByLabelText(/e-mail correto/i)
+    await user.clear(field)
+    await user.type(field, 'dona@pizzarianova.com')
+    const working = getTransport()
+    failInviteEmail((request) => request.method === 'PATCH')
+    await user.click(within(dialog).getByRole('button', { name: 'Corrigir e reenviar convite' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/o e-mail foi gravado, mas o convite .* não saiu/i)
+
+    setTransport(working)
+    await user.click(within(dialog).getByRole('button', { name: 'Corrigir e reenviar convite' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await user.click(await screen.findByRole('button', { name: 'Corrigir e-mail de dona@pizzarianova.com' }))
+    expect(within(await screen.findByRole('dialog')).getByLabelText(/e-mail correto/i)).toHaveValue('dona@pizzarianova.com')
+  })
+
   it('trata e-mail repetido (409) e falha de envio (500) ao convidar mais um dono', async () => {
     await render()
     const user = userEvent.setup()
@@ -157,78 +172,5 @@ describe('RestaurantsPage (modo demonstração)', () => {
     await render('owner')
     expect(await screen.findByText(/área restrita à administração da plataforma/i)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Novo restaurante' })).not.toBeInTheDocument()
-  })
-})
-
-describe('RestaurantsPage (modo live — listagem ainda não existe)', () => {
-  beforeEach(() => {
-    envState.env.apiMode = 'live'
-  })
-
-  it('mantém as ações reais e guarda o que foi provisionado na sessão', async () => {
-    await render()
-    const user = userEvent.setup()
-    expect(await screen.findByText(/listagem de restaurantes em desenvolvimento/i)).toBeInTheDocument()
-    expect(screen.getByText(/nenhum restaurante provisionado nesta sessão/i)).toBeInTheDocument()
-    expect(screen.queryByText(/prévia com dados de demonstração/i)).not.toBeInTheDocument()
-
-    await provision(user, 'Pizzaria Nova', 'dona@pizzarianova.com')
-    expect(await screen.findByText('Pizzaria Nova')).toBeInTheDocument()
-    expect(screen.getByText(/convites enviados: dona@pizzarianova.com/i)).toBeInTheDocument()
-    expect(window.sessionStorage.length).toBe(1)
-
-    // Convida outro dono a partir da lista da sessão.
-    await user.click(screen.getByRole('button', { name: 'Convidar dono para Pizzaria Nova' }))
-    const dialog = await screen.findByRole('dialog')
-    await user.type(within(dialog).getByLabelText(/e-mail do novo dono/i), 'socio@pizzarianova.com')
-    await user.click(within(dialog).getByRole('button', { name: 'Enviar convite' }))
-    expect(await screen.findByText(/convites enviados: dona@pizzarianova.com, socio@pizzarianova.com/i)).toBeInTheDocument()
-  })
-
-  it('convida dono pelo identificador e trata restaurante inexistente (404) e e-mail repetido (409)', async () => {
-    await render()
-    const user = userEvent.setup()
-    const idField = await screen.findByLabelText(/identificador do restaurante/i)
-    const emailField = screen.getByLabelText(/e-mail do novo dono/i)
-
-    await user.type(idField, 'nao-existe')
-    await user.type(emailField, 'socio@bellavista.dev')
-    await user.click(screen.getByRole('button', { name: 'Enviar convite' }))
-    expect(await screen.findByText(/restaurante não encontrado/i)).toBeInTheDocument()
-
-    await user.clear(idField)
-    await user.type(idField, IDS.restaurant)
-    await user.clear(emailField)
-    await user.type(emailField, 'dono@bellavista.dev')
-    await user.click(screen.getByRole('button', { name: 'Enviar convite' }))
-    expect(await screen.findByText(/este e-mail já tem conta/i)).toBeInTheDocument()
-
-    await user.clear(emailField)
-    await user.type(emailField, 'socio@bellavista.dev')
-    await user.click(screen.getByRole('button', { name: 'Enviar convite' }))
-    expect(await screen.findByText('Restaurante informado pelo identificador')).toBeInTheDocument()
-    expect(screen.getByText(/convites enviados: socio@bellavista.dev/i)).toBeInTheDocument()
-  })
-
-  it('avisa quando o convite por identificador foi gravado mas o e-mail falhou', async () => {
-    await render()
-    const user = userEvent.setup()
-    failInviteEmail((request) => request.method === 'POST' && request.url.endsWith('/owners'))
-    await user.type(await screen.findByLabelText(/identificador do restaurante/i), IDS.restaurant)
-    await user.type(screen.getByLabelText(/e-mail do novo dono/i), 'socio@bellavista.dev')
-    await user.click(screen.getByRole('button', { name: 'Enviar convite' }))
-    expect(await screen.findByText(/gravado, mas o convite não foi enviado/i)).toBeInTheDocument()
-    expect(screen.getByText(/o e-mail já está registrado/i)).toBeInTheDocument()
-  })
-})
-
-describe('withOwner', () => {
-  it('cria a entrada, acumula donos sem duplicar e mantém o nome conhecido', () => {
-    const first = withOwner([], { id: 'r1', name: 'Cantina' }, { id: 'u1', email: 'a@x.com' })
-    const second = withOwner(first, { id: 'r1', name: null }, { id: 'u2', email: 'b@x.com' })
-    const third = withOwner(second, { id: 'r1', name: null }, { id: 'u2', email: 'b@x.com' })
-    expect(third).toEqual([
-      { id: 'r1', name: 'Cantina', owners: [{ id: 'u1', email: 'a@x.com' }, { id: 'u2', email: 'b@x.com' }] },
-    ])
   })
 })

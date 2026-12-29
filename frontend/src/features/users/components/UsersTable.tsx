@@ -3,9 +3,10 @@ import { DESKTOP_QUERY, useMediaQuery } from '@/shared/lib/useMediaQuery'
 import { Badge, type BadgeVariant } from '@/shared/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { ROLE_LABELS } from '@/entities/session'
-import { canChangeStatus, describeUnits, lockReason } from '../access'
+import { canChangeStatus, canIssueSetupLink, describeUnits, lockReason } from '../access'
 import { AccountStatusDialog } from './AccountStatusDialog'
 import { EditAccessDialog } from './EditAccessDialog'
+import { NewSetupLinkDialog } from './NewSetupLinkDialog'
 
 const STATUS: Record<AccountStatus, { label: string; variant: BadgeVariant }> = {
   active: { label: 'Ativo', variant: 'positive' },
@@ -15,7 +16,7 @@ const STATUS: Record<AccountStatus, { label: string; variant: BadgeVariant }> = 
 
 interface UsersTableProps {
   users: UserSummary[]
-  actor: { id: string; role: Role }
+  actor: { id: string; role: Role; impersonating: boolean }
   units: MyUnitResponse[]
 }
 
@@ -55,6 +56,7 @@ function UserCards({ users, actor, units }: UsersTableProps) {
               <p className="text-xs text-muted-foreground">{locked}</p>
             ) : (
               <div className="flex flex-wrap gap-2">
+                {canIssueSetupLink(user, actor, units) && <NewSetupLinkDialog user={user} size="default" />}
                 <EditAccessDialog user={user} actorRole={actor.role} units={units} size="default" />
                 {canChangeStatus(user, actor, units) && <AccountStatusDialog user={user} size="default" />}
               </div>
@@ -99,6 +101,7 @@ function UserRows({ users, actor, units }: UsersTableProps) {
                   <p className="text-right text-xs text-muted-foreground">{locked}</p>
                 ) : (
                   <div className="flex justify-end gap-2">
+                    {canIssueSetupLink(user, actor, units) && <NewSetupLinkDialog user={user} />}
                     <EditAccessDialog user={user} actorRole={actor.role} units={units} />
                     {canChangeStatus(user, actor, units) && <AccountStatusDialog user={user} />}
                   </div>

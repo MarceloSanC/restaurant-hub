@@ -319,6 +319,70 @@
     }
    }
   },
+  "/api/v1/restaurants/{restaurant_id}/owners/{user_id}": {
+   "patch": {
+    "tags": [
+     "identity"
+    ],
+    "summary": "Correct Owner Email",
+    "description": "Corrige o e-mail de um dono que ainda n\u00e3o definiu a senha, e o convida de novo.\n\nIssue #451, ADR 0.0.0040. A\u00e7\u00e3o de **plataforma** (`manage_platform`). Os links j\u00e1 enviados\ndeixam de valer e um convite novo sai para o endere\u00e7o do corpo; o endere\u00e7o igual ao\ngravado s\u00f3 reenvia. A resposta n\u00e3o carrega token nem link.\n\n- 404: a conta n\u00e3o existe, n\u00e3o \u00e9 dono, ou n\u00e3o \u00e9 deste restaurante.\n- 409: a conta j\u00e1 definiu a senha ou est\u00e1 desativada; ou o e-mail \u00e9 de outra conta, o mesmo\n  409 de `POST /restaurants/{id}/owners`.\n- 500: a corre\u00e7\u00e3o foi gravada e o e-mail n\u00e3o saiu. Repetir o pedido reenvia.",
+    "operationId": "correct_owner_email_api_v1_restaurants__restaurant_id__owners__user_id__patch",
+    "parameters": [
+     {
+      "name": "restaurant_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[^\\x00]+$",
+       "title": "Restaurant Id"
+      }
+     },
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[^\\x00]+$",
+       "title": "User Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CorrectOwnerEmailRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/restaurants/{restaurant_id}/units": {
    "post": {
     "tags": [
@@ -378,9 +442,9 @@
     "tags": [
      "identity"
     ],
-    "summary": "Change Unit Timezone",
-    "description": "Altera o fuso de uma unidade j\u00e1 criada \u2014 a\u00e7\u00e3o do `owner` (issue #236).\n\n`PATCH` sobre a unidade, endere\u00e7ada como na cria\u00e7\u00e3o: o restaurante do path \u00e9 o\ntenant alvo, e a unidade, filha dele. O corpo leva s\u00f3 o que muda (`timezone`); a\nresposta \u00e9 a unidade como ficou, a mesma `UnitResponse` da cria\u00e7\u00e3o.\n\nExige `manage_tenant`, como `POST /restaurants/{id}/units`. A unidade vai no\npedido de autoriza\u00e7\u00e3o: owner de outro tenant, unidade de outro restaurante e\nunidade inexistente recebem o mesmo 403 de corpo constante, antes do use case.\nA chave s\u00f3 \u00e9 conferida para quem passou da autoriza\u00e7\u00e3o: fora da base IANA \u00e9\n422 sem gravar. (Corpo sem `timezone` \u00e9 422 do FastAPI, que valida o corpo\nantes do handler \u2014 o formato n\u00e3o revela nada da base.)",
-    "operationId": "change_unit_timezone_api_v1_restaurants__restaurant_id__units__unit_id__patch",
+    "summary": "Update Unit",
+    "description": "Altera o nome e o fuso de uma unidade j\u00e1 criada \u2014 a\u00e7\u00e3o do `owner` (issues #236 e #451).\n\n`PATCH` sobre a unidade, endere\u00e7ada como na cria\u00e7\u00e3o: o restaurante do path \u00e9 o\ntenant alvo, e a unidade, filha dele. O corpo leva s\u00f3 o que muda (`name`, `timezone` ou\nos dois); a resposta \u00e9 a unidade como ficou, a mesma `UnitResponse` da cria\u00e7\u00e3o.\n\nExige `manage_tenant`, como `POST /restaurants/{id}/units`. A unidade vai no\npedido de autoriza\u00e7\u00e3o: owner de outro tenant, unidade de outro restaurante e\nunidade inexistente recebem o mesmo 403 de corpo constante, antes do use case.\nO valor s\u00f3 \u00e9 conferido para quem passou da autoriza\u00e7\u00e3o: nome inv\u00e1lido e chave\nfora da base IANA s\u00e3o 422 sem gravar. (Corpo vazio \u00e9 422 do FastAPI, que valida\no corpo antes do handler \u2014 o formato n\u00e3o revela nada da base.)",
+    "operationId": "update_unit_api_v1_restaurants__restaurant_id__units__unit_id__patch",
     "parameters": [
      {
       "name": "restaurant_id",
@@ -408,7 +472,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/ChangeUnitTimezoneRequest"
+        "$ref": "#/components/schemas/UpdateUnitRequest"
        }
       }
      }
@@ -685,6 +749,50 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/UserSummaryResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/users/{user_id}/setup-link": {
+   "post": {
+    "tags": [
+     "identity"
+    ],
+    "summary": "Reissue Setup Link",
+    "description": "Emite outro link para uma conta que ainda n\u00e3o definiu a senha (issue #451, ADR 0.0.0040).\n\nQuem poderia criar a conta, com o papel e as unidades dela, recebe o link para entregar em\nm\u00e3os; todo link anterior deixa de valer. A borda confere `view_users`; o resto depende da\nconta e \u00e9 do use case. A resposta \u00e9 credencial e n\u00e3o fica em cache.\n\n- 403 de corpo constante: papel ou unidade fora do alcance do ator, conta de outro\n  restaurante, conta inexistente, e a conta de um dono para o admin que age como dono.\n- 409: a conta j\u00e1 definiu a senha ou est\u00e1 desativada.",
+    "operationId": "reissue_setup_link_api_v1_users__user_id__setup_link_post",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[^\\x00]+$",
+       "title": "User Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SetupLinkResponse"
         }
        }
       }
@@ -7704,10 +7812,12 @@
      },
      "observed": {
       "type": "string",
+      "maxLength": 500,
       "title": "Observed"
      },
      "limit": {
       "type": "string",
+      "maxLength": 500,
       "title": "Limit"
      }
     },
@@ -7730,14 +7840,17 @@
      },
      "assignment_id": {
       "type": "string",
+      "maxLength": 200,
       "title": "Assignment Id"
      },
      "demand_id": {
       "type": "string",
+      "maxLength": 200,
       "title": "Demand Id"
      },
      "employee_id": {
       "type": "string",
+      "maxLength": 200,
       "title": "Employee Id"
      },
      "counts_toward_workload": {
@@ -7761,9 +7874,11 @@
     "properties": {
      "job_function_ids": {
       "items": {
-       "type": "string"
+       "type": "string",
+       "maxLength": 200
       },
       "type": "array",
+      "maxItems": 1000,
       "title": "Job Function Ids"
      }
     },
@@ -8247,6 +8362,7 @@
      },
      "demand_id": {
       "type": "string",
+      "maxLength": 200,
       "title": "Demand Id"
      },
      "quantity": {
@@ -8304,24 +8420,6 @@
     ],
     "title": "ChangeOrderStatusRequest",
     "description": "O estado novo, sobre a vers\u00e3o que a pessoa viu."
-   },
-   "ChangeUnitTimezoneRequest": {
-    "properties": {
-     "timezone": {
-      "type": "string",
-      "title": "Timezone",
-      "description": "Chave IANA do novo fuso da unidade (ex.: America/Manaus).",
-      "examples": [
-       "America/Manaus"
-      ]
-     }
-    },
-    "type": "object",
-    "required": [
-     "timezone"
-    ],
-    "title": "ChangeUnitTimezoneRequest",
-    "description": "Altera\u00e7\u00e3o do fuso de uma unidade j\u00e1 criada (issue #236).\n\nSem `restaurant_id` nem `unit_id`: os dois v\u00eam do path. `timezone` \u00e9\nobrigat\u00f3rio; chave fora da base IANA \u00e9 recusada pelo dom\u00ednio\n(`InvalidTimezoneError`, 422), como na cria\u00e7\u00e3o."
    },
    "ChangeWorkloadProfileRequest": {
     "properties": {
@@ -8539,6 +8637,7 @@
     "properties": {
      "token": {
       "type": "string",
+      "maxLength": 4096,
       "format": "password",
       "title": "Token",
       "writeOnly": true
@@ -8571,6 +8670,7 @@
     "properties": {
      "target_unit_id": {
       "type": "string",
+      "maxLength": 200,
       "title": "Target Unit Id"
      }
     },
@@ -8580,6 +8680,20 @@
     ],
     "title": "CopyEmployeeRequest",
     "description": "C\u00f3pia do funcion\u00e1rio para outra unidade.\n\n`target_unit_id` \u00e9 o **\u00fanico** identificador de unidade que chega pelo corpo,\ne a exce\u00e7\u00e3o \u00e9 leg\u00edtima: o destino \u00e9 escolha do usu\u00e1rio, e por isso \u00e9 o\n**segundo alvo de autoriza\u00e7\u00e3o** da rota (L-AG4), n\u00e3o um par\u00e2metro de\nconveni\u00eancia."
+   },
+   "CorrectOwnerEmailRequest": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "title": "Email"
+     }
+    },
+    "type": "object",
+    "required": [
+     "email"
+    ],
+    "title": "CorrectOwnerEmailRequest",
+    "description": "`PATCH /restaurants/{id}/owners/{id}` \u2014 o e-mail certo do dono convidado (issue #451)."
    },
    "CourierLinkResponse": {
     "properties": {
@@ -8891,18 +9005,22 @@
      },
      "job_function_ids": {
       "items": {
-       "type": "string"
+       "type": "string",
+       "maxLength": 200
       },
       "type": "array",
+      "maxItems": 1000,
       "title": "Job Function Ids"
      },
      "shift_preference": {
       "anyOf": [
        {
         "items": {
-         "type": "string"
+         "type": "string",
+         "maxLength": 60
         },
-        "type": "array"
+        "type": "array",
+        "maxItems": 1000
        },
        {
         "type": "null"
@@ -8949,9 +9067,11 @@
       "anyOf": [
        {
         "items": {
-         "type": "string"
+         "type": "string",
+         "maxLength": 200
         },
-        "type": "array"
+        "type": "array",
+        "maxItems": 1000
        },
        {
         "type": "null"
@@ -9031,6 +9151,7 @@
     "properties": {
      "courier_id": {
       "type": "string",
+      "maxLength": 200,
       "title": "Courier Id"
      },
      "stops": {
@@ -9038,6 +9159,7 @@
        "$ref": "#/components/schemas/StopRequest"
       },
       "type": "array",
+      "maxItems": 1000,
       "title": "Stops"
      }
     },
@@ -9088,6 +9210,7 @@
      },
      "timezone": {
       "type": "string",
+      "maxLength": 60,
       "title": "Timezone",
       "description": "Chave IANA do fuso da unidade (ex.: America/Manaus).",
       "default": "America/Sao_Paulo",
@@ -9118,14 +9241,17 @@
      },
      "role": {
       "type": "string",
+      "maxLength": 60,
       "title": "Role"
      },
      "unit_ids": {
       "items": {
        "type": "string",
+       "maxLength": 200,
        "pattern": "^[^\\x00]+$"
       },
       "type": "array",
+      "maxItems": 1000,
       "title": "Unit Ids"
      },
      "name": {
@@ -9258,6 +9384,7 @@
     "properties": {
      "product_id": {
       "type": "string",
+      "maxLength": 200,
       "title": "Product Id"
      },
      "quantity": {
@@ -9437,6 +9564,7 @@
      },
      "assignment_id": {
       "type": "string",
+      "maxLength": 200,
       "title": "Assignment Id"
      },
      "break_minutes": {
@@ -9470,14 +9598,17 @@
      },
      "demand_id": {
       "type": "string",
+      "maxLength": 200,
       "title": "Demand Id"
      },
      "band_id": {
       "type": "string",
+      "maxLength": 200,
       "title": "Band Id"
      },
      "job_function_id": {
       "type": "string",
+      "maxLength": 200,
       "title": "Job Function Id"
      },
      "quantity": {
@@ -9503,9 +9634,11 @@
       "anyOf": [
        {
         "items": {
-         "type": "string"
+         "type": "string",
+         "maxLength": 60
         },
-        "type": "array"
+        "type": "array",
+        "maxItems": 1000
        },
        {
         "type": "null"
@@ -9530,6 +9663,7 @@
      },
      "assignment_id": {
       "type": "string",
+      "maxLength": 200,
       "title": "Assignment Id"
      },
      "counts": {
@@ -9820,6 +9954,7 @@
      },
      "band_id": {
       "type": "string",
+      "maxLength": 200,
       "title": "Band Id"
      }
     },
@@ -9836,6 +9971,7 @@
     "properties": {
      "courier_id": {
       "type": "string",
+      "maxLength": 200,
       "title": "Courier Id"
      },
      "expected_version": {
@@ -9927,7 +10063,7 @@
      "setup_link"
     ],
     "title": "EmployeeLoginResponse",
-    "description": "A resposta de R17: o registro vinculado e, s\u00f3 no canal `link`, o segredo.\n\n`setup_link` \u00e9 `null` no canal `email` \u2014 o link foi por e-mail e a API n\u00e3o o\nrepete. No canal `link` \u00e9 o \u00fanico ponto em que o valor de um token de\ndefini\u00e7\u00e3o de senha sai por API (carve-out do ADR 3.5.0002), para quem acabou\nde provar `manage_staff` **e** `manage_users` sobre a unidade. \u00c9 `SetupLink`, e\na marca dele mant\u00e9m a resposta fora de cache (decis\u00e3o 6 do m\u00f3dulo)."
+    "description": "A resposta de R17: o registro vinculado e, s\u00f3 no canal `link`, o segredo.\n\n`setup_link` \u00e9 `null` no canal `email` \u2014 o link foi por e-mail e a API n\u00e3o o\nrepete. No canal `link` o valor de um token de defini\u00e7\u00e3o de senha sai por API\n(carve-out do ADR 3.5.0002; o outro \u00e9 a reemiss\u00e3o do ADR 0.0.0040), para quem\nacabou de provar `manage_staff` **e** `manage_users` sobre a unidade. \u00c9 `SetupLink`, e\na marca dele mant\u00e9m a resposta fora de cache (decis\u00e3o 6 do m\u00f3dulo)."
    },
    "EmployeeResponse": {
     "properties": {
@@ -10034,6 +10170,7 @@
      },
      "band_id": {
       "type": "string",
+      "maxLength": 200,
       "title": "Band Id"
      },
      "start": {
@@ -10646,6 +10783,7 @@
     "properties": {
      "restaurant_id": {
       "type": "string",
+      "maxLength": 200,
       "pattern": "^[^\\x00]+$",
       "title": "Restaurant Id"
      }
@@ -10873,14 +11011,17 @@
      },
      "role": {
       "type": "string",
+      "maxLength": 60,
       "title": "Role"
      },
      "unit_ids": {
       "items": {
        "type": "string",
+       "maxLength": 200,
        "pattern": "^[^\\x00]+$"
       },
       "type": "array",
+      "maxItems": 1000,
       "title": "Unit Ids"
      },
      "name": {
@@ -11153,6 +11294,7 @@
     "properties": {
      "person_ref": {
       "type": "string",
+      "maxLength": 200,
       "title": "Person Ref"
      },
      "before_first_punch": {
@@ -11185,6 +11327,7 @@
      },
      "ingredient_id": {
       "type": "string",
+      "maxLength": 200,
       "title": "Ingredient Id"
      },
      "factor": {
@@ -11549,6 +11692,7 @@
      },
      "password": {
       "type": "string",
+      "maxLength": 4096,
       "format": "password",
       "title": "Password",
       "writeOnly": true
@@ -11566,6 +11710,7 @@
     "properties": {
      "refresh_token": {
       "type": "string",
+      "maxLength": 4096,
       "format": "password",
       "title": "Refresh Token",
       "writeOnly": true
@@ -12184,10 +12329,12 @@
     "properties": {
      "week_start": {
       "type": "string",
+      "maxLength": 60,
       "title": "Week Start"
      },
      "day_cutoff": {
       "type": "string",
+      "maxLength": 60,
       "title": "Day Cutoff"
      }
     },
@@ -12204,6 +12351,7 @@
     "properties": {
      "product_id": {
       "type": "string",
+      "maxLength": 200,
       "title": "Product Id"
      },
      "quantity": {
@@ -12421,6 +12569,7 @@
     "properties": {
      "visit_id": {
       "type": "string",
+      "maxLength": 200,
       "title": "Visit Id"
      },
      "request_id": {
@@ -12454,6 +12603,7 @@
        "$ref": "#/components/schemas/OrderItemRequest"
       },
       "type": "array",
+      "maxItems": 1000,
       "title": "Items"
      },
      "request_id": {
@@ -12477,6 +12627,41 @@
     "title": "PlaceOrderRequest",
     "description": "O que a mesa pediu desta vez.\n\n`request_id` \u00e9 um UUID sorteado na tela para este envio: repeti-lo com o mesmo valor devolve o\npedido j\u00e1 lan\u00e7ado. Sem ele, cada envio \u00e9 um pedido."
    },
+   "PlatformOwnerResponse": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "status": {
+      "$ref": "#/components/schemas/AccountStatus"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "email",
+     "name",
+     "status"
+    ],
+    "title": "PlatformOwnerResponse",
+    "description": "Um dono no diret\u00f3rio da plataforma. `pending`: ainda n\u00e3o definiu a senha (issue #451)."
+   },
    "PlatformRestaurantResponse": {
     "properties": {
      "id": {
@@ -12493,16 +12678,24 @@
       },
       "type": "array",
       "title": "Units"
+     },
+     "owners": {
+      "items": {
+       "$ref": "#/components/schemas/PlatformOwnerResponse"
+      },
+      "type": "array",
+      "title": "Owners"
      }
     },
     "type": "object",
     "required": [
      "id",
      "name",
-     "units"
+     "units",
+     "owners"
     ],
     "title": "PlatformRestaurantResponse",
-    "description": "Um restaurante do diret\u00f3rio da plataforma, com as unidades em ordem de nome."
+    "description": "Um restaurante do diret\u00f3rio da plataforma: unidades em ordem de nome, donos em ordem de\ne-mail."
    },
    "PlatformUnitResponse": {
     "properties": {
@@ -12536,6 +12729,7 @@
      },
      "mode": {
       "type": "string",
+      "maxLength": 60,
       "title": "Mode"
      }
     },
@@ -12765,6 +12959,7 @@
      },
      "product_id": {
       "type": "string",
+      "maxLength": 200,
       "title": "Product Id"
      }
     },
@@ -13193,6 +13388,7 @@
     "properties": {
      "ingredient_id": {
       "type": "string",
+      "maxLength": 200,
       "title": "Ingredient Id"
      },
      "quantity": {
@@ -13358,6 +13554,7 @@
      },
      "band_id": {
       "type": "string",
+      "maxLength": 200,
       "title": "Band Id"
      },
      "break_minutes": {
@@ -13379,6 +13576,7 @@
     "properties": {
      "refresh_token": {
       "type": "string",
+      "maxLength": 4096,
       "format": "password",
       "title": "Refresh Token",
       "writeOnly": true
@@ -13521,6 +13719,7 @@
      },
      "band_id": {
       "type": "string",
+      "maxLength": 200,
       "title": "Band Id"
      },
      "start": {
@@ -14007,6 +14206,7 @@
        "$ref": "#/components/schemas/RecipeItemRequest"
       },
       "type": "array",
+      "maxItems": 1000,
       "title": "Items"
      },
      "expected_version": {
@@ -14138,9 +14338,11 @@
       "anyOf": [
        {
         "items": {
-         "type": "string"
+         "type": "string",
+         "maxLength": 200
         },
-        "type": "array"
+        "type": "array",
+        "maxItems": 1000
        },
        {
         "type": "null"
@@ -14191,6 +14393,7 @@
     "properties": {
      "token": {
       "type": "string",
+      "maxLength": 4096,
       "format": "password",
       "title": "Token",
       "writeOnly": true
@@ -14283,6 +14486,21 @@
     "title": "SettledBy",
     "description": "Pela equipe, com conta, ou pelo link do entregador, que n\u00e3o \u00e9 conta de ningu\u00e9m."
    },
+   "SetupLinkResponse": {
+    "properties": {
+     "setup_link": {
+      "type": "string",
+      "title": "Setup Link",
+      "x-credential": true
+     }
+    },
+    "type": "object",
+    "required": [
+     "setup_link"
+    ],
+    "title": "SetupLinkResponse",
+    "description": "O link de defini\u00e7\u00e3o de senha, para entregar em m\u00e3os (issue #451). Sai uma vez s\u00f3."
+   },
    "ShiftStatus": {
     "type": "string",
     "enum": [
@@ -14369,6 +14587,7 @@
      },
      "accepted_terms_version": {
       "type": "string",
+      "maxLength": 60,
       "title": "Accepted Terms Version"
      }
     },
@@ -14675,6 +14894,7 @@
     "properties": {
      "delivery_id": {
       "type": "string",
+      "maxLength": 200,
       "title": "Delivery Id"
      },
      "expected_version": {
@@ -14988,6 +15208,7 @@
     "properties": {
      "source_id": {
       "type": "string",
+      "maxLength": 200,
       "title": "Source Id"
      }
     },
@@ -15407,6 +15628,7 @@
      },
      "assignment_id": {
       "type": "string",
+      "maxLength": 200,
       "title": "Assignment Id"
      }
     },
@@ -15630,6 +15852,7 @@
        "type": "boolean"
       },
       "type": "object",
+      "maxProperties": 1000,
       "title": "Modules",
       "description": "Cada m\u00f3dulo do produto e se fica ligado.",
       "examples": [
@@ -15712,6 +15935,7 @@
     "properties": {
      "courier_id": {
       "type": "string",
+      "maxLength": 200,
       "title": "Courier Id"
      },
      "stops": {
@@ -15719,6 +15943,7 @@
        "$ref": "#/components/schemas/StopRequest"
       },
       "type": "array",
+      "maxItems": 1000,
       "title": "Stops"
      },
      "expected_version": {
@@ -15795,12 +16020,48 @@
     "title": "UpdateTableRequest",
     "description": "O que muda na mesa; campo ausente ou nulo fica como est\u00e1."
    },
+   "UpdateUnitRequest": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name",
+      "description": "O novo nome da unidade."
+     },
+     "timezone": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 60
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Timezone",
+      "description": "Chave IANA do novo fuso da unidade (ex.: America/Manaus).",
+      "examples": [
+       "America/Manaus"
+      ]
+     }
+    },
+    "type": "object",
+    "title": "UpdateUnitRequest",
+    "description": "Altera\u00e7\u00e3o do nome e do fuso de uma unidade j\u00e1 criada (issues #236 e #451).\n\nSem `restaurant_id` nem `unit_id`: os dois v\u00eam do path. S\u00f3 o que muda: campo ausente ou\n`null` mant\u00e9m o gravado, e o corpo precisa trazer ao menos um dos dois. Nome inv\u00e1lido e\nchave fora da base IANA s\u00e3o recusados pelo dom\u00ednio (422), como na cria\u00e7\u00e3o."
+   },
    "UpdateUserAccessRequest": {
     "properties": {
      "role": {
       "anyOf": [
        {
-        "type": "string"
+        "type": "string",
+        "maxLength": 60
        },
        {
         "type": "null"
@@ -15813,9 +16074,11 @@
        {
         "items": {
          "type": "string",
+         "maxLength": 200,
          "pattern": "^[^\\x00]+$"
         },
-        "type": "array"
+        "type": "array",
+        "maxItems": 1000
        },
        {
         "type": "null"
@@ -15986,6 +16249,7 @@
      },
      "workload_direction": {
       "type": "string",
+      "maxLength": 60,
       "title": "Workload Direction"
      }
     },
@@ -16053,12 +16317,14 @@
     "properties": {
      "policy": {
       "type": "string",
+      "maxLength": 60,
       "title": "Policy"
      },
      "employee_id": {
       "anyOf": [
        {
-        "type": "string"
+        "type": "string",
+        "maxLength": 200
        },
        {
         "type": "null"
@@ -16069,7 +16335,8 @@
      "demand_id": {
       "anyOf": [
        {
-        "type": "string"
+        "type": "string",
+        "maxLength": 200
        },
        {
         "type": "null"
@@ -16083,13 +16350,16 @@
        "format": "date"
       },
       "type": "array",
+      "maxItems": 1000,
       "title": "Operational Days"
      },
      "assignment_ids": {
       "items": {
-       "type": "string"
+       "type": "string",
+       "maxLength": 200
       },
       "type": "array",
+      "maxItems": 1000,
       "title": "Assignment Ids"
      }
     },
@@ -16243,6 +16513,7 @@
      },
      "demand_id": {
       "type": "string",
+      "maxLength": 200,
       "title": "Demand Id"
      }
     },

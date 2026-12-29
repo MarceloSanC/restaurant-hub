@@ -1,5 +1,12 @@
 import { apiFetch } from '@/shared/api/client'
-import type { CreateUserRequest, InviteUserRequest, UpdateUserAccessRequest, UserResponse, UserSummary } from '@/shared/api/schema'
+import type {
+  CreateUserRequest,
+  InviteUserRequest,
+  SetupLinkResponse,
+  UpdateUserAccessRequest,
+  UserResponse,
+  UserSummary,
+} from '@/shared/api/schema'
 
 /** Contas do restaurante: Usuários e acessos as gerencia; o histórico do estoque lê quem lançou. */
 export const usersApi = {
@@ -15,6 +22,10 @@ export const usersApi = {
   /** IMPLEMENTADO (backend #328) — papel e unidades; só o que muda. */
   updateAccess: (userId: string, body: UpdateUserAccessRequest) =>
     apiFetch<UserSummary>(`/users/${encodeURIComponent(userId)}`, { method: 'PATCH', body }),
+
+  /** IMPLEMENTADO (backend #451) — link novo de conta sem senha; os anteriores param de valer. */
+  reissueSetupLink: (userId: string) =>
+    apiFetch<SetupLinkResponse>(`/users/${encodeURIComponent(userId)}/setup-link`, { method: 'POST' }),
 
   /** IMPLEMENTADO (backend #259) — corta o acesso na hora; pedir de novo não muda nada. */
   deactivate: (userId: string) =>

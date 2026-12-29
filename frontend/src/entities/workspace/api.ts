@@ -1,5 +1,5 @@
 import { apiFetch } from '@/shared/api/client'
-import type { ChangeUnitTimezoneRequest, CreateUnitRequest, MeResponse, UnitResponse } from '@/shared/api/schema'
+import type { CreateUnitRequest, MeResponse, UnitResponse, UpdateUnitRequest } from '@/shared/api/schema'
 
 export const DEFAULT_TIMEZONE = 'America/Sao_Paulo'
 
@@ -11,8 +11,8 @@ export const workspaceApi = {
   createUnit: (restaurantId: string, body: CreateUnitRequest) =>
     apiFetch<UnitResponse>(`/restaurants/${encodeURIComponent(restaurantId)}/units`, { method: 'POST', body }),
 
-  /** IMPLEMENTADO — só o dono (backend #236, ADR 0.0.0032). Muda só o fuso: renomear não existe na API. */
-  changeUnitTimezone: (restaurantId: string, unitId: string, body: ChangeUnitTimezoneRequest) =>
+  /** IMPLEMENTADO — só o dono (backend #236 e #451, ADR 0.0.0032). Mande só o que muda: nome, fuso ou os dois. */
+  updateUnit: (restaurantId: string, unitId: string, body: UpdateUnitRequest) =>
     apiFetch<UnitResponse>(`/restaurants/${encodeURIComponent(restaurantId)}/units/${encodeURIComponent(unitId)}`, {
       method: 'PATCH',
       body,

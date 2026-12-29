@@ -36,6 +36,20 @@ export function canChangeStatus(user: UserSummary, actor: { id: string; role: Ro
 }
 
 /**
+ * Se o ator pode gerar o link de definição de senha desta conta. Espelha o servidor (ADR 0.0.0040 do
+ * backend): conta sem senha, e o alcance de quem a criaria. O admin que entrou como dono não recebe o
+ * link de um dono.
+ */
+export function canIssueSetupLink(
+  user: UserSummary,
+  actor: { id: string; role: Role; impersonating: boolean },
+  units: MyUnitResponse[],
+): boolean {
+  if (actor.impersonating && user.role === 'owner') return false
+  return user.status === 'pending' && lockReason(user, actor, units) === null
+}
+
+/**
  * Corpo do `PATCH /users/{id}` só com o que mudou, ou `null` se nada mudou (corpo vazio é
  * 422). Omitir o que ficou igual evita desfazer a edição que outra pessoa salvou no meio-tempo.
  */

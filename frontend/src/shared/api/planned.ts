@@ -11,7 +11,6 @@
  */
 import type { PlannedRef } from './errors'
 import type {
-  AccountStatus,
   EmployeeResponse,
   JobFunctionResponse,
   UnitResponse,
@@ -24,27 +23,10 @@ import type {
  * backend (pedido registrado em docs/backend-requests.md).
  */
 export const PLANNED = {
-  restaurantList: { stage: null, title: 'A listagem de restaurantes da plataforma' },
-  ownerEmailFix: { stage: null, title: 'A correção do e-mail de um dono com convite pendente (issue #172)' },
   scheduleChanges: { stage: null, title: 'A trilha de alterações da escala (quem mudou, quando)' },
 } as const satisfies Record<string, PlannedRef>
 
 export type PlannedKey = keyof typeof PLANNED
-
-// ── identity: lacunas ───────────────────────────────────────────────────────
-export interface RestaurantRef {
-  id: string
-  name: string
-}
-
-export interface RestaurantSummary extends RestaurantRef {
-  owners: Array<UserResponse & { status: AccountStatus }>
-  unit_count: number
-}
-
-export interface CorrectOwnerEmailRequest {
-  email: string
-}
 
 // ── módulos (Steps 9–13) ────────────────────────────────────────────────────
 /** Id de rota e de catálogo na SPA; a API chama `table-orders` de `ordering` (`entities/modules`). */

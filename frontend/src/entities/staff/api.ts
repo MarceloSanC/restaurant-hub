@@ -75,7 +75,7 @@ export const staffApi = {
     apiFetch<Employee>(`${emp(unitId, employeeId)}/rehire`, { method: 'POST' }),
   copyToUnit: (unitId: string, employeeId: string, targetUnitId: string) =>
     apiFetch<Employee>(`${emp(unitId, employeeId)}/copies`, { method: 'POST', body: { target_unit_id: targetUnitId } }),
-  /** `setup_link` só vem no canal `link`, UMA vez — não há rota que o reemita. */
+  /** `setup_link` só vem no canal `link`, UMA vez; outro sai em `usersApi.reissueSetupLink`. */
   createLogin: (unitId: string, employeeId: string, body: CreateLoginRequest) =>
     apiFetch<EmployeeLoginResponse>(`${emp(unitId, employeeId)}/login`, { method: 'POST', body }),
 

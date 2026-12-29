@@ -191,7 +191,7 @@ describe('workspaceApi / workspaceKeys', () => {
       url: '/api/v1/restaurants/r%201%2Fx/units',
       body: { name: 'Centro', timezone: 'America/Sao_Paulo' },
     })
-    await workspaceApi.changeUnitTimezone('r 1/x', 'u/1', { timezone: 'America/Manaus' })
+    await workspaceApi.updateUnit('r 1/x', 'u/1', { timezone: 'America/Manaus' })
     expect(capture.last()).toMatchObject({
       method: 'PATCH',
       url: '/api/v1/restaurants/r%201%2Fx/units/u%2F1',
@@ -200,11 +200,11 @@ describe('workspaceApi / workspaceKeys', () => {
     capture.restore()
   })
 
-  it('modo live: me, createUnit e changeUnitTimezone são reais (vão à rede)', async () => {
+  it('modo live: me, createUnit e updateUnit são reais (vão à rede)', async () => {
     envState.apiMode = 'live'
     const capture = captureTransport(() => ({ status: 201, body: { id: 'u', restaurant_id: 'r', name: 'Centro', timezone: 'America/Sao_Paulo' } }))
     await expect(workspaceApi.createUnit('r', { name: 'Centro', timezone: 'America/Sao_Paulo' })).resolves.toMatchObject({ id: 'u' })
-    await workspaceApi.changeUnitTimezone('r', 'u', { timezone: 'America/Manaus' })
+    await workspaceApi.updateUnit('r', 'u', { timezone: 'America/Manaus' })
     await workspaceApi.me()
     expect(capture.requests.map((r) => r.url)).toEqual(['/api/v1/restaurants/r/units', '/api/v1/restaurants/r/units/u', '/api/v1/me'])
     capture.restore()

@@ -17,13 +17,14 @@ const FORBIDDEN = new ApiError({ status: 403, type: 'forbidden' })
 /**
  * Configurações → Usuários e acessos (`manage_users`: dono, gerente e RH).
  *
- * Listar, convidar, criar com senha, editar papel e unidades (backend #328) e desativar ou reativar
- * a conta (backend #259: dono e RH). O servidor decide quais contas cada papel vê; a tela só oferece
- * o que ele aceitaria (`lockReason`, `canChangeStatus`).
+ * Listar, convidar, criar com senha, editar papel e unidades (backend #328), desativar ou reativar a
+ * conta (backend #259: dono e RH) e gerar o link de quem ainda não tem senha (#451). O servidor decide
+ * quais contas cada papel vê; a tela só oferece o que ele aceitaria (`lockReason`, `canChangeStatus`,
+ * `canIssueSetupLink`).
  */
 export function UsersSettingsPage() {
   useDocumentTitle('Usuários e acessos')
-  const { can, role, userId } = useSession()
+  const { can, role, userId, impersonation } = useSession()
   const workspace = useWorkspace()
 
   if (!can('manage_users') || !role || !userId) return <ErrorState error={FORBIDDEN} />
@@ -47,13 +48,13 @@ export function UsersSettingsPage() {
         </div>
       </CardHeader>
       <CardContent>
-        <UsersList actor={{ id: userId, role }} units={units} />
+        <UsersList actor={{ id: userId, role, impersonating: impersonation !== null }} units={units} />
       </CardContent>
     </Card>
   )
 }
 
-function UsersList({ actor, units }: { actor: { id: string; role: Role }; units: MyUnitResponse[] }) {
+function UsersList({ actor, units }: { actor: { id: string; role: Role; impersonating: boolean }; units: MyUnitResponse[] }) {
   const list = useQuery({ queryKey: usersKeys.list(), queryFn: usersApi.list })
 
   if (list.isPending) {

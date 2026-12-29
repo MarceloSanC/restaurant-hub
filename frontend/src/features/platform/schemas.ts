@@ -12,10 +12,7 @@ const emailField = z
   .max(254, 'E-mail longo demais.')
   .regex(EMAIL_RE, 'Informe um e-mail válido, como nome@restaurante.com.')
 
-/**
- * Limite do CLIENTE (A.7/A.9): o servidor só recusa nome vazio — sem teto de tamanho nem
- * checagem de caracteres de controle —, então a SPA impõe um teto razoável antes de enviar.
- */
+/** O teto do servidor (backend #451). Os caracteres de controle, só o cliente recusa. */
 export const RESTAURANT_NAME_MAX = 120
 
 const restaurantNameField = z
@@ -30,15 +27,3 @@ export type ProvisionValues = z.infer<typeof provisionSchema>
 
 export const ownerEmailSchema = z.object({ email: emailField })
 export type OwnerEmailValues = z.infer<typeof ownerEmailSchema>
-
-/** Ids são strings opacas (UUID gerado pelo servidor): só exigimos que não haja espaço. */
-export const inviteByIdSchema = z.object({
-  restaurantId: z
-    .string()
-    .trim()
-    .min(1, 'Informe o identificador do restaurante.')
-    .max(100, 'Identificador longo demais.')
-    .regex(/^\S+$/, 'O identificador não tem espaços.'),
-  email: emailField,
-})
-export type InviteByIdValues = z.infer<typeof inviteByIdSchema>

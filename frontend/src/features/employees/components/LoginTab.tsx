@@ -15,10 +15,10 @@ import { Input } from '@/shared/ui/input'
 import { toast } from '@/shared/ui/misc'
 import { useSession } from '@/entities/session'
 import { staffApi, staffKeys } from '@/entities/staff'
+import type { IssuedSetupLink } from '@/entities/users'
 import { useCreateLogin, useEmployeeWrite } from '../api/employees'
 import { employeeErrorMessage, isLoginDeliveryFailure } from '../lib/messages'
 import { createLoginSchema, linkLoginSchema, type CreateLoginValues, type LinkLoginValues } from '../schemas'
-import type { IssuedSetupLink } from './SetupLinkDialog'
 
 interface LoginTabProps {
   unitId: string
@@ -110,8 +110,8 @@ function OutcomeNotice({ outcome }: { outcome: Outcome | null }) {
     case 'link':
       return (
         <Callout tone="positive" title={`Login criado para ${outcome.email}`}>
-          O link de acesso vale 7 dias e não pode ser exibido de novo. Se ele se perder, a pessoa usa “Esqueci minha senha”
-          na tela de login.
+          O link de acesso vale 7 dias e não pode ser exibido de novo. Se ele se perder, gere outro em Configurações,
+          “Usuários e acessos”.
         </Callout>
       )
     case 'delivery-failed':
@@ -202,7 +202,7 @@ function CreateLoginCard({
       const result = await create.mutateAsync({ email, delivery })
       if (result.setupLink) {
         onOutcome({ kind: 'link', email })
-        onSetupLink({ link: result.setupLink, email, employeeName: employee.name })
+        onSetupLink({ link: result.setupLink, email, name: employee.name })
         toast.success('Link de acesso gerado.')
       } else {
         onOutcome({ kind: 'invited', email })

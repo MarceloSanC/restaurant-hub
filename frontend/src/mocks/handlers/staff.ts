@@ -36,6 +36,7 @@ const byName = <T extends { name: string; id: string }>(a: T, b: T) => compareBy
 function checkName(name: string, entity: 'funcionário' | 'função de trabalho'): void {
   if (name.trim() === '') throw unprocessable('staff_error', `nome de ${entity} não pode ser vazio`)
   if (name.includes('\u0000')) throw unprocessable('staff_error', `nome de ${entity} não pode conter o byte NUL`)
+  if (name.length > 120) throw unprocessable('staff_error', `nome de ${entity} pode ter no máximo 120 caracteres`)
 }
 
 function checkId(value: string | undefined, entity: string): string {
@@ -63,7 +64,7 @@ function toWorkload(shape: WorkloadShape): WorkloadProfile {
   if (shape.type === 'on_demand') return { type: 'on_demand' }
   const text = shape.weekly_hours
   const n = Number(text)
-  if (!/^\d+(\.\d+)?$/.test(text) || !(n > 0) || !Number.isFinite(n)) {
+  if (!/^\d+(\.\d+)?$/.test(text) || !(n > 0) || n > 168 || text.length > 40) {
     throw unprocessable('staff_error', `carga semanal contratada inválida: '${text}' (deve ser > 0 e finita)`)
   }
   return { type: 'fixed', weekly_hours: text }

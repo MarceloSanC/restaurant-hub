@@ -591,9 +591,11 @@ async function runAccount(account) {
     // 10. Restaurantes da plataforma: só o admin.
     await step('restaurantes', async () => {
       await visit(page, '/plataforma/restaurantes', 'Restaurantes')
-      const restricted = (await mainText(page)).includes('Área restrita')
+      const text = await mainText(page)
+      const restricted = text.includes('Área restrita')
       const expected = can('manage_platform')
-      report(restricted !== expected, label, `restaurantes: ${expected ? 'acessível' : '"Área restrita"'}`, restricted ? 'mostrou Área restrita' : 'não restringiu')
+      const broken = /Prévia|em desenvolvimento|Não foi possível carregar/.test(text)
+      report(restricted !== expected && !broken, label, `restaurantes: ${expected ? 'lista da rota real' : '"Área restrita"'}`, text.slice(0, 160))
     })
 
     // Assinaturas da plataforma (GET /platform/subscriptions): só o admin. Não marca pagamento.
@@ -655,13 +657,14 @@ async function runAccount(account) {
       })
     }
 
-    // 14. Unidades: só o dono; troca de fuso oferecida (issue #236 do backend), renomear não.
+    // 14. Unidades: só o dono; renomear e trocar o fuso oferecidos (issues #451 e #236 do backend).
     if (can('manage_tenant')) {
       await step('unidades', async () => {
         await visit(page, '/configuracoes/unidades', null)
         const text = await settingsText(page)
         const live = !/Prévia|em desenvolvimento|ainda não disponível|Não foi possível carregar/.test(text)
-        report(live && text.includes('Trocar fuso'), label, 'unidades: "Trocar fuso" presente, sem selo de prévia', text.slice(0, 160))
+        const offered = text.includes('Renomear') && text.includes('Trocar fuso')
+        report(live && offered, label, 'unidades: "Renomear" e "Trocar fuso" presentes, sem selo de prévia', text.slice(0, 160))
       })
     }
 

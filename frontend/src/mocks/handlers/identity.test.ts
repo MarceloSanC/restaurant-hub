@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiFetch, configureAuth } from '@/shared/api/client'
-import type { RestaurantSummary } from '@/shared/api/planned'
-import type { MeResponse, PlatformRestaurant, ProvisionedRestaurantResponse, Role, TokenResponse, UnitResponse, UserResponse, UserSummary } from '@/shared/api/schema'
+import type { MeResponse, PlatformRestaurant, ProvisionedRestaurantResponse, Role, SetupLinkResponse, TokenResponse, UnitResponse, UserResponse, UserSummary } from '@/shared/api/schema'
 import { fetchTransport, setTransport } from '@/shared/api/transport'
 import { apiFailure, connectStoredSessionAuth, loginTokens, toStoredSession, writeStoredSession } from '@/test/helpers'
 import { IDS, installMock, loginAs, TEST_ACCOUNTS, type TestAccount } from '@/test/render'
@@ -368,7 +367,9 @@ describe('rotas protegidas — autenticação', () => {
     ['GET', '/users'],
     ['PATCH', '/users/qualquer'],
     ['PATCH', '/restaurants/r/units/u'],
-    ['GET', '/restaurants'],
+    ['GET', '/platform/restaurants'],
+    ['PATCH', '/restaurants/r/owners/u'],
+    ['POST', '/users/qualquer/setup-link'],
   ] as const)('%s %s sem credencial → 401, mesmo com corpo inválido', async (method, path) => {
     anonymous()
     expect(await apiFailure(apiFetch(path, { method, body: method === 'GET' ? undefined : { lixo: true } }))).toMatchObject(UNAUTHORIZED)
@@ -949,22 +950,8 @@ describe('GET /me (REAL — backend #258, ADR 0.0.0026)', () => {
   })
 })
 
-describe('lacunas servidas só no mock (previstas): listagem de restaurantes e correção de e-mail', () => {
-  it('GET /restaurants: só o admin; traz donos (com status) e contagem de unidades', async () => {
-    await loginAs('admin')
-    expect(await apiFetch<RestaurantSummary[]>('/restaurants')).toEqual([
-      {
-        id: IDS.restaurant,
-        name: 'Cantina Bella Vista',
-        unit_count: 2,
-        owners: [{ id: IDS.users.owner, email: TEST_ACCOUNTS.owner, role: 'owner', tenant_id: IDS.restaurant, unit_ids: [], status: 'active' }],
-      },
-    ])
-    await loginAs('owner')
-    expect(await apiFailure(apiFetch('/restaurants'))).toMatchObject(FORBIDDEN)
-  })
-
-  it('PATCH /restaurants/{id}/owners/{userId} (issue #172): corrige o e-mail do dono PENDENTE e reemite o convite', async () => {
+describe('correção do e-mail do dono convidado (real — backend #451, ADR 0.0.0040)', () => {
+  it('corrige o e-mail do dono PENDENTE e reemite o convite', async () => {
     await loginAs('admin')
     const created = await post<ProvisionedRestaurantResponse>('/restaurants', { name: 'Novo', owner: { email: 'errado@x.dev' } })
     const path = `/restaurants/${created.id}/owners/${created.owner.id}`
@@ -982,21 +969,74 @@ describe('lacunas servidas só no mock (previstas): listagem de restaurantes e c
     await loginAs('owner')
     expect(await apiFailure(patch(path, { email: 'a@x.dev' }))).toMatchObject(FORBIDDEN)
   })
+
+  it('o mesmo endereço reenvia o convite; a conta desativada é recusada', async () => {
+    await loginAs('admin')
+    const created = await post<ProvisionedRestaurantResponse>('/restaurants', { name: 'Novo', owner: { email: 'dona@x.dev' } })
+    const path = `/restaurants/${created.id}/owners/${created.owner.id}`
+    await patch<UserResponse>(path, { email: 'dona@x.dev' })
+    const [second, first] = await outbox()
+    expect([second?.to, first?.to]).toEqual(['dona@x.dev', 'dona@x.dev'])
+    expect(second?.link).not.toBe(first?.link)
+
+    const account = getDb().users.find((u) => u.id === created.owner.id)
+    if (account) account.status = 'disabled'
+    expect(await apiFailure(patch(path, { email: 'dona@x.dev' }))).toMatchObject({ status: 409 })
+  })
 })
 
-describe('PATCH /restaurants/{r}/units/{u} (real — backend #236, ADR 0.0.0032)', () => {
-  const path = `/restaurants/${IDS.restaurant}/units/${IDS.centro}`
+describe('POST /users/{id}/setup-link (real — backend #451, ADR 0.0.0040)', () => {
+  const reissue = (id: string) => post<SetupLinkResponse>(`/users/${id}/setup-link`, undefined)
+  const invite = (role: string, unit_ids: string[]) =>
+    post<UserResponse>('/users/invitations', { email: `${role}.convidado@x.dev`, role, unit_ids })
+  const define = (link: string | null | undefined) => pub('/auth/password', { token: tokenOf(link), password: 'nova-senha-123' })
 
-  it('dono troca o fuso e recebe a unidade; o nome não muda por aqui', async () => {
-    await loginAs('owner')
-    const expected = { id: IDS.centro, restaurant_id: IDS.restaurant, name: 'Centro', timezone: 'America/Manaus' }
-    expect(await patch<UnitResponse>(path, { timezone: 'America/Manaus', name: 'Matriz' })).toEqual(expected)
-    expect((await apiFetch<MeResponse>('/me')).units.find((u) => u.id === IDS.centro)).toEqual({ id: IDS.centro, name: 'Centro', timezone: 'America/Manaus' })
+  it('devolve um link que vale e derruba os anteriores, sem mandar e-mail', async () => {
+    await loginAs('manager')
+    const account = await invite('employee', [IDS.centro])
+    const sent = await outbox()
+    const first = await reissue(account.id)
+    const second = await reissue(account.id)
+    expect(await outbox()).toHaveLength(sent.length)
+    for (const old of [sent[0]?.link, first.setup_link]) expect(await apiFailure(define(old))).toMatchObject(UNAUTHORIZED)
+    await define(second.setup_link)
+    // Com senha, não há mais link a gerar.
+    expect(await apiFailure(reissue(account.id))).toMatchObject({ status: 409, type: 'identity_error' })
   })
 
-  it('sem timezone → 422 de schema; fora da base IANA → 422 de domínio', async () => {
+  it('só quem criaria a conta como ela está; alheia e inexistente são o mesmo 403', async () => {
     await loginAs('owner')
-    expect(await apiFailure(patch(path, { name: 'Matriz' }))).toMatchObject(SCHEMA)
+    const manager = await invite('manager', [IDS.centro])
+    const elsewhere = await invite('employee', [IDS.shopping])
+    const partner = await invite('owner', [])
+    await loginAs('manager')
+    for (const id of [elsewhere.id, partner.id, 'nao-existe']) expect(await apiFailure(reissue(id)), id).toMatchObject(FORBIDDEN)
+    await loginAs('employee')
+    expect(await apiFailure(reissue(manager.id))).toMatchObject(FORBIDDEN)
+
+    await loginAs('admin')
+    writeStoredSession(toStoredSession(await post<TokenResponse>('/auth/impersonation', { restaurant_id: IDS.restaurant })))
+    expect(await apiFailure(reissue(partner.id))).toMatchObject(FORBIDDEN)
+    await expect(reissue(manager.id)).resolves.toMatchObject({ setup_link: expect.any(String) as string })
+  })
+})
+
+describe('PATCH /restaurants/{r}/units/{u} (real — backend #236 e #451, ADR 0.0.0032)', () => {
+  const path = `/restaurants/${IDS.restaurant}/units/${IDS.centro}`
+
+  it('dono muda o fuso, o nome ou os dois; o que não veio fica como estava', async () => {
+    await loginAs('owner')
+    const unit = { id: IDS.centro, restaurant_id: IDS.restaurant, name: 'Centro', timezone: 'America/Manaus' }
+    expect(await patch<UnitResponse>(path, { timezone: 'America/Manaus' })).toEqual(unit)
+    expect(await patch<UnitResponse>(path, { name: 'Matriz' })).toEqual({ ...unit, name: 'Matriz' })
+    expect(await patch<UnitResponse>(path, { name: 'Praça', timezone: 'America/Belem' })).toEqual({ ...unit, name: 'Praça', timezone: 'America/Belem' })
+    expect((await apiFetch<MeResponse>('/me')).units.find((u) => u.id === IDS.centro)).toEqual({ id: IDS.centro, name: 'Praça', timezone: 'America/Belem' })
+  })
+
+  it('corpo vazio → 422 de schema; nome vazio, nome acima do teto e fuso fora da base IANA → 422 de domínio', async () => {
+    await loginAs('owner')
+    expect(await apiFailure(patch(path, {}))).toMatchObject(SCHEMA)
+    for (const name of ['  ', 'n'.repeat(121)]) expect(await apiFailure(patch(path, { name }))).toMatchObject({ status: 422, type: 'identity_error' })
     expect(await apiFailure(patch(path, { timezone: 'Marte/Olympus' }))).toMatchObject({ status: 422, type: 'identity_error' })
   })
 
@@ -1190,11 +1230,11 @@ describe('acesso do admin a um restaurante (previsto — issue #13)', () => {
   const adopt = (tokens: TokenResponse) => writeStoredSession(toStoredSession(tokens))
   const unitOf = (id: string, name: string) => ({ id, name, timezone: 'America/Sao_Paulo' })
 
-  it('GET /platform/restaurants: restaurantes com as unidades em ordem de nome, só para o admin', async () => {
+  it('GET /platform/restaurants: restaurantes com as unidades e os donos, em ordem de nome, só para o admin', async () => {
     await loginAs('admin')
     getDb().restaurants.push({ id: 'r-vazio', name: 'Bistrô Sem Unidade' })
     expect(await apiFetch<PlatformRestaurant[]>('/platform/restaurants')).toEqual([
-      { id: 'r-vazio', name: 'Bistrô Sem Unidade', units: [] },
+      { id: 'r-vazio', name: 'Bistrô Sem Unidade', units: [], owners: [] },
       {
         id: IDS.restaurant,
         name: 'Cantina Bella Vista',
@@ -1202,6 +1242,7 @@ describe('acesso do admin a um restaurante (previsto — issue #13)', () => {
           { id: IDS.centro, name: 'Centro', timezone: 'America/Sao_Paulo' },
           { id: IDS.shopping, name: 'Shopping Norte', timezone: 'America/Sao_Paulo' },
         ],
+        owners: [{ id: IDS.users.owner, email: TEST_ACCOUNTS.owner, name: null, status: 'active' }],
       },
     ])
   })
