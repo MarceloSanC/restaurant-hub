@@ -64,6 +64,8 @@ _MODULOS_DE_ACESSO = frozenset(
         "src/restaurant_hub/features/catalog/adapters/out/identity/local_access_guard.py",
         # O `AccessGuard` de inventory (Stage 9.2, ADR 9.2.0002): o mesmo critério.
         "src/restaurant_hub/features/inventory/adapters/out/identity/local_access_guard.py",
+        # O `AccessGuard` de ordering (Stage 11.2, ADR 11.1.0002): o mesmo critério.
+        "src/restaurant_hub/features/ordering/adapters/out/identity/local_access_guard.py",
         # A borda que extrai o Bearer e delega ao use case.
         "src/restaurant_hub/features/identity/adapters/inbound/http/dependencies.py",
         # "Não se concede o que não se detém" — `required_permissions_for_role`, que

@@ -44,6 +44,9 @@ from restaurant_hub.features.identity.adapters.out.postgres.tables import (
 from restaurant_hub.features.inventory.adapters.out.postgres.tables import (
     inventory_metadata,
 )
+from restaurant_hub.features.ordering.adapters.out.postgres.tables import (
+    ordering_metadata,
+)
 from restaurant_hub.features.scheduling.adapters.out.postgres.tables import (
     scheduling_metadata,
 )
@@ -115,12 +118,14 @@ if config.config_file_name is not None and config.attributes.get(CONFIGURE_LOGGE
 #
 # O 3º (scheduling) chegou na Stage 4.4, pela mesma regra.
 # O 4º (catalog) chegou na Stage 9.1; o de inventory, na 9.2.
+# O de ordering, na 11.2.
 target_metadata = [
     identity_metadata,
     staff_metadata,
     scheduling_metadata,
     catalog_metadata,
     inventory_metadata,
+    ordering_metadata,
 ]
 
 

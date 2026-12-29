@@ -88,6 +88,11 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     # Stage 9.2 — BC inventory: o livro antes do insumo, que ele referencia com `RESTRICT`.
     "stock_entries",
     "ingredients",
+    # Stage 11.2 — BC ordering: do item para a mesa, cada um antes do que referencia.
+    "order_items",
+    "orders",
+    "table_services",
+    "dining_tables",
 )
 
 

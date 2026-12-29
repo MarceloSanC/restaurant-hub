@@ -49,6 +49,8 @@ A Stage 9.1 acrescentou a `0013_catalog_products`: a tabela `products`, a primei
 (ADR 9.1.0001). O `downgrade` de um passo remove só ela.
 
 A Stage 9.2 acrescentou a `0014_inventory`: as duas tabelas do BC inventory (ADR 9.2.0001).
+
+A Stage 11.2 acrescentou a `0017_ordering`: as quatro tabelas do BC ordering (ADR 11.2.0001).
 """
 
 import logging
@@ -766,3 +768,30 @@ def test_downgrade_da_0014_remove_so_as_tabelas_de_inventory(
     finally:
         command.upgrade(config, "head")
     assert _tabelas(engine) >= _TABELAS_DE_INVENTORY
+
+
+# ---------------------------------------------------------------------------
+# Stage 11.2 — `0017_ordering` (ADR 11.2.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_0017_cria_as_tabelas_de_ordering_e_o_downgrade_remove_so_elas(
+    engine: Engine, database_url: str
+) -> None:
+    """A partir da própria revisão, e não do `head`: outras migrations podem vir depois dela."""
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0017").down_revision
+    assert isinstance(anterior, str), anterior
+    try:
+        command.downgrade(config, "0017")
+        com_ordering = _tabelas(engine)
+        command.downgrade(config, anterior)
+        assert com_ordering - _tabelas(engine) == {
+            "dining_tables",
+            "table_services",
+            "orders",
+            "order_items",
+        }
+    finally:
+        command.upgrade(config, "head")
