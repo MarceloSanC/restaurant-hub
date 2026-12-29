@@ -459,3 +459,10 @@ Nota *append-only*; o corpo acima não foi editado.
 `GetCourierRunUseCase` e `RecordCourierOutcomeUseCase` não têm ator para autorizar. A primeira instrução
 deles é `CourierAccess.admit`, que resolve o link da saída, e `test_use_cases_authorize.py` de delivery os
 lista pelo nome. O inventário de identity não muda. Nota *append-only*; o corpo acima não foi editado.
+
+## Nota — a disponibilidade do cadastro não tem ator
+
+**2026-12-29 — issue #425 ([ADR 0.0.0038](./0_0_0038-login-attempts-are-limited-per-origin-and-new-passwords-have-a-minimum-length.md)).**
+Em billing, `GetSignupAvailabilityUseCase` é exclusão nomeada: a tela de quem ainda não tem conta
+pergunta, e a resposta é só a configuração do servidor. O inventário de identity não muda. Nota
+*append-only*; o corpo acima não foi editado.

@@ -5,7 +5,7 @@ when-use: Consultar antes de escrever o concept.md de qualquer Stage que toque o
 keywords: [domain, identity, tenancy, tenant, restaurante, unidade, usuario, conta, rbac, papel, permissao, membership, vinculo, visibilidade, bypass, tenant-wide, autorizacao, fail-closed, provisionamento, platform-admin, sessao, refresh, rotacao, reuso, logout, fachada-de-acesso, convite, conta-pendente, token-de-setup, definicao-de-senha, redefinicao, enumeracao, unidade-de-trabalho, fachada, lingua-ubiqua]
 status: accepted
 created_at: 2026-11-02
-updated_at: 2026-12-28
+updated_at: 2026-12-29
 bounded_context: identity
 subdomain: tenancy-and-access
 references:
@@ -21,6 +21,7 @@ references:
   - ../../adr/0_0_0035-listing-accounts-and-editing-role-and-units.md
   - ../../adr/0_0_0036-account-deactivation-is-a-flag-every-access-path-reads.md
   - ../../adr/0_0_0037-only-identity-issues-actors-and-commands-act-as-a-system-actor.md
+  - ../../adr/0_0_0038-login-attempts-are-limited-per-origin-and-new-passwords-have-a-minimum-length.md
   - ../../adr/11_4_0001-the-table-code-names-the-restaurant-and-opens-only-the-current-service.md
   - ../../adr/10_4_0001-scheduled-syncs-reread-the-last-closed-week-and-never-replace-a-file-day.md
   - ../../adr/12_4_0001-the-run-link-opens-one-run-and-settles-its-stops.md
@@ -522,6 +523,11 @@ id nem papel do dono) — fechar isso exigiria rever a unicidade global (idem, �
 - **O login não revela se o e-mail existe.** E-mail inexistente e senha errada dão a mesma falha e
   nenhuma sessão, e o caminho do e-mail inexistente paga o mesmo custo de hash, para que o tempo
   não vire oráculo (concept 2.2 §5 regra 14).
+- **As tentativas de login têm limite por minuto**, por endereço de rede e por endereço de rede com o
+  e-mail, contado antes de procurar a conta. O e-mail nunca conta sozinho: quem só sabe o e-mail de
+  alguém não tranca a conta dele. Vale também para o pedido de redefinição
+  ([ADR 0.0.0038](../../adr/0_0_0038-login-attempts-are-limited-per-origin-and-new-passwords-have-a-minimum-length.md)
+  §1–§2).
 - **A senha em claro nunca é persistida nem devolvida** (concept 2.2 §5 regra 9). O algoritmo é
   argon2id (`roadmap.md` §"Premissas adotadas no Roadmap" › ROADMAP-4;
   [ADR 2.4.0004](../../adr/2_4_0004-security-adapter-parameters.md), com as fontes OWASP em
@@ -588,6 +594,11 @@ id nem papel do dono) — fechar isso exigiria rever a unicidade global (idem, �
   escritas (consumir, revogar, invalidar, gravar a senha) são atômicas desde a Stage 2.6
   ([ADR 2.6.0002](../../adr/2_6_0002-unit-of-work-scope-identity-only-no-cross-bc-transaction.md)
   §1); consumir vem primeiro, porque é ele que decide a corrida (§7, achado C3).
+- **A senha nova tem de 12 a 128 caracteres, sem regra de composição**, em todo caminho que cria ou
+  troca senha. Quem já tem conta entra com a senha que tem. A recusa vem antes de o token ser lido e
+  não o gasta
+  ([ADR 0.0.0038](../../adr/0_0_0038-login-attempts-are-limited-per-origin-and-new-passwords-have-a-minimum-length.md)
+  §3–§5).
 - **Definir a senha não autentica** — sem par de tokens na resposta, para o link não virar
   credencial de sessão (concept 2.5 §5 regra 14).
 - **Toda falha de token é a mesma falha**: desconhecido, expirado, já consumido ou de usuário
