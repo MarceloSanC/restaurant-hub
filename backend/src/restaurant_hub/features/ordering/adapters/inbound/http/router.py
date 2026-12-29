@@ -363,6 +363,7 @@ def place_order(  # noqa: PLR0913 — endereço (2) + corpo + ator, guard e use 
                 )
                 for item in payload.items
             ),
+            request_key=None if payload.request_id is None else str(payload.request_id),
         )
     )
     return OrderResponse.from_result(result)

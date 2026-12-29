@@ -9,6 +9,7 @@ produto ou preço.
 
 from datetime import datetime
 from typing import Annotated
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -51,9 +52,14 @@ class OrderItemRequest(_Request):
 
 
 class PlaceOrderRequest(_Request):
-    """O que a mesa pediu desta vez."""
+    """O que a mesa pediu desta vez.
+
+    `request_id` é um UUID sorteado na tela para este envio: repeti-lo com o mesmo valor devolve o
+    pedido já lançado. Sem ele, cada envio é um pedido.
+    """
 
     items: list[OrderItemRequest]
+    request_id: UUID | None = None
 
 
 class ChangeOrderStatusRequest(_Request):
