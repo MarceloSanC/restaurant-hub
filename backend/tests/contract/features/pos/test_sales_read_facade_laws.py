@@ -109,13 +109,13 @@ def test_l_sf6_o_faturamento_por_dia_so_dos_importados(
 
 def test_a_fachada_so_fala_primitivo_e_nao_recebe_ator() -> None:
     """Forma do Open Host Service (ADR 3.5.0001): nenhum tipo de pos além dos registros."""
-    primitives = {str, date, datetime, Decimal}
+    primitives = {str, bool, date, datetime, Decimal}
     records = {
         value
         for value in vars(facade_module).values()
         if dataclasses.is_dataclass(value) and value.__module__ == facade_module.__name__
     }
-    assert len(records) == 3  # noqa: PLR2004
+    assert len(records) == 4  # noqa: PLR2004 — os três da venda e o produto do PDV (Stage 10.5)
 
     def leaves(annotation: object) -> set[object]:
         inner = typing.get_args(annotation)
