@@ -1,5 +1,6 @@
 """Fake in-memory de `OrderRepository`; obedece L-OR1 a L-OR5 (suíte de contrato)."""
 
+import dataclasses
 from collections.abc import Callable
 
 from restaurant_hub.features.ordering.application.errors import (
@@ -46,7 +47,9 @@ class InMemoryOrderRepository:
             raise OrderNotFoundError(order.id)
         if stored.version != order.version - 1:
             raise OrderVersionConflictError(order.version - 1, stored.version)
-        self._store.orders[order.id] = order
+        self._store.orders[order.id] = dataclasses.replace(
+            stored, status=order.status, last_change=order.last_change, version=order.version
+        )
 
     def list_by_service(
         self, tenant_id: TenantId, unit_id: UnitId, service_id: TableServiceId
