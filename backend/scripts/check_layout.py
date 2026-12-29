@@ -13,8 +13,8 @@ Verifica:
    subcamada irmã da mesma feature (inbound não importa out, out não importa inbound).
 4. `restaurant_hub/shared/` não importa de `restaurant_hub.features` (acoplamento inverso).
 5. `main.py` e `cli.py` não importam feature nenhuma — o entrypoint só conhece a montagem.
-6. Charter da montagem (`composition_root.py` e `composition/<módulo>.py`): só `@dataclass` e só
-   as funções de wiring.
+6. Charter da montagem (`composition_root.py` e `composition/<módulo>.py`): só `@dataclass`, só
+   as funções de wiring, um arquivo por feature, e cada arquivo só conhece os adapters da dele.
 7. Classe de `application/dtos/` não tem comportamento.
 8. Cada classe de `application/dtos/results.py` é construída em **um** sítio.
 9. `__init__.py` é marcador de pacote — docstring e nada mais.
@@ -50,9 +50,10 @@ lista paralela envelhece, e envelhecer aqui significa voltar a ter arquivo
 descoberto — com o gate verde.
 
 **Limitação conhecida:** o script continua sem validar que apenas a montagem
-instancia adapter concreto. Essa regra é verificada por teste mecânico por
-bounded context (`tests/unit/features/*/adapters/test_composition_root_*.py`) e documentada em
-LAYOUT §6.
+instancia adapter concreto. Quem importa adapter de feature é conferido pelo
+contrato `adapters-wired-by-composition` do `.importlinter`; quem importa cada
+um, por teste por bounded context
+(`tests/unit/features/*/adapters/test_composition_root_*.py`). LAYOUT §6.
 
 Retorna código de saída 0 se tudo OK, 1 se houver violações.
 """
@@ -152,6 +153,7 @@ COMPOSITION_ROOT_ANCHOR = "/restaurant_hub/composition_root.py"
 # lugar para decisão. As funções de `<módulo>.py` têm o nome dele: `wire_<módulo>`,
 # `wire_<módulo>_http` e `wire_<módulo>_command`.
 COMPOSITION_PACKAGE_ANCHOR = "/restaurant_hub/composition/"
+COMPOSITION_COMMON = "common"
 COMPOSITION_FUNCTION_SUFFIXES = ("", "_http", "_command")
 
 # LAYOUT §6 lista o que o composition root faz: ler `Settings`, instanciar
@@ -456,6 +458,74 @@ def check_composition_root_charter(src_root: Path) -> list[str]:
                         f"no use case ou no adapter que a decide."
                     )
 
+    return violations
+
+
+def imported_names(py_file: Path) -> list[str]:
+    """O que o arquivo importa, com o nome importado no fim (`from a.b import c` → `a.b.c`).
+
+    `get_imports` devolve só `a.b`, e aí `from restaurant_hub.features.staff import adapters`
+    passaria sem que o módulo importado aparecesse. O import relativo sai com os pontos na frente,
+    que nenhuma regra de quem o usa aceita.
+    """
+    tree = parse(py_file)
+    if tree is None:
+        return []
+    names: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names.extend(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            prefix = "." * node.level + (f"{node.module}." if node.module else "")
+            names.extend(prefix + alias.name for alias in node.names)
+    return names
+
+
+def composition_may_import(stem: str | None, name: str) -> bool:
+    """Se o arquivo de montagem `stem` (`None` é o `composition_root.py`) pode importar `name`."""
+    package = "restaurant_hub.composition."
+    features = "restaurant_hub.features."
+    if name.startswith("."):
+        return False
+    if f"{name}.".startswith((features, "restaurant_hub.composition_root.")):
+        if stem is None or not name.startswith(features):
+            return False
+        owner, _, rest = name.removeprefix(features).partition(".")
+        return (owner == stem and rest != "") or f"{rest}.".startswith("application.facade.")
+    if f"{name}.".startswith(package):
+        return stem is None or name.startswith(f"{package}{COMPOSITION_COMMON}.")
+    return True
+
+
+def check_composition_imports(src_root: Path) -> list[str]:
+    """Regra 6 — cada arquivo de `composition/` só conhece os adapters do seu módulo.
+
+    O que um módulo lê do outro entra por parâmetro, como fachada do dono (ADR 0.0.0034): a
+    montagem de um não importa a do outro, e o `composition_root.py` não importa feature nenhuma.
+    Feature sem arquivo de montagem, ou arquivo sem feature, também reprova.
+    """
+    violations: list[str] = []
+    features = {
+        d.name
+        for d in (src_root / "features").glob("*")
+        if d.is_dir() and not d.name.startswith(("_", "."))
+    }
+    montadas = set()
+    for py_file in composition_files(src_root):
+        stem = None if COMPOSITION_ROOT_ANCHOR in posix(py_file) else py_file.stem
+        if stem not in (None, COMPOSITION_COMMON):
+            montadas.add(stem)
+        rel = py_file.relative_to(src_root.parent)
+        violations.extend(
+            f"MONTAGEM: {rel} importa '{name}'. O arquivo de um módulo só conhece o módulo dele, "
+            f"`composition/common.py` e a fachada dos outros (LAYOUT §6)."
+            for name in imported_names(py_file)
+            if not composition_may_import(stem, name)
+        )
+    violations.extend(
+        f"MONTAGEM: composition/{nome}.py e features/{nome}/ andam juntos, e falta um dos dois."
+        for nome in sorted(str(nome) for nome in features ^ montadas)
+    )
     return violations
 
 
@@ -1576,6 +1646,7 @@ def main() -> int:
         *check_layer_imports(src_root),
         *check_feature_structure(features_root),
         *check_composition_root_charter(src_root),
+        *check_composition_imports(src_root),
         *check_dto_behaviour(src_root),
         *check_result_construction_sites(src_root),
         *check_package_markers(src_root),

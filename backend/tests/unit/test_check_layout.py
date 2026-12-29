@@ -27,6 +27,7 @@ verdadeira uma dívida que já foi paga.
 """
 
 import ast
+import configparser
 import importlib.util
 import pathlib
 import sys
@@ -221,6 +222,106 @@ def test_gate1_as_funcoes_de_um_modulo_tem_o_nome_dele(tmp_path: pathlib.Path) -
 
     assert len(violacoes) == 2, violacoes  # noqa: PLR2004 — as duas de hub.py
     assert all("hub.py" in violacao for violacao in violacoes)
+
+
+# ---------------------------------------------------------------------------
+# Regra 6 — cada arquivo da montagem só conhece o seu módulo (ADR 0.0.0042)
+# ---------------------------------------------------------------------------
+
+_STAFF = "restaurant_hub.features.staff"
+
+
+def test_montagem_real_so_importa_o_proprio_modulo_e_as_fachadas() -> None:
+    assert check_layout.check_composition_imports(_SRC) == []
+
+
+@pytest.mark.parametrize(
+    ("arquivo", "fonte"),
+    [
+        ("composition/hub.py", f"from {_STAFF}.adapters.out.postgres.x import Y"),
+        ("composition/hub.py", f"import {_STAFF}.adapters.out.postgres.x"),
+        ("composition/hub.py", f"from {_STAFF} import adapters"),
+        ("composition/hub.py", "from restaurant_hub.features import staff"),
+        ("composition/hub.py", "from restaurant_hub import features"),
+        ("composition/hub.py", f"from {_STAFF}.application.use_cases.x import Y"),
+        ("composition/hub.py", f"from {_STAFF}.application.facade_x import Y"),
+        ("composition/hub.py", "from restaurant_hub.composition.staff import wire_staff"),
+        ("composition/hub.py", "from restaurant_hub.composition import staff"),
+        ("composition/hub.py", "from restaurant_hub.composition_root import HttpWiring"),
+        ("composition/hub.py", "from .staff import wire_staff"),
+        ("composition/hub.py", "def wire_hub():\n    from .staff import wire_staff"),
+        ("composition/common.py", f"from {_STAFF}.adapters.out.postgres.x import Y"),
+        ("composition/common.py", "from restaurant_hub.composition.hub import wire_hub"),
+        ("composition_root.py", f"from {_STAFF}.adapters.out.postgres.x import Y"),
+        ("composition_root.py", f"from {_STAFF}.application.facade import StaffReadFacade"),
+    ],
+)
+def test_montagem_que_importa_o_que_e_de_outro_modulo_reprova(
+    tmp_path: pathlib.Path, arquivo: str, fonte: str
+) -> None:
+    raiz = _src_falso(
+        tmp_path, {"features/hub/__init__.py": "", "composition/hub.py": "", arquivo: fonte}
+    )
+
+    violacoes = check_layout.check_composition_imports(raiz)
+
+    assert len(violacoes) == 1, violacoes
+    assert "importa" in violacoes[0]
+
+
+def test_montagem_aceita_o_proprio_modulo_as_fachadas_e_o_comum(tmp_path: pathlib.Path) -> None:
+    raiz = _src_falso(
+        tmp_path,
+        {
+            "features/hub/__init__.py": "",
+            "composition/hub.py": "from restaurant_hub.features.hub.adapters.out.x import Y\n"
+            f"from {_STAFF}.application.facade import StaffReadFacade\n"
+            "from restaurant_hub.composition.common import Common\n"
+            "from restaurant_hub.shared.infrastructure.config.settings import Settings\n",
+            "composition/common.py": f"from {_STAFF}.application.facade import StaffReadFacade\n",
+            "composition_root.py": "from restaurant_hub.composition.hub import wire_hub\n",
+        },
+    )
+
+    assert check_layout.check_composition_imports(raiz) == []
+
+
+@pytest.mark.parametrize("sozinho", ["features/hub/__init__.py", "composition/hub.py"])
+def test_montagem_e_feature_andam_juntas(tmp_path: pathlib.Path, sozinho: str) -> None:
+    """Módulo novo sem arquivo de montagem reprova, e arquivo que sobrou também."""
+    violacoes = check_layout.check_composition_imports(_src_falso(tmp_path, {sozinho: ""}))
+
+    assert len(violacoes) == 1, violacoes
+    assert "composition/hub.py" in violacoes[0]
+
+
+def test_o_contrato_da_montagem_e_exato() -> None:
+    """O import-linter fecha o que a regra 6 não olha: quem está **fora** da montagem.
+
+    `check_composition_imports` só lê os arquivos da montagem. Que nenhum outro módulo de `src/`
+    importe adapter de feature, nem a montagem de um módulo, são estes dois contratos.
+    """
+    parser = configparser.ConfigParser()
+    parser.read(_SRC.parents[1] / ".importlinter", encoding="utf-8")
+    contratos = {
+        nome: {
+            k: v.split() for k, v in parser[f"importlinter:contract:{nome}"].items() if k != "name"
+        }
+        for nome in ("adapters-wired-by-composition", "composition-only-by-root")
+    }
+
+    assert contratos == {
+        "adapters-wired-by-composition": {
+            "type": ["protected"],
+            "protected_modules": ["restaurant_hub.features.*.adapters"],
+            "allowed_importers": ["restaurant_hub.composition"],
+        },
+        "composition-only-by-root": {
+            "type": ["protected"],
+            "protected_modules": ["restaurant_hub.composition"],
+            "allowed_importers": ["restaurant_hub.composition_root"],
+        },
+    }
 
 
 def test_gate1_a_allowlist_do_charter_nao_cresceu() -> None:
