@@ -19,7 +19,7 @@ para o modelo de negócio compartilhado entre features ([ADR 0.0.0001](adr/0_0_0
 src/
   app/          composição: providers, router, shell, navegação, seções de configuração
   features/     uma pasta por fluxo de usuário (telas + mutações + componentes próprios)
-  entities/     modelo de negócio compartilhado: session, workspace, staff, schedule, modules, inventory, products, users
+  entities/     modelo de negócio compartilhado: session, workspace, staff, schedule, modules, inventory, products, users, table-orders
   shared/       base sem domínio: api (cliente, erros, contratos), ui, lib, theme, config
   mocks/        servidor HTTP em memória (modo demo/QA) — instalado pelo app, fora do bundle de produção
   test/         setup do Vitest
@@ -40,6 +40,7 @@ mocks  →  shared
 | `shared/` | `shared/*` | qualquer camada acima |
 | `mocks/` | `shared/*` | `app/`, `features/`, `entities/` |
 
+- **A página do cliente na mesa é uma raiz à parte** (`app/TableApp.tsx`, `/mesa`): só ela mesma, `entities/table-orders` e `shared/` ([ADR 11.2.0001](adr/11_2_0001-table-page-is-a-separate-root.md)).
 - **Feature não importa feature.** Composição entre features acontece no `app/` (router, seções de configuração).
 - **Entity pelo index**: `import { useSession } from '@/entities/session'`, nunca `@/entities/session/tokens`.
 - **Tipos de contrato só por `@/shared/api/schema` (real) ou `@/shared/api/planned` (previsto).** Ninguém importa `generated/types.ts`.
