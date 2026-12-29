@@ -60,6 +60,7 @@ def test_permission_e_conjunto_fechado() -> None:
         "deactivate_users",
         "manage_products",
         "manage_stock",
+        "manage_attendance",
     }
 
 
@@ -115,6 +116,7 @@ def test_mapa_de_permissoes_e_total_sobre_todos_os_papeis() -> None:
                 Permission.DEACTIVATE_USERS,
                 Permission.MANAGE_PRODUCTS,
                 Permission.MANAGE_STOCK,
+                Permission.MANAGE_ATTENDANCE,
             },
         ),
         (
@@ -130,6 +132,7 @@ def test_mapa_de_permissoes_e_total_sobre_todos_os_papeis() -> None:
                 Permission.VIEW_USERS,
                 Permission.MANAGE_PRODUCTS,
                 Permission.MANAGE_STOCK,
+                Permission.MANAGE_ATTENDANCE,
             },
         ),
         (
@@ -143,6 +146,7 @@ def test_mapa_de_permissoes_e_total_sobre_todos_os_papeis() -> None:
                 Permission.VIEW_SCHEDULE_SETTINGS,
                 Permission.VIEW_USERS,
                 Permission.DEACTIVATE_USERS,
+                Permission.MANAGE_ATTENDANCE,
             },
         ),
         (Role.EMPLOYEE, {Permission.VIEW_OWN_SCHEDULE, Permission.VIEW_SCHEDULE_SETTINGS}),
@@ -259,6 +263,16 @@ def test_estoque_e_do_dono_e_do_gerente_e_por_unidade() -> None:
         Role.MANAGER,
     ]
     assert Permission.MANAGE_STOCK not in TENANT_WIDE_PERMISSIONS
+
+
+def test_ponto_e_do_dono_do_gerente_e_do_rh_e_por_unidade() -> None:
+    """ADR 7.4.0002 — o funcionário consulta o próprio ponto no sistema oficial."""
+    assert [r for r in Role if Permission.MANAGE_ATTENDANCE in r.permissions] == [
+        Role.OWNER,
+        Role.MANAGER,
+        Role.HR,
+    ]
+    assert Permission.MANAGE_ATTENDANCE not in TENANT_WIDE_PERMISSIONS
 
 
 def test_todo_papel_do_restaurante_le_a_configuracao_de_escala() -> None:

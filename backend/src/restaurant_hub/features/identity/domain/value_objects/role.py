@@ -85,6 +85,9 @@ class Role(StrEnum):
 #
 # `manage_stock` (estoque de insumos, Stage 9.2) é do dono e do gerente, nas unidades deles; RH e
 # funcionário não têm acesso (ADR 9.2.0002).
+#
+# `manage_attendance` (ponto, Stage 7.4) é do dono, do gerente e do RH, nas unidades deles; o
+# funcionário consulta o próprio ponto no sistema oficial (ADR 7.4.0002).
 _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.PLATFORM_ADMIN: frozenset({Permission.MANAGE_PLATFORM}),
     Role.OWNER: frozenset(
@@ -102,6 +105,7 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.DEACTIVATE_USERS,
             Permission.MANAGE_PRODUCTS,
             Permission.MANAGE_STOCK,
+            Permission.MANAGE_ATTENDANCE,
         }
     ),
     Role.MANAGER: frozenset(
@@ -116,6 +120,7 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.VIEW_USERS,
             Permission.MANAGE_PRODUCTS,
             Permission.MANAGE_STOCK,
+            Permission.MANAGE_ATTENDANCE,
         }
     ),
     Role.HR: frozenset(
@@ -128,6 +133,7 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.VIEW_SCHEDULE_SETTINGS,
             Permission.VIEW_USERS,
             Permission.DEACTIVATE_USERS,
+            Permission.MANAGE_ATTENDANCE,
         }
     ),
     Role.EMPLOYEE: frozenset({Permission.VIEW_OWN_SCHEDULE, Permission.VIEW_SCHEDULE_SETTINGS}),
