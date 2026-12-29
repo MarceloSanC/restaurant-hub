@@ -11,11 +11,38 @@ const BY_CODE: Record<string, string> = {
   entry_already_reversed: 'Este lançamento já foi estornado por outra pessoa. Feche para ver o histórico atualizado.',
   entry_precedes_count: 'Depois deste lançamento houve uma contagem, que já acertou o saldo. Se o saldo está errado, conte de novo.',
   entry_not_reversible: 'Contagem e estorno não se estornam. Conte de novo ou lance de novo.',
+  entry_belongs_to_invoice: 'Este lançamento veio de uma nota de compra. Estorne a nota inteira em “Notas de compra”.',
+  invalid_conversion_factor: 'Confira quanto vem em cada unidade da nota: precisa ser maior que zero e ter até seis casas depois da vírgula.',
+  invoice_already_received: 'Esta nota já deu entrada no estoque do restaurante, e cada nota entra uma vez só.',
+  invoice_items_pending: 'Alguém mudou uma ligação desta nota enquanto você conferia. Ligue o item que ficou pendente e lance de novo.',
+  invoice_not_found: 'Esta nota não foi encontrada. Atualize a página e confira a lista.',
+  invoice_already_reversed: 'Esta nota já foi estornada por outra pessoa. Feche para ver a lista atualizada.',
+  invoice_precedes_count:
+    'Depois desta nota houve contagem de algum item dela, que já acertou o saldo. Se outro item está errado, conte-o também.',
   stock_entry_not_found: 'Este lançamento não foi encontrado. Feche para ver o histórico atualizado.',
 }
 
+/** Os produtos que a recusa nomeia; vazio se a ficha mudou entre a recusa e a leitura dela (ADR 9.5.0001). */
+function productsUsing(error: unknown): string {
+  const { products } = (isApiError(error) ? error.payload : null) as { products?: Array<{ name: string; active: boolean }> }
+  const names = (products ?? []).map(({ name, active }) => (active ? name : `${name} (desativado)`))
+  return names.length > 0 ? names.join(', ') : 'algum produto'
+}
+
 export function stockErrorMessage(error: unknown): string {
+  if (errorCode(error) === 'ingredient_in_recipe') {
+    return `Este insumo está na ficha técnica de ${productsUsing(error)}. Tire-o da ficha, em Produtos, antes de apagar.`
+  }
   return BY_CODE[errorCode(error) ?? ''] ?? errorMessage(error)
+}
+
+/** A resposta não chegou: o que se pediu pode ter sido gravado. */
+const isUnconfirmed = (error: unknown): boolean => isApiError(error) && (error.type === 'network' || error.status >= 500)
+
+/** Nota e estorno dela não se repetem: o servidor recusa o segundo, então tentar de novo é seguro. */
+export function invoiceErrorMessage(error: unknown): string {
+  if (isUnconfirmed(error)) return 'Não deu para confirmar se foi gravado. Pode tentar de novo: a mesma nota não conta duas vezes.'
+  return stockErrorMessage(error)
 }
 
 /**
@@ -23,7 +50,7 @@ export function stockErrorMessage(error: unknown): string {
  * gravado, e repetir sem olhar o contaria duas vezes. A contagem não corre esse risco.
  */
 export function movementErrorMessage(error: unknown): string {
-  if (isApiError(error) && (error.type === 'network' || error.status >= 500)) {
+  if (isUnconfirmed(error)) {
     return 'Não deu para confirmar se o lançamento foi gravado. Confira o saldo e o histórico deste insumo antes de repetir.'
   }
   return stockErrorMessage(error)

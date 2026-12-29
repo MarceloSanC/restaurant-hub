@@ -1,22 +1,21 @@
-import { CheckCircle2, ChevronLeft, Package, SearchX } from 'lucide-react'
+import { CheckCircle2, Package, SearchX } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { ApiError } from '@/shared/api/errors'
 import type { StockEntry, StockItem } from '@/shared/api/schema'
 import { formatNumber, plural } from '@/shared/lib/format'
 import { foldText } from '@/shared/lib/utils'
+import { BackLink } from '@/shared/ui/back-link'
 import { Button } from '@/shared/ui/button'
 import { Field } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
 import { Page, PageHeader } from '@/shared/ui/page'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
+import { formatQuantity, parseQuantity, QuantityInput, useRefreshStock, useStock } from '@/entities/inventory'
 import { useSession } from '@/entities/session'
 import { stockApi } from './api'
-import { QuantityInput } from './components/QuantityInput'
-import { useRefreshStock, useStock } from './hooks'
 import { stockErrorMessage } from './lib/messages'
-import { formatQuantity, parseQuantity } from './lib/quantity'
 
 const FORBIDDEN = new ApiError({ status: 403, type: 'forbidden' })
 
@@ -95,15 +94,7 @@ function CountSheet({ unitId }: { unitId: string }) {
     <Page className="max-w-2xl gap-4">
       <PageHeader
         title="Contar estoque"
-        eyebrow={
-          <Link
-            to={`/u/${unitId}/estoque`}
-            className="inline-flex min-h-9 w-fit items-center gap-1 rounded-sm text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
-          >
-            <ChevronLeft className="size-4" aria-hidden />
-            Estoque
-          </Link>
-        }
+        eyebrow={<BackLink to={`/u/${unitId}/estoque`}>Estoque</BackLink>}
         description="Digite o que há na prateleira e salve. O saldo passa a ser o contado."
       />
 

@@ -211,7 +211,8 @@
     color: black;
   }
 
-  [data-print-hide] {
+  [data-print-hide],
+  [data-sonner-toaster] {
     display: none !important;
   }
 
@@ -225,10 +226,20 @@
   body:has([data-print-page='schedule']) {
     page: schedule;
   }
+
+  /* Os QR codes das mesas saem em A4 em pé, duas colunas de etiquetas para recortar. */
+  body:has([data-print-page='table-codes']) {
+    page: table-codes;
+  }
 }
 
 @page schedule {
   size: A4 landscape;
+  margin: 10mm;
+}
+
+@page table-codes {
+  size: A4 portrait;
   margin: 10mm;
 }
 

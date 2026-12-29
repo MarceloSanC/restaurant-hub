@@ -53,6 +53,15 @@ describe('ErrorState', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível carregar.')
   })
 
+  it('restaurante que só consulta: diz isso, não "Acesso negado"', () => {
+    const payload = { type: 'billing_error', code: 'subscription_read_only' }
+    render(<ErrorState error={new ApiError({ status: 403, type: 'billing_error', payload })} />)
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent('O restaurante só pode consultar')
+    expect(alert).toHaveTextContent('Configurações › Assinatura')
+    expect(alert).not.toHaveTextContent('Acesso negado')
+  })
+
   it('403: "Acesso negado", sem retry (repetir não resolve)', () => {
     render(<ErrorState error={new ApiError({ status: 403, type: 'forbidden', detail: 'acesso negado' })} onRetry={vi.fn()} />)
     const alert = screen.getByRole('alert')

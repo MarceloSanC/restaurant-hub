@@ -4,11 +4,15 @@ import type {
   Employee,
   Measure,
   OperationalCalendar,
+  OrderStatus,
   Product,
   Role,
+  SalesSource,
   ScheduleSummary,
   SchedulingSettings,
+  ShopLink,
   StockEntryKind,
+  TableService,
   TimeRange,
 } from '@/shared/api/schema'
 import type { IsoDate, NaiveDateTime } from '@/shared/lib/datetime'
@@ -138,7 +142,132 @@ export interface MockStockEntry {
   recorded_at: string
   note: string | null
   reverses: number | null
+  /** Ausente no banco salvo pelo navegador antes da nota de compra existir. */
+  invoice_id?: string | null
 }
+
+/** Quantidades em milésimos, por porção vendida. */
+export interface MockRecipe {
+  product_id: string
+  items: Array<{ ingredient_id: string; quantity: number }>
+  version: number
+}
+
+export interface MockInvoice {
+  id: string
+  tenant_id: string
+  unit_id: string
+  access_key: string
+  supplier_tax_id: string
+  supplier_name: string
+  issued_at: string
+  received_by: string
+  received_at: string
+  reversed_by: string | null
+  reversed_at: string | null
+}
+
+export interface MockSupplierItemLink {
+  unit_id: string
+  supplier_tax_id: string
+  item_code: string
+  item_unit: string
+  ingredient_id: string
+  factor: string
+}
+
+/** Cardápio de um produto (Stage 11.3): preço em centavos; `null` = ainda sem preço, fora do cardápio. */
+export interface MockMenuItem {
+  product_id: string
+  price: number | null
+  description: string | null
+  position: number
+  on_menu: boolean
+}
+
+/** Módulos ligados (Stage 13.6); restaurante sem linha aqui nunca gravou a escolha. */
+export interface MockModuleSettings {
+  tenant_id: string
+  modules: Record<string, boolean>
+  version: number
+}
+
+export interface MockDiningTable {
+  table_id: string
+  unit_id: string
+  name: string
+  code: string
+  active: boolean
+}
+
+export type MockTableService = TableService & { unit_id: string }
+
+/** Preço em centavos inteiros: soma exata. */
+export interface MockTableOrder {
+  order_id: string
+  unit_id: string
+  service_id: string
+  table_id: string
+  author_id: string | null
+  items: Array<{ product_id: string; name: string; unit_price: number; quantity: number; note: string | null }>
+  placed_at: string
+  status: OrderStatus
+  status_changed_by: string | null
+  status_changed_at: string | null
+  version: number
+}
+
+/** Módulos ligados (Stage 13.6); restaurante sem linha aqui nunca gravou a escolha. */
+export interface MockModuleSettings {
+  tenant_id: string
+  modules: Record<string, boolean>
+  version: number
+}
+
+/** As datas gravadas (ADR 13.1.0001 do backend): o estado é calculado. Restaurante sem linha está em teste sem prazo. */
+export interface MockSubscription {
+  tenant_id: string
+  trial_ends_on: IsoDate | null
+  paid_through: IsoDate | null
+  billing_day: number | null
+  cancelled_on: IsoDate | null
+}
+
+/** O que no backend é configuração do servidor. */
+export interface MockBilling {
+  unit_price: string | null
+  blocks_writes: boolean
+  /** Há provedor de pagamento configurado. */
+  online_payment: boolean
+  /** Cadastro público ligado, e a versão dos termos em vigor. */
+  signup_enabled: boolean
+  terms_version: string
+}
+
+/** Cadastro público à espera da confirmação do e-mail (Stage 13.5). */
+export interface MockSignup {
+  token: string
+  restaurant_name: string
+  email: string
+}
+
+/** Um dia de venda gravado; valor em centavos inteiros, quantidade em texto do fio. */
+export interface MockSalesDay {
+  unit_id: string
+  day: IsoDate
+  source: SalesSource
+  imported_by: string | null
+  imported_at: string
+  products: Array<{ product_code: string; product_name: string; quantity: string; amount: number }>
+}
+
+/** Chaves do PDV gravadas: só a data. A chave em si não fica nem no mock. */
+export interface MockPosConnection {
+  tenant_id: string
+  saved_at: string
+}
+
+export type MockShopLink = ShopLink & { tenant_id: string }
 
 export interface MockEmail {
   id: string
@@ -165,6 +294,21 @@ export interface MockDb {
   products: MockProduct[]
   ingredients: MockIngredient[]
   stockEntries: MockStockEntry[]
+  recipes: MockRecipe[]
+  invoices: MockInvoice[]
+  supplierItemLinks: MockSupplierItemLink[]
+  moduleSettings: MockModuleSettings[]
+  menuItems: MockMenuItem[]
+  soldOut: Array<{ unit_id: string; product_id: string }>
+  diningTables: MockDiningTable[]
+  tableServices: MockTableService[]
+  tableOrders: MockTableOrder[]
+  subscriptions: MockSubscription[]
+  billing: MockBilling
+  signups: MockSignup[]
+  salesDays: MockSalesDay[]
+  posConnections: MockPosConnection[]
+  shopLinks: MockShopLink[]
   outbox: MockEmail[]
 }
 

@@ -2,7 +2,8 @@
 /**
  * Roteiro de validação LIVE por papel (issue #293): o que a tela mostra ou esconde para o admin da
  * plataforma, o dono, o gerente, o RH e a funcionária, nas rotas reais de hoje (login, início,
- * equipe, funções, escalas, estoque, produtos, minha escala, configurações).
+ * equipe, funções, escalas, estoque, notas de compra, mesas, cozinha, produtos, ficha técnica,
+ * minha escala, configurações). Só lê; o que grava está nos outros roteiros da pasta.
  *
  * O esperado de cada papel é DERIVADO do mapa papel → permissões do backend
  * (`backend/src/restaurant_hub/features/identity/domain/value_objects/role.py`), espelhado em
@@ -45,17 +46,19 @@ const PERMISSIONS = {
   owner: [
     'manage_tenant', 'manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule',
     'manage_schedule', 'view_own_schedule', 'manage_schedule_settings', 'view_schedule_settings',
-    'deactivate_users', 'manage_products', 'manage_stock', 'view_timeclock', 'view_hub',
+    'deactivate_users', 'manage_products', 'manage_stock', 'operate_menu', 'operate_ordering', 'manage_tables',
+    'view_timeclock', 'view_hub', 'manage_sales', 'manage_pos_connection',
   ],
   manager: [
     'manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'manage_schedule',
-    'view_own_schedule', 'view_schedule_settings', 'manage_products', 'manage_stock', 'view_timeclock', 'view_hub',
+    'view_own_schedule', 'view_schedule_settings', 'manage_products', 'manage_stock', 'operate_menu',
+    'operate_ordering', 'manage_tables', 'view_timeclock', 'view_hub', 'manage_sales',
   ],
   hr: [
     'manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule',
-    'view_schedule_settings', 'deactivate_users', 'view_timeclock',
+    'view_schedule_settings', 'deactivate_users', 'operate_menu', 'operate_ordering', 'view_timeclock',
   ],
-  employee: ['view_own_schedule', 'view_schedule_settings'],
+  employee: ['view_own_schedule', 'view_schedule_settings', 'operate_menu', 'operate_ordering'],
 }
 
 const ACCOUNTS = [
@@ -68,26 +71,32 @@ const ACCOUNTS = [
 
 /**
  * Itens do menu lateral que o roteiro confere (`src/app/navigation.ts`), reconhecidos pelo path
- * do link — o rótulo pode mudar sem quebrar o roteiro. Os de escala dependem também do módulo
- * "Escala" ligado no restaurante, e Estoque e Produtos, do módulo "Estoque" (os dois são o default).
+ * do link — o rótulo pode mudar sem quebrar o roteiro. `module` é o módulo de que o item depende, com
+ * o nome da API: desligado no `GET /module-settings` do restaurante, o item some para todo papel.
  */
 const NAV_ITEMS = [
   { name: 'Restaurantes', path: /^\/plataforma\/restaurantes$/, shown: (role, can) => can('manage_platform') },
+  { name: 'Assinaturas', path: /^\/plataforma\/assinaturas$/, shown: (role, can) => can('manage_platform') },
   { name: 'Equipe', path: /^\/u\/[^/]+\/equipe$/, shown: (role, can) => tenantUnitRole(role) && can('manage_staff') },
   { name: 'Escala', path: /^\/u\/[^/]+\/escala$/, shown: (role, can) => tenantUnitRole(role) && can('view_schedule') },
-  { name: 'Estoque', path: /^\/u\/[^/]+\/estoque$/, shown: (role, can) => tenantUnitRole(role) && can('manage_stock') },
+  { name: 'Estoque', path: /^\/u\/[^/]+\/estoque$/, module: 'inventory', shown: (role, can) => tenantUnitRole(role) && can('manage_stock') },
+  { name: 'Mesas', path: /^\/u\/[^/]+\/mesas$/, module: 'ordering', shown: (role, can) => can('operate_ordering') },
+  { name: 'Cozinha', path: /^\/u\/[^/]+\/cozinha$/, module: 'ordering', shown: (role, can) => can('operate_ordering') },
+  { name: 'Vendas', path: /^\/u\/[^/]+\/vendas$/, module: 'pos', shown: (role, can) => tenantUnitRole(role) && can('manage_sales') },
   { name: 'Minha escala', path: /^\/minha-escala$/, shown: (role, can) => role !== 'platform_admin' && can('view_own_schedule') },
   { name: 'Funções', path: /^\/funcoes$/, shown: (role, can) => role !== 'platform_admin' && can('manage_job_functions') },
-  { name: 'Produtos', path: /^\/produtos$/, shown: (role, can) => role !== 'platform_admin' && can('manage_products') },
+  { name: 'Produtos', path: /^\/produtos$/, module: 'inventory', shown: (role, can) => role !== 'platform_admin' && can('manage_products') },
   { name: 'Configurações', path: /^\/configuracoes$/, shown: () => true },
 ]
-/** Seções de Configurações e a permissão que as mostra (`src/app/settings-sections.tsx`). */
+/** Seções de Configurações, a permissão que as mostra e o módulo de que dependem (`src/app/settings-sections.tsx`). */
 const SETTINGS_SECTIONS = [
   { label: 'Restaurante e unidades', path: 'unidades', permission: 'manage_tenant' },
   { label: 'Usuários e acessos', path: 'usuarios', permission: 'manage_users' },
   { label: 'Escala e validações', path: 'escala', permission: 'view_schedule' },
-  { label: 'Ponto', path: 'ponto', permission: 'view_timeclock' },
+  { label: 'Ponto', path: 'ponto', permission: 'view_timeclock', module: 'timeclock' },
+  { label: 'Eyemobile', path: 'eyemobile', permission: 'manage_pos_connection', module: 'pos' },
   { label: 'Módulos', path: 'modulos', permission: 'manage_tenant' },
+  { label: 'Assinatura', path: 'assinatura', permission: 'manage_tenant' },
   { label: 'Aparência', path: 'aparencia' },
   { label: 'Minha conta', path: 'conta' },
   { label: 'Sistema e API', path: 'sistema' },
@@ -202,12 +211,24 @@ async function runAccount(account) {
   const page = await context.newPage()
   const consoleErrors = []
   const apiResponses = []
+  // Módulos ligados no restaurante, pela última resposta do servidor. O admin e a demo (sem HTTP) não têm:
+  // `moduleOn` cai no default do backend.
+  let modules = null
+  // A assinatura, pela última resposta do servidor: só o dono a lê.
+  let subscription = null
+  const moduleOn = (name) => !name || (modules?.[name] ?? true)
   page.on('console', (msg) => {
     if (msg.type() === 'error') consoleErrors.push(msg.text())
   })
   page.on('pageerror', (error) => consoleErrors.push(error.message))
   page.on('response', (response) => {
     if (response.url().includes('/api/v1/')) apiResponses.push({ url: response.url(), status: response.status() })
+    if (response.url().endsWith('/api/v1/module-settings') && response.ok() && response.request().method() !== 'OPTIONS') {
+      response.json().then((body) => (modules = body.modules), () => {})
+    }
+    if (response.url().endsWith('/api/v1/subscription') && response.ok() && response.request().method() === 'GET') {
+      response.json().then((body) => (subscription = body), () => {})
+    }
   })
 
   // Cada passo isolado: uma falha vira FALHOU e o roteiro segue para o próximo.
@@ -262,11 +283,11 @@ async function runAccount(account) {
       navHrefs = await page.$$eval('nav[aria-label="Navegação principal"] a', (as) => as.map((a) => new URL(a.href).pathname))
       const wrong = []
       for (const item of NAV_ITEMS) {
-        const expected = item.shown(role, can)
+        const expected = item.shown(role, can) && moduleOn(item.module)
         const actual = navHrefs.some((h) => item.path.test(h))
         if (expected !== actual) wrong.push(`${item.name} ${actual ? 'aparece' : 'falta'}`)
       }
-      const shown = NAV_ITEMS.filter((i) => i.shown(role, can)).map((i) => i.name)
+      const shown = NAV_ITEMS.filter((i) => i.shown(role, can) && moduleOn(i.module)).map((i) => i.name)
       reportInfo(wrong.length === 0, label, 'menu lateral mostra só o que o papel usa', wrong.length ? wrong.join(', ') : `[${shown.join(', ')}]`)
     })
     await step('seletor de unidade', async () => {
@@ -330,7 +351,7 @@ async function runAccount(account) {
     }
 
     // 7. Estoque da unidade e contagem (Stage 9.2 do backend): lê, abre o histórico, não lança nada.
-    if (can('manage_stock') && tenantUnitRole(role)) {
+    if (can('manage_stock') && tenantUnitRole(role) && moduleOn('inventory')) {
       await step('estoque', async () => {
         const path = navPath(/^\/u\/[^/]+\/estoque$/)
         if (!path) throw new Error('sem link de Estoque no menu (módulo Estoque desligado?)')
@@ -338,6 +359,12 @@ async function runAccount(account) {
         const text = await mainText(page)
         const live = !/Prévia|em desenvolvimento|Acesso negado|Não foi possível carregar/.test(text)
         report(live && (await hasButton(page, 'Novo insumo')), label, 'estoque: saldo da rota real, com "Novo insumo", sem selo de prévia', text.slice(0, 160))
+
+        await visit(page, `${path}/notas`, 'Notas de compra')
+        const invoices = await mainText(page)
+        const listed = /Nenhuma nota lançada|Nota nº/.test(invoices) && (await hasButton(page, 'Lançar nota'))
+        report(listed, label, 'notas de compra: lista da rota real, com "Lançar nota"', invoices.slice(0, 160))
+        await visit(page, path, 'Estoque')
 
         const history = 'estoque: histórico do insumo carrega'
         const rename = `estoque: "Renomear" ${can('manage_tenant') ? 'presente' : 'ausente'}`
@@ -373,19 +400,97 @@ async function runAccount(account) {
       await step('produtos', async () => {
         await visit(page, '/produtos', 'Produtos')
         const text = await mainText(page)
-        if (can('manage_products')) {
+        if (!moduleOn('inventory')) {
+          report(text.includes('está desligado'), label, 'produtos com o módulo desligado: a tela explica', text.slice(0, 160))
+        } else if (can('manage_products')) {
           const live = !/Prévia|em desenvolvimento|Acesso negado|Não foi possível carregar/.test(text)
           report(live && (await hasButton(page, 'Novo produto')), label, 'produtos: lista da rota real, com "Novo produto", sem selo de prévia', text.slice(0, 160))
+          const recipe = 'ficha técnica: abre a partir do produto'
+          const href = await page.evaluate(() => document.querySelector('main a[aria-label^="Ficha técnica de "]')?.getAttribute('href') ?? null)
+          if (!href) {
+            emit('PULADO', label, recipe, 'o restaurante não tem produto ativo')
+            return
+          }
+          await visit(page, href, 'Ficha técnica')
+          const form = await mainText(page)
+          report((await hasButton(page, 'Salvar ficha')) && !/Acesso negado|Não foi possível carregar/.test(form), label, recipe, form.slice(0, 160))
         } else {
           report(text.includes('Acesso negado'), label, 'produtos pela URL: "Acesso negado"', 'não negou')
         }
       })
     }
     // Estoque pela URL: só o RH tem de onde tirar a unidade (do link de Equipe) sem ter o estoque.
-    if (!can('manage_stock') && navPath(/^\/u\/[^/]+\/equipe$/)) {
+    if (!can('manage_stock') && moduleOn('inventory') && navPath(/^\/u\/[^/]+\/equipe$/)) {
       await step('estoque pela URL', async () => {
         await visit(page, navPath(/^\/u\/[^/]+\/equipe$/).replace(/equipe$/, 'estoque'), 'Estoque')
         report((await mainText(page)).includes('Acesso negado'), label, 'estoque pela URL: "Acesso negado"', 'não negou')
+      })
+    }
+
+    // Mesas, QR codes e cozinha (Stage 11.1): lê, não abre mesa nem lança nada (`table-orders.mjs` grava).
+    if (can('operate_ordering')) {
+      await step('mesas e cozinha', async () => {
+        const path = navPath(/^\/u\/[^/]+\/mesas$/)
+        if (!path) throw new Error('sem link de Mesas no menu ("Pedidos em mesa" desligado em Configurações → Módulos?)')
+        const broken = /Prévia|em desenvolvimento|Acesso negado|Não foi possível carregar|está desligado/
+        await visit(page, path, 'Mesas')
+        const tables = await mainText(page)
+        report(!broken.test(tables), label, 'mesas: lista da rota real, sem selo de prévia', tables.slice(0, 160))
+        const present = await hasButton(page, 'Nova mesa')
+        report(present === can('manage_tables'), label, `mesas: "Nova mesa" ${can('manage_tables') ? 'presente' : 'ausente'}`, present ? 'apareceu' : 'não apareceu')
+        await visit(page, `${path}/qr-codes`, 'QR codes das mesas')
+        const codes = await mainText(page)
+        report(codes.includes('Acesso negado') !== can('manage_tables'), label, `QR codes pela URL: ${can('manage_tables') ? 'abre' : '"Acesso negado"'}`, codes.slice(0, 160))
+        await visit(page, navPath(/^\/u\/[^/]+\/cozinha$/), 'Cozinha')
+        const kitchen = await mainText(page)
+        report(!broken.test(kitchen) && /Atualizada às \d\d:\d\d/.test(kitchen), label, 'cozinha: fila da rota real, com a hora da leitura', kitchen.slice(0, 160))
+      })
+    }
+
+    // Vendas (Stage 10.1 do backend): o mês, um dia aberto e a tela de importar; não envia arquivo.
+    if (can('manage_sales') && tenantUnitRole(role)) {
+      await step('vendas', async () => {
+        const path = navPath(/^\/u\/[^/]+\/vendas$/)
+        if (!path) throw new Error('sem link de Vendas no menu (módulo Vendas desligado?)')
+        await visit(page, path, 'Vendas')
+        const text = await mainText(page)
+        const rows = await page.$$eval('main ul[aria-label="Dias do mês"] > li', (items) => items.length)
+        report(rows > 0 && text.includes('Total do mês') && (await hasButton(page, 'Sincronizar')), label, 'vendas: dias do mês da rota real, com "Sincronizar"', text.slice(0, 160))
+        if (rows > 0) {
+          await page.evaluate(() => document.querySelector('main ul[aria-label="Dias do mês"] button').click())
+          await page.waitForFunction(
+            () => {
+              const sheet = document.querySelector('[role="dialog"]')
+              return sheet && !sheet.querySelector('[aria-busy="true"]')
+            },
+            { timeout: TIMEOUT },
+          )
+          const day = await page.evaluate(() => document.querySelector('[role="dialog"]').innerText.replace(/\s+/g, ' '))
+          report(/Dia não importado|Sem venda neste dia|em \d+ produto/.test(day), label, 'vendas: o dia abre', day.slice(0, 160))
+        }
+        await visit(page, `${path}/importar`, 'Importar vendas')
+        const ready = (await hasButton(page, 'Baixar modelo')) && (await page.$('main input[type="file"]')) !== null
+        report(ready, label, 'vendas: importar oferece o modelo e o campo de arquivo', (await mainText(page)).slice(0, 160))
+      })
+    }
+    // Vendas pela URL: o faturamento é negado ao RH.
+    if (!can('manage_sales') && navPath(/^\/u\/[^/]+\/equipe$/)) {
+      await step('vendas pela URL', async () => {
+        await visit(page, navPath(/^\/u\/[^/]+\/equipe$/).replace(/equipe$/, 'vendas'), 'Vendas')
+        report((await mainText(page)).includes('Acesso negado'), label, 'vendas pela URL: "Acesso negado"', 'não negou')
+      })
+    }
+
+    // Ligação com o Eyemobile (Stage 10.3 do backend): só o dono; não grava nem apaga chave.
+    if (role !== 'platform_admin') {
+      await step('eyemobile', async () => {
+        await visit(page, '/configuracoes/eyemobile', null)
+        const text = await settingsText(page)
+        if (can('manage_pos_connection')) {
+          report(text.includes('Chaves do Eyemobile') && text.includes('Loja de cada unidade'), label, 'eyemobile: chaves e lojas da rota real', text.slice(0, 160))
+        } else {
+          report(text.includes('Acesso negado'), label, 'eyemobile pela URL: "Acesso negado"', 'não negou')
+        }
       })
     }
 
@@ -410,13 +515,26 @@ async function runAccount(account) {
       report(restricted !== expected, label, `restaurantes: ${expected ? 'acessível' : '"Área restrita"'}`, restricted ? 'mostrou Área restrita' : 'não restringiu')
     })
 
+    // Assinaturas da plataforma (GET /platform/subscriptions): só o admin. Não marca pagamento.
+    await step('assinaturas', async () => {
+      await visit(page, '/plataforma/assinaturas', 'Assinaturas')
+      const text = await mainText(page)
+      if (can('manage_platform')) {
+        const rows = await page.$$eval('main ul[aria-label="Assinaturas"] > li', (items) => items.length)
+        const loaded = rows > 0 || text.includes('Nenhum restaurante cadastrado')
+        report(loaded && !/Não foi possível carregar/.test(text), label, `assinaturas: ${rows} restaurante(s) da rota real`, text.slice(0, 160))
+      } else {
+        report(text.includes('Área restrita'), label, 'assinaturas: "Área restrita"', 'não restringiu')
+      }
+    })
+
     // 11. Configurações: as seções que o papel vê.
     await step('configurações', async () => {
       await visit(page, '/configuracoes', null)
       const shown = await page.$$eval('nav[aria-label="Seções de configuração"] a', (as) =>
         as.map((a) => a.querySelector('span')?.textContent?.trim() ?? a.textContent.trim()),
       )
-      const expected = SETTINGS_SECTIONS.filter((s) => !s.permission || can(s.permission)).map((s) => s.label)
+      const expected = SETTINGS_SECTIONS.filter((s) => (!s.permission || can(s.permission)) && moduleOn(s.module)).map((s) => s.label)
       const missing = expected.filter((l) => !shown.includes(l))
       const extra = shown.filter((l) => !expected.includes(l))
       const ok = missing.length === 0 && extra.length === 0
@@ -466,6 +584,44 @@ async function runAccount(account) {
       })
     }
 
+    // Módulos (GET /module-settings, Stage 13.6 do backend): só o dono abre, e as chaves mostram o que
+    // o servidor diz. Não liga nem desliga nada.
+    if (can('manage_tenant')) {
+      await step('módulos', async () => {
+        await visit(page, '/configuracoes/modulos', null)
+        const text = await settingsText(page)
+        const switches = await page.$$eval('main [role="switch"]', (els) => els.map((el) => el.getAttribute('aria-checked') === 'true'))
+        const onServer = Object.values(modules ?? {}).filter(Boolean).length
+        const live = !/Acesso negado|Não foi possível carregar/.test(text) && text.includes('Vale para todos do restaurante')
+        report(live && switches.length > 0, label, 'módulos: lista da rota real', text.slice(0, 160))
+        if (args.demo) return
+        const on = switches.filter(Boolean).length
+        report(on === onServer, label, 'módulos: as chaves ligadas são as do servidor', `${on} na tela, ${onServer} no servidor`)
+      })
+    }
+
+    // Assinatura (GET /subscription, Stage 13.2 do backend): só o dono. O aviso no topo das outras telas
+    // aparece quando o servidor diz que o restaurante só consulta, ou vai passar a só consultar. Não pede
+    // cobrança nenhuma: isso fala com o provedor de pagamento.
+    if (can('manage_tenant')) {
+      await step('assinatura', async () => {
+        await visit(page, '/funcoes', 'Funções')
+        const banner = Boolean(await page.$('[role="region"][aria-label="Situação da assinatura"]'))
+        if (args.demo) report(!banner, label, 'assinatura em dia: sem aviso no topo', 'mostrou o aviso')
+        else {
+          if (!subscription) throw new Error('a tela não leu GET /subscription')
+          const due = ['overdue', 'suspended', 'cancelled'].includes(subscription.status) || subscription.read_only_from !== null
+          report(banner === due, label, `assinatura ${subscription.status}: aviso no topo ${due ? 'presente' : 'ausente'}`, banner ? 'apareceu' : 'não apareceu')
+        }
+        await visit(page, '/configuracoes/assinatura', null)
+        const text = await settingsText(page)
+        const live = text.includes('Assinatura do Restaurant Hub') && text.includes('Próximo período') && !/Acesso negado|Não foi possível carregar/.test(text)
+        report(live, label, 'assinatura: situação e próximo período da rota real', text.slice(0, 160))
+        const payable = args.demo || Number(subscription.monthly_amount ?? 0) > 0
+        report((await hasButton(page, 'Pagar o próximo período')) === payable, label, `assinatura: "Pagar o próximo período" ${payable ? 'presente' : 'ausente, sem valor a cobrar'}`, text.slice(0, 160))
+      })
+    }
+
     // 15. Configuração da escala (GET/PUT /scheduling-settings, Stage 4.8 + issue #319 do backend):
     // todo papel do restaurante lê (`view_schedule_settings`) e só o dono grava. O dono a abre
     // editável; gerente, RH e funcionária, em somente leitura, sem o botão de salvar (o passo 17
@@ -512,7 +668,35 @@ async function runAccount(account) {
   }
 }
 
+/** Telas do cadastro público, sem login. Não envia nada: um cadastro de verdade cria restaurante e gasta o limite de tentativas. */
+async function runAnonymous() {
+  const label = 'anônimo'
+  const context = await browser.createBrowserContext()
+  const page = await context.newPage()
+  const open = async (path) => {
+    await page.goto(`${SPA}${path}`, { waitUntil: 'domcontentloaded' })
+    await page.waitForSelector('main h1', { timeout: TIMEOUT })
+    return { title: await h1Text(page), text: await mainText(page) }
+  }
+  try {
+    await open('/login')
+    const offered = Boolean(await page.$('main a[href="/cadastro"]'))
+    const signup = await open('/cadastro')
+    const expected = offered ? 'Cadastre seu restaurante' : 'O cadastro não está aberto'
+    report(signup.title === expected, label, `cadastro ${offered ? 'aberto' : 'fechado'}: o login e a tela concordam`, `a tela diz "${signup.title}"`)
+    const terms = await open('/termos')
+    report(terms.title === 'Termos de uso', label, 'termos de uso têm página', terms.title)
+    const confirm = await open('/confirmar-cadastro')
+    report(confirm.title === 'Link inválido ou vencido', label, 'confirmar cadastro sem token: explica', confirm.title)
+  } catch (error) {
+    report(false, label, 'telas do cadastro público', error.message.split('\n')[0])
+  } finally {
+    await context.close()
+  }
+}
+
 try {
+  await runAnonymous()
   for (const account of ACCOUNTS) {
     if (!account.email) {
       emit('PULADO', account.label, `papel ${account.role}`, `${account.env} não definida`)

@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
   DASH,
+  formatCurrency,
   formatDate,
   formatDateRange,
   formatDateTime,
   formatDayLong,
   formatDayShort,
   formatInstant,
+  formatInstantTime,
   formatMinutes,
   formatMonth,
   formatDecimal,
@@ -184,5 +186,29 @@ describe('formatDecimal', () => {
   it('texto que não é número vira travessão', () => {
     expect(formatDecimal('')).toBe(DASH)
     expect(formatDecimal('abc')).toBe(DASH)
+  })
+})
+
+describe('formatCurrency', () => {
+  it('reais com milhar, vírgula e dois decimais', () => {
+    // O ICU separa o símbolo com espaço não separável.
+    expect(formatCurrency('1289.9').replace(/\s/g, ' ')).toBe('R$ 1.289,90')
+    expect(formatCurrency(0).replace(/\s/g, ' ')).toBe('R$ 0,00')
+  })
+
+  it.each(['', ' ', 'lixo', Number.NaN])('%j → travessão', (value) => {
+    expect(formatCurrency(value)).toBe(DASH)
+  })
+})
+
+describe('formatInstantTime', () => {
+  it('só a hora local, de um instante ISO ou em milissegundos', () => {
+    const instant = new Date(2026, 10, 10, 20, 5)
+    expect(formatInstantTime(instant.toISOString())).toBe('20:05')
+    expect(formatInstantTime(instant.getTime())).toBe('20:05')
+  })
+
+  it.each([null, undefined, '', 0, 'lixo'])('%j → travessão', (value) => {
+    expect(formatInstantTime(value)).toBe(DASH)
   })
 })

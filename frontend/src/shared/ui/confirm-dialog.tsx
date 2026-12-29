@@ -6,8 +6,14 @@ import { FormError } from './field'
 import { errorMessage } from '@/shared/api/errors'
 
 interface ConfirmDialogProps {
-  /** Elemento que abre o diálogo (normalmente um Button). */
-  trigger: ReactNode
+  /** Elemento que abre o diálogo (normalmente um Button). Dispensável quando a tela controla `open`. */
+  trigger?: ReactNode
+  /**
+   * Aberto por quem usa, para quando o gatilho pode sumir com o diálogo aberto: um item de menu, ou
+   * a linha de uma lista que se atualiza sozinha.
+   */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
   title: ReactNode
   description: ReactNode
   /** Rótulo da ação — verbo específico ("Desligar Ana"), nunca "OK". */
@@ -29,6 +35,8 @@ interface ConfirmDialogProps {
  */
 export function ConfirmDialog({
   trigger,
+  open: controlled,
+  onOpenChange,
   title,
   description,
   confirmLabel,
@@ -37,9 +45,15 @@ export function ConfirmDialog({
   onConfirm,
   onDismiss,
 }: ConfirmDialogProps) {
-  const [open, setOpen] = useState(false)
+  const [uncontrolled, setUncontrolled] = useState(false)
+  const open = controlled ?? uncontrolled
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  function setOpen(next: boolean) {
+    setUncontrolled(next)
+    onOpenChange?.(next)
+  }
 
   async function handleConfirm(event: React.MouseEvent) {
     event.preventDefault()
@@ -65,7 +79,7 @@ export function ConfirmDialog({
         onDismiss?.()
       }}
     >
-      <AlertDialog.Trigger asChild>{trigger}</AlertDialog.Trigger>
+      {trigger && <AlertDialog.Trigger asChild>{trigger}</AlertDialog.Trigger>}
       <AlertDialog.Portal>
         <AlertDialog.Overlay data-print-hide className="fixed inset-0 z-50 bg-black/50" />
         <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 flex w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-lg border border-border bg-popover p-6 text-popover-foreground shadow-lg">

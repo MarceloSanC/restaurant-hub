@@ -7,7 +7,9 @@ technical da Stage cita.
 
 | Roteiro | Como roda | O que confere |
 |---|---|---|
-| `roles.mjs` | `npm run smoke:live -- --out <arquivo>` | por papel (admin da plataforma, dono, gerente, RH, funcionária): login pela tela, início, menu lateral (o que aparece e o que some), seletor de unidade, "Novo funcionário" na equipe, "Nova função" em funções, "Adicionar turno" na escala (dono e gerente sim, RH não), "Preencher automaticamente" com a proposta do servidor (dono e gerente; não aplica), estoque (saldo da rota real, histórico, "Renomear" só para o dono, contagem com um campo por insumo; não lança nada), produtos (lista da rota real), os dois negados pela URL a quem não os alcança, minha escala (o admin recebe "Acesso negado"), restaurantes da plataforma (só o admin), seções de Configurações, seção negada aberta pela URL, usuários (lista da rota real, a própria conta sem edição, "Desativar" para dono e RH e não para o gerente; não desativa ninguém), unidades (dono troca o fuso), configuração da escala (dono edita; gerente, RH e funcionária em somente leitura), "Verificar o servidor" em Sistema e API, nenhum 403 da API e console sem erro |
+| `roles.mjs` | `npm run smoke:live -- --out <arquivo>` | sem login: cadastro público (o login só aponta para ele quando está aberto), termos e confirmação sem token; não envia cadastro. Por papel (admin da plataforma, dono, gerente, RH, funcionária): login pela tela, início, menu lateral (o que aparece e o que some), seletor de unidade, "Novo funcionário" na equipe, "Nova função" em funções, "Adicionar turno" na escala (dono e gerente sim, RH não), "Preencher automaticamente" com a proposta do servidor (dono e gerente; não aplica), estoque (saldo da rota real, histórico, "Renomear" só para o dono, contagem com um campo por insumo; não lança nada), notas de compra (lista da rota real), produtos (lista da rota real), ficha técnica (abre), os dois negados pela URL a quem não os alcança, mesas ("Nova mesa" só para dono e gerente), QR codes (negados pela URL a quem não cadastra mesa) e cozinha (fila da rota real; não abre mesa nem lança pedido), vendas (dias do mês, um dia aberto e a tela de importar; não envia arquivo), Eyemobile em Configurações (só o dono; não grava chave), minha escala (o admin recebe "Acesso negado"), restaurantes da plataforma (só o admin), seções de Configurações, seção negada aberta pela URL, usuários (lista da rota real, a própria conta sem edição, "Desativar" para dono e RH e não para o gerente; não desativa ninguém), unidades (dono troca o fuso), configuração da escala (dono edita; gerente, RH e funcionária em somente leitura), "Verificar o servidor" em Sistema e API, nenhum 403 da API e console sem erro |
+| `invoice-and-recipe.mjs` | `node scripts/live-smoke/invoice-and-recipe.mjs` | o caminho completo da nota de compra e da ficha técnica, em largura de celular, com XML **fictício** (`src/test/nfe.ts`). **Grava** no restaurante da conta: use um de teste. Variáveis no cabeçalho do arquivo |
+| `table-orders.mjs` | `node scripts/live-smoke/table-orders.mjs --out <arquivo>` | mesas, pedidos e cozinha com o dono e a funcionária ao mesmo tempo, cada um no seu navegador (Stage 11.1): módulo desligado e ligado, abrir a mesma mesa, pedido no celular de 375 px, encerrar com pendência, versão velha na cozinha, queda de rede, tela fixa, troca do QR code. **Grava**: liga "Pedidos em mesa", cadastra um produto com preço se o cardápio estiver vazio e deixa uma mesa desativada. Precisa de `API_URL`; `--shots <pasta>` guarda as telas |
 | `me-units.mjs` | `node scripts/live-smoke/me-units.mjs` | unidades da sessão pelo `GET /me` (Stage 2.1; variáveis no cabeçalho do arquivo) |
 
 O esperado de cada papel em `roles.mjs` sai do mapa papel → permissões do backend
@@ -51,8 +53,8 @@ Todas com a **mesma senha** (`LIVE_PASSWORD`). Nenhuma credencial fica no reposi
 4. **Funcionária.** Como dono ou gerente, cadastre um funcionário (Equipe → Novo funcionário) e crie
    o login dele na aba Login; defina a senha pelo link.
 
-Os módulos Escala e Estoque precisam estar ligados no restaurante (o default): o primeiro mostra
-Escala e Minha escala no menu; o segundo, Estoque e Produtos. Sem insumo cadastrado, o histórico e a
+O roteiro lê do servidor os módulos ligados no restaurante e espera no menu só os deles: com Estoque
+desligado, Estoque e Produtos têm de sumir, e a tela de produtos, explicar por quê. Sem insumo cadastrado, o histórico e a
 contagem saem como `PULADO`. Sem escala criada na semana corrente, a verificação do auto-preenchimento sai como
 `PULADO`; o mesmo vale para "Desativar" quando não há outra conta ao alcance do papel.
 
@@ -63,6 +65,7 @@ contagem saem como `PULADO`. Sem escala criada na semana corrente, a verificaç�
 | `LIVE_PASSWORD` | sim | senha comum das contas |
 | `LIVE_ADMIN`, `LIVE_OWNER`, `LIVE_MANAGER`, `LIVE_HR`, `LIVE_EMPLOYEE` | não | e-mail de cada papel; o papel sem conta sai como `PULADO` |
 | `SPA_URL` | não | default `http://localhost:5173` |
+| `API_URL` | não | só o `table-orders.mjs`; default `http://localhost:8000` |
 | `CHROME_PATH` | não | caminho do Chrome, se não estiver no lugar usual |
 | `LIVE_TIMEOUT_MS` | não | espera máxima por tela, default `15000` |
 

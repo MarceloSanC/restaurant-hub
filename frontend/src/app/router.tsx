@@ -5,6 +5,7 @@ import { PageSkeleton } from '@/shared/ui/skeleton'
 import { RedirectIfAuthenticated, RequireAuth, useSession } from '@/entities/session'
 import { rememberUnit } from '@/entities/workspace'
 import { AppShell } from './layout/AppShell'
+import { ModuleRoute } from './ModuleRoute'
 import { SETTINGS_SECTIONS } from './settings-sections'
 
 /** Lazy por página: cada feature vira um chunk (`page('features/x/XPage', 'XPage')`). */
@@ -16,10 +17,14 @@ function page<T>(loader: () => Promise<T>, name: keyof T) {
 const LoginPage = page(() => import('@/features/auth'), 'LoginPage')
 const ForgotPasswordPage = page(() => import('@/features/auth'), 'ForgotPasswordPage')
 const SetPasswordPage = page(() => import('@/features/auth'), 'SetPasswordPage')
+const SignupPage = page(() => import('@/features/auth'), 'SignupPage')
+const ConfirmSignupPage = page(() => import('@/features/auth'), 'ConfirmSignupPage')
+const TermsPage = page(() => import('@/features/auth'), 'TermsPage')
 // ── shell ───────────────────────────────────────────────────────────────────
 const HomePage = page(() => import('@/features/home'), 'HomePage')
 const RestaurantsPage = page(() => import('@/features/platform'), 'RestaurantsPage')
 const ChooseRestaurantPage = page(() => import('@/features/platform'), 'ChooseRestaurantPage')
+const SubscriptionsPage = page(() => import('@/features/billing'), 'SubscriptionsPage')
 const JobFunctionsPage = page(() => import('@/features/job-functions'), 'JobFunctionsPage')
 const EmployeesPage = page(() => import('@/features/employees'), 'EmployeesPage')
 const NewEmployeePage = page(() => import('@/features/employees'), 'NewEmployeePage')
@@ -30,7 +35,18 @@ const MySchedulePage = page(() => import('@/features/my-schedule'), 'MyScheduleP
 const TimeclockPage = page(() => import('@/features/timeclock'), 'TimeclockPage')
 const StockPage = page(() => import('@/features/stock'), 'StockPage')
 const StockCountPage = page(() => import('@/features/stock'), 'StockCountPage')
+const InvoicesPage = page(() => import('@/features/stock'), 'InvoicesPage')
+const ReceiveInvoicePage = page(() => import('@/features/stock'), 'ReceiveInvoicePage')
 const ProductsPage = page(() => import('@/features/products'), 'ProductsPage')
+const RecipePage = page(() => import('@/features/products'), 'RecipePage')
+const TablesPage = page(() => import('@/features/table-orders'), 'TablesPage')
+const TableServicePage = page(() => import('@/features/table-orders'), 'TableServicePage')
+const NewOrderPage = page(() => import('@/features/table-orders'), 'NewOrderPage')
+const TableCodesPage = page(() => import('@/features/table-orders'), 'TableCodesPage')
+const KitchenPage = page(() => import('@/features/table-orders'), 'KitchenPage')
+const KitchenScreenPage = page(() => import('@/features/table-orders'), 'KitchenScreenPage')
+const SalesPage = page(() => import('@/features/sales'), 'SalesPage')
+const ImportSalesPage = page(() => import('@/features/sales'), 'ImportSalesPage')
 const HubPage = page(() => import('@/features/hub'), 'HubPage')
 const ModulesOverviewPage = page(() => import('@/features/modules'), 'ModulesOverviewPage')
 const ModulePage = page(() => import('@/features/modules'), 'ModulePage')
@@ -70,6 +86,16 @@ export const routes = [
   { path: '/esqueci-senha', element: <Public><ForgotPasswordPage /></Public> },
   // Path FIXO: é o link que o backend monta no e-mail (`{APP_BASE_URL}/definir-senha?token=`).
   { path: '/definir-senha', element: <Public><SetPasswordPage /></Public> },
+  // Fora do shell: a tela fixa da cozinha não tem menu nem cabeçalho.
+  {
+    path: '/u/:unitId/cozinha/tela-cheia',
+    element: <RequireAuth><Public><KitchenScreenPage /></Public></RequireAuth>,
+  },
+  // Cadastro público (Stage 13.5 do backend).
+  { path: '/cadastro', element: <Public><RedirectIfAuthenticated><SignupPage /></RedirectIfAuthenticated></Public> },
+  { path: '/termos', element: <Public><TermsPage /></Public> },
+  // Path FIXO: é o link do e-mail do cadastro (`{APP_BASE_URL}/confirmar-cadastro?token=`).
+  { path: '/confirmar-cadastro', element: <Public><ConfirmSignupPage /></Public> },
   {
     path: '/',
     element: (
@@ -80,11 +106,21 @@ export const routes = [
     children: [
       { index: true, element: <HomeRoute /> },
       { path: 'plataforma/restaurantes', element: <RestaurantsPage /> },
+      { path: 'plataforma/assinaturas', element: <SubscriptionsPage /> },
       { path: 'funcoes', element: <JobFunctionsPage /> },
       // Path FIXO: é o link do e-mail de publicação (`{APP_BASE_URL}/minha-escala?semana=`).
       { path: 'minha-escala', element: <MySchedulePage /> },
-      { path: 'produtos', element: <ProductsPage /> },
-      { path: 'hub', element: <HubPage /> },
+      {
+        element: <ModuleRoute id="inventory" />,
+        children: [
+          { path: 'produtos', element: <ProductsPage /> },
+          { path: 'produtos/:productId/ficha', element: <RecipePage /> },
+        ],
+      },
+      {
+        element: <ModuleRoute id="hub" />,
+        children: [{ path: 'hub', element: <HubPage /> }],
+      },
       { path: 'modulos', element: <ModulesOverviewPage /> },
       { path: 'modulos/:moduleId', element: <ModulePage /> },
       {
@@ -101,9 +137,34 @@ export const routes = [
           { path: 'escalas/:scheduleId/imprimir', element: <ToSchedule print /> },
           { path: 'escalas/*', element: <ToSchedule /> },
           { path: 'calendario', element: <ToSchedule /> },
-          { path: 'ponto', element: <TimeclockPage /> },
-          { path: 'estoque', element: <StockPage /> },
-          { path: 'estoque/contagem', element: <StockCountPage /> },
+          {
+            path: 'ponto',
+            element: <ModuleRoute id="timeclock" />,
+            children: [{ index: true, element: <TimeclockPage /> }],
+          },
+          {
+            path: 'estoque',
+            element: <ModuleRoute id="inventory" />,
+            children: [
+              { index: true, element: <StockPage /> },
+              { path: 'contagem', element: <StockCountPage /> },
+              { path: 'notas', element: <InvoicesPage /> },
+              { path: 'notas/nova', element: <ReceiveInvoicePage /> },
+            ],
+          },
+          {
+            path: 'vendas',
+            element: <ModuleRoute id="pos" />,
+            children: [
+              { index: true, element: <SalesPage /> },
+              { path: 'importar', element: <ImportSalesPage /> },
+            ],
+          },
+          { path: 'mesas', element: <TablesPage /> },
+          { path: 'mesas/qr-codes', element: <TableCodesPage /> },
+          { path: 'mesas/atendimento/:serviceId', element: <TableServicePage /> },
+          { path: 'mesas/atendimento/:serviceId/novo-pedido', element: <NewOrderPage /> },
+          { path: 'cozinha', element: <KitchenPage /> },
         ],
       },
       {
@@ -111,7 +172,10 @@ export const routes = [
         element: <SettingsLayout sections={SETTINGS_SECTIONS} />,
         children: [
           { index: true, element: <Navigate to={SETTINGS_SECTIONS[0]?.path ?? 'aparencia'} replace /> },
-          ...SETTINGS_SECTIONS.map((s) => ({ path: s.path, element: s.element })),
+          ...SETTINGS_SECTIONS.map((s) => ({
+            path: s.path,
+            element: s.module ? <ModuleRoute id={s.module}>{s.element}</ModuleRoute> : s.element,
+          })),
         ],
       },
       { path: '*', element: <NotFoundPage /> },

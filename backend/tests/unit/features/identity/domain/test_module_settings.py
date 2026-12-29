@@ -17,8 +17,8 @@ pytestmark = pytest.mark.unit
 _DEFAULT = {
     "scheduling": True,
     "timeclock": True,
-    "inventory": False,
-    "pos": False,
+    "inventory": True,
+    "pos": True,
     "ordering": False,
     "delivery": False,
     "hub": True,
@@ -31,7 +31,7 @@ def test_o_default_liga_os_modulos_que_ja_tem_tela() -> None:
 
 
 def test_a_escolha_inteira_volta_como_foi_feita() -> None:
-    escolha = {**_DEFAULT, "timeclock": False, "inventory": True}
+    escolha = {**_DEFAULT, "timeclock": False, "pos": True}
 
     assert ModuleSettings.from_choices(escolha).choices() == escolha
 

@@ -288,7 +288,7 @@ export type CreateProductRequest = Schemas['CreateProductRequest']
 /** O `PUT` grava o cadastro inteiro sobre a versão lida; desativar é `active: false`. */
 export type UpdateProductRequest = Schemas['UpdateProductRequest']
 
-// ── inventory: insumos e livro de estoque (Stage 9.2 do backend) ────────────
+// ── inventory: insumos, livro de estoque, nota de compra e ficha técnica (Stages 9.2 a 9.5 do backend) ──
 // Quantidade viaja em texto decimal com ponto (`"12.500"`), nos dois sentidos.
 export type Measure = Schemas['Measure']
 export type IngredientResponse = Schemas['IngredientResponse']
@@ -296,13 +296,96 @@ export type CreateIngredientRequest = Schemas['CreateIngredientRequest']
 export type RenameIngredientRequest = Schemas['RenameIngredientRequest']
 /** Um insumo do restaurante e o saldo dele na unidade. */
 export type StockItem = Schemas['StockItemResponse']
-/** `kind` sai como `string` no OpenAPI; no fio são estes quatro. */
-export type StockEntryKind = 'receipt' | 'loss' | 'count' | 'reversal'
+/** `kind` sai como `string` no OpenAPI; no fio são estes. `invoice` traz `invoice_id` e só sai com a nota inteira. */
+export type StockEntryKind = 'receipt' | 'loss' | 'count' | 'reversal' | 'invoice'
 /** Um lançamento do livro; na contagem, `balance_after` é o contado e `delta`, a diferença. */
 export type StockEntry = Omit<Schemas['StockEntryResponse'], 'kind'> & { kind: StockEntryKind }
 export type RecordMovementRequest = Schemas['RecordMovementRequest']
 export type RecordCountRequest = Schemas['RecordCountRequest']
 export type ReverseEntryRequest = Schemas['ReverseEntryRequest']
+/** A ficha de um produto; `version` zero é "nunca teve ficha" e volta como `expected_version`. */
+export type Recipe = Schemas['RecipeResponse']
+/** A ficha inteira substitui a anterior; sem itens, o produto volta a contar como sem ficha. */
+export type SaveRecipeRequest = Schemas['SaveRecipeRequest']
+export type ProductWithoutRecipe = Schemas['ProductWithoutRecipeResponse']
+/** A nota lida, sem nada gravado. */
+export type InvoicePreview = Schemas['InvoicePreviewResponse']
+/** `pending`: falta ligar o item, ou o fator dele não converte a quantidade. */
+export type InvoiceItemPreview = Schemas['InvoiceItemPreviewResponse']
+export type ReceivedInvoice = Schemas['ReceivedInvoiceResponse']
+export type LinkSupplierItemRequest = Schemas['LinkSupplierItemRequest']
+export type SupplierItemLink = Schemas['SupplierItemLinkResponse']
+
+// ── catalog: cardápio da unidade (Stage 11.3 do backend) ────────────────────
+/** Só o produto ativo, posto no cardápio e com preço; o esgotado vem marcado. Preço em texto decimal (`"12.50"`). */
+export type UnitMenu = Schemas['UnitMenuResponse']
+export type MenuProduct = Schemas['OfferedProductResponse']
+
+// ── identity: módulos ligados (Stage 13.6 do backend) ───────────────────────
+/** Cada módulo do produto e se está ligado; `version` volta na edição como `expected_version`. */
+export type ModuleSettings = Schemas['ModuleSettingsResponse']
+export type UpdateModuleSettingsRequest = Schemas['UpdateModuleSettingsRequest']
+
+// ── ordering: mesas, atendimento e fila da cozinha (Stages 11.1 e 11.2 do backend) ──
+export type DiningTable = Schemas['DiningTableResponse']
+export type CreateTableRequest = Schemas['CreateTableRequest']
+export type UpdateTableRequest = Schemas['UpdateTableRequest']
+/** A mesa na lista da unidade, com o atendimento aberto nela, se houver. */
+export type TableOverview = Schemas['TableOverviewResponse']
+export type TableService = Schemas['TableServiceResponse']
+/** O atendimento com os pedidos; `total` é a conta, sem os cancelados. */
+export type TableServiceDetail = Schemas['TableServiceDetailResponse']
+export type OrderStatus = Schemas['OrderStatus']
+/** `version` volta na mudança de estado como `expected_version`. */
+export type TableOrder = Schemas['OrderResponse']
+export type OrderItemRequest = Schemas['OrderItemRequest']
+export type ChangeOrderStatusRequest = Schemas['ChangeOrderStatusRequest']
+export type QueuedOrder = Schemas['QueuedOrderResponse']
+
+// ── billing: assinatura do restaurante e cobrança (Stages 13.2 e 13.3 do backend) ──
+// Dinheiro viaja em texto decimal com ponto e duas casas (`"150.00"`), nos dois sentidos.
+/** `unit_price` e `monthly_amount` são `null` sem preço definido; `read_only*`, com o bloqueio desligado no servidor. */
+export type Subscription = Schemas['SubscriptionResponse']
+export type SubscriptionStatus = Schemas['SubscriptionStatus']
+export type PaymentMethod = Schemas['PaymentMethod']
+export type IssueChargeRequest = Schemas['IssueChargeRequest']
+/** `paid`: já estava paga, e a assinatura foi estendida; `payment_page_url` só vem na aberta. */
+export type Charge = Schemas['ChargeResponse']
+export type RecordPaymentRequest = Schemas['RecordPaymentRequest']
+
+// ── billing: cadastro público (Stage 13.5 do backend; as rotas só existem com ele ligado) ──
+/** 202 com corpo vazio, haja conta com o e-mail ou não (ADR 13.5.0002 do backend). */
+export type SignupRequest = Schemas['SignupRequest']
+export type ConfirmSignupRequest = Schemas['ConfirmSignupRequest']
+/** `setup_link` é o `/definir-senha?token=` do dono. */
+export type ConfirmSignupResponse = Schemas['ConfirmSignupResponse']
+
+// ── pos: venda por dia e ligação com o PDV (Stages 10.1 a 10.3 do backend) ──
+// Dinheiro e quantidade viajam em texto decimal com ponto (`"1234.50"`, `"34.000"`).
+/** `source` sai como `string` no OpenAPI; no fio são estes dois. */
+export type SalesSource = 'file' | 'sync'
+/** Os totais do mês; o dia fora de `days` não foi importado (≠ dia importado sem venda). */
+export type SalesMonth = Omit<Schemas['SalesMonthResponse'], 'days'> & { days: SalesDayTotal[] }
+export type SalesDayTotal = Omit<Schemas['SalesDayTotalResponse'], 'source'> & { source: SalesSource }
+/** A venda do dia, por produto; `imported_by` é `null` na sincronização agendada. */
+export type SalesDay = Omit<Schemas['SalesDayResponse'], 'source'> & { source: SalesSource }
+export type SoldProduct = Schemas['SoldProductResponse']
+export type ImportedDay = Schemas['ImportedDayResponse']
+export type ImportSalesFileResponse = Schemas['ImportSalesFileResponse']
+/** Corpo do 422 `sales_file_rejected`; o OpenAPI não o descreve (ADR 10.1.0002 do backend). */
+export interface SalesFileProblem {
+  line: number
+  /** `null` = o defeito é da linha ou do arquivo inteiro. */
+  column: string | null
+  reason: string
+}
+export type SyncSalesRequest = Schemas['SyncSalesRequest']
+export type SyncSalesResponse = Schemas['SyncSalesResponse']
+/** A chave gravada não volta em resposta nenhuma. */
+export type PosConnection = Schemas['PosConnectionResponse']
+export type SavePosCredentialsRequest = Schemas['SavePosCredentialsRequest']
+export type PosShop = Schemas['PosShopResponse']
+export type ShopLink = Schemas['ShopLinkResponse']
 
 // ── servidor ────────────────────────────────────────────────────────────────
 /** `GET /health`, na raiz do servidor e sem credencial; `unavailable` vem com 503 (ADR 0.0.0033 do backend). */

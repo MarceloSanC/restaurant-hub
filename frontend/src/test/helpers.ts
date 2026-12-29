@@ -6,6 +6,9 @@ import { DEMO_PASSWORD } from '@/mocks/seed/pilot'
 import { TEST_ACCOUNTS, type TestAccount } from './render'
 import { POLICIES_KEYED_BY_ASSIGNMENT, type Violation } from '@/shared/api/schema'
 
+/** O banco do mock, para o teste mudar o que nenhuma rota servida muda (esgotar um produto). */
+export { getDb } from '@/mocks/db'
+
 /**
  * Utilitários de teste da fundação (complementam `render.tsx`): observar o transporte,
  * montar tokens/sessões e simular o Web Locks API.

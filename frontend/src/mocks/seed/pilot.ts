@@ -1,8 +1,10 @@
 import type { DayPeriod, Employee } from '@/shared/api/schema'
 import { addDays, combine, startOfWeek, today, type IsoDate } from '@/shared/lib/datetime'
-import type { MockAssignment, MockBand, MockDb, MockSchedule } from '../db'
-import { DEFAULT_SCHEDULING_SETTINGS } from './defaults'
-import { seedProducts, seedStock } from './stock'
+import type { MockAssignment, MockBand, MockDb, MockSchedule, MockSubscription } from '../db'
+import { DEFAULT_BILLING, DEFAULT_MODULES, DEFAULT_SCHEDULING_SETTINGS } from './defaults'
+import { seedOrdering } from './ordering'
+import { seedSales } from './sales'
+import { seedInvoices, seedProducts, seedRecipes, seedStock } from './stock'
 
 /**
  * Semente "nominal": restaurante piloto com 2 unidades, os 5 papéis e 4 semanas de
@@ -187,6 +189,12 @@ function buildSchedule(n: number, firstDay: IsoDate, unitId: string, withViolati
   }
 }
 
+/** Em dia: pagou o período que termina daqui a 20 dias. */
+function seedSubscription(tenantId: string): MockSubscription {
+  const paidThrough = addDays(today(), 20)
+  return { tenant_id: tenantId, trial_ends_on: null, paid_through: paidThrough, billing_day: Number(addDays(paidThrough, 1).slice(8)), cancelled_on: null }
+}
+
 export function seedPilot(): MockDb {
   const week = currentWeek()
   return {
@@ -235,7 +243,16 @@ export function seedPilot(): MockDb {
     },
     timeRecords: [],
     products: seedProducts(IDS.restaurant),
+    recipes: seedRecipes(),
+    ...seedInvoices(IDS),
     ...seedStock(IDS),
+    ...seedOrdering(IDS),
+    // O dono da demonstração já ligou “Pedidos em mesa”, que nasce desligado.
+    moduleSettings: [{ tenant_id: IDS.restaurant, modules: { ...DEFAULT_MODULES, ordering: true }, version: 1 }],
+    subscriptions: [seedSubscription(IDS.restaurant)],
+    billing: { ...DEFAULT_BILLING },
+    signups: [],
+    ...seedSales(IDS),
     outbox: [],
   }
 }

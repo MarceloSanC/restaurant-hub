@@ -4,7 +4,9 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { isApiError } from '@/shared/api/errors'
+import { branding } from '@/shared/config/branding'
 import { demoAccounts } from '@/shared/config/demo'
+import { env } from '@/shared/config/env'
 import { Button } from '@/shared/ui/button'
 import { Field, FieldGroup, FormError } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
@@ -90,6 +92,14 @@ export function LoginPage() {
         <Link to="/esqueci-senha" className="text-center text-sm text-accent underline-offset-4 hover:underline">
           Esqueci minha senha
         </Link>
+        {env.signupTermsVersion && (
+          <p className="text-center text-sm text-muted-foreground">
+            Ainda não usa o {branding.appName}?{' '}
+            <Link to="/cadastro" className="text-accent underline-offset-4 hover:underline">
+              Cadastre seu restaurante
+            </Link>
+          </p>
+        )}
       </form>
     </AuthLayout>
   )

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Page, PageHeader } from '@/shared/ui/page'
-import { AVAILABILITY_LABELS, MODULES, useModulePreferences, type ModuleAvailability, type ProductModule } from '@/entities/modules'
+import { AVAILABILITY_LABELS, MODULES, useModules, type ModuleAvailability, type ProductModule } from '@/entities/modules'
 import { useSession } from '@/entities/session'
 import { AvailabilityBadge, EnabledBadge } from './components/ModuleBadges'
 import { AVAILABILITY_INFO } from './content'
@@ -43,7 +43,7 @@ function ModuleCard({ module, enabled }: { module: ProductModule; enabled: boole
 /** `/modulos` — o roteiro do produto para quem usa: o que existe, o que é prévia e o que vem. */
 export function ModulesOverviewPage() {
   const { tenantId, can } = useSession()
-  const { preferences } = useModulePreferences(tenantId)
+  const { preferences, loading } = useModules(tenantId)
 
   return (
     <Page>
@@ -86,7 +86,7 @@ export function ModulesOverviewPage() {
             ) : (
               <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {modules.map((module) => (
-                  <ModuleCard key={module.id} module={module} enabled={tenantId ? preferences[module.id] !== false : null} />
+                  <ModuleCard key={module.id} module={module} enabled={tenantId && !loading ? preferences[module.id] : null} />
                 ))}
               </ul>
             )}

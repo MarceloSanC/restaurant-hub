@@ -92,6 +92,10 @@ Configuração candidata: nenhuma · Reversível: sim (the role map is code)
   those owners turn it on themselves.
 - The Stage that delivers the first screen of stock, sales, table orders or delivery also turns that
   module on by default, in `_ENABLED_BY_DEFAULT` (backend).
+  **Note of 2026-12-28 (issue #389):** done for `inventory`, whose screens shipped with frontend
+  Stages 9.1 to 9.3. It now starts on, and three modules start off instead of the four of §3.
+  **Note of 2026-12-28 (issue #402):** done for `pos`, whose sales screen shipped with frontend
+  Stage 10.1. It now starts on too, so two modules start off.
 - When the frontend Stage 13.3 (`13.3-module-settings-live`) reads this API, those four modules leave
   the menu's "Em breve" for the restaurants that never wrote. The module page says the owner hid the
   module, which is not true of a default: that Stage reviews the wording.

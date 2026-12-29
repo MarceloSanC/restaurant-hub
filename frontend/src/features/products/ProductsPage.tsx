@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { Pencil, Plus, SearchX, Tag } from 'lucide-react'
+import { CheckCircle2, ClipboardList, Pencil, Plus, SearchX, Tag } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { ApiError } from '@/shared/api/errors'
 import type { Product } from '@/shared/api/schema'
 import { formatNumber, plural } from '@/shared/lib/format'
@@ -18,9 +18,10 @@ import { useSession } from '@/entities/session'
 import { productsApi, productsKeys } from './api'
 import { ProductDialog, type ProductTarget } from './components/ProductDialog'
 import { ProductStatusDialog } from './components/ProductStatusDialog'
+import type { FromProducts } from './RecipePage'
 
 const FORBIDDEN = new ApiError({ status: 403, type: 'forbidden' })
-const PARAM = { search: 'q', inactive: 'desativados' } as const
+const PARAM = { search: 'q', inactive: 'desativados', noRecipe: 'sem-ficha' } as const
 const collator = new Intl.Collator('pt-BR', { numeric: true })
 
 /** `/produtos` — o que o restaurante vende, por grupo (Stage 9.1 do backend). */
@@ -38,6 +39,11 @@ export function ProductsPage() {
     enabled: allowed,
   })
 
+  const onlyNoRecipe = params.get(PARAM.noRecipe) === '1'
+  // Leitura à parte: se ela falhar, a lista de produtos continua servindo, só sem o selo e o filtro.
+  const withoutRecipe = useQuery({ queryKey: productsKeys.withoutRecipe(), queryFn: productsApi.withoutRecipe, enabled: allowed })
+  const noRecipe = useMemo(() => new Set(withoutRecipe.data?.map((p) => p.product_id)), [withoutRecipe.data])
+
   const all = products.data
   const groups = useMemo(
     () => [...new Set((all ?? []).flatMap((product) => product.group ?? []))].sort(collator.compare),
@@ -46,9 +52,10 @@ export function ProductsPage() {
   const visible = useMemo(() => {
     const needle = foldText(search.trim())
     return (all ?? [])
+      .filter((p) => !onlyNoRecipe || noRecipe.has(p.id))
       .filter((p) => [p.name, p.group, p.pos_code].some((text) => text !== null && foldText(text).includes(needle)))
       .sort((a, b) => collator.compare(a.name, b.name))
-  }, [all, search])
+  }, [all, search, onlyNoRecipe, noRecipe])
 
   function setParam(key: string, value: string | null) {
     setParams(
@@ -113,6 +120,16 @@ export function ProductsPage() {
               />
               <Label htmlFor="product-show-inactive">Mostrar desativados</Label>
             </div>
+            {(noRecipe.size > 0 || onlyNoRecipe) && (
+              <div className="flex min-h-9 items-center gap-2">
+                <Switch
+                  id="product-no-recipe"
+                  checked={onlyNoRecipe}
+                  onCheckedChange={(checked) => setParam(PARAM.noRecipe, checked ? '1' : null)}
+                />
+                <Label htmlFor="product-no-recipe">Só sem ficha ({formatNumber(noRecipe.size)})</Label>
+              </div>
+            )}
             {total > 0 && (
               <p className="text-sm text-muted-foreground md:ml-auto md:flex md:min-h-9 md:items-center" aria-live="polite">
                 {visible.length === total
@@ -134,6 +151,12 @@ export function ProductsPage() {
                 ? 'Cadastre o que o restaurante vende, com o código que o caixa usa.'
                 : 'Cadastre o que o restaurante vende, com o código que o caixa usa. O que foi desativado aparece em “Mostrar desativados”.'}
             </EmptyState>
+          ) : onlyNoRecipe && withoutRecipe.isError ? (
+            <ErrorState error={withoutRecipe.error} onRetry={() => void withoutRecipe.refetch()} />
+          ) : onlyNoRecipe && withoutRecipe.isSuccess && noRecipe.size === 0 ? (
+            <EmptyState icon={CheckCircle2} title="Todo produto à venda tem ficha técnica">
+              Desligue “Só sem ficha” para ver a lista inteira.
+            </EmptyState>
           ) : visible.length === 0 ? (
             <EmptyState
               icon={SearchX}
@@ -147,7 +170,7 @@ export function ProductsPage() {
               Nenhum produto combina com a busca.
             </EmptyState>
           ) : (
-            <ProductGroups products={visible} onEdit={(product) => setTarget({ product })} />
+            <ProductGroups products={visible} noRecipe={noRecipe} onEdit={(product) => setTarget({ product })} />
           )}
         </>
       )}
@@ -157,8 +180,15 @@ export function ProductsPage() {
   )
 }
 
+interface GroupsProps {
+  products: Product[]
+  /** Os produtos à venda que ainda não têm ficha técnica. */
+  noRecipe: ReadonlySet<string>
+  onEdit: (product: Product) => void
+}
+
 /** Um bloco por grupo, em ordem de nome; os sem grupo no fim. */
-function ProductGroups({ products, onEdit }: { products: Product[]; onEdit: (product: Product) => void }) {
+function ProductGroups({ products, noRecipe, onEdit }: GroupsProps) {
   // "Sem grupo" é ausência, nunca texto vazio (o backend o recusa): a chave vazia não colide.
   const groups = [...groupBy(products, (product) => product.group ?? '')].sort(([a], [b]) =>
     a === '' ? 1 : b === '' ? -1 : collator.compare(a, b),
@@ -173,14 +203,15 @@ function ProductGroups({ products, onEdit }: { products: Product[]; onEdit: (pro
       </h2>
       <ul aria-labelledby={`product-group-${index}`} className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         {items.map((product) => (
-          <ProductCard key={product.id} product={product} onEdit={() => onEdit(product)} />
+          <ProductCard key={product.id} product={product} noRecipe={noRecipe.has(product.id)} onEdit={() => onEdit(product)} />
         ))}
       </ul>
     </section>
   ))
 }
 
-function ProductCard({ product, onEdit }: { product: Product; onEdit: () => void }) {
+function ProductCard({ product, noRecipe, onEdit }: { product: Product; noRecipe: boolean; onEdit: () => void }) {
+  const { search } = useLocation()
   return (
     <li className={cn('flex min-w-0 flex-col gap-1 rounded-lg border border-border p-3 shadow-xs', product.active ? 'bg-card' : 'bg-muted')}>
       <div className="flex items-baseline gap-2">
@@ -188,11 +219,18 @@ function ProductCard({ product, onEdit }: { product: Product; onEdit: () => void
           {product.name}
         </h3>
         {!product.active && <Badge variant="outline">Desativado</Badge>}
+        {noRecipe && <Badge variant="warning">Sem ficha</Badge>}
         <span className="tabular max-w-28 shrink-0 truncate text-sm text-muted-foreground" title={product.pos_code ?? undefined}>
           {product.pos_code ? `Cód. ${product.pos_code}` : 'Sem código'}
         </span>
       </div>
       <div className="-mx-1.5 -mb-1.5 flex justify-end gap-1">
+        <Button asChild variant="ghost" size="sm" className="h-9">
+          <Link to={`/produtos/${product.id}/ficha`} state={{ search } satisfies FromProducts} aria-label={`Ficha técnica de ${product.name}`}>
+            <ClipboardList aria-hidden />
+            Ficha
+          </Link>
+        </Button>
         <Button variant="ghost" size="sm" className="h-9" aria-label={`Editar ${product.name}`} onClick={onEdit}>
           <Pencil aria-hidden />
           Editar

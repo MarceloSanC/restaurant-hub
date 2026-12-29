@@ -1,7 +1,6 @@
 import {
   BarChart3,
   CalendarClock,
-  CreditCard,
   Fingerprint,
   Package,
   Receipt,
@@ -13,7 +12,7 @@ import type { ModuleId } from '@/shared/api/planned'
 
 /**
  * Módulos do produto — um por Step de negócio do roadmap (overview §3). O catálogo é
- * estático; o que muda por restaurante é QUAIS aparecem (preferência em `preferences.ts`).
+ * estático; o que muda por restaurante é QUAIS aparecem (`server-settings.ts`).
  *
  * `availability`:
  *  - `live`     — backend entregue (telas funcionam no modo live);
@@ -30,7 +29,7 @@ export interface ProductModule {
   /** Step do roadmap do backend. */
   step: number
   availability: ModuleAvailability
-  /** Pode ser escondido pelo dono? (escala é o núcleo do produto). */
+  /** O dono pode desligar? (a escala é o núcleo do produto; o servidor recusa). */
   optional: boolean
   /** Entregas previstas — vira a lista "o que vem aí" da tela do módulo. */
   capabilities: string[]
@@ -77,39 +76,52 @@ export const MODULES: readonly ProductModule[] = [
   {
     id: 'inventory',
     label: 'Estoque',
-    description: 'Quanto há de cada insumo em cada unidade, com entradas, perdas e contagens, e o cadastro dos produtos vendidos.',
+    description: 'Quanto há de cada insumo em cada unidade, com nota de compra, perdas e contagens, e os produtos vendidos com a ficha técnica.',
     icon: Package,
     step: 9,
-    // Insumos, lançamentos e contagem (Stage 9.2) e produtos (Stage 9.1) são reais. As entregas
-    // que faltam (nota de compra, ficha técnica, baixa pela venda, reposição) entram aqui com a tela.
+    // Produtos, insumos, lançamentos, contagem, nota de compra e ficha técnica (Stages 9.1 a 9.5) são
+    // reais. As entregas que faltam (baixa pela venda, reposição) entram aqui com a tela.
     availability: 'live',
     optional: true,
     capabilities: [
       'Saldo de cada insumo por unidade',
       'Entrada, perda e contagem, com quem lançou e quando',
       'Estorno do que foi lançado errado',
-      'Cadastro dos produtos vendidos, com o código do caixa',
+      'Nota de compra pelo XML do fornecedor, com caixa virando quilo ou peça',
+      'Cadastro dos produtos vendidos, com o código do caixa e a ficha técnica',
     ],
   },
   {
     id: 'pos',
-    label: 'Caixa (Eyemobile)',
-    description: 'Fechamento de caixa do PDV Getnet Eyemobile importado automaticamente.',
+    label: 'Vendas',
+    description: 'O que cada unidade vendeu, por dia e por produto, a partir do caixa.',
     icon: Receipt,
     step: 10,
-    availability: 'planned',
+    // Venda por arquivo (Stage 10.1) e Eyemobile (10.3) reais. O que falta entra aqui com a tela.
+    availability: 'live',
     optional: true,
-    capabilities: ['Importação diária do fechamento', 'Resumo mensal', 'Insumo para a baixa de estoque'],
+    capabilities: [
+      'Venda do dia por arquivo, com modelo para baixar',
+      'Sincronização com o Eyemobile, até 7 dias de uma vez',
+      'Total de cada dia e do mês, e os dias que faltam importar',
+      'O que foi vendido sem produto cadastrado',
+    ],
   },
   {
     id: 'table-orders',
     label: 'Pedidos em mesa',
-    description: 'O cliente pede pelo tablet da mesa ou pelo QR code no celular.',
+    description: 'As mesas do salão, os pedidos de cada uma e a fila da cozinha. O pedido do cliente pelo QR code vem depois.',
     icon: UtensilsCrossed,
     step: 11,
-    availability: 'planned',
+    // Mesas, atendimento e fila (Stages 11.1 e 11.2 do backend) são reais. A página do cliente e a
+    // edição do cardápio entram aqui com a tela (Stage 11.2 do frontend).
+    availability: 'live',
     optional: true,
-    capabilities: ['Cardápio digital', 'QR code por mesa', 'Fila de pedidos da cozinha'],
+    capabilities: [
+      'Mesas da unidade, com QR code para imprimir',
+      'Pedidos e conta de cada atendimento',
+      'Fila da cozinha, na tela fixa ou no celular',
+    ],
   },
   {
     id: 'delivery',
@@ -120,16 +132,6 @@ export const MODULES: readonly ProductModule[] = [
     availability: 'planned',
     optional: true,
     capabilities: ['Cadastro de entregadores', 'Roteirização', 'Acompanhamento da entrega'],
-  },
-  {
-    id: 'billing',
-    label: 'Assinatura',
-    description: 'Auto-cadastro do restaurante, cobrança e onboarding guiado.',
-    icon: CreditCard,
-    step: 13,
-    availability: 'planned',
-    optional: true,
-    capabilities: ['Planos e cobrança recorrente', 'Cadastro self-service', 'Onboarding guiado'],
   },
 ]
 

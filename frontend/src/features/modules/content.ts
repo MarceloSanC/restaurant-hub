@@ -153,9 +153,9 @@ export const MODULE_DETAILS: Record<ModuleId, ModuleDetails> = {
   },
   inventory: {
     summary:
-      'O estoque de insumos de cada unidade: o que chegou, o que se perdeu e o que há na prateleira, com quem lançou e quando. A contagem pode ser feita no celular, um insumo por linha. O cadastro de produtos vendidos fica ao lado, com o mesmo código do caixa.',
+      'O estoque de insumos de cada unidade: o que chegou, o que se perdeu e o que há na prateleira, com quem lançou e quando. A compra entra pelo XML da nota do fornecedor. A contagem pode ser feita no celular, um insumo por linha. O cadastro de produtos vendidos fica ao lado, com o mesmo código do caixa e a ficha técnica de cada um.',
     businessResult: 'O restaurante sabe quanto há de cada insumo, em cada unidade, e por que há essa quantidade.',
-    stages: 'Stages 9.1 e 9.2; nota de compra, ficha técnica, baixa pela venda e reposição vêm nas 9.3 → 9.7',
+    stages: 'Stages 9.1 → 9.5; baixa pela venda e reposição vêm nas 9.6 e 9.7',
     dependencies: [],
     links: [
       {
@@ -173,8 +173,15 @@ export const MODULE_DETAILS: Record<ModuleId, ModuleDetails> = {
         permission: 'manage_stock',
       },
       {
+        label: 'Notas de compra',
+        description: 'O XML do fornecedor vira entrada no estoque.',
+        to: (unitId) => `/u/${unitId}/estoque/notas`,
+        needsUnit: true,
+        permission: 'manage_stock',
+      },
+      {
         label: 'Produtos',
-        description: 'O que o restaurante vende, com grupo e código do caixa.',
+        description: 'O que o restaurante vende, com grupo, código do caixa e ficha técnica.',
         to: () => '/produtos',
         needsUnit: false,
         permission: 'manage_products',
@@ -183,49 +190,80 @@ export const MODULE_DETAILS: Record<ModuleId, ModuleDetails> = {
   },
   pos: {
     summary:
-      'Integração com o PDV Getnet Eyemobile: o fechamento de caixa de cada dia entra sozinho no sistema, com o resumo do mês, e passa a alimentar a baixa de estoque.',
-    businessResult: 'O fechamento de caixa entra sozinho no sistema.',
-    pendingReason:
-      'A forma de obter os dados do Eyemobile (API ou exportação) ainda precisa de um spike próprio antes de virar Stages.',
+      'A venda de cada dia, por produto, com o total do dia e do mês. Vem do Eyemobile, a pedido, ou de um arquivo no nosso modelo. Trazer um dia de novo substitui o que havia, e a tela avisa antes, com o total que está gravado.',
+    businessResult: 'O dono e o gerente veem quanto cada unidade vendeu e quais dias ainda faltam.',
+    stages: 'Stages 10.1 → 10.2',
     dependencies: [
       {
-        label: 'Acesso aos dados do PDV Getnet Eyemobile',
-        reason: 'API ou arquivo de exportação do fechamento — é o que o spike vai confirmar.',
+        label: 'Produtos com o código do caixa',
+        reason: 'É pelo código que o vendido se liga ao produto cadastrado; o que não tem código aparece como “sem produto ligado”.',
+      },
+      {
+        label: 'Chaves do Eyemobile, para sincronizar',
+        reason: 'O suporte do Eyemobile as entrega ao restaurante; sem elas, a venda entra por arquivo.',
       },
     ],
-    links: [],
+    links: [
+      {
+        label: 'Vendas',
+        description: 'Total de cada dia e do mês, com o que foi vendido.',
+        to: (unitId) => `/u/${unitId}/vendas`,
+        needsUnit: true,
+        permission: 'manage_sales',
+      },
+      {
+        label: 'Importar vendas',
+        description: 'Subir a venda dos dias em um arquivo CSV.',
+        to: (unitId) => `/u/${unitId}/vendas/importar`,
+        needsUnit: true,
+        permission: 'manage_sales',
+      },
+      {
+        label: 'Ligação com o Eyemobile',
+        description: 'Chaves do restaurante e a loja de cada unidade.',
+        to: () => '/configuracoes/eyemobile',
+        needsUnit: false,
+        permission: 'manage_pos_connection',
+      },
+    ],
   },
   'table-orders': {
     summary:
-      'O cliente faz o pedido da própria mesa: num tablet fixo ou lendo um QR code que abre o cardápio no celular. O pedido cai na fila da cozinha.',
-    businessResult: 'O cliente pede pelo tablet da mesa ou pelo QR code.',
-    pendingReason: 'A experiência do cliente e o hardware (tablet ou QR code) ainda vão ser definidos com o restaurante piloto.',
+      'As mesas de cada unidade: abrir o atendimento, lançar os pedidos pelo cardápio, ver a conta e encerrar. Cada pedido cai na fila da cozinha, que anda de recebido a entregue numa tela fixa ou no celular. Cada mesa tem um QR code para imprimir; a página em que o cliente pede sozinho vem na próxima entrega.',
+    businessResult: 'O pedido chega à cozinha sem papel, e todo mundo vê a mesma conta da mesa.',
+    stages: 'Stages 11.1 a 11.4 do backend; a página do cliente e a edição do cardápio vêm na 11.2 do frontend',
     dependencies: [
       {
-        label: 'Cardápio digital',
-        reason: 'Produtos, preços e disponibilidade — cadastro que nasce com o próprio módulo.',
+        label: 'Cardápio com preço',
+        reason: 'Só entra no pedido o produto ativo que tem preço no cardápio.',
+      },
+      {
+        label: 'Módulo ligado pelo dono',
+        reason: 'Nasce desligado, porque ligar abre o pedido pelo QR code. O dono liga em Configurações → Módulos.',
       },
     ],
-    links: [],
+    links: [
+      {
+        label: 'Mesas',
+        description: 'Quais estão ocupadas, o atendimento de cada uma e os QR codes.',
+        to: (unitId) => `/u/${unitId}/mesas`,
+        needsUnit: true,
+        permission: 'operate_ordering',
+      },
+      {
+        label: 'Cozinha',
+        description: 'A fila de pedidos por entregar, que se atualiza sozinha.',
+        to: (unitId) => `/u/${unitId}/cozinha`,
+        needsUnit: true,
+        permission: 'operate_ordering',
+      },
+    ],
   },
   delivery: {
     summary: 'Gestão das entregas: cadastro dos entregadores, montagem das rotas e acompanhamento de cada entrega.',
     businessResult: 'Entregadores e rotas gerenciados pelo sistema.',
     pendingReason: 'Depende de decisões de logística do restaurante piloto.',
     dependencies: [],
-    links: [],
-  },
-  billing: {
-    summary:
-      'O dono cadastra o próprio restaurante, escolhe o plano, paga a assinatura e passa por um onboarding guiado — sem depender do admin da plataforma. Hoje cada restaurante é provisionado manualmente.',
-    businessResult: 'O dono se cadastra, paga e usa sem intervenção do admin.',
-    pendingReason: 'Envolve gateway de pagamento e termos de uso; só entra quando o SaaS abrir a outros restaurantes.',
-    dependencies: [
-      {
-        label: 'Gateway de pagamento',
-        reason: 'Cobrança recorrente dos planos — fornecedor ainda não escolhido.',
-      },
-    ],
     links: [],
   },
 }

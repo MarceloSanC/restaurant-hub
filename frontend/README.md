@@ -59,12 +59,14 @@ Stage cita.
 | Restaurante | unidades, usuários e acessos | API real |
 | Equipe | funções de trabalho, funcionários (jornada, preferência, indisponibilidades, login, ciclo de vida) | API real |
 | Escala | criar semana, editor com validações ao vivo, publicar, calendário, impressão, minha escala, auto-preenchimento | API real |
-| Estoque | saldo por unidade, entrada, perda, contagem (inclusive no celular), histórico e estorno, insumos | API real |
-| Produtos | cadastro do que o restaurante vende, com grupo e código do caixa | API real |
+| Estoque | saldo por unidade, entrada, perda, contagem (inclusive no celular), histórico e estorno, insumos, nota de compra pelo XML do fornecedor | API real |
+| Produtos | cadastro do que o restaurante vende, com grupo e código do caixa, e a ficha técnica de cada um | API real |
+| Pedidos em mesa | mesas e QR code imprimível, atendimento (abrir, lançar pelo cardápio, cancelar, encerrar), fila da cozinha no celular ou em tela fixa | API real |
+| Vendas | total por dia e no mês, o dia por produto, importação por arquivo com modelo, ligação e sincronização com o Eyemobile | API real |
 | Ponto | sincronizar Control iD, previsto × realizado, tolerâncias | prévia |
 | Hub | painéis por unidade e Unidade Geral | prévia |
 | Configurações | validações da escala, módulos, aparência, conta, sistema | — |
-| Módulos futuros | caixa, pedidos em mesa, delivery, assinatura | descritos |
+| Módulos futuros | delivery | descritos |
 
 "Prévia" = a tela segue o contrato previsto e roda contra o mock; o backend ainda não tem a rota.
 

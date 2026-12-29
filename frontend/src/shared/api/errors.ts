@@ -19,6 +19,9 @@ export type ServerErrorType =
   | 'scheduling_error'
   | 'catalog_error'
   | 'inventory_error'
+  | 'ordering_error'
+  | 'billing_error'
+  | 'pos_error'
   | 'validation_error'
   | 'domain_error'
   | 'internal_error'
@@ -64,8 +67,14 @@ export class ApiError extends Error {
     return this.status === 401
   }
 
+  /** Falta de permissão. O 403 do restaurante que só consulta não é isto: ver `isReadOnly`. */
   get isForbidden(): boolean {
-    return this.status === 403
+    return this.status === 403 && !this.isReadOnly
+  }
+
+  /** A assinatura está suspensa ou cancelada: o restaurante só consulta, seja qual for o papel (ADR 13.4.0001 do backend). */
+  get isReadOnly(): boolean {
+    return isReadOnlyRefusal(this)
   }
 
   get isNotFound(): boolean {
@@ -85,12 +94,23 @@ export function isApiError(value: unknown): value is ApiError {
   return value instanceof ApiError
 }
 
-/** `code` da recusa (scheduling, catalog e inventory o mandam), ou `null` quando o corpo não traz. */
+/** `code` da recusa (todos menos identity e staff o mandam), ou `null` quando o corpo não traz. */
 export function errorCode(error: unknown): string | null {
-  if (!isApiError(error) || typeof error.payload !== 'object' || error.payload === null) return null
-  const { code } = error.payload as { code?: unknown }
+  return isApiError(error) ? codeOf(error.payload) : null
+}
+
+function codeOf(payload: unknown): string | null {
+  if (typeof payload !== 'object' || payload === null) return null
+  const { code } = payload as { code?: unknown }
   return typeof code === 'string' ? code : null
 }
+
+const isReadOnlyRefusal = ({ status, payload }: Pick<ApiErrorInit, 'status' | 'payload'>) =>
+  status === 403 && codeOf(payload) === 'subscription_read_only'
+
+/** A recusa que qualquer gravação pode receber; diz a quem não é dono com quem falar, e ao dono, aonde ir. */
+export const READ_ONLY_MESSAGE =
+  'Nada foi gravado: a assinatura do restaurante não está em dia e, por enquanto, só dá para consultar. O dono resolve em Configurações › Assinatura.'
 
 /**
  * O título de um `PlannedRef` como OBJETO da frase ("as tolerâncias do ponto"). Os títulos
@@ -103,7 +123,7 @@ export function plannedObject(planned: PlannedRef | undefined): string {
 }
 
 /** Mensagem PT-BR exibível para um erro. Mensagens de domínio do servidor passam direto. */
-export function messageFor({ status, type, detail, planned }: ApiErrorInit): string {
+export function messageFor({ status, type, detail, payload, planned }: ApiErrorInit): string {
   if (type === 'not_available') {
     const who = planned?.stage ? `Stage ${planned.stage} do backend` : 'um endpoint ainda não planejado no backend'
     return `A API ainda não oferece ${plannedObject(planned)} — depende de ${who}.`
@@ -111,6 +131,7 @@ export function messageFor({ status, type, detail, planned }: ApiErrorInit): str
   if (type === 'network' || status === 0) {
     return 'Não foi possível conectar à API. Verifique sua conexão ou se o servidor está no ar.'
   }
+  if (isReadOnlyRefusal({ status, payload })) return READ_ONLY_MESSAGE
   switch (status) {
     case 401:
       return 'Sua sessão expirou. Entre novamente.'

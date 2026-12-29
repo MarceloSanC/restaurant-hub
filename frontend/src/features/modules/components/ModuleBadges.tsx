@@ -20,7 +20,7 @@ export function AvailabilityBadge({ availability }: { availability: ModuleAvaila
   )
 }
 
-/** Se o módulo aparece na navegação deste restaurante (Configurações → Módulos). */
+/** Se o módulo está ligado neste restaurante (Configurações → Módulos). */
 export function EnabledBadge({ enabled }: { enabled: boolean }) {
   return enabled ? (
     <Badge variant="outline">
@@ -30,7 +30,7 @@ export function EnabledBadge({ enabled }: { enabled: boolean }) {
   ) : (
     <Badge variant="neutral">
       <EyeOff aria-hidden />
-      Oculto neste restaurante
+      Desligado neste restaurante
     </Badge>
   )
 }

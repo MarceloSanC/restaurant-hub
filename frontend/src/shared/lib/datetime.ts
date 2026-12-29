@@ -166,6 +166,16 @@ export function operationalDayOf(value: NaiveDateTime, dayCutoff = '05:00'): Iso
   return timeOf(value) < dayCutoff ? addDays(date, -1) : date
 }
 
+/** Hoje no fuso da unidade: quem abre a tela de longe não vê o dia do próprio relógio. */
+export function todayIn(timezone: string): IsoDate {
+  try {
+    // `en-CA` escreve a data como AAAA-MM-DD.
+    return new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+  } catch {
+    return today() // fuso que este navegador não conhece
+  }
+}
+
 /** Hoje (data local). */
 export function today(): IsoDate {
   return toIsoDate(new Date())

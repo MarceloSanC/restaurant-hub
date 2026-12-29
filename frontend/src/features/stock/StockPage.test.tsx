@@ -305,9 +305,18 @@ describe('StockPage — cadastro do insumo', () => {
   it('com lançamento em outra unidade, a recusa diz por quê', async () => {
     const user = userEvent.setup()
     await render('owner', { unit: IDS.shopping })
-    const sheet = await openHistory(user, 'Muçarela')
+    const sheet = await openHistory(user, 'Orégano')
     await user.click(within(sheet).getByRole('button', { name: 'Apagar' }))
     await user.click(await screen.findByRole('button', { name: 'Apagar insumo' }))
     expect(await screen.findByText(/já tem lançamentos em alguma unidade/)).toBeInTheDocument()
+  })
+
+  it('usado em ficha técnica, a recusa nomeia os produtos', async () => {
+    const user = userEvent.setup()
+    await render('owner', { unit: IDS.shopping })
+    const sheet = await openHistory(user, 'Muçarela')
+    await user.click(within(sheet).getByRole('button', { name: 'Apagar' }))
+    await user.click(await screen.findByRole('button', { name: 'Apagar insumo' }))
+    expect(await screen.findByText(/na ficha técnica de Lasanha à bolonhesa, Pizza margherita\. Tire-o da ficha/)).toBeInTheDocument()
   })
 })

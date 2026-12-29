@@ -31,7 +31,6 @@ export const PLANNED = {
   timeclock: { stage: '7.4', title: 'O ponto Control iD (previsto × realizado)' },
   timeclockSettings: { stage: '7.2', title: 'As tolerâncias do ponto' },
   hub: { stage: '8.2', title: 'Os painéis do hub de análise' },
-  modules: { stage: null, title: 'A configuração de módulos por restaurante' },
 } as const satisfies Record<string, PlannedRef>
 
 export type PlannedKey = keyof typeof PLANNED
@@ -125,11 +124,8 @@ export interface HubOverview {
 }
 
 // ── módulos (Steps 9–13) ────────────────────────────────────────────────────
-export type ModuleId = 'scheduling' | 'timeclock' | 'hub' | 'inventory' | 'pos' | 'table-orders' | 'delivery' | 'billing'
-
-export interface ModuleSettings {
-  enabled: Record<ModuleId, boolean>
-}
+/** Id de rota e de catálogo na SPA; a API chama `table-orders` de `ordering` (`entities/modules`). */
+export type ModuleId = 'scheduling' | 'timeclock' | 'hub' | 'inventory' | 'pos' | 'table-orders' | 'delivery'
 
 /** Re-exports convenientes para quem só lida com contratos previstos. */
 export type { EmployeeResponse, JobFunctionResponse, UnitResponse, UserResponse }
