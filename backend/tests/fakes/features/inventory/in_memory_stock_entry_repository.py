@@ -1,4 +1,4 @@
-"""Fake in-memory de `StockEntryRepository`; obedece L-SE1 a L-SE6 (suíte de contrato)."""
+"""Fake in-memory de `StockEntryRepository`; obedece L-SE1 a L-SE7 (suíte de contrato)."""
 
 from collections.abc import Callable, Mapping
 from decimal import Decimal
@@ -8,6 +8,7 @@ from restaurant_hub.features.inventory.application.errors import (
     StockEntryNotFoundError,
 )
 from restaurant_hub.features.inventory.application.ports.out.stock_entry_repository import (
+    OnRecorded,
     StockEntryRepository,
 )
 from restaurant_hub.features.inventory.domain.entities.stock_entry import EntryKind, StockEntry
@@ -29,8 +30,14 @@ from tests.fakes.features.inventory.in_memory_ingredient_repository import (
 class InMemoryStockEntryRepository:
     """O livro em memória, sobre o cadastro que diz quais insumos existem."""
 
-    def __init__(self, ingredients: InMemoryIngredientRepository) -> None:
+    def __init__(
+        self,
+        ingredients: InMemoryIngredientRepository,
+        on_recorded: OnRecorded = lambda _entries: None,
+    ) -> None:
         self._ingredients = ingredients
+        # O fake da nota de compra avisa pelo mesmo ouvinte (L-SE7).
+        self.on_recorded = on_recorded
 
     def record(
         self, address: StockAddress, decide: Callable[[StockPosition], StockEntry]
@@ -87,6 +94,7 @@ class InMemoryStockEntryRepository:
         if self._ingredients.find_by_id(address.tenant_id, address.ingredient_id) is None:
             raise IngredientNotFoundError(address.ingredient_id)
         self._ingredients.ledger.setdefault(address, []).append(entry)
+        self.on_recorded((entry,))
         return entry
 
 

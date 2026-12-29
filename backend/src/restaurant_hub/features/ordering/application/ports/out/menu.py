@@ -1,13 +1,10 @@
-"""Port de saída: o nome e o preço que o cardápio dá a cada produto pedido.
+"""Port de saída: o cardápio de uma unidade, como o cliente o vê.
 
-O pedido **copia** o que este port devolve (ADR 0.0.0034 §4), então ele é consultado uma vez, na
-hora de pedir, e nunca para ler um pedido já feito.
+O pedido **copia** daqui o nome e o preço (ADR 0.0.0034 §4), então o cardápio é lido na hora de
+pedir, e nunca para ler um pedido já feito. O que quem pede manda é só o id do produto.
 
-**Provisório até a Stage 11.4** (ADR 11.1.0001 §5): enquanto a fachada do cardápio não existe,
-quem lança o pedido informa nome e preço, e `InformedMenu` os devolve. Quando o adapter passar a
-ler a fachada de `catalog`, `informed_name` e `informed_price` saem daqui e do command.
-
-**L-MN1** — uma entrada por seleção, na mesma ordem.
+- **L-MN1** — só o que está à venda na unidade e no restaurante pedidos, na ordem de exibição; o
+  esgotado vem marcado. Produto fora do cardápio, desativado ou alheio é ausência.
 """
 
 from dataclasses import dataclass
@@ -22,27 +19,27 @@ from restaurant_hub.features.ordering.domain.value_objects.identifiers import (
 
 
 @dataclass(frozen=True)
-class MenuSelection:
-    """O produto escolhido, com o nome e o preço que quem pediu informou."""
+class MenuProduct:
+    """Um produto à venda; quem valida nome e preço para o pedido é o domínio."""
 
     product_id: ProductId
-    informed_name: str
-    informed_price: Decimal
+    name: str
+    description: str | None
+    price: Decimal
+    sold_out: bool
 
 
 @dataclass(frozen=True)
-class MenuEntry:
-    """O nome e o preço a copiar para o pedido; quem os valida é o domínio."""
+class MenuGroup:
+    """Um grupo do cardápio; `name` é `None` para os produtos sem grupo."""
 
-    name: str
-    unit_price: Decimal
+    name: str | None
+    products: tuple[MenuProduct, ...]
 
 
 class Menu(Protocol):
     """O cardápio de uma unidade, no instante da consulta."""
 
-    def entries_for(
-        self, tenant_id: TenantId, unit_id: UnitId, selections: tuple[MenuSelection, ...]
-    ) -> tuple[MenuEntry, ...]:
-        """O nome e o preço de cada produto escolhido (L-MN1)."""
+    def read(self, tenant_id: TenantId, unit_id: UnitId) -> tuple[MenuGroup, ...]:
+        """Os grupos do cardápio (L-MN1)."""
         ...

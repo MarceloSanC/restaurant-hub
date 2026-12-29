@@ -1,4 +1,4 @@
-"""As leis L-TS1 a L-TS5 do `TableServiceRepository`, contra o fake e o Postgres.
+"""As leis L-TS1 a L-TS6 do `TableServiceRepository`, contra o fake e o Postgres.
 
 A metade concorrente de L-TS1 a L-TS3 só o banco prova: `test_ordering_concurrency.py`.
 """
@@ -126,3 +126,19 @@ def test_l_ts5_a_recusa_da_decisao_nao_grava(world: World) -> None:
     with pytest.raises(TableServiceClosedError):
         close_service(world)
     assert _campos(world.services.find_by_id(T1, U1, S1)) == _campos(fechado)
+
+
+def test_l_ts6_o_aberto_na_mesa_e_so_ele(world: World) -> None:
+    assert world.services.find_open_by_table(T1, U1, M1) is None
+    aberto = open_service(world)
+    open_service(world, "s2", "m2")
+
+    assert _campos(world.services.find_open_by_table(T1, U1, M1)) == _campos(aberto)
+    for tenant, unit in ((T1, U2), (T2, U1)):
+        assert world.services.find_open_by_table(tenant, unit, M1) is None
+
+    close_service(world)
+    assert world.services.find_open_by_table(T1, U1, M1) is None
+    assert _campos(open_service(world, "s4")) == _campos(
+        world.services.find_open_by_table(T1, U1, M1)
+    )

@@ -430,3 +430,25 @@ papel e só cria restaurante novo. O inventário passa a trinta use cases na pas
 e dezessete exclusões nomeadas. Em billing, `RequestSignupUseCase` e `ConfirmSignupUseCase` são
 exclusões pelo mesmo motivo, na varredura do próprio módulo. Nota *append-only*; o corpo acima não
 foi editado.
+
+## Nota — `ReadModuleSettingsUseCase` entra como facade-only, e os três use cases do cliente em ordering
+
+**2026-12-28 — Stage 11.4, issue #385 ([ADR 11.4.0001](./11_4_0001-the-table-code-names-the-restaurant-and-opens-only-the-current-service.md)).**
+`ReadModuleSettingsUseCase`, atrás de `IdentityModuleFacade`, diz a ordering se o módulo está ligado.
+Fica **fora**, facade-only: o restaurante vem da mesa gravada, e quem pergunta não tem ator. O
+inventário passa a trinta e um use cases na pasta, treze afetados e dezoito exclusões nomeadas.
+
+Em ordering, `GetCustomerMenuUseCase`, `GetCustomerOrdersUseCase` e `PlaceCustomerOrderUseCase` não têm
+ator para autorizar. A primeira instrução deles é `TableAccess.admit`, que resolve o código da mesa, e
+`test_use_cases_authorize.py` de ordering os lista pelo nome. Nota *append-only*; o corpo acima não foi
+editado.
+
+## Nota — `ReadUnitAudienceUseCase` entra no inventário como facade-only
+
+**2026-12-28 — Stage 9.7 ([ADR 9.7.0001](./9_7_0001-reorder-alert-is-derived-from-the-ledger-entry-and-sent-after-commit.md)).**
+A leitura de quais contas, entre as pedidas, ainda têm uma permissão numa unidade, com o e-mail de
+cada uma, atrás de `IdentityAudienceFacade`, para inventory avisar do ponto de reposição. Fica
+**fora**, facade-only, pela mesma razão das anteriores; e nesta leitura nem há ator: quem a pede é o
+livro de estoque, depois do commit, com as contas que ligaram o aviso. O inventário passa a trinta e
+dois use cases na pasta, treze afetados e dezenove exclusões nomeadas.
+Nota *append-only*; o corpo acima não foi editado.

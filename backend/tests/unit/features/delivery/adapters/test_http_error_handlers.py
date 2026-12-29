@@ -22,7 +22,12 @@ from restaurant_hub.features.delivery.domain.exceptions.errors import (
 pytestmark = pytest.mark.unit
 
 _FAIXAS = {
-    404: {"courier_not_found", "delivery_not_found"},
+    404: {
+        "courier_not_found",
+        "delivery_not_found",
+        "run_not_found",
+        "delivery_not_in_run",
+    },
     409: {
         "courier_version_conflict",
         "delivery_version_conflict",
@@ -30,6 +35,12 @@ _FAIXAS = {
         "delivery_already_finished",
         "inactive_courier",
         "unit_timezone_unavailable",
+        "run_version_conflict",
+        "delivery_in_open_run",
+        "invalid_run_status",
+        "stop_already_settled",
+        "empty_run",
+        "customer_data_erased",
     },
     422: {
         "invalid_identifier",
@@ -40,6 +51,7 @@ _FAIXAS = {
         "invalid_delivery_note",
         "invalid_delivery_day",
         "invalid_delivery_record",
+        "invalid_run_stops",
     },
 }
 

@@ -12,6 +12,9 @@ from restaurant_hub.features.delivery.application.ports.out.access_guard import 
 from restaurant_hub.features.delivery.application.ports.out.delivery_repository import (
     DeliveryRepository,
 )
+from restaurant_hub.features.delivery.application.ports.out.delivery_run_repository import (
+    DeliveryRunRepository,
+)
 from restaurant_hub.features.delivery.application.use_cases._records import delivery_at_version
 from restaurant_hub.shared.application.ports.out.clock import Clock
 
@@ -19,13 +22,20 @@ from restaurant_hub.shared.application.ports.out.clock import Clock
 class CompleteDeliveryUseCase:
     """Em rota → entregue."""
 
-    def __init__(self, deliveries: DeliveryRepository, clock: Clock, guard: AccessGuard) -> None:
+    def __init__(
+        self,
+        deliveries: DeliveryRepository,
+        runs: DeliveryRunRepository,
+        clock: Clock,
+        guard: AccessGuard,
+    ) -> None:
         self._deliveries = deliveries
+        self._runs = runs
         self._clock = clock
         self._guard = guard
 
     def execute(self, command: CompleteDeliveryCommand) -> DeliveryResult:
-        """Grava a mudança e devolve a entrega na versão nova.
+        """Grava a mudança, também na saída que leva a entrega, e devolve a entrega.
 
         Raises:
             DeliveryNotFoundError: não existe na unidade.
@@ -47,5 +57,5 @@ class CompleteDeliveryUseCase:
             command.expected_version,
         )
         changed = delivery.complete(self._clock.now())
-        self._deliveries.update(changed)
+        self._runs.close_delivery(changed, lambda run: run.record(changed))
         return to_delivery_result(changed)

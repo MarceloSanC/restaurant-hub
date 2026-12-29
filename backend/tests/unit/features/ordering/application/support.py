@@ -10,6 +10,10 @@ from restaurant_hub.features.ordering.application.ports.out.access_guard import 
     PERMISSION_MANAGE_TABLES,
     PERMISSION_OPERATE_ORDERING,
 )
+from restaurant_hub.features.ordering.application.use_cases._table_access import (
+    PublicLimits,
+    TableAccess,
+)
 from restaurant_hub.features.ordering.application.use_cases.change_order_status import (
     ChangeOrderStatusUseCase,
 )
@@ -17,6 +21,12 @@ from restaurant_hub.features.ordering.application.use_cases.close_table_service 
     CloseTableServiceUseCase,
 )
 from restaurant_hub.features.ordering.application.use_cases.create_table import CreateTableUseCase
+from restaurant_hub.features.ordering.application.use_cases.get_customer_menu import (
+    GetCustomerMenuUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.get_customer_orders import (
+    GetCustomerOrdersUseCase,
+)
 from restaurant_hub.features.ordering.application.use_cases.get_table_service import (
     GetTableServiceUseCase,
 )
@@ -26,6 +36,9 @@ from restaurant_hub.features.ordering.application.use_cases.list_kitchen_queue i
 from restaurant_hub.features.ordering.application.use_cases.list_tables import ListTablesUseCase
 from restaurant_hub.features.ordering.application.use_cases.open_table_service import (
     OpenTableServiceUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.place_customer_order import (
+    PlaceCustomerOrderUseCase,
 )
 from restaurant_hub.features.ordering.application.use_cases.place_order import PlaceOrderUseCase
 from restaurant_hub.features.ordering.application.use_cases.rotate_table_code import (
@@ -46,7 +59,10 @@ from restaurant_hub.features.ordering.domain.value_objects.order_author import O
 from restaurant_hub.features.ordering.domain.value_objects.order_item import OrderItem
 from restaurant_hub.features.ordering.domain.value_objects.price import Price
 from restaurant_hub.features.ordering.domain.value_objects.table_code import TableCode
+from tests.fakes.features.ordering.fake_module_switch import FakeModuleSwitch
+from tests.fakes.features.ordering.fake_request_limiter import FakeRequestLimiter
 from tests.fakes.features.ordering.fake_table_code_generator import FakeTableCodeGenerator
+from tests.fakes.features.ordering.fake_write_permit import FakeWritePermit
 from tests.fakes.features.ordering.in_memory_access_guard import InMemoryAccessGuard
 from tests.fakes.features.ordering.in_memory_dining_table_repository import (
     InMemoryDiningTableRepository,
@@ -65,17 +81,24 @@ T1, U1 = TenantId("t1"), UnitId("u1")
 FREE, BUSY, OFF = DiningTableId("m1"), DiningTableId("m2"), DiningTableId("m3")
 S1, O1 = TableServiceId("s1"), OrderId("o1")
 NOW = datetime(2026, 12, 28, 20, tzinfo=UTC)
+LIMITS = PublicLimits(per_origin=50, per_table=40, orders_per_table=10)
 
 
-def line(
-    product: str = "p1", name: str = "Moqueca", price: str = "89.90", quantity: int = 1
-) -> OrderLine:
-    return OrderLine(ProductId(product), name, Decimal(price), quantity)
+def line(product: str = "p1", quantity: int = 1, note: str | None = None) -> OrderLine:
+    return OrderLine(ProductId(product), quantity, note)
+
+
+def seed_code(table_id: str) -> TableCode:
+    """O código com que a mesa nasce no `World`."""
+    return TableCode(f"seed-{table_id}-".ljust(22, "x"))
 
 
 @dataclass
 class World:
-    """Os fakes, com três mesas na unidade `u1` e a `ana` autorizada nela."""
+    """Os fakes, com três mesas na unidade `u1` e a `ana` autorizada nela.
+
+    A unidade vende a moqueca (`p1`) e o suco (`p2`), e o módulo de pedidos está ligado.
+    """
 
     guard: InMemoryAccessGuard = field(default_factory=InMemoryAccessGuard)
     store: InMemoryStore = field(default_factory=InMemoryStore)
@@ -83,6 +106,9 @@ class World:
     codes: FakeTableCodeGenerator = field(default_factory=FakeTableCodeGenerator)
     clock: FakeClock = field(default_factory=lambda: FakeClock(NOW))
     ids: FakeIdGenerator = field(default_factory=FakeIdGenerator)
+    modules: FakeModuleSwitch = field(default_factory=lambda: FakeModuleSwitch(T1))
+    permit: FakeWritePermit = field(default_factory=FakeWritePermit)
+    limiter: FakeRequestLimiter = field(default_factory=FakeRequestLimiter)
     actor: Any = None
 
     def __post_init__(self) -> None:
@@ -93,8 +119,10 @@ class World:
         self.guard.grant(PERMISSION_OPERATE_ORDERING, tenant_id=T1, unit_id=U1)
         self.guard.grant(PERMISSION_MANAGE_TABLES, tenant_id=T1, unit_id=U1)
         for table_id, name in ((FREE, "1"), (BUSY, "2"), (OFF, "3")):
-            code = TableCode(f"seed-{table_id}-".ljust(22, "x"))
+            code = seed_code(table_id)
             self.tables.add(DiningTable(table_id, T1, U1, name, code, active=table_id != OFF))
+        self.menu.sell(T1, U1, "p1", "Moqueca", "89.90")
+        self.menu.sell(T1, U1, "p2", "Suco", "7.50")
         service = TableService(S1, T1, U1, BUSY, "bia", NOW)
         self.store.services[S1] = service
         water = OrderItem(ProductId("p9"), "Água", Price(Decimal("5.00")), 2)
@@ -105,14 +133,20 @@ class World:
     def use_cases(self) -> dict[str, Any]:
         """Todos os use cases do BC, pelo nome do módulo."""
         guard, tables, services, orders = self.guard, self.tables, self.services, self.orders
+        access = TableAccess(tables, self.modules, self.permit, self.limiter, LIMITS)
         return {
             "change_order_status": ChangeOrderStatusUseCase(orders, self.clock, guard),
             "close_table_service": CloseTableServiceUseCase(services, self.clock, guard),
             "create_table": CreateTableUseCase(tables, self.codes, self.ids, guard),
+            "get_customer_menu": GetCustomerMenuUseCase(access, services, self.menu),
+            "get_customer_orders": GetCustomerOrdersUseCase(access, services, orders),
             "get_table_service": GetTableServiceUseCase(services, tables, orders, guard),
             "list_kitchen_queue": ListKitchenQueueUseCase(orders, tables, guard),
             "list_tables": ListTablesUseCase(tables, services, guard),
             "open_table_service": OpenTableServiceUseCase(services, self.ids, self.clock, guard),
+            "place_customer_order": PlaceCustomerOrderUseCase(
+                access, services, orders, self.menu, self.ids, self.clock
+            ),
             "place_order": PlaceOrderUseCase(orders, self.menu, self.ids, self.clock, guard),
             "rotate_table_code": RotateTableCodeUseCase(tables, self.codes, guard),
             "update_table": UpdateTableUseCase(tables, guard),

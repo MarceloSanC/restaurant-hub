@@ -1,8 +1,8 @@
 """Entidade `Delivery`: uma entrega própria da unidade e os seus estados (ADR 12.1.0001).
 
-As transições são métodos daqui e **não recebem quem age**: a saída com várias paradas (Stage
-12.3) e o link do entregador (12.4) usam as mesmas, cada um com a sua autorização. Cada mudança
-devolve nova instância na versão seguinte.
+As transições são métodos daqui e **não recebem quem age**: a saída (`DeliveryRun`, Stage 12.3) e o
+link do entregador (12.4) usam as mesmas, cada um com a sua autorização. Cada mudança devolve nova
+instância na versão seguinte.
 
 `customer` ausente é a entrega cujo prazo de guarda venceu (ADR 12.1.0002), e não uma entrega sem
 cliente: quem cria sempre o informa.
@@ -15,8 +15,8 @@ from typing import Final
 
 from restaurant_hub.features.delivery.domain.entities.courier import FIRST_VERSION, Courier
 from restaurant_hub.features.delivery.domain.exceptions.errors import (
+    CustomerDataErasedError,
     DeliveryAlreadyFinishedError,
-    InactiveCourierError,
     InvalidDeliveryNoteError,
     InvalidDeliveryRecordError,
     InvalidDeliveryTransitionError,
@@ -48,7 +48,7 @@ class Delivery:
         amount_due: o que cobrar na porta.
         note: observação livre, apagada junto com o cliente.
         created_at: quando foi digitada; decide o dia dela e o prazo de guarda.
-        courier_id: quem leva ou levou; `None` se nunca saiu.
+        courier_id: quem leva ou levou; `None` se não saiu nesta tentativa.
         dispatched_at: quando saiu.
         finished_at: quando foi encerrada.
         not_delivered_reason: só na não entregue.
@@ -123,16 +123,40 @@ class Delivery:
             self, customer=customer, amount_due=amount_due, note=note, version=self.version + 1
         )
 
+    def include_in_run(self) -> "Delivery":
+        """Pendente ou não entregue → pendente, para entrar numa saída (ADR 12.3.0001).
+
+        A não entregue volta a pendente para a nova tentativa; o que houve na anterior fica na
+        parada da outra saída. **A versão sobe também na pendente**: quem ia cancelá-la sem saber
+        da saída é recusado e olha de novo.
+
+        Raises:
+            InvalidDeliveryTransitionError: está em rota ou já foi entregue.
+            CustomerDataErasedError: o prazo de guarda venceu e o endereço foi apagado.
+        """
+        self._require(DeliveryStatus.PENDING, DeliveryStatus.PENDING, DeliveryStatus.NOT_DELIVERED)
+        self._require_customer()
+        return dataclasses.replace(
+            self,
+            status=DeliveryStatus.PENDING,
+            courier_id=None,
+            dispatched_at=None,
+            finished_at=None,
+            not_delivered_reason=None,
+            version=self.version + 1,
+        )
+
     def dispatch(self, courier: Courier, at: datetime) -> "Delivery":
         """Pendente → em rota, com o entregador.
 
         Raises:
             InvalidDeliveryTransitionError: não está pendente.
+            CustomerDataErasedError: o prazo de guarda venceu e o endereço foi apagado.
             InactiveCourierError: o entregador está desativado.
         """
         self._require(DeliveryStatus.EN_ROUTE, DeliveryStatus.PENDING)
-        if not courier.active:
-            raise InactiveCourierError(courier.id)
+        self._require_customer()
+        courier.require_active()
         return dataclasses.replace(
             self,
             status=DeliveryStatus.EN_ROUTE,
@@ -166,6 +190,10 @@ class Delivery:
             not_delivered_reason=reason,
             version=self.version + 1,
         )
+
+    def _require_customer(self) -> None:
+        if self.customer is None:
+            raise CustomerDataErasedError
 
     def _require(self, target: DeliveryStatus, *allowed: DeliveryStatus) -> None:
         if self.status not in allowed:

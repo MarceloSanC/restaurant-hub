@@ -9,7 +9,7 @@ virar ausência silenciosa. Nenhum aceita restaurante, unidade ou autor.
 """
 
 import re
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Final
 
@@ -148,6 +148,7 @@ class StockEntryResponse(BaseModel):
     note: str | None
     reverses: int | None
     invoice_id: str | None
+    sales_day: date | None
 
     @classmethod
     def from_result(cls, result: StockEntryResult) -> "StockEntryResponse":
@@ -163,6 +164,7 @@ class StockEntryResponse(BaseModel):
             note=result.note,
             reverses=result.reverses,
             invoice_id=result.invoice_id,
+            sales_day=result.sales_day,
         )
 
 

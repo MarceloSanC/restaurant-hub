@@ -39,12 +39,23 @@ from restaurant_hub.features.inventory.application.dtos.queries import (
     ListStockEntriesQuery,
     ListStockQuery,
 )
+from restaurant_hub.features.inventory.application.dtos.replenishment import (
+    ClearReorderPointCommand,
+    GetStockAlertQuery,
+    ListReorderPointsQuery,
+    SetReorderPointCommand,
+    SetStockAlertCommand,
+)
+from restaurant_hub.features.inventory.application.dtos.sales_depletion import (
+    DepleteSalesDayCommand,
+    GetSalesDepletionQuery,
+)
 from restaurant_hub.features.inventory.application.use_cases import create_ingredient
 from restaurant_hub.features.inventory.domain.value_objects.invoice_origin import InvoiceId
 from restaurant_hub.features.inventory.domain.value_objects.measure import Measure
 from tests.fakes.features.inventory.in_memory_access_guard import FakeAuthorizationRejected
 from tests.fakes.features.inventory.nfe_builder import SUPPLIER, nfe
-from tests.unit.features.inventory.application.support import I1, P1, T1, U1, World
+from tests.unit.features.inventory.application.support import DAY, I1, P1, T1, U1, World
 
 pytestmark = pytest.mark.unit
 
@@ -58,6 +69,8 @@ _CASES: dict[str, tuple[Callable[[Any], Any], str]] = {
         _UNIT_CALL,
     ),
     "delete_ingredient": (lambda a: DeleteIngredientCommand(a, T1, U1, I1), _UNIT_CALL),
+    "deplete_sales_day": (lambda a: DepleteSalesDayCommand(a, T1, U1, DAY), _UNIT_CALL),
+    "get_sales_depletion": (lambda a: GetSalesDepletionQuery(a, T1, U1, DAY), _UNIT_CALL),
     "link_supplier_item": (
         lambda a: LinkSupplierItemCommand(a, T1, U1, SUPPLIER, "TOM-01", "CX", I1, Decimal(20)),
         _UNIT_CALL,
@@ -79,6 +92,15 @@ _CASES: dict[str, tuple[Callable[[Any], Any], str]] = {
     "rename_ingredient": (lambda a: RenameIngredientCommand(a, T1, I1, "Outro"), _TENANT_CALL),
     "reverse_entry": (lambda a: ReverseEntryCommand(a, T1, U1, I1, 1), _UNIT_CALL),
     "save_recipe": (lambda a: SaveRecipeCommand(a, T1, P1, (), 0), _RECIPE_CALL),
+    # Stage 9.7.
+    "clear_reorder_point": (lambda a: ClearReorderPointCommand(a, T1, U1, I1), _UNIT_CALL),
+    "get_stock_alert": (lambda a: GetStockAlertQuery(a, T1, U1), _UNIT_CALL),
+    "list_reorder_points": (lambda a: ListReorderPointsQuery(a, T1, U1, False), _UNIT_CALL),
+    "set_reorder_point": (
+        lambda a: SetReorderPointCommand(a, T1, U1, I1, Decimal(1)),
+        _UNIT_CALL,
+    ),
+    "set_stock_alert": (lambda a: SetStockAlertCommand(a, T1, U1, True), _UNIT_CALL),
 }
 
 
@@ -115,6 +137,7 @@ def test_a_recusa_sobe_crua_e_nada_acontece(name: str) -> None:
 @pytest.mark.parametrize("name", sorted(_CASES))
 def test_uma_autorizacao_so_com_o_alvo_do_command(name: str) -> None:
     world = World()
+    world.import_sales()
     receipt = RecordReceiptCommand(world.actor, T1, U1, I1, Decimal(1))
     if name == "reverse_entry":
         world.use_cases()["record_receipt"].execute(receipt)

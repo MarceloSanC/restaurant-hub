@@ -17,27 +17,25 @@ from restaurant_hub.features.inventory.domain.exceptions.errors import (
     InvalidStockEntryError,
 )
 from restaurant_hub.features.inventory.domain.value_objects.invoice_origin import InvoiceOrigin
+from restaurant_hub.features.inventory.domain.value_objects.sales_day_origin import SalesDayOrigin
 from restaurant_hub.features.inventory.domain.value_objects.stock_address import StockAddress
 
 MAX_NOTE_LENGTH: Final = 500
 
 
 class EntryKind(StrEnum):
-    """O que o lançamento registra.
-
-    Conjunto fechado. A baixa por venda (Stage 9.6) é tipo próprio, que ela acrescenta com a
-    sua migration: aqui não há valor sem uso.
-    """
+    """O que o lançamento registra. Conjunto fechado: tipo novo vem com a sua migration."""
 
     RECEIPT = "receipt"
     LOSS = "loss"
     COUNT = "count"
     REVERSAL = "reversal"
     INVOICE = "invoice"
+    SALE = "sale"
 
 
 # Os tipos que um estorno avulso desfaz (regra em `StockPosition.reverse`). O da nota sai com a
-# nota inteira (`ReceivedInvoice.reverse`).
+# nota inteira (`ReceivedInvoice.reverse`), e o da venda, ao refazer o dia (`sales_depletion.py`).
 REVERSIBLE_KINDS: Final = frozenset({EntryKind.RECEIPT, EntryKind.LOSS})
 
 
@@ -83,6 +81,7 @@ class StockEntry:
         stamp: quem, quando e a observação.
         reverses: no estorno, o número do lançamento desfeito; nos outros, `None`.
         invoice: na entrada por nota, a nota e o item; nos outros, `None`.
+        sales: na baixa pela venda, o dia vendido; nos outros, `None`.
     """
 
     address: StockAddress
@@ -93,6 +92,7 @@ class StockEntry:
     stamp: EntryStamp
     reverses: int | None = None
     invoice: InvoiceOrigin | None = None
+    sales: SalesDayOrigin | None = None
 
     def __post_init__(self) -> None:
         if self.number < 1:
@@ -105,6 +105,8 @@ class StockEntry:
             raise InvalidStockEntryError("o estorno aponta um lançamento anterior")
         if (self.kind is EntryKind.INVOICE) != (self.invoice is not None):
             raise InvalidStockEntryError("só a entrada por nota, e toda ela, aponta uma nota")
+        if (self.kind is EntryKind.SALE) != (self.sales is not None):
+            raise InvalidStockEntryError("só a baixa pela venda, e toda ela, aponta um dia")
         if not self._delta_matches_kind():
             raise InvalidStockEntryError(f"variação incoerente com o tipo {self.kind.value!r}")
 
@@ -112,7 +114,7 @@ class StockEntry:
         match self.kind:
             case EntryKind.RECEIPT | EntryKind.INVOICE:
                 return self.delta > 0
-            case EntryKind.LOSS:
+            case EntryKind.LOSS | EntryKind.SALE:
                 return self.delta < 0
             case EntryKind.COUNT:
                 # Contagem sem diferença também é registro: prova que alguém conferiu.

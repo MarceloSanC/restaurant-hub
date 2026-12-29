@@ -72,6 +72,7 @@ def place(  # noqa: PLR0913 — o endereço do atendimento e o que varia no pedi
     items: tuple[OrderItem, ...] = (WATER,),
     tenant: TenantId = T1,
     unit: UnitId = U1,
+    request_key: str | None = None,
 ) -> Order:
     return world.orders.place(
         tenant,
@@ -82,6 +83,7 @@ def place(  # noqa: PLR0913 — o endereço do atendimento e o que varia no pedi
             author=author or OrderAuthor.attendant("ana"),
             items=items,
             at=NOW + timedelta(minutes=minute),
+            request_key=request_key,
         ),
     )
 
@@ -99,5 +101,5 @@ def snapshot(order: Order | None) -> tuple[object, ...]:
     return (
         *(order.id, order.tenant_id, order.unit_id, order.service_id, order.table_id),
         *(order.author, order.items, order.placed_at, order.status, order.last_change),
-        order.version,
+        *(order.version, order.request_key),
     )

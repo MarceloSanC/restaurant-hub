@@ -8,6 +8,7 @@ traduz é `adapters/out/identity/local_access_guard.py`.
 
 - `manage_stock`, **por unidade**: ver saldo e histórico, lançar, contar, cadastrar insumo e
   apagar o que não tem lançamento; dar entrada em nota, estorná-la e ligar item de fornecedor;
+  baixar, refazer e consultar a venda do dia;
 - `manage_tenant`, do **restaurante inteiro**: renomear insumo, porque o nome aparece no
   estoque de todas as unidades;
 - `manage_products`, do **restaurante inteiro**: ler e gravar a ficha técnica do produto.

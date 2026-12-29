@@ -5,7 +5,8 @@
 - **L-DE1 — tudo é da unidade**, como L-CO1. A exceção é `erase_customer_data`, que não devolve dado
   nenhum.
 - **L-DE2 — `update` é condicional à versão anterior**, como L-CO2: de duas mudanças simultâneas
-  sobre a mesma versão, uma grava e a outra é recusada.
+  sobre a mesma versão, uma grava e a outra é recusada. O encerramento não passa por aqui: grava
+  também a saída (`DeliveryRunRepository.close_delivery`).
 - **L-DE3 — a lista é o intervalo `[start, end)` da criação**, por criação e, no empate, por id em
   ordem de codepoint.
 - **L-DE4 — apagar o dado do cliente** atinge toda entrega criada **até** o instante, em qualquer
@@ -15,6 +16,7 @@
   cliente (ADR 12.1.0002).
 """
 
+from collections.abc import Collection
 from datetime import datetime
 from typing import Protocol
 
@@ -46,6 +48,12 @@ class DeliveryRepository(Protocol):
         self, tenant_id: TenantId, unit_id: UnitId, delivery_id: DeliveryId
     ) -> Delivery | None:
         """A entrega da unidade, ou `None` (L-DE1)."""
+        ...
+
+    def list_by_ids(
+        self, tenant_id: TenantId, unit_id: UnitId, delivery_ids: Collection[DeliveryId]
+    ) -> tuple[Delivery, ...]:
+        """As entregas pedidas que existem na unidade (L-DE1), sem ordem definida."""
         ...
 
     def list_created_between(

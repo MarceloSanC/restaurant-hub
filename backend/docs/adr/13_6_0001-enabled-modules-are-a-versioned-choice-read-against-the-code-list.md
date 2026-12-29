@@ -112,3 +112,11 @@ Configuração candidata: nenhuma · Reversível: sim (the role map is code)
   [ADR 0.0.0020](./0_0_0020-identity-use-cases-authorize-their-own-target.md),
   [ADR 0.0.0029](./0_0_0029-platform-admin-acts-as-owner-in-a-restaurant.md),
   [ADR 0.0.0034](./0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md).
+
+## Nota — a rota sem login de ordering lê o módulo, e `ordering` continua desligado por padrão
+
+**2026-12-28 — Stage 11.4, issue #385 ([ADR 11.4.0001](./11_4_0001-the-table-code-names-the-restaurant-and-opens-only-the-current-service.md) §4).**
+§Decision 4 ganha uma exceção: as três rotas sem login de ordering respondem 404 com o módulo
+`ordering` desligado. As da equipe seguem como estavam. Por isso, a consequência "a Stage que entregar
+a primeira tela liga o módulo por padrão" **não vale para `ordering`**: ligá-lo abre rotas públicas, e
+quem o liga é o dono. Nota *append-only*; o corpo acima não foi editado.

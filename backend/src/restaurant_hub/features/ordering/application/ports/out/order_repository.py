@@ -10,6 +10,8 @@
 - **L-OR4** — toda leitura e escrita é da unidade e do restaurante pedidos.
 - **L-OR5** — `list_pending` traz os pedidos por entregar da unidade, e `list_by_service` todos os
   do atendimento, do mais antigo para o mais novo; no empate, pelo id.
+- **L-OR6** — um atendimento tem no máximo um pedido por `request_key`, também sob concorrência:
+  `place` com chave já gravada nele não grava, e devolve o pedido que a tem.
 """
 
 from collections.abc import Callable
@@ -35,7 +37,7 @@ class OrderRepository(Protocol):
         service_id: TableServiceId,
         decide: Callable[[TableService], Order],
     ) -> Order:
-        """Grava o pedido que `decide(atendimento)` devolver (L-OR1).
+        """Grava o pedido que `decide(atendimento)` devolver (L-OR1), ou devolve o repetido (L-OR6).
 
         Raises:
             TableServiceNotFoundError: a unidade não tem este atendimento.
@@ -44,6 +46,12 @@ class OrderRepository(Protocol):
 
     def find_by_id(self, tenant_id: TenantId, unit_id: UnitId, order_id: OrderId) -> Order | None:
         """O pedido da unidade, ou `None` (L-OR2, L-OR4)."""
+        ...
+
+    def find_by_request_key(
+        self, tenant_id: TenantId, unit_id: UnitId, service_id: TableServiceId, request_key: str
+    ) -> Order | None:
+        """O pedido do atendimento com esta chave de envio, ou `None` (L-OR4, L-OR6)."""
         ...
 
     def update_status(self, order: Order) -> None:

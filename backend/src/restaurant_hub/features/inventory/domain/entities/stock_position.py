@@ -22,12 +22,14 @@ from restaurant_hub.features.inventory.domain.entities.stock_entry import (
 from restaurant_hub.features.inventory.domain.exceptions.errors import (
     EntryAlreadyReversedError,
     EntryBelongsToInvoiceError,
+    EntryBelongsToSalesDayError,
     EntryNotReversibleError,
     EntryPrecedesCountError,
     InvalidQuantityError,
 )
 from restaurant_hub.features.inventory.domain.value_objects.invoice_origin import InvoiceOrigin
 from restaurant_hub.features.inventory.domain.value_objects.measure import Quantity
+from restaurant_hub.features.inventory.domain.value_objects.sales_day_origin import SalesDayOrigin
 from restaurant_hub.features.inventory.domain.value_objects.stock_address import StockAddress
 
 
@@ -85,6 +87,14 @@ class StockPosition:
         """
         return self._next(EntryKind.LOSS, -_positive(quantity), stamp)
 
+    def sell(self, quantity: Quantity, stamp: EntryStamp, origin: SalesDayOrigin) -> StockEntry:
+        """Baixa pela venda de um dia. Pode deixar o saldo negativo.
+
+        Raises:
+            InvalidQuantityError: quantidade zero.
+        """
+        return self._next(EntryKind.SALE, -_positive(quantity), stamp, sales=origin)
+
     def count(self, counted: Quantity, stamp: EntryStamp) -> StockEntry:
         """Contagem: o saldo passa a ser o contado, e a variação é a diferença encontrada."""
         return self._next(EntryKind.COUNT, counted.amount - self.balance, stamp)
@@ -94,6 +104,7 @@ class StockPosition:
 
         Raises:
             EntryBelongsToInvoiceError: veio de uma nota, que se estorna inteira.
+            EntryBelongsToSalesDayError: veio da venda de um dia, que se refaz.
             EntryNotReversibleError: contagem ou estorno.
             EntryAlreadyReversedError: já estornado.
             EntryPrecedesCountError: uma contagem posterior já corrigiu o saldo.
@@ -101,6 +112,8 @@ class StockPosition:
         entry = history.entry
         if entry.kind is EntryKind.INVOICE:
             raise EntryBelongsToInvoiceError(entry.number)
+        if entry.kind is EntryKind.SALE:
+            raise EntryBelongsToSalesDayError(entry.number)
         if entry.kind not in REVERSIBLE_KINDS:
             raise EntryNotReversibleError(entry.number, entry.kind.value)
         return self._undo(history, stamp)
@@ -117,6 +130,18 @@ class StockPosition:
             raise EntryNotReversibleError(history.entry.number, history.entry.kind.value)
         return self._undo(history, stamp)
 
+    def reverse_sale(self, history: EntryHistory, stamp: EntryStamp) -> StockEntry:
+        """Estorno de uma baixa pela venda, chamado só ao refazer o dia.
+
+        Raises:
+            EntryNotReversibleError: não é baixa pela venda.
+            EntryAlreadyReversedError: já estornado.
+            EntryPrecedesCountError: uma contagem posterior já corrigiu o saldo.
+        """
+        if history.entry.kind is not EntryKind.SALE:
+            raise EntryNotReversibleError(history.entry.number, history.entry.kind.value)
+        return self._undo(history, stamp)
+
     def _undo(self, history: EntryHistory, stamp: EntryStamp) -> StockEntry:
         entry = history.entry
         if history.reversed:
@@ -125,13 +150,14 @@ class StockPosition:
             raise EntryPrecedesCountError(entry.number)
         return self._next(EntryKind.REVERSAL, -entry.delta, stamp, reverses=entry.number)
 
-    def _next(
+    def _next(  # noqa: PLR0913 — o tipo, a variação, o carimbo e uma referência por origem
         self,
         kind: EntryKind,
         delta: Decimal,
         stamp: EntryStamp,
         reverses: int | None = None,
         invoice: InvoiceOrigin | None = None,
+        sales: SalesDayOrigin | None = None,
     ) -> StockEntry:
         return StockEntry(
             address=self.address,
@@ -142,6 +168,7 @@ class StockPosition:
             stamp=stamp,
             reverses=reverses,
             invoice=invoice,
+            sales=sales,
         )
 
 

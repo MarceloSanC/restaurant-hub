@@ -294,6 +294,18 @@ class Settings(BaseSettings):
     eyemobile_base_url: str = "https://api.eyemobile.com.br/v1"
 
     # ---------------------------------------------------------------------------
+    # Pedido do cliente na mesa, sem login (Stage 11.4, ADR 11.4.0001 §6)
+    # ---------------------------------------------------------------------------
+    # Requisições por minuto. Por origem, que é o endereço de rede: o restaurante inteiro no wi-fi
+    # da casa é uma só. Atrás de um proxy, ela só é a do cliente com `FORWARDED_ALLOW_IPS`
+    # declarado no uvicorn; sem isso, todos os restaurantes dividem a mesma contagem.
+    table_ordering_origin_limit: int = Field(default=1200, gt=0)
+    # Por mesa, somados os celulares nela.
+    table_ordering_table_limit: int = Field(default=120, gt=0)
+    # Pedidos enviados por mesa, também os recusados.
+    table_ordering_order_limit: int = Field(default=10, gt=0)
+
+    # ---------------------------------------------------------------------------
     # Logging
     # ---------------------------------------------------------------------------
     log_level: str = "INFO"  # DEBUG, INFO, WARNING, ERROR, CRITICAL

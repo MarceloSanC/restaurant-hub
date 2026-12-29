@@ -1,5 +1,6 @@
 """Domínio ↔ linha das tabelas de delivery; a reidratação passa pelos construtores."""
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -7,6 +8,7 @@ from sqlalchemy import Row
 
 from restaurant_hub.features.delivery.domain.entities.courier import Courier
 from restaurant_hub.features.delivery.domain.entities.delivery import Delivery
+from restaurant_hub.features.delivery.domain.entities.delivery_run import DeliveryRun, RunStop
 from restaurant_hub.features.delivery.domain.value_objects.amount_due import AmountDue
 from restaurant_hub.features.delivery.domain.value_objects.customer import Customer
 from restaurant_hub.features.delivery.domain.value_objects.delivery_status import (
@@ -16,10 +18,12 @@ from restaurant_hub.features.delivery.domain.value_objects.delivery_status impor
 from restaurant_hub.features.delivery.domain.value_objects.identifiers import (
     CourierId,
     DeliveryId,
+    RunId,
     TenantId,
     UnitId,
 )
 from restaurant_hub.features.delivery.domain.value_objects.phone import Phone
+from restaurant_hub.features.delivery.domain.value_objects.run_status import RunStatus
 
 
 def courier_to_row(courier: Courier) -> dict[str, Any]:
@@ -93,6 +97,71 @@ def row_to_delivery(row: Row[Any]) -> Delivery:
         finished_at=_utc(row.finished_at),
         not_delivered_reason=NotDeliveredReason(reason) if reason is not None else None,
         version=row.version,
+    )
+
+
+def run_to_row(run: DeliveryRun) -> dict[str, Any]:
+    """`DeliveryRun` → colunas de `delivery_runs`, sem as paradas."""
+    return {
+        "id": run.id,
+        "tenant_id": run.tenant_id,
+        "unit_id": run.unit_id,
+        "courier_id": run.courier_id,
+        "status": run.status.value,
+        "created_at": run.created_at,
+        "departed_at": run.departed_at,
+        "finished_at": run.finished_at,
+        "version": run.version,
+    }
+
+
+def stops_to_rows(run: DeliveryRun) -> list[dict[str, Any]]:
+    """As paradas → linhas de `delivery_run_stops`, com a posição a partir de 1."""
+    return [
+        {
+            "tenant_id": run.tenant_id,
+            "unit_id": run.unit_id,
+            "run_id": run.id,
+            "position": position,
+            "delivery_id": stop.delivery_id,
+            "active": run.status.is_open,
+            "outcome": stop.outcome.value if stop.outcome is not None else None,
+            "not_delivered_reason": stop.not_delivered_reason.value
+            if stop.not_delivered_reason is not None
+            else None,
+            "finished_at": stop.finished_at,
+        }
+        for position, stop in enumerate(run.stops, start=1)
+    ]
+
+
+def rows_to_run(rows: Sequence[Row[Any]]) -> DeliveryRun:
+    """As linhas de uma saída, na ordem das paradas → `DeliveryRun`.
+
+    A saída sem parada vem numa linha só, com `delivery_id` nulo.
+    """
+    run = rows[0]
+    return DeliveryRun(
+        id=RunId(run.id),
+        tenant_id=TenantId(run.tenant_id),
+        unit_id=UnitId(run.unit_id),
+        courier_id=CourierId(run.courier_id),
+        created_at=run.created_at.astimezone(UTC),
+        stops=tuple(_row_to_stop(row) for row in rows if row.delivery_id is not None),
+        status=RunStatus(run.status),
+        departed_at=_utc(run.departed_at),
+        finished_at=_utc(run.finished_at),
+        version=run.version,
+    )
+
+
+def _row_to_stop(row: Row[Any]) -> RunStop:
+    reason = row.not_delivered_reason
+    return RunStop(
+        delivery_id=DeliveryId(row.delivery_id),
+        outcome=DeliveryStatus(row.outcome) if row.outcome is not None else None,
+        not_delivered_reason=NotDeliveredReason(reason) if reason is not None else None,
+        finished_at=_utc(row.stop_finished_at),
     )
 
 

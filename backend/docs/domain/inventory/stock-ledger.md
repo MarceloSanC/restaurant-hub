@@ -1,8 +1,8 @@
 ---
 title: Domínio inventory/stock-ledger — insumos, lançamentos e saldo (teoria canônica)
-description: Camada teórica do subdomínio stock-ledger do BC inventory — insumo, unidade de medida, livro de lançamentos, contagem, estorno, saldo negativo, nota de compra e acesso
+description: Camada teórica do subdomínio stock-ledger do BC inventory — insumo, unidade de medida, livro de lançamentos, contagem, estorno, saldo negativo, nota de compra, venda do dia e acesso
 when-use: Consultar antes de escrever qualquer Stage do Step 9 que lance, leia ou corrija estoque, e antes de criar um tipo novo de lançamento
-keywords: [domain, inventory, stock-ledger, estoque, insumo, unidade-de-medida, lancamento, saldo, contagem, perda, estorno, saldo-negativo, nota-de-compra, item-de-fornecedor, fator, lingua-ubiqua]
+keywords: [domain, inventory, stock-ledger, estoque, insumo, unidade-de-medida, lancamento, saldo, contagem, perda, estorno, saldo-negativo, nota-de-compra, venda-do-dia, baixa, item-de-fornecedor, fator, lingua-ubiqua]
 status: accepted
 created_at: 2026-12-28
 updated_at: 2026-12-28
@@ -14,8 +14,10 @@ references:
   - ../../adr/9_3_0001-read-the-nfe-xml-with-defusedxml-and-accept-only-authorized-purchases.md
   - ../../adr/9_4_0001-an-invoice-enters-the-ledger-whole-and-once-and-leaves-whole.md
   - ../../adr/9_4_0002-supplier-item-link-belongs-to-the-unit.md
+  - ../../adr/9_6_0001-redoing-a-sales-day-replaces-its-depletion-and-a-count-closes-the-ingredient.md
   - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
   - ./recipes.md
+  - ./replenishment.md
 ---
 
 # Domínio inventory/stock-ledger — insumos, lançamentos e saldo
@@ -28,8 +30,10 @@ references:
 > [ADR 9.3.0001](../../adr/9_3_0001-read-the-nfe-xml-with-defusedxml-and-accept-only-authorized-purchases.md)
 > (leitura da nota), no
 > [ADR 9.4.0001](../../adr/9_4_0001-an-invoice-enters-the-ledger-whole-and-once-and-leaves-whole.md)
-> (entrada e saída da nota) e no
-> [ADR 9.4.0002](../../adr/9_4_0002-supplier-item-link-belongs-to-the-unit.md) (ligação do item).
+> (entrada e saída da nota), no
+> [ADR 9.4.0002](../../adr/9_4_0002-supplier-item-link-belongs-to-the-unit.md) (ligação do item) e no
+> [ADR 9.6.0001](../../adr/9_6_0001-redoing-a-sales-day-replaces-its-depletion-and-a-count-closes-the-ingredient.md)
+> (baixa pela venda do dia).
 
 ## 1. Propósito e escopo
 
@@ -49,11 +53,12 @@ Ficam fora: custo médio, lote, validade, contas a pagar e transferência entre 
 | **Entrada** | O que chegou. Soma. |
 | **Perda** | O que estragou, quebrou ou sumiu. Tira. |
 | **Contagem** | O que há na prateleira agora. O saldo **passa a ser** o contado. |
-| **Estorno** | O lançamento que desfaz uma entrada, uma perda ou o item de uma nota. |
+| **Estorno** | O lançamento que desfaz uma entrada, uma perda, o item de uma nota ou a baixa de um dia. |
 | **Nota de compra** | A NF-e do fornecedor, identificada pela **chave de acesso**. Dá entrada em todos os seus itens de uma vez. |
 | **Item de fornecedor** | O produto como o fornecedor o vende: o CNPJ (ou CPF) dele, o código e a unidade de venda ("CX"). |
 | **Ligação** | Diz que insumo um item de fornecedor é, e o **fator**: quanto da medida do insumo há em uma unidade de venda (caixa de 20 kg, fator 20). |
 | **Item pendente** | Item da nota sem ligação que sirva. Enquanto houver um, a nota não entra. |
+| **Baixa do dia** | O que a venda de um dia consumiu de cada insumo, pela ficha técnica. Tira, e aponta o dia vendido. |
 | **Saldo** | O saldo depois do último lançamento do livro; sem lançamento, zero. |
 
 ## 3. Insumo e quantidade
@@ -64,8 +69,8 @@ Ficam fora: custo médio, lote, validade, contas a pagar e transferência entre 
 3. Insumo com lançamento em qualquer unidade não se apaga, nem o que está em alguma ficha técnica
    ([`recipes.md`](./recipes.md) §3).
 4. A quantidade é decimal exata, com as casas da medida: três para kg e l, nenhuma para g e ml, duas
-   para peça (existe meia peça). **Casa a mais digitada é recusada, não arredondada.** Só a conversão
-   da nota arredonda (§8.3).
+   para peça (existe meia peça). **Casa a mais digitada é recusada, não arredondada.** Só a
+   conversão da nota (§8.3) e a baixa da venda (§9.1) arredondam.
 
 ## 4. O livro
 
@@ -98,6 +103,7 @@ nunca é negativa.
 |---|---|---|---|
 | Ver, lançar, contar, estornar | sim | sim | não |
 | Conferir, receber e estornar nota; ligar item de fornecedor | sim | sim | não |
+| Baixar, refazer e consultar a venda do dia | sim | sim | não |
 | Cadastrar insumo, apagar o que não tem lançamento nem está em ficha técnica | sim | sim | não |
 | Renomear insumo | sim | não: o nome vale para todas as unidades | não |
 
@@ -120,8 +126,26 @@ O admin da plataforma alcança o estoque quando entra no restaurante como dono.
    chegou deste fornecedor: lança-se à mão. Nota cancelada pelo fornecedor depois de entrar não é
    percebida; quem souber, estorna.
 
-## 9. Outras origens de fora
+## 9. Venda do dia
 
-A venda do dia também vai virar lançamento, com o próprio tipo e a chave que impede o mesmo dia de
-entrar duas vezes. Refazer um dia é estornar e lançar de novo, e a Stage que o fizer decide o que
-acontece quando houve contagem no meio (§5.3).
+1. **A baixa é o vendido vezes a ficha técnica** ([`recipes.md`](./recipes.md) §4), por unidade e por
+   dia inteiro. A conta é exata e arredonda uma vez, no total de cada insumo, como na nota (§8.3). O
+   total que some no arredondamento não vira lançamento.
+2. **Refazer o dia substitui, não soma**, inclusive com dois pedidos ao mesmo tempo. O insumo que não
+   mudou fica como está; no que mudou, a baixa anterior é estornada e entra uma nova. A baixa de um
+   insumo não se estorna sozinha: corrige-se a venda ou a ficha, e refaz-se o dia.
+3. **Vale o que há agora:** a venda importada, o produto de cada código e a ficha. Mudar a ficha não
+   muda a baixa feita; refazer usa a ficha atual.
+4. **A contagem encerra o insumo naquele dia.** Quem contou depois do dia viu a prateleira já sem o
+   que foi vendido: a baixa desse insumo não é feita nem corrigida, e a dos outros segue. Exemplo:
+   conta-se 7 kg de manhã, e a venda de ontem é importada à tarde; o saldo continua 7. Por insumo, e
+   não o dia inteiro como na nota (§8.5), porque refazer é uma operação só e nada entra duas vezes.
+5. O dia acaba às 05:00 da manhã seguinte, no fuso da unidade. **Contagem feita no fechamento, antes
+   disso, não é reconhecida**, e a primeira baixa tira o consumo por cima dela; a contagem seguinte
+   acerta. Se o dia foi baixado antes de acabar, vale o instante dessa primeira baixa.
+6. O que foi vendido sem produto ligado ao código, ou sem ficha, não baixa e **vem listado com o
+   motivo**. Não derruba o dia.
+7. Dia que ninguém importou não se baixa. Dia importado sem venda desfaz a baixa que houver.
+8. A baixa conta para o aviso de reposição ([`replenishment.md`](./replenishment.md) §4), como todo tipo
+   de lançamento. O estorno e a baixa nova de um dia refeito vão na mesma gravação, e avisam uma vez.
+

@@ -544,3 +544,28 @@ class UpdateModuleSettingsCommand:
     settings: ModuleSettings
     expected_version: int
     acting_tenant_id: RestaurantId | None = None
+
+
+@dataclass(frozen=True)
+class ReadModuleSettingsCommand:
+    """Os módulos ligados de um restaurante, para outro BC (Stage 11.4, ADR 11.4.0001).
+
+    Sem ator: quem pergunta é a fachada, a serviço de uma rota que não tem login. O restaurante
+    vem de um dado gravado do consumidor (a mesa), nunca do pedido.
+    """
+
+    tenant_id: RestaurantId
+
+
+@dataclass(frozen=True)
+class ReadUnitAudienceCommand:
+    """Quais das contas pedidas ainda alcançam a unidade (Stage 9.7, ADR 9.7.0001 §4).
+
+    Quem pergunta é a fachada, a serviço do aviso de estoque. O endereço é o par (tenant,
+    unidade), como em `GetUnitTimezoneCommand`.
+    """
+
+    tenant_id: RestaurantId
+    unit_id: UnitId
+    permission: Permission
+    user_ids: frozenset[UserId]

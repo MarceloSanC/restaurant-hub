@@ -1,8 +1,8 @@
 """Fachada de leitura de pos — o único módulo de pos que outro BC pode importar.
 
 A forma das de staff e de catalog (ADR 4.4.0004): entra e sai primitivo, e **não autoriza**
-(quem consome já autorizou com a permissão dele). Consumidores previstos no ADR 0.0.0034: a baixa
-de estoque (Stage 9.6) e o hub (Step 8).
+(quem consome já autorizou com a permissão dele). Consumidores: a baixa de estoque de inventory
+(ADR 9.6.0001) e, previsto no ADR 0.0.0034, o hub (Step 8).
 
 **As leis** (`tests/contract/features/pos/test_sales_read_facade_laws.py`):
 
@@ -18,9 +18,6 @@ de estoque (Stage 9.6) e o hub (Step 8).
 - **L-SF5 — nunca cruza restaurante nem unidade.**
 - **L-SF6 — `list_revenue` traz só os dias importados** do intervalo, inclusive nas pontas, em
   ordem, cada um com o seu `imported_at` (L-SF4); o dia que falta não é zero.
-
-O par no contrato `bc-independence` e a montagem no `composition_root` entram com o primeiro
-consumidor.
 """
 
 from dataclasses import dataclass

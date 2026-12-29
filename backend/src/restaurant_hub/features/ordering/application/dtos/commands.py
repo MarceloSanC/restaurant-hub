@@ -1,7 +1,10 @@
-"""Commands do BC ordering. Todos levam o ator: o use case autoriza de novo."""
+"""Commands do BC ordering.
 
-from dataclasses import dataclass
-from decimal import Decimal
+Os da equipe levam o ator, que o use case autoriza de novo. Os do cliente levam a
+`TableCredential`: nem restaurante, nem unidade, nem mesa (ADR 11.4.0001).
+"""
+
+from dataclasses import dataclass, field
 
 from restaurant_hub.features.ordering.application.ports.out.access_guard import Actor
 from restaurant_hub.features.ordering.domain.value_objects.identifiers import (
@@ -69,13 +72,11 @@ class CloseTableServiceCommand:
 
 @dataclass(frozen=True)
 class OrderLine:
-    """Um item pedido. Nome e preço são os informados, até a Stage 11.4 lê-los do cardápio."""
+    """Um item pedido; o nome e o preço são do cardápio, e quem pede não os informa."""
 
     product_id: ProductId
-    name: str
-    unit_price: Decimal
     quantity: int
-    note: str | None = None
+    note: str | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)
@@ -99,3 +100,33 @@ class ChangeOrderStatusCommand:
     order_id: OrderId
     status: OrderStatus
     expected_version: int
+
+
+@dataclass(frozen=True)
+class TableCredential:
+    """O que quem não tem login apresenta. O `repr` não mostra nada, para não parar em log.
+
+    Attributes:
+        code: o código da mesa, como veio; quem o confere é `TableAccess`.
+        origin: o endereço de rede de onde a requisição chegou, só para o limite.
+    """
+
+    code: str = field(repr=False)
+    origin: str = field(repr=False)
+
+
+@dataclass(frozen=True)
+class PlaceCustomerOrderCommand:
+    """O pedido do cliente, da mesa.
+
+    Attributes:
+        credential: o código da mesa e a origem.
+        visit_id: o atendimento que o cliente viu na tela; se já é outro, o pedido é recusado.
+        request_key: a chave que o celular deu a este envio e repete se precisar reenviá-lo.
+        lines: o que foi pedido.
+    """
+
+    credential: TableCredential
+    visit_id: TableServiceId
+    request_key: str
+    lines: tuple[OrderLine, ...]

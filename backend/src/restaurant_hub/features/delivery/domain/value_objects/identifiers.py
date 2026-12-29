@@ -6,6 +6,7 @@ from restaurant_hub.features.delivery.domain.exceptions.errors import InvalidIde
 
 CourierId = NewType("CourierId", str)
 DeliveryId = NewType("DeliveryId", str)
+RunId = NewType("RunId", str)
 TenantId = NewType("TenantId", str)
 UnitId = NewType("UnitId", str)
 

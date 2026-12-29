@@ -1,7 +1,7 @@
 """Schema PostgreSQL do BC inventory, em SQLAlchemy Core — a fonte única dele.
 
-As migrations `0014_inventory`, `0015_invoices` e `0022_recipes` são o registro congelado. As
-tabelas:
+As migrations `0014_inventory`, `0015_invoices`, `0022_recipes` e `0027_sales_depletions` são o
+registro congelado. As tabelas:
 
 1. **`ingredients`** — o cadastro do restaurante. `uq_ingredients_tenant_id` não é redundante
    com a PK: é a âncora da FK composta dos lançamentos.
@@ -23,6 +23,13 @@ tabelas:
    restaurante, inclusive em envios simultâneos; estornada, ela sai do índice.
 5. **`supplier_item_links`** — item de fornecedor → insumo e fator, por unidade (ADR 9.4.0002).
    A FK do insumo é `CASCADE`: apagado o insumo sem lançamentos, a ligação some com ele.
+6. **`sales_depletions`** — os dias de venda já baixados, um por unidade e dia (ADR 9.6.0001). O
+   lançamento de venda aponta o dia e a revisão dele, e `uq_stock_entries_sales_day` é o que
+   impede a mesma revisão de baixar duas vezes o mesmo insumo.
+
+6. **`reorder_points`** — o ponto de reposição do insumo na unidade (Stage 9.7). A FK do insumo é
+   `CASCADE`, como a da ligação: é configuração, não histórico.
+7. **`stock_alert_subscriptions`** — as contas que ligaram o aviso na unidade (Stage 9.7).
 
 O lançamento de nota aponta a nota e o item dela, na mesma unidade: a FK leva `unit_id`.
 
@@ -35,6 +42,7 @@ from sqlalchemy import (
     TIMESTAMP,
     CheckConstraint,
     Column,
+    Date,
     ForeignKeyConstraint,
     Index,
     Integer,
@@ -70,6 +78,7 @@ FK_STOCK_ENTRIES_INGREDIENT = "fk_stock_entries_ingredient"
 UQ_INVOICES_ACTIVE_ACCESS_KEY = "uq_invoices_active_access_key"
 FK_SUPPLIER_ITEM_LINKS_INGREDIENT = "fk_supplier_item_links_ingredient"
 FK_RECIPE_ITEMS_INGREDIENT = "fk_recipe_items_ingredient"
+FK_REORDER_POINTS_INGREDIENT = "fk_reorder_points_ingredient"
 
 
 ingredients = Table(
@@ -102,6 +111,8 @@ stock_entries = Table(
     Column("reverses", Integer, nullable=True),
     Column("invoice_id", Text, nullable=True),
     Column("invoice_item", Integer, nullable=True),
+    Column("sales_day", Date, nullable=True),
+    Column("sales_revision", Integer, nullable=True),
     PrimaryKeyConstraint(
         "tenant_id", "unit_id", "ingredient_id", "number", name="pk_stock_entries"
     ),
@@ -140,7 +151,7 @@ stock_entries = Table(
     ),
     CheckConstraint(
         "CASE kind WHEN 'receipt' THEN delta > 0 WHEN 'invoice' THEN delta > 0 "
-        "WHEN 'loss' THEN delta < 0 "
+        "WHEN 'loss' THEN delta < 0 WHEN 'sale' THEN delta < 0 "
         "WHEN 'count' THEN balance_after >= 0 ELSE delta <> 0 END",
         name="ck_stock_entries_delta_matches_kind",
     ),
@@ -156,6 +167,38 @@ stock_entries = Table(
         "invoice_item",
         unique=True,
         postgresql_where=text("invoice_id IS NOT NULL"),
+    ),
+    # Stage 9.6 — baixa pela venda do dia (ADR 9.6.0001).
+    ForeignKeyConstraint(
+        ["tenant_id", "unit_id", "sales_day"],
+        ["sales_depletions.tenant_id", "sales_depletions.unit_id", "sales_depletions.day"],
+        name="fk_stock_entries_sales_day",
+        ondelete="RESTRICT",
+    ),
+    CheckConstraint(
+        "(kind = 'sale') = (sales_day IS NOT NULL) "
+        "AND (sales_day IS NULL) = (sales_revision IS NULL)",
+        name="ck_stock_entries_sales_day_iff_kind",
+    ),
+    # É também por onde refazer o dia acha o que ele já baixou.
+    Index(
+        "uq_stock_entries_sales_day",
+        "tenant_id",
+        "unit_id",
+        "sales_day",
+        "ingredient_id",
+        "sales_revision",
+        unique=True,
+        postgresql_where=text("sales_day IS NOT NULL"),
+    ),
+    # A última contagem de um insumo, sem percorrer o livro dele.
+    Index(
+        "ix_stock_entries_counts",
+        "tenant_id",
+        "unit_id",
+        "ingredient_id",
+        "recorded_at",
+        postgresql_where=text("kind = 'count'"),
     ),
 )
 
@@ -254,4 +297,49 @@ recipe_items = Table(
     ),
     CheckConstraint("quantity > 0", name="ck_recipe_items_quantity_positive"),
     Index("ix_recipe_items_ingredient", "tenant_id", "ingredient_id"),
+)
+
+
+# Stage 9.6 — baixa pela venda do dia (ADR 9.6.0001).
+sales_depletions = Table(
+    "sales_depletions",
+    inventory_metadata,
+    Column("tenant_id", Text, nullable=False),
+    Column("unit_id", Text, nullable=False),
+    Column("day", Date, nullable=False),
+    Column("revision", Integer, nullable=False),
+    Column("first_depleted_at", TIMESTAMP(timezone=True), nullable=False),
+    Column("depleted_by", Text, nullable=False),
+    Column("depleted_at", TIMESTAMP(timezone=True), nullable=False),
+    PrimaryKeyConstraint("tenant_id", "unit_id", "day", name="pk_sales_depletions"),
+    CheckConstraint("revision >= 1", name="ck_sales_depletions_revision_positive"),
+)
+
+
+# Stage 9.7 — ponto de reposição e aviso (ADR 9.7.0001).
+reorder_points = Table(
+    "reorder_points",
+    inventory_metadata,
+    Column("tenant_id", Text, nullable=False),
+    Column("unit_id", Text, nullable=False),
+    Column("ingredient_id", Text, nullable=False),
+    Column("quantity", _QUANTITY, nullable=False),
+    PrimaryKeyConstraint("tenant_id", "unit_id", "ingredient_id", name="pk_reorder_points"),
+    ForeignKeyConstraint(
+        ["tenant_id", "ingredient_id"],
+        ["ingredients.tenant_id", "ingredients.id"],
+        name=FK_REORDER_POINTS_INGREDIENT,
+        ondelete="CASCADE",
+    ),
+    CheckConstraint("quantity >= 0", name="ck_reorder_points_quantity_not_negative"),
+)
+
+
+stock_alert_subscriptions = Table(
+    "stock_alert_subscriptions",
+    inventory_metadata,
+    Column("tenant_id", Text, nullable=False),
+    Column("unit_id", Text, nullable=False),
+    Column("user_id", Text, nullable=False),
+    PrimaryKeyConstraint("tenant_id", "unit_id", "user_id", name="pk_stock_alert_subscriptions"),
 )

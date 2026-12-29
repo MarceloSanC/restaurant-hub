@@ -106,6 +106,19 @@ ROTAS_PUBLICAS: dict[tuple[str, str], str] = {
     ("POST", f"{API}/signups/confirmations"): (
         "a autoridade é o link que só chegou à caixa do dono, por e-mail (ADR 13.5.0001)"
     ),
+    # Stage 11.4 — o cliente na mesa, pelo caminho exato e nunca pelo prefixo.
+    ("GET", f"{API}/table-ordering/menu"): (
+        "o cliente na mesa não tem conta: o código da mesa diz o restaurante, e o "
+        "cardápio é o que ela já lê no papel (ADR 11.4.0001)"
+    ),
+    ("GET", f"{API}/table-ordering/orders"): (
+        "o cliente acompanha os pedidos da própria mesa; o código só mostra os do "
+        "atendimento aberto (ADR 11.4.0001)"
+    ),
+    ("POST", f"{API}/table-ordering/orders"): (
+        "o cliente pede sem conta, pelo código da mesa e só com o atendimento que a "
+        "equipe abriu (ADR 11.4.0001)"
+    ),
 }
 
 # As rotas que exigem credencial mas **não** autorizam: o único alvo é o próprio ator
@@ -453,6 +466,10 @@ def test_a_allowlist_de_rotas_publicas_nao_cresceu() -> None:
         ("GET", "/health"),
         ("POST", f"{API}/signups"),
         ("POST", f"{API}/signups/confirmations"),
+        # Stage 11.4.
+        ("GET", f"{API}/table-ordering/menu"),
+        ("GET", f"{API}/table-ordering/orders"),
+        ("POST", f"{API}/table-ordering/orders"),
     }
 
 

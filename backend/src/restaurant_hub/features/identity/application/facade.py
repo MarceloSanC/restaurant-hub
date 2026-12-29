@@ -68,7 +68,7 @@ mais de um restaurante, e por isso o consumidor só a chama inteira depois de au
 da plataforma.
 
 **A fachada do ator de sistema (`IdentitySystemActorFacade`, issue #75, ADR 0.0.0037)** é a
-quarta: como um comando sem usuário obtém o ator que os use cases exigem. Classe própria para
+quinta: como um comando sem usuário obtém o ator que os use cases exigem. Classe própria para
 que só o `composition_root` de um driver fora do HTTP a receba. Também ainda não é montada: a
 montagem entra com o primeiro comando.
 
@@ -77,11 +77,19 @@ identity não emitiu é `ActorNotIssuedError`, e o identificador de alvo inváli
 `InvalidIdentifierError`, os dois antes de qualquer repositório (issues #75 e #76). O tradutor de
 cada BC não repete a regra.
 
-**A fachada do cadastro (`IdentitySignupFacade`, Stage 13.5, ADR 13.5.0001)** é a quinta, e a
+**A fachada do cadastro (`IdentitySignupFacade`, Stage 13.5, ADR 13.5.0001)** é a sexta, e a
 única que cria conta de **dono**. A propriedade 3 vale de outro modo: billing também não autoriza,
 porque a rota é pública. A autoridade é o link que chegou ao e-mail do dono, conferido por billing
 antes de chamar. Re-exporta `RestaurantAlreadyExistsError`, que o consumidor traduz: é o que recebe
 o segundo de dois cliques simultâneos no mesmo link.
+
+**A fachada dos módulos (`IdentityModuleFacade`, Stage 11.4, ADR 11.4.0001)** é a sétima: diz se um
+módulo está ligado num restaurante, para a rota sem login de ordering fechar quando ele está
+desligado. Classe própria e com as mesmas três propriedades.
+
+**A fachada dos destinatários (`IdentityAudienceFacade`, Stage 9.7, ADR 9.7.0001)** é a oitava: das
+contas que pediram um aviso de uma unidade, quais ainda a alcançam, com o e-mail e o nome da
+unidade. Quem pergunta é inventory. Valem as mesmas três propriedades.
 
 A fachada é montada **uma vez**, no `composition_root`, sobre os **mesmos
 repositórios, `EmailSender` e `Clock`** que servem as rotas de identity — um
@@ -112,7 +120,9 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     IssueSystemActorCommand,
     OpenRestaurantCommand,
     ProvisionAccountCommand,
+    ReadModuleSettingsCommand,
     ReadRestaurantDirectoryCommand,
+    ReadUnitAudienceCommand,
     RevokeAllSessionsCommand,
     SendInvitationCommand,
 )
@@ -152,8 +162,14 @@ from restaurant_hub.features.identity.application.use_cases.provision_account im
     PROVISIONABLE_ROLES,
     ProvisionAccountUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.read_module_settings import (
+    ReadModuleSettingsUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.read_restaurant_directory import (
     ReadRestaurantDirectoryUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.read_unit_audience import (
+    ReadUnitAudienceUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.revoke_all_sessions import (
     RevokeAllSessionsUseCase,
@@ -171,6 +187,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UnitId,
     UserId,
 )
+from restaurant_hub.features.identity.domain.value_objects.module_settings import ProductModule
 from restaurant_hub.features.identity.domain.value_objects.permission import Permission
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 from restaurant_hub.features.identity.domain.value_objects.system_purpose import SystemPurpose
@@ -181,7 +198,9 @@ __all__ = [
     "AccountSummary",
     "EmailAlreadyRegisteredError",
     "IdentityAccessFacade",
+    "IdentityAudienceFacade",
     "IdentityFacade",
+    "IdentityModuleFacade",
     "IdentityRestaurantFacade",
     "IdentitySignupFacade",
     "IdentitySystemActorFacade",
@@ -192,6 +211,7 @@ __all__ = [
     "RestaurantAlreadyExistsError",
     "RestaurantSize",
     "SignupEmail",
+    "UnitAudience",
 ]
 
 
@@ -595,3 +615,62 @@ class IdentitySignupFacade:
             )
         )
         return result.setup_link
+
+
+class IdentityModuleFacade:
+    """Se um módulo do produto está ligado num restaurante (Stage 11.4, ADR 11.4.0001)."""
+
+    def __init__(self, read_module_settings: ReadModuleSettingsUseCase) -> None:
+        self._read_module_settings = read_module_settings
+
+    def is_enabled(self, *, tenant_id: str, module: str) -> bool:
+        """A escolha vigente do restaurante; quem nunca gravou recebe o default do módulo.
+
+        Raises:
+            ValueError: `module` não é um módulo do produto — defeito de quem chama.
+        """
+        wanted = ProductModule(module)
+        result = self._read_module_settings.execute(
+            ReadModuleSettingsCommand(tenant_id=RestaurantId(tenant_id))
+        )
+        return wanted in result.settings.enabled
+
+
+@dataclass(frozen=True)
+class UnitAudience:
+    """O nome da unidade e `user_id` → e-mail, em primitivos (Stage 9.7)."""
+
+    unit_name: str
+    emails: dict[str, str]
+
+
+class IdentityAudienceFacade:
+    """Para quem vai o aviso de uma unidade, em primitivos (Stage 9.7, ADR 9.7.0001 §4)."""
+
+    def __init__(self, read_audience: ReadUnitAudienceUseCase) -> None:
+        self._read_audience = read_audience
+
+    def unit_audience(
+        self, *, tenant_id: str, unit_id: str, permission: str, user_ids: Iterable[str]
+    ) -> UnitAudience | None:
+        """As contas ativas, entre as pedidas, que exercem `permission` na unidade.
+
+        Unidade inexistente ou de outro tenant é `None`. A falha do repositório sobe como é.
+
+        Raises:
+            ValueError: `permission` não é do vocabulário de identity — defeito do chamador.
+        """
+        result = self._read_audience.execute(
+            ReadUnitAudienceCommand(
+                tenant_id=RestaurantId(tenant_id),
+                unit_id=UnitId(unit_id),
+                permission=Permission(permission),
+                user_ids=frozenset(UserId(user_id) for user_id in user_ids),
+            )
+        )
+        if result is None:
+            return None
+        return UnitAudience(
+            unit_name=result.unit_name,
+            emails={user_id: email.value for user_id, email in result.emails.items()},
+        )

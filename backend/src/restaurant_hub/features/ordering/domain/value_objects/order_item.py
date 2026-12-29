@@ -4,7 +4,7 @@ A cópia é a regra (ADR 0.0.0034 §4): mudar o cardápio não altera pedido já
 fica só para achar o produto depois; nada do pedido se lê por ele.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Final
 
@@ -35,7 +35,8 @@ class OrderItem:
     name: str
     unit_price: Price
     quantity: int
-    note: str | None = None
+    # Texto livre do cliente, que pode trazer nome ou alergia: fora do `repr`, e do log.
+    note: str | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         self._check("o produto", self.product_id, MAX_PRODUCT_ID_LENGTH)

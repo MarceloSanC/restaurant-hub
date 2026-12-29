@@ -26,6 +26,9 @@ from restaurant_hub.features.delivery.adapters.out.postgres.courier_repository i
 from restaurant_hub.features.delivery.adapters.out.postgres.delivery_repository import (
     PostgresDeliveryRepository,
 )
+from restaurant_hub.features.delivery.adapters.out.postgres.delivery_run_repository import (
+    PostgresDeliveryRunRepository,
+)
 from restaurant_hub.shared.infrastructure.config.settings import Settings
 
 pytestmark = pytest.mark.unit
@@ -65,10 +68,13 @@ def test_os_use_cases_partilham_os_adapters_e_o_guard(deps: ApplicationDependenc
     use_cases = [getattr(deps, f"{_PREFIX}{name}") for name in _names()]
     deliveries = deps.delivery_dispatch_delivery._deliveries
     couriers = deps.delivery_dispatch_delivery._couriers
+    runs = deps.delivery_dispatch_delivery._runs
 
     assert isinstance(couriers, PostgresCourierRepository)
     assert isinstance(deliveries, PostgresDeliveryRepository)
-    assert couriers._engine is deliveries._engine
+    assert isinstance(runs, PostgresDeliveryRunRepository)
+    assert couriers._engine is deliveries._engine is runs._engine
+    assert {id(u._runs) for u in use_cases if hasattr(u, "_runs")} == {id(runs)}
     assert {id(u._couriers) for u in use_cases if hasattr(u, "_couriers")} == {id(couriers)}
     assert {id(u._deliveries) for u in use_cases if hasattr(u, "_deliveries")} == {id(deliveries)}
     assert {id(u._guard) for u in use_cases if hasattr(u, "_guard")} == {

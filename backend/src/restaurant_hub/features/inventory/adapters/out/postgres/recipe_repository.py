@@ -1,4 +1,4 @@
-"""Adapter Postgres de `RecipeRepository` — L-RC1 a L-RC5 (ADR 9.5.0001).
+"""Adapter Postgres de `RecipeRepository` — L-RC1 a L-RC6 (ADR 9.5.0001).
 
 **Gravar é uma transação**, nesta ordem:
 
@@ -57,31 +57,35 @@ class PostgresRecipeRepository:
                 )
 
     def find_by_product(self, tenant_id: TenantId, product_id: ProductId) -> Recipe | None:
-        """L-RC4 — uma consulta só: a versão e os itens saem do mesmo instante."""
+        """L-RC4."""
+        found = self.list_by_products(tenant_id, frozenset({product_id}))
+        return found[0] if found else None
+
+    def list_by_products(
+        self, tenant_id: TenantId, product_ids: frozenset[ProductId]
+    ) -> tuple[Recipe, ...]:
+        """L-RC6 — uma consulta só: a versão e os itens saem do mesmo instante."""
         with self._engine.connect() as connection:
             rows = connection.execute(
                 select(
+                    recipes.c.product_id,
                     recipes.c.version,
                     recipe_items.c.ingredient_id,
                     recipe_items.c.quantity,
                     ingredients.c.measure,
                 )
                 .select_from(recipes.outerjoin(recipe_items).outerjoin(ingredients))
-                .where(recipes.c.tenant_id == tenant_id, recipes.c.product_id == product_id)
+                .where(recipes.c.tenant_id == tenant_id, recipes.c.product_id.in_(product_ids))
             ).all()
-        if not rows:
-            return None
-        return Recipe(
-            tenant_id=tenant_id,
-            product_id=product_id,
-            items=tuple(
-                RecipeItem(
-                    IngredientId(row.ingredient_id), Quantity(row.quantity, Measure(row.measure))
-                )
-                for row in rows
-                if row.ingredient_id is not None
-            ),
-            version=rows[0].version,
+        versions = {row.product_id: row.version for row in rows}
+        items: dict[str, list[RecipeItem]] = {product_id: [] for product_id in versions}
+        for row in rows:
+            if row.ingredient_id is not None:
+                quantity = Quantity(row.quantity, Measure(row.measure))
+                items[row.product_id].append(RecipeItem(IngredientId(row.ingredient_id), quantity))
+        return tuple(
+            Recipe(tenant_id, ProductId(product_id), tuple(items[product_id]), version)
+            for product_id, version in versions.items()
         )
 
     def list_product_ids_with_items(self, tenant_id: TenantId) -> frozenset[ProductId]:

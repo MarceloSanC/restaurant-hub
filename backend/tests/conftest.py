@@ -93,9 +93,14 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     "recipe_items",
     "recipes",
     "stock_entries",
+    # Stage 9.6 — os dias baixados, depois dos lançamentos que os apontam.
+    "sales_depletions",
     # Stage 9.4 — as notas, depois dos lançamentos que as apontam, e as ligações de item.
     "invoices",
     "supplier_item_links",
+    # Stage 9.7 — o ponto de reposição (FK `CASCADE` para o insumo) e quem recebe o aviso.
+    "reorder_points",
+    "stock_alert_subscriptions",
     "ingredients",
     # Stage 10.1 — BC pos: os produtos vendidos antes do dia, a que pertencem.
     "sales_day_products",
@@ -116,6 +121,9 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     "clock_person_links",
     "timeclock_settings",
     # Stage 12.2 — BC delivery: a entrega antes do entregador (`RESTRICT`).
+    # Stage 12.3 — as paradas antes da saída, e as duas antes da entrega e do entregador.
+    "delivery_run_stops",
+    "delivery_runs",
     "deliveries",
     "couriers",
     # Stage 13.6 — BC identity: os módulos ligados, com FK para `restaurants`.

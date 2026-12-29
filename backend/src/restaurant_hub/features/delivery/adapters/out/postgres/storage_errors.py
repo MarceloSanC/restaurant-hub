@@ -16,6 +16,10 @@ from sqlalchemy.exc import DataError, IntegrityError
 class DeliveryStorageError(RuntimeError):
     """O banco recusou a linha; a mensagem só diz a operação, o tipo e a constraint."""
 
+    def __init__(self, message: str, constraint: str | None) -> None:
+        super().__init__(message)
+        self.constraint = constraint
+
 
 def without_row_data[T](operation: str, write: Callable[[], T]) -> T:
     """Executa a gravação e troca a falha do banco por uma sem o dado da linha.
@@ -34,4 +38,4 @@ def without_row_data[T](operation: str, write: Callable[[], T]) -> T:
         diag = getattr(error.orig, "diag", None)
         constraint = getattr(diag, "constraint_name", None)
         failure = f"{operation}: {type(error).__name__}, constraint {constraint}"
-    raise DeliveryStorageError(failure)
+    raise DeliveryStorageError(failure, constraint)

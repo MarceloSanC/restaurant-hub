@@ -8,8 +8,13 @@ As regras dos outros BCs: `MetaData` próprio, `Text` com o limite no domínio, 
    entregador de outra unidade é irrepresentável; e é `RESTRICT`: entregador com histórico não se
    apaga.
    - As colunas do cliente são anuláveis **só** por causa do prazo de guarda (ADR 12.1.0002).
+   - `uq_deliveries_address` é a âncora da FK composta das paradas.
    - As `CHECK` repetem o domínio. O Postgres põe a linha recusada na mensagem de uma `CHECK`, e
      por isso nenhum dado digitado deve depender dela para ser recusado.
+3. **`delivery_runs`** — as saídas (Stage 12.3). Entregador da mesma unidade, como na entrega.
+4. **`delivery_run_stops`** — as paradas, na ordem de `position`. `active` repete, por parada, se a
+   saída está aberta: é o que `uq_delivery_run_stops_active_delivery` precisa para recusar a mesma
+   entrega em duas saídas abertas (L-RU3). Nenhum dado do cliente mora aqui.
 """
 
 from sqlalchemy import (
@@ -26,12 +31,14 @@ from sqlalchemy import (
     Table,
     Text,
     UniqueConstraint,
+    text,
 )
 
 from restaurant_hub.features.delivery.domain.value_objects.delivery_status import (
     DeliveryStatus,
     NotDeliveredReason,
 )
+from restaurant_hub.features.delivery.domain.value_objects.run_status import RunStatus
 
 # Somado aos dos outros BCs em `migrations/env.py`.
 delivery_metadata = MetaData()
@@ -44,6 +51,11 @@ def _in_list(values: tuple[str, ...]) -> str:
 # Conjuntos fechados derivados do domínio, nunca repetidos à mão.
 _STATUSES = _in_list(tuple(status.value for status in DeliveryStatus))
 _REASONS = _in_list(tuple(reason.value for reason in NotDeliveredReason))
+_OUTCOMES = _in_list(tuple(status.value for status in DeliveryStatus if status.is_finished))
+_RUN_STATUSES = _in_list(tuple(status.value for status in RunStatus))
+
+# O repositório a reconhece pelo nome (L-RU3).
+ACTIVE_DELIVERY_INDEX = "uq_delivery_run_stops_active_delivery"
 
 
 couriers = Table(
@@ -81,6 +93,7 @@ deliveries = Table(
     Column("finished_at", TIMESTAMP(timezone=True), nullable=True),
     Column("version", Integer, nullable=False),
     PrimaryKeyConstraint("id", name="pk_deliveries"),
+    UniqueConstraint("tenant_id", "unit_id", "id", name="uq_deliveries_address"),
     ForeignKeyConstraint(
         ["tenant_id", "unit_id", "courier_id"],
         ["couriers.tenant_id", "couriers.unit_id", "couriers.id"],
@@ -115,4 +128,82 @@ deliveries = Table(
     ),
     # A lista do dia: a unidade e o intervalo da criação.
     Index("ix_deliveries_unit_created", "tenant_id", "unit_id", "created_at"),
+)
+
+
+delivery_runs = Table(
+    "delivery_runs",
+    delivery_metadata,
+    Column("id", Text, nullable=False),
+    Column("tenant_id", Text, nullable=False),
+    Column("unit_id", Text, nullable=False),
+    Column("courier_id", Text, nullable=False),
+    Column("status", Text, nullable=False),
+    Column("created_at", TIMESTAMP(timezone=True), nullable=False),
+    Column("departed_at", TIMESTAMP(timezone=True), nullable=True),
+    Column("finished_at", TIMESTAMP(timezone=True), nullable=True),
+    Column("version", Integer, nullable=False),
+    PrimaryKeyConstraint("id", name="pk_delivery_runs"),
+    UniqueConstraint("tenant_id", "unit_id", "id", name="uq_delivery_runs_address"),
+    ForeignKeyConstraint(
+        ["tenant_id", "unit_id", "courier_id"],
+        ["couriers.tenant_id", "couriers.unit_id", "couriers.id"],
+        name="fk_delivery_runs_courier",
+        ondelete="RESTRICT",
+    ),
+    CheckConstraint("version >= 1", name="ck_delivery_runs_version_positive"),
+    CheckConstraint(f"status IN ({_RUN_STATUSES})", name="ck_delivery_runs_status_known"),
+    CheckConstraint(
+        "(status IN ('en_route', 'finished')) = (departed_at IS NOT NULL)",
+        name="ck_delivery_runs_departed_iff_left",
+    ),
+    CheckConstraint(
+        "(status IN ('finished', 'cancelled')) = (finished_at IS NOT NULL)",
+        name="ck_delivery_runs_finished_iff_closed",
+    ),
+    # A lista do dia, como a das entregas.
+    Index("ix_delivery_runs_unit_created", "tenant_id", "unit_id", "created_at"),
+)
+
+
+delivery_run_stops = Table(
+    "delivery_run_stops",
+    delivery_metadata,
+    Column("tenant_id", Text, nullable=False),
+    Column("unit_id", Text, nullable=False),
+    Column("run_id", Text, nullable=False),
+    Column("position", Integer, nullable=False),
+    Column("delivery_id", Text, nullable=False),
+    Column("active", Boolean, nullable=False),
+    Column("outcome", Text, nullable=True),
+    Column("not_delivered_reason", Text, nullable=True),
+    Column("finished_at", TIMESTAMP(timezone=True), nullable=True),
+    PrimaryKeyConstraint("run_id", "position", name="pk_delivery_run_stops"),
+    UniqueConstraint("run_id", "delivery_id", name="uq_delivery_run_stops_delivery"),
+    ForeignKeyConstraint(
+        ["tenant_id", "unit_id", "run_id"],
+        ["delivery_runs.tenant_id", "delivery_runs.unit_id", "delivery_runs.id"],
+        name="fk_delivery_run_stops_run",
+        ondelete="RESTRICT",
+    ),
+    ForeignKeyConstraint(
+        ["tenant_id", "unit_id", "delivery_id"],
+        ["deliveries.tenant_id", "deliveries.unit_id", "deliveries.id"],
+        name="fk_delivery_run_stops_delivery",
+        ondelete="RESTRICT",
+    ),
+    CheckConstraint("position >= 1", name="ck_delivery_run_stops_position_positive"),
+    CheckConstraint(f"outcome IN ({_OUTCOMES})", name="ck_delivery_run_stops_outcome_known"),
+    CheckConstraint(
+        f"not_delivered_reason IN ({_REASONS})", name="ck_delivery_run_stops_reason_known"
+    ),
+    CheckConstraint(
+        "(outcome IS NULL) = (finished_at IS NULL)",
+        name="ck_delivery_run_stops_finished_iff_outcome",
+    ),
+    CheckConstraint(
+        "(outcome IS NOT DISTINCT FROM 'not_delivered') = (not_delivered_reason IS NOT NULL)",
+        name="ck_delivery_run_stops_reason_iff_not_delivered",
+    ),
+    Index(ACTIVE_DELIVERY_INDEX, "delivery_id", unique=True, postgresql_where=text("active")),
 )

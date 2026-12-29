@@ -1,4 +1,4 @@
-"""Adapter Postgres de `DiningTableRepository` — L-DT1 a L-DT4. Uma transação por método."""
+"""Adapter Postgres de `DiningTableRepository` — L-DT1 a L-DT5. Uma transação por método."""
 
 from collections.abc import Callable
 
@@ -20,6 +20,7 @@ from restaurant_hub.features.ordering.domain.value_objects.identifiers import (
     TenantId,
     UnitId,
 )
+from restaurant_hub.features.ordering.domain.value_objects.table_code import TableCode
 
 
 class PostgresDiningTableRepository:
@@ -47,6 +48,14 @@ class PostgresDiningTableRepository:
                     dining_tables.c.unit_id == unit_id,
                     dining_tables.c.id == table_id,
                 )
+            ).one_or_none()
+        return None if row is None else mappers.row_to_table(row)
+
+    def find_by_code(self, code: TableCode) -> DiningTable | None:
+        """L-DT5 — sem restaurante no `WHERE`: `uq_dining_tables_code` garante uma linha só."""
+        with self._engine.connect() as connection:
+            row = connection.execute(
+                select(dining_tables).where(dining_tables.c.code == code.value)
             ).one_or_none()
         return None if row is None else mappers.row_to_table(row)
 

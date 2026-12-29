@@ -14,17 +14,25 @@ from typing import Any
 import pytest
 
 from restaurant_hub.features.delivery.application.dtos.commands import (
+    CancelRunCommand,
     CompleteDeliveryCommand,
     CreateCourierCommand,
     CreateDeliveryCommand,
+    CreateRunCommand,
+    DepartRunCommand,
     DispatchDeliveryCommand,
     FailDeliveryCommand,
+    PlannedStop,
+    RecordStopOutcomeCommand,
     UpdateCourierCommand,
     UpdateDeliveryCommand,
+    UpdateRunCommand,
 )
 from restaurant_hub.features.delivery.application.dtos.queries import (
+    GetRunQuery,
     ListCouriersQuery,
     ListDeliveriesQuery,
+    ListRunsQuery,
 )
 from restaurant_hub.features.delivery.application.use_cases import create_courier
 from restaurant_hub.features.delivery.domain.value_objects.delivery_status import (
@@ -33,6 +41,7 @@ from restaurant_hub.features.delivery.domain.value_objects.delivery_status impor
 from restaurant_hub.features.delivery.domain.value_objects.identifiers import (
     CourierId,
     DeliveryId,
+    RunId,
 )
 from tests.fakes.features.delivery.in_memory_access_guard import FakeAuthorizationRejected
 from tests.unit.features.delivery.application.support import DETAILS, World
@@ -41,7 +50,7 @@ from tests.unit.features.delivery.domain.support import T1, U1
 pytestmark = pytest.mark.unit
 
 _EXCLUDED = {"erase_customer_data"}
-_C1, _D1 = CourierId("c1"), DeliveryId("d1")
+_C1, _D1, _R1 = CourierId("c1"), DeliveryId("d1"), RunId("r1")
 
 _CASES: dict[str, Callable[[Any], Any]] = {
     "create_courier": lambda a: CreateCourierCommand(a, T1, U1, "Bia", "11 90000-0000"),
@@ -55,7 +64,15 @@ _CASES: dict[str, Callable[[Any], Any]] = {
     "complete_delivery": lambda a: CompleteDeliveryCommand(a, T1, U1, _D1, 2),
     "fail_delivery": lambda a: FailDeliveryCommand(a, T1, U1, _D1, NotDeliveredReason.OTHER, 1),
     "list_deliveries": lambda a: ListDeliveriesQuery(a, T1, U1, None),
+    "create_run": lambda a: CreateRunCommand(a, T1, U1, _C1, (PlannedStop(_D1, 1),)),
+    "update_run": lambda a: UpdateRunCommand(a, T1, U1, _R1, _C1, (), 1),
+    "depart_run": lambda a: DepartRunCommand(a, T1, U1, _R1, 1),
+    "cancel_run": lambda a: CancelRunCommand(a, T1, U1, _R1, 1),
+    "record_stop_outcome": lambda a: RecordStopOutcomeCommand(a, T1, U1, _R1, _D1, None),
+    "get_run": lambda a: GetRunQuery(a, T1, U1, _R1),
+    "list_runs": lambda a: ListRunsQuery(a, T1, U1, None),
 }
+_ON_A_RUN = {"update_run", "depart_run", "cancel_run", "record_stop_outcome", "get_run"}
 
 
 class _Untouchable:
@@ -94,6 +111,8 @@ def test_uma_autorizacao_so_com_o_alvo_do_command(name: str) -> None:
     if name == "complete_delivery":
         world.use_cases()["dispatch_delivery"].execute(_CASES["dispatch_delivery"](world.actor))
         world.guard.calls.clear()
+    if name in _ON_A_RUN:
+        world.plan_run(departed=name == "record_stop_outcome")
 
     world.use_cases()[name].execute(_CASES[name](world.actor))
 

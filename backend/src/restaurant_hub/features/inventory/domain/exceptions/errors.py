@@ -127,3 +127,16 @@ class InvalidRecipeVersionError(InventoryError):
 
     def __init__(self, version: int) -> None:
         super().__init__(f"versão de ficha técnica inválida: {version}")
+
+
+# Stage 9.6 — baixa pela venda do dia.
+
+
+class EntryBelongsToSalesDayError(InventoryError):
+    """O lançamento é da baixa de um dia de venda, que se corrige refazendo o dia."""
+
+    def __init__(self, number: int) -> None:
+        super().__init__(
+            f"o lançamento {number} é da venda de um dia; corrija a venda ou a ficha técnica e "
+            "refaça a baixa do dia"
+        )

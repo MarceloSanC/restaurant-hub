@@ -167,3 +167,11 @@ def test_igualdade_por_identidade() -> None:
     assert order() != "o1"
     assert len(order(items=(item(),) * 50).items) == 50  # noqa: PLR2004
     assert len({order(), order(author=OrderAuthor.table())}) == 1
+
+
+def test_a_chave_do_envio_e_opcional_e_tem_limite() -> None:
+    assert order().request_key is None
+    assert order(request_key="k" * 64).request_key == "k" * 64
+    for bad in ("", " ", "k" * 65, "a\x00"):
+        with pytest.raises(InvalidOrderError):
+            order(request_key=bad)

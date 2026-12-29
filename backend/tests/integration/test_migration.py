@@ -63,6 +63,9 @@ A Stage 7.4 acrescentou a `0020_timeclock`: as quatro tabelas do BC timeclock (A
 
 A Stage 12.2 acrescentou a `0018_delivery`: as duas tabelas do BC delivery (ADR 12.1.0001).
 
+A Stage 12.3 acrescentou a `0028_delivery_runs`: a saída e as paradas, e a chave de endereço de
+`deliveries` (ADR 12.3.0001). Sem backfill: a entrega que já estava em rota segue sem saída.
+
 A Stage 9.4 acrescentou a `0015_invoices`: notas recebidas, ligações de item de fornecedor e o
 tipo `invoice` no livro (ADRs 9.4.0001 e 9.4.0002).
 
@@ -77,6 +80,15 @@ A Stage 13.3 acrescentou a `0025_subscription_charges`: uma tabela no BC billing
 
 A Stage 10.3 acrescentou a `0026_pos_connection`: as chaves do PDV e a loja de cada unidade (ADRs
 10.3.0001 e 10.3.0002).
+
+A Stage 11.4 acrescentou a `0030_order_request_key`: a chave do envio do cliente em `orders`
+(ADR 11.4.0001).
+
+A Stage 9.6 acrescentou a `0027_sales_depletions`: os dias de venda baixados e o tipo `sale` no
+livro (ADR 9.6.0001).
+
+A Stage 9.7 acrescentou a `0029_replenishment`: o ponto de reposição e quem recebe o aviso, sem
+backfill (ADR 9.7.0001).
 """
 
 import logging
@@ -149,8 +161,12 @@ _TABELAS_DE_TIMECLOCK = {
 
 # Stage 12.2 — as duas do BC delivery, criadas pela `0018_delivery`.
 _TABELAS_DE_DELIVERY = {"couriers", "deliveries"}
+# Stage 12.3 — a saída e as paradas, criadas pela `0028_delivery_runs`.
+_TABELAS_DA_SAIDA = {"delivery_runs", "delivery_run_stops"}
 # Stage 9.5 — as da ficha técnica, criadas pela `0022_recipes`.
 _TABELAS_DA_FICHA = {"recipes", "recipe_items"}
+# Stage 9.7 — as da `0029_replenishment`.
+_TABELAS_DE_REPOSICAO = {"reorder_points", "stock_alert_subscriptions"}
 
 # Stage 13.5 — as duas do cadastro público, criadas pela `0024_signups`.
 _TABELAS_DO_CADASTRO = {"signups", "signup_attempts"}
@@ -281,6 +297,7 @@ def test_downgrade_remove_o_que_o_upgrade_criou(engine: Engine, database_url: st
             | _TABELAS_DE_NOTA
             | _TABELAS_DE_TIMECLOCK
             | _TABELAS_DE_DELIVERY
+            | _TABELAS_DA_SAIDA
         )
         assert restantes == set(), f"downgrade deixou tabelas para trás: {sorted(restantes)}"
     finally:
@@ -295,6 +312,7 @@ def test_downgrade_remove_o_que_o_upgrade_criou(engine: Engine, database_url: st
         | _TABELAS_DE_NOTA
         | _TABELAS_DE_TIMECLOCK
         | _TABELAS_DE_DELIVERY
+        | _TABELAS_DA_SAIDA
     )
 
 
@@ -1191,3 +1209,171 @@ def test_downgrade_da_0026_remove_a_ligacao_com_o_pdv_e_deixa_a_venda(
     finally:
         command.upgrade(config, "head")
     assert _tabelas(engine) >= _TABELAS_DA_LIGACAO_DE_POS
+
+
+# ---------------------------------------------------------------------------
+# Stage 12.3 — `0028_delivery_runs` (ADR 12.3.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_0028_cria_a_saida_e_o_downgrade_remove_so_o_que_ela_criou(
+    engine: Engine, database_url: str
+) -> None:
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0028").down_revision
+    assert isinstance(anterior, str), anterior
+    no_head = _tabelas(engine)
+
+    def tem_a_chave() -> bool:
+        with engine.connect() as conexao:
+            return bool(
+                conexao.execute(
+                    text(
+                        "SELECT count(*) FROM pg_constraint WHERE conname = 'uq_deliveries_address'"
+                    )
+                ).scalar_one()
+            )
+
+    try:
+        # As tabelas das migrations seguintes saem antes, para medir só este passo.
+        command.downgrade(config, "0028")
+        antes = _tabelas(engine)
+        assert tem_a_chave()
+        command.downgrade(config, anterior)
+        assert antes - _tabelas(engine) == _TABELAS_DA_SAIDA
+        assert not tem_a_chave()
+    finally:
+        command.upgrade(config, "head")
+    assert _tabelas(engine) == no_head
+
+
+# ---------------------------------------------------------------------------
+# Stage 11.4 — `0030_order_request_key` (ADR 11.4.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_0030_poe_a_chave_do_envio_nula_no_pedido_que_ja_existia(
+    engine: Engine, database_url: str
+) -> None:
+    """A coluna vai e volta sem tocar no pedido gravado, e só ela muda em `orders`."""
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0030").down_revision
+    assert isinstance(anterior, str), anterior
+    colunas = text(
+        "SELECT column_name FROM information_schema.columns "
+        "WHERE table_schema = current_schema() AND table_name = 'orders'"
+    )
+    truncar_tudo(engine)
+    try:
+        command.downgrade(config, "0030")
+        with engine.connect() as conexao:
+            depois = set(conexao.execute(colunas).scalars())
+        command.downgrade(config, anterior)
+        with engine.begin() as conexao:
+            assert depois - set(conexao.execute(colunas).scalars()) == {"request_key"}
+            conexao.execute(
+                text(
+                    "INSERT INTO dining_tables (id, tenant_id, unit_id, name, code, active) "
+                    "VALUES ('m', 't', 'u', '1', 'c', true)"
+                )
+            )
+            conexao.execute(
+                text(
+                    "INSERT INTO table_services "
+                    "(id, tenant_id, unit_id, table_id, opened_by, opened_at) "
+                    "VALUES ('s', 't', 'u', 'm', 'ana', now())"
+                )
+            )
+            conexao.execute(
+                text(
+                    "INSERT INTO orders (id, tenant_id, unit_id, service_id, table_id, "
+                    "author_kind, author_id, placed_at, status, version) "
+                    "VALUES ('o1', 't', 'u', 's', 'm', 'attendant', 'ana', now(), 'received', 1), "
+                    "('o2', 't', 'u', 's', 'm', 'attendant', 'ana', now(), 'received', 1)"
+                )
+            )
+        command.upgrade(config, "0030")
+        with engine.connect() as conexao:
+            assert conexao.execute(
+                text("SELECT request_key FROM orders ORDER BY id")
+            ).scalars().all() == [None, None]
+    finally:
+        command.upgrade(config, "head")
+        truncar_tudo(engine)
+
+
+# ---------------------------------------------------------------------------
+# Stage 9.6 — `0027_sales_depletions` (ADR 9.6.0001)
+# ---------------------------------------------------------------------------
+
+_DIA_BAIXADO = (
+    "INSERT INTO sales_depletions (tenant_id, unit_id, day, revision, first_depleted_at, "
+    "depleted_by, depleted_at) VALUES ('t1', 'u1', '2026-12-27', 1, now(), 'ana', now())"
+)
+_LANCAMENTO_DE_VENDA = (
+    "INSERT INTO stock_entries (tenant_id, unit_id, ingredient_id, number, kind, delta, "
+    "balance_after, recorded_by, recorded_at, sales_day, sales_revision) "
+    "VALUES ('t1', 'u1', 'i1', 2, 'sale', -3, -1, 'ana', now(), '2026-12-27', 1)"
+)
+
+
+@pytest.mark.slow
+def test_a_0027_preserva_o_livro_e_so_volta_sem_lancamento_de_venda(
+    engine: Engine, database_url: str
+) -> None:
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0027").down_revision
+    assert isinstance(anterior, str), anterior
+    try:
+        # As migrations seguintes saem antes, para medir só este passo.
+        command.downgrade(config, "0027")
+        antes = _tabelas(engine)
+        command.downgrade(config, anterior)
+        assert antes - _tabelas(engine) == {"sales_depletions"}
+        with engine.begin() as conexao:
+            conexao.execute(text("INSERT INTO ingredients VALUES ('i1', 't1', 'Tomate', 'kg')"))
+            conexao.execute(text(_LANCAMENTO_MANUAL))
+
+        command.upgrade(config, "0027")
+        with engine.begin() as conexao:
+            conexao.execute(text(_DIA_BAIXADO))
+            conexao.execute(text(_LANCAMENTO_DE_VENDA))
+        with pytest.raises(IntegrityError):
+            command.downgrade(config, anterior)
+
+        with engine.begin() as conexao:
+            conexao.execute(text("DELETE FROM stock_entries WHERE kind = 'sale'"))
+        command.downgrade(config, anterior)
+        with engine.connect() as conexao:
+            livro = conexao.execute(text("SELECT number, kind FROM stock_entries")).all()
+        assert [tuple(linha) for linha in livro] == [(1, "receipt")]
+    finally:
+        with engine.begin() as conexao:
+            conexao.execute(text("DELETE FROM stock_entries"))
+            conexao.execute(text("DELETE FROM ingredients"))
+        command.upgrade(config, "head")
+
+
+# ---------------------------------------------------------------------------
+# Stage 9.7 — `0029_replenishment` (ADR 9.7.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_0029_cria_as_tabelas_de_reposicao_e_o_downgrade_remove_so_elas(
+    engine: Engine, database_url: str
+) -> None:
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0029").down_revision
+    assert isinstance(anterior, str), anterior
+    no_head = _tabelas(engine)
+    try:
+        command.downgrade(config, "0029")
+        antes = _tabelas(engine)
+        command.downgrade(config, anterior)
+        assert antes - _tabelas(engine) == _TABELAS_DE_REPOSICAO
+    finally:
+        command.upgrade(config, "head")
+    assert _tabelas(engine) == no_head

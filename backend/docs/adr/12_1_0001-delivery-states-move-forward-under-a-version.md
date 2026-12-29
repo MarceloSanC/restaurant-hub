@@ -22,6 +22,11 @@ bounded_context: delivery
 issue. Two product parts were applied as the recommended option and are listed in the PR for the
 owner: finishing a pending delivery as not delivered, and the list of reasons.
 
+> Two points were revised by
+> [ADR 12.3.0001](./12_3_0001-a-run-copies-the-outcome-the-delivery-decided.md): a not-delivered
+> delivery goes back to pending when it enters another run, and the run repository writes several
+> deliveries in one transaction, without a unit of work.
+
 ## Context
 
 - Issue #355: an invalid transition is refused, simultaneous changes do not overwrite each other, and

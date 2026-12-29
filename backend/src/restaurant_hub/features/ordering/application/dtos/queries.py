@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from restaurant_hub.features.ordering.application.dtos.commands import TableCredential
 from restaurant_hub.features.ordering.application.ports.out.access_guard import Actor
 from restaurant_hub.features.ordering.domain.value_objects.identifiers import (
     TableServiceId,
@@ -36,3 +37,17 @@ class ListKitchenQueueQuery:
     actor: Actor
     tenant_id: TenantId
     unit_id: UnitId
+
+
+@dataclass(frozen=True)
+class GetCustomerMenuQuery:
+    """O cardápio da unidade da mesa, para o cliente."""
+
+    credential: TableCredential
+
+
+@dataclass(frozen=True)
+class GetCustomerOrdersQuery:
+    """Os pedidos do atendimento aberto na mesa, para o cliente."""
+
+    credential: TableCredential

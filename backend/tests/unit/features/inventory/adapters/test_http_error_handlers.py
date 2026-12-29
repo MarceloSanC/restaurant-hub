@@ -31,6 +31,7 @@ _FAIXAS = {
         "stock_entry_not_found",
         "invoice_not_found",
         "product_not_found",
+        "sales_day_not_imported",
     },
     409: {
         "duplicate_ingredient_name",
@@ -45,6 +46,8 @@ _FAIXAS = {
         "invoice_precedes_count",
         "recipe_version_conflict",
         "ingredient_in_recipe",
+        "entry_belongs_to_sales_day",
+        "unit_timezone_unavailable",
     },
     413: {"invoice_too_large"},
     422: {
