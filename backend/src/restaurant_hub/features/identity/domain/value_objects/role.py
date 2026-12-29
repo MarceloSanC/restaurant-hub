@@ -107,6 +107,9 @@ class Role(StrEnum):
 #
 # `manage_pos_connection` (as chaves do PDV e a loja de cada unidade, Stage 10.3, tenant-wide) é só
 # do dono (ADR 10.3.0002). Não se concede sem deter.
+#
+# `view_hub` (os painéis da operação, Stage 8.2) é do dono e do gerente, nas unidades deles; RH e
+# funcionário não têm acesso (ADR 8.2.0001).
 _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.PLATFORM_ADMIN: frozenset({Permission.MANAGE_PLATFORM}),
     Role.OWNER: frozenset(
@@ -132,6 +135,7 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.MANAGE_DELIVERIES,
             Permission.VIEW_MODULE_SETTINGS,
             Permission.MANAGE_POS_CONNECTION,
+            Permission.VIEW_HUB,
         }
     ),
     Role.MANAGER: frozenset(
@@ -153,6 +157,7 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.MANAGE_ATTENDANCE,
             Permission.MANAGE_DELIVERIES,
             Permission.VIEW_MODULE_SETTINGS,
+            Permission.VIEW_HUB,
         }
     ),
     Role.HR: frozenset(

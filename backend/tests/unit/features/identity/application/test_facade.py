@@ -14,7 +14,7 @@ Três coisas são contrato e cada uma tem o seu bloco:
 """
 
 import dataclasses
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -47,7 +47,9 @@ from restaurant_hub.features.identity.application.facade import (
     IdentityAccessFacade,
     IdentityFacade,
     IdentityUnitFacade,
+    IdentityVisibleUnitsFacade,
     ProvisionedAccount,
+    VisibleUnit,
 )
 from restaurant_hub.features.identity.application.use_cases import (
     provision_account as modulo_provision_account,
@@ -63,6 +65,9 @@ from restaurant_hub.features.identity.application.use_cases.get_account_role imp
 )
 from restaurant_hub.features.identity.application.use_cases.get_login_emails import (
     GetLoginEmailsUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.get_my_account import (
+    GetMyAccountUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.get_unit_timezone import (
     GetUnitTimezoneUseCase,
@@ -92,7 +97,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UserId,
 )
 from restaurant_hub.features.identity.domain.value_objects.role import Role
-from tests.fakes.features.identity.access_principals import user_principal
+from tests.fakes.features.identity.access_principals import NOT_ISSUED, user_principal
 from tests.fakes.features.identity.fake_password_hasher import FakePasswordHasher
 from tests.fakes.features.identity.fake_setup_token_issuer import FakeSetupTokenIssuer
 from tests.fakes.features.identity.in_memory_password_setup_token_repository import (
@@ -611,6 +616,9 @@ class TestReexportacao:
             "ProvisionedAccount",
             # A emissão do ator de sistema (issue #75, ADR 0.0.0037).
             "IdentitySystemActorFacade",
+            # Stage 8.2 — as unidades que o ator enxerga (ADR 8.2.0001).
+            "IdentityVisibleUnitsFacade",
+            "VisibleUnit",
         }
 
 
@@ -985,3 +993,84 @@ class TestFachadaDaUnidade:
 
         assert fachada.timezone(tenant_id="rest-a", unit_id="unit-a1") == "America/Manaus"
         assert fachada.timezone(tenant_id="rest-b", unit_id="unit-a1") is None
+
+
+# ---------------------------------------------------------------------------
+# Stage 8.2 — `IdentityVisibleUnitsFacade`, as unidades que o ator enxerga (ADR 8.2.0001)
+# ---------------------------------------------------------------------------
+
+
+class TestFachadaDasUnidadesVisiveis:
+    _CENTRO = VisibleUnit("a1", "Centro", "America/Sao_Paulo")
+    _AMAZONAS = VisibleUnit("a2", "Amazonas", "America/Manaus")
+
+    @pytest.fixture
+    def users(self) -> InMemoryUserRepository:
+        """O dono e o gerente de `rest-a`, o gerente só no Centro, e o admin da plataforma."""
+        users = InMemoryUserRepository()
+        for user_id, role, tenant in (
+            ("dono", Role.OWNER, "rest-a"),
+            ("gerente", Role.MANAGER, "rest-a"),
+            ("admin", Role.PLATFORM_ADMIN, None),
+        ):
+            user = User(
+                id=UserId(user_id),
+                email=Email(f"{user_id}@x.com"),
+                role=role,
+                tenant_id=RestaurantId(tenant) if tenant is not None else None,
+            )
+            links = [user.link_to_unit(self._unit("a1", "Centro"))] if user_id == "gerente" else []
+            users.add(user, PasswordHash("hashed::x"), links)
+        return users
+
+    @staticmethod
+    def _unit(
+        unit_id: str, name: str, timezone: str = "America/Sao_Paulo", tenant: str = "rest-a"
+    ) -> Unit:
+        return Unit(
+            id=UnitId(unit_id), restaurant_id=RestaurantId(tenant), name=name, timezone=timezone
+        )
+
+    @pytest.fixture
+    def fachada(self, users: InMemoryUserRepository) -> IdentityVisibleUnitsFacade:
+        units = InMemoryUnitRepository()
+        units.add(self._unit("a1", "Centro"))
+        units.add(self._unit("a2", "Amazonas", "America/Manaus"))
+        units.add(self._unit("b1", "Alheia", tenant="rest-b"))
+        return IdentityVisibleUnitsFacade(
+            GetMyAccountUseCase(
+                users=users, restaurants=InMemoryRestaurantRepository(), units=units
+            )
+        )
+
+    def test_o_dono_ve_todas_e_o_gerente_as_dos_vinculos(
+        self, fachada: IdentityVisibleUnitsFacade
+    ) -> None:
+        assert fachada.visible_units(user_principal("dono", "rest-a")) == (
+            self._AMAZONAS,
+            self._CENTRO,
+        )
+        assert fachada.visible_units(user_principal("gerente", "rest-a")) == (self._CENTRO,)
+
+    def test_o_admin_so_ve_unidade_na_sessao_de_acesso(
+        self, fachada: IdentityVisibleUnitsFacade
+    ) -> None:
+        acting = user_principal("admin", "rest-a", acting_tenant_id="rest-a")
+
+        assert fachada.visible_units(user_principal("admin", None)) == ()
+        assert fachada.visible_units(acting) == (self._AMAZONAS, self._CENTRO)
+
+    @pytest.mark.parametrize("forja", NOT_ISSUED.values(), ids=NOT_ISSUED.keys())
+    def test_ator_que_identity_nao_emitiu_e_recusado(
+        self, fachada: IdentityVisibleUnitsFacade, forja: Callable[[object], object]
+    ) -> None:
+        with pytest.raises(erros_de_application.ActorNotIssuedError):
+            fachada.visible_units(forja(user_principal("dono", "rest-a")))  # type: ignore[arg-type]
+
+    def test_conta_que_sumiu_e_restaurante_trocado_sao_recusados(
+        self, fachada: IdentityVisibleUnitsFacade
+    ) -> None:
+        with pytest.raises(erros_de_application.InvalidAccessTokenError):
+            fachada.visible_units(user_principal("sumiu", "rest-a"))
+        with pytest.raises(erros_de_application.TenantNotVisibleError):
+            fachada.visible_units(user_principal("dono", "rest-b"))

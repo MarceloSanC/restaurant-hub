@@ -58,6 +58,9 @@ configuração é do restaurante, e o menu de todo papel depende dela. Ligar e d
 
 `MANAGE_POS_CONNECTION` (as chaves do PDV e a loja de cada unidade, Stage 10.3, ADR 10.3.0002) é
 **tenant-wide**: um par de chaves lê o restaurante inteiro.
+
+`VIEW_HUB` (os painéis da operação, Stage 8.2, ADR 8.2.0001) é **unit-scoped**, também na Unidade
+Geral: ela soma as unidades que a pessoa enxerga, autorizadas uma a uma.
 """
 
 from enum import StrEnum
@@ -88,6 +91,7 @@ class Permission(StrEnum):
     MANAGE_DELIVERIES = "manage_deliveries"
     VIEW_MODULE_SETTINGS = "view_module_settings"
     MANAGE_POS_CONNECTION = "manage_pos_connection"
+    VIEW_HUB = "view_hub"
 
 
 # Permissões cujo alvo é o **restaurante**, não a unidade — o critério de entrada

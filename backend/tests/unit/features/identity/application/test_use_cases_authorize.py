@@ -491,6 +491,7 @@ def _composto(command: object) -> list[AuthorizeActionCommand]:
             # ADR 11.1.0002.
             Permission.MANAGE_TABLES,
             Permission.MANAGE_DELIVERIES,  # ADR 12.2.0001
+            Permission.VIEW_HUB,  # ADR 8.2.0001
         }
     )
     return [_pedido(command, p, command.tenant_id, u) for p in permissoes for u in command.unit_ids]
@@ -715,6 +716,9 @@ _NOMEIAM_O_USE_CASE_DO_ATOR = frozenset(
     {
         _PASTA / f"{_SO_O_ATOR}.py",
         _SRC / "features" / "identity" / "adapters" / "inbound" / "http" / "router.py",
+        # O segundo driver, por decisão (ADR 8.2.0001): a fachada das unidades que o ator enxerga
+        # monta o command só de um ator emitido por identity.
+        _SRC / "features" / "identity" / "application" / "facade.py",
         _SRC / "composition_root.py",
     }
 )
@@ -734,7 +738,7 @@ def _nomeiam_o_use_case_do_ator(raiz: pathlib.Path) -> list[pathlib.Path]:
     )
 
 
-def test_so_a_rota_e_o_composition_root_nomeiam_o_use_case_do_proprio_ator() -> None:
+def test_so_a_rota_a_fachada_e_o_composition_root_nomeiam_o_use_case_do_proprio_ator() -> None:
     """Igualdade, e não subconjunto: uma varredura que não achasse nada (raiz errada,
     módulo renomeado) passaria vazia com `<=`."""
     achados = _nomeiam_o_use_case_do_ator(_SRC)
