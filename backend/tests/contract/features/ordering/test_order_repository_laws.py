@@ -1,4 +1,4 @@
-"""As leis L-OR1 a L-OR6 do `OrderRepository`, contra o fake e o Postgres.
+"""As leis L-OR1 a L-OR8 do `OrderRepository`, contra o fake e o Postgres.
 
 A metade concorrente de L-OR1, L-OR3 e L-OR6 só o banco prova: `test_ordering_concurrency.py`.
 """
@@ -14,12 +14,14 @@ from restaurant_hub.features.ordering.application.errors import (
 )
 from restaurant_hub.features.ordering.domain.exceptions.errors import TableServiceClosedError
 from restaurant_hub.features.ordering.domain.value_objects.identifiers import (
+    OrderId,
     TableServiceId,
     TenantId,
     UnitId,
 )
 from restaurant_hub.features.ordering.domain.value_objects.order_author import OrderAuthor
 from restaurant_hub.features.ordering.domain.value_objects.order_status import OrderStatus
+from restaurant_hub.features.ordering.domain.value_objects.till import TillState
 from tests.contract.features.ordering.conftest import World
 from tests.contract.features.ordering.support import (
     MOQUECA,
@@ -172,3 +174,57 @@ def test_l_or6_a_chave_e_do_atendimento_e_sem_chave_nada_se_repete(world: World)
     assert world.orders.find_by_request_key(T1, U1, S1, "k9") is None
     for tenant, unit in ((T1, U2), (T2, U1)):
         assert world.orders.find_by_request_key(tenant, unit, S1, "k1") is None
+
+
+def test_l_or7_o_envio_ao_caixa_nasce_com_o_pedido_e_so_quando_pedido(world: World) -> None:
+    sent = place(world, request_key="k1", to_till=True)
+    place(world, "o2")
+
+    submission = world.submissions.find_by_order(T1, U1, sent.id)
+    assert submission is not None
+    assert (submission.state, submission.due_at, submission.version) == (
+        TillState.PENDING,
+        sent.placed_at,
+        1,
+    )
+    assert world.submissions.find_by_order(T1, U1, OrderId("o2")) is None
+
+
+def test_l_or7_o_repetido_nao_ganha_outro_envio(world: World) -> None:
+    place(world, request_key="k1", to_till=True)
+    stored = world.submissions.find_by_order(T1, U1, O1)
+    assert stored is not None
+    assert world.submissions.save(stored.withdraw())
+
+    repeated = place(world, "o2", request_key="k1", to_till=True)
+
+    assert repeated.id == O1
+    after = world.submissions.find_by_order(T1, U1, O1)
+    assert after is not None
+    assert after.state is TillState.WITHDRAWN
+    assert world.submissions.find_by_order(T1, U1, OrderId("o2")) is None
+
+
+def test_l_or7_o_pedido_recusado_nao_deixa_envio(world: World) -> None:
+    close_service(world)
+    with pytest.raises(TableServiceClosedError):
+        place(world, to_till=True)
+
+    assert world.submissions.find_by_order(T1, U1, O1) is None
+
+
+def test_l_or8_os_pedidos_pedidos_da_unidade_na_ordem(world: World) -> None:
+    world.tables.add(table("m9", unit=U2))
+    open_service(world, "s9", "m9", unit=U2)
+    place(world, "o1", minute=2)
+    place(world, "o2", minute=1, items=(MOQUECA, WATER))
+    place(world, "o3")
+    place(world, "o9", "s9", unit=U2)
+    wanted = frozenset(OrderId(n) for n in ("o1", "o2", "o9", "nada"))
+
+    found = world.orders.list_by_ids(T1, U1, wanted)
+
+    assert [o.id for o in found] == ["o2", "o1"]
+    assert found[0].items == (MOQUECA, WATER)
+    assert world.orders.list_by_ids(T2, U1, wanted) == ()
+    assert world.orders.list_by_ids(T1, U1, frozenset()) == ()

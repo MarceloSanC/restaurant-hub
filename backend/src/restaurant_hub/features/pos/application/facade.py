@@ -24,6 +24,9 @@ A `PosProductFacade` é outra: consulta o PDV, e quem a consome é a importaçã
 
 A `PosDeliveryOrderFacade` também: é a única que entrega dado do cliente final, e só a `delivery`,
 que o guarda com prazo (Stage 12.5, ADR 12.5.0001).
+
+A `PosOrderFacade` envia pedido ao PDV, para ordering (Stage 11.5). Mora em `order_facade.py` e é
+publicada por aqui.
 """
 
 from dataclasses import dataclass, field
@@ -41,8 +44,16 @@ from restaurant_hub.features.pos.application.errors import (
     SalesFeedUnavailableError,
     UnitNotLinkedError,
 )
+from restaurant_hub.features.pos.application.order_facade import PosOrderFacade
 from restaurant_hub.features.pos.application.ports.out.delivery_order_feed import (
     DeliveryOrderFeed,
+)
+from restaurant_hub.features.pos.application.ports.out.order_intake import (
+    IntakeAnswer,
+    IntakeOutcome,
+    IntakeProblem,
+    PosOrder,
+    PosOrderLine,
 )
 from restaurant_hub.features.pos.application.ports.out.pos_credential_repository import (
     PosCredentialRepository,
@@ -57,15 +68,21 @@ from restaurant_hub.features.pos.application.ports.out.shop_link_repository impo
 from restaurant_hub.features.pos.application.use_cases._feed_sales import connection_of
 from restaurant_hub.features.pos.domain.value_objects.identifiers import TenantId, UnitId
 
-# As falhas das fachadas que consultam o PDV saem por aqui: quem as consome não importa outro módulo
-# de pos.
+# O que cada fachada recebe, devolve e levanta sai por aqui: quem a consome não importa outro
+# módulo de pos.
 __all__ = [
     "CredentialEncryptionNotConfiguredError",
     "CredentialUnreadableError",
     "DailyRevenueRecord",
+    "IntakeAnswer",
+    "IntakeOutcome",
+    "IntakeProblem",
     "PosConnectionMissingError",
     "PosDeliveryOrderFacade",
     "PosDeliveryOrderRecord",
+    "PosOrder",
+    "PosOrderFacade",
+    "PosOrderLine",
     "PosProductFacade",
     "PosProductRecord",
     "SalesDayRecord",

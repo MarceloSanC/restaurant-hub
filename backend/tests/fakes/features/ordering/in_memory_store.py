@@ -1,4 +1,4 @@
-"""O que os fakes de repositório de ordering partilham: as três coleções, como no Postgres.
+"""O que os fakes de repositório de ordering partilham: as coleções, como no Postgres.
 
 Os três ports olham uns para os outros (a mesa sabe se está ocupada, o atendimento conta os seus
 pedidos), então cada fake recebe a mesma loja.
@@ -13,15 +13,17 @@ from restaurant_hub.features.ordering.application.errors import (
 from restaurant_hub.features.ordering.domain.entities.dining_table import DiningTable
 from restaurant_hub.features.ordering.domain.entities.order import Order
 from restaurant_hub.features.ordering.domain.entities.table_service import TableService
+from restaurant_hub.features.ordering.domain.entities.till_submission import TillSubmission
 
 
 @dataclass
 class InMemoryStore:
-    """Mesas, atendimentos e pedidos por id."""
+    """Mesas, atendimentos e pedidos por id; os envios ao caixa, pelo id do pedido."""
 
     tables: dict[str, DiningTable] = field(default_factory=dict)
     services: dict[str, TableService] = field(default_factory=dict)
     orders: dict[str, Order] = field(default_factory=dict)
+    submissions: dict[str, TillSubmission] = field(default_factory=dict)
 
     def table(self, tenant_id: str, unit_id: str, table_id: str) -> DiningTable:
         """A mesa da unidade, ou `DiningTableNotFoundError`."""

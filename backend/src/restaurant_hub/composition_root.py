@@ -615,6 +615,11 @@ from restaurant_hub.features.inventory.application.use_cases.set_stock_alert imp
     SetStockAlertUseCase,
 )
 
+# --- ordering, o envio ao caixa (Stage 11.5)
+from restaurant_hub.features.ordering.adapters.inbound.cli.send_orders_job import (
+    SendTableOrdersJob,
+)
+
 # --- ordering (Stage 11.2) — adapters, o guard e os use cases, num bloco próprio
 from restaurant_hub.features.ordering.adapters.inbound.http import (
     dependencies as ordering_dependencies_module,
@@ -628,16 +633,23 @@ from restaurant_hub.features.ordering.adapters.inbound.http import (
 from restaurant_hub.features.ordering.adapters.inbound.http import (
     router as ordering_router_module,
 )
+from restaurant_hub.features.ordering.adapters.inbound.http import (
+    till_router as ordering_till_router_module,
+)
 from restaurant_hub.features.ordering.adapters.out.billing.local_write_permit import (
     LocalWritePermit,
 )
 from restaurant_hub.features.ordering.adapters.out.catalog.local_menu import LocalMenu
+from restaurant_hub.features.ordering.adapters.out.catalog.local_product_codes import (
+    LocalProductCodes,
+)
 from restaurant_hub.features.ordering.adapters.out.identity.local_access_guard import (
     LocalAccessGuard as OrderingLocalAccessGuard,
 )
 from restaurant_hub.features.ordering.adapters.out.identity.local_module_switch import (
     LocalModuleSwitch,
 )
+from restaurant_hub.features.ordering.adapters.out.pos.local_till import LocalTill
 from restaurant_hub.features.ordering.adapters.out.postgres.dining_table_repository import (
     PostgresDiningTableRepository,
 )
@@ -646,6 +658,9 @@ from restaurant_hub.features.ordering.adapters.out.postgres.order_repository imp
 )
 from restaurant_hub.features.ordering.adapters.out.postgres.table_service_repository import (
     PostgresTableServiceRepository,
+)
+from restaurant_hub.features.ordering.adapters.out.postgres.till_submission_repository import (
+    PostgresTillSubmissionRepository,
 )
 from restaurant_hub.features.ordering.adapters.out.security.random_table_code_generator import (
     RandomTableCodeGenerator,
@@ -675,11 +690,20 @@ from restaurant_hub.features.ordering.application.use_cases.get_customer_orders 
 from restaurant_hub.features.ordering.application.use_cases.get_table_service import (
     GetTableServiceUseCase,
 )
+from restaurant_hub.features.ordering.application.use_cases.hold_till_order import (
+    HoldTillOrderUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.list_due_till_units import (
+    ListDueTillUnitsUseCase,
+)
 from restaurant_hub.features.ordering.application.use_cases.list_kitchen_queue import (
     ListKitchenQueueUseCase,
 )
 from restaurant_hub.features.ordering.application.use_cases.list_tables import (
     ListTablesUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.list_till_orders import (
+    ListTillOrdersUseCase,
 )
 from restaurant_hub.features.ordering.application.use_cases.open_table_service import (
     OpenTableServiceUseCase,
@@ -690,8 +714,17 @@ from restaurant_hub.features.ordering.application.use_cases.place_customer_order
 from restaurant_hub.features.ordering.application.use_cases.place_order import (
     PlaceOrderUseCase,
 )
+from restaurant_hub.features.ordering.application.use_cases.resend_till_order import (
+    ResendTillOrderUseCase,
+)
 from restaurant_hub.features.ordering.application.use_cases.rotate_table_code import (
     RotateTableCodeUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.send_due_orders import (
+    SendDueOrdersUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.settle_till_order import (
+    SettleTillOrderUseCase,
 )
 from restaurant_hub.features.ordering.application.use_cases.update_table import (
     UpdateTableUseCase,
@@ -711,6 +744,9 @@ from restaurant_hub.features.pos.adapters.inbound.http import (
 from restaurant_hub.features.pos.adapters.out.eyemobile.eyemobile_client import EyemobileClient
 from restaurant_hub.features.pos.adapters.out.eyemobile.eyemobile_delivery_orders import (
     EyemobileDeliveryOrders,
+)
+from restaurant_hub.features.pos.adapters.out.eyemobile.eyemobile_order_intake import (
+    EyemobileOrderIntake,
 )
 from restaurant_hub.features.pos.adapters.out.eyemobile.eyemobile_sales_feed import (
     EyemobileSalesFeed,
@@ -733,6 +769,7 @@ from restaurant_hub.features.pos.adapters.out.postgres.shop_link_repository impo
 )
 from restaurant_hub.features.pos.application.facade import (
     PosDeliveryOrderFacade,
+    PosOrderFacade,
     PosProductFacade,
     SalesReadFacade,
 )
@@ -1206,6 +1243,13 @@ class ApplicationDependencies:
     ordering_get_customer_menu: GetCustomerMenuUseCase
     ordering_get_customer_orders: GetCustomerOrdersUseCase
     ordering_place_customer_order: PlaceCustomerOrderUseCase
+    # Stage 11.5 — o envio ao caixa: quatro rotas, e dois que só o comando agendado usa.
+    ordering_hold_till_order: HoldTillOrderUseCase
+    ordering_list_till_orders: ListTillOrdersUseCase
+    ordering_resend_till_order: ResendTillOrderUseCase
+    ordering_settle_till_order: SettleTillOrderUseCase
+    ordering_list_due_till_units: ListDueTillUnitsUseCase
+    ordering_send_due_orders: SendDueOrdersUseCase
 
     # --- billing (Stage 13.2) ------------------------------------------------
     billing_get_subscription: GetSubscriptionUseCase
@@ -1306,6 +1350,7 @@ class CommandDependencies:
 
     sales_sync: SalesSyncJob
     time_record_sync: TimeRecordSyncJob
+    table_order_sending: SendTableOrdersJob
 
 
 @dataclass
@@ -1555,6 +1600,20 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     # repositórios das rotas dele, e a entrada pelo código da mesa. O limitador é um só para as
     # três rotas: é ele que guarda a contagem.
     ordering_menu = LocalMenu(CatalogReadFacade(products=catalog_products, menu=catalog_menu))
+    # O caixa (Stage 11.5): o código do produto em catalog e o envio pela fachada de pos, com as
+    # mesmas chaves e ligações das rotas dele.
+    ordering_submissions = PostgresTillSubmissionRepository(engine)
+    ordering_product_codes = LocalProductCodes(
+        CatalogReadFacade(products=catalog_products, menu=catalog_menu)
+    )
+    ordering_till = LocalTill(
+        PosOrderFacade(
+            credentials=pos_credentials,
+            links=pos_shop_links,
+            intake=EyemobileOrderIntake(EyemobileClient(base_url=cfg.eyemobile_base_url), clock),
+            enabled=cfg.pos_order_sending_enabled,
+        )
+    )
 
     # Billing (Stage 13.2): o repositório sobre o **mesmo** `Engine`, o `AccessGuard` sobre a
     # mesma decisão de acesso, e os restaurantes pela fachada de identity, sobre os **mesmos**
@@ -2211,6 +2270,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             menu=ordering_menu,
             ids=id_generator,
             clock=clock,
+            till=ordering_till,
             guard=ordering_access_guard,
         ),
         ordering_rotate_table_code=RotateTableCodeUseCase(
@@ -2240,6 +2300,44 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             menu=ordering_menu,
             ids=id_generator,
             clock=clock,
+            till=ordering_till,
+        ),
+        ordering_hold_till_order=HoldTillOrderUseCase(
+            submissions=ordering_submissions,
+            orders=ordering_orders,
+            guard=ordering_access_guard,
+        ),
+        ordering_list_till_orders=ListTillOrdersUseCase(
+            submissions=ordering_submissions,
+            orders=ordering_orders,
+            tables=ordering_tables,
+            product_codes=ordering_product_codes,
+            clock=clock,
+            guard=ordering_access_guard,
+        ),
+        ordering_resend_till_order=ResendTillOrderUseCase(
+            submissions=ordering_submissions,
+            orders=ordering_orders,
+            clock=clock,
+            guard=ordering_access_guard,
+        ),
+        ordering_settle_till_order=SettleTillOrderUseCase(
+            submissions=ordering_submissions,
+            orders=ordering_orders,
+            clock=clock,
+            guard=ordering_access_guard,
+        ),
+        ordering_list_due_till_units=ListDueTillUnitsUseCase(
+            submissions=ordering_submissions, clock=clock
+        ),
+        ordering_send_due_orders=SendDueOrdersUseCase(
+            submissions=ordering_submissions,
+            orders=ordering_orders,
+            tables=ordering_tables,
+            product_codes=ordering_product_codes,
+            till=ordering_till,
+            clock=clock,
+            guard=ordering_access_guard,
         ),
         billing_get_subscription=GetSubscriptionUseCase(
             subscriptions=billing_subscriptions,
@@ -2583,6 +2681,13 @@ def wire_command_dependencies(settings: Settings) -> CommandDependencies:
                 "timeclock_sync", tenant_id=tenant_id
             ),
         ),
+        table_order_sending=SendTableOrdersJob(
+            list_units=deps.ordering_list_due_till_units,
+            send_orders=deps.ordering_send_due_orders,
+            issue_actor=lambda tenant_id: system_actors.issue(
+                "table_order_sending", tenant_id=tenant_id
+            ),
+        ),
     )
 
 
@@ -2812,6 +2917,21 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             ),
         }
     )
+    # A lista do caixa (Stage 11.5).
+    overrides.update(
+        {
+            ordering_till_router_module._get_hold_till_order: lambda: deps.ordering_hold_till_order,
+            ordering_till_router_module._get_list_till_orders: lambda: (
+                deps.ordering_list_till_orders
+            ),
+            ordering_till_router_module._get_resend_till_order: lambda: (
+                deps.ordering_resend_till_order
+            ),
+            ordering_till_router_module._get_settle_till_order: lambda: (
+                deps.ordering_settle_till_order
+            ),
+        }
+    )
 
     # Billing (Stage 13.2): o guard e os três use cases.
     overrides.update(
@@ -2998,6 +3118,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             ordering_router_module.router,
             # Sem login (Stage 11.4, ADR 11.4.0001).
             ordering_public_router_module.router,
+            ordering_till_router_module.router,
             billing_router_module.router,
             delivery_router_module.router,
             # Sem login (Stage 12.4, ADR 12.4.0001).

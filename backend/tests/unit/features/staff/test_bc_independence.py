@@ -165,6 +165,11 @@ _PAR_DE_DELIVERY_POS = (
     "restaurant_hub.features.delivery.adapters.out.pos.* -> "
     "restaurant_hub.features.pos.application.facade"
 )
+# Stage 11.5 (ADR 11.5.0001): ordering envia o pedido da mesa ao PDV pela fachada de pos.
+_PAR_DE_ORDERING_POS = (
+    "restaurant_hub.features.ordering.adapters.out.pos.* -> "
+    "restaurant_hub.features.pos.application.facade"
+)
 _GATEWAY = _STAFF / "adapters" / "out" / "identity" / "local_identity_gateway.py"
 # Issue #47 (ADR 0.0.0016): o segundo consumidor da mesma aresta — o `AccessGuard`
 # que até ali era `_IdentityAccessGuard`, no composition root.
@@ -347,6 +352,7 @@ def test_ca13_o_contrato_bc_independence_tem_exatamente_os_pares_das_fachadas() 
         _PAR_DE_CATALOG_POS,
         *_PARES_DE_HUB,
         _PAR_DE_DELIVERY_POS,
+        _PAR_DE_ORDERING_POS,
     ], (
         f"o contrato `bc-independence` tem outra lista de supressões: {pares}. "
         "As arestas entre os BCs são `staff.adapters.out.identity.* -> "

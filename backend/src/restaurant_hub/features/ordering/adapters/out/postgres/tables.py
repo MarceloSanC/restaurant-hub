@@ -1,6 +1,7 @@
 """Schema PostgreSQL do BC ordering, em SQLAlchemy Core — a fonte única dele.
 
-As migrations `0017_ordering` e `0030_order_request_key` são o registro congelado. Quatro tabelas:
+As migrations `0017_ordering`, `0030_order_request_key` e `0033_till_submissions` são o registro
+congelado. Cinco tabelas:
 
 1. **`dining_tables`** — as mesas. O código é único no sistema inteiro, e não por unidade: é por
    ele, sem saber o restaurante, que a rota sem login acha a mesa (ADR 11.4.0001).
@@ -13,8 +14,10 @@ As migrations `0017_ordering` e `0030_order_request_key` são o registro congela
    `uq_orders_service_request` impede o envio repetido do cliente de virar outro pedido
    (ADR 11.4.0001 §3).
 4. **`order_items`** — os itens, com nome e preço copiados, na ordem do pedido.
+5. **`till_submissions`** — o envio de cada pedido ao caixa, no máximo um por pedido, só na unidade
+   com PDV ligado (ADR 11.5.0001). `ix_till_submissions_due` só guarda os que esperam o comando.
 
-As FKs entre as três primeiras levam `tenant_id` e `unit_id` (ADR 3.3.0001). Nenhuma atravessa o
+As FKs, menos a dos itens, levam `tenant_id` e `unit_id` (ADR 3.3.0001). Nenhuma atravessa o
 bounded context (ADR 3.3.0002): restaurante, unidade, conta e produto são texto opaco. As `CHECK`
 repetem o que uma linha sozinha permite conferir.
 """
@@ -35,11 +38,17 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
+from sqlalchemy.dialects.postgresql import ARRAY
 
 from restaurant_hub.features.ordering.domain.value_objects.order_author import AuthorKind
 from restaurant_hub.features.ordering.domain.value_objects.order_status import (
     PENDING_STATUSES,
     OrderStatus,
+)
+from restaurant_hub.features.ordering.domain.value_objects.till import (
+    TillProblem,
+    TillState,
+    TillTask,
 )
 
 # `MetaData` próprio do BC, somado aos outros em `migrations/env.py`.
@@ -54,6 +63,9 @@ def _in_list(values: tuple[str, ...]) -> str:
 _STATUSES = _in_list(tuple(status.value for status in OrderStatus))
 _PENDING = _in_list(tuple(status.value for status in PENDING_STATUSES))
 _AUTHORS = _in_list(tuple(kind.value for kind in AuthorKind))
+_TILL_STATES = _in_list(tuple(state.value for state in TillState))
+_TILL_PROBLEMS = _in_list(tuple(problem.value for problem in TillProblem))
+_TILL_TASKS = _in_list(tuple(task.value for task in TillTask))
 
 # Nomes que o tradutor de integridade e os testes citam.
 UQ_DINING_TABLES_UNIT_NAME = "uq_dining_tables_unit_name"
@@ -131,6 +143,8 @@ orders = Table(
     Column("request_key", Text, nullable=True),
     PrimaryKeyConstraint("id", name="pk_orders"),
     UniqueConstraint("service_id", "request_key", name="uq_orders_service_request"),
+    # Âncora da FK composta do envio ao caixa.
+    UniqueConstraint("tenant_id", "unit_id", "id", name="uq_orders_unit_id"),
     ForeignKeyConstraint(
         ["tenant_id", "unit_id", "table_id", "service_id"],
         [
@@ -185,3 +199,53 @@ order_items = Table(
     CheckConstraint("unit_price >= 0", name="ck_order_items_price_not_negative"),
     CheckConstraint("quantity >= 1", name="ck_order_items_quantity_positive"),
 )
+
+
+till_submissions = Table(
+    "till_submissions",
+    ordering_metadata,
+    Column("order_id", Text, nullable=False),
+    Column("tenant_id", Text, nullable=False),
+    Column("unit_id", Text, nullable=False),
+    Column("state", Text, nullable=False),
+    Column("due_at", TIMESTAMP(timezone=True), nullable=True),
+    Column("expires_at", TIMESTAMP(timezone=True), nullable=False),
+    Column("attempts", Integer, nullable=False),
+    Column("problem", Text, nullable=True),
+    Column("left_out", ARRAY(Integer), nullable=False),
+    Column("till_order_id", Text, nullable=True),
+    Column("settled_task", Text, nullable=True),
+    Column("settled_by", Text, nullable=True),
+    Column("settled_at", TIMESTAMP(timezone=True), nullable=True),
+    Column("version", Integer, nullable=False),
+    PrimaryKeyConstraint("order_id", name="pk_till_submissions"),
+    ForeignKeyConstraint(
+        ["tenant_id", "unit_id", "order_id"],
+        ["orders.tenant_id", "orders.unit_id", "orders.id"],
+        name="fk_till_submissions_order",
+        ondelete="RESTRICT",
+    ),
+    CheckConstraint(f"state IN ({_TILL_STATES})", name="ck_till_submissions_state_known"),
+    CheckConstraint(f"problem IN ({_TILL_PROBLEMS})", name="ck_till_submissions_problem_known"),
+    CheckConstraint(f"settled_task IN ({_TILL_TASKS})", name="ck_till_submissions_task_known"),
+    CheckConstraint(
+        "(state IN ('pending', 'sending')) = (due_at IS NOT NULL)", name="ck_till_submissions_due"
+    ),
+    CheckConstraint(
+        "state NOT IN ('uncertain', 'failed') OR problem IS NOT NULL",
+        name="ck_till_submissions_problem",
+    ),
+    CheckConstraint(
+        "(settled_task IS NULL) = (settled_by IS NULL) "
+        "AND (settled_by IS NULL) = (settled_at IS NULL)",
+        name="ck_till_submissions_settled_together",
+    ),
+    CheckConstraint("attempts >= 0 AND version >= 1", name="ck_till_submissions_counts"),
+)
+
+Index(
+    "ix_till_submissions_due",
+    till_submissions.c.due_at,
+    postgresql_where=text("due_at IS NOT NULL"),
+)
+Index("ix_till_submissions_unit", till_submissions.c.tenant_id, till_submissions.c.unit_id)

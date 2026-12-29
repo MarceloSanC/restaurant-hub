@@ -11,6 +11,7 @@ from restaurant_hub.features.ordering.application.ports.out.access_guard import 
 )
 from restaurant_hub.features.ordering.application.ports.out.menu import Menu
 from restaurant_hub.features.ordering.application.ports.out.order_repository import OrderRepository
+from restaurant_hub.features.ordering.application.ports.out.till import Till
 from restaurant_hub.features.ordering.application.use_cases._priced_items import priced_items
 from restaurant_hub.features.ordering.domain.value_objects.identifiers import OrderId
 from restaurant_hub.features.ordering.domain.value_objects.order_author import OrderAuthor
@@ -24,18 +25,20 @@ class PlaceOrderUseCase:
     O autor sai da autorização. O pedido do cliente é `PlaceCustomerOrderUseCase`.
     """
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 — o repositório, o cardápio, o id, a hora, o caixa e o guard
         self,
         orders: OrderRepository,
         menu: Menu,
         ids: IdGenerator,
         clock: Clock,
+        till: Till,
         guard: AccessGuard,
     ) -> None:
         self._orders = orders
         self._menu = menu
         self._ids = ids
         self._clock = clock
+        self._till = till
         self._guard = guard
 
     def execute(self, command: PlaceOrderCommand) -> OrderResult:
@@ -64,5 +67,7 @@ class PlaceOrderUseCase:
             command.unit_id,
             command.service_id,
             lambda service: service.place_order(order_id, author=author, items=items, at=now),
+            # O envio fica gravado com o pedido; quem o leva ao PDV é o comando (ADR 11.5.0001).
+            to_till=self._till.is_connected(command.tenant_id, command.unit_id),
         )
         return to_order_result(order)
