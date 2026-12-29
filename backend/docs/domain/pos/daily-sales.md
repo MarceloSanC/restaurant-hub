@@ -15,6 +15,8 @@ references:
   - ../../adr/10_2_0001-eyemobile-sales-are-read-by-shift-day-with-the-guesses-in-one-module.md
   - ../../adr/10_3_0001-pdv-keys-are-stored-encrypted-with-a-named-server-key.md
   - ../../adr/10_3_0002-the-owner-connects-the-shop-and-the-manager-syncs.md
+  - ../../adr/10_4_0001-scheduled-syncs-reread-the-last-closed-week-and-never-replace-a-file-day.md
+  - ../../adr/10_5_0001-pdv-products-are-previewed-then-created-or-linked-never-overwritten.md
   - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
 ---
 
@@ -112,22 +114,31 @@ Pela fachada de leitura (`application/facade.py`), que não autoriza (quem conso
   venda, e a ficha pode mudar sem reenvio ([`stock-ledger.md`](../inventory/stock-ledger.md) §9).
   Código sem produto no `catalog` é pendência, e não erro
   ([ADR 0.0.0034](../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md) §2);
-- **o faturamento por dia** num intervalo, para o hub.
+- **o faturamento por dia** num intervalo, para o hub;
+- **os produtos cadastrados no PDV** (código, nome e ativo), lidos na hora com as chaves do restaurante,
+  para o `catalog` os importar
+  ([ADR 10.5.0001](../../adr/10_5_0001-pdv-products-are-previewed-then-created-or-linked-never-overwritten.md)).
+  As chaves não saem do `pos`.
 
 ## 7. A ligação com o Eyemobile
 
 1. **As chaves são do restaurante, e não voltam.** Ficam cifradas no banco; a tela só sabe que existem e
    quando foram gravadas. Sem a chave de cifragem no servidor (`POS_CREDENTIAL_KEYS`), gravar é recusado.
    Gravar de novo substitui; apagar deixa a venda e as ligações.
-2. **Sincronizar é um pedido de uma pessoa**, por unidade, de até 7 dias e até hoje no fuso da unidade. A
-   venda gravada leva o nome de quem pediu. A sincronização agendada (10.4) não terá autor.
+2. **A sincronização pedida é de uma pessoa**, por unidade, de até 7 dias e até hoje no fuso da unidade. A
+   venda gravada leva o nome de quem pediu. A agendada não tem autor.
 3. **Lê tudo antes de gravar.** Se o Eyemobile cai, demora ou responde torto no meio, nenhum dia muda, e a
    resposta diz se é caso de esperar ou de corrigir a ligação.
 4. **O dia sincronizado substitui o que havia**, também o do arquivo. **Exceção:** o dia sem venda no PDV não
    apaga a venda enviada por arquivo. Ela fica, e a resposta lista o dia: pode ser um dia anterior ao PDV ou
    uma unidade ligada à loja errada.
 5. **O dia de hoje fica pela metade** até ser sincronizado de novo depois do fechamento do caixa. Nada o marca.
-6. A venda cancelada e os dados do cliente ficam de fora. A devolução é contada e não descontada (E2,
+6. **A sincronização agendada** (`python -m restaurant_hub.cli sync-sales`, uma vez por dia) relê, em cada
+   unidade ligada, os sete dias até ontem: recupera os dias em que não rodou e corrige o que mudou depois. Ela
+   **nunca troca a venda enviada por arquivo**, porque não há ninguém para confirmar. Parada por mais de sete
+   dias, os mais antigos se buscam pela tela
+   ([ADR 10.4.0001](../../adr/10_4_0001-scheduled-syncs-reread-the-last-closed-week-and-never-replace-a-file-day.md)).
+7. A venda cancelada e os dados do cliente ficam de fora. A devolução é contada e não descontada (E2,
    abaixo); a venda em que os itens não somam o total também é contada.
 
 ## 8. O que só a chave real prova (lista da Stage 10.6)

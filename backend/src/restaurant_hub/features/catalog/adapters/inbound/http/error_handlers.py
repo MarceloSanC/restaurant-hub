@@ -3,7 +3,8 @@
 Um handler só, registrado sobre as **duas** raízes do BC (ADR 3.9.0001 §4);
 `tests/unit/test_status_map.py` cobra o registro e a totalidade do mapa. As faixas são as de
 staff e scheduling: 404 para o recurso do path, 409 para conflito com estado gravado, 422 para
-conteúdo inválido. **Sem 401 nem 403**: são de identity, com corpo constante (L-CG1).
+conteúdo inválido; e 502 e 503 para o PDV que não entregou (ADR 10.5.0001). **Sem 401 nem 403**:
+são de identity, com corpo constante (L-CG1).
 
 O corpo é `{"detail", "type": "catalog_error", "code", ...}`; `code` é o nome da classe em
 snake_case sem `Error`. A recusa de versão traz `expected_version` e `current_version`.
@@ -17,8 +18,12 @@ from fastapi.responses import JSONResponse
 
 from restaurant_hub.features.catalog.application.errors import (
     CatalogApplicationError,
+    InvalidPosImportError,
     MenuItemVersionConflictError,
     PosCodeAlreadyUsedError,
+    PosNotReadyError,
+    PosUnavailableError,
+    PosUnexpectedAnswerError,
     ProductAlreadyExistsError,
     ProductNotFoundError,
     ProductVersionConflictError,
@@ -41,6 +46,8 @@ type CatalogFailure = CatalogError | CatalogApplicationError
 HTTP_NOT_FOUND: Final = 404
 HTTP_CONFLICT: Final = 409
 HTTP_UNPROCESSABLE: Final = 422
+HTTP_BAD_GATEWAY: Final = 502
+HTTP_SERVICE_UNAVAILABLE: Final = 503
 
 CATALOG_ERROR_TYPE: Final = "catalog_error"
 
@@ -50,6 +57,11 @@ CATALOG_ERROR_STATUS: Final[dict[type[CatalogFailure], int]] = {
     ProductAlreadyExistsError: HTTP_CONFLICT,
     PosCodeAlreadyUsedError: HTTP_CONFLICT,
     MenuItemVersionConflictError: HTTP_CONFLICT,
+    # Stage 10.5: o PDV do restaurante, consultado na prévia.
+    PosNotReadyError: HTTP_CONFLICT,
+    PosUnexpectedAnswerError: HTTP_BAD_GATEWAY,
+    PosUnavailableError: HTTP_SERVICE_UNAVAILABLE,
+    InvalidPosImportError: HTTP_UNPROCESSABLE,
     InvalidIdentifierError: HTTP_UNPROCESSABLE,
     InvalidProductNameError: HTTP_UNPROCESSABLE,
     InvalidProductGroupError: HTTP_UNPROCESSABLE,

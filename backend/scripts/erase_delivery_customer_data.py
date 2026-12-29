@@ -17,26 +17,17 @@ Exit codes:
 from __future__ import annotations
 
 import sys
-from typing import Never
 
 from sqlalchemy.exc import OperationalError
 
 from restaurant_hub.composition_root import wire_dependencies
-from restaurant_hub.shared.application.ports.out.email_sender import EmailMessage
 from restaurant_hub.shared.infrastructure.config.settings import Settings
-
-
-class _NoEmail:
-    """O grafo pede um `EmailSender`, e em produção o de console se recusa a nascer (#171)."""
-
-    def send(self, message: EmailMessage) -> Never:
-        """Este comando não envia e-mail."""
-        raise RuntimeError("este comando não envia e-mail")
+from restaurant_hub.shared.infrastructure.email.refusing_sender import RefusingSender
 
 
 def main() -> int:
     """Ponto de entrada da linha de comando."""
-    dependencies = wire_dependencies(Settings(), email_sender=_NoEmail())
+    dependencies = wire_dependencies(Settings(), email_sender=RefusingSender())
     try:
         erased = dependencies.delivery_erase_customer_data.execute()
     except OperationalError as exc:

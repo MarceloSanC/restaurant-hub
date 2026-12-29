@@ -1,4 +1,4 @@
-"""As leis L-PR1…L-PR5 do `ProductRepository`, contra o fake e contra o Postgres."""
+"""As leis L-PR1…L-PR6 do `ProductRepository`, contra o fake e contra o Postgres."""
 
 import pytest
 
@@ -242,3 +242,60 @@ def test_as_listas_por_chave_trazem_inativo_e_omitem_o_desconhecido(
     por_codigo = produtos.list_by_pos_codes(T1, frozenset({PosCode("001"), PosCode("9")}))
     assert [p.id for p in por_id] == [p.id for p in por_codigo] == ["p1"]
     assert produtos.list_by_ids(T1, frozenset()) == ()
+
+
+def test_l_pr6_grava_novos_e_ligados_e_so_troca_o_codigo(produtos: ProductRepository) -> None:
+    gravado = Product(ProductId("p1"), T1, "Moqueca", "Pratos", None, active=False, version=3)
+    produtos.add(gravado)
+    novo = _produto("p2", "Café", codigo="2")
+    ligado = gravado.edit(name="Outro", group=None, pos_code=PosCode("1"), active=True)
+
+    assert produtos.import_products(T1, [novo], [ligado]) == {"p1", "p2"}
+
+    assert _campos(produtos.find_by_id(T1, ProductId("p2"))) == _campos(novo)
+    esperado = Product(ProductId("p1"), T1, "Moqueca", "Pratos", PosCode("1"), False, 4)
+    assert _campos(produtos.find_by_id(T1, ProductId("p1"))) == _campos(esperado)
+
+
+def test_l_pr6_o_que_nao_cabe_fica_de_fora_e_o_resto_entra(produtos: ProductRepository) -> None:
+    dono = _produto("dono", codigo="1")
+    livre = _produto("livre")
+    velho = _produto("velho")
+    alheio = _produto("alheio", tenant=T2)
+    ultimo = _produto("ultimo")
+    for produto in (dono, livre, velho, alheio, ultimo):
+        produtos.add(produto)
+    produtos.update(_editado(velho))
+
+    escritos = produtos.import_products(
+        T1,
+        [
+            _produto("novo-1", codigo="1"),
+            _produto("novo-2", codigo="2"),
+            _produto("livre", "Id já usado", codigo="9"),
+        ],
+        [
+            _editado(livre, codigo="1"),
+            _editado(velho, codigo="3"),
+            _editado(alheio, codigo="4"),
+            _editado(_produto("nao-existe"), codigo="5"),
+            _editado(ultimo, codigo="6"),
+        ],
+    )
+
+    assert escritos == {"novo-2", "ultimo"}
+    assert _campos(produtos.find_by_id(T1, livre.id)) == _campos(livre)
+    assert _campos(produtos.find_by_id(T2, alheio.id)) == _campos(alheio)
+    assert _campos(produtos.find_by_id(T1, dono.id)) == _campos(dono)
+    todos = produtos.list_by_tenant(T1, include_inactive=True, limit=None, offset=0)
+    assert {p.id: p.pos_code.value if p.pos_code else None for p in todos} == {
+        "dono": "1",
+        "livre": None,
+        "velho": None,
+        "ultimo": "6",
+        "novo-2": "2",
+    }
+
+
+def test_l_pr6_sem_nada_a_gravar(produtos: ProductRepository) -> None:
+    assert produtos.import_products(T1, [], []) == frozenset()

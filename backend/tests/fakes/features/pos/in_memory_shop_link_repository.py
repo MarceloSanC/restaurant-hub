@@ -1,7 +1,8 @@
-"""Fake in-memory de `ShopLinkRepository`; obedece L-SL1 a L-SL4 (suíte de contrato)."""
+"""Fake in-memory de `ShopLinkRepository`; obedece L-SL1 a L-SL5 (suíte de contrato)."""
 
 from restaurant_hub.features.pos.application.errors import ShopAlreadyLinkedError
 from restaurant_hub.features.pos.application.ports.out.shop_link_repository import (
+    LinkedUnit,
     ShopLink,
     ShopLinkRepository,
 )
@@ -26,6 +27,9 @@ class InMemoryShopLinkRepository:
     def list_links(self, tenant_id: TenantId) -> tuple[ShopLink, ...]:
         mine = [link for (tenant, _), link in self.stored.items() if tenant == tenant_id]
         return tuple(sorted(mine, key=lambda link: link.unit_id))
+
+    def list_linked_units(self) -> tuple[LinkedUnit, ...]:
+        return tuple(LinkedUnit(*address) for address in sorted(self.stored))
 
     def delete(self, tenant_id: TenantId, unit_id: UnitId) -> None:
         self.stored.pop((tenant_id, unit_id), None)

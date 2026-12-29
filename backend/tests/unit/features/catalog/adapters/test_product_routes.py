@@ -22,12 +22,18 @@ from restaurant_hub.features.catalog.adapters.inbound.http.schemas import (
     CreateProductRequest,
     UpdateProductRequest,
 )
+from restaurant_hub.features.catalog.application.errors import (
+    PosNotReadyError,
+    PosUnavailableError,
+    PosUnexpectedAnswerError,
+)
+from restaurant_hub.features.catalog.application.ports.out.pos_product_reader import PosProduct
 from restaurant_hub.shared.infrastructure.http.error_handlers import register_error_handlers
 from tests.fakes.features.catalog.in_memory_access_guard import (
     FakeAuthenticationRejected,
     FakeAuthorizationRejected,
 )
-from tests.unit.features.catalog.application.support import World
+from tests.unit.features.catalog.application.support import T1, World
 
 pytestmark = pytest.mark.unit
 
@@ -57,6 +63,8 @@ def _client(world: World) -> TestClient:
         router_module._get_get_unit_menu: lambda: world.unit_menu,
         router_module._get_list_menu_items: lambda: world.list_menu,
         router_module._get_set_sold_out: lambda: world.sold_out,
+        router_module._get_import_pos_products: lambda: world.import_products,
+        router_module._get_preview_pos_import: lambda: world.preview_import,
     }
     app.dependency_overrides.update(provedores)
     app.include_router(router_module.router)
@@ -247,3 +255,104 @@ def test_provedor_sem_wiring_levanta() -> None:
     ):
         with pytest.raises(RuntimeError, match="catalog_"):
             provedor()
+
+
+# ---------------------------------------------------------------------------
+# Importação do PDV (Stage 10.5)
+# ---------------------------------------------------------------------------
+
+
+def test_previa_e_confirmacao_da_importacao() -> None:
+    world = World()
+    meu = world.created("Café")
+    world.pos.products[T1] = (
+        PosProduct("1", "CAFÉ", active=True),
+        PosProduct("2", "Pão", active=False),
+    )
+    client = _client(world)
+
+    previa = client.get("/products/pos-import", headers=_DONO)
+    assert previa.status_code == HTTPStatus.OK
+    cafe = {
+        "id": meu.id,
+        "name": "Café",
+        "group": None,
+        "pos_code": None,
+        "active": True,
+        "version": 1,
+    }
+    vazio = {"problem": None, "product": None}
+    assert previa.json() == {
+        "items": [
+            {
+                "pos_code": "1",
+                "name": "CAFÉ",
+                "active": True,
+                "status": "new",
+                "same_name": [cafe],
+                **vazio,
+            },
+            {
+                "pos_code": "2",
+                "name": "Pão",
+                "active": False,
+                "status": "new",
+                "same_name": [],
+                **vazio,
+            },
+        ]
+    }
+
+    pedido = {
+        "create": [{"pos_code": "2", "name": "Pão francês", "group": "Padaria"}],
+        "link": [{"pos_code": "1", "product_id": meu.id}],
+    }
+    feito = client.post("/products/pos-import", json=pedido, headers=_DONO)
+    assert feito.status_code == HTTPStatus.OK
+    corpo = feito.json()
+    assert corpo["linked"] == [{**cafe, "pos_code": "1", "version": 2}]
+    assert [(p["name"], p["group"], p["pos_code"]) for p in corpo["created"]] == [
+        ("Pão francês", "Padaria", "2")
+    ]
+    assert corpo["skipped"] == []
+
+    repetido = client.post("/products/pos-import", json=pedido, headers=_DONO).json()
+    assert (repetido["created"], repetido["linked"]) == ([], [])
+    assert repetido["skipped"] == [
+        {"pos_code": "2", "reason": "code_taken", "product": corpo["created"][0]},
+        {"pos_code": "1", "reason": "already_linked", "product": corpo["linked"][0]},
+    ]
+
+
+@pytest.mark.parametrize(
+    ("falha", "status", "code"),
+    [
+        (PosNotReadyError("x"), HTTPStatus.CONFLICT, "pos_not_ready"),
+        (PosUnavailableError("x"), HTTPStatus.SERVICE_UNAVAILABLE, "pos_unavailable"),
+        (PosUnexpectedAnswerError("x"), HTTPStatus.BAD_GATEWAY, "pos_unexpected_answer"),
+    ],
+)
+def test_a_falha_do_pdv_na_previa_tem_status_e_code(
+    falha: Exception, status: HTTPStatus, code: str
+) -> None:
+    world = World()
+    world.pos.failure = falha
+    resposta = _client(world).get("/products/pos-import", headers=_DONO)
+    assert (resposta.status_code, resposta.json()["code"]) == (status, code)
+
+
+@pytest.mark.parametrize(
+    ("corpo", "code"),
+    [
+        ({}, "invalid_pos_import"),
+        ({"create": [{"pos_code": "1", "name": ""}]}, "invalid_product_name"),
+        ({"link": [{"pos_code": "1", "product_id": " "}]}, "invalid_identifier"),
+        ({"link": [{"pos_code": "1", "product_id": "\x00"}]}, "invalid_identifier"),
+    ],
+)
+def test_importacao_invalida_e_422_e_nada_e_gravado(corpo: dict[str, Any], code: str) -> None:
+    world = World()
+    resposta = _client(world).post("/products/pos-import", json=corpo, headers=_DONO)
+    assert resposta.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert resposta.json()["code"] == code
+    assert world.products.calls == []

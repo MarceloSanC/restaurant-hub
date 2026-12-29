@@ -1,6 +1,6 @@
 """Port de saída: a venda gravada, por restaurante, unidade e dia.
 
-Toda fonte grava por aqui: o arquivo (Stage 10.1) e a sincronização (Stage 10.3).
+Toda fonte grava por aqui: o arquivo (Stage 10.1) e a sincronização (Stages 10.3 e 10.4).
 
 **As leis** (suíte de contrato, contra o fake e o Postgres):
 

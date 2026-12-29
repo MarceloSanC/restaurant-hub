@@ -120,6 +120,10 @@ class GetAttendanceUseCase:
         tenant_id, unit_id = query.tenant_id, query.unit_id
         zone = zone_of(self._timezones, tenant_id, unit_id)
 
+        # A cobertura antes das marcações: na ordem inversa, a sincronização que comitasse entre as
+        # duas leituras traria a cobertura nova sem as marcações dela, e viraria falta indevida.
+        sources = self._sources(query)
+        covered_until = _coverage(sources)
         planned = self._schedule.list_planned(tenant_id, unit_id, first - _ONE_DAY, last + _ONE_DAY)
         punches = self._records.list_punches(
             tenant_id,
@@ -138,8 +142,6 @@ class GetAttendanceUseCase:
                 frozenset(links.values()) | {shift.employee_id for shift in planned.shifts},
             )
         }
-        sources = self._sources(query)
-        covered_until = _coverage(sources)
         tolerances = tolerances_of(self._config, tenant_id)
 
         # Vínculo com registro que saiu do cadastro não identifica ninguém.

@@ -11,9 +11,11 @@ subdomain: products
 references:
   - ./menu.md
   - ../identity/tenancy-and-access.md
+  - ../pos/daily-sales.md
   - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
   - ../../adr/9_1_0001-products-are-deactivated-never-deleted-and-edited-under-a-version.md
   - ../../adr/9_1_0002-manage-products-for-owner-and-manager.md
+  - ../../adr/10_5_0001-pdv-products-are-previewed-then-created-or-linked-never-overwritten.md
 ---
 
 # Domínio catalog/products — os produtos vendidos
@@ -80,5 +82,20 @@ leituras de produto trazem também os desativados:
 - **todos os ativos** — para a lista dos produtos sem ficha técnica (Stage 9.5). Só esta deixa os
   desativados de fora.
 
-O cardápio, que o pedido consome, é outra leitura da mesma fachada ([`menu.md`](./menu.md) §5). O que
-a importação do PDV precisar entra com a Stage dela.
+O cardápio, que o pedido consome, é outra leitura da mesma fachada ([`menu.md`](./menu.md) §5).
+
+## 6. Trazer os produtos do PDV
+
+Decisão no [ADR 10.5.0001](../../adr/10_5_0001-pdv-products-are-previewed-then-created-or-linked-never-overwritten.md);
+a ligação com o PDV é de [`daily-sales.md`](../pos/daily-sales.md) §7.
+
+1. **A prévia** lê o cadastro do PDV na hora e não grava. Para cada código diz se ele é novo, se já é
+   de um produto daqui ou se não pode ser gravado como está, e sugere os produtos **sem código** com o
+   mesmo nome (sem diferença de maiúsculas nem de espaços).
+2. **A confirmação** traz o que a pessoa escolheu: cadastrar, com o nome e o grupo que ela conferiu, ou
+   ligar o código a um produto que já existe e não tem código. Até 1000 por vez.
+3. **Nunca sobrescreve.** Ligar muda só o código: nome, grupo e ativo ficam como estão. O código que já
+   é de outro produto, ativo ou não, é apontado e não trocado, e o produto que já tem código também.
+4. **O que não cabe não impede o resto**: volta com o motivo. Repetir o pedido não duplica nada.
+5. O que mudou no PDV depois não chega aqui sozinho, nem o nome nem o "desativado".
+6. **Quem pode**: `manage_products`, dono e gerente. Ligar o PDV continua só do dono.

@@ -131,6 +131,8 @@ Configuração candidata: nenhuma · Reversível: sim
   restaurant and per run.
 - The facade is not wired in `composition_root` yet: no command consumes it. The first one wires it
   and adds its permission to the purpose.
+  *(2026-12-28, issue #400: wired by `wire_command_dependencies`, for `sync-sales` and `sync-timeclock`,
+  [ADR 10.4.0001](./10_4_0001-scheduled-syncs-reread-the-last-closed-week-and-never-replace-a-file-day.md).)*
 
 ## References
 
