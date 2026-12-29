@@ -59,8 +59,8 @@ def test_os_use_cases_dividem_os_repositorios_o_engine_e_a_decisao_de_acesso() -
     deps = _dependencias()
     guard = deps.catalog_access_guard
     assert isinstance(guard, LocalAccessGuard)
-    assert guard._access._authorize_action is deps.identity_authorize_action
-    assert getattr(guard._authenticate_request, "__self__", None) is deps.identity_guard
+    assert guard._access._authorize_action is deps.identity.authorize_action
+    assert getattr(guard._authenticate_request, "__self__", None) is deps.identity.guard
 
     produtos = deps.catalog_create_product._products
     assert isinstance(produtos, PostgresProductRepository)

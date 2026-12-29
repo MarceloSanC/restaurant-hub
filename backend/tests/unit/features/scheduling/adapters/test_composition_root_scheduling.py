@@ -178,10 +178,10 @@ def test_o_guard_decide_sobre_o_mesmo_authorize_action_e_autentica_pelo_mesmo_id
     assert isinstance(guard, LocalAccessGuard)
     fachada = guard._access
     assert isinstance(fachada, IdentityAccessFacade)
-    assert fachada._authorize_action is deps.identity_authorize_action
+    assert fachada._authorize_action is deps.identity.authorize_action
     autenticar = guard._authenticate_request
-    assert getattr(autenticar, "__self__", None) is deps.identity_guard
-    assert getattr(autenticar, "__func__", None) is type(deps.identity_guard).authenticate_principal
+    assert getattr(autenticar, "__self__", None) is deps.identity.guard
+    assert getattr(autenticar, "__func__", None) is type(deps.identity.guard).authenticate_principal
 
 
 def test_o_aviso_le_os_emails_pela_mesma_fachada_de_identity_do_gateway_de_staff() -> None:
@@ -198,7 +198,7 @@ def test_o_aviso_le_os_emails_pela_mesma_fachada_de_identity_do_gateway_de_staff
     assert isinstance(fachada, IdentityFacade)
     gateway = deps.staff_identity_gateway
     assert fachada is getattr(gateway, "_facade", None)
-    assert fachada._get_login_emails._users is deps.identity_invite_user._users
+    assert fachada._get_login_emails._users is deps.identity.invite_user._users
 
 
 def test_duas_chamadas_devolvem_grafos_independentes() -> None:

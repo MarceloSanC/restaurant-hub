@@ -162,7 +162,7 @@ def test_todo_repositorio_que_lanca_no_livro_avisa_o_mesmo_ouvinte(
     assert all(listener == notifier.entries_recorded for listener in listeners)
     assert notifier._points is deps.inventory_set_reorder_point._points
     assert notifier._alerts is deps.inventory_set_stock_alert._alerts
-    assert notifier._email_sender is deps.identity_request_password_reset._email_sender
+    assert notifier._email_sender is deps.identity.request_password_reset._email_sender
 
 
 def test_a_decisao_de_acesso_e_a_mesma_dos_outros_bcs(deps: ApplicationDependencies) -> None:

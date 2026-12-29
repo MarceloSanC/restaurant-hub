@@ -43,7 +43,7 @@ def test_a_decisao_de_acesso_e_a_mesma_dos_outros_bcs(deps: ApplicationDependenc
     assert isinstance(ours, LocalAccessGuard)
     assert deps.hub_get_hub_overview._guard is ours
     assert ours._access._authorize_action is theirs._access._authorize_action  # type: ignore[attr-defined]
-    assert deps.hub_get_hub_overview._units._facade._get_my_account is deps.identity_get_my_account  # type: ignore[attr-defined]
+    assert deps.hub_get_hub_overview._units._facade._get_my_account is deps.identity.get_my_account  # type: ignore[attr-defined]
     assert ours._authenticate_request == theirs._authenticate_request  # type: ignore[attr-defined]
 
 

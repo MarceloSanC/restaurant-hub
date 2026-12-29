@@ -40,6 +40,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 
+from restaurant_hub.composition.identity import IdentityDependencies
 from restaurant_hub.composition_root import (
     ApplicationDependencies,
     build_http_wiring,
@@ -317,7 +318,7 @@ def test_ca07_o_gateway_de_identity_e_o_local_sobre_a_fachada_das_rotas() -> Non
     assert isinstance(fachada, IdentityFacade)
 
     provisao = fachada._provision_account
-    convite = deps.identity_invite_user
+    convite = deps.identity.invite_user
     assert provisao._users is convite._users
     assert provisao._restaurants is convite._restaurants
     assert provisao._units is convite._units
@@ -326,8 +327,8 @@ def test_ca07_o_gateway_de_identity_e_o_local_sobre_a_fachada_das_rotas() -> Non
     assert provisao._token_issuer is convite._token_issuer
     assert provisao._clock is convite._clock
     assert fachada._send_invitation._email_sender is convite._email_sender
-    assert fachada._revoke_all_sessions._sessions is deps.identity_revoke_session._sessions
-    assert fachada._revoke_all_sessions._clock is deps.identity_revoke_session._clock
+    assert fachada._revoke_all_sessions._sessions is deps.identity.revoke_session._sessions
+    assert fachada._revoke_all_sessions._clock is deps.identity.revoke_session._clock
     # Stage 3.8 — a consulta do papel lê o **mesmo** `users` que cria as contas:
     # um segundo repositório responderia "desconhecido" ao login recém-criado,
     # e o desligamento nunca revogaria (ADR 3.8.0001 §3).
@@ -467,16 +468,16 @@ def test_ca15_o_guard_de_staff_decide_sobre_o_mesmo_grafo_das_rotas_de_identity(
     guard = deps.staff_access_guard
     assert isinstance(guard, LocalAccessGuard)
 
-    assert guard._access._authorize_action is deps.identity_authorize_action
-    assert deps.identity_guard._authorize_action is deps.identity_authorize_action
+    assert guard._access._authorize_action is deps.identity.authorize_action
+    assert deps.identity.guard._authorize_action is deps.identity.authorize_action
     autenticar = guard._authenticate_request
-    assert getattr(autenticar, "__self__", None) is deps.identity_guard
+    assert getattr(autenticar, "__self__", None) is deps.identity.guard
     assert getattr(autenticar, "__func__", None) is IdentityGuard.authenticate_principal
 
 
 def test_o_campo_identity_guard_e_tipado_desde_a_47() -> None:
     """Era `Any` (herança do pacote `in`); a #47, que moveu o consumidor, o anotou."""
-    assert ApplicationDependencies.__dataclass_fields__["identity_guard"].type is IdentityGuard
+    assert IdentityDependencies.__dataclass_fields__["guard"].type is IdentityGuard
 
 
 def _app_do_wiring() -> FastAPI:

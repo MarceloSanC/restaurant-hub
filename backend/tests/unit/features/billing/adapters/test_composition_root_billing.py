@@ -268,7 +268,7 @@ def test_o_cadastro_usa_a_configuracao_e_o_grafo_dos_outros() -> None:
     for name in ("_signups", "_accounts", "_link_issuer", "_clock"):
         assert getattr(pedido, name) is getattr(confirmacao, name)
     abre = pedido._accounts._signup._open_restaurant  # type: ignore[attr-defined]
-    provisiona = deps.identity_provision_restaurant
+    provisiona = deps.identity.provision_restaurant
     for name in ("_restaurants", "_users", "_tokens", "_unit_of_work", "_hasher", "_base_url"):
         assert getattr(abre, name) is getattr(provisiona, name)
     assert abre._invitation_ttl == provisiona._invitation_ttl

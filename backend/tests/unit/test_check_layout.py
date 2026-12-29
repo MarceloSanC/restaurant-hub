@@ -160,6 +160,7 @@ def test_gate1_o_composition_root_real_cumpre_o_charter() -> None:
     assert check_layout.check_composition_root_charter(_SRC) == []
 
 
+@pytest.mark.parametrize("arquivo", ["composition_root.py", "composition/staff.py"])
 @pytest.mark.parametrize(
     ("corpo", "esperado"),
     [
@@ -181,9 +182,9 @@ def test_gate1_o_composition_root_real_cumpre_o_charter() -> None:
     ],
 )
 def test_gate1_o_detector_do_charter_reprova_as_tres_formas(
-    tmp_path: pathlib.Path, corpo: str, esperado: str
+    tmp_path: pathlib.Path, corpo: str, esperado: str, arquivo: str
 ) -> None:
-    """As três portas pelas quais a decisão entra no wiring, uma a uma.
+    """As três portas pelas quais a decisão entra no wiring, uma a uma, nos dois lugares.
 
     São três testes e não um porque são três ramos independentes do detector: um
     `elif` trocado deixaria dois deles sempre verdes, e um único caso composto
@@ -193,12 +194,33 @@ def test_gate1_o_detector_do_charter_reprova_as_tres_formas(
     `composition_root.py:272` decide isolamento de tenant, e nenhum gate olhava
     para lá.
     """
-    raiz = _src_falso(tmp_path, {"composition_root.py": corpo})
+    if arquivo != "composition_root.py":
+        corpo = corpo.replace("wire_dependencies", "wire_staff")
+    raiz = _src_falso(tmp_path, {arquivo: corpo})
 
     violacoes = check_layout.check_composition_root_charter(raiz)
 
     assert len(violacoes) == 1, violacoes
     assert esperado in violacoes[0]
+
+
+def test_gate1_as_funcoes_de_um_modulo_tem_o_nome_dele(tmp_path: pathlib.Path) -> None:
+    """`wire_dependencies` é do ponto de montagem; `wire_staff*`, só de `staff.py`."""
+    raiz = _src_falso(
+        tmp_path,
+        {
+            "composition/staff.py": "def wire_staff() -> None: ...\n"
+            "def wire_staff_http() -> None: ...\n"
+            "def wire_staff_command() -> None: ...\n",
+            "composition/hub.py": "def wire_staff() -> None: ...\n"
+            "def wire_dependencies() -> None: ...\n",
+        },
+    )
+
+    violacoes = check_layout.check_composition_root_charter(raiz)
+
+    assert len(violacoes) == 2, violacoes  # noqa: PLR2004 — as duas de hub.py
+    assert all("hub.py" in violacao for violacao in violacoes)
 
 
 def test_gate1_a_allowlist_do_charter_nao_cresceu() -> None:
@@ -226,9 +248,11 @@ def test_gate1_a_allowlist_de_funcoes_do_charter_nao_cresceu() -> None:
 
 def test_gate1_a_allowlist_de_funcoes_nao_tem_entrada_morta() -> None:
     """A função perdoada precisa existir — e sair da lista quando a #47 a mover."""
-    arvore = ast.parse((_SRC / "composition_root.py").read_text(encoding="utf-8"))
     declaradas = {
-        no.name for no in arvore.body if isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef)
+        no.name
+        for arquivo in check_layout.composition_files(_SRC)
+        for no in ast.parse(arquivo.read_text(encoding="utf-8")).body
+        if isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef)
     }
     orfas = sorted(set(check_layout.COMPOSITION_ROOT_FUNCTION_ALLOWLIST) - declaradas)
 
@@ -275,8 +299,12 @@ def test_gate1_a_allowlist_do_charter_nao_tem_entrada_morta() -> None:
     linha — sem ele a dívida continuaria documentada como viva depois de paga, e
     a próxima classe entraria por baixo de um perdão já vencido.
     """
-    arvore = ast.parse((_SRC / "composition_root.py").read_text(encoding="utf-8"))
-    declaradas = {no.name for no in arvore.body if isinstance(no, ast.ClassDef)}
+    declaradas = {
+        no.name
+        for arquivo in check_layout.composition_files(_SRC)
+        for no in ast.parse(arquivo.read_text(encoding="utf-8")).body
+        if isinstance(no, ast.ClassDef)
+    }
     orfas = sorted(set(check_layout.COMPOSITION_ROOT_CLASS_ALLOWLIST) - declaradas)
 
     assert orfas == [], f"allowlist perdoa classe que não existe mais: {orfas}"

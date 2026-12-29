@@ -13,6 +13,7 @@ import pathlib
 import pytest
 from fastapi import Request
 
+from restaurant_hub.composition.common import IdentityFacades, ModuleHttp
 from restaurant_hub.composition_root import ApplicationDependencies, HttpWiring
 from restaurant_hub.features.identity.adapters.inbound.http.dependencies import IdentityGuard
 from restaurant_hub.features.identity.application.dtos.access_principal import (
@@ -255,7 +256,15 @@ def test_nenhuma_borda_http_nomeia_a_emissao_de_sistema() -> None:
     assert [p for p in http if _names(p.read_text(encoding="utf-8")) & _SYSTEM_NAMES] == []
 
 
-@pytest.mark.parametrize("container", [ApplicationDependencies, HttpWiring])
+def _containers() -> list[type]:
+    """O contêiner da borda, os de cada módulo dentro dele, e o que cada módulo lê de identity."""
+    nested = [f.type for f in dataclasses.fields(ApplicationDependencies)]
+    modules = [t for t in nested if isinstance(t, type) and dataclasses.is_dataclass(t)]
+    assert modules
+    return [ApplicationDependencies, HttpWiring, ModuleHttp, IdentityFacades, *modules]
+
+
+@pytest.mark.parametrize("container", _containers())
 def test_o_que_a_borda_http_recebe_nao_carrega_o_emissor(container: type) -> None:
     """O `composition_root` monta a borda e os comandos; o emissor não entra no que a borda lê."""
     types = {str(annotation) for annotation in inspect.get_annotations(container).values()}

@@ -135,7 +135,7 @@ def test_o_acesso_pelo_codigo_usa_os_repositorios_da_equipe_e_os_limites_da_conf
     # O módulo desligado na rota de identity é o que fecha esta: o mesmo repositório.
     assert isinstance(access._modules, LocalModuleSwitch)
     read = access._modules._facade._read_module_settings
-    assert read._module_settings is deps.identity_update_module_settings._module_settings
+    assert read._module_settings is deps.identity.update_module_settings._module_settings
 
 
 def test_o_pedido_sem_login_pergunta_a_billing_como_o_ponto_unico_da_api() -> None:

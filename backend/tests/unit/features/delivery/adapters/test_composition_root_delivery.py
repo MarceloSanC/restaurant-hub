@@ -137,7 +137,7 @@ def test_o_fuso_vem_do_repositorio_de_unidades_de_identity(deps: ApplicationDepe
     reader = deps.delivery_list_deliveries._timezones
 
     assert isinstance(reader, LocalUnitTimezoneReader)
-    assert reader._units._get_unit_timezone._units is deps.identity_authorize_action._units
+    assert reader._units._get_unit_timezone._units is deps.identity.authorize_action._units
 
 
 def test_a_decisao_de_acesso_e_a_mesma_dos_outros_bcs(deps: ApplicationDependencies) -> None:

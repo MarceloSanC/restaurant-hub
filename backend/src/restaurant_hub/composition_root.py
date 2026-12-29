@@ -41,8 +41,16 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, FastAPI
 from sqlalchemy import Engine
+
+from restaurant_hub.composition.common import wire_common
+from restaurant_hub.composition.identity import (
+    IdentityDependencies,
+    wire_identity,
+    wire_identity_command,
+    wire_identity_http,
+)
 
 # --- billing (Stage 13.2) — adapters, o guard e os três use cases, num bloco próprio
 from restaurant_hub.features.billing.adapters.inbound.http import (
@@ -50,6 +58,11 @@ from restaurant_hub.features.billing.adapters.inbound.http import (
 )
 from restaurant_hub.features.billing.adapters.inbound.http import (
     error_handlers as billing_error_handlers_module,
+)
+
+# --- billing (Stage 13.3) — a cobrança pelo provedor de pagamento, num bloco próprio
+from restaurant_hub.features.billing.adapters.inbound.http import (
+    payment_router as billing_payment_router_module,
 )
 from restaurant_hub.features.billing.adapters.inbound.http import (
     router as billing_router_module,
@@ -60,6 +73,13 @@ from restaurant_hub.features.billing.adapters.inbound.http import (
 from restaurant_hub.features.billing.adapters.inbound.http import (
     signup_router as billing_signup_router_module,
 )
+from restaurant_hub.features.billing.adapters.inbound.http.payment_notice import (
+    NoticeAuthenticator,
+)
+from restaurant_hub.features.billing.adapters.out.asaas.asaas_client import AsaasClient
+from restaurant_hub.features.billing.adapters.out.asaas.asaas_payment_provider import (
+    AsaasPaymentProvider,
+)
 from restaurant_hub.features.billing.adapters.out.identity.local_access_guard import (
     LocalAccessGuard as BillingLocalAccessGuard,
 )
@@ -68,6 +88,9 @@ from restaurant_hub.features.billing.adapters.out.identity.local_owner_accounts 
 )
 from restaurant_hub.features.billing.adapters.out.identity.local_restaurant_directory import (
     LocalRestaurantDirectory,
+)
+from restaurant_hub.features.billing.adapters.out.postgres.charge_repository import (
+    PostgresChargeRepository,
 )
 from restaurant_hub.features.billing.adapters.out.postgres.signup_repository import (
     PostgresSignupRepository,
@@ -94,6 +117,12 @@ from restaurant_hub.features.billing.application.use_cases.get_signup_availabili
 from restaurant_hub.features.billing.application.use_cases.get_subscription import (
     GetSubscriptionUseCase,
 )
+from restaurant_hub.features.billing.application.use_cases.handle_payment_notice import (
+    HandlePaymentNoticeUseCase,
+)
+from restaurant_hub.features.billing.application.use_cases.issue_charge import (
+    IssueChargeUseCase,
+)
 from restaurant_hub.features.billing.application.use_cases.list_subscriptions import (
     ListSubscriptionsUseCase,
 )
@@ -109,28 +138,6 @@ from restaurant_hub.features.billing.domain.value_objects.plan import Plan
 from restaurant_hub.features.billing.domain.value_objects.signup_limits import (
     SIGNUP_WINDOW,
     SignupLimits,
-)
-
-# --- billing (Stage 13.3) — a cobrança pelo provedor de pagamento, num bloco próprio
-# isort: split
-from restaurant_hub.features.billing.adapters.inbound.http import (
-    payment_router as billing_payment_router_module,
-)
-from restaurant_hub.features.billing.adapters.inbound.http.payment_notice import (
-    NoticeAuthenticator,
-)
-from restaurant_hub.features.billing.adapters.out.asaas.asaas_client import AsaasClient
-from restaurant_hub.features.billing.adapters.out.asaas.asaas_payment_provider import (
-    AsaasPaymentProvider,
-)
-from restaurant_hub.features.billing.adapters.out.postgres.charge_repository import (
-    PostgresChargeRepository,
-)
-from restaurant_hub.features.billing.application.use_cases.handle_payment_notice import (
-    HandlePaymentNoticeUseCase,
-)
-from restaurant_hub.features.billing.application.use_cases.issue_charge import (
-    IssueChargeUseCase,
 )
 
 # --- catalog (Stage 9.1) — adapters, o guard e os três use cases, num bloco próprio
@@ -336,171 +343,6 @@ from restaurant_hub.features.hub.application.ports.out.access_guard import (
 from restaurant_hub.features.hub.application.use_cases.get_hub_overview import (
     GetHubOverviewUseCase,
 )
-from restaurant_hub.features.identity.adapters.inbound.http import (
-    dependencies as dependencies_module,
-)
-from restaurant_hub.features.identity.adapters.inbound.http import (
-    error_handlers as error_handlers_module,
-)
-from restaurant_hub.features.identity.adapters.inbound.http import router as router_module
-from restaurant_hub.features.identity.adapters.out.postgres.module_settings_repository import (
-    PostgresModuleSettingsRepository,
-)
-from restaurant_hub.features.identity.adapters.out.postgres.password_setup_token_repository import (
-    PostgresPasswordSetupTokenRepository,
-)
-from restaurant_hub.features.identity.adapters.out.postgres.restaurant_repository import (
-    PostgresRestaurantRepository,
-)
-from restaurant_hub.features.identity.adapters.out.postgres.session_repository import (
-    PostgresSessionRepository,
-)
-from restaurant_hub.features.identity.adapters.out.postgres.unit_of_work import (
-    PostgresUnitOfWork,
-)
-from restaurant_hub.features.identity.adapters.out.postgres.unit_repository import (
-    PostgresUnitRepository,
-)
-from restaurant_hub.features.identity.adapters.out.postgres.user_repository import (
-    PostgresUserRepository,
-)
-from restaurant_hub.features.identity.adapters.out.security.argon2_hasher import (
-    Argon2PasswordHasher,
-)
-from restaurant_hub.features.identity.adapters.out.security.jwt_issuer import (
-    JwtTokenIssuer,
-)
-from restaurant_hub.features.identity.adapters.out.security.setup_token_issuer import (
-    Sha256SetupTokenIssuer,
-)
-from restaurant_hub.features.identity.application.facade import (
-    IdentityAccessFacade,
-    IdentityAccountNameFacade,
-    IdentityAudienceFacade,
-    IdentityFacade,
-    IdentityModuleFacade,
-    IdentityRestaurantFacade,
-    IdentitySignupFacade,
-    IdentitySystemActorFacade,
-    IdentityUnitFacade,
-    IdentityVisibleUnitsFacade,
-)
-from restaurant_hub.features.identity.application.use_cases._attempt_limit import (
-    AttemptGate,
-    AttemptLimits,
-)
-from restaurant_hub.features.identity.application.use_cases.authenticate_user import (
-    AuthenticateUserUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.authorize_action import (
-    AuthorizeActionUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.change_account_status import (
-    ChangeAccountStatusUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.change_my_name import (
-    ChangeMyNameUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.check_email_registered import (
-    CheckEmailRegisteredUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.correct_owner_email import (
-    CorrectOwnerEmailUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.create_unit import (
-    CreateUnitUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.create_user import (
-    CreateUserUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.find_account_by_email import (
-    FindAccountByEmailUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.get_account_role import (
-    GetAccountRoleUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.get_login_emails import (
-    GetLoginEmailsUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.get_module_settings import (
-    GetModuleSettingsUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.get_my_account import (
-    GetMyAccountUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.get_unit_timezone import (
-    GetUnitTimezoneUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.invite_owner import (
-    InviteOwnerUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.invite_user import (
-    InviteUserUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.issue_system_actor import (
-    IssueSystemActorUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.list_platform_restaurants import (
-    ListPlatformRestaurantsUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.list_users import (
-    ListUsersUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.open_restaurant import (
-    OpenRestaurantUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.provision_account import (
-    ProvisionAccountUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.provision_restaurant import (
-    ProvisionRestaurantUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.read_account_names import (
-    ReadAccountNamesUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.read_module_settings import (
-    ReadModuleSettingsUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.read_restaurant_directory import (
-    ReadRestaurantDirectoryUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.read_unit_audience import (
-    ReadUnitAudienceUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.refresh_session import (
-    RefreshSessionUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.reissue_setup_link import (
-    ReissueSetupLinkUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.request_password_reset import (
-    RequestPasswordResetUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.revoke_all_sessions import (
-    RevokeAllSessionsUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.revoke_session import (
-    RevokeSessionUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.send_invitation import (
-    SendInvitationUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.set_password_with_token import (
-    SetPasswordWithTokenUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.start_impersonation import (
-    StartImpersonationUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.update_module_settings import (
-    UpdateModuleSettingsUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.update_unit import (
-    UpdateUnitUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.update_user_access import (
-    UpdateUserAccessUseCase,
-)
-from restaurant_hub.features.identity.domain.value_objects.permission import Permission
 
 # --- inventory (Stages 9.2 e 9.4) — adapters, o guard e os use cases, num bloco próprio
 from restaurant_hub.features.inventory.adapters.inbound.http import (
@@ -1070,18 +912,13 @@ from restaurant_hub.features.timeclock.application.use_cases.update_tolerances i
     UpdateTolerancesUseCase,
 )
 from restaurant_hub.shared.application.ports.out.email_sender import EmailSender
-from restaurant_hub.shared.infrastructure.clock.system_clock import SystemClock
 from restaurant_hub.shared.infrastructure.config.settings import Settings, get_settings
 from restaurant_hub.shared.infrastructure.database.connection import build_engine
 from restaurant_hub.shared.infrastructure.database.health_check import DatabaseHealthCheck
-from restaurant_hub.shared.infrastructure.email.console_sender import ConsoleSender
 from restaurant_hub.shared.infrastructure.email.refusing_sender import RefusingSender
 from restaurant_hub.shared.infrastructure.http.write_gate import WriteGate
 from restaurant_hub.shared.infrastructure.limits.in_memory_request_limiter import (
     InMemoryRequestLimiter,
-)
-from restaurant_hub.shared.infrastructure.uuid_generator.uuid4_generator import (
-    Uuid4Generator,
 )
 
 # O RHiD é lido dentro de uma requisição (ADR 7.5.0001): fora do ar, a resposta sai em até 41 s.
@@ -1102,34 +939,7 @@ class ApplicationDependencies:
     **consome**, e isso já está garantido pelas anotações de port nos construtores.
     """
 
-    identity_authenticate_user: AuthenticateUserUseCase
-    identity_refresh_session: RefreshSessionUseCase
-    identity_revoke_session: RevokeSessionUseCase
-    identity_provision_restaurant: ProvisionRestaurantUseCase
-    identity_create_unit: CreateUnitUseCase
-    identity_update_unit: UpdateUnitUseCase
-    identity_get_my_account: GetMyAccountUseCase
-    identity_change_my_name: ChangeMyNameUseCase
-    identity_start_impersonation: StartImpersonationUseCase
-    identity_list_platform_restaurants: ListPlatformRestaurantsUseCase
-    identity_create_user: CreateUserUseCase
-    identity_list_users: ListUsersUseCase
-    identity_update_user_access: UpdateUserAccessUseCase
-    identity_change_account_status: ChangeAccountStatusUseCase
-    identity_invite_user: InviteUserUseCase
-    identity_invite_owner: InviteOwnerUseCase
-    identity_correct_owner_email: CorrectOwnerEmailUseCase
-    identity_reissue_setup_link: ReissueSetupLinkUseCase
-    identity_request_password_reset: RequestPasswordResetUseCase
-    identity_set_password_with_token: SetPasswordWithTokenUseCase
-    identity_authorize_action: AuthorizeActionUseCase
-    # Tipado desde a #47. Era `Any` desde a época em que o pacote de entrada se
-    # chamava `in` (inalcançável por import estático); a #45 o tornou importável
-    # e a #47, que moveu o consumidor, o anotou.
-    identity_guard: dependencies_module.IdentityGuard
-    # Stage 13.6 — os módulos ligados do restaurante (ADR 13.6.0001).
-    identity_get_module_settings: GetModuleSettingsUseCase
-    identity_update_module_settings: UpdateModuleSettingsUseCase
+    identity: IdentityDependencies
 
     # --- staff (Stage 3.3) ---------------------------------------------------
     #
@@ -1460,60 +1270,16 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     `engine` serve a `wire_command_dependencies`, que monta mais um repositório sobre o mesmo.
     """
     cfg = settings or get_settings()
-    engine = engine or build_engine(cfg.database_url)
-
-    restaurants = PostgresRestaurantRepository(engine)
-    units = PostgresUnitRepository(engine)
-    users = PostgresUserRepository(engine)
-    sessions = PostgresSessionRepository(engine)
-
-    setup_tokens = PostgresPasswordSetupTokenRepository(engine)
-    module_settings = PostgresModuleSettingsRepository(engine)
-    # Stage 2.6 — a unidade de trabalho de identity sobre o MESMO `Engine` dos
-    # repositórios acima: é chaveada por ele, e um repositório de outro engine
-    # escreveria fora dela em silêncio (ADR 2.6.0001, concept 2.6 R7).
-    identity_unit_of_work = PostgresUnitOfWork(engine)
+    common = wire_common(cfg, email_sender=email_sender, engine=engine)
+    identity = wire_identity(common)
+    shared = identity.facades
 
     # Staff (Stage 3.3), sobre o **mesmo** `Engine` — não um novo. Os dois ports
     # se cruzam (L-JF3 consulta funcionário, L-E4 consulta função), e dois
     # `Engine` fariam a guarda de remoção e a validade referencial olharem para
     # pools distintos do mesmo banco sem ganho nenhum.
-    staff_job_functions = PostgresJobFunctionRepository(engine)
-    staff_employees = PostgresEmployeeRepository(engine)
-
-    hasher = Argon2PasswordHasher()
-    setup_token_issuer = Sha256SetupTokenIssuer()
-    # `ConsoleSender` é o adapter desta Stage: escreve local, nada sai da máquina
-    # (ADR 0.0.0004 §Decision 7). O provedor real (Resend, kickoff #7) entra na
-    # 6.2 e é a troca de **uma linha** aqui — nenhum use case muda, porque todos
-    # dependem do port `EmailSender`, não desta classe.
-    # Fora de desenvolvimento e teste, sem sender injetado, o boot falha (#171).
-    sender = (
-        email_sender if email_sender is not None else ConsoleSender.for_environment(cfg.app_env)
-    )
-    token_issuer = JwtTokenIssuer(secret_key=cfg.jwt_secret_key, algorithm=cfg.jwt_algorithm)
-    clock = SystemClock()
-    id_generator = Uuid4Generator()
-
-    # TTLs vêm da configuração, nunca de literal no corpo de use case
-    # (concept §5 regra 12 — este número é a janela de revogação do produto).
-    access_ttl = timedelta(minutes=cfg.access_token_ttl_minutes)
-    refresh_ttl = timedelta(days=cfg.refresh_token_ttl_days)
-    # Unidades diferentes de propósito — ver `Settings`: convite tolera dias de
-    # atraso humano, redefinição de senha é emergência de minutos.
-    invitation_ttl = timedelta(hours=cfg.invitation_token_ttl_hours)
-    reset_ttl = timedelta(minutes=cfg.password_reset_token_ttl_minutes)
-    # Stage 3.5 — o prazo do link entregue em mãos (canal `link` de R17). Distinto
-    # do prazo do convite de propósito: o teste de wiring passa valores diferentes
-    # para que trocar um pelo outro aqui não fique verde.
-    handover_ttl = timedelta(hours=cfg.handover_link_ttl_hours)
-
-    authorize_action = AuthorizeActionUseCase(users=users, units=units)
-
-    guard = dependencies_module.IdentityGuard(
-        token_issuer=token_issuer,
-        authorize_action=authorize_action,
-    )
+    staff_job_functions = PostgresJobFunctionRepository(common.engine)
+    staff_employees = PostgresEmployeeRepository(common.engine)
 
     # O `AccessGuard` de staff (issue #47, ADR 0.0.0016): autoriza pela fachada
     # de acesso sobre o **mesmo** `AuthorizeActionUseCase` do guard das rotas de
@@ -1524,44 +1290,17 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     # estados diferentes. Este módulo só liga as peças — a tradução e a lei
     # L-AG3 moram no adapter.
     staff_access_guard = LocalAccessGuard(
-        access=IdentityAccessFacade(authorize_action=authorize_action),
-        authenticate_request=guard.authenticate_principal,
+        access=shared.access,
+        authenticate_request=shared.authenticate_request,
     )
 
-    # Stage 3.5 — a fachada de identity e o gateway de staff sobre ela (ADR
-    # 3.5.0001). Os seis use cases da fachada (os três de leitura são da 3.8, da 3.10
-    # e da issue #322) recebem **os mesmos** `users`,
-    # `restaurants`, `units`, `hasher`, `setup_tokens`, `sessions`, `sender` e
-    # `clock` que servem as rotas de identity: um grafo, um `Engine`. O gateway
-    # é o único módulo de staff que importa identity, e importa só a fachada.
-    identity_facade = IdentityFacade(
-        provision_account=ProvisionAccountUseCase(
-            users=users,
-            restaurants=restaurants,
-            units=units,
-            hasher=hasher,
-            tokens=setup_tokens,
-            token_issuer=setup_token_issuer,
-            id_generator=id_generator,
-            clock=clock,
-            invitation_ttl=invitation_ttl,
-            handover_ttl=handover_ttl,
-            base_url=cfg.app_base_url,
-            unit_of_work=identity_unit_of_work,
-        ),
-        send_invitation=SendInvitationUseCase(email_sender=sender),
-        revoke_all_sessions=RevokeAllSessionsUseCase(sessions=sessions, clock=clock),
-        get_account_role=GetAccountRoleUseCase(users=users),
-        find_account_by_email=FindAccountByEmailUseCase(users=users),
-        get_login_emails=GetLoginEmailsUseCase(users=users),
-    )
-    staff_identity_gateway = LocalIdentityGateway(identity_facade)
+    staff_identity_gateway = LocalIdentityGateway(shared.accounts)
 
     # Scheduling (Stage 4.4): os dois repositórios sobre o **mesmo** `Engine`, e o
     # `StaffReadPort` sobre a fachada de leitura de staff montada sobre as **mesmas**
     # instâncias de repositório de staff que servem as rotas de staff — um grafo, não dois.
-    scheduling_schedules = PostgresScheduleRepository(engine)
-    scheduling_settings = PostgresScheduleConfigRepository(engine)
+    scheduling_schedules = PostgresScheduleRepository(common.engine)
+    scheduling_settings = PostgresScheduleConfigRepository(common.engine)
     scheduling_staff_read = LocalStaffReadAdapter(
         StaffReadFacade(employees=staff_employees, job_functions=staff_job_functions)
     )
@@ -1569,68 +1308,64 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     # montada sobre o **mesmo** `AuthorizeActionUseCase`, e autenticando pelo **mesmo**
     # `IdentityGuard` das rotas de identity e de staff — uma decisão de acesso, não três.
     scheduling_access_guard = SchedulingLocalAccessGuard(
-        access=IdentityAccessFacade(authorize_action=authorize_action),
-        authenticate_request=guard.authenticate_principal,
+        access=shared.access,
+        authenticate_request=shared.authenticate_request,
     )
 
     # Catalog (Stage 9.1): o repositório sobre o **mesmo** `Engine`, e o `AccessGuard` sobre a
     # mesma decisão de acesso e a mesma autenticação dos outros BCs.
-    catalog_products = PostgresProductRepository(engine)
-    catalog_menu = PostgresMenuRepository(engine)
+    catalog_products = PostgresProductRepository(common.engine)
+    catalog_menu = PostgresMenuRepository(common.engine)
     catalog_access_guard = CatalogLocalAccessGuard(
-        access=IdentityAccessFacade(authorize_action=authorize_action),
-        authenticate_request=guard.authenticate_principal,
+        access=shared.access,
+        authenticate_request=shared.authenticate_request,
     )
 
-    # O nome de quem lançou, lido por inventory, ordering e pos (issue #437, ADR 0.0.0039).
-    account_names = IdentityAccountNameFacade(ReadAccountNamesUseCase(users=users))
-    inventory_authors = InventoryLocalAuthorNames(account_names)
-    ordering_authors = OrderingLocalAuthorNames(account_names)
-    pos_authors = PosLocalAuthorNames(account_names)
+    inventory_authors = InventoryLocalAuthorNames(shared.account_names)
+    ordering_authors = OrderingLocalAuthorNames(shared.account_names)
+    pos_authors = PosLocalAuthorNames(shared.account_names)
 
     # Inventory (Stage 9.2): os dois repositórios sobre o **mesmo** `Engine`, e o `AccessGuard`
     # sobre o **mesmo** `AuthorizeActionUseCase` e o **mesmo** `IdentityGuard` dos outros BCs.
-    inventory_ingredients = PostgresIngredientRepository(engine)
+    inventory_ingredients = PostgresIngredientRepository(common.engine)
     # Ponto de reposição (Stage 9.7): o aviso ouve todo repositório que lança no livro (L-SE7).
-    inventory_points = PostgresReorderPointRepository(engine)
-    inventory_alerts = PostgresStockAlertRepository(engine)
+    inventory_points = PostgresReorderPointRepository(common.engine)
+    inventory_alerts = PostgresStockAlertRepository(common.engine)
     inventory_notifier = ReplenishmentNotifier(
         points=inventory_points,
         alerts=inventory_alerts,
         ingredients=inventory_ingredients,
-        audience=LocalAlertAudienceDirectory(
-            IdentityAudienceFacade(ReadUnitAudienceUseCase(users=users, units=units))
-        ),
-        email_sender=sender,
+        audience=LocalAlertAudienceDirectory(shared.audience),
+        email_sender=common.email_sender,
     )
-    inventory_entries = PostgresStockEntryRepository(engine, inventory_notifier.entries_recorded)
+    inventory_entries = PostgresStockEntryRepository(
+        common.engine, inventory_notifier.entries_recorded
+    )
     inventory_access_guard = InventoryLocalAccessGuard(
-        access=IdentityAccessFacade(authorize_action=authorize_action),
-        authenticate_request=guard.authenticate_principal,
+        access=shared.access,
+        authenticate_request=shared.authenticate_request,
     )
     # Ficha técnica (Stage 9.5): o produto vem da fachada de catalog, sobre a **mesma** instância
     # de repositório das rotas de catalog.
-    inventory_recipes = PostgresRecipeRepository(engine)
+    inventory_recipes = PostgresRecipeRepository(common.engine)
     inventory_products = LocalProductReadAdapter(
         CatalogReadFacade(products=catalog_products, menu=catalog_menu)
     )
 
     # Pos (Stage 10.1): o repositório da venda e o `AccessGuard`, sobre os mesmos `Engine`,
     # `AuthorizeActionUseCase` e `IdentityGuard` dos outros BCs.
-    pos_sales = PostgresSalesDayRepository(engine)
+    pos_sales = PostgresSalesDayRepository(common.engine)
     pos_access_guard = PosLocalAccessGuard(
-        access=IdentityAccessFacade(authorize_action=authorize_action),
-        authenticate_request=guard.authenticate_principal,
+        access=shared.access,
+        authenticate_request=shared.authenticate_request,
     )
     # A ligação com o PDV (Stage 10.3): a cifra lê as chaves do servidor aqui, e a malformada
     # derruba o boot; sem nenhuma, só a ligação fica de fora (ADR 10.3.0001).
     pos_credentials = PostgresPosCredentialRepository(
-        engine, CredentialCipher(cfg.pos_credential_keys.get_secret_value())
+        common.engine, CredentialCipher(cfg.pos_credential_keys.get_secret_value())
     )
-    pos_shop_links = PostgresShopLinkRepository(engine)
-    pos_timezones = PosLocalUnitTimezoneReader(
-        IdentityUnitFacade(get_unit_timezone=GetUnitTimezoneUseCase(units=units))
-    )
+    pos_shop_links = PostgresShopLinkRepository(common.engine)
+    pos_timezones = PosLocalUnitTimezoneReader(shared.units)
     pos_feed = EyemobileSalesFeed(EyemobileClient(base_url=cfg.eyemobile_base_url))
     # Catalog lê os produtos do PDV pela fachada de pos (Stage 10.5), com as mesmas chaves e o
     # mesmo cliente da sincronização.
@@ -1640,13 +1375,13 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
 
     # Ordering (Stage 11.2): os três repositórios sobre o **mesmo** `Engine`, e o `AccessGuard`
     # sobre a mesma decisão de acesso dos outros BCs.
-    ordering_tables = PostgresDiningTableRepository(engine)
-    ordering_services = PostgresTableServiceRepository(engine)
-    ordering_orders = PostgresOrderRepository(engine)
+    ordering_tables = PostgresDiningTableRepository(common.engine)
+    ordering_services = PostgresTableServiceRepository(common.engine)
+    ordering_orders = PostgresOrderRepository(common.engine)
     ordering_codes = RandomTableCodeGenerator()
     ordering_access_guard = OrderingLocalAccessGuard(
-        access=IdentityAccessFacade(authorize_action=authorize_action),
-        authenticate_request=guard.authenticate_principal,
+        access=shared.access,
+        authenticate_request=shared.authenticate_request,
     )
 
     # O cliente na mesa (Stage 11.4): o cardápio da fachada de catalog, sobre os **mesmos**
@@ -1655,7 +1390,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     ordering_menu = LocalMenu(CatalogReadFacade(products=catalog_products, menu=catalog_menu))
     # O caixa (Stage 11.5): o código do produto em catalog e o envio pela fachada de pos, com as
     # mesmas chaves e ligações das rotas dele.
-    ordering_submissions = PostgresTillSubmissionRepository(engine)
+    ordering_submissions = PostgresTillSubmissionRepository(common.engine)
     ordering_product_codes = LocalProductCodes(
         CatalogReadFacade(products=catalog_products, menu=catalog_menu)
     )
@@ -1663,7 +1398,9 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         PosOrderFacade(
             credentials=pos_credentials,
             links=pos_shop_links,
-            intake=EyemobileOrderIntake(EyemobileClient(base_url=cfg.eyemobile_base_url), clock),
+            intake=EyemobileOrderIntake(
+                EyemobileClient(base_url=cfg.eyemobile_base_url), common.clock
+            ),
             enabled=cfg.pos_order_sending_enabled,
         )
     )
@@ -1671,10 +1408,8 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     # Billing (Stage 13.2): o repositório sobre o **mesmo** `Engine`, o `AccessGuard` sobre a
     # mesma decisão de acesso, e os restaurantes pela fachada de identity, sobre os **mesmos**
     # repositórios das rotas dela. O plano é a configuração, conferida pelo domínio no boot.
-    billing_subscriptions = PostgresSubscriptionRepository(engine)
-    billing_restaurants = LocalRestaurantDirectory(
-        IdentityRestaurantFacade(ReadRestaurantDirectoryUseCase(restaurants, units))
-    )
+    billing_subscriptions = PostgresSubscriptionRepository(common.engine)
+    billing_restaurants = LocalRestaurantDirectory(shared.restaurants)
     billing_plan = Plan(
         unit_price=Money(cfg.billing_unit_price) if cfg.billing_unit_price is not None else None,
         trial_days=cfg.billing_trial_days,
@@ -1682,12 +1417,12 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         blocks_writes=cfg.billing_blocks_writes,
     )
     billing_access_guard = BillingLocalAccessGuard(
-        access=IdentityAccessFacade(authorize_action=authorize_action),
-        authenticate_request=guard.authenticate_principal,
+        access=shared.access,
+        authenticate_request=shared.authenticate_request,
     )
     # Stage 13.3: sem a credencial do Asaas não há provedor. Só uma das duas variáveis é recusada
     # no boot, em `deployment_guard.py`.
-    billing_charges = PostgresChargeRepository(engine)
+    billing_charges = PostgresChargeRepository(common.engine)
     billing_provider = (
         AsaasPaymentProvider(AsaasClient(cfg.asaas_api_key.get_secret_value()))
         if cfg.asaas_api_key is not None
@@ -1697,16 +1432,12 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     # Stage 13.4: o restaurante é o do token, lido pelo **mesmo** guard das rotas, e quem responde
     # se ele grava é billing. Desligado, não existe porta: nem a leitura da assinatura acontece.
     billing_write_access = BillingWriteAccessFacade(
-        BillingReadFacade(billing_subscriptions, billing_plan, clock)
+        BillingReadFacade(billing_subscriptions, billing_plan, common.clock)
     )
     # A mesma resposta para o pedido do cliente na mesa, que chega sem token (Stage 11.4).
     ordering_table_access = TableAccess(
         tables=ordering_tables,
-        modules=LocalModuleSwitch(
-            IdentityModuleFacade(
-                read_module_settings=ReadModuleSettingsUseCase(module_settings=module_settings)
-            )
-        ),
+        modules=LocalModuleSwitch(shared.modules),
         permit=LocalWritePermit(billing_write_access),
         limiter=InMemoryRequestLimiter(),
         limits=PublicLimits(
@@ -1717,16 +1448,11 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         ),
     )
 
-    def confirm_restaurant_account(request: Request) -> None:
-        """401 se a conta não vale mais. A permissão é a que todo papel do restaurante detém."""
-        actor = guard.authenticate(request)
-        guard.authorize(actor, Permission.VIEW_MODULE_SETTINGS, tenant_id=actor.claims.tenant_id)
-
     billing_write_gate = (
         WriteGate(
-            tenant_of=lambda request: guard.authenticate_principal(request).tenant_id,
+            tenant_of=lambda request: shared.authenticate_request(request).tenant_id,
             accepts_writes=billing_write_access.accepts_writes,
-            confirm_account=confirm_restaurant_account,
+            confirm_account=shared.confirm_account,
             refusal=SubscriptionReadOnlyError,
         )
         if billing_plan.blocks_writes
@@ -1743,13 +1469,10 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         person_key=timeclock_catalog.person_key(cfg.timeclock_person_key),
         page_limit=_RHID_PAGE_LIMIT,
     )
-    timeclock_records = PostgresTimeRecordRepository(engine)
-    timeclock_links = PostgresClockPersonLinkRepository(engine)
-    timeclock_config = PostgresToleranceConfigRepository(engine)
-    # Uma `IdentityUnitFacade` só (ADR 4.1.0005), lida por timeclock e delivery.
-    # Inventory também a lê, na baixa pela venda do dia (Stage 9.6).
-    unit_timezones = IdentityUnitFacade(get_unit_timezone=GetUnitTimezoneUseCase(units=units))
-    timeclock_timezones = LocalUnitTimezone(unit_timezones)
+    timeclock_records = PostgresTimeRecordRepository(common.engine)
+    timeclock_links = PostgresClockPersonLinkRepository(common.engine)
+    timeclock_config = PostgresToleranceConfigRepository(common.engine)
+    timeclock_timezones = LocalUnitTimezone(shared.units)
     timeclock_staff = TimeclockLocalStaffReadAdapter(
         StaffReadFacade(employees=staff_employees, job_functions=staff_job_functions)
     )
@@ -1757,8 +1480,8 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         ScheduleReadFacade(schedules=scheduling_schedules, config=scheduling_settings)
     )
     timeclock_access_guard = TimeclockLocalAccessGuard(
-        access=IdentityAccessFacade(authorize_action=authorize_action),
-        authenticate_request=guard.authenticate_principal,
+        access=shared.access,
+        authenticate_request=shared.authenticate_request,
     )
 
     # Hub (Stages 8.1 e 8.2): não tem banco. Lê os quatro vizinhos pelas fachadas (ADR 8.1.0001), e
@@ -1773,10 +1496,9 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         timezones=timeclock_timezones,
         guard=timeclock_access_guard,
     )
-    identity_get_my_account = GetMyAccountUseCase(users=users, restaurants=restaurants, units=units)
     hub_access_guard = HubLocalAccessGuard(
-        access=IdentityAccessFacade(authorize_action=authorize_action),
-        authenticate_request=guard.authenticate_principal,
+        access=shared.access,
+        authenticate_request=shared.authenticate_request,
     )
     hub_get_hub_overview = GetHubOverviewUseCase(
         schedule=HubLocalScheduleReadAdapter(
@@ -1786,24 +1508,22 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             StaffReadFacade(employees=staff_employees, job_functions=staff_job_functions)
         ),
         attendance=LocalAttendanceReadAdapter(AttendanceReadFacade(timeclock_get_attendance)),
-        units=LocalUnitDirectory(
-            IdentityVisibleUnitsFacade(get_my_account=identity_get_my_account)
-        ),
+        units=LocalUnitDirectory(shared.visible_units),
         guard=hub_access_guard,
     )
 
     # Delivery (Stage 12.2): os dois repositórios sobre o **mesmo** `Engine`, o `AccessGuard` como
     # o dos outros BCs, e o fuso da unidade lido de identity, sobre o mesmo repositório de unidades.
-    delivery_couriers = PostgresCourierRepository(engine)
-    delivery_deliveries = PostgresDeliveryRepository(engine)
-    delivery_runs = PostgresDeliveryRunRepository(engine)
+    delivery_couriers = PostgresCourierRepository(common.engine)
+    delivery_deliveries = PostgresDeliveryRepository(common.engine)
+    delivery_runs = PostgresDeliveryRunRepository(common.engine)
     delivery_access_guard = DeliveryLocalAccessGuard(
-        access=IdentityAccessFacade(authorize_action=authorize_action),
-        authenticate_request=guard.authenticate_principal,
+        access=shared.access,
+        authenticate_request=shared.authenticate_request,
     )
-    delivery_timezones = LocalUnitTimezoneReader(unit_timezones)
+    delivery_timezones = LocalUnitTimezoneReader(shared.units)
     # O link do entregador (Stage 12.4), com contagem própria: a de ordering tem as chaves dela.
-    delivery_links = PostgresCourierLinkRepository(engine)
+    delivery_links = PostgresCourierLinkRepository(common.engine)
     delivery_link_issuer = Sha256CourierLinkIssuer()
     delivery_courier_access = CourierAccess(
         links=delivery_links,
@@ -1826,235 +1546,33 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     )
 
     # Nota de compra (Stage 9.4): os repositórios sobre o mesmo `Engine`, e o leitor do XML.
-    inventory_invoices = PostgresInvoiceRepository(engine, inventory_notifier.entries_recorded)
-    inventory_links = PostgresSupplierItemLinkRepository(engine)
+    inventory_invoices = PostgresInvoiceRepository(
+        common.engine, inventory_notifier.entries_recorded
+    )
+    inventory_links = PostgresSupplierItemLinkRepository(common.engine)
     inventory_invoice_reader = XmlInvoiceReader()
 
     # Cadastro público (Stage 13.5): os cadastros sobre o **mesmo** `Engine`, e a conta do dono pela
     # fachada de identity, sobre os **mesmos** repositórios e a mesma unidade de trabalho das rotas
     # dela.
-    billing_signups = PostgresSignupRepository(engine)
+    billing_signups = PostgresSignupRepository(common.engine)
     billing_signup_links = Sha256SignupLinkIssuer()
-    billing_owner_accounts = LocalOwnerAccounts(
-        IdentitySignupFacade(
-            check_email=CheckEmailRegisteredUseCase(users=users),
-            open_restaurant=OpenRestaurantUseCase(
-                restaurants=restaurants,
-                users=users,
-                hasher=hasher,
-                tokens=setup_tokens,
-                token_issuer=setup_token_issuer,
-                id_generator=id_generator,
-                clock=clock,
-                invitation_ttl=invitation_ttl,
-                base_url=cfg.app_base_url,
-                unit_of_work=identity_unit_of_work,
-            ),
-        )
-    )
+    billing_owner_accounts = LocalOwnerAccounts(shared.signup)
 
     # Baixa pela venda do dia (Stage 9.6): a venda vem da fachada de pos, sobre a **mesma**
     # instância de repositório das rotas de pos, e o fuso, da fachada da unidade.
     inventory_sales = LocalSalesReadAdapter(SalesReadFacade(sales=pos_sales))
-    inventory_timezones = InventoryUnitTimezoneReader(unit_timezones)
+    inventory_timezones = InventoryUnitTimezoneReader(shared.units)
     inventory_depletions = PostgresSalesDepletionRepository(
-        engine, inventory_notifier.entries_recorded
+        common.engine, inventory_notifier.entries_recorded
     )
 
     return ApplicationDependencies(
-        identity_authenticate_user=AuthenticateUserUseCase(
-            users=users,
-            sessions=sessions,
-            hasher=hasher,
-            token_issuer=token_issuer,
-            id_generator=id_generator,
-            clock=clock,
-            access_token_ttl=access_ttl,
-            refresh_token_ttl=refresh_ttl,
-            # Uma contagem para o login e outra para a redefinição (ADR 0.0.0038).
-            attempts=AttemptGate(
-                InMemoryRequestLimiter(),
-                AttemptLimits(
-                    per_origin=cfg.login_origin_limit, per_account=cfg.login_account_limit
-                ),
-            ),
-        ),
-        identity_refresh_session=RefreshSessionUseCase(
-            users=users,
-            sessions=sessions,
-            token_issuer=token_issuer,
-            id_generator=id_generator,
-            clock=clock,
-            access_token_ttl=access_ttl,
-            refresh_token_ttl=refresh_ttl,
-            unit_of_work=identity_unit_of_work,
-        ),
-        identity_revoke_session=RevokeSessionUseCase(
-            sessions=sessions, token_issuer=token_issuer, clock=clock
-        ),
-        identity_provision_restaurant=ProvisionRestaurantUseCase(
-            restaurants=restaurants,
-            users=users,
-            hasher=hasher,
-            tokens=setup_tokens,
-            token_issuer=setup_token_issuer,
-            email_sender=sender,
-            id_generator=id_generator,
-            clock=clock,
-            invitation_ttl=invitation_ttl,
-            base_url=cfg.app_base_url,
-            unit_of_work=identity_unit_of_work,
-            authorizer=authorize_action,
-        ),
-        identity_create_unit=CreateUnitUseCase(
-            units=units,
-            restaurants=restaurants,
-            id_generator=id_generator,
-            authorizer=authorize_action,
-        ),
-        identity_update_unit=UpdateUnitUseCase(
-            units=units, unit_of_work=identity_unit_of_work, authorizer=authorize_action
-        ),
-        identity_get_my_account=identity_get_my_account,
-        identity_change_my_name=ChangeMyNameUseCase(users=users),
-        identity_start_impersonation=StartImpersonationUseCase(
-            users=users,
-            restaurants=restaurants,
-            sessions=sessions,
-            token_issuer=token_issuer,
-            id_generator=id_generator,
-            clock=clock,
-            access_token_ttl=access_ttl,
-            refresh_token_ttl=refresh_ttl,
-            authorizer=authorize_action,
-        ),
-        identity_list_platform_restaurants=ListPlatformRestaurantsUseCase(
-            restaurants=restaurants,
-            units=units,
-            users=users,
-            tokens=setup_tokens,
-            authorizer=authorize_action,
-        ),
-        identity_create_user=CreateUserUseCase(
-            users=users,
-            restaurants=restaurants,
-            units=units,
-            hasher=hasher,
-            id_generator=id_generator,
-            authorizer=authorize_action,
-        ),
-        identity_list_users=ListUsersUseCase(
-            users=users, tokens=setup_tokens, authorizer=authorize_action
-        ),
-        identity_update_user_access=UpdateUserAccessUseCase(
-            users=users,
-            units=units,
-            sessions=sessions,
-            tokens=setup_tokens,
-            clock=clock,
-            unit_of_work=identity_unit_of_work,
-            authorizer=authorize_action,
-        ),
-        identity_change_account_status=ChangeAccountStatusUseCase(
-            users=users,
-            sessions=sessions,
-            tokens=setup_tokens,
-            clock=clock,
-            unit_of_work=identity_unit_of_work,
-            authorizer=authorize_action,
-        ),
-        identity_invite_user=InviteUserUseCase(
-            users=users,
-            restaurants=restaurants,
-            units=units,
-            hasher=hasher,
-            tokens=setup_tokens,
-            token_issuer=setup_token_issuer,
-            email_sender=sender,
-            id_generator=id_generator,
-            clock=clock,
-            invitation_ttl=invitation_ttl,
-            base_url=cfg.app_base_url,
-            unit_of_work=identity_unit_of_work,
-            authorizer=authorize_action,
-        ),
-        # Stage 2.7 — o convite de dono pela plataforma, com o **mesmo**
-        # `AuthorizeActionUseCase` do guard das rotas e da fachada de acesso: uma
-        # decisão, não duas (ADR 2.7.0001 §Decision 2).
-        identity_invite_owner=InviteOwnerUseCase(
-            users=users,
-            restaurants=restaurants,
-            hasher=hasher,
-            tokens=setup_tokens,
-            token_issuer=setup_token_issuer,
-            email_sender=sender,
-            id_generator=id_generator,
-            clock=clock,
-            invitation_ttl=invitation_ttl,
-            base_url=cfg.app_base_url,
-            unit_of_work=identity_unit_of_work,
-            authorizer=authorize_action,
-        ),
-        identity_correct_owner_email=CorrectOwnerEmailUseCase(
-            users=users,
-            tokens=setup_tokens,
-            token_issuer=setup_token_issuer,
-            email_sender=sender,
-            id_generator=id_generator,
-            clock=clock,
-            invitation_ttl=invitation_ttl,
-            base_url=cfg.app_base_url,
-            unit_of_work=identity_unit_of_work,
-            authorizer=authorize_action,
-        ),
-        identity_reissue_setup_link=ReissueSetupLinkUseCase(
-            users=users,
-            tokens=setup_tokens,
-            token_issuer=setup_token_issuer,
-            id_generator=id_generator,
-            clock=clock,
-            handover_ttl=handover_ttl,
-            base_url=cfg.app_base_url,
-            unit_of_work=identity_unit_of_work,
-            authorizer=authorize_action,
-        ),
-        identity_request_password_reset=RequestPasswordResetUseCase(
-            users=users,
-            tokens=setup_tokens,
-            token_issuer=setup_token_issuer,
-            email_sender=sender,
-            id_generator=id_generator,
-            clock=clock,
-            reset_ttl=reset_ttl,
-            base_url=cfg.app_base_url,
-            unit_of_work=identity_unit_of_work,
-            attempts=AttemptGate(
-                InMemoryRequestLimiter(),
-                AttemptLimits(
-                    per_origin=cfg.password_reset_origin_limit,
-                    per_account=cfg.password_reset_account_limit,
-                ),
-            ),
-        ),
-        identity_set_password_with_token=SetPasswordWithTokenUseCase(
-            users=users,
-            sessions=sessions,
-            tokens=setup_tokens,
-            token_issuer=setup_token_issuer,
-            hasher=hasher,
-            clock=clock,
-            unit_of_work=identity_unit_of_work,
-        ),
-        identity_authorize_action=authorize_action,
-        identity_guard=guard,
-        identity_get_module_settings=GetModuleSettingsUseCase(
-            module_settings=module_settings, authorizer=authorize_action
-        ),
-        identity_update_module_settings=UpdateModuleSettingsUseCase(
-            module_settings=module_settings, authorizer=authorize_action
-        ),
+        identity=identity.container,
         staff_create_job_function=CreateJobFunctionUseCase(
-            job_functions=staff_job_functions, id_generator=id_generator, guard=staff_access_guard
+            job_functions=staff_job_functions,
+            id_generator=common.id_generator,
+            guard=staff_access_guard,
         ),
         staff_rename_job_function=RenameJobFunctionUseCase(
             job_functions=staff_job_functions, guard=staff_access_guard
@@ -2071,7 +1589,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         staff_create_employee=CreateEmployeeUseCase(
             employees=staff_employees,
             job_functions=staff_job_functions,
-            id_generator=id_generator,
+            id_generator=common.id_generator,
             guard=staff_access_guard,
         ),
         staff_rename_employee=RenameEmployeeUseCase(
@@ -2107,7 +1625,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         staff_copy_employee_to_unit=CopyEmployeeToUnitUseCase(
             employees=staff_employees,
             job_functions=staff_job_functions,
-            id_generator=id_generator,
+            id_generator=common.id_generator,
             guard=staff_access_guard,
         ),
         staff_create_login_for_employee=CreateLoginForEmployeeUseCase(
@@ -2127,8 +1645,8 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         scheduling_create_schedule=CreateScheduleUseCase(
             schedules=scheduling_schedules,
             config=scheduling_settings,
-            ids=id_generator,
-            clock=clock,
+            ids=common.id_generator,
+            clock=common.clock,
             guard=scheduling_access_guard,
         ),
         scheduling_get_schedule=GetScheduleUseCase(
@@ -2147,13 +1665,13 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             schedules=scheduling_schedules,
             config=scheduling_settings,
             staff=scheduling_staff_read,
-            clock=clock,
+            clock=common.clock,
             guard=scheduling_access_guard,
             # Stage 4.6 (ADR 4.6.0001): o aviso da publicação, pelo **mesmo** sender dos
             # convites, aos e-mails de login lidos pela **mesma** fachada de identity que
             # serve o gateway de staff (issue #322; até ali, um chamável sobre `users`).
-            login_emails=LocalLoginEmailDirectory(identity_facade),
-            email_sender=sender,
+            login_emails=LocalLoginEmailDirectory(shared.accounts),
+            email_sender=common.email_sender,
             # Stage 4.7 (ADR 4.7.0001): o link do aviso, na mesma base dos convites.
             base_url=cfg.app_base_url,
         ),
@@ -2180,14 +1698,14 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             schedules=scheduling_schedules,
             config=scheduling_settings,
             staff=scheduling_staff_read,
-            ids=id_generator,
+            ids=common.id_generator,
             # A heurística da v1 (ADR 5.1.0001); um solver entraria aqui.
             strategy=GreedyFairnessStrategy(),
             guard=scheduling_access_guard,
         ),
         scheduling_access_guard=scheduling_access_guard,
         catalog_create_product=CreateProductUseCase(
-            products=catalog_products, guard=catalog_access_guard, id_generator=id_generator
+            products=catalog_products, guard=catalog_access_guard, id_generator=common.id_generator
         ),
         catalog_list_products=ListProductsUseCase(
             products=catalog_products, guard=catalog_access_guard
@@ -2206,7 +1724,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             products=catalog_products, menu=catalog_menu, guard=catalog_access_guard
         ),
         catalog_import_pos_products=ImportPosProductsUseCase(
-            products=catalog_products, guard=catalog_access_guard, id_generator=id_generator
+            products=catalog_products, guard=catalog_access_guard, id_generator=common.id_generator
         ),
         catalog_preview_pos_import=PreviewPosImportUseCase(
             products=catalog_products,
@@ -2216,7 +1734,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         catalog_access_guard=catalog_access_guard,
         inventory_create_ingredient=CreateIngredientUseCase(
             ingredients=inventory_ingredients,
-            ids=id_generator,
+            ids=common.id_generator,
             guard=inventory_access_guard,
         ),
         inventory_delete_ingredient=DeleteIngredientUseCase(
@@ -2238,19 +1756,19 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         inventory_record_count=RecordCountUseCase(
             ingredients=inventory_ingredients,
             entries=inventory_entries,
-            clock=clock,
+            clock=common.clock,
             guard=inventory_access_guard,
         ),
         inventory_record_loss=RecordLossUseCase(
             ingredients=inventory_ingredients,
             entries=inventory_entries,
-            clock=clock,
+            clock=common.clock,
             guard=inventory_access_guard,
         ),
         inventory_record_receipt=RecordReceiptUseCase(
             ingredients=inventory_ingredients,
             entries=inventory_entries,
-            clock=clock,
+            clock=common.clock,
             guard=inventory_access_guard,
         ),
         inventory_rename_ingredient=RenameIngredientUseCase(
@@ -2260,7 +1778,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         inventory_reverse_entry=ReverseEntryUseCase(
             ingredients=inventory_ingredients,
             entries=inventory_entries,
-            clock=clock,
+            clock=common.clock,
             guard=inventory_access_guard,
         ),
         inventory_get_recipe=GetRecipeUseCase(
@@ -2282,7 +1800,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         ),
         inventory_access_guard=inventory_access_guard,
         pos_import_sales_file=ImportSalesFileUseCase(
-            sales=pos_sales, clock=clock, guard=pos_access_guard
+            sales=pos_sales, clock=common.clock, guard=pos_access_guard
         ),
         pos_read_sales_day=ReadSalesDayUseCase(
             sales=pos_sales, authors=pos_authors, guard=pos_access_guard
@@ -2295,7 +1813,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             credentials=pos_credentials,
             links=pos_shop_links,
             feed=pos_feed,
-            clock=clock,
+            clock=common.clock,
             guard=pos_access_guard,
         ),
         pos_list_pos_shops=ListPosShopsUseCase(
@@ -2305,7 +1823,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             credentials=pos_credentials, links=pos_shop_links, guard=pos_access_guard
         ),
         pos_save_pos_credentials=SavePosCredentialsUseCase(
-            credentials=pos_credentials, clock=clock, guard=pos_access_guard
+            credentials=pos_credentials, clock=common.clock, guard=pos_access_guard
         ),
         pos_sync_sales=SyncSalesUseCase(
             credentials=pos_credentials,
@@ -2313,7 +1831,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             timezones=pos_timezones,
             feed=pos_feed,
             sales=pos_sales,
-            clock=clock,
+            clock=common.clock,
             guard=pos_access_guard,
         ),
         pos_list_linked_units=ListLinkedUnitsUseCase(links=pos_shop_links),
@@ -2323,25 +1841,25 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             timezones=pos_timezones,
             feed=pos_feed,
             sales=pos_sales,
-            clock=clock,
+            clock=common.clock,
             guard=pos_access_guard,
         ),
         pos_unlink_unit_shop=UnlinkUnitShopUseCase(links=pos_shop_links, guard=pos_access_guard),
         pos_access_guard=pos_access_guard,
         ordering_change_order_status=ChangeOrderStatusUseCase(
             orders=ordering_orders,
-            clock=clock,
+            clock=common.clock,
             guard=ordering_access_guard,
         ),
         ordering_close_table_service=CloseTableServiceUseCase(
             services=ordering_services,
-            clock=clock,
+            clock=common.clock,
             guard=ordering_access_guard,
         ),
         ordering_create_table=CreateTableUseCase(
             tables=ordering_tables,
             codes=ordering_codes,
-            ids=id_generator,
+            ids=common.id_generator,
             guard=ordering_access_guard,
         ),
         ordering_get_table_service=GetTableServiceUseCase(
@@ -2364,15 +1882,15 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         ),
         ordering_open_table_service=OpenTableServiceUseCase(
             services=ordering_services,
-            ids=id_generator,
-            clock=clock,
+            ids=common.id_generator,
+            clock=common.clock,
             guard=ordering_access_guard,
         ),
         ordering_place_order=PlaceOrderUseCase(
             orders=ordering_orders,
             menu=ordering_menu,
-            ids=id_generator,
-            clock=clock,
+            ids=common.id_generator,
+            clock=common.clock,
             till=ordering_till,
             guard=ordering_access_guard,
         ),
@@ -2401,8 +1919,8 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             services=ordering_services,
             orders=ordering_orders,
             menu=ordering_menu,
-            ids=id_generator,
-            clock=clock,
+            ids=common.id_generator,
+            clock=common.clock,
             till=ordering_till,
         ),
         ordering_get_till_sending=GetTillSendingUseCase(
@@ -2418,23 +1936,23 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             orders=ordering_orders,
             tables=ordering_tables,
             product_codes=ordering_product_codes,
-            clock=clock,
+            clock=common.clock,
             guard=ordering_access_guard,
         ),
         ordering_resend_till_order=ResendTillOrderUseCase(
             submissions=ordering_submissions,
             orders=ordering_orders,
-            clock=clock,
+            clock=common.clock,
             guard=ordering_access_guard,
         ),
         ordering_settle_till_order=SettleTillOrderUseCase(
             submissions=ordering_submissions,
             orders=ordering_orders,
-            clock=clock,
+            clock=common.clock,
             guard=ordering_access_guard,
         ),
         ordering_list_due_till_units=ListDueTillUnitsUseCase(
-            submissions=ordering_submissions, clock=clock
+            submissions=ordering_submissions, clock=common.clock
         ),
         ordering_send_due_orders=SendDueOrdersUseCase(
             submissions=ordering_submissions,
@@ -2442,28 +1960,28 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             tables=ordering_tables,
             product_codes=ordering_product_codes,
             till=ordering_till,
-            clock=clock,
+            clock=common.clock,
             guard=ordering_access_guard,
         ),
         billing_get_subscription=GetSubscriptionUseCase(
             subscriptions=billing_subscriptions,
             restaurants=billing_restaurants,
             plan=billing_plan,
-            clock=clock,
+            clock=common.clock,
             guard=billing_access_guard,
         ),
         billing_list_subscriptions=ListSubscriptionsUseCase(
             subscriptions=billing_subscriptions,
             restaurants=billing_restaurants,
             plan=billing_plan,
-            clock=clock,
+            clock=common.clock,
             guard=billing_access_guard,
         ),
         billing_record_payment=RecordPaymentUseCase(
             subscriptions=billing_subscriptions,
             restaurants=billing_restaurants,
             plan=billing_plan,
-            clock=clock,
+            clock=common.clock,
             guard=billing_access_guard,
         ),
         billing_access_guard=billing_access_guard,
@@ -2494,7 +2012,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             catalog=timeclock_catalog,
             records=timeclock_records,
             timezones=timeclock_timezones,
-            clock=clock,
+            clock=common.clock,
             guard=timeclock_access_guard,
         ),
         timeclock_unlink_clock_person=UnlinkClockPersonUseCase(
@@ -2506,7 +2024,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         timeclock_access_guard=timeclock_access_guard,
         delivery_create_courier=CreateCourierUseCase(
             couriers=delivery_couriers,
-            ids=id_generator,
+            ids=common.id_generator,
             guard=delivery_access_guard,
         ),
         delivery_update_courier=UpdateCourierUseCase(
@@ -2519,8 +2037,8 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         ),
         delivery_create_delivery=CreateDeliveryUseCase(
             deliveries=delivery_deliveries,
-            ids=id_generator,
-            clock=clock,
+            ids=common.id_generator,
+            clock=common.clock,
             guard=delivery_access_guard,
         ),
         delivery_update_delivery=UpdateDeliveryUseCase(
@@ -2531,51 +2049,51 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             deliveries=delivery_deliveries,
             couriers=delivery_couriers,
             runs=delivery_runs,
-            ids=id_generator,
-            clock=clock,
+            ids=common.id_generator,
+            clock=common.clock,
             guard=delivery_access_guard,
         ),
         delivery_complete_delivery=CompleteDeliveryUseCase(
             deliveries=delivery_deliveries,
             runs=delivery_runs,
-            clock=clock,
+            clock=common.clock,
             guard=delivery_access_guard,
         ),
         delivery_fail_delivery=FailDeliveryUseCase(
             deliveries=delivery_deliveries,
             runs=delivery_runs,
-            clock=clock,
+            clock=common.clock,
             guard=delivery_access_guard,
         ),
         delivery_list_deliveries=ListDeliveriesUseCase(
             deliveries=delivery_deliveries,
             timezones=delivery_timezones,
-            clock=clock,
+            clock=common.clock,
             guard=delivery_access_guard,
         ),
         delivery_erase_customer_data=EraseCustomerDataUseCase(
             deliveries=delivery_deliveries,
-            clock=clock,
+            clock=common.clock,
         ),
         delivery_cancel_run=CancelRunUseCase(
             runs=delivery_runs,
             deliveries=delivery_deliveries,
-            clock=clock,
+            clock=common.clock,
             guard=delivery_access_guard,
         ),
         delivery_create_run=CreateRunUseCase(
             runs=delivery_runs,
             deliveries=delivery_deliveries,
             couriers=delivery_couriers,
-            ids=id_generator,
-            clock=clock,
+            ids=common.id_generator,
+            clock=common.clock,
             guard=delivery_access_guard,
         ),
         delivery_depart_run=DepartRunUseCase(
             runs=delivery_runs,
             deliveries=delivery_deliveries,
             couriers=delivery_couriers,
-            clock=clock,
+            clock=common.clock,
             guard=delivery_access_guard,
         ),
         delivery_get_run=GetRunUseCase(
@@ -2587,13 +2105,13 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             runs=delivery_runs,
             deliveries=delivery_deliveries,
             timezones=delivery_timezones,
-            clock=clock,
+            clock=common.clock,
             guard=delivery_access_guard,
         ),
         delivery_record_stop_outcome=RecordStopOutcomeUseCase(
             runs=delivery_runs,
             deliveries=delivery_deliveries,
-            clock=clock,
+            clock=common.clock,
             guard=delivery_access_guard,
         ),
         delivery_update_run=UpdateRunUseCase(
@@ -2609,7 +2127,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             runs=delivery_runs,
             links=delivery_links,
             issuer=delivery_link_issuer,
-            clock=clock,
+            clock=common.clock,
             guard=delivery_access_guard,
         ),
         delivery_revoke_courier_link=RevokeCourierLinkUseCase(
@@ -2622,14 +2140,14 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             access=delivery_courier_access,
             runs=delivery_runs,
             deliveries=delivery_deliveries,
-            clock=clock,
+            clock=common.clock,
         ),
         delivery_import_pos_orders=ImportPosOrdersUseCase(
             pos=delivery_pos_orders,
-            orders=PostgresPosOrderRepository(engine),
+            orders=PostgresPosOrderRepository(common.engine),
             timezones=delivery_timezones,
-            ids=id_generator,
-            clock=clock,
+            ids=common.id_generator,
+            clock=common.clock,
             guard=delivery_access_guard,
         ),
         delivery_access_guard=delivery_access_guard,
@@ -2657,13 +2175,13 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             invoices=inventory_invoices,
             links=inventory_links,
             ingredients=inventory_ingredients,
-            ids=id_generator,
-            clock=clock,
+            ids=common.id_generator,
+            clock=common.clock,
             guard=inventory_access_guard,
         ),
         inventory_reverse_invoice=ReverseInvoiceUseCase(
             invoices=inventory_invoices,
-            clock=clock,
+            clock=common.clock,
             guard=inventory_access_guard,
         ),
         inventory_set_not_stock=SetNotStockUseCase(
@@ -2674,15 +2192,15 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             signups=billing_signups,
             accounts=billing_owner_accounts,
             link_issuer=billing_signup_links,
-            email_sender=sender,
-            id_generator=id_generator,
-            clock=clock,
+            email_sender=common.email_sender,
+            id_generator=common.id_generator,
+            clock=common.clock,
             limits=SignupLimits(
                 per_origin=cfg.signup_max_per_origin,
                 per_email=cfg.signup_max_per_email,
                 window=SIGNUP_WINDOW,
             ),
-            link_ttl=invitation_ttl,
+            link_ttl=timedelta(hours=cfg.invitation_token_ttl_hours),
             terms_version=cfg.signup_terms_version,
             base_url=cfg.app_base_url,
         ),
@@ -2691,7 +2209,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             accounts=billing_owner_accounts,
             link_issuer=billing_signup_links,
             plan=billing_plan,
-            clock=clock,
+            clock=common.clock,
         ),
         signup_enabled=cfg.signup_enabled,
         billing_get_signup_availability=GetSignupAvailabilityUseCase(
@@ -2701,15 +2219,18 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             subscriptions=billing_subscriptions,
             restaurants=billing_restaurants,
             plan=billing_plan,
-            clock=clock,
+            clock=common.clock,
             guard=billing_access_guard,
             charges=billing_charges,
-            id_generator=id_generator,
+            id_generator=common.id_generator,
             provider=billing_provider,
         ),
         billing_handle_payment_notice=(
             HandlePaymentNoticeUseCase(
-                charges=billing_charges, provider=billing_provider, plan=billing_plan, clock=clock
+                charges=billing_charges,
+                provider=billing_provider,
+                plan=billing_plan,
+                clock=common.clock,
             )
             if billing_provider is not None
             else None
@@ -2726,7 +2247,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             ingredients=inventory_ingredients,
             timezones=inventory_timezones,
             depletions=inventory_depletions,
-            clock=clock,
+            clock=common.clock,
             guard=inventory_access_guard,
         ),
         inventory_get_sales_depletion=GetSalesDepletionUseCase(
@@ -2737,7 +2258,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             timezones=inventory_timezones,
             depletions=inventory_depletions,
             authors=inventory_authors,
-            clock=clock,
+            clock=common.clock,
             guard=inventory_access_guard,
         ),
         inventory_clear_reorder_point=ClearReorderPointUseCase(
@@ -2777,9 +2298,7 @@ def wire_command_dependencies(settings: Settings) -> CommandDependencies:
     """
     engine = build_engine(settings.database_url)
     deps = wire_dependencies(settings, email_sender=RefusingSender(), engine=engine)
-    system_actors = IdentitySystemActorFacade(
-        IssueSystemActorUseCase(PostgresRestaurantRepository(engine))
-    )
+    system_actors = wire_identity_command(engine)
     return CommandDependencies(
         sales_sync=SalesSyncJob(
             list_units=deps.pos_list_linked_units,
@@ -2818,33 +2337,8 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
     `create_engine` não abre conexão, então registrar um segundo router não muda
     o comportamento de boot: montar o grafo continua não exigindo banco no ar.
     """
-    overrides: dict[Callable[..., Any], Callable[..., Any]] = {
-        router_module._get_authenticate_user: lambda: deps.identity_authenticate_user,
-        router_module._get_refresh_session: lambda: deps.identity_refresh_session,
-        router_module._get_revoke_session: lambda: deps.identity_revoke_session,
-        router_module._get_provision_restaurant: lambda: deps.identity_provision_restaurant,
-        router_module._get_create_unit: lambda: deps.identity_create_unit,
-        router_module._get_update_unit: lambda: deps.identity_update_unit,
-        router_module._get_create_user: lambda: deps.identity_create_user,
-        router_module._get_list_users: lambda: deps.identity_list_users,
-        router_module._get_update_user_access: lambda: deps.identity_update_user_access,
-        router_module._get_change_account_status: lambda: deps.identity_change_account_status,
-        router_module._get_get_my_account: lambda: deps.identity_get_my_account,
-        router_module._get_change_my_name: lambda: deps.identity_change_my_name,
-        router_module._get_start_impersonation: lambda: deps.identity_start_impersonation,
-        router_module._get_list_platform_restaurants: (
-            lambda: deps.identity_list_platform_restaurants
-        ),
-        router_module._get_invite_user: lambda: deps.identity_invite_user,
-        router_module._get_invite_owner: lambda: deps.identity_invite_owner,
-        router_module._get_correct_owner_email: lambda: deps.identity_correct_owner_email,
-        router_module._get_reissue_setup_link: lambda: deps.identity_reissue_setup_link,
-        router_module._get_request_password_reset: (lambda: deps.identity_request_password_reset),
-        router_module._get_set_password_with_token: (lambda: deps.identity_set_password_with_token),
-        router_module._get_guard: lambda: deps.identity_guard,
-        router_module._get_get_module_settings: lambda: deps.identity_get_module_settings,
-        router_module._get_update_module_settings: lambda: deps.identity_update_module_settings,
-    }
+    identity = wire_identity_http(deps.identity)
+    overrides: dict[Callable[..., Any], Callable[..., Any]] = {}
 
     # As 17 entradas de staff: os 16 use cases mais o guard. Escritas uma a uma,
     # como as de identity, e não derivadas por convenção de nome: o wiring é o
@@ -3235,9 +2729,12 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         }
     )
 
+    for block in (identity,):
+        overrides.update(block.dependency_overrides)
+
     return HttpWiring(
         routers=(
-            router_module.router,
+            *identity.routers,
             staff_router_module.router,
             scheduling_router_module.router,
             catalog_router_module.router,
@@ -3263,7 +2760,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             delivery_pos_import_router_module.router,
         ),
         register_error_handlers=(
-            error_handlers_module.register_identity_error_handlers,
+            *identity.register_error_handlers,
             staff_error_handlers_module.register_staff_error_handlers,
             scheduling_error_handlers_module.register_scheduling_error_handlers,
             catalog_error_handlers_module.register_catalog_error_handlers,
