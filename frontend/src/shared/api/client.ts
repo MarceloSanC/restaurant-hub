@@ -12,6 +12,8 @@ export interface RequestOptions {
   body?: unknown
   query?: Record<string, QueryValue>
   signal?: AbortSignal
+  /** Cabeçalhos próprios da rota (o `Table-Code` do cliente na mesa). */
+  headers?: Record<string, string>
   /** `false` para rotas públicas (login, refresh, definir senha). Default: `true`. */
   auth?: boolean
   /** `true` para rota na raiz do servidor, fora de `/api/v1` (hoje só `GET /health`). */
@@ -90,7 +92,7 @@ export async function apiFetch<TResponse>(path: string, options: RequestOptions 
 }
 
 async function send(path: string, options: RequestOptions, useAuth: boolean): Promise<TransportResponse> {
-  const headers: Record<string, string> = { Accept: 'application/json' }
+  const headers: Record<string, string> = { Accept: 'application/json', ...options.headers }
   if (options.body !== undefined) headers['Content-Type'] = options.body instanceof Blob ? options.body.type : 'application/json'
   const token = useAuth ? auth?.getAccessToken() : null
   if (token) headers.Authorization = `Bearer ${token}`

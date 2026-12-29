@@ -14,6 +14,7 @@ import { Input } from '@/shared/ui/input'
 import { Page, PageHeader } from '@/shared/ui/page'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
+import { useModules } from '@/entities/modules'
 import { useSession } from '@/entities/session'
 import { productsApi, productsKeys } from './api'
 import { ProductDialog, type ProductTarget } from './components/ProductDialog'
@@ -26,7 +27,9 @@ const collator = new Intl.Collator('pt-BR', { numeric: true })
 
 /** `/produtos` — o que o restaurante vende, por grupo (Stage 9.1 do backend). */
 export function ProductsPage() {
-  const { can } = useSession()
+  const { can, tenantId } = useSession()
+  // A ficha técnica é do Estoque; com ele desligado, o cadastro segue servindo ao cardápio.
+  const recipes = useModules(tenantId).preferences.inventory
   const allowed = can('manage_products')
   const [params, setParams] = useSearchParams()
   const [target, setTarget] = useState<ProductTarget | null>(null)
@@ -39,10 +42,10 @@ export function ProductsPage() {
     enabled: allowed,
   })
 
-  const onlyNoRecipe = params.get(PARAM.noRecipe) === '1'
+  const onlyNoRecipe = recipes && params.get(PARAM.noRecipe) === '1'
   // Leitura à parte: se ela falhar, a lista de produtos continua servindo, só sem o selo e o filtro.
-  const withoutRecipe = useQuery({ queryKey: productsKeys.withoutRecipe(), queryFn: productsApi.withoutRecipe, enabled: allowed })
-  const noRecipe = useMemo(() => new Set(withoutRecipe.data?.map((p) => p.product_id)), [withoutRecipe.data])
+  const withoutRecipe = useQuery({ queryKey: productsKeys.withoutRecipe(), queryFn: productsApi.withoutRecipe, enabled: allowed && recipes })
+  const noRecipe = useMemo(() => new Set(recipes ? withoutRecipe.data?.map((p) => p.product_id) : []), [recipes, withoutRecipe.data])
 
   const all = products.data
   const groups = useMemo(
@@ -170,7 +173,7 @@ export function ProductsPage() {
               Nenhum produto combina com a busca.
             </EmptyState>
           ) : (
-            <ProductGroups products={visible} noRecipe={noRecipe} onEdit={(product) => setTarget({ product })} />
+            <ProductGroups products={visible} recipes={recipes} noRecipe={noRecipe} onEdit={(product) => setTarget({ product })} />
           )}
         </>
       )}
@@ -182,13 +185,15 @@ export function ProductsPage() {
 
 interface GroupsProps {
   products: Product[]
+  /** A ficha técnica está ao alcance (módulo Estoque ligado). */
+  recipes: boolean
   /** Os produtos à venda que ainda não têm ficha técnica. */
   noRecipe: ReadonlySet<string>
   onEdit: (product: Product) => void
 }
 
 /** Um bloco por grupo, em ordem de nome; os sem grupo no fim. */
-function ProductGroups({ products, noRecipe, onEdit }: GroupsProps) {
+function ProductGroups({ products, recipes, noRecipe, onEdit }: GroupsProps) {
   // "Sem grupo" é ausência, nunca texto vazio (o backend o recusa): a chave vazia não colide.
   const groups = [...groupBy(products, (product) => product.group ?? '')].sort(([a], [b]) =>
     a === '' ? 1 : b === '' ? -1 : collator.compare(a, b),
@@ -203,14 +208,14 @@ function ProductGroups({ products, noRecipe, onEdit }: GroupsProps) {
       </h2>
       <ul aria-labelledby={`product-group-${index}`} className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         {items.map((product) => (
-          <ProductCard key={product.id} product={product} noRecipe={noRecipe.has(product.id)} onEdit={() => onEdit(product)} />
+          <ProductCard key={product.id} product={product} recipes={recipes} noRecipe={noRecipe.has(product.id)} onEdit={() => onEdit(product)} />
         ))}
       </ul>
     </section>
   ))
 }
 
-function ProductCard({ product, noRecipe, onEdit }: { product: Product; noRecipe: boolean; onEdit: () => void }) {
+function ProductCard({ product, recipes, noRecipe, onEdit }: { product: Product; recipes: boolean; noRecipe: boolean; onEdit: () => void }) {
   const { search } = useLocation()
   return (
     <li className={cn('flex min-w-0 flex-col gap-1 rounded-lg border border-border p-3 shadow-xs', product.active ? 'bg-card' : 'bg-muted')}>
@@ -225,12 +230,14 @@ function ProductCard({ product, noRecipe, onEdit }: { product: Product; noRecipe
         </span>
       </div>
       <div className="-mx-1.5 -mb-1.5 flex justify-end gap-1">
-        <Button asChild variant="ghost" size="sm" className="h-9">
-          <Link to={`/produtos/${product.id}/ficha`} state={{ search } satisfies FromProducts} aria-label={`Ficha técnica de ${product.name}`}>
-            <ClipboardList aria-hidden />
-            Ficha
-          </Link>
-        </Button>
+        {recipes && (
+          <Button asChild variant="ghost" size="sm" className="h-9">
+            <Link to={`/produtos/${product.id}/ficha`} state={{ search } satisfies FromProducts} aria-label={`Ficha técnica de ${product.name}`}>
+              <ClipboardList aria-hidden />
+              Ficha
+            </Link>
+          </Button>
+        )}
         <Button variant="ghost" size="sm" className="h-9" aria-label={`Editar ${product.name}`} onClick={onEdit}>
           <Pencil aria-hidden />
           Editar

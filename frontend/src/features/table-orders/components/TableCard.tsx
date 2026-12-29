@@ -8,10 +8,11 @@ import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/shared/ui/menu'
 import { toast } from '@/shared/ui/misc'
+import { tableTitle } from '@/entities/table-orders'
 import { tableOrdersApi } from '../api'
 import { useRefreshTableOrders } from '../hooks'
 import { tableOrdersErrorMessage } from '../lib/messages'
-import { elapsedSince, tableTitle } from '../lib/status'
+import { elapsedSince } from '../lib/status'
 
 export type TableAction = 'rename' | 'rotate' | 'deactivate'
 

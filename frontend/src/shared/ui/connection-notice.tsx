@@ -1,7 +1,7 @@
 import { WifiOff } from 'lucide-react'
 import { formatInstantTime } from '@/shared/lib/format'
-import { Button } from '@/shared/ui/button'
-import type { Polled } from '../hooks'
+import type { Polled } from '@/shared/lib/usePolled'
+import { Button } from './button'
 
 /**
  * Dado velho na tela sem ninguém saber é o erro caro aqui: o aviso diz de que hora é o que se vê.

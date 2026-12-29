@@ -229,9 +229,9 @@ export const MODULE_DETAILS: Record<ModuleId, ModuleDetails> = {
   },
   'table-orders': {
     summary:
-      'As mesas de cada unidade: abrir o atendimento, lançar os pedidos pelo cardápio, ver a conta e encerrar. Cada pedido cai na fila da cozinha, que anda de recebido a entregue numa tela fixa ou no celular. Cada mesa tem um QR code para imprimir; a página em que o cliente pede sozinho vem na próxima entrega.',
+      'As mesas de cada unidade: abrir o atendimento, lançar os pedidos pelo cardápio, ver a conta e encerrar. Cada pedido cai na fila da cozinha, que anda de recebido a entregue numa tela fixa ou no celular. Cada mesa tem um QR code para imprimir: com a mesa aberta pela equipe, o cliente vê o cardápio, pede e acompanha pelo próprio celular.',
     businessResult: 'O pedido chega à cozinha sem papel, e todo mundo vê a mesma conta da mesa.',
-    stages: 'Stages 11.1 a 11.4 do backend; a página do cliente e a edição do cardápio vêm na 11.2 do frontend',
+    stages: 'Stages 11.1 a 11.4 do backend',
     dependencies: [
       {
         label: 'Cardápio com preço',
@@ -256,6 +256,20 @@ export const MODULE_DETAILS: Record<ModuleId, ModuleDetails> = {
         to: (unitId) => `/u/${unitId}/cozinha`,
         needsUnit: true,
         permission: 'operate_ordering',
+      },
+      {
+        label: 'Cardápio da unidade',
+        description: 'O que está à venda, para marcar o que esgotou.',
+        to: (unitId) => `/u/${unitId}/cardapio`,
+        needsUnit: true,
+        permission: 'operate_menu',
+      },
+      {
+        label: 'Editar o cardápio',
+        description: 'Preço, descrição, ordem e o que aparece, em todas as unidades.',
+        to: () => '/cardapio',
+        needsUnit: false,
+        permission: 'manage_products',
       },
     ],
   },

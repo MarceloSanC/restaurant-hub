@@ -90,6 +90,7 @@ export function seedOrdering(ids: SeedIds): {
       description: description ?? null,
       position: i,
       on_menu: price !== null,
+      version: 1,
     })),
     soldOut: [{ unit_id: ids.centro, product_id: product(5) }],
     diningTables: [

@@ -320,6 +320,10 @@ export type SupplierItemLink = Schemas['SupplierItemLinkResponse']
 /** Só o produto ativo, posto no cardápio e com preço; o esgotado vem marcado. Preço em texto decimal (`"12.50"`). */
 export type UnitMenu = Schemas['UnitMenuResponse']
 export type MenuProduct = Schemas['OfferedProductResponse']
+/** O cardápio de um produto, para quem edita; vale em todas as unidades. Versão 0 é "nunca gravado". */
+export type MenuItem = Schemas['MenuItemResponse']
+export type MenuItemPage = Schemas['MenuItemPageResponse']
+export type EditMenuItemRequest = Schemas['EditMenuItemRequest']
 
 // ── identity: módulos ligados (Stage 13.6 do backend) ───────────────────────
 /** Cada módulo do produto e se está ligado; `version` volta na edição como `expected_version`. */
@@ -338,9 +342,19 @@ export type TableServiceDetail = Schemas['TableServiceDetailResponse']
 export type OrderStatus = Schemas['OrderStatus']
 /** `version` volta na mudança de estado como `expected_version`. */
 export type TableOrder = Schemas['OrderResponse']
+/** Um item a lançar; nome e preço quem põe é o servidor. */
 export type OrderItemRequest = Schemas['OrderItemRequest']
 export type ChangeOrderStatusRequest = Schemas['ChangeOrderStatusRequest']
 export type QueuedOrder = Schemas['QueuedOrderResponse']
+
+// ── ordering: o cliente na mesa, sem login (Stage 11.4 do backend) ──────────
+/** `visit_id` é o atendimento aberto e volta no pedido; nulo enquanto a equipe não abre a mesa. */
+export type CustomerMenu = Schemas['CustomerMenuResponse']
+/** Só os pedidos do atendimento aberto agora; `total` é a conta, sem os cancelados. */
+export type CustomerOrders = Schemas['CustomerOrdersResponse']
+export type CustomerOrder = Schemas['CustomerOrderResponse']
+/** `request_id` é sorteado no aparelho a cada envio: repetir com o mesmo não cria outro pedido. */
+export type PlaceCustomerOrderRequest = Schemas['PlaceCustomerOrderRequest']
 
 // ── billing: assinatura do restaurante e cobrança (Stages 13.2 e 13.3 do backend) ──
 // Dinheiro viaja em texto decimal com ponto e duas casas (`"150.00"`), nos dois sentidos.

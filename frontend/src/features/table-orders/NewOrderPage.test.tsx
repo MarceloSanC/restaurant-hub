@@ -76,24 +76,6 @@ describe('NewOrderPage', () => {
     expect(leave()).toBe(false)
   })
 
-  it('servidor anterior à Stage 11.4 recusa a forma nova sem gravar: vai uma vez com nome e preço do cardápio', async () => {
-    const user = await open()
-    await pick(user, /Suco de laranja/)
-    const spy = spyOnTransport()
-    spy.intercept((r) => {
-      if (!isPost(r)) return undefined
-      const { items } = r.body as { items: Array<Record<string, unknown>> }
-      const old = items.every((i) => 'name' in i && 'unit_price' in i)
-      return old ? { status: 201, body: {} } : { status: 422, body: { detail: 'corpo inválido', type: 'validation_error' } }
-    })
-    await user.click(send())
-    await screen.findByTestId('onde')
-    expect(spy.requests.filter(isPost).map((r) => r.body)).toEqual([
-      { items: [{ product_id: PRODUCT(7), quantity: 1, note: null }] },
-      { items: [{ product_id: PRODUCT(7), quantity: 1, note: null, name: 'Suco de laranja', unit_price: '12.00' }] },
-    ])
-  })
-
   it('esgotado não entra no pedido; o que esgota no meio é marcado e bloqueia o envio até sair', async () => {
     const user = await open()
     expect(within(await menu()).getByRole('button', { name: /Nhoque ao sugo/ })).toBeDisabled()
@@ -154,5 +136,6 @@ describe('NewOrderPage', () => {
     })
     expect(await screen.findByText('O cardápio desta unidade está vazio')).toBeInTheDocument()
     expect(screen.getByText(/Fale com o gerente ou com o dono/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Montar o cardápio' })).toBeNull()
   })
 })

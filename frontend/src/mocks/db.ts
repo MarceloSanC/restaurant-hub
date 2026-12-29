@@ -183,6 +183,8 @@ export interface MockMenuItem {
   description: string | null
   position: number
   on_menu: boolean
+  /** Ausente no banco salvo pelo navegador antes da edição do cardápio existir. */
+  version?: number
 }
 
 /** Módulos ligados (Stage 13.6); restaurante sem linha aqui nunca gravou a escolha. */
@@ -209,6 +211,8 @@ export interface MockTableOrder {
   service_id: string
   table_id: string
   author_id: string | null
+  /** A chave do envio do cliente na mesa; não sai em resposta nenhuma. */
+  request_key?: string
   items: Array<{ product_id: string; name: string; unit_price: number; quantity: number; note: string | null }>
   placed_at: string
   status: OrderStatus

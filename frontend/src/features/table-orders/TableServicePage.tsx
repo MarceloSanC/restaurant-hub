@@ -7,19 +7,19 @@ import { formatCurrency, formatInstant, formatInstantTime } from '@/shared/lib/f
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Callout } from '@/shared/ui/callout'
+import { ConnectionNotice } from '@/shared/ui/connection-notice'
 import { Page, PageHeader } from '@/shared/ui/page'
 import { PageSkeleton } from '@/shared/ui/skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
 import { useSession } from '@/entities/session'
+import { OrderItems, STATUS_BADGE, STATUS_LABELS, tableTitle } from '@/entities/table-orders'
 import { CancelOrderDialog } from './components/CancelOrderDialog'
 import { CloseServiceDialog } from './components/CloseServiceDialog'
-import { ConnectionNotice } from './components/ConnectionNotice'
 import { OrderingGate } from './components/OrderingGate'
-import { OrderItems } from './components/OrderItems'
 import { OrderStepButton } from './components/OrderStepButton'
 import { useNow, useTableService } from './hooks'
 import { tableOrdersErrorMessage } from './lib/messages'
-import { elapsedSince, isPending, STATUS_BADGE, STATUS_LABELS, tableTitle } from './lib/status'
+import { elapsedSince, isPending } from './lib/status'
 
 /** `/u/:unitId/mesas/atendimento/:serviceId` — os pedidos da mesa, a conta e o encerramento (Stage 11.1). */
 export function TableServicePage() {

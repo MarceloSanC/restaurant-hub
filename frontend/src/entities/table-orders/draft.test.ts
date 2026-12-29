@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MenuProduct, UnitMenu } from '@/shared/api/schema'
-import { addProduct, checkLines, toOrderLines, totalOf, type DraftLine } from './draft'
+import { addProduct, checkLines, toOrderItems, totalOf, type DraftLine } from './draft'
 
 const product = (id: string, over: Partial<MenuProduct> = {}): MenuProduct => ({
   product_id: id,
@@ -34,21 +34,21 @@ describe('checkLines', () => {
   it('usa o preço de agora e marca o que esgotou ou saiu do cardápio', () => {
     const lines = [line(), line({ key: 2, product: product('b') }), line({ key: 3, product: product('c') })]
     const checked = checkLines(lines, menuOf(product('a', { price: '12.50' }), product('b', { sold_out: true })))
-    expect(checked.map((l) => [l.product.price, l.problem])).toEqual([
-      ['12.50', null],
-      ['10.00', 'sold_out'],
-      ['10.00', 'off_menu'],
+    expect(checked.map((l) => [l.product.price, l.priceWas, l.problem])).toEqual([
+      ['12.50', '10.00', null],
+      ['10.00', null, 'sold_out'],
+      ['10.00', null, 'off_menu'],
     ])
   })
 })
 
-describe('totalOf e toOrderLines', () => {
+describe('totalOf e toOrderItems', () => {
   it('soma em centavos, sem erro de ponto flutuante', () => {
-    expect(totalOf([line({ product: product('a', { price: '0.10' }), quantity: 3 })])).toBe(0.3)
-    expect(totalOf([line({ product: product('a', { price: '1.15' }), quantity: 99 }), line({ quantity: 2 })])).toBe(133.85)
+    expect(totalOf([line({ product: product('a', { price: '0.10' }), quantity: 3 })])).toBe('0.30')
+    expect(totalOf([line({ product: product('a', { price: '1.15' }), quantity: 99 }), line({ quantity: 2 })])).toBe('133.85')
   })
 
   it('observação em branco vira nula', () => {
-    expect(toOrderLines([line({ note: '  ' }), line({ note: ' sem sal ' })]).map((l) => l.note)).toEqual([null, 'sem sal'])
+    expect(toOrderItems([line({ note: '  ' }), line({ note: ' sem sal ' })]).map((l) => l.note)).toEqual([null, 'sem sal'])
   })
 })

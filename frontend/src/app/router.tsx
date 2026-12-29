@@ -43,6 +43,8 @@ const TablesPage = page(() => import('@/features/table-orders'), 'TablesPage')
 const TableServicePage = page(() => import('@/features/table-orders'), 'TableServicePage')
 const NewOrderPage = page(() => import('@/features/table-orders'), 'NewOrderPage')
 const TableCodesPage = page(() => import('@/features/table-orders'), 'TableCodesPage')
+const UnitMenuPage = page(() => import('@/features/menu'), 'UnitMenuPage')
+const EditMenuPage = page(() => import('@/features/menu'), 'EditMenuPage')
 const KitchenPage = page(() => import('@/features/table-orders'), 'KitchenPage')
 const KitchenScreenPage = page(() => import('@/features/table-orders'), 'KitchenScreenPage')
 const SalesPage = page(() => import('@/features/sales'), 'SalesPage')
@@ -111,11 +113,17 @@ export const routes = [
       // Path FIXO: é o link do e-mail de publicação (`{APP_BASE_URL}/minha-escala?semana=`).
       { path: 'minha-escala', element: <MySchedulePage /> },
       {
+        // O cadastro serve à ficha técnica e ao cardápio.
+        element: <ModuleRoute id="inventory" or="table-orders" />,
+        children: [{ path: 'produtos', element: <ProductsPage /> }],
+      },
+      {
         element: <ModuleRoute id="inventory" />,
-        children: [
-          { path: 'produtos', element: <ProductsPage /> },
-          { path: 'produtos/:productId/ficha', element: <RecipePage /> },
-        ],
+        children: [{ path: 'produtos/:productId/ficha', element: <RecipePage /> }],
+      },
+      {
+        element: <ModuleRoute id="table-orders" />,
+        children: [{ path: 'cardapio', element: <EditMenuPage /> }],
       },
       {
         element: <ModuleRoute id="hub" />,
@@ -165,6 +173,11 @@ export const routes = [
           { path: 'mesas/atendimento/:serviceId', element: <TableServicePage /> },
           { path: 'mesas/atendimento/:serviceId/novo-pedido', element: <NewOrderPage /> },
           { path: 'cozinha', element: <KitchenPage /> },
+          {
+            path: 'cardapio',
+            element: <ModuleRoute id="table-orders" />,
+            children: [{ index: true, element: <UnitMenuPage /> }],
+          },
         ],
       },
       {
