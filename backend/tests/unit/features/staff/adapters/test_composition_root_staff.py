@@ -443,7 +443,7 @@ def test_ca15_o_access_guard_de_staff_e_o_local_sobre_a_fachada_de_acesso() -> N
         for no in ast.parse(_COMPOSITION_ROOT.read_text(encoding="utf-8")).body
         if isinstance(no, ast.ClassDef)
     }
-    assert classes_do_root == {"ApplicationDependencies", "HttpWiring"}
+    assert classes_do_root == {"ApplicationDependencies", "CommandDependencies", "HttpWiring"}
 
 
 def test_ca15_o_guard_de_staff_decide_sobre_o_mesmo_grafo_das_rotas_de_identity() -> None:
