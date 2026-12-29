@@ -11,6 +11,7 @@ subdomain: table-orders
 references:
   - ../../adr/11_1_0001-orders-hang-from-an-attendant-opened-service-and-never-change-their-items.md
   - ../../adr/11_1_0002-every-restaurant-role-operates-ordering-and-managers-manage-tables.md
+  - ../../adr/11_2_0001-one-row-lock-per-table-and-service-and-a-partial-unique-index.md
   - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
 ---
 
@@ -18,9 +19,10 @@ references:
 
 > **Camada teórica**: o *o quê* e o *porquê*. Tabela, rota e código moram na Stage. As decisões
 > estão no [ADR 11.1.0001](../../adr/11_1_0001-orders-hang-from-an-attendant-opened-service-and-never-change-their-items.md)
-> (pedido e atendimento) e no
+> (pedido e atendimento), no
 > [ADR 11.1.0002](../../adr/11_1_0002-every-restaurant-role-operates-ordering-and-managers-manage-tables.md)
-> (acesso).
+> (acesso) e no [ADR 11.2.0001](../../adr/11_2_0001-one-row-lock-per-table-and-service-and-a-partial-unique-index.md)
+> (concorrência e código).
 
 ## 1. Propósito e escopo
 
