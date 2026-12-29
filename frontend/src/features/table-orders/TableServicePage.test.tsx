@@ -5,7 +5,7 @@ import { apiFetch } from '@/shared/api/client'
 import type { TableOrder, TableOverview, TableServiceDetail } from '@/shared/api/schema'
 import { fetchTransport, setTransport } from '@/shared/api/transport'
 import { toast } from '@/shared/ui/misc'
-import { spyOnTransport } from '@/test/helpers'
+import { getDb, spyOnTransport } from '@/test/helpers'
 import { IDS, renderPage } from '@/test/render'
 import { TableServicePage } from './TableServicePage'
 
@@ -46,6 +46,24 @@ describe('TableServicePage', () => {
     expect(badges.map((b) => b.textContent)).toEqual(['Cancelado', 'Em preparo'])
     // Começar e terminar o preparo é da cozinha.
     expect(screen.queryByRole('button', { name: /Marcar como/ })).toBeNull()
+  })
+
+  it('a funcionária vê o nome de quem lançou, sem ler a lista de usuários; sem nome, diz que foi a equipe', async () => {
+    let spy: ReturnType<typeof spyOnTransport> | undefined
+    const authors = [IDS.users.manager, IDS.users.hr]
+    await renderPage(<TableServicePage />, {
+      route: `/u/${IDS.centro}/mesas/atendimento/${SERVICE(5)}`,
+      path: '/u/:unitId/mesas/atendimento/:serviceId',
+      as: 'employee',
+      before: () => {
+        spy = spyOnTransport()
+        getDb().tableOrders.filter((o) => o.service_id === SERVICE(5)).forEach((o, n) => (o.author_id = authors[n] ?? null))
+        for (const account of getDb().users) if (account.id === IDS.users.hr) account.name = null
+      },
+    })
+    expect(await screen.findByText(/^Lançado por Rafael Torres/)).toBeInTheDocument()
+    expect(screen.getByText(/^Lançado pela equipe/)).toBeInTheDocument()
+    expect(spy?.to('/users')).toEqual([])
   })
 
   it('pedido pronto: marca a entrega e a mesa encerra com a conta', async () => {

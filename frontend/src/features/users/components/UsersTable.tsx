@@ -25,11 +25,15 @@ export function UsersTable(props: UsersTableProps) {
   return isDesktop ? <UserRows {...props} /> : <UserCards {...props} />
 }
 
-function UserEmail({ user, actorId }: { user: UserSummary; actorId: string }) {
+/** O nome com o e-mail abaixo; sem nome, só o e-mail. */
+function UserIdentity({ user, actorId }: { user: UserSummary; actorId: string }) {
   return (
-    <div className="flex min-w-52 flex-wrap items-center gap-2">
-      <span className="font-medium wrap-anywhere text-foreground">{user.email}</span>
-      {user.id === actorId && <Badge variant="outline">Você</Badge>}
+    <div className="flex min-w-52 flex-col gap-0.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium wrap-anywhere text-foreground">{user.name ?? user.email}</span>
+        {user.id === actorId && <Badge variant="outline">Você</Badge>}
+      </div>
+      {user.name && <span className="text-sm wrap-anywhere text-muted-foreground">{user.email}</span>}
     </div>
   )
 }
@@ -43,7 +47,7 @@ function UserCards({ users, actor, units }: UsersTableProps) {
         return (
           <li key={user.id} className="flex flex-col gap-3 py-4 last:pb-0">
             <div className="flex flex-col gap-1.5">
-              <UserEmail user={user} actorId={actor.id} />
+              <UserIdentity user={user} actorId={actor.id} />
               <p className="text-sm text-muted-foreground">
                 {ROLE_LABELS[user.role] ?? user.role} · {describeUnits(user, units)}
               </p>
@@ -87,7 +91,7 @@ function UserRows({ users, actor, units }: UsersTableProps) {
           return (
             <TableRow key={user.id}>
               <TableCell>
-                <UserEmail user={user} actorId={actor.id} />
+                <UserIdentity user={user} actorId={actor.id} />
               </TableCell>
               <TableCell className="whitespace-nowrap">{ROLE_LABELS[user.role] ?? user.role}</TableCell>
               <TableCell>{describeUnits(user, units)}</TableCell>

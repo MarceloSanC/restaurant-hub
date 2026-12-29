@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/shared/api/errors'
 import { getTransport, setTransport } from '@/shared/api/transport'
 import { workspaceApi } from '@/entities/workspace'
-import { renderPage, type TestAccount } from '@/test/render'
+import { getDb } from '@/test/helpers'
+import { IDS, renderPage, type TestAccount } from '@/test/render'
 import { AccountPage } from './AccountPage'
 import { systemApi } from './api'
 
@@ -54,6 +55,35 @@ describe('AccountPage (modo demonstração)', () => {
     expect(await screen.findByText('admin@restauranthub.dev', { selector: 'span' })).toBeInTheDocument()
     expect(screen.getByText(/a administração da plataforma não pertence a um restaurante/i)).toBeInTheDocument()
     expect(screen.queryByText('Unidades visíveis')).not.toBeInTheDocument()
+    expect(screen.getByText(/Os restaurantes não o veem/)).toBeInTheDocument()
+  })
+
+  it('a pessoa troca o próprio nome, e em branco o apaga', async () => {
+    await render('employee')
+    const user = userEvent.setup()
+    const field = await screen.findByLabelText('Nome (opcional)')
+    expect(field).toHaveValue('Ana Souza')
+    const nameNow = () => getDb().users.find((account) => account.id === IDS.users.employee)?.name
+    await user.clear(field)
+    await user.type(field, ' Ana S. ')
+    await user.click(screen.getByRole('button', { name: 'Salvar nome' }))
+    await waitFor(() => expect(nameNow()).toBe('Ana S.'))
+    await waitFor(() => expect(field).toHaveValue('Ana S.'))
+    await user.clear(field)
+    await user.click(screen.getByRole('button', { name: 'Salvar nome' }))
+    await waitFor(() => expect(nameNow()).toBeNull())
+  })
+
+  it('o nome que não gravou continua no campo, com o motivo', async () => {
+    await render('manager')
+    const user = userEvent.setup()
+    const field = await screen.findByLabelText('Nome (opcional)')
+    const real = getTransport()
+    setTransport(async (request) => (request.url.endsWith('/me/name') ? { status: 0, body: null } : real(request)))
+    await user.type(field, ' Filho')
+    await user.click(screen.getByRole('button', { name: 'Salvar nome' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/não foi possível conectar à api/i)
+    expect(field).toHaveValue('Rafael Torres Filho')
   })
 
   it('envia o link de redefinição para o próprio e-mail', async () => {

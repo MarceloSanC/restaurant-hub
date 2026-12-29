@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { getTransport, setTransport } from '@/shared/api/transport'
 import { getDb } from '@/test/helpers'
 
 export const RUN = { finished: runId(1), enRoute: runId(2), planned: runId(3) }
@@ -18,6 +19,18 @@ export const runIn = (id: string) => {
   const found = getDb().deliveryRuns.find((run) => run.run_id === id)
   if (!found) throw new Error('saída fora da semente')
   return found
+}
+
+/** O servidor grava o próximo cadastro, e só a resposta não chega. */
+export function loseNextAnswer() {
+  const real = getTransport()
+  let lost = false
+  setTransport(async (request) => {
+    const response = await real(request)
+    if (request.method !== 'POST' || lost) return response
+    lost = true
+    throw new TypeError('sem rede')
+  })
 }
 
 export type User = ReturnType<typeof userEvent.setup>

@@ -1,7 +1,7 @@
 import { Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { StockEntry, StockItem } from '@/shared/api/schema'
+import type { ListedStockEntry, StockEntry, StockItem } from '@/shared/api/schema'
 import { formatDate, formatInstant } from '@/shared/lib/format'
 import { cn } from '@/shared/lib/utils'
 import { Badge } from '@/shared/ui/badge'
@@ -13,7 +13,7 @@ import { Skeleton } from '@/shared/ui/skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
 import { depletionPath, formatQuantity, useRefreshStock } from '@/entities/inventory'
 import { useSession } from '@/entities/session'
-import { useAuthorName } from '@/entities/users'
+import { useAuthorLabel } from '@/entities/users'
 import { stockApi } from '../api'
 import { useReorderPoints, useStockEntries } from '../hooks'
 import { reversalState } from '../lib/ledger'
@@ -37,7 +37,7 @@ export function HistorySheet({ unitId, item, onClose }: { unitId: string; item: 
 function History({ unitId, item, onClose }: { unitId: string; item: StockItem; onClose: () => void }) {
   const { can } = useSession()
   const history = useStockEntries(unitId, item.ingredient_id)
-  const authorName = useAuthorName()
+  const authorLabel = useAuthorLabel()
   const entries = history.data?.pages.flat() ?? []
   const canRename = can('manage_tenant')
   // Com lançamento aqui, o servidor recusaria; com lançamento só em outra unidade, a recusa explica.
@@ -85,7 +85,14 @@ function History({ unitId, item, onClose }: { unitId: string; item: StockItem; o
           </p>
           <ol aria-label="Histórico" className="flex flex-col divide-y divide-border">
             {entries.map((entry) => (
-              <EntryRow key={entry.number} unitId={unitId} item={item} entry={entry} entries={entries} author={authorName(entry.recorded_by)} />
+              <EntryRow
+                key={entry.number}
+                unitId={unitId}
+                item={item}
+                entry={entry}
+                entries={entries}
+                author={authorLabel(entry.recorded_by, entry.recorded_by_name)}
+              />
             ))}
           </ol>
           {history.isFetchNextPageError && <ErrorState error={history.error} onRetry={() => void history.fetchNextPage()} />}
@@ -146,8 +153,8 @@ function EntryRow({
 }: {
   unitId: string
   item: StockItem
-  entry: StockEntry
-  entries: readonly StockEntry[]
+  entry: ListedStockEntry
+  entries: readonly ListedStockEntry[]
   author: string
 }) {
   const state = reversalState(entry, entries)

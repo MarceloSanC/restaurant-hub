@@ -236,8 +236,8 @@ describe('StockPage — histórico e estorno', () => {
     const rows = within(within(sheet).getByRole('list', { name: 'Histórico' })).getAllByRole('listitem')
     expect(rows).toHaveLength(4)
     expect(rows[0]).toHaveTextContent(/nº 4.*Entrada.*\+10 kg.*Saldo depois: 22,5 kg/)
-    // A entrada da semente é do dono, que o gerente não enxerga na lista de contas.
-    expect(await within(rows[0] as HTMLElement).findByText('Conta fora do seu acesso')).toBeInTheDocument()
+    // A entrada da semente é do dono, que o gerente não enxerga na lista de contas: o nome vem no lançamento.
+    expect(within(rows[0] as HTMLElement).getByText('Sílvio Barros')).toBeInTheDocument()
     expect(rows[1]).toHaveTextContent(/nº 3.*Contagem.*12,5 kg.*Diferença de -6 kg.*Você/)
     expect(rows[2]).toHaveTextContent('Amassados na entrega')
     expect(rows[0]?.querySelector('time')).toHaveAttribute('datetime')
@@ -274,11 +274,14 @@ describe('StockPage — histórico e estorno', () => {
     expect(await screen.findByText('Repor quando chegar a 12,5 kg')).toBeInTheDocument()
   })
 
-  it('o dono vê o e-mail de quem lançou', async () => {
+  it('conta sem nome: diz que falta o nome, sem mostrar o id nem o e-mail', async () => {
     const user = userEvent.setup()
     await render('owner')
+    for (const account of getServerDb().users) if (account.id === IDS.users.manager) account.name = null
     const sheet = await openHistory(user, 'Muçarela')
-    expect(await within(sheet).findByText('gerente@bellavista.dev')).toBeInTheDocument()
+    expect((await within(sheet).findAllByText('Nome não informado')).length).toBeGreaterThan(0)
+    expect(sheet).not.toHaveTextContent(IDS.users.manager)
+    expect(sheet).not.toHaveTextContent('gerente@bellavista.dev')
   })
 
   it('estorna o que veio depois da última contagem, uma vez; o de antes não oferece', async () => {

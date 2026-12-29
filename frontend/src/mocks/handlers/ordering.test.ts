@@ -88,6 +88,18 @@ describe('atendimento', () => {
     expect(await failure(send(item({ quantity: 2 })))).toMatchObject({ status: 409, code: 'order_request_reused' })
   })
 
+  it('a leitura traz o nome de quem lançou, para a funcionária também; a escrita, não', async () => {
+    const service = await open(await newTable('Varanda'))
+    expect(await place(service, item())).not.toHaveProperty('author_name')
+    await loginAs('employee')
+    const names = async () => (await get<TableServiceDetail>(`/table-services/${service.service_id}`)).orders.map((order) => order.author_name)
+    expect(await names()).toEqual(['Rafael Torres'])
+    const queue = await get<QueuedOrder[]>('/kitchen-queue')
+    expect(queue.find(({ order }) => order.service_id === service.service_id)?.order.author_name).toBe('Rafael Torres')
+    for (const user of getDb().users) if (user.id === IDS.users.manager) user.name = null
+    expect(await names()).toEqual([null])
+  })
+
   it('a conta soma os pedidos sem os cancelados, e só encerra sem pendência', async () => {
     const service = await open(await newTable('A'))
     const kept = await place(service, item({ product_id: productId(6), quantity: 3 }), item({ note: 'Sem gelo' }))

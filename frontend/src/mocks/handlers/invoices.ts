@@ -1,8 +1,8 @@
-import type { InvoiceItemPreview, InvoicePreview, NotStockMark, ReceivedInvoice, SupplierItemLink } from '@/shared/api/schema'
+import type { InvoiceItemPreview, InvoicePreview, ListedInvoice, NotStockMark, ReceivedInvoice, SupplierItemLink } from '@/shared/api/schema'
 import { multiplyDecimals } from '@/shared/lib/decimal'
 import { compareBytes } from '@/shared/lib/utils'
 import { parseXml, xmlChild, xmlText } from '@/shared/lib/xml'
-import { actorOf, authorize, tenantOf } from '../auth'
+import { actorOf, authorize, authorNameOf, tenantOf } from '../auth'
 import { getDb, type MockIngredient, type MockInvoice, type MockNotStockItem, type MockSupplierItemLink } from '../db'
 import { bool, created, HttpError, invalidRequest, notFound, ok, str, unprocessable, type MockRequest, type MockRouter } from '../http'
 import { append, BC, checkNote, clash, exact, ingredientOf, ledgerOf, MAX_THOUSANDTHS, noteOf, queryInt, refuse, SCALE, toIngredient, written } from './inventory'
@@ -208,7 +208,13 @@ export function registerInvoiceHandlers(router: MockRouter): void {
       .sort((a, b) => compareBytes(b.received_at, a.received_at) || compareBytes(b.id, a.id))
     const last = before === null ? -1 : found.findIndex((n) => n.id === before)
     if (before !== null && last < 0) throw notFound(BC, `nota não encontrada: '${before}'`, { code: 'invoice_not_found' })
-    return ok(found.slice(last + 1, last + 1 + limit).map(toInvoice))
+    return ok(
+      found.slice(last + 1, last + 1 + limit).map((invoice): ListedInvoice => ({
+        ...toInvoice(invoice),
+        received_by_name: authorNameOf(invoice.tenant_id, invoice.received_by),
+        reversed_by_name: authorNameOf(invoice.tenant_id, invoice.reversed_by),
+      })),
+    )
   })
 
   router.post('/units/:unitId/invoices/:invoiceId/reversals', (req) => {

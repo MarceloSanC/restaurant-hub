@@ -17,7 +17,7 @@ import { EmptyState, ErrorState } from '@/shared/ui/states'
 import { depletionPath } from '@/entities/inventory'
 import { useModules } from '@/entities/modules'
 import { useSession } from '@/entities/session'
-import { useAuthorName } from '@/entities/users'
+import { useAuthorLabel } from '@/entities/users'
 import { useLinkedCodes, useSalesDay } from '../hooks'
 
 /** O dia aberto: o que foi vendido, de onde veio e o que não tem produto cadastrado. */
@@ -35,14 +35,14 @@ export function DaySheet({ unitId, day, onClose }: { unitId: string; day: IsoDat
 
 function DayDetail({ unitId, day }: { unitId: string; day: IsoDate }) {
   const sales = useSalesDay(unitId, day)
-  const authorName = useAuthorName()
+  const authorLabel = useAuthorLabel()
   const notImported = errorCode(sales.error) === 'sales_day_not_found'
   const { can, tenantId } = useSession()
   const hasStock = useModules(tenantId).preferences.inventory && can('manage_stock')
 
   return (
     <>
-      <DialogHeader title={formatDayLong(day)} description={sales.data ? originOf(sales.data, authorName) : undefined} />
+      <DialogHeader title={formatDayLong(day)} description={sales.data ? originOf(sales.data, authorLabel) : undefined} />
       {/* O dia que passou a "sem venda" também se refaz lá: a baixa anterior volta ao estoque. */}
       {hasStock && sales.data && !notImported && (
         <Button asChild variant="outline" size="sm" className="h-9 self-start">
@@ -86,10 +86,10 @@ function DayDetail({ unitId, day }: { unitId: string; day: IsoDate }) {
   )
 }
 
-function originOf({ source, imported_by, imported_at }: SalesDay, authorName: (id: string) => string): string {
+function originOf({ source, imported_by, imported_by_name, imported_at }: SalesDay, authorLabel: ReturnType<typeof useAuthorLabel>): string {
   const origin = source === 'file' ? 'Arquivo enviado' : 'Sincronizado com o Eyemobile'
   const at = `em ${formatInstant(imported_at)}`
-  return imported_by === null ? `${origin} automaticamente ${at}.` : `${origin} ${at}. Quem: ${authorName(imported_by)}.`
+  return imported_by === null ? `${origin} automaticamente ${at}.` : `${origin} ${at}. Quem: ${authorLabel(imported_by, imported_by_name)}.`
 }
 
 function SoldProducts({ sales }: { sales: SalesDay }) {

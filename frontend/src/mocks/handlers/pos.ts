@@ -3,7 +3,7 @@ import { decodeCsv, parseCsv } from '@/shared/lib/csv'
 import { addDays, dateRange, daysBetween, parseIsoDate, todayIn, type IsoDate } from '@/shared/lib/datetime'
 import { fromCents } from '@/shared/lib/money'
 import { compareBytes } from '@/shared/lib/utils'
-import { actorOf, authorize, tenantOf } from '../auth'
+import { actorOf, authorize, authorNameOf, tenantOf } from '../auth'
 import { getDb, type MockSalesDay } from '../db'
 import {
   asObject,
@@ -176,7 +176,7 @@ export function registerPosHandlers(router: MockRouter): void {
   })
 
   router.get('/units/:unitId/sales/days/:day', (req) => {
-    const { unitId } = salesScope(req)
+    const { actor, unitId } = salesScope(req)
     const day = req.params.day ?? ''
     if (!isDay(day)) throw invalidRequest()
     const found = getDb().salesDays.find((s) => s.unit_id === unitId && s.day === day)
@@ -185,7 +185,8 @@ export function registerPosHandlers(router: MockRouter): void {
     const products = [...found.products]
       .sort((a, b) => compareBytes(a.product_code, b.product_code))
       .map((p) => ({ ...p, amount: fromCents(p.amount) }))
-    return ok({ day, source, imported_by, imported_at, amount: fromCents(amountOf(found.products)), products } satisfies SalesDay)
+    const imported_by_name = authorNameOf(actor.tenant_id, imported_by)
+    return ok({ day, source, imported_by, imported_by_name, imported_at, amount: fromCents(amountOf(found.products)), products } satisfies SalesDay)
   })
 
   router.get('/units/:unitId/sales', (req) => {

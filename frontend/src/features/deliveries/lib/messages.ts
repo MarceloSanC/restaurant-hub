@@ -18,6 +18,8 @@ const BY_CODE: Record<string, string> = {
   run_already_closed: 'Esta saída já foi encerrada ou cancelada: o link não serve mais.',
   stop_already_settled: 'Esta parada já tinha sido marcada. A tela já mostra como ficou.',
   empty_run: 'Inclua pelo menos uma entrega antes de sair.',
+  delivery_request_reused: 'Este envio já tinha criado outra entrega. Confira a lista antes de criar de novo.',
+  courier_request_reused: 'Este envio já tinha cadastrado outro entregador. Confira a lista antes de cadastrar de novo.',
   unit_timezone_unavailable: 'A unidade está sem fuso horário válido, e sem ele não há “hoje”. O dono corrige em Configurações › Restaurante e unidades.',
 }
 
@@ -25,7 +27,23 @@ export function deliveriesErrorMessage(error: unknown): string {
   return BY_CODE[errorCode(error) ?? ''] ?? errorMessage(error)
 }
 
-/** Repetir um cadastro que talvez tenha gravado faria dois; a dúvida é dita em vez de "tente de novo". */
+const DOUBT = {
+  delivery: {
+    same: 'Não deu para confirmar se a entrega foi criada. Pode tentar de novo aqui: o mesmo envio não cria duas.',
+    edited: 'A entrega anterior pode ter sido criada, e esta seria mais uma. Feche e confira a lista antes de enviar.',
+  },
+  courier: {
+    same: 'Não deu para confirmar se o entregador foi cadastrado. Pode tentar de novo aqui: o mesmo envio não cadastra dois.',
+    edited: 'O cadastro anterior pode ter sido gravado, e este seria mais um. Feche e confira a lista antes de enviar.',
+  },
+}
+
+/** Só o envio igual repete a chave. `edited`: o que está na tela já não é o que foi enviado, e mandá-lo criaria mais um. */
+export function resendErrorMessage(error: unknown, edited: boolean, what: keyof typeof DOUBT): string {
+  return isUnconfirmed(error) ? DOUBT[what][edited ? 'edited' : 'same'] : deliveriesErrorMessage(error)
+}
+
+/** A saída não tem chave de envio: repetir uma que talvez tenha gravado faria duas. */
 export function createErrorMessage(error: unknown, what: string): string {
   return isUnconfirmed(error)
     ? `Não deu para confirmar se ${what}. Feche e confira a lista antes de enviar de novo.`

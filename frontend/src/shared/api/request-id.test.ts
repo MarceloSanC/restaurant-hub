@@ -27,10 +27,15 @@ describe('createResend', () => {
     expect(await keyOf(resend, { quantity: '7' })).toBe(other)
   })
 
-  it('gravado, ou recusada a chave, o mesmo conteúdo é um envio novo', async () => {
+  it.each([
+    'entry_request_reused',
+    'order_request_reused',
+    'delivery_request_reused',
+    'courier_request_reused',
+  ])('gravado, ou recusada a chave (%s), o mesmo conteúdo é um envio novo', async (code) => {
     const resend = createResend()
     const saved = await keyOf(resend, 'a')
-    const next = await keyOf(resend, 'a', failure(409, 'entry_request_reused'))
+    const next = await keyOf(resend, 'a', failure(409, code))
     expect(next).not.toBe(saved)
     expect(await keyOf(resend, 'a')).not.toBe(next)
   })

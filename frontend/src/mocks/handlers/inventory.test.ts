@@ -56,6 +56,7 @@ describe('livro', () => {
     const page = (query: Record<string, number>) => apiFetch<StockEntry[]>(`${ledger(id)}/entries`, { query })
     expect((await page({ limit: 2 })).map((e) => e.number)).toEqual([4, 3])
     expect((await page({ limit: 2, before: 3 })).map((e) => e.number)).toEqual([2, 1])
+    expect((await page({ limit: 1 }))[0]).toMatchObject({ recorded_by: IDS.users.manager, recorded_by_name: 'Rafael Torres' })
   })
 
   it('a mesma chave devolve o lançamento já gravado; com outro conteúdo é 409, e em outro insumo é outra', async () => {
@@ -66,6 +67,7 @@ describe('livro', () => {
       post<StockEntry>(`${ledger(id)}/${segment}`, { quantity: '10', note: 'Feira', request_id, ...over })
     const first = await send()
     expect(first).not.toHaveProperty('request_key')
+    expect(first).not.toHaveProperty('recorded_by_name')
     await post(`${ledger(garlic.ingredient_id)}/reversals`, { entry_number: 1 })
     await expect(send({ quantity: '10.000', request_id: request_id.toUpperCase() })).resolves.toEqual(first)
     for (const again of [send({ quantity: '11' }), send({ note: null }), send({}, 'losses')]) {

@@ -45,6 +45,8 @@ export interface MockUnit {
 export interface MockUser {
   id: string
   email: string
+  /** Opcional como no backend (ADR 0.0.0039). */
+  name?: string | null
   role: Role
   tenant_id: string | null
   unit_ids: string[]
@@ -332,6 +334,8 @@ export interface MockBilling {
 export interface MockSignup {
   token: string
   restaurant_name: string
+  /** Ausente nas demos guardadas antes da issue #450. */
+  owner_name?: string
   email: string
 }
 
@@ -360,10 +364,11 @@ export interface MockCourierRun {
   stops: CourierStop[]
 }
 
-export type MockCourier = Courier & { unit_id: string }
+/** `request_key` é a chave do envio que o criou, e não sai em resposta nenhuma. */
+export type MockCourier = Courier & { unit_id: string; request_key?: string }
 
 /** Valor em centavos inteiros: soma exata. */
-export type MockDelivery = Omit<Delivery, 'amount_due'> & { unit_id: string; amount_due: number }
+export type MockDelivery = Omit<Delivery, 'amount_due'> & { unit_id: string; amount_due: number; request_key?: string }
 
 /** A parada guarda a cópia do desfecho; a entrega e o link do mapa saem na leitura. */
 export type MockRunStop = Omit<RunStop, 'delivery' | 'map_url'> & { delivery_id: string }
@@ -451,9 +456,14 @@ export function getDb(): MockDb {
   if (!seedFn) throw new Error('[mock] banco não configurado')
   const stored = persist ? readJson<MockDb | null>(KEY, null) : null
   // O banco salvo antes de uma coleção nova existir a recebe da semente, sem perder o que a pessoa fez.
-  db = stored && stored.version === 1 ? { ...seedFn(), ...stored } : seedFn()
+  const seed = seedFn()
+  db = stored && stored.version === 1 ? { ...seed, ...stored, users: withNames(stored.users, seed.users) } : seed
   return db
 }
+
+/** A conta de demonstração salva antes de haver nome (issue #450) recebe o da semente; o nome apagado é `null` e fica. */
+const withNames = (stored: MockUser[], seed: MockUser[]): MockUser[] =>
+  stored.map((user) => (user.name === undefined ? { ...user, name: seed.find((other) => other.id === user.id)?.name ?? null } : user))
 
 export function saveDb(): void {
   if (persist && db) writeJson(KEY, db)

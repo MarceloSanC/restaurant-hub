@@ -16,6 +16,7 @@ import { Skeleton } from '@/shared/ui/skeleton'
 import { ErrorState } from '@/shared/ui/states'
 import { authApi, ROLE_DESCRIPTIONS, ROLE_LABELS, useSession } from '@/entities/session'
 import { useWorkspace, type Workspace } from '@/entities/workspace'
+import { NameCard } from './components/NameCard'
 
 /** Mesmo regex do backend (catálogo A.7): o servidor faz trim + minúsculas. */
 const emailSchema = z.object({
@@ -38,7 +39,7 @@ function Row({ term, children }: { term: string; children: ReactNode }) {
 }
 
 /**
- * Configurações → Minha conta: quem sou eu neste sistema (papel, restaurante, unidades),
+ * Configurações → Minha conta: quem sou eu neste sistema (nome, papel, restaurante, unidades),
  * até quando a sessão vale, redefinição da própria senha e sair.
  */
 export function AccountPage() {
@@ -97,6 +98,10 @@ export function AccountPage() {
           )}
         </CardContent>
       </Card>
+
+      {workspace.data && (
+        <NameCard name={workspace.data.me.name ?? null} platform={role === 'platform_admin' || workspace.data.impersonatedBy !== null} />
+      )}
 
       {/* `key`: quando o e-mail passa a ser conhecido, o cartão recomeça já com ele. */}
       <PasswordResetCard key={workspace.data?.email ?? 'unknown'} knownEmail={workspace.data?.email ?? null} />

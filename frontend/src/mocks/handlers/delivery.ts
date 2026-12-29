@@ -4,7 +4,7 @@ import { compareBytes } from '@/shared/lib/utils'
 import { actorOf, authorize } from '../auth'
 import { getDb, type MockCourier, type MockCourierRun, type MockDelivery, type MockDeliveryRun, type MockRunStop } from '../db'
 import {
-  asObject, bool, conflict, created, invalidRequest, noContent, notFound, ok, optStr, str, unprocessable, type MockRequest, type MockRouter,
+  asObject, bool, conflict, created, invalidRequest, noContent, notFound, ok, optStr, optUuid, str, unprocessable, type MockRequest, type MockRouter,
 } from '../http'
 import { exact, reais, strictInt, textDefect } from './ordering'
 
@@ -24,8 +24,8 @@ const MAX_STOPS = 50
 const now = () => new Date().toISOString()
 
 // ── o que sai no fio ────────────────────────────────────────────────────────
-const toCourier = ({ unit_id: _unit, ...courier }: MockCourier): Courier => courier
-const toDelivery = ({ unit_id: _unit, amount_due, ...delivery }: MockDelivery): Delivery => ({ ...delivery, amount_due: reais(amount_due) })
+const toCourier = ({ unit_id: _unit, request_key: _key, ...courier }: MockCourier): Courier => courier
+const toDelivery = ({ unit_id: _unit, request_key: _key, amount_due, ...delivery }: MockDelivery): Delivery => ({ ...delivery, amount_due: reais(amount_due) })
 const mapUrl = (address: string) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`
 function toRun({ unit_id, stops, ...run }: MockDeliveryRun): DeliveryRun {
   return {
@@ -114,6 +114,13 @@ function detailsOf(body: Record<string, unknown>): () => Details {
     return { customer: { name, address, phone }, amount_due: Math.round(Number(amount) * 100), note }
   }
 }
+/** O envio repetido só se compara enquanto a entrega não mudou: o conteúdo do primeiro não fica guardado. */
+const sameDetails = (sent: Pick<MockDelivery, 'customer' | 'amount_due' | 'note'>, asked: Details) =>
+  sent.amount_due === asked.amount_due &&
+  sent.note === asked.note &&
+  sent.customer?.name === asked.customer.name &&
+  sent.customer.address === asked.customer.address &&
+  sent.customer.phone === asked.customer.phone
 const DETAILS = ['customer_name', 'address', 'customer_phone', 'amount_due', 'note'] as const
 
 function reasonOf(body: Record<string, unknown>): NotDeliveredReason {
@@ -266,11 +273,18 @@ export function registerDeliveryHandlers(router: MockRouter): void {
   }
 
   router.post('/units/:unitId/couriers', (req) => {
-    const body = exact(req.body, ['name', 'phone'])
-    const [name, phone] = [str(body, 'name'), str(body, 'phone')]
+    const body = exact(req.body, ['name', 'phone', 'request_id'])
+    const [name, phone, request_key] = [str(body, 'name'), str(body, 'phone'), optUuid(body, 'request_id')]
     const unitId = allow(req)
     checkCourier(name, phone)
-    const courier: MockCourier = { courier_id: crypto.randomUUID(), unit_id: unitId, name, phone, active: true, version: 1 }
+    const sent = request_key && getDb().couriers.find((c) => c.unit_id === unitId && c.request_key === request_key)
+    if (sent) {
+      if (sent.version === 1 && (sent.name !== name || sent.phone !== phone)) {
+        throw clash('courier_request_reused', 'esta chave de envio já foi usada em outro cadastro')
+      }
+      return created(toCourier(sent))
+    }
+    const courier: MockCourier = { courier_id: crypto.randomUUID(), unit_id: unitId, name, phone, active: true, version: 1, request_key }
     getDb().couriers.push(courier)
     return created(toCourier(courier))
   })
@@ -296,19 +310,27 @@ export function registerDeliveryHandlers(router: MockRouter): void {
   })
 
   router.post('/units/:unitId/deliveries', (req) => {
-    const details = detailsOf(exact(req.body, DETAILS))
+    const body = exact(req.body, [...DETAILS, 'request_id'])
+    const [read, request_key] = [detailsOf(body), optUuid(body, 'request_id')]
     const unitId = allow(req)
+    const details = read()
+    const sent = request_key && getDb().deliveries.find((d) => d.unit_id === unitId && d.request_key === request_key)
+    if (sent) {
+      if (sent.version === 1 && !sameDetails(sent, details)) throw clash('delivery_request_reused', 'esta chave de envio já foi usada em outra entrega')
+      return created(toDelivery(sent))
+    }
     const delivery: MockDelivery = {
       delivery_id: crypto.randomUUID(),
       unit_id: unitId,
       status: 'pending',
-      ...details(),
+      ...details,
       courier_id: null,
       not_delivered_reason: null,
       created_at: now(),
       dispatched_at: null,
       finished_at: null,
       version: 1,
+      request_key,
     }
     getDb().deliveries.push(delivery)
     return created(toDelivery(delivery))

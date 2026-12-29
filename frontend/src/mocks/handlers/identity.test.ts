@@ -390,7 +390,7 @@ describe('POST /restaurants (A.3.6)', () => {
     expect(created).toEqual({
       id: expect.any(String) as string,
       name: 'Trattoria Nova',
-      owner: { id: expect.any(String) as string, email: 'dona@trattoria.dev', role: 'owner', tenant_id: created.id, unit_ids: [] },
+      owner: { id: expect.any(String) as string, email: 'dona@trattoria.dev', name: null, role: 'owner', tenant_id: created.id, unit_ids: [] },
     })
     expect(created.id).not.toBe(IDS.restaurant)
     // O dono nasce pendente: não entra até definir a senha pelo link do e-mail (72 h).
@@ -414,6 +414,7 @@ describe('POST /restaurants (A.3.6)', () => {
     expect(me).toEqual({
       user_id: created.owner.id,
       email: 'dona@trattoria.dev',
+      name: null,
       role: 'owner',
       restaurant: { id: created.id, name: 'Trattoria Nova' },
       units: [],
@@ -483,7 +484,7 @@ describe('POST /restaurants/{id}/owners (A.3.7)', () => {
   it('admin convida mais um dono (201, pendente, com e-mail)', async () => {
     await loginAs('admin')
     const user = await post<UserResponse>(`/restaurants/${IDS.restaurant}/owners`, { email: 'Socio@BellaVista.dev' })
-    expect(user).toEqual({ id: expect.any(String) as string, email: 'socio@bellavista.dev', role: 'owner', tenant_id: IDS.restaurant, unit_ids: [] })
+    expect(user).toEqual({ id: expect.any(String) as string, email: 'socio@bellavista.dev', name: null, role: 'owner', tenant_id: IDS.restaurant, unit_ids: [] })
     expect(await apiFailure(login('socio@bellavista.dev', PASSWORD))).toMatchObject(UNAUTHORIZED)
     expect((await outbox())[0]).toMatchObject({ to: 'socio@bellavista.dev' })
   })
@@ -702,7 +703,7 @@ describe('POST /users/invitations (A.3.10)', () => {
   it('201 UserResponse SEM token nem link; a conta nasce pendente e o link vai só no e-mail', async () => {
     await loginAs('manager')
     const user = await invite('employee', [IDS.centro])
-    expect(user).toEqual({ id: expect.any(String) as string, email: 'convidado@bellavista.dev', role: 'employee', tenant_id: IDS.restaurant, unit_ids: [IDS.centro] })
+    expect(user).toEqual({ id: expect.any(String) as string, email: 'convidado@bellavista.dev', name: null, role: 'employee', tenant_id: IDS.restaurant, unit_ids: [IDS.centro] })
     expect(JSON.stringify(user)).not.toMatch(/token|definir-senha/)
     expect(await apiFailure(login(user.email, ''))).toMatchObject(UNAUTHORIZED)
     const [mail] = await outbox()
@@ -866,6 +867,7 @@ describe('GET /me (REAL — backend #258, ADR 0.0.0026)', () => {
     expect(await apiFetch<MeResponse>('/me')).toEqual({
       user_id: IDS.users.employee,
       email: TEST_ACCOUNTS.employee,
+      name: 'Ana Souza',
       role: 'employee',
       restaurant: { id: IDS.restaurant, name: 'Cantina Bella Vista' },
       units: [unitOf(IDS.centro, 'Centro')],
@@ -903,6 +905,7 @@ describe('GET /me (REAL — backend #258, ADR 0.0.0026)', () => {
     expect(await apiFetch<MeResponse>('/me')).toEqual({
       user_id: IDS.users.admin,
       email: TEST_ACCOUNTS.admin,
+      name: null,
       role: 'platform_admin',
       restaurant: null,
       units: [],
@@ -957,7 +960,7 @@ describe('lacunas servidas só no mock (previstas): listagem de restaurantes e c
         id: IDS.restaurant,
         name: 'Cantina Bella Vista',
         unit_count: 2,
-        owners: [{ id: IDS.users.owner, email: TEST_ACCOUNTS.owner, role: 'owner', tenant_id: IDS.restaurant, unit_ids: [], status: 'active' }],
+        owners: [{ id: IDS.users.owner, email: TEST_ACCOUNTS.owner, name: 'Sílvio Barros', role: 'owner', tenant_id: IDS.restaurant, unit_ids: [], status: 'active' }],
       },
     ])
     await loginAs('owner')
@@ -1012,6 +1015,41 @@ describe('PATCH /restaurants/{r}/units/{u} (real — backend #236, ADR 0.0.0032)
   })
 })
 
+describe('nome da conta (REAL — backend #437, ADR 0.0.0039)', () => {
+  const rename = (body: unknown) => apiFetch('/me/name', { method: 'PUT', body })
+  const myName = async () => (await apiFetch<MeResponse>('/me')).name
+
+  it('a própria pessoa troca e apaga o nome, em qualquer papel; o admin no acesso como dono edita o dele', async () => {
+    await loginAs('employee')
+    await expect(rename({ name: 'Ana S.' })).resolves.toBeUndefined()
+    expect(await myName()).toBe('Ana S.')
+    await rename({ name: null })
+    expect(await myName()).toBeNull()
+    await loginAs('admin')
+    const tokens = await post<TokenResponse>('/auth/impersonation', { restaurant_id: IDS.restaurant })
+    writeStoredSession(toStoredSession(tokens))
+    await rename({ name: 'Suporte' })
+    expect(await myName()).toBe('Suporte')
+    expect(getDb().users.find((u) => u.id === IDS.users.owner)?.name).toBe('Sílvio Barros')
+  })
+
+  it('recusas: campo obrigatório, vazio e acima de 120 caracteres', async () => {
+    await loginAs('employee')
+    for (const body of [{}, { name: 1 }, { name: 'Ana', user_id: IDS.users.hr }]) expect(await apiFailure(rename(body))).toMatchObject(SCHEMA)
+    for (const name of ['  ', 'x'.repeat(121)]) expect(await apiFailure(rename({ name }))).toMatchObject({ status: 422, type: 'identity_error' })
+    await expect(rename({ name: '😀'.repeat(120) })).resolves.toBeUndefined()
+  })
+
+  it('entra com a conta criada ou convidada, e aparece na lista', async () => {
+    await loginAs('owner')
+    const access = { role: 'manager', unit_ids: [IDS.centro] }
+    await expect(post('/users/invitations', { ...access, email: 'a@x.dev', name: 'Lia Reis' })).resolves.toMatchObject({ name: 'Lia Reis' })
+    await expect(post('/users', { ...access, email: 'b@x.dev', password: 'nova-senha-123', name: 'Caio Reis' })).resolves.toMatchObject({ name: 'Caio Reis' })
+    expect(await apiFailure(post('/users/invitations', { ...access, email: 'c@x.dev', name: ' ' }))).toMatchObject({ status: 422, type: 'identity_error' })
+    expect((await apiFetch<UserSummary[]>('/users')).slice(0, 3).map((u) => u.name)).toEqual(['Lia Reis', 'Ana Souza', 'Caio Reis'])
+  })
+})
+
 describe('GET /users e PATCH /users/{id} (reais — backend #328, ADR 0.0.0035)', () => {
   it('GET /users: dono vê o tenant inteiro; gerente só quem divide unidade com ele; ordenado por e-mail', async () => {
     await loginAs('owner')
@@ -1026,6 +1064,7 @@ describe('GET /users e PATCH /users/{id} (reais — backend #328, ADR 0.0.0035)'
     expect(all.find((u) => u.email === 'novo.gerente@bellavista.dev')).toEqual({
       id: IDS.users.pending,
       email: 'novo.gerente@bellavista.dev',
+      name: null,
       role: 'manager',
       tenant_id: IDS.restaurant,
       unit_ids: expect.any(Array),
@@ -1219,6 +1258,7 @@ describe('acesso do admin a um restaurante (previsto — issue #13)', () => {
     expect(await apiFetch<MeResponse>('/me')).toEqual({
       user_id: IDS.users.admin,
       email: TEST_ACCOUNTS.admin,
+      name: null,
       role: 'owner',
       restaurant: { id: IDS.restaurant, name: 'Cantina Bella Vista' },
       units: [unitOf(IDS.centro, 'Centro'), unitOf(IDS.shopping, 'Shopping Norte')],

@@ -230,14 +230,22 @@ describe('AppShell — seletor de unidade', () => {
 })
 
 describe('AppShell — menu da conta', () => {
-  it('mostra o e-mail e o papel', async () => {
+  it('mostra o nome, o e-mail e o papel', async () => {
     const { user } = await renderShell('/', 'hr')
     const trigger = screen.getByRole('button', { name: 'Menu da conta' })
-    await waitFor(() => expect(trigger).toHaveTextContent('rh@bellavista.dev'))
+    await waitFor(() => expect(trigger).toHaveTextContent('Patrícia Gomes'))
     await user.click(trigger)
     const menu = await screen.findByRole('menu')
-    expect(menu).toHaveTextContent('rh@bellavista.dev')
+    expect(menu).toHaveTextContent('Patrícia Gomesrh@bellavista.dev')
     expect(menu).toHaveTextContent('RH')
+  })
+
+  it('conta sem nome: o e-mail aparece uma vez', async () => {
+    const { user } = await renderShell('/', 'admin')
+    const trigger = screen.getByRole('button', { name: 'Menu da conta' })
+    await waitFor(() => expect(trigger).toHaveTextContent('admin@restauranthub.dev'))
+    await user.click(trigger)
+    expect(within(await screen.findByRole('menu')).getAllByText('admin@restauranthub.dev')).toHaveLength(1)
   })
 
   it('"Minha conta" leva à seção de conta das configurações', async () => {
@@ -283,7 +291,7 @@ describe('AppShell — modo de dados', () => {
     expect(await screen.findByText('Cantina Bella Vista')).toBeInTheDocument()
     expect(screen.queryByText('Demonstração')).toBeNull()
     expect(await within(sidebar()).findByRole('link', { name: 'Equipe' })).toHaveAttribute('href', `/u/${IDS.centro}/equipe`)
-    expect(screen.getByRole('button', { name: 'Menu da conta' })).toHaveTextContent('gerente@bellavista.dev')
+    expect(screen.getByRole('button', { name: 'Menu da conta' })).toHaveTextContent('Rafael Torres')
     // O gerente atua só no Centro: o Shopping Norte não entra no seletor.
     await user.click(await screen.findByRole('button', { name: 'Trocar de unidade' }))
     expect((await screen.findAllByRole('menuitem')).map((i) => i.textContent)).toEqual(['Centroatual'])

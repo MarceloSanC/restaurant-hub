@@ -1,7 +1,7 @@
 import { apiFetch } from '@/shared/api/client'
 import type { CreateUserRequest, InviteUserRequest, UpdateUserAccessRequest, UserResponse, UserSummary } from '@/shared/api/schema'
 
-/** Contas do restaurante: Usuários e acessos as gerencia; o histórico do estoque lê quem lançou. */
+/** Contas do restaurante: Usuários e acessos as gerencia; a baixa da venda lê quem a fez. */
 export const usersApi = {
   /** IMPLEMENTADO (backend #328) — dono vê todas as contas; gerente e RH, as das suas unidades. */
   list: () => apiFetch<UserSummary[]>('/users'),

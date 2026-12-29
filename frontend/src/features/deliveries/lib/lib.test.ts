@@ -3,7 +3,7 @@ import type { Delivery, DeliveryRun, RunStop } from '@/shared/api/schema'
 import { ApiError } from '@/shared/api/errors'
 import { courierSchema, deliverySchema } from '../schemas'
 import { courierLinkUrl, whatsappNumber, whatsappUrl } from './courier-link'
-import { createErrorMessage, deliveriesErrorMessage, isStale } from './messages'
+import { createErrorMessage, deliveriesErrorMessage, isStale, resendErrorMessage } from './messages'
 import { earlierLabel, failedAttempts, moved, runCandidates, runTotals } from './runs'
 
 const delivery = (id: string, over: Partial<Delivery> = {}): Delivery => ({
@@ -118,11 +118,17 @@ describe('mensagens', () => {
     expect(isStale(refused('run_version_conflict'))).toBe(true)
     expect(isStale(refused('inactive_courier'))).toBe(false)
   })
-  it('gravação sem resposta não manda repetir', () => {
-    expect(createErrorMessage(new ApiError({ status: 0, type: 'network' }), 'a entrega foi criada')).toBe(
-      'Não deu para confirmar se a entrega foi criada. Feche e confira a lista antes de enviar de novo.',
+  it('a saída sem resposta não manda repetir: ela não tem chave de envio', () => {
+    expect(createErrorMessage(new ApiError({ status: 0, type: 'network' }), 'a saída foi criada')).toBe(
+      'Não deu para confirmar se a saída foi criada. Feche e confira a lista antes de enviar de novo.',
     )
     expect(createErrorMessage(refused('inactive_courier'), 'a saída foi criada')).toMatch(/desativado/)
+  })
+  it('a chave recusada diz o que conferir, mudado ou não o conteúdo', () => {
+    for (const edited of [true, false]) {
+      expect(resendErrorMessage(refused('delivery_request_reused'), edited, 'delivery')).toMatch(/já tinha criado outra entrega\. Confira a lista/)
+      expect(resendErrorMessage(refused('courier_request_reused'), edited, 'courier')).toMatch(/já tinha cadastrado outro entregador\. Confira a lista/)
+    }
   })
 })
 

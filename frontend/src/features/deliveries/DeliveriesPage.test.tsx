@@ -7,7 +7,7 @@ import { toast } from '@/shared/ui/misc'
 import { getDb, spyOnTransport } from '@/test/helpers'
 import { IDS, renderPage, type TestAccount } from '@/test/render'
 import { DeliveriesPage } from './DeliveriesPage'
-import { confirm, courierId, deliveryIn, dialog, headings, press, runIn, RUN } from './testkit'
+import { confirm, courierId, deliveryIn, dialog, headings, loseNextAnswer, press, type User, runIn, RUN } from './testkit'
 
 function WhereAmI() {
   const { pathname, search } = useLocation()
@@ -141,20 +141,42 @@ describe('DeliveriesPage — digitar e corrigir', () => {
     expect(getDb().deliveries.at(-1)).toMatchObject({ amount_due: 104590, status: 'pending', customer: { phone: '(11) 90000-1111' }, note: null })
   })
 
-  it('sem resposta do servidor, manda conferir em vez de repetir', async () => {
-    await render()
-    const user = userEvent.setup()
+  /** Digita uma entrega nova, e a resposta se perde depois de o servidor gravar. */
+  async function createWithoutAnswer(user: User) {
     await press(user, 'Nova entrega')
     const box = within(await dialog())
-    await user.type(box.getByLabelText(/^Cliente/), 'Nina')
+    await user.type(box.getByLabelText(/^Cliente/), 'Nina ')
     await user.type(box.getByLabelText(/^Endereço/), 'Rua Nova, 5')
     await user.type(box.getByLabelText(/^Valor/), '0')
-    spyOnTransport().intercept((r) => {
-      if (r.method === 'POST') throw new TypeError('sem rede')
-      return undefined
-    })
+    loseNextAnswer()
     await user.click(box.getByRole('button', { name: 'Criar entrega' }))
-    expect(await box.findByText(/Não deu para confirmar se a entrega foi criada/)).toBeInTheDocument()
+    expect(await box.findByRole('alert')).toHaveTextContent('o mesmo envio não cria duas')
+    return box
+  }
+  const ofNina = () => getDb().deliveries.filter((delivery) => delivery.customer?.name === 'Nina')
+
+  it('a resposta se perde: a lista mostra a que entrou, e repetir não cria a segunda', async () => {
+    await render()
+    const user = userEvent.setup()
+    const box = await createWithoutAnswer(user)
+    expect(await screen.findByRole('heading', { level: 3, name: 'Nina', hidden: true })).toBeInTheDocument()
+    await user.click(box.getByRole('button', { name: 'Criar entrega' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(ofNina()).toHaveLength(1)
+  })
+
+  it('mudar a entrega depois da dúvida é outro envio, e a tela avisa que seria mais uma', async () => {
+    await render()
+    const user = userEvent.setup()
+    const box = await createWithoutAnswer(user)
+    await user.type(box.getByLabelText('Observação'), 'Troco')
+    expect(box.getByRole('alert')).toHaveTextContent('pode ter sido criada, e esta seria mais uma')
+    await user.clear(box.getByLabelText('Observação'))
+    expect(box.getByRole('alert')).toHaveTextContent('o mesmo envio não cria duas')
+    await user.type(box.getByLabelText('Observação'), 'Troco')
+    await user.click(box.getByRole('button', { name: 'Criar entrega' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(ofNina().map((delivery) => delivery.note)).toEqual([null, 'Troco'])
   })
 
   it('outra pessoa corrigiu antes: mostra o que mudou, e salvar de novo vale', async () => {

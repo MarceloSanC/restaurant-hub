@@ -5,7 +5,7 @@ import { apiFetch } from '@/shared/api/client'
 import type { QueuedOrder } from '@/shared/api/schema'
 import { fetchTransport, setTransport } from '@/shared/api/transport'
 import { toast } from '@/shared/ui/misc'
-import { spyOnTransport } from '@/test/helpers'
+import { getDb, spyOnTransport } from '@/test/helpers'
 import { IDS, renderPage } from '@/test/render'
 import { KitchenPage, KitchenScreenPage } from './KitchenPage'
 
@@ -40,6 +40,19 @@ describe('KitchenPage', () => {
     const received = screen.getByRole('region', { name: 'Recebidos' })
     expect(received).toHaveTextContent(/há 4min.*2×Pizza calabresaSem cebola2×Suco de laranja/)
     expect(screen.getByText(/^Atualizada às \d{2}:\d{2}$/)).toBeInTheDocument()
+  })
+
+  it('diz quem lançou cada pedido, e o que veio do cliente', async () => {
+    await render()
+    await ready()
+    expect(screen.getAllByText('Lançado por você')).toHaveLength(3)
+    const [first, second] = getDb().tableOrders.filter((o) => ['received', 'preparing'].includes(o.status))
+    if (!first || !second) throw new Error('fila fora da semente')
+    first.author_id = IDS.users.manager
+    second.author_id = null
+    act(() => void window.dispatchEvent(new Event('visibilitychange')))
+    expect(await screen.findByText('Lançado por Rafael Torres')).toBeInTheDocument()
+    expect(screen.getByText('Feito pelo cliente')).toBeInTheDocument()
   })
 
   it('leva o pedido de recebido a entregue, um toque por passo', async () => {

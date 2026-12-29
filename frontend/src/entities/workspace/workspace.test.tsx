@@ -50,6 +50,7 @@ describe('useWorkspace — GET /me', () => {
       me: {
         user_id: IDS.users.owner,
         email: 'dono@bellavista.dev',
+        name: 'Sílvio Barros',
         role: 'owner',
         restaurant: { id: IDS.restaurant, name: 'Cantina Bella Vista' },
         units: [unit(IDS.centro, 'Centro'), unit(IDS.shopping, 'Shopping Norte')],
@@ -185,6 +186,8 @@ describe('workspaceApi / workspaceKeys', () => {
     const capture = captureTransport()
     await workspaceApi.me()
     expect(capture.last()).toMatchObject({ method: 'GET', url: '/api/v1/me' })
+    await workspaceApi.changeMyName({ name: null })
+    expect(capture.last()).toMatchObject({ method: 'PUT', url: '/api/v1/me/name', body: { name: null } })
     await workspaceApi.createUnit('r 1/x', { name: 'Centro', timezone: 'America/Sao_Paulo' })
     expect(capture.last()).toMatchObject({
       method: 'POST',

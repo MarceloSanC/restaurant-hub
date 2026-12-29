@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import type { ReceivedInvoice, StockEntry } from '@/shared/api/schema'
+import type { ListedInvoice, ListedStockEntry } from '@/shared/api/schema'
 import type { IsoDate } from '@/shared/lib/datetime'
 import { stockKeys } from '@/entities/inventory'
 import { INVOICES_PAGE_SIZE, stockApi } from './api'
@@ -11,7 +11,7 @@ export function useStockEntries(unitId: string, ingredientId: string) {
     queryKey: stockKeys.entries(unitId, ingredientId),
     queryFn: ({ pageParam }) => stockApi.entries(unitId, ingredientId, pageParam),
     initialPageParam: undefined as number | undefined,
-    getNextPageParam: (page: StockEntry[]) => {
+    getNextPageParam: (page: ListedStockEntry[]) => {
       const oldest = page.at(-1)?.number ?? 1
       return oldest > 1 ? oldest : undefined
     },
@@ -24,7 +24,7 @@ export function useInvoices(unitId: string, enabled: boolean) {
     queryKey: stockKeys.invoices(unitId),
     queryFn: ({ pageParam }) => stockApi.invoices(unitId, pageParam),
     initialPageParam: undefined as string | undefined,
-    getNextPageParam: (page: ReceivedInvoice[]) => (page.length === INVOICES_PAGE_SIZE ? page.at(-1)?.invoice_id : undefined),
+    getNextPageParam: (page: ListedInvoice[]) => (page.length === INVOICES_PAGE_SIZE ? page.at(-1)?.invoice_id : undefined),
     enabled: enabled && unitId !== '',
   })
 }

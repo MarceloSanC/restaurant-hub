@@ -1,7 +1,7 @@
 import { FileUp, ReceiptText, Undo2 } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiError } from '@/shared/api/errors'
-import type { ReceivedInvoice } from '@/shared/api/schema'
+import type { ListedInvoice } from '@/shared/api/schema'
 import { formatCurrency, formatDecimal, formatInstant, plural } from '@/shared/lib/format'
 import { BackLink } from '@/shared/ui/back-link'
 import { Badge } from '@/shared/ui/badge'
@@ -12,7 +12,7 @@ import { Page, PageHeader } from '@/shared/ui/page'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
 import { useRefreshStock } from '@/entities/inventory'
-import { useAuthorName } from '@/entities/users'
+import { useAuthorLabel } from '@/entities/users'
 import { useSession } from '@/entities/session'
 import { useCurrentUnit } from '@/entities/workspace'
 import { stockApi } from './api'
@@ -29,7 +29,7 @@ export function InvoicesPage() {
   const { unit } = useCurrentUnit()
   const allowed = can('manage_stock')
   const invoices = useInvoices(unitId, allowed)
-  const authorName = useAuthorName()
+  const authorLabel = useAuthorLabel()
   const items = invoices.data?.pages.flat() ?? []
 
   return (
@@ -69,7 +69,7 @@ export function InvoicesPage() {
           </p>
           <ul aria-label="Notas de compra" className="flex flex-col gap-3">
             {items.map((invoice) => (
-              <InvoiceCard key={invoice.invoice_id} unitId={unitId} invoice={invoice} authorName={authorName} />
+              <InvoiceCard key={invoice.invoice_id} unitId={unitId} invoice={invoice} authorLabel={authorLabel} />
             ))}
           </ul>
           {invoices.isFetchNextPageError && <ErrorState error={invoices.error} onRetry={() => void invoices.fetchNextPage()} />}
@@ -87,13 +87,13 @@ export function InvoicesPage() {
 function InvoiceCard({
   unitId,
   invoice,
-  authorName,
+  authorLabel,
 }: {
   unitId: string
-  invoice: ReceivedInvoice
-  authorName: (accountId: string) => string
+  invoice: ListedInvoice
+  authorLabel: ReturnType<typeof useAuthorLabel>
 }) {
-  const { reversed_by, reversed_at, not_stock_items: leftOut } = invoice
+  const { received_by, received_by_name, reversed_by, reversed_by_name, reversed_at, not_stock_items: leftOut } = invoice
   return (
     <li className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3 text-sm shadow-xs sm:flex-row sm:items-end">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -105,11 +105,11 @@ function InvoiceCard({
           Nota nº {invoice.number}, série {invoice.series} · {formatTaxId(invoice.supplier_tax_id)}
         </p>
         <p className="text-xs wrap-anywhere text-muted-foreground">
-          Lançada em <time dateTime={invoice.received_at}>{formatInstant(invoice.received_at)}</time> · {authorName(invoice.received_by)}
+          Lançada em <time dateTime={invoice.received_at}>{formatInstant(invoice.received_at)}</time> · {authorLabel(received_by, received_by_name)}
         </p>
         {reversed_at && reversed_by && (
           <p className="text-xs wrap-anywhere text-muted-foreground">
-            Estornada em <time dateTime={reversed_at}>{formatInstant(reversed_at)}</time> · {authorName(reversed_by)}
+            Estornada em <time dateTime={reversed_at}>{formatInstant(reversed_at)}</time> · {authorLabel(reversed_by, reversed_by_name)}
           </p>
         )}
         {leftOut.length > 0 && (
@@ -133,7 +133,7 @@ function InvoiceCard({
   )
 }
 
-function ReverseInvoiceDialog({ unitId, invoice }: { unitId: string; invoice: ReceivedInvoice }) {
+function ReverseInvoiceDialog({ unitId, invoice }: { unitId: string; invoice: ListedInvoice }) {
   const refresh = useRefreshStock()
 
   async function confirm() {

@@ -1,6 +1,6 @@
-import type { IngredientResponse, Measure, StockEntry, StockEntryKind, StockItem } from '@/shared/api/schema'
+import type { IngredientResponse, ListedStockEntry, Measure, StockEntry, StockEntryKind, StockItem } from '@/shared/api/schema'
 import { compareBytes } from '@/shared/lib/utils'
-import { actorOf, authorize, tenantOf } from '../auth'
+import { actorOf, authorize, authorNameOf, tenantOf } from '../auth'
 import { getDb, type MockIngredient, type MockStockEntry, type MockUser } from '../db'
 import {
   asObject,
@@ -216,7 +216,9 @@ export function registerInventoryHandlers(router: MockRouter): void {
       .filter((e) => before === null || e.number < before)
       .reverse()
       .slice(0, limit)
-    return ok(page.map((e) => toEntry(e, ingredient.measure)))
+    return ok(
+      page.map((e): ListedStockEntry => ({ ...toEntry(e, ingredient.measure), recorded_by_name: authorNameOf(ingredient.tenant_id, e.recorded_by) })),
+    )
   })
 
   for (const [segment, kind, sign] of [['receipts', 'receipt', 1], ['losses', 'loss', -1]] as const) {

@@ -91,6 +91,14 @@ function checkNewPassword(password: string): void {
   if (length > PASSWORD_MAX) throw unprocessable('identity_error', `a senha pode ter no máximo ${PASSWORD_MAX} caracteres`)
 }
 
+/** `PersonName` do backend: de 1 a 120 caracteres, guardado como foi escrito; `null` é conta sem nome. */
+function checkedName(raw: string | undefined): string | null {
+  if (raw === undefined) return null
+  if (raw.trim() === '' || raw.includes('\u0000')) throw unprocessable('identity_error', 'nome de pessoa não pode ser vazio')
+  if ([...raw].length > 120) throw unprocessable('identity_error', 'nome de pessoa inválido: pode ter no máximo 120 caracteres')
+  return raw
+}
+
 function ensureEmailFree(email: string): void {
   if (getDb().users.some((u) => u.email === email)) {
     throw conflict('identity_error', `e-mail já registrado: '${email}'`)
@@ -156,10 +164,11 @@ function parseRole(raw: string): Role {
   return raw as Role
 }
 
-function newUser(email: string, role: Role, tenantId: string, unitIds: string[], password: string | null): MockUser {
+function newUser(email: string, name: string | null, role: Role, tenantId: string, unitIds: string[], password: string | null): MockUser {
   const user: MockUser = {
     id: crypto.randomUUID(),
     email,
+    name,
     role,
     tenant_id: tenantId,
     // O backend grava a membership de qualquer papel de tenant (o dono só não DEPENDE dela).
@@ -337,12 +346,27 @@ export function registerIdentityHandlers(router: MockRouter): void {
     const me: MeResponse = {
       user_id: actor.id,
       email: actor.email,
+      name: actor.name ?? null,
       role: actor.role,
       restaurant: restaurant ? { id: restaurant.id, name: restaurant.name } : null,
       units,
       impersonated_by: admin ? { user_id: admin.id, email: admin.email } : null,
     }
     return ok(me)
+  })
+
+  // REAL (backend #437, ADR 0.0.0039): só a própria pessoa troca o nome da conta. O campo é obrigatório, e `null` apaga.
+  router.put('/me/name', (req) => {
+    const actor = actorOf(req)
+    const body = asObject(req.body)
+    if (body.name === undefined || Object.keys(body).length > 1) throw invalidRequest()
+    const name = checkedName(optStr(body, 'name'))
+    if (tokenTenantOf(req) !== actor.tenant_id) throw forbidden()
+    // `actorOf` pode devolver uma cópia (o admin no acesso como dono): grava na conta.
+    getDb().users.forEach((user) => {
+      if (user.id === actor.id) user.name = name
+    })
+    return noContent()
   })
 
   // REAL (backend #282): restaurantes com as unidades, para o admin escolher onde entrar.
@@ -381,9 +405,11 @@ export function registerIdentityHandlers(router: MockRouter): void {
     const actor = actorOf(req)
     const body = asObject(req.body)
     const name = str(body, 'name')
-    const rawEmail = str(asObject(body.owner), 'email')
+    const owner = asObject(body.owner)
+    const [rawEmail, rawName] = [str(owner, 'email'), optStr(owner, 'name')]
     authorize(actor, 'manage_platform')
     const email = normalizeEmail(rawEmail)
+    const ownerName = checkedName(rawName)
     if (name.trim() === '') throw unprocessable('identity_error', 'nome de restaurante não pode ser vazio')
     ensureEmailFree(email)
     const db = getDb()
@@ -391,23 +417,25 @@ export function registerIdentityHandlers(router: MockRouter): void {
     db.restaurants.push(restaurant)
     // Restaurante novo roda com os DEFAULTS — nunca com a configuração de outro tenant.
     db.settings[restaurant.id] = structuredClone(DEFAULT_SCHEDULING_SETTINGS)
-    const user = newUser(email, 'owner', restaurant.id, [], null)
+    const user = newUser(email, ownerName, 'owner', restaurant.id, [], null)
     sendSetupLink(user, 'invitation', INVITE_TTL_MS)
     return created({ id: restaurant.id, name: restaurant.name, owner: toUserResponse(user) })
   })
 
   router.post('/restaurants/:restaurantId/owners', (req) => {
     const actor = actorOf(req)
-    const rawEmail = str(asObject(req.body), 'email')
+    const body = asObject(req.body)
+    const [rawEmail, rawName] = [str(body, 'email'), optStr(body, 'name')]
     authorize(actor, 'manage_platform')
     const { restaurantId = '' } = req.params
     const email = normalizeEmail(rawEmail)
+    const name = checkedName(rawName)
     // O caso de uso confere o e-mail (409) antes de procurar o restaurante (404).
     ensureEmailFree(email)
     if (!getDb().restaurants.some((r) => r.id === restaurantId)) {
       throw notFound('identity_error', `restaurante não encontrado: '${restaurantId}'`)
     }
-    const user = newUser(email, 'owner', restaurantId, [], null)
+    const user = newUser(email, name, 'owner', restaurantId, [], null)
     sendSetupLink(user, 'invitation', INVITE_TTL_MS)
     return created(toUserResponse(user))
   })
@@ -472,28 +500,32 @@ export function registerIdentityHandlers(router: MockRouter): void {
     const actor = actorOf(req)
     const body = asObject(req.body)
     const rawEmail = str(body, 'email')
+    const rawName = optStr(body, 'name')
     const password = str(body, 'password')
     const rawRole = str(body, 'role')
     const unitIds = strList(body, 'unit_ids', [])
     const role = parseRole(rawRole)
     authorizeGrant(actor, role, unitIds)
     const email = normalizeEmail(rawEmail)
+    const name = checkedName(rawName)
     checkNewPassword(password)
     ensureEmailFree(email)
-    return created(toUserResponse(newUser(email, role, tenantOf(actor), unitIds, password)))
+    return created(toUserResponse(newUser(email, name, role, tenantOf(actor), unitIds, password)))
   })
 
   router.post('/users/invitations', (req) => {
     const actor = actorOf(req)
     const body = asObject(req.body)
     const rawEmail = str(body, 'email')
+    const rawName = optStr(body, 'name')
     const rawRole = str(body, 'role')
     const unitIds = strList(body, 'unit_ids', [])
     const role = parseRole(rawRole)
     authorizeGrant(actor, role, unitIds)
     const email = normalizeEmail(rawEmail)
+    const name = checkedName(rawName)
     ensureEmailFree(email)
-    const user = newUser(email, role, tenantOf(actor), unitIds, null)
+    const user = newUser(email, name, role, tenantOf(actor), unitIds, null)
     sendSetupLink(user, 'invitation', INVITE_TTL_MS)
     return created(toUserResponse(user))
   })

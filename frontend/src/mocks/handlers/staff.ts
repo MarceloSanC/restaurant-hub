@@ -512,6 +512,8 @@ export function registerStaffHandlers(router: MockRouter): void {
     const user = {
       id: crypto.randomUUID(),
       email,
+      // Cópia do cadastro; o nome que a conta não aceita fica de fora, sem impedir o login (ADR 0.0.0039).
+      name: [...employee.name].length > 120 ? null : employee.name,
       role: 'employee' as const,
       tenant_id: employee.tenant_id,
       unit_ids: [employee.unit_id],

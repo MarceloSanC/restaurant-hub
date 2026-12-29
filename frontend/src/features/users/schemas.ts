@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { Role } from '@/shared/api/schema'
 import { newPasswordField } from '@/shared/lib/password'
+import { personNameField } from '@/shared/lib/person-name'
 
 /** Mesmo regex do backend (catálogo A.7): o servidor faz trim + minúsculas. */
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
@@ -18,6 +19,7 @@ export const MAX_UNITS = 50
 export type NewUserMode = 'invite' | 'password'
 
 export interface NewUserValues {
+  name: string
   email: string
   /** `''` = ainda não escolhido (o papel nunca vem pré-selecionado). */
   role: string
@@ -66,6 +68,7 @@ function checkAccess(
 export function buildNewUserSchema(mode: NewUserMode, actorRole: Role, grantable: readonly Role[]) {
   return z
     .object({
+      name: personNameField,
       email: emailField,
       role: z.string(),
       unitIds: z.array(z.string()),

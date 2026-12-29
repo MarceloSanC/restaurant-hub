@@ -174,6 +174,15 @@ describe('createMockTransport — persistência', () => {
     expect(list.map((f) => f.name)).toContain('Sommelier')
   })
 
+  it('o banco salvo antes de haver nome recebe o da semente; o nome que a pessoa apagou continua apagado', async () => {
+    const saved = seedPilot()
+    saved.users = saved.users.map(({ name: _name, ...user }) => (user.id === IDS.users.manager ? { ...user, name: null } : user))
+    window.localStorage.setItem(DB_KEY, JSON.stringify(saved))
+    configureDb(seedPilot, { persist: true })
+    const nameOf = (id: string) => getDb().users.find((user) => user.id === id)?.name
+    expect([nameOf(IDS.users.owner), nameOf(IDS.users.manager)]).toEqual(['Sílvio Barros', null])
+  })
+
   it('leituras (GET) não regravam o banco', async () => {
     const transport = createMockTransport({ latencyMs: 0 })
     const token = await login(transport)

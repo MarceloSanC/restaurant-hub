@@ -27,6 +27,8 @@ export type UnitResponse = Schemas['UnitResponse']
 export type ChangeUnitTimezoneRequest = Schemas['ChangeUnitTimezoneRequest']
 export type CreateUserRequest = Schemas['CreateUserRequest']
 export type InviteUserRequest = Schemas['InviteUserRequest']
+/** `PUT /me/name`: a própria pessoa troca o nome da conta; `null` apaga (issue #437 do backend, ADR 0.0.0039). */
+export type ChangeMyNameRequest = Schemas['ChangeMyNameRequest']
 export type UserResponse = Schemas['UserResponse']
 /**
  * `pending` = convidado que ainda não definiu a senha; `disabled` = conta desativada, e vence
@@ -310,6 +312,8 @@ export type StockItem = Schemas['StockItemResponse']
 export type StockEntryKind = 'receipt' | 'loss' | 'count' | 'reversal' | 'invoice' | 'sale'
 /** Um lançamento do livro; na contagem, `balance_after` é o contado e `delta`, a diferença. */
 export type StockEntry = Omit<Schemas['StockEntryResponse'], 'kind'> & { kind: StockEntryKind }
+/** O lançamento no histórico, com o nome de quem o fez; a resposta da escrita não o traz. */
+export type ListedStockEntry = Omit<Schemas['ListedStockEntryResponse'], 'kind'> & { kind: StockEntryKind }
 /** `request_id` é sorteado na tela a cada envio: repetir com o mesmo devolve o lançamento já gravado. */
 export type RecordMovementRequest = Schemas['RecordMovementRequest']
 export type RecordCountRequest = Schemas['RecordCountRequest']
@@ -325,6 +329,8 @@ export type InvoicePreview = Schemas['InvoicePreviewResponse']
 export type InvoiceItemPreview = Schemas['InvoiceItemPreviewResponse']
 /** Traz em `not_stock_items` o que veio na nota e não lançou. */
 export type ReceivedInvoice = Schemas['ReceivedInvoiceResponse']
+/** A nota na lista, com o nome de quem a lançou e de quem a estornou; a resposta da escrita não os traz. */
+export type ListedInvoice = Schemas['ListedInvoiceResponse']
 export type LinkSupplierItemRequest = Schemas['LinkSupplierItemRequest']
 export type SupplierItemLink = Schemas['SupplierItemLinkResponse']
 /** Marca o item como "não é estoque" ou desfaz; ligar o item também tira a marca. */
@@ -367,6 +373,8 @@ export type TableServiceDetail = Schemas['TableServiceDetailResponse']
 export type OrderStatus = Schemas['OrderStatus']
 /** `version` volta na mudança de estado como `expected_version`. */
 export type TableOrder = Schemas['OrderResponse']
+/** O pedido lido no atendimento e na cozinha, com o nome de quem o lançou; a resposta da escrita não o traz. */
+export type ListedTableOrder = Schemas['ListedOrderResponse']
 /** Um item a lançar; nome e preço quem põe é o servidor. */
 export type OrderItemRequest = Schemas['OrderItemRequest']
 /** `request_id` é sorteado na tela a cada envio: repetir com o mesmo devolve o pedido já lançado. */
