@@ -59,7 +59,7 @@ Configuração candidata: import without seeing, if someone else sends the file 
 
 ## Consequences
 
-- HR can create an account that sees revenue HR does not see. It is the same kind of risk
+- HR can create a manager with a password HR chooses, log in with it and see the revenue. It is the same kind of risk
   the owner accepted for schedules (note of ADR 4.5.0001), and still has to confirm for revenue.
 - The hub (Step 8) asks for `manage_sales` to show revenue.
 

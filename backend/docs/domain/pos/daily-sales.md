@@ -70,7 +70,8 @@ O modelo é nosso: [`daily-sales-template.csv`](./daily-sales-template.csv), com
 | `quantidade` | vírgula decimal, até três casas | `27,845` |
 | `valor_total` | vírgula decimal, até duas casas, sem `R$` | `1078,20` |
 
-1. Separador `;`, em UTF-8 ou Windows-1252: o que o Excel brasileiro grava. As colunas podem vir em
+1. Separador `;`, em UTF-8 ou Windows-1252: o que o Excel brasileiro grava. O arquivo que mistura as
+   duas codificações é recusado; o CSV "Macintosh" não é suportado e pode trocar letras do nome. As colunas podem vir em
    outra ordem; coluna a mais ou a menos recusa o arquivo. O espaço em volta da célula é ignorado.
 2. Um arquivo é de **uma unidade** e pode ter vários dias. Até 2 MB e 20 mil linhas de venda.
 3. **Uma linha com defeito recusa o arquivo inteiro.** A resposta diz a linha, a coluna e o motivo de

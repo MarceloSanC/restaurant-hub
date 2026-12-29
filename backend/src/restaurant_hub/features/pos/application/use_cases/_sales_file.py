@@ -55,6 +55,10 @@ _ISO_DATE: Final = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})")
 # O Excel troca um código numérico longo por `7,89123E+12` e perde os dígitos do fim.
 _SCIENTIFIC: Final = re.compile(r"[0-9](?:[.,][0-9]+)?E\+[0-9]+", re.IGNORECASE)
 
+# Letra acentuada em UTF-8. Lida como Windows-1252 é um `Ã` seguido de símbolo (`Ã©`), que não
+# ocorre em português; `0xA0` fica de fora porque `MAÇÃ` pode vir antes de um espaço fixo.
+_UTF8_LETTER: Final = re.compile(rb"\xc3[\x80-\x9f\xa1-\xbf]")
+
 
 @dataclass(frozen=True)
 class SaleRow:
@@ -124,11 +128,18 @@ def read_sales_file(content: bytes, imported_at: datetime) -> tuple[SaleRow, ...
 
 
 def _decode(content: bytes) -> str:
-    """UTF-8 (com ou sem BOM) ou, se não for, Windows-1252."""
+    """UTF-8 (com ou sem BOM) ou, se não for, Windows-1252.
+
+    O arquivo que mistura as duas é recusado: qualquer das leituras trocaria letras em silêncio.
+    """
     try:
         return content.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        pass
+    except UnicodeDecodeError as error:
+        if _UTF8_LETTER.search(content):
+            line = content.count(b"\n", 0, error.start) + 1
+            raise _reject(
+                line, "o texto mistura codificações; salve de novo como CSV UTF-8"
+            ) from error
     try:
         return content.decode("cp1252")
     except UnicodeDecodeError as error:

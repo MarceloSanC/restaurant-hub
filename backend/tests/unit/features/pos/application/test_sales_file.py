@@ -115,6 +115,7 @@ def test_o_texto_de_formula_entra_como_veio() -> None:
         (sheet(_LINE, header=HEADER.replace("nome", "dia")), 1, "cabeçalho"),
         (HEADER.encode("utf-16"), 1, "cabeçalho"),
         (sheet("01/12/2026;1;X;1;1").replace(b"X", b"\x81"), 2, "Windows-1252"),
+        (sheet("01/12/2026;1;Café;1;1", "01/12/2026;2;?;1;1").replace(b"?", b"\xe9"), 3, "mistura"),
         (sheet('01/12/2026;1;"X;1;1'), 2, "aspas"),
         (sheet('01/12/2026;1;"X"y;1;1'), 2, "aspas"),
         pytest.param(
@@ -220,6 +221,14 @@ def test_o_limite_de_linhas() -> None:
     line, column, reason = _only_problem(sheet(*lines, "01/12/2026;a mais;X;1;1"))
     assert (line, column) == (MAX_SALE_LINES + 2, None)
     assert str(MAX_SALE_LINES) in reason
+
+
+def test_maiuscula_com_til_em_windows_1252_nao_parece_mistura() -> None:
+    text = f"{HEADER}\r\n01/12/2026;1;MAÇÃ\u00a0E PÃO;1;1\r\n"
+
+    [row] = read_sales_file(text.encode("cp1252"), NOW)
+
+    assert row.product.name.value == "MAÇÃ\u00a0E PÃO"
 
 
 def test_a_leitura_interrompida_nao_esconde_os_defeitos_de_antes() -> None:
