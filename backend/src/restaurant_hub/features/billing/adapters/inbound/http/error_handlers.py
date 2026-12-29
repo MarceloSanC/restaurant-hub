@@ -3,10 +3,12 @@
 Um handler só, registrado sobre as **duas** raízes do BC (ADR 3.9.0001 §4);
 `tests/unit/test_status_map.py` cobra o registro e a totalidade do mapa. As faixas são as dos
 outros BCs: 404 para o recurso do path, 409 para conflito com estado gravado, 422 para conteúdo
-inválido. **Sem 401 nem 403**: são de identity, com corpo constante (L-BG1).
+inválido, 503 para o provedor de pagamento que não respondeu (Stage 13.3).
 
-`InvalidPlanError` e `CollectionNotFoundError` não nascem de pedido nenhum hoje: a primeira
-impede o boot e a segunda é do provedor de cobrança (Stage 13.3). Têm entrada porque o mapa é
+**Sem 401 nem 403**: são de identity, com corpo constante (L-BG1). O 403 do aviso de pagamento não
+é de conta nenhuma e nasce em `payment_notice.py` (ADR 13.3.0002).
+
+`InvalidPlanError` não nasce de pedido nenhum: ela impede o boot. Tem entrada porque o mapa é
 total.
 
 O corpo é `{"detail", "type": "billing_error", "code", ...}`; `code` é o nome da classe em
@@ -21,8 +23,13 @@ from fastapi.responses import JSONResponse
 
 from restaurant_hub.features.billing.application.errors import (
     BillingApplicationError,
-    CollectionNotFoundError,
+    ChargeInProgressError,
+    ChargeRefusedError,
+    InvalidPayerError,
     InvalidSignupLinkError,
+    MonthlyAmountNotDefinedError,
+    OnlinePaymentNotConfiguredError,
+    PaymentProviderUnavailableError,
     RestaurantNotFoundError,
     TermsVersionOutdatedError,
     TooManySignupsError,
@@ -45,12 +52,12 @@ HTTP_NOT_FOUND: Final = 404
 HTTP_CONFLICT: Final = 409
 HTTP_UNPROCESSABLE: Final = 422
 HTTP_TOO_MANY_REQUESTS: Final = 429
+HTTP_UNAVAILABLE: Final = 503
 
 BILLING_ERROR_TYPE: Final = "billing_error"
 
 BILLING_ERROR_STATUS: Final[dict[type[BillingFailure], int]] = {
     RestaurantNotFoundError: HTTP_NOT_FOUND,
-    CollectionNotFoundError: HTTP_NOT_FOUND,
     PeriodAlreadyPaidError: HTTP_CONFLICT,
     NotTheNextPeriodError: HTTP_CONFLICT,
     InvalidIdentifierError: HTTP_UNPROCESSABLE,
@@ -64,6 +71,13 @@ BILLING_ERROR_STATUS: Final[dict[type[BillingFailure], int]] = {
     InvalidSignupLinkError: HTTP_UNPROCESSABLE,
     TermsVersionOutdatedError: HTTP_CONFLICT,
     TooManySignupsError: HTTP_TOO_MANY_REQUESTS,
+    # Stage 13.3 — cobrança pelo provedor.
+    OnlinePaymentNotConfiguredError: HTTP_CONFLICT,
+    MonthlyAmountNotDefinedError: HTTP_CONFLICT,
+    ChargeInProgressError: HTTP_CONFLICT,
+    InvalidPayerError: HTTP_UNPROCESSABLE,
+    ChargeRefusedError: HTTP_UNPROCESSABLE,
+    PaymentProviderUnavailableError: HTTP_UNAVAILABLE,
 }
 
 _CAMEL_BOUNDARY: Final = re.compile(r"(?<!^)(?=[A-Z])")

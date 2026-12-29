@@ -627,7 +627,8 @@ READ_PREFIXES = ("find_", "exists_", "list_")
 GATEWAY_WRITE_METHODS: dict[str, frozenset[str]] = {
     "IdentityGateway": frozenset({"provision_employee_login", "revoke_login_sessions"}),
     # Billing (Stage 13.1): efeito no provedor de cobrança, que não se desfaz com a transação.
-    "PaymentProvider": frozenset({"start_collection", "change_amount", "stop_collection"}),
+    # Stage 13.3: a cobrança passou a ser avulsa (ADR 13.3.0001).
+    "PaymentProvider": frozenset({"register_payer", "issue_charge", "cancel_charge"}),
     # Billing (Stage 13.5): cria restaurante e dono em identity, pela fachada de cadastro.
     "OwnerAccounts": frozenset({"open_restaurant"}),
 }
@@ -707,6 +708,11 @@ MULTI_WRITE_ALLOWLIST: dict[str, str] = {
     "ConfirmSignupUseCase": (
         "ADR 2.6.0002 §2 — travessia billing → identity (o teste em billing, depois restaurante e "
         "dono pela fachada, ADR 13.5.0001 §2); transação entre BCs rejeitada"
+    ),
+    "IssueChargeUseCase": (
+        "ADR 2.6.0002 §3 — efeito externo entre as escritas: a cobrança é gravada antes de ser "
+        "pedida ao provedor e completada depois da resposta (ADR 13.3.0001 §4); uma transação só "
+        "perderia a referência justamente quando a resposta se perde"
     ),
 }
 

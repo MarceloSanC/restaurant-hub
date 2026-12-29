@@ -99,6 +99,28 @@ from restaurant_hub.features.billing.domain.value_objects.signup_limits import (
     SignupLimits,
 )
 
+# --- billing (Stage 13.3) — a cobrança pelo provedor de pagamento, num bloco próprio
+# isort: split
+from restaurant_hub.features.billing.adapters.inbound.http import (
+    payment_router as billing_payment_router_module,
+)
+from restaurant_hub.features.billing.adapters.inbound.http.payment_notice import (
+    NoticeAuthenticator,
+)
+from restaurant_hub.features.billing.adapters.out.asaas.asaas_client import AsaasClient
+from restaurant_hub.features.billing.adapters.out.asaas.asaas_payment_provider import (
+    AsaasPaymentProvider,
+)
+from restaurant_hub.features.billing.adapters.out.postgres.charge_repository import (
+    PostgresChargeRepository,
+)
+from restaurant_hub.features.billing.application.use_cases.handle_payment_notice import (
+    HandlePaymentNoticeUseCase,
+)
+from restaurant_hub.features.billing.application.use_cases.issue_charge import (
+    IssueChargeUseCase,
+)
+
 # --- catalog (Stage 9.1) — adapters, o guard e os três use cases, num bloco próprio
 from restaurant_hub.features.catalog.adapters.inbound.http import (
     dependencies as catalog_dependencies_module,
@@ -936,6 +958,11 @@ class ApplicationDependencies:
     inventory_preview_invoice: PreviewInvoiceUseCase
     inventory_receive_invoice: ReceiveInvoiceUseCase
     inventory_reverse_invoice: ReverseInvoiceUseCase
+    # Stage 13.3 — a cobrança pelo provedor. As duas de baixo são `None` sem credencial, e a
+    # rota do aviso então não existe.
+    billing_issue_charge: IssueChargeUseCase
+    billing_handle_payment_notice: HandlePaymentNoticeUseCase | None
+    billing_notice_authenticator: NoticeAuthenticator | None
 
     # --- operação (issue #329) -----------------------------------------------
     # A sonda do `GET /health`, com `Engine` próprio (ADR 0.0.0033).
@@ -1170,6 +1197,14 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     billing_access_guard = BillingLocalAccessGuard(
         access=IdentityAccessFacade(authorize_action=authorize_action),
         authenticate_request=guard.authenticate_principal,
+    )
+    # Stage 13.3: sem a credencial do Asaas não há provedor. Só uma das duas variáveis é recusada
+    # no boot, em `deployment_guard.py`.
+    billing_charges = PostgresChargeRepository(engine)
+    billing_provider = (
+        AsaasPaymentProvider(AsaasClient(cfg.asaas_api_key.get_secret_value()))
+        if cfg.asaas_api_key is not None
+        else None
     )
 
     # Timeclock (Stage 7.4): três repositórios sobre o **mesmo** `Engine`, o relógio do RHiD sobre
@@ -1836,6 +1871,28 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             clock=clock,
         ),
         signup_enabled=cfg.signup_enabled,
+        billing_issue_charge=IssueChargeUseCase(
+            subscriptions=billing_subscriptions,
+            restaurants=billing_restaurants,
+            plan=billing_plan,
+            clock=clock,
+            guard=billing_access_guard,
+            charges=billing_charges,
+            id_generator=id_generator,
+            provider=billing_provider,
+        ),
+        billing_handle_payment_notice=(
+            HandlePaymentNoticeUseCase(
+                charges=billing_charges, provider=billing_provider, plan=billing_plan, clock=clock
+            )
+            if billing_provider is not None
+            else None
+        ),
+        billing_notice_authenticator=(
+            NoticeAuthenticator(cfg.asaas_webhook_token.get_secret_value())
+            if cfg.asaas_webhook_token is not None
+            else None
+        ),
         database_health_check=DatabaseHealthCheck(cfg.database_url),
     )
 
@@ -2102,6 +2159,22 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             }
         )
 
+    # Billing (Stage 13.3): a rota do dono existe sempre; a do aviso, só com a credencial.
+    overrides[billing_payment_router_module._get_issue_charge] = lambda: deps.billing_issue_charge
+    billing_notice_routers: tuple[APIRouter, ...] = ()
+    if deps.billing_handle_payment_notice is not None:
+        overrides.update(
+            {
+                billing_payment_router_module._get_handle_payment_notice: (
+                    lambda: deps.billing_handle_payment_notice
+                ),
+                billing_payment_router_module.get_notice_authenticator: (
+                    lambda: deps.billing_notice_authenticator
+                ),
+            }
+        )
+        billing_notice_routers = (billing_payment_router_module.notice_router,)
+
     return HttpWiring(
         routers=(
             router_module.router,
@@ -2115,6 +2188,8 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             delivery_router_module.router,
             inventory_invoices_router_module.router,
             *optional_routers,
+            billing_payment_router_module.router,
+            *billing_notice_routers,
         ),
         register_error_handlers=(
             error_handlers_module.register_identity_error_handlers,

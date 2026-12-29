@@ -557,7 +557,9 @@ def test_ca30_o_wiring_registra_os_dois_routers_e_os_dois_registradores() -> Non
     substitui a promessa não é nada — é a asserção de que as duas superfícies
     estão montadas, por identidade de objeto.
     """
-    wiring = build_http_wiring(_dependencias())
+    # Com o cadastro público ligado: desligado, o router dele não é montado (Stage 13.5).
+    ligado = Settings(_env_file=None, signup_enabled=True, signup_terms_version="2027-01")
+    wiring = build_http_wiring(wire_dependencies(ligado))
 
     # Depois dos dois entram scheduling (4.5), catalog (9.1), inventory (9.2) e os seguintes.
     assert wiring.routers[:2] == (identity_router, staff_router)

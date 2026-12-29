@@ -31,6 +31,13 @@ def refuse_local_configuration(settings: Settings) -> None:
             f"APP_BASE_URL={settings.app_base_url!r}: use a URL https da SPA. É a base dos "
             "links de convite e de redefinição de senha, que levam um token."
         )
+    if settings.asaas_api_key is not None and not (
+        settings.asaas_api_key.get_secret_value().startswith("$aact_prod_")
+    ):
+        problems.append(
+            "ASAAS_API_KEY não é uma chave de produção. No ambiente de testes do Asaas qualquer "
+            "um paga com cartão de teste, e a assinatura seria estendida sem dinheiro."
+        )
     if problems:
         raise RuntimeError(
             f"APP_ENV={settings.app_env}: a app recusa subir com configuração de "
@@ -47,4 +54,15 @@ def refuse_signup_without_terms(settings: Settings) -> None:
         raise RuntimeError(
             "SIGNUP_ENABLED=true sem SIGNUP_TERMS_VERSION: defina a versão dos termos de uso "
             "que o cadastro aceita."
+        )
+
+
+def refuse_half_payment_configuration(settings: Settings) -> None:
+    """A chave e o token do Asaas vêm juntos ou não vêm, em qualquer ambiente (ADR 13.3.0002).
+
+    Só a chave cobraria sem ouvir o pagamento; só o token ouviria avisos que não confere.
+    """
+    if (settings.asaas_api_key is None) != (settings.asaas_webhook_token is None):
+        raise RuntimeError(
+            "ASAAS_API_KEY e ASAAS_WEBHOOK_TOKEN precisam ser definidas juntas, ou nenhuma."
         )

@@ -5,12 +5,14 @@ from typing import Any
 
 from sqlalchemy import Row
 
+from restaurant_hub.features.billing.domain.entities.charge import SubscriptionCharge
 from restaurant_hub.features.billing.domain.entities.payment import Payment, Receipt
 from restaurant_hub.features.billing.domain.entities.signup import Signup
 from restaurant_hub.features.billing.domain.entities.subscription import Subscription
 from restaurant_hub.features.billing.domain.value_objects.billing_calendar import BillingPeriod
 from restaurant_hub.features.billing.domain.value_objects.identifiers import TenantId
 from restaurant_hub.features.billing.domain.value_objects.money import Money
+from restaurant_hub.features.billing.domain.value_objects.payment_method import PaymentMethod
 
 
 def subscription_to_row(subscription: Subscription) -> dict[str, Any]:
@@ -93,4 +95,34 @@ def row_to_signup(row: Row[Any]) -> Signup:
         link_fingerprint=row.link_fingerprint,
         expires_at=row.expires_at.astimezone(UTC),
         confirmed_at=None if row.confirmed_at is None else row.confirmed_at.astimezone(UTC),
+    )
+
+
+def charge_to_row(charge: SubscriptionCharge) -> dict[str, Any]:
+    """`SubscriptionCharge` → colunas de `subscription_charges`, sem as do que já aconteceu."""
+    return {
+        "reference": charge.reference,
+        "tenant_id": charge.tenant_id,
+        "requested_by": charge.requested_by,
+        "payer_reference": charge.payer_reference,
+        "method": charge.method.value,
+        "amount": charge.amount.amount,
+        "due_on": charge.due_on,
+        "created_at": charge.created_at,
+        "provider_reference": charge.provider_reference,
+    }
+
+
+def row_to_charge(row: Row[Any]) -> SubscriptionCharge:
+    """Linha de `subscription_charges` → `SubscriptionCharge`, com o instante em UTC."""
+    return SubscriptionCharge(
+        reference=row.reference,
+        tenant_id=TenantId(row.tenant_id),
+        requested_by=row.requested_by,
+        payer_reference=row.payer_reference,
+        method=PaymentMethod(row.method),
+        amount=Money(row.amount),
+        due_on=row.due_on,
+        created_at=row.created_at.astimezone(UTC),
+        provider_reference=row.provider_reference,
     )

@@ -1367,6 +1367,8 @@ def test_regra10_a_allowlist_nao_cresceu() -> None:
         "RelinkLoginUseCase",
         # Stage 13.5 — o teste em billing, depois restaurante e dono em identity (ADR 13.5.0001).
         "ConfirmSignupUseCase",
+        # Stage 13.3 — o efeito no provedor de cobrança fica entre as escritas (ADR 13.3.0001).
+        "IssueChargeUseCase",
     }
 
 
@@ -1477,6 +1479,12 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         # Stage 13.5: o pedido de cadastro, e a confirmação que grava o período de teste.
         "SignupRepository.register",
         "SignupRepository.confirm",
+        # Stage 13.3: a cobrança pedida ao provedor. `issuing` não grava, mas reserva o pedido.
+        "ChargeRepository.issuing",
+        "ChargeRepository.add",
+        "ChargeRepository.attach_provider_reference",
+        "ChargeRepository.close",
+        "ChargeRepository.settle",
     }
     assert check_layout.is_write("IdentityGateway", "provision_employee_login", portas)
     assert check_layout.is_write("IdentityGateway", "revoke_login_sessions", portas)
@@ -1607,10 +1615,10 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
         "authorize_platform": _NAO_GRAVA,
     },
     ("features/billing/application/ports/out/payment_provider.py", "PaymentProvider"): {
-        "start_collection": _GRAVA,
-        "change_amount": _GRAVA,
-        "stop_collection": _GRAVA,
-        "list_charges": _NAO_GRAVA,
+        "register_payer": _GRAVA,
+        "issue_charge": _GRAVA,
+        "find_charge": _NAO_GRAVA,
+        "cancel_charge": _GRAVA,
     },
     (
         "features/billing/application/ports/out/restaurant_directory.py",

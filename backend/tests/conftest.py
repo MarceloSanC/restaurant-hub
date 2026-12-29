@@ -105,6 +105,8 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     "orders",
     "table_services",
     "dining_tables",
+    # Stage 13.3 — BC billing: a cobrança antes do pagamento, que ela referencia.
+    "subscription_charges",
     # Stage 13.2 — BC billing: o pagamento antes da assinatura, que ele referencia.
     "subscription_payments",
     "subscriptions",

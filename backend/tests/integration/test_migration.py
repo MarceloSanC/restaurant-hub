@@ -72,6 +72,8 @@ A Stage 13.6 acrescentou a `0023_module_settings`: a tabela `module_settings`, s
 A Stage 9.5 acrescentou a `0022_recipes`: as duas tabelas da ficha técnica (ADR 9.5.0001).
 
 A Stage 13.5 acrescentou a `0024_signups`: as duas tabelas do cadastro público (ADR 13.5.0001).
+
+A Stage 13.3 acrescentou a `0025_subscription_charges`: uma tabela no BC billing (ADR 13.3.0001).
 """
 
 import logging
@@ -1137,3 +1139,26 @@ def test_a_0024_cria_e_remove_so_as_tabelas_do_cadastro(engine: Engine, database
         assert _tabelas(engine) - antes == _TABELAS_DO_CADASTRO
     finally:
         command.upgrade(config, "head")
+
+
+# ---------------------------------------------------------------------------
+# Stage 13.3 — `0025_subscription_charges` (ADR 13.3.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_o_downgrade_da_0025_remove_so_as_cobrancas(engine: Engine, database_url: str) -> None:
+    """O pagamento registrado fica: a cobrança aponta para ele, não o contrário."""
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0025").down_revision
+    assert isinstance(anterior, str)
+    no_head = _tabelas(engine)
+    try:
+        command.downgrade(config, "0025")
+        antes = _tabelas(engine)
+        command.downgrade(config, anterior)
+        assert antes - _tabelas(engine) == {"subscription_charges"}
+        assert _tabelas(engine) >= _TABELAS_DE_BILLING
+    finally:
+        command.upgrade(config, "head")
+    assert _tabelas(engine) == no_head

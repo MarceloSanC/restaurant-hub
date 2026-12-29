@@ -233,8 +233,15 @@ def test_a_faixa_e_o_code_de_cada_erro() -> None:
         lidas.setdefault(status, set()).add(error_code(tipo.__new__(tipo)))
 
     assert lidas == {
-        404: {"restaurant_not_found", "collection_not_found"},
-        409: {"period_already_paid", "not_the_next_period", "terms_version_outdated"},
+        404: {"restaurant_not_found"},
+        409: {
+            "period_already_paid",
+            "not_the_next_period",
+            "online_payment_not_configured",
+            "monthly_amount_not_defined",
+            "charge_in_progress",
+            "terms_version_outdated",
+        },
         422: {
             "invalid_identifier",
             "invalid_money",
@@ -244,8 +251,11 @@ def test_a_faixa_e_o_code_de_cada_erro() -> None:
             # Stage 13.5 — cadastro público.
             "invalid_signup",
             "invalid_signup_link",
+            "invalid_payer",
+            "charge_refused",
         },
         429: {"too_many_signups"},
+        503: {"payment_provider_unavailable"},
     }
 
 

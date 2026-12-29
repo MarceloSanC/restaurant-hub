@@ -120,4 +120,4 @@ Configuração candidata: nenhuma · Reversível: sim
 
 - Issue #367; [ADR 13.5.0002](./13_5_0002-public-signup-hides-accounts-and-limits-attempts.md);
   [ADR 0.0.0018](./0_0_0018-restaurant-owner-is-provisioned-by-invitation.md);
-  `docs/domain/billing/subscription.md` §7.
+  `docs/domain/billing/subscription.md` §8.

@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 
 from restaurant_hub.features.billing.adapters.out.postgres.tables import (
     billing_metadata,
+    subscription_charges,
     subscription_payments,
     subscriptions,
 )
@@ -34,6 +35,25 @@ _PAGAMENTO: dict[str, Any] = {
     "recorded_by": "admin-1",
     "recorded_at": datetime(2027, 1, 10, tzinfo=UTC),
 }
+# Stage 13.3
+_COBRANCA: dict[str, Any] = {
+    "reference": "ref-1",
+    "tenant_id": "t1",
+    "requested_by": "dono-1",
+    "payer_reference": "payer-1",
+    "method": "pix",
+    "amount": Decimal("9999999.99"),
+    "due_on": date(2027, 1, 11),
+    "created_at": datetime(2027, 1, 10, tzinfo=UTC),
+    "provider_reference": None,
+    "paid_period_starts_on": None,
+    "closed_at": None,
+}
+_COLUNAS = {
+    "subscriptions": set(_ASSINATURA),
+    "subscription_payments": set(_PAGAMENTO),
+    "subscription_charges": set(_COBRANCA),
+}
 
 
 def test_a_migration_criou_as_colunas_e_os_nomes_de_tables_py(engine: Engine) -> None:
@@ -54,7 +74,8 @@ def test_a_migration_criou_as_colunas_e_os_nomes_de_tables_py(engine: Engine) ->
                 text(
                     "SELECT conname FROM pg_constraint WHERE contype <> 'n' AND conrelid IN "
                     "('subscriptions'::regclass, 'subscription_payments'::regclass, "
-                    "'signups'::regclass, 'signup_attempts'::regclass)"
+                    "'subscription_charges'::regclass, 'signups'::regclass, "
+                    "'signup_attempts'::regclass)"
                 )
             )
         }
@@ -70,11 +91,13 @@ def test_nenhuma_coluna_guarda_dado_de_cartao(engine: Engine) -> None:
         linhas = conexao.execute(
             text(
                 "SELECT table_name, column_name FROM information_schema.columns "
-                "WHERE table_name IN ('subscriptions', 'subscription_payments')"
-            )
+                "WHERE table_name = ANY(:tabelas)"
+            ),
+            {"tabelas": list(_COLUNAS)},
         ).all()
-    assert {linha[1] for linha in linhas if linha[0] == "subscriptions"} == set(_ASSINATURA)
-    assert {linha[1] for linha in linhas if linha[0] == "subscription_payments"} == set(_PAGAMENTO)
+    assert set(_COLUNAS) == set(billing_metadata.tables)
+    for tabela, colunas in _COLUNAS.items():
+        assert {linha[1] for linha in linhas if linha[0] == tabela} == colunas
 
 
 def _definicoes(conexao: Connection, tabela: str) -> dict[str, str]:
@@ -148,3 +171,53 @@ def test_assinatura_com_pagamento_nao_se_apaga(banco_limpo: Engine) -> None:
         banco_limpo.begin() as conexao,
     ):
         conexao.execute(subscriptions.delete())
+
+
+# --- cobranças (Stage 13.3) ------------------------------------------------------------------
+
+
+def _cobra(engine: Engine, *cobrancas: dict[str, Any]) -> None:
+    _grava(engine, {}, {})
+    with engine.begin() as conexao:
+        for numero, cobranca in enumerate(cobrancas):
+            linha = {**_COBRANCA, "reference": f"ref-{numero}", **cobranca}
+            conexao.execute(subscription_charges.insert().values(linha))
+
+
+_PAGA = {"paid_period_starts_on": date(2027, 1, 10)}
+_ENCERRADA = {"closed_at": datetime(2027, 1, 11, tzinfo=UTC)}
+
+
+def test_as_cobrancas_legais_entram(banco_limpo: Engine) -> None:
+    """Uma pendente por restaurante, ao lado das pagas e das encerradas."""
+    _cobra(
+        banco_limpo,
+        {},
+        {**_PAGA, "provider_reference": "pay-1"},
+        {**_ENCERRADA, "provider_reference": "pay-2", "method": "boleto"},
+        {**_ENCERRADA, "method": "credit_card"},
+        {"tenant_id": "t2"},
+    )
+
+
+@pytest.mark.parametrize(
+    ("cobrancas", "constraint"),
+    [
+        ([{}, {}], "uq_subscription_charges_one_pending"),
+        ([_PAGA, _PAGA], "uq_subscription_charges_paid_period"),
+        (
+            [{"provider_reference": "p"}, {"provider_reference": "p", "tenant_id": "t2"}],
+            "uq_subscription_charges_provider_reference",
+        ),
+        ([{"reference": "r"}, {**_ENCERRADA, "reference": "r"}], "pk_subscription_charges"),
+        ([{"paid_period_starts_on": date(2027, 3, 1)}], "fk_subscription_charges_payment"),
+        ([{**_PAGA, "tenant_id": "t2"}], "fk_subscription_charges_payment"),
+        ([{"amount": Decimal(0)}], "ck_subscription_charges_amount_positive"),
+        ([{"method": "4111111111111111"}], "ck_subscription_charges_method"),
+    ],
+)
+def test_a_cobranca_incoerente_e_recusada_pelo_banco(
+    banco_limpo: Engine, cobrancas: list[dict[str, Any]], constraint: str
+) -> None:
+    with pytest.raises(IntegrityError, match=constraint):
+        _cobra(banco_limpo, *cobrancas)

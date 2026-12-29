@@ -92,8 +92,9 @@ _BOUNDED_CONTEXTS = (
 # Medido em 2026-12-28 (Stage 9.4): inventory 24 — mais as sete da entrada pela nota.
 # Medido em 2026-12-28 (Stage 9.5): inventory 18 — mais 2 de domínio e 3 de aplicação.
 # Medido em 2026-12-28 (Stage 13.5): billing 13 — 8 de domínio e 5 de aplicação.
+# Medido em 2026-12-28 (Stage 13.3): billing 18 — mais a cobrança pelo provedor.
 _TOTAIS_MINIMOS = {
-    "billing": 13,
+    "billing": 18,
     "catalog": 14,
     "delivery": 16,
     "identity": 28,
@@ -552,8 +553,13 @@ def test_o_mapa_do_bc_nao_tem_entrada_orfa(bc: str) -> None:
 # enviou está errado, e 500 é a afirmação verdadeira (RFC 9110 §15.6.1). A classe
 # entra pelo nome, com o status exato; qualquer outra entrada 5xx continua
 # reprovando, e uma entrada daqui que deixar de existir no mapa também.
+#
+# Stage 13.3: `PaymentProviderUnavailableError` é o provedor de pagamento que não respondeu. Nada do
+# que o cliente enviou está errado e repetir depois resolve, que é o 503 (RFC 9110 §15.6.4); no
+# aviso de pagamento é o status que faz o provedor reenviar (ADR 13.3.0002).
 _FORA_DA_FAMILIA_4XX: dict[str, dict[str, int]] = {
     "identity": {"InvitationNotSentError": 500},
+    "billing": {"PaymentProviderUnavailableError": 503},
 }
 
 

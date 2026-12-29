@@ -58,13 +58,7 @@ class PostgresSubscriptionRepository:
     ) -> Settlement:
         """L-SU2 e L-SU3: trava, lê, decide e grava os dois na mesma transação."""
         with self._engine.begin() as connection:
-            connection.execute(
-                select(
-                    func.pg_advisory_xact_lock(
-                        func.hashtextextended(_LOCK_KEY_PREFIX + tenant_id, 0)
-                    )
-                )
-            )
+            self.lock(connection, tenant_id)
             settlement = settle(
                 self._subscription(connection, tenant_id),
                 self._payment(connection, tenant_id, starts_on),
@@ -102,3 +96,26 @@ class PostgresSubscriptionRepository:
         connection.execute(
             subscription_payments.insert().values(mappers.payment_to_row(settlement.payment))
         )
+
+    # ---- para quem grava o pagamento junto com outra linha (Stage 13.3) ----------------------
+
+    @staticmethod
+    def lock(connection: Connection, tenant_id: TenantId) -> None:
+        """Trava a assinatura do restaurante até o fim da transação."""
+        connection.execute(
+            select(
+                func.pg_advisory_xact_lock(func.hashtextextended(_LOCK_KEY_PREFIX + tenant_id, 0))
+            )
+        )
+
+    @classmethod
+    def settle_locked(
+        cls,
+        connection: Connection,
+        tenant_id: TenantId,
+        decide: Callable[[Subscription], Settlement],
+    ) -> Settlement:
+        """Decide e grava na transação de quem chama, que já travou com `lock`."""
+        settlement = decide(cls._subscription(connection, tenant_id))
+        cls._write(connection, settlement)
+        return settlement

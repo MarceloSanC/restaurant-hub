@@ -18,6 +18,7 @@ from restaurant_hub.features.billing.application.dtos.queries import (
 from restaurant_hub.features.billing.application.use_cases.get_subscription import (
     GetSubscriptionUseCase,
 )
+from restaurant_hub.features.billing.application.use_cases.issue_charge import IssueChargeUseCase
 from restaurant_hub.features.billing.application.use_cases.list_subscriptions import (
     ListSubscriptionsUseCase,
 )
@@ -53,13 +54,15 @@ _CENARIOS: dict[str, tuple[type, Callable[[World, object], object], str]] = {
         lambda w, ator: w.record.execute(_pagamento(ator)),
         _PLATAFORMA,
     ),
+    # Stage 13.3
+    "issue_charge": (IssueChargeUseCase, lambda w, ator: w.charge(by=ator), _DONO),
 }
-
-
 # Os use cases sem ator, cada um com a razão (ADR 0.0.0020: exclusão nomeada, nunca omissão).
 _EXCLUSOES = {
     "request_signup": "público por desenho: cria só um cadastro pendente (ADR 13.5.0002)",
     "confirm_signup": "o link que chegou ao e-mail do dono é a autoridade (ADR 13.5.0001)",
+    # Quem avisa é o provedor, autenticado na borda, e o aviso só diz qual cobrança conferir.
+    "handle_payment_notice": "o aviso é do provedor, conferido com ele (ADR 13.3.0002)",
 }
 
 
@@ -80,6 +83,7 @@ def test_quem_nao_pode_e_negado_e_nada_acontece(nome: str) -> None:
             chamar(world, ator)
         assert excinfo.value is world.guard.authorization_error
     assert (world.subscriptions.calls, world.restaurants.calls) == ([], [])
+    assert (world.provider.calls, world.charges.charges) == ([], {})
 
 
 @pytest.mark.parametrize("nome", _CENARIOS)

@@ -65,6 +65,12 @@ Configuração candidata: extra unique key on the provider charge (13.3) · Reve
 - A restaurant that pays the same period by hand and through the provider has the second one refused.
   Stage 13.3 has to decide what to do with that money; the refusal keeps it from passing unnoticed.
 
+## Notes
+
+- 2026-12-28 (Stage 13.3): the column and unique key of §5 are in `subscription_charges`, and the
+  money of a month already marked by hand pays the following one
+  ([ADR 13.3.0001](./13_3_0001-one-charge-per-period-issued-on-request.md) §3).
+
 ## References
 
 - Issue #356; `docs/domain/billing/subscription.md` §4.

@@ -261,6 +261,25 @@ class Settings(BaseSettings):
     signup_max_per_email: int = 3
 
     # ---------------------------------------------------------------------------
+    # Provedor de pagamento, Asaas (Stage 13.3, ADR 13.3.0002)
+    # ---------------------------------------------------------------------------
+    # As duas juntas, ou nenhuma: sem elas não há cobrança pelo provedor, a rota do aviso não
+    # existe e o admin da plataforma marca o pagamento. `SecretStr` para não sair em `repr`. A
+    # forma de cada uma é conferida no boot, por quem a usa.
+    #
+    # A chave de API. O prefixo dela diz o ambiente (testes ou produção), e o endereço sai daí.
+    asaas_api_key: SecretStr | None = None
+    # O token que o Asaas manda em todo aviso: 32 a 255 caracteres, sem espaço, sorteado para
+    # isto. Não é a chave de API.
+    asaas_webhook_token: SecretStr | None = None
+
+    @field_validator("asaas_api_key", "asaas_webhook_token", mode="before")
+    @classmethod
+    def _blank_secret_is_undefined(cls, value: object) -> object:
+        """`ASAAS_API_KEY=` no `.env` é "não definida"; a quebra de linha da colagem sai."""
+        return (value.strip() or None) if isinstance(value, str) else value
+
+    # ---------------------------------------------------------------------------
     # Logging
     # ---------------------------------------------------------------------------
     log_level: str = "INFO"  # DEBUG, INFO, WARNING, ERROR, CRITICAL
