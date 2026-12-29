@@ -33,6 +33,9 @@ export function seedEmpty(): MockDb {
       },
     },
     timeRecords: [],
+    products: [],
+    ingredients: [],
+    stockEntries: [],
     outbox: [],
   }
 }

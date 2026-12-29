@@ -113,10 +113,11 @@ describe('AppShell — navegação por papel', () => {
       'Equipe',
       'Escala',
       'PontoPrévia',
+      'Estoque',
       'Minha escala',
       'Funções',
+      'Produtos',
       'Hub de análisePrévia',
-      'EstoqueStep 9',
       'Caixa (Eyemobile)Step 10',
       'Pedidos em mesaStep 11',
       'DeliveryStep 12',
@@ -159,8 +160,10 @@ describe('AppShell — navegação por papel', () => {
     expect(await within(sidebar()).findByRole('link', { name: /Hub de análise/ })).toBeInTheDocument()
     act(() => setModuleEnabled(IDS.restaurant, 'hub', false))
     expect(within(sidebar()).queryByRole('link', { name: /Hub de análise/ })).toBeNull()
+    expect(within(sidebar()).getByRole('link', { name: 'Estoque' })).toHaveAttribute('href', `/u/${IDS.centro}/estoque`)
     act(() => setModuleEnabled(IDS.restaurant, 'inventory', false))
-    expect(within(sidebar()).queryByRole('link', { name: /Estoque/ })).toBeNull()
+    expect(within(sidebar()).queryByRole('link', { name: 'Estoque' })).toBeNull()
+    expect(within(sidebar()).queryByRole('link', { name: 'Produtos' })).toBeNull()
     expect(within(sidebar()).getByRole('link', { name: /Delivery/ })).toBeInTheDocument()
   })
 })

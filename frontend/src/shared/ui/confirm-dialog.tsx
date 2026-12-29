@@ -16,6 +16,11 @@ interface ConfirmDialogProps {
   tone?: 'default' | 'destructive'
   /** Pode lançar: o erro aparece dentro do diálogo e ele continua aberto. */
   onConfirm: () => Promise<unknown> | void
+  /**
+   * A pessoa fechou sem confirmar (depois de uma recusa, inclusive). É aqui que se relê uma lista
+   * cuja linha contém este diálogo: relida antes, a linha some e leva junto o motivo da recusa.
+   */
+  onDismiss?: () => void
 }
 
 /**
@@ -30,6 +35,7 @@ export function ConfirmDialog({
   cancelLabel = 'Cancelar',
   tone = 'default',
   onConfirm,
+  onDismiss,
 }: ConfirmDialogProps) {
   const [open, setOpen] = useState(false)
   const [pending, setPending] = useState(false)
@@ -54,7 +60,9 @@ export function ConfirmDialog({
       open={open}
       onOpenChange={(next) => {
         setOpen(next)
-        if (!next) setError(null)
+        if (next) return
+        setError(null)
+        onDismiss?.()
       }}
     >
       <AlertDialog.Trigger asChild>{trigger}</AlertDialog.Trigger>

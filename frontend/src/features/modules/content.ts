@@ -153,21 +153,33 @@ export const MODULE_DETAILS: Record<ModuleId, ModuleDetails> = {
   },
   inventory: {
     summary:
-      'Controle do estoque de insumos: a entrada vem da nota fiscal de compra, a baixa é calculada pelo que foi vendido (fechamento de caixa) multiplicado pela ficha técnica de cada produto, e o sistema avisa quando um insumo chega ao ponto de reposição.',
-    businessResult: 'Entrada por nota fiscal, baixa por fechamento × ficha técnica e alertas de reposição.',
-    pendingReason: 'Exige levantar as fichas técnicas e receitas e o formato das notas fiscais do restaurante piloto.',
-    dependencies: [
+      'O estoque de insumos de cada unidade: o que chegou, o que se perdeu e o que há na prateleira, com quem lançou e quando. A contagem pode ser feita no celular, um insumo por linha. O cadastro de produtos vendidos fica ao lado, com o mesmo código do caixa.',
+    businessResult: 'O restaurante sabe quanto há de cada insumo, em cada unidade, e por que há essa quantidade.',
+    stages: 'Stages 9.1 e 9.2; nota de compra, ficha técnica, baixa pela venda e reposição vêm nas 9.3 → 9.7',
+    dependencies: [],
+    links: [
       {
-        label: 'Caixa (Eyemobile)',
-        reason: 'A baixa automática usa os dados de fechamento do PDV: o que foi vendido no dia.',
-        moduleId: 'pos',
+        label: 'Estoque',
+        description: 'Saldo de cada insumo, entradas, perdas e histórico.',
+        to: (unitId) => `/u/${unitId}/estoque`,
+        needsUnit: true,
+        permission: 'manage_stock',
       },
       {
-        label: 'Fichas técnicas dos produtos',
-        reason: 'Quanto de cada insumo um produto consome — cadastro que nasce com o próprio módulo.',
+        label: 'Contar estoque',
+        description: 'Um insumo por linha, para contar com o celular na mão.',
+        to: (unitId) => `/u/${unitId}/estoque/contagem`,
+        needsUnit: true,
+        permission: 'manage_stock',
+      },
+      {
+        label: 'Produtos',
+        description: 'O que o restaurante vende, com grupo e código do caixa.',
+        to: () => '/produtos',
+        needsUnit: false,
+        permission: 'manage_products',
       },
     ],
-    links: [],
   },
   pos: {
     summary:

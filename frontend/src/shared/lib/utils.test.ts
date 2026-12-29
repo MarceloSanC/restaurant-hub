@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cn, compareBytes, groupBy, newId } from './utils'
+import { cn, compareBytes, foldText, groupBy, newId } from './utils'
 
 describe('cn', () => {
   it('junta classes condicionais e ignora valores falsy', () => {
@@ -96,5 +96,12 @@ describe('compareBytes — ordem de BYTES UTF-8, não de unidades UTF-16', () =>
     }
     const sample = ['', 'a', 'A', 'ab', 'Z', 'é', 'É', 'ç', '中', pizza, beer, fullwidth, privateUse, 'a' + beer, 'a' + fullwidth]
     for (const a of sample) for (const b of sample) expect(compareBytes(a, b), `${a} × ${b}`).toBe(byBytes(a, b))
+  })
+})
+
+describe('foldText', () => {
+  it('ignora acento e caixa, para a busca', () => {
+    expect(foldText('Açaí ORGÂNICO')).toBe('acai organico')
+    expect(foldText('Muçarela')).toContain(foldText('MUCARELA'))
   })
 })
