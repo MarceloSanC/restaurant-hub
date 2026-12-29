@@ -19,7 +19,7 @@ from tests.fakes.features.delivery.in_memory_access_guard import (
     FakeAuthorizationRejected,
 )
 from tests.unit.features.delivery.application.support import World
-from tests.unit.features.delivery.domain.support import T1, U1, courier
+from tests.unit.features.delivery.domain.support import T1, U1, courier, delivery
 
 pytestmark = pytest.mark.unit
 
@@ -28,6 +28,8 @@ _CALLS = ["authorize(manage_deliveries,None,u1)", "authorize(manage_deliveries,t
 _ADDRESSED = "/units/u1/deliveries/d1"
 _NEW_DELIVERY = {"customer_name": "Ana", "address": "Rua B, 2", "amount_due": "12.5"}
 _NEW_COURIER = {"name": "Rui", "phone": "11 90000-0000"}
+_RUN = "/units/u1/runs/r1"
+_PLAN = {"courier_id": "c1", "stops": [{"delivery_id": "d1", "expected_version": 1}]}
 
 # (método, caminho, corpo, status)
 _ROUTES: dict[str, tuple[str, str, Any, HTTPStatus]] = {
@@ -65,7 +67,18 @@ _ROUTES: dict[str, tuple[str, str, Any, HTTPStatus]] = {
         {"reason": "cancelled", "expected_version": 1},
         HTTPStatus.OK,
     ),
+    "list_runs": ("GET", "/units/u1/runs", None, HTTPStatus.OK),
+    "create_run": ("POST", "/units/u1/runs", _PLAN, HTTPStatus.CREATED),
+    "get_run": ("GET", _RUN, None, HTTPStatus.OK),
+    "update_run": ("PUT", _RUN, {**_PLAN, "stops": [], "expected_version": 1}, HTTPStatus.OK),
+    "depart_run": ("POST", f"{_RUN}/departure", {"expected_version": 1}, HTTPStatus.OK),
+    "cancel_run": ("POST", f"{_RUN}/cancellation", {"expected_version": 1}, HTTPStatus.OK),
+    "complete_stop": ("POST", f"{_RUN}/stops/d1/completion", None, HTTPStatus.OK),
+    "fail_stop": ("POST", f"{_RUN}/stops/d1/failure", {"reason": "other"}, HTTPStatus.OK),
 }
+# As que agem sobre a saída `r1`, que o teste monta antes.
+_ON_STOPS = {"complete_stop", "fail_stop"}
+_ON_A_RUN = {"get_run", "update_run", "depart_run", "cancel_run"} | _ON_STOPS
 
 
 @pytest.fixture
@@ -113,7 +126,14 @@ def test_nenhuma_rota_leva_dado_de_cliente_no_endereco() -> None:
         for param in (*route.dependant.path_params, *route.dependant.query_params)
     }
 
-    assert addressed == {"unit_id", "courier_id", "delivery_id", "day", "include_inactive"}
+    assert addressed == {
+        "unit_id",
+        "courier_id",
+        "delivery_id",
+        "run_id",
+        "day",
+        "include_inactive",
+    }
 
 
 @pytest.mark.parametrize("name", sorted(_ROUTES))
@@ -123,6 +143,8 @@ def test_a_rota_autoriza_a_unidade_do_path_e_o_use_case_de_novo(
     if name == "complete_delivery":
         _call(client, "dispatch_delivery")
         world.guard.calls.clear()
+    if name in _ON_A_RUN:
+        world.plan_run(departed=name in _ON_STOPS)
 
     _call(client, name)
 
@@ -135,7 +157,10 @@ def test_sem_credencial_ou_sem_permissao_a_recusa_sobe_e_nada_e_gravado(
 ) -> None:
     method, path, body, _ = _ROUTES[name]
     world.guard.grants.clear()
+    if name in _ON_A_RUN:
+        world.plan_run(departed=name in _ON_STOPS)
     couriers, deliveries = dict(world.couriers._couriers), dict(world.deliveries._deliveries)
+    runs = dict(world.runs._runs)
 
     with pytest.raises(FakeAuthenticationRejected):
         client.request(method, path, json=body)
@@ -143,7 +168,13 @@ def test_sem_credencial_ou_sem_permissao_a_recusa_sobe_e_nada_e_gravado(
         client.request(method, path, json=body, headers=_ANA)
 
     assert world.guard.calls == ["authenticate", "authenticate", _CALLS[0]]
-    assert (world.couriers._couriers, world.deliveries._deliveries) == (couriers, deliveries)
+    assert world.couriers._couriers == couriers
+    assert {i: d.version for i, d in world.deliveries._deliveries.items()} == {
+        i: d.version for i, d in deliveries.items()
+    }
+    assert {i: r.version for i, r in world.runs._runs.items()} == {
+        i: r.version for i, r in runs.items()
+    }
 
 
 def test_o_entregador_pela_borda(client: TestClient, world: World) -> None:
@@ -228,7 +259,7 @@ def test_unidade_sem_fuso_e_409(client: TestClient, world: World) -> None:
 
 
 @pytest.mark.parametrize("name", sorted(_ROUTES))
-@pytest.mark.parametrize("segment", ["u1", "c1", "d1"])
+@pytest.mark.parametrize("segment", ["u1", "c1", "d1", "r1"])
 def test_identificador_invalido_no_path_e_422_sem_autorizar(
     client: TestClient, world: World, name: str, segment: str
 ) -> None:
@@ -242,6 +273,64 @@ def test_identificador_invalido_no_path_e_422_sem_autorizar(
         )
         assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
         assert response.json()["code"] == "invalid_identifier"
+    assert world.guard.calls == ["authenticate"] * 2
+
+
+def test_a_saida_pela_borda(client: TestClient, world: World) -> None:
+    world.deliveries.add(delivery("d2"))
+    created = _call(
+        client,
+        "create_run",
+        stops=[{"delivery_id": i, "expected_version": 1} for i in ("d2", "d1")],
+    )
+    path = f"/units/u1/runs/{created['run_id']}"
+    left = client.post(f"{path}/departure", json={"expected_version": 1}, headers=_ANA).json()
+    client.post(f"{path}/stops/d1/completion", headers=_ANA)
+    ended = client.post(
+        f"{path}/stops/d2/failure", json={"reason": "customer_absent"}, headers=_ANA
+    ).json()
+    listed = _call(client, "list_runs")
+
+    assert {k: v for k, v in created.items() if k not in ("run_id", "stops")} == {
+        "status": "planned",
+        "courier_id": "c1",
+        "created_at": "2026-12-28T22:00:00Z",
+        "departed_at": None,
+        "finished_at": None,
+        "version": 1,
+    }
+    first = created["stops"][0]
+    assert first["delivery"]["delivery_id"] == "d2"
+    assert first["map_url"].startswith("https://www.google.com/maps/dir/?api=1&destination=Rua")
+    assert {k: first[k] for k in ("outcome", "not_delivered_reason", "finished_at")} == {
+        "outcome": None,
+        "not_delivered_reason": None,
+        "finished_at": None,
+    }
+    assert (left["status"], left["departed_at"]) == ("en_route", "2026-12-28T22:00:00Z")
+    assert (ended["status"], ended["finished_at"]) == ("finished", "2026-12-28T22:00:00Z")
+    assert [(s["outcome"], s["not_delivered_reason"]) for s in ended["stops"]] == [
+        ("not_delivered", "customer_absent"),
+        ("delivered", None),
+    ]
+    assert listed == {"day": "2026-12-28", "runs": [ended]}
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"courier_id": "c\x00"},
+        {"stops": [{"delivery_id": i, "expected_version": 1} for i in ("d1", " ")]},
+        {"stops": [{"delivery_id": "\x00", "expected_version": 1}]},
+    ],
+)
+def test_identificador_invalido_no_corpo_da_saida_e_422_sem_autorizar(
+    client: TestClient, world: World, changes: dict[str, Any]
+) -> None:
+    for name in ("create_run", "update_run"):
+        method, path, body, _ = _ROUTES[name]
+        response = client.request(method, path, json={**body, **changes}, headers=_ANA)
+        assert (response.status_code, response.json()["code"]) == (422, "invalid_identifier")
     assert world.guard.calls == ["authenticate"] * 2
 
 

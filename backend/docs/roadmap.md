@@ -248,7 +248,7 @@ graph LR
 | `11.5-table-orders-to-pos` | Envio do pedido ao PDV | vertical (ordering) + pos (fachada) | draft | `10.3-eyemobile-connection`, `11.4-public-table-ordering` |
 | `12.1-delivery-domain` | Entregadores e entregas | domain + application (delivery) | done | — |
 | `12.2-delivery-http` | API de entregadores e entregas | adapters/out/postgres + adapters/inbound/http (delivery) | done | `12.1-delivery-domain` |
-| `12.3-delivery-runs` | Saídas com paradas em ordem | vertical (delivery) | draft | `12.2-delivery-http` |
+| `12.3-delivery-runs` | Saídas com paradas em ordem | vertical (delivery) | done | `12.2-delivery-http` |
 | `12.4-courier-link` | Página do entregador por link | vertical (delivery) | draft | `12.3-delivery-runs` |
 | `12.5-delivery-orders-from-pos` | Entregas trazidas do PDV | vertical (delivery) + pos (fachada) | draft | `10.3-eyemobile-connection`, `12.2-delivery-http` |
 | `13.1-billing-domain` | Plano e assinatura | domain + application (billing) | done | — |
@@ -625,6 +625,7 @@ esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que em
 | 2026-12-28 | Stage `13.4-overdue-access-policy` concluída (`done`): com o bloqueio ligado (`BILLING_BLOCKS_WRITES`, desligado de fábrica), o restaurante suspenso ou cancelado só consulta; uma porta única por método HTTP sobre todos os routers, lista curta de exceções e teste que cobra rota nova; `GET /subscription` traz `read_only` e `read_only_from`; ADR 13.4.0001 | Execução da Stage 13.4 — issue #368 |
 | 2026-12-28 | Stage `10.2-eyemobile-adapter` concluída (`done`): port `SalesFeed` e cliente da API pública do Eyemobile (lojas, produtos e vendas por dia do turno), testado contra um servidor falso montado pela especificação 1.10.0; suposições num módulo só e lista do que falta provar com a chave na 10.6 (ADR 10.2.0001). Step 10 passa a `in_progress` | Execução da Stage 10.2 — issue #372 |
 | 2026-12-28 | Stage `10.3-eyemobile-connection` concluída (`done`): chaves do PDV cifradas por restaurante (ADR 10.3.0001), loja do Eyemobile por unidade, sincronização manual de até 7 dias pelo caminho do arquivo e permissão `manage_pos_connection` só do dono (ADR 10.3.0002), migration `0026`; dependência `cryptography` | Execução da Stage 10.3 — issue #372 |
+| 2026-12-28 | Stage `12.3-delivery-runs` concluída (`done`): saída de um entregador com paradas em ordem, montagem que se reordena até sair, desfecho por parada, link do mapa só com o endereço e nova tentativa da não entregue; as rotas da entrega sozinha passam pela saída (ADR 12.3.0001, migration `0028`) | Execução da Stage 12.3 — issue #386 |
 
 ## Próxima revisão de roadmap
 

@@ -55,3 +55,26 @@ class UnitTimezoneUnavailableError(DeliveryApplicationError):
 
     def __init__(self, unit_id: str) -> None:
         super().__init__(f"fuso da unidade indisponível: {unit_id!r}")
+
+
+class RunNotFoundError(DeliveryApplicationError):
+    """Saída inexistente **na unidade consultada**; a de outra é indistinguível."""
+
+    def __init__(self, run_id: str) -> None:
+        super().__init__(f"saída não encontrada: {run_id!r}")
+
+
+class RunVersionConflictError(DeliveryApplicationError):
+    """A versão da saída sobre a qual se decidiu não é a gravada (ADR 12.3.0001)."""
+
+    def __init__(self, expected_version: int, current_version: int) -> None:
+        super().__init__(
+            f"a saída mudou: versão esperada {expected_version}, atual {current_version}"
+        )
+
+
+class DeliveryInOpenRunError(DeliveryApplicationError):
+    """Alguma das entregas já está em outra saída aberta (L-RU3)."""
+
+    def __init__(self) -> None:
+        super().__init__("uma das entregas já está em outra saída aberta")

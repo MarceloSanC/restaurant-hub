@@ -10,6 +10,7 @@ from restaurant_hub.features.delivery.domain.value_objects.delivery_status impor
 from restaurant_hub.features.delivery.domain.value_objects.identifiers import (
     CourierId,
     DeliveryId,
+    RunId,
     TenantId,
     UnitId,
 )
@@ -106,3 +107,69 @@ class FailDeliveryCommand:
     delivery_id: DeliveryId
     reason: NotDeliveredReason
     expected_version: int
+
+
+@dataclass(frozen=True)
+class PlannedStop:
+    """Uma entrega a levar, na versão que a pessoa viu."""
+
+    delivery_id: DeliveryId
+    expected_version: int
+
+
+@dataclass(frozen=True)
+class CreateRunCommand:
+    """Abre uma saída em montagem, com as entregas na ordem das paradas."""
+
+    actor: Actor = field(repr=False)
+    tenant_id: TenantId
+    unit_id: UnitId
+    courier_id: CourierId
+    stops: tuple[PlannedStop, ...]
+
+
+@dataclass(frozen=True)
+class UpdateRunCommand:
+    """Substitui o entregador e as paradas: é como se reordena, inclui e retira."""
+
+    actor: Actor = field(repr=False)
+    tenant_id: TenantId
+    unit_id: UnitId
+    run_id: RunId
+    courier_id: CourierId
+    stops: tuple[PlannedStop, ...]
+    expected_version: int
+
+
+@dataclass(frozen=True)
+class DepartRunCommand:
+    """A saída sai, e as entregas dela ficam em rota."""
+
+    actor: Actor = field(repr=False)
+    tenant_id: TenantId
+    unit_id: UnitId
+    run_id: RunId
+    expected_version: int
+
+
+@dataclass(frozen=True)
+class CancelRunCommand:
+    """Desiste de uma saída em montagem; as entregas ficam pendentes."""
+
+    actor: Actor = field(repr=False)
+    tenant_id: TenantId
+    unit_id: UnitId
+    run_id: RunId
+    expected_version: int
+
+
+@dataclass(frozen=True)
+class RecordStopOutcomeCommand:
+    """O desfecho de uma parada: entregue, ou não entregue quando há `reason`."""
+
+    actor: Actor = field(repr=False)
+    tenant_id: TenantId
+    unit_id: UnitId
+    run_id: RunId
+    delivery_id: DeliveryId
+    reason: NotDeliveredReason | None

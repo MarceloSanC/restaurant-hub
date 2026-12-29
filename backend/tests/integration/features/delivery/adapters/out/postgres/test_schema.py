@@ -14,6 +14,8 @@ from restaurant_hub.features.delivery.adapters.out.postgres.tables import (
     couriers,
     deliveries,
     delivery_metadata,
+    delivery_run_stops,
+    delivery_runs,
 )
 
 pytestmark = pytest.mark.integration
@@ -53,6 +55,28 @@ _CANCELADA = {
     "not_delivered_reason": "cancelled",
     "finished_at": _AT,
 }
+_MONTAGEM: dict[str, Any] = {
+    "id": "r1",
+    "tenant_id": "t1",
+    "unit_id": "u1",
+    "courier_id": "c1",
+    "status": "planned",
+    "created_at": _AT,
+    "departed_at": None,
+    "finished_at": None,
+    "version": 1,
+}
+_PARADA: dict[str, Any] = {
+    "tenant_id": "t1",
+    "unit_id": "u1",
+    "run_id": "r1",
+    "position": 1,
+    "delivery_id": "d1",
+    "active": True,
+    "outcome": None,
+    "not_delivered_reason": None,
+    "finished_at": None,
+}
 _SEM_DADO = {"customer_name": None, "customer_address": None}
 
 
@@ -73,7 +97,8 @@ def test_a_migration_criou_as_colunas_e_os_nomes_de_tables_py(engine: Engine) ->
             for linha in conexao.execute(
                 text(
                     "SELECT conname FROM pg_constraint WHERE contype <> 'n' AND conrelid IN "
-                    "('couriers'::regclass, 'deliveries'::regclass)"
+                    "('couriers'::regclass, 'deliveries'::regclass, "
+                    "'delivery_runs'::regclass, 'delivery_run_stops'::regclass)"
                 )
             )
         }
@@ -191,6 +216,97 @@ def test_entregador_com_historico_nao_se_apaga_nem_por_fora_do_adapter(
         conexao.execute(couriers.delete())
 
     assert _constraint(excinfo.value) == "fk_deliveries_courier"
+
+
+def _grava_saida(conexao: Connection, saida: dict[str, Any], *paradas: dict[str, Any]) -> None:
+    _grava(conexao, _PENDENTE, {**_PENDENTE, "id": "d2"})
+    conexao.execute(delivery_runs.insert().values(saida))
+    for parada in paradas:
+        conexao.execute(delivery_run_stops.insert().values(parada))
+
+
+def test_as_saidas_legais_entram(banco_limpo: Engine) -> None:
+    """A mesma entrega em duas saídas, desde que só uma esteja aberta."""
+    encerrada = {**_MONTAGEM, "id": "r2", "status": "finished", "departed_at": _AT}
+    nao_entregue = {"outcome": "not_delivered", "not_delivered_reason": "other"}
+    with banco_limpo.begin() as conexao:
+        _grava_saida(conexao, _MONTAGEM, _PARADA, {**_PARADA, "position": 2, "delivery_id": "d2"})
+        conexao.execute(delivery_runs.insert().values({**encerrada, "finished_at": _AT}))
+        conexao.execute(
+            delivery_run_stops.insert().values(
+                {**_PARADA, **nao_entregue, "run_id": "r2", "active": False, "finished_at": _AT}
+            )
+        )
+
+
+@pytest.mark.parametrize(
+    ("saida", "constraint"),
+    [
+        ({"courier_id": "c2"}, "fk_delivery_runs_courier"),
+        ({"unit_id": "u2"}, "fk_delivery_runs_courier"),
+        ({"version": 0}, "ck_delivery_runs_version_positive"),
+        ({"status": "lost"}, "ck_delivery_runs_status_known"),
+        ({"status": "en_route"}, "ck_delivery_runs_departed_iff_left"),
+        ({"departed_at": _AT}, "ck_delivery_runs_departed_iff_left"),
+        ({"status": "cancelled"}, "ck_delivery_runs_finished_iff_closed"),
+        ({"finished_at": _AT}, "ck_delivery_runs_finished_iff_closed"),
+    ],
+)
+def test_a_saida_incoerente_e_recusada_pelo_banco(
+    banco_limpo: Engine, saida: dict[str, Any], constraint: str
+) -> None:
+    with pytest.raises(IntegrityError) as excinfo, banco_limpo.begin() as conexao:
+        _grava_saida(conexao, {**_MONTAGEM, **saida})
+
+    assert _constraint(excinfo.value) == constraint
+
+
+@pytest.mark.parametrize(
+    ("parada", "constraint"),
+    [
+        ({"run_id": "r9"}, "fk_delivery_run_stops_run"),
+        ({"delivery_id": "d9"}, "fk_delivery_run_stops_delivery"),
+        ({"position": 0}, "ck_delivery_run_stops_position_positive"),
+        ({"outcome": "en_route", "finished_at": _AT}, "ck_delivery_run_stops_outcome_known"),
+        (
+            {"outcome": "not_delivered", "not_delivered_reason": "rain", "finished_at": _AT},
+            "ck_delivery_run_stops_reason_known",
+        ),
+        ({"outcome": "delivered"}, "ck_delivery_run_stops_finished_iff_outcome"),
+        ({"finished_at": _AT}, "ck_delivery_run_stops_finished_iff_outcome"),
+        (
+            {"outcome": "not_delivered", "finished_at": _AT},
+            "ck_delivery_run_stops_reason_iff_not_delivered",
+        ),
+        ({"not_delivered_reason": "other"}, "ck_delivery_run_stops_reason_iff_not_delivered"),
+    ],
+)
+def test_a_parada_incoerente_e_recusada_pelo_banco(
+    banco_limpo: Engine, parada: dict[str, Any], constraint: str
+) -> None:
+    with pytest.raises(IntegrityError) as excinfo, banco_limpo.begin() as conexao:
+        _grava_saida(conexao, _MONTAGEM, {**_PARADA, **parada})
+
+    assert _constraint(excinfo.value) == constraint
+
+
+@pytest.mark.parametrize(
+    ("segunda", "constraint"),
+    [
+        ({"delivery_id": "d2"}, "pk_delivery_run_stops"),
+        ({"position": 2, "active": False}, "uq_delivery_run_stops_delivery"),
+        ({"run_id": "r2"}, "uq_delivery_run_stops_active_delivery"),
+    ],
+)
+def test_a_parada_repetida_e_recusada_pelo_banco(
+    banco_limpo: Engine, segunda: dict[str, Any], constraint: str
+) -> None:
+    with pytest.raises(IntegrityError) as excinfo, banco_limpo.begin() as conexao:
+        _grava_saida(conexao, _MONTAGEM, _PARADA)
+        conexao.execute(delivery_runs.insert().values({**_MONTAGEM, "id": "r2"}))
+        conexao.execute(delivery_run_stops.insert().values({**_PARADA, **segunda}))
+
+    assert _constraint(excinfo.value) == constraint
 
 
 def _constraint(error: IntegrityError) -> str | None:

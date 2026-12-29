@@ -63,6 +63,9 @@ A Stage 7.4 acrescentou a `0020_timeclock`: as quatro tabelas do BC timeclock (A
 
 A Stage 12.2 acrescentou a `0018_delivery`: as duas tabelas do BC delivery (ADR 12.1.0001).
 
+A Stage 12.3 acrescentou a `0028_delivery_runs`: a saída e as paradas, e a chave de endereço de
+`deliveries` (ADR 12.3.0001). Sem backfill: a entrega que já estava em rota segue sem saída.
+
 A Stage 9.4 acrescentou a `0015_invoices`: notas recebidas, ligações de item de fornecedor e o
 tipo `invoice` no livro (ADRs 9.4.0001 e 9.4.0002).
 
@@ -149,6 +152,8 @@ _TABELAS_DE_TIMECLOCK = {
 
 # Stage 12.2 — as duas do BC delivery, criadas pela `0018_delivery`.
 _TABELAS_DE_DELIVERY = {"couriers", "deliveries"}
+# Stage 12.3 — a saída e as paradas, criadas pela `0028_delivery_runs`.
+_TABELAS_DA_SAIDA = {"delivery_runs", "delivery_run_stops"}
 # Stage 9.5 — as da ficha técnica, criadas pela `0022_recipes`.
 _TABELAS_DA_FICHA = {"recipes", "recipe_items"}
 
@@ -281,6 +286,7 @@ def test_downgrade_remove_o_que_o_upgrade_criou(engine: Engine, database_url: st
             | _TABELAS_DE_NOTA
             | _TABELAS_DE_TIMECLOCK
             | _TABELAS_DE_DELIVERY
+            | _TABELAS_DA_SAIDA
         )
         assert restantes == set(), f"downgrade deixou tabelas para trás: {sorted(restantes)}"
     finally:
@@ -295,6 +301,7 @@ def test_downgrade_remove_o_que_o_upgrade_criou(engine: Engine, database_url: st
         | _TABELAS_DE_NOTA
         | _TABELAS_DE_TIMECLOCK
         | _TABELAS_DE_DELIVERY
+        | _TABELAS_DA_SAIDA
     )
 
 
@@ -1191,3 +1198,40 @@ def test_downgrade_da_0026_remove_a_ligacao_com_o_pdv_e_deixa_a_venda(
     finally:
         command.upgrade(config, "head")
     assert _tabelas(engine) >= _TABELAS_DA_LIGACAO_DE_POS
+
+
+# ---------------------------------------------------------------------------
+# Stage 12.3 — `0028_delivery_runs` (ADR 12.3.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_0028_cria_a_saida_e_o_downgrade_remove_so_o_que_ela_criou(
+    engine: Engine, database_url: str
+) -> None:
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0028").down_revision
+    assert isinstance(anterior, str), anterior
+    no_head = _tabelas(engine)
+
+    def tem_a_chave() -> bool:
+        with engine.connect() as conexao:
+            return bool(
+                conexao.execute(
+                    text(
+                        "SELECT count(*) FROM pg_constraint WHERE conname = 'uq_deliveries_address'"
+                    )
+                ).scalar_one()
+            )
+
+    try:
+        # As tabelas das migrations seguintes saem antes, para medir só este passo.
+        command.downgrade(config, "0028")
+        antes = _tabelas(engine)
+        assert tem_a_chave()
+        command.downgrade(config, anterior)
+        assert antes - _tabelas(engine) == _TABELAS_DA_SAIDA
+        assert not tem_a_chave()
+    finally:
+        command.upgrade(config, "head")
+    assert _tabelas(engine) == no_head

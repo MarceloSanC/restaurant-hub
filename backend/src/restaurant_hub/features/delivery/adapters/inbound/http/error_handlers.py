@@ -19,14 +19,20 @@ from restaurant_hub.features.delivery.application.errors import (
     CourierNotFoundError,
     CourierVersionConflictError,
     DeliveryApplicationError,
+    DeliveryInOpenRunError,
     DeliveryNotFoundError,
     DeliveryVersionConflictError,
     InvalidDeliveryDayError,
+    RunNotFoundError,
+    RunVersionConflictError,
     UnitTimezoneUnavailableError,
 )
 from restaurant_hub.features.delivery.domain.exceptions.errors import (
+    CustomerDataErasedError,
     DeliveryAlreadyFinishedError,
     DeliveryError,
+    DeliveryNotInRunError,
+    EmptyRunError,
     InactiveCourierError,
     InvalidAmountDueError,
     InvalidCourierNameError,
@@ -36,6 +42,9 @@ from restaurant_hub.features.delivery.domain.exceptions.errors import (
     InvalidDeliveryTransitionError,
     InvalidIdentifierError,
     InvalidPhoneError,
+    InvalidRunStatusError,
+    InvalidRunStopsError,
+    StopAlreadySettledError,
 )
 
 type DeliveryFailure = DeliveryError | DeliveryApplicationError
@@ -64,6 +73,16 @@ DELIVERY_ERROR_STATUS: Final[dict[type[DeliveryFailure], int]] = {
     InvalidDeliveryDayError: HTTP_UNPROCESSABLE,
     # Entrada por totalidade: a entrega é montada pelo domínio, não pelo cliente da API.
     InvalidDeliveryRecordError: HTTP_UNPROCESSABLE,
+    # Stage 12.3 — a saída.
+    RunNotFoundError: HTTP_NOT_FOUND,
+    DeliveryNotInRunError: HTTP_NOT_FOUND,
+    RunVersionConflictError: HTTP_CONFLICT,
+    DeliveryInOpenRunError: HTTP_CONFLICT,
+    InvalidRunStatusError: HTTP_CONFLICT,
+    StopAlreadySettledError: HTTP_CONFLICT,
+    EmptyRunError: HTTP_CONFLICT,
+    CustomerDataErasedError: HTTP_CONFLICT,
+    InvalidRunStopsError: HTTP_UNPROCESSABLE,
 }
 
 _CAMEL_BOUNDARY: Final = re.compile(r"(?<!^)(?=[A-Z])")

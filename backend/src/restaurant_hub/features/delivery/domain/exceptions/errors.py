@@ -76,8 +76,50 @@ class DeliveryAlreadyFinishedError(DeliveryError):
         super().__init__("a entrega já foi encerrada e não pode ser alterada")
 
 
+class CustomerDataErasedError(DeliveryError):
+    """Sem o dado do cliente, já apagado, não há para onde levar."""
+
+    def __init__(self) -> None:
+        super().__init__("o dado do cliente desta entrega já foi apagado")
+
+
 class InactiveCourierError(DeliveryError):
     """Entregador desativado não recebe entrega nova."""
 
     def __init__(self, courier_id: str) -> None:
         super().__init__(f"entregador desativado: {courier_id!r}")
+
+
+class InvalidRunStopsError(DeliveryError):
+    """Lista de paradas com entrega repetida ou longa demais."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"paradas da saída: {reason}")
+
+
+class EmptyRunError(DeliveryError):
+    """Saída sem parada não sai."""
+
+    def __init__(self) -> None:
+        super().__init__("a saída não tem nenhuma parada")
+
+
+class InvalidRunStatusError(DeliveryError):
+    """O que se pediu não vale no estado em que a saída está."""
+
+    def __init__(self, current: str, required: str) -> None:
+        super().__init__(f"a saída está {current!r}, e isto só vale em {required!r}")
+
+
+class DeliveryNotInRunError(DeliveryError):
+    """A entrega não é parada desta saída."""
+
+    def __init__(self, delivery_id: str) -> None:
+        super().__init__(f"a entrega não está nesta saída: {delivery_id!r}")
+
+
+class StopAlreadySettledError(DeliveryError):
+    """A parada já tem desfecho, que não muda."""
+
+    def __init__(self, delivery_id: str) -> None:
+        super().__init__(f"a parada já tem desfecho: {delivery_id!r}")

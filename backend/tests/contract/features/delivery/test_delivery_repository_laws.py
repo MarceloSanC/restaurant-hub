@@ -98,6 +98,18 @@ def test_a_entrega_so_existe_na_unidade_dela(world: World) -> None:
     assert _same(_stored(world), delivery())
 
 
+def test_a_busca_por_ids_traz_so_as_da_unidade(world: World) -> None:
+    """L-DE1."""
+    for id_ in ("d1", "d2", "d3"):
+        world.deliveries.add(delivery(id_))
+    world.deliveries.add(delivery("x1", unit=U2))
+    world.deliveries.add(delivery("x2", tenant=T2))
+    asked = [DeliveryId(id_) for id_ in ("d3", "d1", "x1", "x2", "nada")]
+
+    assert {d.id for d in world.deliveries.list_by_ids(T1, U1, asked)} == {"d1", "d3"}
+    assert world.deliveries.list_by_ids(T1, U1, []) == ()
+
+
 def test_a_segunda_mudanca_sobre_a_mesma_versao_e_recusada(world: World) -> None:
     """L-DE2 — e a mudança não toca a entrega vizinha."""
     world.couriers.add(courier())

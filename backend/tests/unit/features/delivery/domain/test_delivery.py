@@ -9,6 +9,7 @@ import pytest
 
 from restaurant_hub.features.delivery.domain.entities.delivery import Delivery
 from restaurant_hub.features.delivery.domain.exceptions.errors import (
+    CustomerDataErasedError,
     DeliveryAlreadyFinishedError,
     InactiveCourierError,
     InvalidCourierNameError,
@@ -46,12 +47,16 @@ _MOVES: dict[DeliveryStatus, Callable[[Delivery], Delivery]] = {
     DeliveryStatus.EN_ROUTE: lambda d: d.dispatch(courier(), LEFT),
     DeliveryStatus.DELIVERED: lambda d: d.complete(ENDED),
     DeliveryStatus.NOT_DELIVERED: lambda d: d.fail(_ABSENT, ENDED),
+    DeliveryStatus.PENDING: Delivery.include_in_run,
 }
 _LEGAL = {
     (DeliveryStatus.PENDING, DeliveryStatus.EN_ROUTE),
     (DeliveryStatus.PENDING, DeliveryStatus.NOT_DELIVERED),
     (DeliveryStatus.EN_ROUTE, DeliveryStatus.DELIVERED),
     (DeliveryStatus.EN_ROUTE, DeliveryStatus.NOT_DELIVERED),
+    # Stage 12.3 — entrar numa saída, também de novo (ADR 12.3.0001).
+    (DeliveryStatus.PENDING, DeliveryStatus.PENDING),
+    (DeliveryStatus.NOT_DELIVERED, DeliveryStatus.PENDING),
 }
 
 
@@ -114,6 +119,24 @@ def test_a_matriz_de_transicoes(current: DeliveryStatus, target: DeliveryStatus)
         return
     with pytest.raises(InvalidDeliveryTransitionError, match=rf"'{current}'.*'{target}'"):
         _MOVES[target](before)
+
+
+def test_a_nova_tentativa_comeca_limpa_e_mantem_o_que_foi_digitado() -> None:
+    failed = delivery().dispatch(courier(), LEFT).fail(_ABSENT, ENDED)
+
+    again = failed.include_in_run()
+
+    expected = dataclasses.replace(delivery(), version=failed.version + 1)
+    assert dataclasses.asdict(again) == dataclasses.asdict(expected)
+
+
+def test_sem_o_dado_do_cliente_a_entrega_nao_entra_em_saida_nem_sai() -> None:
+    failed = delivery().fail(_ABSENT, ENDED)
+
+    with pytest.raises(CustomerDataErasedError):
+        dataclasses.replace(failed, customer=None, note=None).include_in_run()
+    with pytest.raises(CustomerDataErasedError):
+        dataclasses.replace(delivery(), customer=None, note=None).dispatch(courier(), LEFT)
 
 
 def test_cada_transicao_grava_quem_quando_e_por_que() -> None:

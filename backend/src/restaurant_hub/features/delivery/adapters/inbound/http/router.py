@@ -1,4 +1,4 @@
-"""Rotas HTTP do BC delivery (Stage 12.2).
+"""Rotas HTTP do BC delivery (Stages 12.2 e 12.3).
 
 Adapter fino: valida identificadores, autoriza a permissão na unidade do path, converte o corpo,
 chama **um** use case e mapeia o result. O tenant de todo command sai do escopo autorizado, nunca
@@ -20,32 +20,51 @@ from restaurant_hub.features.delivery.adapters.inbound.http.dependencies import 
     validate_identifier,
 )
 from restaurant_hub.features.delivery.adapters.inbound.http.schemas import (
+    CancelRunRequest,
     CompleteDeliveryRequest,
     CourierResponse,
     CreateCourierRequest,
     CreateDeliveryRequest,
+    CreateRunRequest,
     DeliveryDayResponse,
     DeliveryResponse,
+    DepartRunRequest,
     DispatchDeliveryRequest,
     FailDeliveryRequest,
+    FailStopRequest,
+    RunDayResponse,
+    RunResponse,
+    StopRequest,
     UpdateCourierRequest,
     UpdateDeliveryRequest,
+    UpdateRunRequest,
 )
 from restaurant_hub.features.delivery.application.dtos.commands import (
+    CancelRunCommand,
     CompleteDeliveryCommand,
     CreateCourierCommand,
     CreateDeliveryCommand,
+    CreateRunCommand,
+    DepartRunCommand,
     DispatchDeliveryCommand,
     FailDeliveryCommand,
+    PlannedStop,
+    RecordStopOutcomeCommand,
     UpdateCourierCommand,
     UpdateDeliveryCommand,
+    UpdateRunCommand,
 )
 from restaurant_hub.features.delivery.application.dtos.queries import (
+    GetRunQuery,
     ListCouriersQuery,
     ListDeliveriesQuery,
+    ListRunsQuery,
 )
 from restaurant_hub.features.delivery.application.ports.out.access_guard import (
     PERMISSION_MANAGE_DELIVERIES,
+)
+from restaurant_hub.features.delivery.application.use_cases.cancel_run import (
+    CancelRunUseCase,
 )
 from restaurant_hub.features.delivery.application.use_cases.complete_delivery import (
     CompleteDeliveryUseCase,
@@ -56,11 +75,20 @@ from restaurant_hub.features.delivery.application.use_cases.create_courier impor
 from restaurant_hub.features.delivery.application.use_cases.create_delivery import (
     CreateDeliveryUseCase,
 )
+from restaurant_hub.features.delivery.application.use_cases.create_run import (
+    CreateRunUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.depart_run import (
+    DepartRunUseCase,
+)
 from restaurant_hub.features.delivery.application.use_cases.dispatch_delivery import (
     DispatchDeliveryUseCase,
 )
 from restaurant_hub.features.delivery.application.use_cases.fail_delivery import (
     FailDeliveryUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.get_run import (
+    GetRunUseCase,
 )
 from restaurant_hub.features.delivery.application.use_cases.list_couriers import (
     ListCouriersUseCase,
@@ -68,15 +96,28 @@ from restaurant_hub.features.delivery.application.use_cases.list_couriers import
 from restaurant_hub.features.delivery.application.use_cases.list_deliveries import (
     ListDeliveriesUseCase,
 )
+from restaurant_hub.features.delivery.application.use_cases.list_runs import (
+    ListRunsUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.record_stop_outcome import (
+    RecordStopOutcomeUseCase,
+)
 from restaurant_hub.features.delivery.application.use_cases.update_courier import (
     UpdateCourierUseCase,
 )
 from restaurant_hub.features.delivery.application.use_cases.update_delivery import (
     UpdateDeliveryUseCase,
 )
+from restaurant_hub.features.delivery.application.use_cases.update_run import (
+    UpdateRunUseCase,
+)
+from restaurant_hub.features.delivery.domain.value_objects.delivery_status import (
+    NotDeliveredReason,
+)
 from restaurant_hub.features.delivery.domain.value_objects.identifiers import (
     CourierId,
     DeliveryId,
+    RunId,
     UnitId,
 )
 
@@ -85,6 +126,7 @@ router = APIRouter(tags=["delivery"])
 _UNIT = "unidade"
 _COURIER = "entregador"
 _DELIVERY = "entrega"
+_RUN = "saída"
 
 
 def _get_create_courier() -> CreateCourierUseCase:
@@ -121,6 +163,34 @@ def _get_fail_delivery() -> FailDeliveryUseCase:
 
 def _get_list_deliveries() -> ListDeliveriesUseCase:
     not_wired("delivery_list_deliveries")
+
+
+def _get_cancel_run() -> CancelRunUseCase:
+    not_wired("delivery_cancel_run")
+
+
+def _get_create_run() -> CreateRunUseCase:
+    not_wired("delivery_create_run")
+
+
+def _get_depart_run() -> DepartRunUseCase:
+    not_wired("delivery_depart_run")
+
+
+def _get_get_run() -> GetRunUseCase:
+    not_wired("delivery_get_run")
+
+
+def _get_list_runs() -> ListRunsUseCase:
+    not_wired("delivery_list_runs")
+
+
+def _get_record_stop_outcome() -> RecordStopOutcomeUseCase:
+    not_wired("delivery_record_stop_outcome")
+
+
+def _get_update_run() -> UpdateRunUseCase:
+    not_wired("delivery_update_run")
 
 
 # ---------------------------------------------------------------------------
@@ -381,3 +451,235 @@ def fail_delivery(  # noqa: PLR0913 — endereço (2) + corpo + ator, guard e us
         )
     )
     return DeliveryResponse.from_result(result)
+
+
+# ---------------------------------------------------------------------------
+# Saídas da unidade (Stage 12.3)
+# ---------------------------------------------------------------------------
+
+
+def _planned_stops(raw: list[StopRequest]) -> tuple[PlannedStop, ...]:
+    return tuple(
+        PlannedStop(
+            delivery_id=DeliveryId(validate_identifier(stop.delivery_id, entity=_DELIVERY)),
+            expected_version=stop.expected_version,
+        )
+        for stop in raw
+    )
+
+
+@router.get(
+    "/units/{unit_id}/runs",
+    response_model=RunDayResponse,
+)
+def list_runs(
+    unit_id: str,
+    actor: CurrentActor,
+    guard: DeliveryAccessGuard,
+    use_case: Annotated[ListRunsUseCase, Depends(_get_list_runs)],
+    day: Annotated[date | None, Query()] = None,
+) -> RunDayResponse:
+    """As saídas abertas no dia, por hora; sem `day`, hoje no relógio da unidade."""
+    unit = validate_identifier(unit_id, entity=_UNIT)
+    scope = guard.authorize(actor, PERMISSION_MANAGE_DELIVERIES, unit_id=unit)
+    result = use_case.execute(
+        ListRunsQuery(actor=actor, tenant_id=scope.tenant_id, unit_id=UnitId(unit), day=day)
+    )
+    return RunDayResponse.from_result(result)
+
+
+@router.post(
+    "/units/{unit_id}/runs",
+    response_model=RunResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_run(
+    unit_id: str,
+    payload: CreateRunRequest,
+    actor: CurrentActor,
+    guard: DeliveryAccessGuard,
+    use_case: Annotated[CreateRunUseCase, Depends(_get_create_run)],
+) -> RunResponse:
+    """Abre uma saída em montagem; a entrega não entregue volta a pendente ao entrar nela."""
+    unit = validate_identifier(unit_id, entity=_UNIT)
+    courier = validate_identifier(payload.courier_id, entity=_COURIER)
+    stops = _planned_stops(payload.stops)
+    scope = guard.authorize(actor, PERMISSION_MANAGE_DELIVERIES, unit_id=unit)
+    result = use_case.execute(
+        CreateRunCommand(
+            actor=actor,
+            tenant_id=scope.tenant_id,
+            unit_id=UnitId(unit),
+            courier_id=CourierId(courier),
+            stops=stops,
+        )
+    )
+    return RunResponse.from_result(result)
+
+
+@router.get(
+    "/units/{unit_id}/runs/{run_id}",
+    response_model=RunResponse,
+)
+def get_run(
+    unit_id: str,
+    run_id: str,
+    actor: CurrentActor,
+    guard: DeliveryAccessGuard,
+    use_case: Annotated[GetRunUseCase, Depends(_get_get_run)],
+) -> RunResponse:
+    """Uma saída, com as paradas na ordem."""
+    unit = validate_identifier(unit_id, entity=_UNIT)
+    run = validate_identifier(run_id, entity=_RUN)
+    scope = guard.authorize(actor, PERMISSION_MANAGE_DELIVERIES, unit_id=unit)
+    result = use_case.execute(
+        GetRunQuery(actor=actor, tenant_id=scope.tenant_id, unit_id=UnitId(unit), run_id=RunId(run))
+    )
+    return RunResponse.from_result(result)
+
+
+@router.put(
+    "/units/{unit_id}/runs/{run_id}",
+    response_model=RunResponse,
+)
+def update_run(  # noqa: PLR0913 — endereço (2) + corpo + ator, guard e use case
+    unit_id: str,
+    run_id: str,
+    payload: UpdateRunRequest,
+    actor: CurrentActor,
+    guard: DeliveryAccessGuard,
+    use_case: Annotated[UpdateRunUseCase, Depends(_get_update_run)],
+) -> RunResponse:
+    """Substitui o entregador e as paradas, antes de sair; a retirada continua pendente."""
+    unit = validate_identifier(unit_id, entity=_UNIT)
+    run = validate_identifier(run_id, entity=_RUN)
+    courier = validate_identifier(payload.courier_id, entity=_COURIER)
+    stops = _planned_stops(payload.stops)
+    scope = guard.authorize(actor, PERMISSION_MANAGE_DELIVERIES, unit_id=unit)
+    result = use_case.execute(
+        UpdateRunCommand(
+            actor=actor,
+            tenant_id=scope.tenant_id,
+            unit_id=UnitId(unit),
+            run_id=RunId(run),
+            courier_id=CourierId(courier),
+            stops=stops,
+            expected_version=payload.expected_version,
+        )
+    )
+    return RunResponse.from_result(result)
+
+
+@router.post(
+    "/units/{unit_id}/runs/{run_id}/departure",
+    response_model=RunResponse,
+)
+def depart_run(  # noqa: PLR0913 — endereço (2) + corpo + ator, guard e use case
+    unit_id: str,
+    run_id: str,
+    payload: DepartRunRequest,
+    actor: CurrentActor,
+    guard: DeliveryAccessGuard,
+    use_case: Annotated[DepartRunUseCase, Depends(_get_depart_run)],
+) -> RunResponse:
+    """A saída sai, e todas as entregas dela ficam em rota."""
+    unit = validate_identifier(unit_id, entity=_UNIT)
+    run = validate_identifier(run_id, entity=_RUN)
+    scope = guard.authorize(actor, PERMISSION_MANAGE_DELIVERIES, unit_id=unit)
+    result = use_case.execute(
+        DepartRunCommand(
+            actor=actor,
+            tenant_id=scope.tenant_id,
+            unit_id=UnitId(unit),
+            run_id=RunId(run),
+            expected_version=payload.expected_version,
+        )
+    )
+    return RunResponse.from_result(result)
+
+
+@router.post(
+    "/units/{unit_id}/runs/{run_id}/cancellation",
+    response_model=RunResponse,
+)
+def cancel_run(  # noqa: PLR0913 — endereço (2) + corpo + ator, guard e use case
+    unit_id: str,
+    run_id: str,
+    payload: CancelRunRequest,
+    actor: CurrentActor,
+    guard: DeliveryAccessGuard,
+    use_case: Annotated[CancelRunUseCase, Depends(_get_cancel_run)],
+) -> RunResponse:
+    """Desiste da saída em montagem; as entregas ficam pendentes."""
+    unit = validate_identifier(unit_id, entity=_UNIT)
+    run = validate_identifier(run_id, entity=_RUN)
+    scope = guard.authorize(actor, PERMISSION_MANAGE_DELIVERIES, unit_id=unit)
+    result = use_case.execute(
+        CancelRunCommand(
+            actor=actor,
+            tenant_id=scope.tenant_id,
+            unit_id=UnitId(unit),
+            run_id=RunId(run),
+            expected_version=payload.expected_version,
+        )
+    )
+    return RunResponse.from_result(result)
+
+
+@router.post(
+    "/units/{unit_id}/runs/{run_id}/stops/{delivery_id}/completion",
+    response_model=RunResponse,
+)
+def complete_stop(  # noqa: PLR0913 — endereço (3) + ator, guard e use case
+    unit_id: str,
+    run_id: str,
+    delivery_id: str,
+    actor: CurrentActor,
+    guard: DeliveryAccessGuard,
+    use_case: Annotated[RecordStopOutcomeUseCase, Depends(_get_record_stop_outcome)],
+) -> RunResponse:
+    """A entrega da parada foi feita; o último desfecho encerra a saída."""
+    return _record_outcome(unit_id, run_id, delivery_id, None, actor, guard, use_case)
+
+
+@router.post(
+    "/units/{unit_id}/runs/{run_id}/stops/{delivery_id}/failure",
+    response_model=RunResponse,
+)
+def fail_stop(  # noqa: PLR0913 — endereço (3) + corpo + ator, guard e use case
+    unit_id: str,
+    run_id: str,
+    delivery_id: str,
+    payload: FailStopRequest,
+    actor: CurrentActor,
+    guard: DeliveryAccessGuard,
+    use_case: Annotated[RecordStopOutcomeUseCase, Depends(_get_record_stop_outcome)],
+) -> RunResponse:
+    """A entrega da parada não foi feita, com o motivo; ela pode ir em outra saída."""
+    return _record_outcome(unit_id, run_id, delivery_id, payload.reason, actor, guard, use_case)
+
+
+def _record_outcome(  # noqa: PLR0913 — o que as duas rotas acima recebem
+    unit_id: str,
+    run_id: str,
+    delivery_id: str,
+    reason: NotDeliveredReason | None,
+    actor: CurrentActor,
+    guard: DeliveryAccessGuard,
+    use_case: RecordStopOutcomeUseCase,
+) -> RunResponse:
+    unit = validate_identifier(unit_id, entity=_UNIT)
+    run = validate_identifier(run_id, entity=_RUN)
+    delivery = validate_identifier(delivery_id, entity=_DELIVERY)
+    scope = guard.authorize(actor, PERMISSION_MANAGE_DELIVERIES, unit_id=unit)
+    result = use_case.execute(
+        RecordStopOutcomeCommand(
+            actor=actor,
+            tenant_id=scope.tenant_id,
+            unit_id=UnitId(unit),
+            run_id=RunId(run),
+            delivery_id=DeliveryId(delivery),
+            reason=reason,
+        )
+    )
+    return RunResponse.from_result(result)

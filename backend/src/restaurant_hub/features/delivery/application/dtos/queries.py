@@ -4,7 +4,11 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from restaurant_hub.features.delivery.application.ports.out.access_guard import Actor
-from restaurant_hub.features.delivery.domain.value_objects.identifiers import TenantId, UnitId
+from restaurant_hub.features.delivery.domain.value_objects.identifiers import (
+    RunId,
+    TenantId,
+    UnitId,
+)
 
 
 @dataclass(frozen=True)
@@ -25,3 +29,23 @@ class ListDeliveriesQuery:
     tenant_id: TenantId
     unit_id: UnitId
     day: date | None
+
+
+@dataclass(frozen=True)
+class ListRunsQuery:
+    """As saídas abertas num dia da unidade; `day` ausente é hoje, no relógio dela."""
+
+    actor: Actor = field(repr=False)
+    tenant_id: TenantId
+    unit_id: UnitId
+    day: date | None
+
+
+@dataclass(frozen=True)
+class GetRunQuery:
+    """Uma saída da unidade."""
+
+    actor: Actor = field(repr=False)
+    tenant_id: TenantId
+    unit_id: UnitId
+    run_id: RunId
