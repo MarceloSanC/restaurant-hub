@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { Button } from './button'
 import {
@@ -91,6 +92,55 @@ describe('Dialog', () => {
     expect(sheet).toHaveClass('right-0')
     await userEvent.setup().click(screen.getByRole('button', { name: 'Fechar' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+})
+
+describe('foco ao fechar o diálogo que a tela abre por estado, sem DialogTrigger', () => {
+  function Example({ content: Content, autoFocus }: { content: typeof DialogContent | typeof SheetContent; autoFocus?: boolean }) {
+    const [open, setOpen] = useState(false)
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>
+          Editar Ana
+        </button>
+        <Menu>
+          <MenuTrigger asChild>
+            <Button aria-label="Ações de Ana">⋯</Button>
+          </MenuTrigger>
+          <MenuContent>
+            <MenuItem onSelect={() => setOpen(true)}>Renomear</MenuItem>
+          </MenuContent>
+        </Menu>
+        <Dialog open={open} onOpenChange={setOpen}>
+          <Content>
+            <DialogHeader title="Editar" />
+            <input aria-label="Nome" autoFocus={autoFocus} />
+          </Content>
+        </Dialog>
+      </>
+    )
+  }
+
+  it.each([
+    ['DialogContent', DialogContent, false],
+    ['DialogContent com campo em autoFocus', DialogContent, true],
+    ['SheetContent', SheetContent, false],
+  ])('%s: volta ao botão que abriu', async (_, content, autoFocus) => {
+    const user = userEvent.setup()
+    render(<Example content={content} autoFocus={autoFocus} />)
+    await user.click(screen.getByRole('button', { name: 'Editar Ana' }))
+    expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement)
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Editar Ana' })).toHaveFocus())
+  })
+
+  it('aberto por um item de menu: volta ao botão do menu', async () => {
+    const user = userEvent.setup()
+    render(<Example content={DialogContent} />)
+    await user.click(screen.getByRole('button', { name: 'Ações de Ana' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Renomear' }))
+    await user.click(await screen.findByRole('button', { name: 'Fechar' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Ações de Ana' })).toHaveFocus())
   })
 })
 

@@ -4,6 +4,7 @@ import { cn } from '@/shared/lib/utils'
 import { buttonVariants } from './button-variants'
 import { FormError } from './field'
 import { errorMessage } from '@/shared/api/errors'
+import { useOpenerFocus } from './use-opener-focus'
 
 interface ConfirmDialogProps {
   /** Elemento que abre o diálogo (normalmente um Button). Dispensável quando a tela controla `open`. */
@@ -49,6 +50,7 @@ export function ConfirmDialog({
   const open = controlled ?? uncontrolled
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const focus = useOpenerFocus()
 
   function setOpen(next: boolean) {
     setUncontrolled(next)
@@ -82,7 +84,11 @@ export function ConfirmDialog({
       {trigger && <AlertDialog.Trigger asChild>{trigger}</AlertDialog.Trigger>}
       <AlertDialog.Portal>
         <AlertDialog.Overlay data-print-hide className="fixed inset-0 z-50 bg-black/50" />
-        <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 flex w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-lg border border-border bg-popover p-6 text-popover-foreground shadow-lg">
+        <AlertDialog.Content
+          className="fixed top-1/2 left-1/2 z-50 flex w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-lg border border-border bg-popover p-6 text-popover-foreground shadow-lg"
+          onCloseAutoFocus={focus.onCloseAutoFocus}
+        >
+          {focus.opener}
           <AlertDialog.Title className="text-lg font-semibold">{title}</AlertDialog.Title>
           <AlertDialog.Description asChild>
             <div className="text-sm text-muted-foreground">{description}</div>
