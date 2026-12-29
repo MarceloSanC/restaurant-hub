@@ -18,6 +18,7 @@ from restaurant_hub.features.billing.adapters.inbound.http import (
     dependencies,
     payment_router,
     router,
+    signup_availability_router,
     signup_router,
 )
 from restaurant_hub.features.billing.adapters.inbound.http.error_handlers import (
@@ -228,8 +229,8 @@ def test_o_cadastro_nasce_desligado_e_sem_rota(deps: ApplicationDependencies) ->
     assert not deps.signup_enabled
     assert signup_router.router not in wiring.routers
     assert signup_router._get_request_signup not in wiring.dependency_overrides
-    assert signup_router.availability_router in wiring.routers
-    assert signup_router._get_get_signup_availability in wiring.dependency_overrides
+    assert signup_availability_router.router in wiring.routers
+    assert signup_availability_router._get_get_signup_availability in wiring.dependency_overrides
 
 
 def test_ligado_o_router_e_os_provedores_estao_montados() -> None:
@@ -237,7 +238,8 @@ def test_ligado_o_router_e_os_provedores_estao_montados() -> None:
     wiring = build_http_wiring(deps)
     providers = {
         name.removeprefix("_get_"): provider
-        for name, provider in inspect.getmembers(signup_router, inspect.isfunction)
+        for module in (signup_router, signup_availability_router)
+        for name, provider in inspect.getmembers(module, inspect.isfunction)
         if name.startswith("_get_")
     }
 
