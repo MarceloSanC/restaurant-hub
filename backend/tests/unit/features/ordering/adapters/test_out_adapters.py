@@ -1,8 +1,6 @@
-"""Os adapters sem banco: o cardápio, o módulo, o limite do minuto e o sorteio do código da mesa."""
+"""Os adapters sem banco: o cardápio, o módulo e o sorteio do código da mesa."""
 
 import secrets
-import threading
-from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from typing import cast
 
@@ -23,9 +21,6 @@ from restaurant_hub.features.ordering.adapters.out.catalog.local_menu import Loc
 from restaurant_hub.features.ordering.adapters.out.identity.local_module_switch import (
     LocalModuleSwitch,
 )
-from restaurant_hub.features.ordering.adapters.out.limits.in_memory_request_limiter import (
-    InMemoryRequestLimiter,
-)
 from restaurant_hub.features.ordering.adapters.out.security.random_table_code_generator import (
     RandomTableCodeGenerator,
 )
@@ -35,7 +30,6 @@ from restaurant_hub.features.ordering.application.ports.out.menu import (
     MenuProduct,
 )
 from restaurant_hub.features.ordering.application.ports.out.module_switch import ModuleSwitch
-from restaurant_hub.features.ordering.application.ports.out.request_limiter import RequestLimiter
 from restaurant_hub.features.ordering.application.ports.out.table_code_generator import (
     TableCodeGenerator,
 )
@@ -49,11 +43,6 @@ from tests.fakes.features.identity.in_memory_module_settings_repository import (
 )
 
 pytestmark = pytest.mark.unit
-
-
-def _limiter(now: list[float]) -> InMemoryRequestLimiter:
-    """O limitador sobre um relógio que o teste adianta."""
-    return InMemoryRequestLimiter(monotonic=lambda: now[0])
 
 
 def test_l_mn1_o_cardapio_e_o_da_fachada_de_catalog_na_unidade_pedida() -> None:
@@ -107,51 +96,6 @@ def test_o_modulo_e_o_de_pedidos_do_restaurante_perguntado() -> None:
     others = {**dict.fromkeys(choices, True), "ordering": False}
     settings.save(RestaurantId("t1"), ModuleSettings.from_choices(others), expected_version=1)
     assert not switch.is_ordering_enabled(TenantId("t1"))
-
-
-def test_l_rl1_cada_chave_tem_o_seu_limite_e_o_minuto_novo_zera() -> None:
-    now = [120.0]
-    limiter: RequestLimiter = _limiter(now)
-
-    assert [limiter.hit("a", limit=2) for _ in range(3)] == [None, None, 60]
-    assert limiter.hit("b", limit=2) is None
-    now[0] = 179.9
-    assert limiter.hit("a", limit=2) == 1
-    now[0] = 180.0
-    assert limiter.hit("a", limit=2) is None
-
-
-def test_l_rl2_diz_em_quantos_segundos_a_contagem_recomeca() -> None:
-    now = [61.5]
-    limiter = _limiter(now)
-    limiter.hit("a", limit=1)
-
-    assert limiter.hit("a", limit=1) == 59  # noqa: PLR2004 — faltam 58,5 s, para cima
-    now[0] = 119.999
-    assert limiter.hit("a", limit=1) == 1
-
-
-def test_as_chaves_do_minuto_que_passou_nao_ficam_na_memoria() -> None:
-    now = [0.0]
-    limiter = _limiter(now)
-    for number in range(100):
-        limiter.hit(f"origin:{number}", limit=5)
-    now[0] = 60.0
-    limiter.hit("nova", limit=5)
-
-    assert set(limiter._hits) == {"nova"}
-
-
-def test_l_rl1_requisicoes_juntas_nao_passam_do_limite() -> None:
-    limiter = _limiter([0.0])
-    start = threading.Barrier(8)
-
-    def many(_: int) -> int:
-        start.wait(timeout=10)
-        return sum(limiter.hit("a", limit=1000) is None for _ in range(500))
-
-    with ThreadPoolExecutor(8) as pool:
-        assert sum(pool.map(many, range(8))) == 1000  # noqa: PLR2004
 
 
 def test_l_tc1_o_codigo_sai_do_sorteio_seguro_com_128_bits(

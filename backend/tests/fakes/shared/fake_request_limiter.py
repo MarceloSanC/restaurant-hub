@@ -2,7 +2,7 @@
 
 from collections import Counter
 
-from restaurant_hub.features.ordering.application.ports.out.request_limiter import RequestLimiter
+from restaurant_hub.shared.application.ports.out.request_limiter import RequestLimiter
 
 RETRY_AFTER = 30
 

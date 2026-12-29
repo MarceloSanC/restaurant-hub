@@ -29,9 +29,6 @@ from restaurant_hub.features.ordering.adapters.out.identity.local_access_guard i
 from restaurant_hub.features.ordering.adapters.out.identity.local_module_switch import (
     LocalModuleSwitch,
 )
-from restaurant_hub.features.ordering.adapters.out.limits.in_memory_request_limiter import (
-    InMemoryRequestLimiter,
-)
 from restaurant_hub.features.ordering.adapters.out.postgres.dining_table_repository import (
     PostgresDiningTableRepository,
 )
@@ -49,6 +46,9 @@ from restaurant_hub.features.ordering.application.use_cases._table_access import
     TableAccess,
 )
 from restaurant_hub.shared.infrastructure.config.settings import Settings
+from restaurant_hub.shared.infrastructure.limits.in_memory_request_limiter import (
+    InMemoryRequestLimiter,
+)
 
 pytestmark = pytest.mark.unit
 

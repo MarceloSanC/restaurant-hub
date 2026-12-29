@@ -60,7 +60,6 @@ from restaurant_hub.features.ordering.domain.value_objects.order_item import Ord
 from restaurant_hub.features.ordering.domain.value_objects.price import Price
 from restaurant_hub.features.ordering.domain.value_objects.table_code import TableCode
 from tests.fakes.features.ordering.fake_module_switch import FakeModuleSwitch
-from tests.fakes.features.ordering.fake_request_limiter import FakeRequestLimiter
 from tests.fakes.features.ordering.fake_table_code_generator import FakeTableCodeGenerator
 from tests.fakes.features.ordering.fake_write_permit import FakeWritePermit
 from tests.fakes.features.ordering.in_memory_access_guard import InMemoryAccessGuard
@@ -75,6 +74,7 @@ from tests.fakes.features.ordering.in_memory_table_service_repository import (
 )
 from tests.fakes.shared.fake_clock import FakeClock
 from tests.fakes.shared.fake_id_generator import FakeIdGenerator
+from tests.fakes.shared.fake_request_limiter import FakeRequestLimiter
 
 T1, U1 = TenantId("t1"), UnitId("u1")
 # A mesa livre, a ocupada (com o atendimento e um pedido recebido) e a desativada.

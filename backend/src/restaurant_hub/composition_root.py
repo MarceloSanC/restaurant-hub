@@ -549,9 +549,6 @@ from restaurant_hub.features.ordering.adapters.out.identity.local_access_guard i
 from restaurant_hub.features.ordering.adapters.out.identity.local_module_switch import (
     LocalModuleSwitch,
 )
-from restaurant_hub.features.ordering.adapters.out.limits.in_memory_request_limiter import (
-    InMemoryRequestLimiter,
-)
 from restaurant_hub.features.ordering.adapters.out.postgres.dining_table_repository import (
     PostgresDiningTableRepository,
 )
@@ -896,6 +893,9 @@ from restaurant_hub.shared.infrastructure.database.connection import build_engin
 from restaurant_hub.shared.infrastructure.database.health_check import DatabaseHealthCheck
 from restaurant_hub.shared.infrastructure.email.console_sender import ConsoleSender
 from restaurant_hub.shared.infrastructure.http.write_gate import WriteGate
+from restaurant_hub.shared.infrastructure.limits.in_memory_request_limiter import (
+    InMemoryRequestLimiter,
+)
 from restaurant_hub.shared.infrastructure.uuid_generator.uuid4_generator import (
     Uuid4Generator,
 )

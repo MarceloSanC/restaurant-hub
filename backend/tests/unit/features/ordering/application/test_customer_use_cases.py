@@ -45,8 +45,8 @@ from restaurant_hub.features.ordering.domain.value_objects.identifiers import (
 from restaurant_hub.features.ordering.domain.value_objects.order_author import OrderAuthor
 from restaurant_hub.features.ordering.domain.value_objects.order_status import OrderStatus
 from restaurant_hub.features.ordering.domain.value_objects.table_code import TableCode
-from tests.fakes.features.ordering.fake_request_limiter import RETRY_AFTER
 from tests.fakes.features.ordering.in_memory_order_repository import InMemoryOrderRepository
+from tests.fakes.shared.fake_request_limiter import RETRY_AFTER
 from tests.unit.features.ordering.application.support import (
     BUSY,
     FREE,

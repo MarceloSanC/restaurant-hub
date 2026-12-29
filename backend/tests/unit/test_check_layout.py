@@ -1639,7 +1639,7 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     ("features/ordering/application/ports/out/write_permit.py", "WritePermit"): {
         "accepts_writes": _NAO_GRAVA,
     },
-    ("features/ordering/application/ports/out/request_limiter.py", "RequestLimiter"): {
+    ("shared/application/ports/out/request_limiter.py", "RequestLimiter"): {
         "hit": _NAO_GRAVA,
     },
     ("features/ordering/application/ports/out/table_code_generator.py", "TableCodeGenerator"): {
