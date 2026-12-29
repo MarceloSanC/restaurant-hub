@@ -57,8 +57,8 @@ _BOUNDED_CONTEXTS = (
     "delivery",
     "identity",
     "inventory",
-    "pos",
     "ordering",
+    "pos",
     "scheduling",
     "staff",
     "timeclock",
@@ -88,12 +88,14 @@ _BOUNDED_CONTEXTS = (
 # Medido em 2026-12-28 (Stage 13.1): billing 9 — 7 de domínio e 2 de aplicação.
 # Medido em 2026-12-28 (Stage 7.4): timeclock 19 — 6 de domínio e 13 de aplicação.
 # Medido em 2026-12-28 (Stage 12.1): delivery 16 — 10 de domínio e 6 de aplicação.
+# Medido em 2026-12-28 (Stage 9.3): inventory 17 — mais as quatro da leitura da nota.
+# Medido em 2026-12-28 (Stage 9.4): inventory 24 — mais as sete da entrada pela nota.
 _TOTAIS_MINIMOS = {
     "billing": 9,
     "catalog": 14,
     "delivery": 16,
     "identity": 28,
-    "inventory": 13,
+    "inventory": 24,
     "ordering": 18,
     "pos": 6,
     "scheduling": 35,

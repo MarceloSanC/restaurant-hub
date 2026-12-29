@@ -563,6 +563,13 @@ CAMPOS_DISPENSADOS: dict[tuple[str, str], str] = {
         "é a identidade de aceite de uma violação de escala (ADR 4.2.0002) — política, "
         "sujeito e dias —, que o cliente ecoa para aceitá-la; não autentica ninguém"
     ),
+    **{
+        (resposta, "access_key"): (
+            "é a chave de acesso da NF-e, o número que identifica a nota e vem impresso nela, "
+            "como o de um documento; não autentica ninguém"
+        )
+        for resposta in ("InvoicePreviewResponse", "ReceivedInvoiceResponse")
+    },
 }
 
 # Piso de tamanho do motivo de uma dispensa, o mesmo de `test_deny_by_default.py`.
@@ -688,6 +695,8 @@ def test_a_allowlist_de_campos_dispensados_nao_cresceu() -> None:
         ("TokenResponse", "access_token_expires_at"),
         ("TokenResponse", "refresh_token_expires_at"),
         ("ViolationResponse", "key"),
+        ("InvoicePreviewResponse", "access_key"),
+        ("ReceivedInvoiceResponse", "access_key"),
     }
 
 

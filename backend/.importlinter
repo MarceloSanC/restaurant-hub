@@ -383,6 +383,7 @@ forbidden_modules =
     httpx
     argon2
     jwt
+    defusedxml
 
 [importlinter:contract:inventory-application-purity]
 name = features.inventory.application nao importa adapters nem frameworks (LAYOUT §3 Application)
@@ -403,6 +404,7 @@ forbidden_modules =
     httpx
     argon2
     jwt
+    defusedxml
 
 # Ativados na Stage 10.1 (BC pos): a pureza de domain e de application, como nos BCs
 # anteriores.

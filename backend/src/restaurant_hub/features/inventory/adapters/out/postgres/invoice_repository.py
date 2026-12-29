@@ -1,0 +1,183 @@
+"""Adapter Postgres de `InvoiceRepository` — L-NF1 a L-NF5 (ADR 9.4.0001).
+
+**A nota e os lançamentos dela são uma transação.** A ordem dos bloqueios é sempre a mesma: a
+linha da nota, os insumos, e os livros em ordem de insumo. Duas notas com os mesmos insumos em
+ordem trocada, ou uma nota e o estorno de outra, esperam em vez de se travarem.
+
+**Quem impede a nota repetida é o índice único parcial**, e não uma leitura anterior: o segundo
+envio simultâneo espera no `INSERT` da nota até o primeiro terminar, e então é recusado.
+"""
+
+from collections.abc import Collection
+
+from sqlalchemy import Connection, Engine, select, tuple_
+from sqlalchemy.exc import IntegrityError
+
+from restaurant_hub.features.inventory.adapters.out.postgres import mappers
+from restaurant_hub.features.inventory.adapters.out.postgres.integrity_errors import violates
+from restaurant_hub.features.inventory.adapters.out.postgres.stock_entry_repository import (
+    entry_history,
+    locked_position,
+)
+from restaurant_hub.features.inventory.adapters.out.postgres.tables import (
+    UQ_INVOICES_ACTIVE_ACCESS_KEY,
+    ingredients,
+    invoices,
+    stock_entries,
+)
+from restaurant_hub.features.inventory.application.errors import (
+    IngredientNotFoundError,
+    InvoiceAlreadyReceivedError,
+    InvoiceNotFoundError,
+)
+from restaurant_hub.features.inventory.application.ports.out.invoice_repository import (
+    DecideReceipt,
+    DecideReversal,
+)
+from restaurant_hub.features.inventory.domain.entities.received_invoice import ReceivedInvoice
+from restaurant_hub.features.inventory.domain.entities.stock_entry import StockEntry
+from restaurant_hub.features.inventory.domain.entities.stock_position import StockPosition
+from restaurant_hub.features.inventory.domain.value_objects.identifiers import (
+    IngredientId,
+    TenantId,
+    UnitId,
+)
+from restaurant_hub.features.inventory.domain.value_objects.invoice import AccessKey
+from restaurant_hub.features.inventory.domain.value_objects.invoice_origin import InvoiceId
+from restaurant_hub.features.inventory.domain.value_objects.stock_address import StockAddress
+
+
+class PostgresInvoiceRepository:
+    """Implementação PostgreSQL do port `InvoiceRepository`."""
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    # ---- escrita ----------------------------------------------------------
+
+    def receive(
+        self,
+        invoice: ReceivedInvoice,
+        ingredient_ids: frozenset[IngredientId],
+        decide: DecideReceipt,
+    ) -> None:
+        """L-NF1, L-NF2 e L-NF3."""
+        try:
+            with self._engine.begin() as connection:
+                connection.execute(invoices.insert().values(mappers.invoice_to_row(invoice)))
+                _hold_ingredients(connection, invoice.tenant_id, ingredient_ids)
+                _append(connection, decide(_positions(connection, invoice, ingredient_ids)))
+        except IntegrityError as error:
+            if violates(error, UQ_INVOICES_ACTIVE_ACCESS_KEY):
+                raise InvoiceAlreadyReceivedError(invoice.access_key.value) from error
+            raise
+
+    def reverse(
+        self,
+        tenant_id: TenantId,
+        unit_id: UnitId,
+        invoice_id: InvoiceId,
+        decide: DecideReversal,
+    ) -> ReceivedInvoice:
+        """L-NF2 e L-NF4 — a linha da nota travada primeiro: dois estornos entram em fila."""
+        with self._engine.begin() as connection:
+            row = connection.execute(
+                select(invoices)
+                .where(
+                    invoices.c.tenant_id == tenant_id,
+                    invoices.c.unit_id == unit_id,
+                    invoices.c.id == invoice_id,
+                )
+                .with_for_update()
+            ).one_or_none()
+            if row is None:
+                raise InvoiceNotFoundError(invoice_id)
+            invoice = mappers.row_to_invoice(row)
+            entered = connection.execute(
+                select(stock_entries.c.ingredient_id, stock_entries.c.number)
+                .where(stock_entries.c.invoice_id == invoice_id)
+                .order_by(stock_entries.c.invoice_item)
+            ).all()
+            positions = _positions(
+                connection, invoice, {IngredientId(entry.ingredient_id) for entry in entered}
+            )
+            histories = tuple(
+                entry_history(
+                    connection, positions[IngredientId(e.ingredient_id)].address, e.number
+                )
+                for e in entered
+            )
+            reversed_invoice, entries = decide(invoice, histories, positions)
+            _append(connection, entries)
+            values = mappers.invoice_to_row(reversed_invoice)
+            connection.execute(
+                invoices.update()
+                .where(invoices.c.id == invoice_id)
+                .values(reversed_by=values["reversed_by"], reversed_at=values["reversed_at"])
+            )
+        return reversed_invoice
+
+    # ---- leitura ----------------------------------------------------------
+
+    def find_active(self, tenant_id: TenantId, access_key: AccessKey) -> ReceivedInvoice | None:
+        """A nota não estornada, pelo índice da unicidade."""
+        with self._engine.connect() as connection:
+            row = connection.execute(
+                select(invoices).where(
+                    invoices.c.tenant_id == tenant_id,
+                    invoices.c.access_key == access_key.value,
+                    invoices.c.reversed_at.is_(None),
+                )
+            ).one_or_none()
+        return None if row is None else mappers.row_to_invoice(row)
+
+    def list_by_unit(
+        self, tenant_id: TenantId, unit_id: UnitId, *, before: InvoiceId | None, limit: int
+    ) -> tuple[ReceivedInvoice, ...]:
+        """L-NF5 — instante e, no empate, id por codepoint."""
+        order = (invoices.c.received_at, invoices.c.id.collate("C"))
+        of_unit = select(invoices).where(
+            invoices.c.tenant_id == tenant_id, invoices.c.unit_id == unit_id
+        )
+        with self._engine.connect() as connection:
+            statement = of_unit
+            if before is not None:
+                last = connection.execute(of_unit.where(invoices.c.id == before)).one_or_none()
+                if last is None:
+                    raise InvoiceNotFoundError(before)
+                statement = statement.where(tuple_(*order) < (last.received_at, last.id))
+            rows = connection.execute(
+                statement.order_by(*(column.desc() for column in order)).limit(limit)
+            ).all()
+        return tuple(mappers.row_to_invoice(row) for row in rows)
+
+
+def _hold_ingredients(
+    connection: Connection, tenant_id: TenantId, ingredient_ids: frozenset[IngredientId]
+) -> None:
+    """Os insumos existem, e nenhum é apagado até o fim da transação."""
+    found = connection.execute(
+        select(ingredients.c.id)
+        .where(ingredients.c.tenant_id == tenant_id, ingredients.c.id.in_(ingredient_ids))
+        .order_by(ingredients.c.id)
+        .with_for_update(key_share=True, read=True)
+    ).scalars()
+    missing = ingredient_ids - set(found)
+    if missing:
+        raise IngredientNotFoundError(min(missing))
+
+
+def _positions(
+    connection: Connection, invoice: ReceivedInvoice, ingredient_ids: Collection[IngredientId]
+) -> dict[IngredientId, StockPosition]:
+    """Trava os livros em ordem de insumo e lê a ponta de cada um."""
+    return {
+        ingredient_id: locked_position(
+            connection, StockAddress(invoice.tenant_id, invoice.unit_id, ingredient_id)
+        )
+        for ingredient_id in sorted(ingredient_ids)
+    }
+
+
+def _append(connection: Connection, entries: tuple[StockEntry, ...]) -> None:
+    connection.execute(stock_entries.insert(), [mappers.entry_to_row(entry) for entry in entries])

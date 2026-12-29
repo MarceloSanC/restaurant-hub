@@ -77,3 +77,9 @@ Configuração candidata: allow the manager who is a member of every unit · Rev
 
 - Issue #341, issue #269; `docs/domain/inventory/stock-ledger.md`.
 - [ADR 3.4.0008](./3_4_0008-tenant-wide-permissions-exempt-from-unit-scope.md).
+
+## Supersessão parcial
+
+**2026-12-28 — "both leave every other unit's data as it was" (§2) superada em parte pelo
+[ADR 9.4.0002](./9_4_0002-supplier-item-link-belongs-to-the-unit.md) §4.** Apagar o insumo apaga
+também as ligações dele com itens de fornecedor, em toda unidade; o estoque de nenhuma muda.

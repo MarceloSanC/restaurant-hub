@@ -13,8 +13,9 @@ from restaurant_hub.features.inventory.application.ports.out.ingredient_reposito
 class DeleteIngredientUseCase:
     """Apaga o insumo cadastrado por engano.
 
-    Com lançamento em qualquer unidade o port recusa (L-IN5); sem nenhum, a remoção não tira
-    nada de ninguém, e por isso basta a permissão da unidade (ADR 9.2.0002 §2).
+    Com lançamento em qualquer unidade o port recusa (L-IN5); sem nenhum, a remoção não muda
+    o estoque de ninguém, e por isso basta a permissão da unidade (ADR 9.2.0002 §2). As ligações
+    dele com itens de fornecedor somem junto (ADR 9.4.0002 §4).
     """
 
     def __init__(self, ingredients: IngredientRepository, guard: AccessGuard) -> None:

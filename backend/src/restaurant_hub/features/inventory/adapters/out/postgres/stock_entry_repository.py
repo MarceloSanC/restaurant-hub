@@ -61,6 +61,44 @@ def _at(address: StockAddress) -> tuple[ColumnElement[bool], ...]:
     )
 
 
+def locked_position(connection: Connection, address: StockAddress) -> StockPosition:
+    """Trava o livro e **depois** lê a ponta dele. A nota de compra usa a mesma leitura."""
+    connection.execute(ledger_lock_statement(address))
+    last = connection.execute(
+        select(stock_entries.c.number, stock_entries.c.balance_after)
+        .where(*_at(address))
+        .order_by(stock_entries.c.number.desc())
+        .limit(1)
+    ).one_or_none()
+    if last is None:
+        return StockPosition(address)
+    return StockPosition(address, last_number=last.number, balance=last.balance_after)
+
+
+def entry_history(connection: Connection, address: StockAddress, number: int) -> EntryHistory:
+    """O lançamento e o que aconteceu depois dele, lidos com o livro já travado."""
+    row = connection.execute(
+        select(stock_entries).where(*_at(address), stock_entries.c.number == number)
+    ).one_or_none()
+    if row is None:
+        raise StockEntryNotFoundError(number)
+    later = connection.execute(
+        select(
+            func.coalesce(func.bool_or(stock_entries.c.reverses == number), False).label(
+                "reversed"
+            ),
+            func.coalesce(func.bool_or(stock_entries.c.kind == EntryKind.COUNT.value), False).label(
+                "counted_after"
+            ),
+        ).where(*_at(address), stock_entries.c.number > number)
+    ).one()
+    return EntryHistory(
+        entry=mappers.row_to_entry(row),
+        reversed=later.reversed,
+        counted_after=later.counted_after,
+    )
+
+
 class PostgresStockEntryRepository:
     """Implementação PostgreSQL do port `StockEntryRepository`."""
 
@@ -74,7 +112,7 @@ class PostgresStockEntryRepository:
     ) -> StockEntry:
         """L-SE1 e L-SE4."""
         return self._append(
-            address, lambda connection: decide(self._locked_position(connection, address))
+            address, lambda connection: decide(locked_position(connection, address))
         )
 
     def record_reversal(
@@ -86,8 +124,8 @@ class PostgresStockEntryRepository:
         """L-SE3 — a posição (que trava) antes do histórico do alvo."""
 
         def build(connection: Connection) -> StockEntry:
-            position = self._locked_position(connection, address)
-            return decide(position, self._history(connection, address, number))
+            position = locked_position(connection, address)
+            return decide(position, entry_history(connection, address, number))
 
         return self._append(address, build)
 
@@ -141,40 +179,3 @@ class PostgresStockEntryRepository:
                 raise IngredientNotFoundError(address.ingredient_id) from error
             raise
         return entry
-
-    @staticmethod
-    def _locked_position(connection: Connection, address: StockAddress) -> StockPosition:
-        """Trava o livro e **depois** lê a ponta dele."""
-        connection.execute(ledger_lock_statement(address))
-        last = connection.execute(
-            select(stock_entries.c.number, stock_entries.c.balance_after)
-            .where(*_at(address))
-            .order_by(stock_entries.c.number.desc())
-            .limit(1)
-        ).one_or_none()
-        if last is None:
-            return StockPosition(address)
-        return StockPosition(address, last_number=last.number, balance=last.balance_after)
-
-    @staticmethod
-    def _history(connection: Connection, address: StockAddress, number: int) -> EntryHistory:
-        row = connection.execute(
-            select(stock_entries).where(*_at(address), stock_entries.c.number == number)
-        ).one_or_none()
-        if row is None:
-            raise StockEntryNotFoundError(number)
-        later = connection.execute(
-            select(
-                func.coalesce(func.bool_or(stock_entries.c.reverses == number), False).label(
-                    "reversed"
-                ),
-                func.coalesce(
-                    func.bool_or(stock_entries.c.kind == EntryKind.COUNT.value), False
-                ).label("counted_after"),
-            ).where(*_at(address), stock_entries.c.number > number)
-        ).one()
-        return EntryHistory(
-            entry=mappers.row_to_entry(row),
-            reversed=later.reversed,
-            counted_after=later.counted_after,
-        )

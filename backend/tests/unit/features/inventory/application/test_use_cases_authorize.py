@@ -8,6 +8,7 @@ import inspect
 import pathlib
 import textwrap
 from collections.abc import Callable
+from dataclasses import replace
 from decimal import Decimal
 from typing import Any
 
@@ -22,13 +23,24 @@ from restaurant_hub.features.inventory.application.dtos.commands import (
     RenameIngredientCommand,
     ReverseEntryCommand,
 )
+from restaurant_hub.features.inventory.application.dtos.invoice_commands import (
+    LinkSupplierItemCommand,
+    ReceiveInvoiceCommand,
+    ReverseInvoiceCommand,
+)
+from restaurant_hub.features.inventory.application.dtos.invoice_queries import (
+    ListInvoicesQuery,
+    PreviewInvoiceQuery,
+)
 from restaurant_hub.features.inventory.application.dtos.queries import (
     ListStockEntriesQuery,
     ListStockQuery,
 )
 from restaurant_hub.features.inventory.application.use_cases import create_ingredient
+from restaurant_hub.features.inventory.domain.value_objects.invoice_origin import InvoiceId
 from restaurant_hub.features.inventory.domain.value_objects.measure import Measure
 from tests.fakes.features.inventory.in_memory_access_guard import FakeAuthorizationRejected
+from tests.fakes.features.inventory.nfe_builder import SUPPLIER, nfe
 from tests.unit.features.inventory.application.support import I1, T1, U1, World
 
 pytestmark = pytest.mark.unit
@@ -42,6 +54,14 @@ _CASES: dict[str, tuple[Callable[[Any], Any], str]] = {
         _UNIT_CALL,
     ),
     "delete_ingredient": (lambda a: DeleteIngredientCommand(a, T1, U1, I1), _UNIT_CALL),
+    "link_supplier_item": (
+        lambda a: LinkSupplierItemCommand(a, T1, U1, SUPPLIER, "TOM-01", "CX", I1, Decimal(20)),
+        _UNIT_CALL,
+    ),
+    "list_invoices": (lambda a: ListInvoicesQuery(a, T1, U1, None, 1), _UNIT_CALL),
+    "preview_invoice": (lambda a: PreviewInvoiceQuery(a, T1, U1, nfe().encode()), _UNIT_CALL),
+    "receive_invoice": (lambda a: ReceiveInvoiceCommand(a, T1, U1, nfe().encode()), _UNIT_CALL),
+    "reverse_invoice": (lambda a: ReverseInvoiceCommand(a, T1, U1, InvoiceId("n1")), _UNIT_CALL),
     "list_stock": (lambda a: ListStockQuery(a, T1, U1), _UNIT_CALL),
     "list_stock_entries": (lambda a: ListStockEntriesQuery(a, T1, U1, I1, None, 1), _UNIT_CALL),
     "record_count": (lambda a: RecordCountCommand(a, T1, U1, I1, Decimal(1)), _UNIT_CALL),
@@ -88,9 +108,19 @@ def test_uma_autorizacao_so_com_o_alvo_do_command(name: str) -> None:
     receipt = RecordReceiptCommand(world.actor, T1, U1, I1, Decimal(1))
     if name == "reverse_entry":
         world.use_cases()["record_receipt"].execute(receipt)
-        world.guard.calls.clear()
+    if name in {"receive_invoice", "reverse_invoice"}:
+        world.use_cases()["link_supplier_item"].execute(
+            _CASES["link_supplier_item"][0](world.actor)
+        )
+    message = _CASES[name][0](world.actor)
+    if name == "reverse_invoice":
+        received = world.use_cases()["receive_invoice"].execute(
+            _CASES["receive_invoice"][0](world.actor)
+        )
+        message = replace(message, invoice_id=received.invoice_id)
+    world.guard.calls.clear()
 
-    world.use_cases()[name].execute(_CASES[name][0](world.actor))
+    world.use_cases()[name].execute(message)
 
     assert world.guard.calls == [_CASES[name][1]]
 

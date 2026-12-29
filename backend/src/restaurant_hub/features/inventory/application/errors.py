@@ -46,3 +46,49 @@ class IngredientInUseError(InventoryError):
 
     def __init__(self, ingredient_id: str) -> None:
         super().__init__(f"insumo com lançamentos não pode ser apagado: {ingredient_id!r}")
+
+
+# --- nota de compra (Stages 9.3 e 9.4) -------------------------------------------------------
+
+
+class InvoiceTooLargeError(InventoryApplicationError):
+    """O arquivo passa do tamanho que uma nota pode ter; nada dele foi lido."""
+
+    def __init__(self, limit: int) -> None:
+        super().__init__(f"o arquivo da nota passa de {limit} bytes")
+
+
+class UnreadableInvoiceError(InventoryApplicationError):
+    """O arquivo não é o XML de uma NF-e autorizada, ou traz construção proibida."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"não foi possível ler a nota: {reason}")
+
+
+class InvoiceNotAcceptedError(InventoryApplicationError):
+    """NF-e legível que não é compra de mercadoria com valor fiscal."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"a nota não dá entrada no estoque: {reason}")
+
+
+class InvoiceNotFoundError(InventoryApplicationError):
+    """Nota inexistente na unidade; a de outra unidade é indistinguível."""
+
+    def __init__(self, invoice_id: str) -> None:
+        super().__init__(f"nota não encontrada: {invoice_id!r}")
+
+
+class InvoiceAlreadyReceivedError(InventoryError):
+    """A mesma nota já está no estoque do restaurante, nesta unidade ou em outra."""
+
+    def __init__(self, access_key: str) -> None:
+        super().__init__(f"esta nota já deu entrada no estoque do restaurante: {access_key}")
+
+
+class InvoiceItemsPendingError(InventoryError):
+    """Há item sem ligação que sirva, e a nota não entra pela metade."""
+
+    def __init__(self, item_numbers: list[int]) -> None:
+        items = ", ".join(str(number) for number in item_numbers)
+        super().__init__(f"ligue os itens pendentes a um insumo antes de dar entrada: {items}")

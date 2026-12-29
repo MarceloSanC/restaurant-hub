@@ -289,7 +289,7 @@ from restaurant_hub.features.identity.application.use_cases.update_user_access i
     UpdateUserAccessUseCase,
 )
 
-# --- inventory (Stage 9.2) — adapters, o guard e os use cases, num bloco próprio
+# --- inventory (Stages 9.2 e 9.4) — adapters, o guard e os use cases, num bloco próprio
 from restaurant_hub.features.inventory.adapters.inbound.http import (
     dependencies as inventory_dependencies_module,
 )
@@ -297,16 +297,26 @@ from restaurant_hub.features.inventory.adapters.inbound.http import (
     error_handlers as inventory_error_handlers_module,
 )
 from restaurant_hub.features.inventory.adapters.inbound.http import (
+    invoices_router as inventory_invoices_router_module,
+)
+from restaurant_hub.features.inventory.adapters.inbound.http import (
     router as inventory_router_module,
 )
 from restaurant_hub.features.inventory.adapters.out.identity.local_access_guard import (
     LocalAccessGuard as InventoryLocalAccessGuard,
 )
+from restaurant_hub.features.inventory.adapters.out.nfe.xml_invoice_reader import XmlInvoiceReader
 from restaurant_hub.features.inventory.adapters.out.postgres.ingredient_repository import (
     PostgresIngredientRepository,
 )
+from restaurant_hub.features.inventory.adapters.out.postgres.invoice_repository import (
+    PostgresInvoiceRepository,
+)
 from restaurant_hub.features.inventory.adapters.out.postgres.stock_entry_repository import (
     PostgresStockEntryRepository,
+)
+from restaurant_hub.features.inventory.adapters.out.postgres.supplier_item_link_repository import (
+    PostgresSupplierItemLinkRepository,
 )
 from restaurant_hub.features.inventory.application.ports.out.access_guard import (
     AccessGuard as InventoryAccessGuard,
@@ -317,11 +327,23 @@ from restaurant_hub.features.inventory.application.use_cases.create_ingredient i
 from restaurant_hub.features.inventory.application.use_cases.delete_ingredient import (
     DeleteIngredientUseCase,
 )
+from restaurant_hub.features.inventory.application.use_cases.link_supplier_item import (
+    LinkSupplierItemUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.list_invoices import (
+    ListInvoicesUseCase,
+)
 from restaurant_hub.features.inventory.application.use_cases.list_stock import (
     ListStockUseCase,
 )
 from restaurant_hub.features.inventory.application.use_cases.list_stock_entries import (
     ListStockEntriesUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.preview_invoice import (
+    PreviewInvoiceUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.receive_invoice import (
+    ReceiveInvoiceUseCase,
 )
 from restaurant_hub.features.inventory.application.use_cases.record_count import (
     RecordCountUseCase,
@@ -337,6 +359,9 @@ from restaurant_hub.features.inventory.application.use_cases.rename_ingredient i
 )
 from restaurant_hub.features.inventory.application.use_cases.reverse_entry import (
     ReverseEntryUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.reverse_invoice import (
+    ReverseInvoiceUseCase,
 )
 
 # --- ordering (Stage 11.2) — adapters, o guard e os use cases, num bloco próprio
@@ -844,6 +869,13 @@ class ApplicationDependencies:
     # Anotado com o port, como o guard dos outros BCs.
     delivery_access_guard: DeliveryAccessGuard
 
+    # --- inventory, nota de compra (Stage 9.4) --------------------------------
+    inventory_link_supplier_item: LinkSupplierItemUseCase
+    inventory_list_invoices: ListInvoicesUseCase
+    inventory_preview_invoice: PreviewInvoiceUseCase
+    inventory_receive_invoice: ReceiveInvoiceUseCase
+    inventory_reverse_invoice: ReverseInvoiceUseCase
+
     # --- operação (issue #329) -----------------------------------------------
     # A sonda do `GET /health`, com `Engine` próprio (ADR 0.0.0033).
     database_health_check: DatabaseHealthCheck
@@ -876,7 +908,7 @@ class HttpWiring:
     dependency_overrides: dict[Callable[..., Any], Callable[..., Any]]
 
 
-def wire_dependencies(
+def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     settings: Settings | None = None,
     *,
     email_sender: EmailSender | None = None,
@@ -1085,9 +1117,9 @@ def wire_dependencies(
     timeclock_records = PostgresTimeRecordRepository(engine)
     timeclock_links = PostgresClockPersonLinkRepository(engine)
     timeclock_config = PostgresToleranceConfigRepository(engine)
-    timeclock_timezones = LocalUnitTimezone(
-        IdentityUnitFacade(get_unit_timezone=GetUnitTimezoneUseCase(units=units))
-    )
+    # Uma `IdentityUnitFacade` só (ADR 4.1.0005), lida por timeclock e delivery.
+    unit_timezones = IdentityUnitFacade(get_unit_timezone=GetUnitTimezoneUseCase(units=units))
+    timeclock_timezones = LocalUnitTimezone(unit_timezones)
     timeclock_staff = TimeclockLocalStaffReadAdapter(
         StaffReadFacade(employees=staff_employees, job_functions=staff_job_functions)
     )
@@ -1101,16 +1133,18 @@ def wire_dependencies(
 
     # Delivery (Stage 12.2): os dois repositórios sobre o **mesmo** `Engine`, o `AccessGuard` como
     # o dos outros BCs, e o fuso da unidade lido de identity, sobre o mesmo repositório de unidades.
-    # É a primeira montagem da `IdentityUnitFacade` (ADR 4.1.0005).
     delivery_couriers = PostgresCourierRepository(engine)
     delivery_deliveries = PostgresDeliveryRepository(engine)
     delivery_access_guard = DeliveryLocalAccessGuard(
         access=IdentityAccessFacade(authorize_action=authorize_action),
         authenticate_request=guard.authenticate_principal,
     )
-    delivery_timezones = LocalUnitTimezoneReader(
-        IdentityUnitFacade(get_unit_timezone=GetUnitTimezoneUseCase(units))
-    )
+    delivery_timezones = LocalUnitTimezoneReader(unit_timezones)
+
+    # Nota de compra (Stage 9.4): os repositórios sobre o mesmo `Engine`, e o leitor do XML.
+    inventory_invoices = PostgresInvoiceRepository(engine)
+    inventory_links = PostgresSupplierItemLinkRepository(engine)
+    inventory_invoice_reader = XmlInvoiceReader()
 
     return ApplicationDependencies(
         identity_authenticate_user=AuthenticateUserUseCase(
@@ -1634,6 +1668,36 @@ def wire_dependencies(
             clock=clock,
         ),
         delivery_access_guard=delivery_access_guard,
+        inventory_link_supplier_item=LinkSupplierItemUseCase(
+            links=inventory_links,
+            ingredients=inventory_ingredients,
+            guard=inventory_access_guard,
+        ),
+        inventory_list_invoices=ListInvoicesUseCase(
+            invoices=inventory_invoices,
+            guard=inventory_access_guard,
+        ),
+        inventory_preview_invoice=PreviewInvoiceUseCase(
+            reader=inventory_invoice_reader,
+            invoices=inventory_invoices,
+            links=inventory_links,
+            ingredients=inventory_ingredients,
+            guard=inventory_access_guard,
+        ),
+        inventory_receive_invoice=ReceiveInvoiceUseCase(
+            reader=inventory_invoice_reader,
+            invoices=inventory_invoices,
+            links=inventory_links,
+            ingredients=inventory_ingredients,
+            ids=id_generator,
+            clock=clock,
+            guard=inventory_access_guard,
+        ),
+        inventory_reverse_invoice=ReverseInvoiceUseCase(
+            invoices=inventory_invoices,
+            clock=clock,
+            guard=inventory_access_guard,
+        ),
         database_health_check=DatabaseHealthCheck(cfg.database_url),
     )
 
@@ -1852,6 +1916,27 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         }
     )
 
+    # Inventory, nota de compra (Stage 9.4).
+    overrides.update(
+        {
+            inventory_invoices_router_module._get_link_supplier_item: lambda: (
+                deps.inventory_link_supplier_item
+            ),
+            inventory_invoices_router_module._get_list_invoices: lambda: (
+                deps.inventory_list_invoices
+            ),
+            inventory_invoices_router_module._get_preview_invoice: lambda: (
+                deps.inventory_preview_invoice
+            ),
+            inventory_invoices_router_module._get_receive_invoice: lambda: (
+                deps.inventory_receive_invoice
+            ),
+            inventory_invoices_router_module._get_reverse_invoice: lambda: (
+                deps.inventory_reverse_invoice
+            ),
+        }
+    )
+
     return HttpWiring(
         routers=(
             router_module.router,
@@ -1863,6 +1948,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             ordering_router_module.router,
             billing_router_module.router,
             delivery_router_module.router,
+            inventory_invoices_router_module.router,
         ),
         register_error_handlers=(
             error_handlers_module.register_identity_error_handlers,

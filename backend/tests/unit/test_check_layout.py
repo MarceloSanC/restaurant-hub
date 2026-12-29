@@ -1464,6 +1464,10 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         "DeliveryRepository.add",
         "DeliveryRepository.update",
         "DeliveryRepository.erase_customer_data",
+        # Stage 9.4: nota de compra com os lançamentos dela, e a ligação de item de fornecedor.
+        "InvoiceRepository.receive",
+        "InvoiceRepository.reverse",
+        "SupplierItemLinkRepository.save",
     }
     assert check_layout.is_write("IdentityGateway", "provision_employee_login", portas)
     assert check_layout.is_write("IdentityGateway", "revoke_login_sessions", portas)
@@ -1653,6 +1657,10 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     },
     ("features/timeclock/application/ports/out/unit_timezone_port.py", "UnitTimezonePort"): {
         "find_timezone": _NAO_GRAVA,
+    },
+    # Stage 9.3: o XML da nota de compra, lido em memória.
+    ("features/inventory/application/ports/out/invoice_reader.py", "InvoiceReader"): {
+        "read": _NAO_GRAVA,
     },
     ("shared/application/ports/out/clock.py", "Clock"): {"now": _NAO_GRAVA},
     # E-mail depois do commit: fora da contagem por propósito (ADR 2.6.0002 §3).

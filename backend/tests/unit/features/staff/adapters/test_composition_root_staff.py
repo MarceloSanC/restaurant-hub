@@ -32,6 +32,7 @@ import ast
 import importlib
 import inspect
 import pathlib
+import pkgutil
 from collections.abc import Callable
 from types import ModuleType
 
@@ -496,7 +497,7 @@ def _pares_montados(app: FastAPI) -> set[tuple[str, str]]:
 
 
 def _pares_do_router(modulo: str) -> set[tuple[str, str]]:
-    """Os `(método, path)` que um router **declara**, com o prefixo da aplicação.
+    """Os `(método, path)` que os routers de um BC **declaram**, com o prefixo da aplicação.
 
     **A partição staff/identity vem daqui, e não de uma heurística sobre o
     texto do path.** A primeira versão separava as duas superfícies por
@@ -511,13 +512,16 @@ def _pares_do_router(modulo: str) -> set[tuple[str, str]]:
     pergunta certa. E é o router isolado, não o incluído na app — só ele ainda
     tem `APIRoute` de verdade (ver `_pares_montados`).
     """
-    router = importlib.import_module(f"{modulo}.router").router
+    pacote = importlib.import_module(modulo)
+    nomes = [m.name for m in pkgutil.iter_modules(pacote.__path__) if m.name.endswith("router")]
+    routers = [importlib.import_module(f"{modulo}.{nome}").router for nome in nomes]
     pares = {
         (sorted(rota.methods - {"HEAD", "OPTIONS"})[0], f"{_PREFIXO_DA_API}{rota.path}")
+        for router in routers
         for rota in router.routes
         if isinstance(rota, APIRoute)
     }
-    assert pares, f"o router de {modulo} não declarou rota nenhuma"
+    assert pares, f"nenhum router de {modulo} declarou rota"
     return pares
 
 
@@ -554,10 +558,13 @@ def test_ca30_o_wiring_registra_os_dois_routers_e_os_dois_registradores() -> Non
 
     # Depois dos dois entram scheduling (4.5), catalog (9.1), inventory (9.2) e os seguintes.
     assert wiring.routers[:2] == (identity_router, staff_router)
-    # O total sai da pasta: um router por BC com borda HTTP, sem número para cada onda mexer.
+    # O total sai da pasta, sem número para cada onda mexer: um router por módulo `*router.py`, e
+    # um registrador de erros por BC com borda HTTP. Router dentro de router não serve: o FastAPI
+    # não expõe as rotas dele, e as varreduras de rota deixariam de vê-las.
     com_borda = sorted((_SRC / "features").glob("*/adapters/inbound/http/router.py"))
+    modulos = sorted((_SRC / "features").glob("*/adapters/inbound/http/*router.py"))
     assert len(com_borda) >= 5  # noqa: PLR2004 — piso: a varredura não pode vir vazia
-    assert len(wiring.routers) == len(com_borda)
+    assert len(wiring.routers) == len(modulos)
 
     assert wiring.register_error_handlers[:2] == (
         register_identity_error_handlers,

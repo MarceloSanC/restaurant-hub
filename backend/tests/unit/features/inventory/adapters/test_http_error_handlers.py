@@ -20,14 +20,20 @@ from restaurant_hub.features.inventory.domain.exceptions.errors import Inventory
 pytestmark = pytest.mark.unit
 
 _FAIXAS = {
-    404: {"ingredient_not_found", "stock_entry_not_found"},
+    404: {"ingredient_not_found", "stock_entry_not_found", "invoice_not_found"},
     409: {
         "duplicate_ingredient_name",
         "ingredient_in_use",
         "entry_not_reversible",
         "entry_already_reversed",
         "entry_precedes_count",
+        "entry_belongs_to_invoice",
+        "invoice_already_received",
+        "invoice_items_pending",
+        "invoice_already_reversed",
+        "invoice_precedes_count",
     },
+    413: {"invoice_too_large"},
     422: {
         "invalid_identifier",
         "invalid_ingredient_name",
@@ -35,6 +41,10 @@ _FAIXAS = {
         "invalid_entry_note",
         "invalid_stock_request",
         "invalid_stock_entry",
+        "unreadable_invoice",
+        "invoice_not_accepted",
+        "invalid_invoice",
+        "invalid_conversion_factor",
     },
 }
 

@@ -79,6 +79,7 @@ def test_as_respostas_levam_a_quantidade_como_texto_na_escala() -> None:
         recorded_at=datetime(2026, 12, 28, 9, tzinfo=UTC),
         note="erro",
         reverses=2,
+        invoice_id="n1",
     )
 
     assert StockItemResponse.from_result(item).model_dump(mode="json") == {
@@ -98,4 +99,5 @@ def test_as_respostas_levam_a_quantidade_como_texto_na_escala() -> None:
         "recorded_at": "2026-12-28T09:00:00Z",
         "note": "erro",
         "reverses": 2,
+        "invoice_id": "n1",
     }
