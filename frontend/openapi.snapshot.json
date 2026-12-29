@@ -780,6 +780,68 @@
     }
    }
   },
+  "/api/v1/module-settings": {
+   "get": {
+    "tags": [
+     "identity"
+    ],
+    "summary": "Get Module Settings",
+    "description": "Os m\u00f3dulos do restaurante do **ator** e se cada um est\u00e1 ligado \u2014 todo papel l\u00ea.\n\nRestaurante que nunca gravou recebe o default, na vers\u00e3o 0.",
+    "operationId": "get_module_settings_api_v1_module_settings_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModuleSettingsResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "identity"
+    ],
+    "summary": "Update Module Settings",
+    "description": "O dono liga e desliga os m\u00f3dulos; 409 se outra edi\u00e7\u00e3o entrou antes.\n\nDesligar tira o m\u00f3dulo do menu e s\u00f3: as rotas do m\u00f3dulo continuam respondendo.",
+    "operationId": "update_module_settings_api_v1_module_settings_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UpdateModuleSettingsRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModuleSettingsResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/job-functions": {
    "get": {
     "tags": [
@@ -2669,6 +2731,225 @@
     }
    }
   },
+  "/api/v1/menu/items": {
+   "get": {
+    "tags": [
+     "catalog"
+    ],
+    "summary": "List Menu Items",
+    "description": "Os dados de card\u00e1pio dos produtos, por nome, inclusive dos que ainda n\u00e3o t\u00eam nenhum.",
+    "operationId": "list_menu_items_api_v1_menu_items_get",
+    "parameters": [
+     {
+      "name": "include_inactive",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": false,
+       "title": "Include Inactive"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 100,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 1000000,
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MenuItemPageResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/menu/items/{product_id}": {
+   "put": {
+    "tags": [
+     "catalog"
+    ],
+    "summary": "Edit Menu Item",
+    "description": "Pre\u00e7o, descri\u00e7\u00e3o, ordem e presen\u00e7a no card\u00e1pio, para todas as unidades; 409 se mudou.",
+    "operationId": "edit_menu_item_api_v1_menu_items__product_id__put",
+    "parameters": [
+     {
+      "name": "product_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Product Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EditMenuItemRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MenuItemResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/menu": {
+   "get": {
+    "tags": [
+     "catalog"
+    ],
+    "summary": "Get Unit Menu",
+    "description": "O que est\u00e1 \u00e0 venda na unidade, agrupado, com o esgotado marcado.",
+    "operationId": "get_unit_menu_api_v1_units__unit_id__menu_get",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UnitMenuResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/menu/{product_id}/sold-out": {
+   "put": {
+    "tags": [
+     "catalog"
+    ],
+    "summary": "Set Sold Out",
+    "description": "Marca ou desmarca o produto como esgotado, s\u00f3 nesta unidade; repetir n\u00e3o muda nada.",
+    "operationId": "set_sold_out_api_v1_units__unit_id__menu__product_id__sold_out_put",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "product_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Product Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SetSoldOutRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/units/{unit_id}/ingredients": {
    "post": {
     "tags": [
@@ -3198,6 +3479,1750 @@
      }
     }
    }
+  },
+  "/api/v1/products/{product_id}/recipe": {
+   "get": {
+    "tags": [
+     "inventory"
+    ],
+    "summary": "Get Recipe",
+    "description": "A ficha t\u00e9cnica do produto; sem ficha, `version` zero e nenhum item.",
+    "operationId": "get_recipe_api_v1_products__product_id__recipe_get",
+    "parameters": [
+     {
+      "name": "product_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Product Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecipeResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "inventory"
+    ],
+    "summary": "Save Recipe",
+    "description": "Substitui a ficha inteira; 409 se outra grava\u00e7\u00e3o entrou antes.",
+    "operationId": "save_recipe_api_v1_products__product_id__recipe_put",
+    "parameters": [
+     {
+      "name": "product_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Product Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SaveRecipeRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecipeResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/products-without-recipe": {
+   "get": {
+    "tags": [
+     "inventory"
+    ],
+    "summary": "List Products Without Recipe",
+    "description": "Os produtos ativos cuja venda ainda n\u00e3o daria baixa em nada.",
+    "operationId": "list_products_without_recipe_api_v1_products_without_recipe_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ProductWithoutRecipeResponse"
+         },
+         "type": "array",
+         "title": "Response List Products Without Recipe Api V1 Products Without Recipe Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/sales/imports": {
+   "post": {
+    "tags": [
+     "pos"
+    ],
+    "summary": "Import Sales File",
+    "description": "Grava a venda dos dias do arquivo; o dia que j\u00e1 existia \u00e9 substitu\u00eddo.\n\n200, e n\u00e3o 201: enviar o mesmo arquivo de novo deixa a mesma venda.",
+    "operationId": "import_sales_file_api_v1_units__unit_id__sales_imports_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ImportSalesFileResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "text/csv": {
+       "schema": {
+        "type": "string",
+        "format": "binary"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/sales/days/{day}": {
+   "get": {
+    "tags": [
+     "pos"
+    ],
+    "summary": "Read Sales Day",
+    "description": "O que foi vendido no dia e o total; 404 se ningu\u00e9m importou o dia.",
+    "operationId": "read_sales_day_api_v1_units__unit_id__sales_days__day__get",
+    "parameters": [
+     {
+      "name": "day",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "examples": [
+        "2026-12-28"
+       ],
+       "title": "Day"
+      }
+     },
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SalesDayResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/sales": {
+   "get": {
+    "tags": [
+     "pos"
+    ],
+    "summary": "Read Sales Month",
+    "description": "O total do m\u00eas e o de cada dia importado.",
+    "operationId": "read_sales_month_api_v1_units__unit_id__sales_get",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "month",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[1-9][0-9]{3}-(0[1-9]|1[0-2])$",
+       "examples": [
+        "2026-12"
+       ],
+       "title": "Month"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SalesMonthResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/tables": {
+   "get": {
+    "tags": [
+     "ordering"
+    ],
+    "summary": "List Tables",
+    "description": "As mesas da unidade, inclusive as desativadas, e quais est\u00e3o ocupadas.",
+    "operationId": "list_tables_api_v1_units__unit_id__tables_get",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/TableOverviewResponse"
+         },
+         "title": "Response List Tables Api V1 Units  Unit Id  Tables Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "ordering"
+    ],
+    "summary": "Create Table",
+    "description": "Cadastra a mesa, j\u00e1 com o c\u00f3digo do QR code.",
+    "operationId": "create_table_api_v1_units__unit_id__tables_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateTableRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DiningTableResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/tables/{table_id}": {
+   "patch": {
+    "tags": [
+     "ordering"
+    ],
+    "summary": "Update Table",
+    "description": "Renomeia, desativa ou reativa a mesa.",
+    "operationId": "update_table_api_v1_units__unit_id__tables__table_id__patch",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "table_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Table Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UpdateTableRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DiningTableResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/tables/{table_id}/code": {
+   "post": {
+    "tags": [
+     "ordering"
+    ],
+    "summary": "Rotate Table Code",
+    "description": "Troca o c\u00f3digo da mesa; o QR code impresso deixa de valer.",
+    "operationId": "rotate_table_code_api_v1_units__unit_id__tables__table_id__code_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "table_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Table Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DiningTableResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/tables/{table_id}/services": {
+   "post": {
+    "tags": [
+     "ordering"
+    ],
+    "summary": "Open Table Service",
+    "description": "Abre o atendimento da mesa; se j\u00e1 h\u00e1 um aberto, 409.",
+    "operationId": "open_table_service_api_v1_units__unit_id__tables__table_id__services_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "table_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Table Id"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TableServiceResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/table-services/{service_id}": {
+   "get": {
+    "tags": [
+     "ordering"
+    ],
+    "summary": "Get Table Service",
+    "description": "O atendimento, os pedidos dele e o total da conta.",
+    "operationId": "get_table_service_api_v1_units__unit_id__table_services__service_id__get",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "service_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Service Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TableServiceDetailResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/table-services/{service_id}/close": {
+   "post": {
+    "tags": [
+     "ordering"
+    ],
+    "summary": "Close Table Service",
+    "description": "Encerra o atendimento; com pedido por entregar, 409.",
+    "operationId": "close_table_service_api_v1_units__unit_id__table_services__service_id__close_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "service_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Service Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TableServiceResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/table-services/{service_id}/orders": {
+   "post": {
+    "tags": [
+     "ordering"
+    ],
+    "summary": "Place Order",
+    "description": "Lan\u00e7a um pedido em nome do atendente.",
+    "operationId": "place_order_api_v1_units__unit_id__table_services__service_id__orders_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "service_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Service Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PlaceOrderRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OrderResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/kitchen-queue": {
+   "get": {
+    "tags": [
+     "ordering"
+    ],
+    "summary": "List Kitchen Queue",
+    "description": "Os pedidos por entregar da unidade, do mais antigo para o mais novo.",
+    "operationId": "list_kitchen_queue_api_v1_units__unit_id__kitchen_queue_get",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/QueuedOrderResponse"
+         },
+         "title": "Response List Kitchen Queue Api V1 Units  Unit Id  Kitchen Queue Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/orders/{order_id}": {
+   "patch": {
+    "tags": [
+     "ordering"
+    ],
+    "summary": "Change Order Status",
+    "description": "Passa o pedido adiante ou o cancela; se outra pessoa o mudou antes, 409.",
+    "operationId": "change_order_status_api_v1_units__unit_id__orders__order_id__patch",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "order_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Order Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChangeOrderStatusRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OrderResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/subscription": {
+   "get": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Get Subscription",
+    "description": "A assinatura do restaurante do dono.",
+    "operationId": "get_subscription_api_v1_subscription_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SubscriptionResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/subscriptions": {
+   "get": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "List Subscriptions",
+    "description": "A assinatura de todos os restaurantes, por nome.",
+    "operationId": "list_subscriptions_api_v1_platform_subscriptions_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/SubscriptionResponse"
+         },
+         "type": "array",
+         "title": "Response List Subscriptions Api V1 Platform Subscriptions Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/subscriptions/{tenant_id}/payments/{period_starts_on}": {
+   "put": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Record Payment",
+    "description": "Marca o pagamento recebido por fora; 409 se o per\u00edodo j\u00e1 foi pago ou n\u00e3o \u00e9 o pr\u00f3ximo.",
+    "operationId": "record_payment_api_v1_platform_subscriptions__tenant_id__payments__period_starts_on__put",
+    "parameters": [
+     {
+      "name": "tenant_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Tenant Id"
+      }
+     },
+     {
+      "name": "period_starts_on",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "title": "Period Starts On"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RecordPaymentRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SubscriptionResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/couriers": {
+   "get": {
+    "tags": [
+     "delivery"
+    ],
+    "summary": "List Couriers",
+    "description": "Os entregadores da unidade, por nome; os desativados s\u00f3 com `include_inactive`.",
+    "operationId": "list_couriers_api_v1_units__unit_id__couriers_get",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "include_inactive",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": false,
+       "title": "Include Inactive"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/CourierResponse"
+         },
+         "title": "Response List Couriers Api V1 Units  Unit Id  Couriers Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "delivery"
+    ],
+    "summary": "Create Courier",
+    "description": "Cadastra um entregador.",
+    "operationId": "create_courier_api_v1_units__unit_id__couriers_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateCourierRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CourierResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/couriers/{courier_id}": {
+   "put": {
+    "tags": [
+     "delivery"
+    ],
+    "summary": "Update Courier",
+    "description": "Substitui o cadastro; \u00e9 tamb\u00e9m como se desativa e se reativa.",
+    "operationId": "update_courier_api_v1_units__unit_id__couriers__courier_id__put",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "courier_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Courier Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UpdateCourierRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CourierResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/deliveries": {
+   "get": {
+    "tags": [
+     "delivery"
+    ],
+    "summary": "List Deliveries",
+    "description": "As entregas digitadas no dia, por hora; sem `day`, hoje no rel\u00f3gio da unidade.",
+    "operationId": "list_deliveries_api_v1_units__unit_id__deliveries_get",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "day",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Day"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeliveryDayResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "delivery"
+    ],
+    "summary": "Create Delivery",
+    "description": "Digita uma entrega, que nasce pendente.",
+    "operationId": "create_delivery_api_v1_units__unit_id__deliveries_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateDeliveryRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeliveryResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/deliveries/{delivery_id}": {
+   "put": {
+    "tags": [
+     "delivery"
+    ],
+    "summary": "Update Delivery",
+    "description": "Corrige os dados de uma entrega que ainda n\u00e3o foi encerrada.",
+    "operationId": "update_delivery_api_v1_units__unit_id__deliveries__delivery_id__put",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "delivery_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Delivery Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UpdateDeliveryRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeliveryResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/deliveries/{delivery_id}/dispatch": {
+   "post": {
+    "tags": [
+     "delivery"
+    ],
+    "summary": "Dispatch Delivery",
+    "description": "Pendente \u2192 em rota.",
+    "operationId": "dispatch_delivery_api_v1_units__unit_id__deliveries__delivery_id__dispatch_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "delivery_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Delivery Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DispatchDeliveryRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeliveryResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/deliveries/{delivery_id}/completion": {
+   "post": {
+    "tags": [
+     "delivery"
+    ],
+    "summary": "Complete Delivery",
+    "description": "Em rota \u2192 entregue.",
+    "operationId": "complete_delivery_api_v1_units__unit_id__deliveries__delivery_id__completion_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "delivery_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Delivery Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CompleteDeliveryRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeliveryResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/deliveries/{delivery_id}/failure": {
+   "post": {
+    "tags": [
+     "delivery"
+    ],
+    "summary": "Fail Delivery",
+    "description": "Pendente ou em rota \u2192 n\u00e3o entregue, com o motivo.",
+    "operationId": "fail_delivery_api_v1_units__unit_id__deliveries__delivery_id__failure_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "delivery_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Delivery Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FailDeliveryRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeliveryResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/invoices/preview": {
+   "post": {
+    "summary": "Preview Invoice",
+    "description": "L\u00ea o XML da NF-e e mostra o que entraria e o que falta ligar; n\u00e3o grava nada.",
+    "operationId": "preview_invoice_api_v1_units__unit_id__invoices_preview_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InvoicePreviewResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/xml": {
+       "schema": {
+        "type": "string",
+        "format": "binary"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/invoices": {
+   "post": {
+    "summary": "Receive Invoice",
+    "description": "D\u00e1 entrada na nota inteira; com item pendente, ou nota repetida, 409 e nada entra.",
+    "operationId": "receive_invoice_api_v1_units__unit_id__invoices_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReceivedInvoiceResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/xml": {
+       "schema": {
+        "type": "string",
+        "format": "binary"
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "summary": "List Invoices",
+    "description": "As notas da unidade, da mais recente; `before` \u00e9 a \u00faltima nota da p\u00e1gina anterior.",
+    "operationId": "list_invoices_api_v1_units__unit_id__invoices_get",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Before"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "default": 50,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ReceivedInvoiceResponse"
+         },
+         "title": "Response List Invoices Api V1 Units  Unit Id  Invoices Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/invoices/{invoice_id}/reversals": {
+   "post": {
+    "summary": "Reverse Invoice",
+    "description": "Estorna a nota inteira; com contagem de um insumo dela depois da entrada, 409.",
+    "operationId": "reverse_invoice_api_v1_units__unit_id__invoices__invoice_id__reversals_post",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     },
+     {
+      "name": "invoice_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Invoice Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReverseInvoiceRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReceivedInvoiceResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/supplier-items": {
+   "put": {
+    "summary": "Link Supplier Item",
+    "description": "Liga o item do fornecedor a um insumo; a liga\u00e7\u00e3o anterior do mesmo item \u00e9 substitu\u00edda.",
+    "operationId": "link_supplier_item_api_v1_units__unit_id__supplier_items_put",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LinkSupplierItemRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SupplierItemLinkResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
   }
  },
  "components": {
@@ -3340,6 +5365,15 @@
     "title": "AssignmentResponse",
     "description": "Uma aloca\u00e7\u00e3o de registro ativo."
    },
+   "AuthorKind": {
+    "type": "string",
+    "enum": [
+     "attendant",
+     "table"
+    ],
+    "title": "AuthorKind",
+    "description": "De onde o pedido veio."
+   },
    "AutofillPreviewResponse": {
     "properties": {
      "operations": {
@@ -3423,6 +5457,27 @@
     "title": "BandResponse",
     "description": "Uma faixa, em wall-clock da unidade, sem offset."
    },
+   "BillingPeriodResponse": {
+    "properties": {
+     "starts_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Starts On"
+     },
+     "ends_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Ends On"
+     }
+    },
+    "type": "object",
+    "required": [
+     "starts_on",
+     "ends_on"
+    ],
+    "title": "BillingPeriodResponse",
+    "description": "Um per\u00edodo, com os dois dias inclu\u00eddos."
+   },
    "CalendarResponse": {
     "properties": {
      "first_day": {
@@ -3486,6 +5541,25 @@
     "title": "ChangeDemandQuantityOperation",
     "description": "Troca a quantidade-alvo da demanda."
    },
+   "ChangeOrderStatusRequest": {
+    "properties": {
+     "status": {
+      "$ref": "#/components/schemas/OrderStatus"
+     },
+     "expected_version": {
+      "type": "integer",
+      "title": "Expected Version"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "status",
+     "expected_version"
+    ],
+    "title": "ChangeOrderStatusRequest",
+    "description": "O estado novo, sobre a vers\u00e3o que a pessoa viu."
+   },
    "ChangeUnitTimezoneRequest": {
     "properties": {
      "timezone": {
@@ -3532,6 +5606,23 @@
     "title": "ChangeWorkloadProfileRequest",
     "description": "Troca do perfil de jornada."
    },
+   "CompleteDeliveryRequest": {
+    "properties": {
+     "expected_version": {
+      "type": "integer",
+      "maximum": 2147483647.0,
+      "minimum": 1.0,
+      "title": "Expected Version"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "expected_version"
+    ],
+    "title": "CompleteDeliveryRequest",
+    "description": "Entrega feita."
+   },
    "CopyEmployeeRequest": {
     "properties": {
      "target_unit_id": {
@@ -3545,6 +5636,107 @@
     ],
     "title": "CopyEmployeeRequest",
     "description": "C\u00f3pia do funcion\u00e1rio para outra unidade.\n\n`target_unit_id` \u00e9 o **\u00fanico** identificador de unidade que chega pelo corpo,\ne a exce\u00e7\u00e3o \u00e9 leg\u00edtima: o destino \u00e9 escolha do usu\u00e1rio, e por isso \u00e9 o\n**segundo alvo de autoriza\u00e7\u00e3o** da rota (L-AG4), n\u00e3o um par\u00e2metro de\nconveni\u00eancia."
+   },
+   "CourierResponse": {
+    "properties": {
+     "courier_id": {
+      "type": "string",
+      "title": "Courier Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "phone": {
+      "type": "string",
+      "title": "Phone"
+     },
+     "active": {
+      "type": "boolean",
+      "title": "Active"
+     },
+     "version": {
+      "type": "integer",
+      "title": "Version"
+     }
+    },
+    "type": "object",
+    "required": [
+     "courier_id",
+     "name",
+     "phone",
+     "active",
+     "version"
+    ],
+    "title": "CourierResponse",
+    "description": "O cadastro de um entregador."
+   },
+   "CreateCourierRequest": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "phone": {
+      "type": "string",
+      "title": "Phone"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "name",
+     "phone"
+    ],
+    "title": "CreateCourierRequest",
+    "description": "Cadastro de entregador, que nasce ativo."
+   },
+   "CreateDeliveryRequest": {
+    "properties": {
+     "customer_name": {
+      "type": "string",
+      "title": "Customer Name"
+     },
+     "address": {
+      "type": "string",
+      "title": "Address"
+     },
+     "customer_phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Phone"
+     },
+     "amount_due": {
+      "type": "string",
+      "title": "Amount Due"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "customer_name",
+     "address",
+     "amount_due"
+    ],
+    "title": "CreateDeliveryRequest",
+    "description": "Uma entrega digitada; `amount_due` \u00e9 o que cobrar na porta (`\"0\"` se j\u00e1 foi pago)."
    },
    "CreateEmployeeRequest": {
     "properties": {
@@ -3723,6 +5915,21 @@
     "title": "CreateScheduleRequest",
     "description": "S1 \u2014 cria\u00e7\u00e3o da escala do per\u00edodo que come\u00e7a em `first_day` (id do servidor)."
    },
+   "CreateTableRequest": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "title": "CreateTableRequest",
+    "description": "Cadastro de mesa; o c\u00f3digo \u00e9 sorteado aqui."
+   },
    "CreateUnitRequest": {
     "properties": {
      "name": {
@@ -3778,6 +5985,37 @@
     ],
     "title": "CreateUserRequest",
     "description": "Cria\u00e7\u00e3o de usu\u00e1rio dentro do tenant do ator.\n\nSem `tenant_id` \u2014 ver a nota 3 do m\u00f3dulo."
+   },
+   "CustomerResponse": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "address": {
+      "type": "string",
+      "title": "Address"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "address",
+     "phone"
+    ],
+    "title": "CustomerResponse",
+    "description": "Quem recebe a entrega."
    },
    "DeclareAllocationBreakOperation": {
     "properties": {
@@ -3898,6 +6136,146 @@
     "title": "DeclareWorkloadCountingOperation",
     "description": "Re-declara se as horas da aloca\u00e7\u00e3o contam para a carga."
    },
+   "DeliveryDayResponse": {
+    "properties": {
+     "day": {
+      "type": "string",
+      "format": "date",
+      "title": "Day"
+     },
+     "deliveries": {
+      "items": {
+       "$ref": "#/components/schemas/DeliveryResponse"
+      },
+      "type": "array",
+      "title": "Deliveries"
+     }
+    },
+    "type": "object",
+    "required": [
+     "day",
+     "deliveries"
+    ],
+    "title": "DeliveryDayResponse",
+    "description": "As entregas digitadas num dia da unidade; `day` diz qual, no calend\u00e1rio dela."
+   },
+   "DeliveryResponse": {
+    "properties": {
+     "delivery_id": {
+      "type": "string",
+      "title": "Delivery Id"
+     },
+     "status": {
+      "$ref": "#/components/schemas/DeliveryStatus"
+     },
+     "customer": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CustomerResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "amount_due": {
+      "type": "string",
+      "title": "Amount Due"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "courier_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Courier Id"
+     },
+     "not_delivered_reason": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/NotDeliveredReason"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "dispatched_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dispatched At"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "version": {
+      "type": "integer",
+      "title": "Version"
+     }
+    },
+    "type": "object",
+    "required": [
+     "delivery_id",
+     "status",
+     "customer",
+     "amount_due",
+     "note",
+     "courier_id",
+     "not_delivered_reason",
+     "created_at",
+     "dispatched_at",
+     "finished_at",
+     "version"
+    ],
+    "title": "DeliveryResponse",
+    "description": "Uma entrega; `customer` nulo \u00e9 o dado apagado pelo prazo de guarda."
+   },
+   "DeliveryStatus": {
+    "type": "string",
+    "enum": [
+     "pending",
+     "en_route",
+     "delivered",
+     "not_delivered"
+    ],
+    "title": "DeliveryStatus",
+    "description": "Pendente \u2192 em rota \u2192 entregue ou n\u00e3o entregue; as duas \u00faltimas s\u00e3o finais."
+   },
    "DemandResponse": {
     "properties": {
      "demand_id": {
@@ -3947,6 +6325,35 @@
     "title": "DemandResponse",
     "description": "Uma demanda; `function_enabled_in_unit` falso \u00e9 a demanda \u00f3rf\u00e3 (ADR 4.3.0005)."
    },
+   "DiningTableResponse": {
+    "properties": {
+     "table_id": {
+      "type": "string",
+      "title": "Table Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "active": {
+      "type": "boolean",
+      "title": "Active"
+     }
+    },
+    "type": "object",
+    "required": [
+     "table_id",
+     "name",
+     "code",
+     "active"
+    ],
+    "title": "DiningTableResponse",
+    "description": "A mesa; `code` \u00e9 o que o QR code dela carrega."
+   },
    "DisableBandOperation": {
     "properties": {
      "op": {
@@ -3967,6 +6374,77 @@
     ],
     "title": "DisableBandOperation",
     "description": "Desabilita a faixa."
+   },
+   "DispatchDeliveryRequest": {
+    "properties": {
+     "courier_id": {
+      "type": "string",
+      "title": "Courier Id"
+     },
+     "expected_version": {
+      "type": "integer",
+      "maximum": 2147483647.0,
+      "minimum": 1.0,
+      "title": "Expected Version"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "courier_id",
+     "expected_version"
+    ],
+    "title": "DispatchDeliveryRequest",
+    "description": "Sa\u00edda para entrega, com quem leva."
+   },
+   "EditMenuItemRequest": {
+    "properties": {
+     "price": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "position": {
+      "type": "integer",
+      "title": "Position"
+     },
+     "on_menu": {
+      "type": "boolean",
+      "title": "On Menu"
+     },
+     "expected_version": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Expected Version"
+     }
+    },
+    "type": "object",
+    "required": [
+     "price",
+     "description",
+     "position",
+     "on_menu",
+     "expected_version"
+    ],
+    "title": "EditMenuItemRequest",
+    "description": "`PUT /menu/items/{product_id}` \u2014 os dados de card\u00e1pio inteiros sobre a vers\u00e3o vista.\n\n`expected_version` \u00e9 0 para o produto cujo card\u00e1pio ningu\u00e9m gravou ainda."
    },
    "EmployeeLoginResponse": {
     "properties": {
@@ -4244,6 +6722,27 @@
     "title": "ExistingLoginRequest",
     "description": "A conta que j\u00e1 existe, nomeada pelo e-mail (R18 e R19, Stage 3.10).\n\nUm campo, sem default. `email` viaja como **texto**, como em R17: n\u00e3o \u00e9\nidentificador de staff e n\u00e3o vira VO aqui \u2014 identity o valida e o normaliza\natr\u00e1s do gateway (L-IG6). O `user_id` da conta n\u00e3o vem do cliente: o request\nde staff continua sem ele (decis\u00e3o 1 deste m\u00f3dulo; ADR 3.10.0002 \u00a71)."
    },
+   "FailDeliveryRequest": {
+    "properties": {
+     "reason": {
+      "$ref": "#/components/schemas/NotDeliveredReason"
+     },
+     "expected_version": {
+      "type": "integer",
+      "maximum": 2147483647.0,
+      "minimum": 1.0,
+      "title": "Expected Version"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "reason",
+     "expected_version"
+    ],
+    "title": "FailDeliveryRequest",
+    "description": "Entrega que n\u00e3o aconteceu, e por qu\u00ea."
+   },
    "FixedSchedulePayload": {
     "properties": {
      "type": {
@@ -4357,6 +6856,53 @@
     "title": "ImpersonatorResponse",
     "description": "O `platform_admin` que age como dono numa sess\u00e3o de acesso (ADR 0.0.0029)."
    },
+   "ImportSalesFileResponse": {
+    "properties": {
+     "days": {
+      "items": {
+       "$ref": "#/components/schemas/ImportedDayResponse"
+      },
+      "type": "array",
+      "title": "Days"
+     }
+    },
+    "type": "object",
+    "required": [
+     "days"
+    ],
+    "title": "ImportSalesFileResponse",
+    "description": "Os dias que o arquivo gravou, em ordem."
+   },
+   "ImportedDayResponse": {
+    "properties": {
+     "day": {
+      "type": "string",
+      "format": "date",
+      "title": "Day"
+     },
+     "replaced": {
+      "type": "boolean",
+      "title": "Replaced"
+     },
+     "product_count": {
+      "type": "integer",
+      "title": "Product Count"
+     },
+     "amount": {
+      "type": "string",
+      "title": "Amount"
+     }
+    },
+    "type": "object",
+    "required": [
+     "day",
+     "replaced",
+     "product_count",
+     "amount"
+    ],
+    "title": "ImportedDayResponse",
+    "description": "Um dia gravado; `replaced` diz que a venda anterior dele foi substitu\u00edda."
+   },
    "IngredientResponse": {
     "properties": {
      "ingredient_id": {
@@ -4420,6 +6966,138 @@
     "title": "InviteUserRequest",
     "description": "Convite de uma pessoa que ainda n\u00e3o tem conta.\n\n**Sem campo de senha, e a aus\u00eancia \u00e9 o ponto da Stage inteira**: quem convida\nn\u00e3o escolhe, n\u00e3o conhece e n\u00e3o transporta a credencial de quem \u00e9 convidado.\n\nSem `tenant_id` pela mesma raz\u00e3o de `CreateUserRequest` (nota 3 do m\u00f3dulo): o\ntenant vem do ator."
    },
+   "InvoiceItemPreviewResponse": {
+    "properties": {
+     "item_number": {
+      "type": "integer",
+      "title": "Item Number"
+     },
+     "item_code": {
+      "type": "string",
+      "title": "Item Code"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description"
+     },
+     "item_unit": {
+      "type": "string",
+      "title": "Item Unit"
+     },
+     "sold_quantity": {
+      "type": "string",
+      "title": "Sold Quantity"
+     },
+     "total": {
+      "type": "string",
+      "title": "Total"
+     },
+     "ingredient": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/IngredientResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "factor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Factor"
+     },
+     "quantity": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quantity"
+     },
+     "pending": {
+      "type": "boolean",
+      "title": "Pending"
+     }
+    },
+    "type": "object",
+    "required": [
+     "item_number",
+     "item_code",
+     "description",
+     "item_unit",
+     "sold_quantity",
+     "total",
+     "ingredient",
+     "factor",
+     "quantity",
+     "pending"
+    ],
+    "title": "InvoiceItemPreviewResponse",
+    "description": "Um item da nota; `pending` diz que falta lig\u00e1-lo, ou lig\u00e1-lo com um fator que sirva."
+   },
+   "InvoicePreviewResponse": {
+    "properties": {
+     "access_key": {
+      "type": "string",
+      "title": "Access Key"
+     },
+     "series": {
+      "type": "integer",
+      "title": "Series"
+     },
+     "number": {
+      "type": "integer",
+      "title": "Number"
+     },
+     "supplier_tax_id": {
+      "type": "string",
+      "title": "Supplier Tax Id"
+     },
+     "supplier_name": {
+      "type": "string",
+      "title": "Supplier Name"
+     },
+     "issued_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Issued At"
+     },
+     "already_received": {
+      "type": "boolean",
+      "title": "Already Received"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/InvoiceItemPreviewResponse"
+      },
+      "type": "array",
+      "title": "Items"
+     }
+    },
+    "type": "object",
+    "required": [
+     "access_key",
+     "series",
+     "number",
+     "supplier_tax_id",
+     "supplier_name",
+     "issued_at",
+     "already_received",
+     "items"
+    ],
+    "title": "InvoicePreviewResponse",
+    "description": "A nota lida, sem nada gravado."
+   },
    "JobFunctionResponse": {
     "properties": {
      "id": {
@@ -4456,6 +7134,41 @@
     ],
     "title": "JobFunctionResponse",
     "description": "Fun\u00e7\u00e3o de trabalho no fio. Sem campo de estado \u2014 ela n\u00e3o tem ciclo de vida."
+   },
+   "LinkSupplierItemRequest": {
+    "properties": {
+     "supplier_tax_id": {
+      "type": "string",
+      "title": "Supplier Tax Id"
+     },
+     "item_code": {
+      "type": "string",
+      "title": "Item Code"
+     },
+     "item_unit": {
+      "type": "string",
+      "title": "Item Unit"
+     },
+     "ingredient_id": {
+      "type": "string",
+      "title": "Ingredient Id"
+     },
+     "factor": {
+      "type": "string",
+      "title": "Factor"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "supplier_tax_id",
+     "item_code",
+     "item_unit",
+     "ingredient_id",
+     "factor"
+    ],
+    "title": "LinkSupplierItemRequest",
+    "description": "Liga\u00e7\u00e3o de um item da nota a um insumo; os tr\u00eas primeiros v\u00eam da pr\u00e9via, sem mudan\u00e7a."
    },
    "LoginRequest": {
     "properties": {
@@ -4559,6 +7272,154 @@
     ],
     "title": "Measure",
     "description": "Conjunto fechado das unidades de medida de insumo."
+   },
+   "MenuGroupResponse": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "products": {
+      "items": {
+       "$ref": "#/components/schemas/OfferedProductResponse"
+      },
+      "type": "array",
+      "title": "Products"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "products"
+    ],
+    "title": "MenuGroupResponse",
+    "description": "Um grupo do card\u00e1pio; `name` nulo re\u00fane os produtos sem grupo."
+   },
+   "MenuItemPageResponse": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/MenuItemResponse"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "has_more": {
+      "type": "boolean",
+      "title": "Has More"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "has_more"
+    ],
+    "title": "MenuItemPageResponse",
+    "description": "Uma p\u00e1gina de dados de card\u00e1pio."
+   },
+   "MenuItemResponse": {
+    "properties": {
+     "product_id": {
+      "type": "string",
+      "title": "Product Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "group": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group"
+     },
+     "active": {
+      "type": "boolean",
+      "title": "Active"
+     },
+     "price": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "position": {
+      "type": "integer",
+      "title": "Position"
+     },
+     "on_menu": {
+      "type": "boolean",
+      "title": "On Menu"
+     },
+     "version": {
+      "type": "integer",
+      "title": "Version"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product_id",
+     "name",
+     "group",
+     "active",
+     "price",
+     "description",
+     "position",
+     "on_menu",
+     "version"
+    ],
+    "title": "MenuItemResponse",
+    "description": "Os dados de card\u00e1pio de um produto, para quem edita."
+   },
+   "ModuleSettingsResponse": {
+    "properties": {
+     "modules": {
+      "additionalProperties": {
+       "type": "boolean"
+      },
+      "type": "object",
+      "title": "Modules"
+     },
+     "version": {
+      "type": "integer",
+      "title": "Version"
+     }
+    },
+    "type": "object",
+    "required": [
+     "modules",
+     "version"
+    ],
+    "title": "ModuleSettingsResponse",
+    "description": "Os m\u00f3dulos do restaurante; `version` volta na edi\u00e7\u00e3o como `expected_version`."
    },
    "MyRestaurantResponse": {
     "properties": {
@@ -4701,6 +7562,59 @@
     "title": "MyUnitResponse",
     "description": "Uma unidade que a conta autenticada enxerga (issue #258).\n\nSem `restaurant_id`: \u00e9 sempre o de `restaurant`, na mesma resposta."
    },
+   "NotDeliveredReason": {
+    "type": "string",
+    "enum": [
+     "customer_absent",
+     "address_not_found",
+     "customer_refused",
+     "cancelled",
+     "other"
+    ],
+    "title": "NotDeliveredReason",
+    "description": "Por que n\u00e3o foi entregue. Lista fechada: texto livre guardaria dado do cliente."
+   },
+   "OfferedProductResponse": {
+    "properties": {
+     "product_id": {
+      "type": "string",
+      "title": "Product Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "price": {
+      "type": "string",
+      "title": "Price"
+     },
+     "sold_out": {
+      "type": "boolean",
+      "title": "Sold Out"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product_id",
+     "name",
+     "description",
+     "price",
+     "sold_out"
+    ],
+    "title": "OfferedProductResponse",
+    "description": "Um produto no card\u00e1pio da unidade."
+   },
    "OnDemandPayload": {
     "properties": {
      "type": {
@@ -4736,6 +7650,216 @@
     ],
     "title": "OperationalCalendarPayload",
     "description": "O calend\u00e1rio operacional: dia de in\u00edcio da semana e corte do dia (`HH:MM`)."
+   },
+   "OrderItemRequest": {
+    "properties": {
+     "product_id": {
+      "type": "string",
+      "title": "Product Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "unit_price": {
+      "type": "string",
+      "title": "Unit Price"
+     },
+     "quantity": {
+      "type": "integer",
+      "title": "Quantity"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "product_id",
+     "name",
+     "unit_price",
+     "quantity"
+    ],
+    "title": "OrderItemRequest",
+    "description": "Um item do pedido; `name` e `unit_price` passam a vir do card\u00e1pio na Stage 11.4."
+   },
+   "OrderItemResponse": {
+    "properties": {
+     "product_id": {
+      "type": "string",
+      "title": "Product Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "unit_price": {
+      "type": "string",
+      "title": "Unit Price"
+     },
+     "quantity": {
+      "type": "integer",
+      "title": "Quantity"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "total": {
+      "type": "string",
+      "title": "Total"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product_id",
+     "name",
+     "unit_price",
+     "quantity",
+     "note",
+     "total"
+    ],
+    "title": "OrderItemResponse",
+    "description": "Um item, com o nome e o pre\u00e7o do instante do pedido."
+   },
+   "OrderResponse": {
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "title": "Order Id"
+     },
+     "service_id": {
+      "type": "string",
+      "title": "Service Id"
+     },
+     "table_id": {
+      "type": "string",
+      "title": "Table Id"
+     },
+     "author_kind": {
+      "$ref": "#/components/schemas/AuthorKind"
+     },
+     "author_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Author Id"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/OrderItemResponse"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "type": "string",
+      "title": "Total"
+     },
+     "placed_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Placed At"
+     },
+     "status": {
+      "$ref": "#/components/schemas/OrderStatus"
+     },
+     "status_changed_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status Changed By"
+     },
+     "status_changed_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status Changed At"
+     },
+     "version": {
+      "type": "integer",
+      "title": "Version"
+     }
+    },
+    "type": "object",
+    "required": [
+     "order_id",
+     "service_id",
+     "table_id",
+     "author_kind",
+     "author_id",
+     "items",
+     "total",
+     "placed_at",
+     "status",
+     "status_changed_by",
+     "status_changed_at",
+     "version"
+    ],
+    "title": "OrderResponse",
+    "description": "Um pedido; `author_id` \u00e9 nulo quando quem pediu foi a mesa."
+   },
+   "OrderStatus": {
+    "type": "string",
+    "enum": [
+     "received",
+     "preparing",
+     "ready",
+     "delivered",
+     "cancelled"
+    ],
+    "title": "OrderStatus",
+    "description": "Estado do pedido."
+   },
+   "PlaceOrderRequest": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/OrderItemRequest"
+      },
+      "type": "array",
+      "title": "Items"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "items"
+    ],
+    "title": "PlaceOrderRequest",
+    "description": "O que a mesa pediu desta vez."
    },
    "PlatformRestaurantResponse": {
     "properties": {
@@ -4897,6 +8021,25 @@
     "title": "ProductResponse",
     "description": "O cadastro de um produto; `version` volta na edi\u00e7\u00e3o como `expected_version`."
    },
+   "ProductWithoutRecipeResponse": {
+    "properties": {
+     "product_id": {
+      "type": "string",
+      "title": "Product Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product_id",
+     "name"
+    ],
+    "title": "ProductWithoutRecipeResponse",
+    "description": "Um produto ativo sem ficha."
+   },
    "ProposedAssignmentResponse": {
     "properties": {
      "op": {
@@ -5054,6 +8197,180 @@
     "title": "PublishScheduleRequest",
     "description": "S4 \u2014 o lote a publicar, com os aceites dos avisos que ele introduz."
    },
+   "QueuedOrderResponse": {
+    "properties": {
+     "table_name": {
+      "type": "string",
+      "title": "Table Name"
+     },
+     "order": {
+      "$ref": "#/components/schemas/OrderResponse"
+     }
+    },
+    "type": "object",
+    "required": [
+     "table_name",
+     "order"
+    ],
+    "title": "QueuedOrderResponse",
+    "description": "Um pedido na fila da cozinha e a mesa a que vai."
+   },
+   "ReceivedInvoiceResponse": {
+    "properties": {
+     "invoice_id": {
+      "type": "string",
+      "title": "Invoice Id"
+     },
+     "access_key": {
+      "type": "string",
+      "title": "Access Key"
+     },
+     "series": {
+      "type": "integer",
+      "title": "Series"
+     },
+     "number": {
+      "type": "integer",
+      "title": "Number"
+     },
+     "supplier_tax_id": {
+      "type": "string",
+      "title": "Supplier Tax Id"
+     },
+     "supplier_name": {
+      "type": "string",
+      "title": "Supplier Name"
+     },
+     "issued_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Issued At"
+     },
+     "received_by": {
+      "type": "string",
+      "title": "Received By"
+     },
+     "received_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Received At"
+     },
+     "reversed_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reversed By"
+     },
+     "reversed_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reversed At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "invoice_id",
+     "access_key",
+     "series",
+     "number",
+     "supplier_tax_id",
+     "supplier_name",
+     "issued_at",
+     "received_by",
+     "received_at",
+     "reversed_by",
+     "reversed_at"
+    ],
+    "title": "ReceivedInvoiceResponse",
+    "description": "Uma nota no estoque da unidade; estornada, traz quem estornou e quando."
+   },
+   "RecipeItemRequest": {
+    "properties": {
+     "ingredient_id": {
+      "type": "string",
+      "title": "Ingredient Id"
+     },
+     "quantity": {
+      "type": "string",
+      "title": "Quantity"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "ingredient_id",
+     "quantity"
+    ],
+    "title": "RecipeItemRequest",
+    "description": "Um insumo da ficha; `quantity` \u00e9 por por\u00e7\u00e3o vendida, na unidade de medida do insumo."
+   },
+   "RecipeItemResponse": {
+    "properties": {
+     "ingredient_id": {
+      "type": "string",
+      "title": "Ingredient Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "measure": {
+      "$ref": "#/components/schemas/Measure"
+     },
+     "quantity": {
+      "type": "string",
+      "title": "Quantity"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ingredient_id",
+     "name",
+     "measure",
+     "quantity"
+    ],
+    "title": "RecipeItemResponse",
+    "description": "Um insumo da ficha."
+   },
+   "RecipeResponse": {
+    "properties": {
+     "product_id": {
+      "type": "string",
+      "title": "Product Id"
+     },
+     "version": {
+      "type": "integer",
+      "title": "Version"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/RecipeItemResponse"
+      },
+      "type": "array",
+      "title": "Items"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product_id",
+     "version",
+     "items"
+    ],
+    "title": "RecipeResponse",
+    "description": "A ficha do produto; `version` volta na grava\u00e7\u00e3o como `expected_version`."
+   },
    "RecordCountRequest": {
     "properties": {
      "counted_quantity": {
@@ -5105,6 +8422,27 @@
     ],
     "title": "RecordMovementRequest",
     "description": "Entrada manual ou perda, conforme a rota."
+   },
+   "RecordPaymentRequest": {
+    "properties": {
+     "amount": {
+      "type": "string",
+      "title": "Amount"
+     },
+     "received_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Received On"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "amount",
+     "received_on"
+    ],
+    "title": "RecordPaymentRequest",
+    "description": "O pagamento recebido por fora; o per\u00edodo pago est\u00e1 no endere\u00e7o."
    },
    "RedeclareBandBreakOperation": {
     "properties": {
@@ -5287,6 +8625,164 @@
     "title": "ReverseEntryRequest",
     "description": "Estorno do lan\u00e7amento de n\u00famero `entry_number`."
    },
+   "ReverseInvoiceRequest": {
+    "properties": {
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "ReverseInvoiceRequest",
+    "description": "Estorno da nota inteira."
+   },
+   "SalesDayResponse": {
+    "properties": {
+     "day": {
+      "type": "string",
+      "format": "date",
+      "title": "Day"
+     },
+     "source": {
+      "type": "string",
+      "title": "Source"
+     },
+     "imported_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Imported By"
+     },
+     "imported_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Imported At"
+     },
+     "amount": {
+      "type": "string",
+      "title": "Amount"
+     },
+     "products": {
+      "items": {
+       "$ref": "#/components/schemas/SoldProductResponse"
+      },
+      "type": "array",
+      "title": "Products"
+     }
+    },
+    "type": "object",
+    "required": [
+     "day",
+     "source",
+     "imported_by",
+     "imported_at",
+     "amount",
+     "products"
+    ],
+    "title": "SalesDayResponse",
+    "description": "A venda do dia, em ordem de c\u00f3digo do produto."
+   },
+   "SalesDayTotalResponse": {
+    "properties": {
+     "day": {
+      "type": "string",
+      "format": "date",
+      "title": "Day"
+     },
+     "source": {
+      "type": "string",
+      "title": "Source"
+     },
+     "imported_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Imported At"
+     },
+     "product_count": {
+      "type": "integer",
+      "title": "Product Count"
+     },
+     "amount": {
+      "type": "string",
+      "title": "Amount"
+     }
+    },
+    "type": "object",
+    "required": [
+     "day",
+     "source",
+     "imported_at",
+     "product_count",
+     "amount"
+    ],
+    "title": "SalesDayTotalResponse",
+    "description": "O total de um dia importado."
+   },
+   "SalesMonthResponse": {
+    "properties": {
+     "month": {
+      "type": "string",
+      "title": "Month"
+     },
+     "amount": {
+      "type": "string",
+      "title": "Amount"
+     },
+     "days": {
+      "items": {
+       "$ref": "#/components/schemas/SalesDayTotalResponse"
+      },
+      "type": "array",
+      "title": "Days"
+     }
+    },
+    "type": "object",
+    "required": [
+     "month",
+     "amount",
+     "days"
+    ],
+    "title": "SalesMonthResponse",
+    "description": "Os totais do m\u00eas; o dia que n\u00e3o est\u00e1 em `days` n\u00e3o foi importado."
+   },
+   "SaveRecipeRequest": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/RecipeItemRequest"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "expected_version": {
+      "type": "integer",
+      "exclusiveMaximum": 2147483647.0,
+      "minimum": 0.0,
+      "title": "Expected Version"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "items",
+     "expected_version"
+    ],
+    "title": "SaveRecipeRequest",
+    "description": "A ficha inteira sobre a vers\u00e3o vista; `expected_version` zero \u00e9 \"n\u00e3o havia ficha\"."
+   },
    "ScheduleResponse": {
     "properties": {
      "summary": {
@@ -5427,6 +8923,49 @@
     "title": "SetPasswordRequest",
     "description": "Reden\u00e7\u00e3o do token: define a senha da conta.\n\n**Sem campo de usu\u00e1rio, e a aus\u00eancia \u00e9 a defesa.** O usu\u00e1rio alvo sai do\nregistro que o servidor gravou ao emitir o token. Se houvesse um `user_id`\naqui, quem pedisse uma redefini\u00e7\u00e3o para a pr\u00f3pria conta definiria a senha de\nqualquer outra.\n\nOs dois campos s\u00e3o `SecretStr`: um \u00e9 credencial bearer viva, o outro \u00e9 senha\nem claro. Nenhum dos dois pode aparecer num traceback com `--showlocals`."
    },
+   "SetSoldOutRequest": {
+    "properties": {
+     "sold_out": {
+      "type": "boolean",
+      "title": "Sold Out"
+     }
+    },
+    "type": "object",
+    "required": [
+     "sold_out"
+    ],
+    "title": "SetSoldOutRequest",
+    "description": "`PUT /units/{unit_id}/menu/{product_id}/sold-out` \u2014 o estado pedido."
+   },
+   "SoldProductResponse": {
+    "properties": {
+     "product_code": {
+      "type": "string",
+      "title": "Product Code"
+     },
+     "product_name": {
+      "type": "string",
+      "title": "Product Name"
+     },
+     "quantity": {
+      "type": "string",
+      "title": "Quantity"
+     },
+     "amount": {
+      "type": "string",
+      "title": "Amount"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product_code",
+     "product_name",
+     "quantity",
+     "amount"
+    ],
+    "title": "SoldProductResponse",
+    "description": "Um produto vendido; `amount` \u00e9 o total cobrado, n\u00e3o o pre\u00e7o unit\u00e1rio."
+   },
    "StaffLoadResponse": {
     "properties": {
      "employee_id": {
@@ -5520,6 +9059,17 @@
        }
       ],
       "title": "Reverses"
+     },
+     "invoice_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Invoice Id"
      }
     },
     "type": "object",
@@ -5532,7 +9082,8 @@
      "recorded_by",
      "recorded_at",
      "note",
-     "reverses"
+     "reverses",
+     "invoice_id"
     ],
     "title": "StockEntryResponse",
     "description": "Um lan\u00e7amento; na contagem, `balance_after` \u00e9 a quantidade contada."
@@ -5569,6 +9120,285 @@
     ],
     "title": "StockItemResponse",
     "description": "Um insumo e o saldo na unidade; `negative` avisa que falta algum lan\u00e7amento."
+   },
+   "SubscriptionResponse": {
+    "properties": {
+     "tenant_id": {
+      "type": "string",
+      "title": "Tenant Id"
+     },
+     "restaurant_name": {
+      "type": "string",
+      "title": "Restaurant Name"
+     },
+     "status": {
+      "$ref": "#/components/schemas/SubscriptionStatus"
+     },
+     "trial_ends_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Trial Ends On"
+     },
+     "paid_through": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Paid Through"
+     },
+     "suspends_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Suspends On"
+     },
+     "cancelled_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cancelled On"
+     },
+     "next_period": {
+      "$ref": "#/components/schemas/BillingPeriodResponse"
+     },
+     "unit_count": {
+      "type": "integer",
+      "title": "Unit Count"
+     },
+     "unit_price": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit Price"
+     },
+     "monthly_amount": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Monthly Amount"
+     }
+    },
+    "type": "object",
+    "required": [
+     "tenant_id",
+     "restaurant_name",
+     "status",
+     "trial_ends_on",
+     "paid_through",
+     "suspends_on",
+     "cancelled_on",
+     "next_period",
+     "unit_count",
+     "unit_price",
+     "monthly_amount"
+    ],
+    "title": "SubscriptionResponse",
+    "description": "A assinatura hoje.\n\n`next_period.starts_on` \u00e9 o que vai no endere\u00e7o para marcar o pr\u00f3ximo pagamento.\n`unit_price` e `monthly_amount` s\u00e3o `null` enquanto o pre\u00e7o n\u00e3o foi configurado."
+   },
+   "SubscriptionStatus": {
+    "type": "string",
+    "enum": [
+     "trial",
+     "active",
+     "overdue",
+     "suspended",
+     "cancelled"
+    ],
+    "title": "SubscriptionStatus",
+    "description": "Conjunto fechado dos estados.\n\n`SUSPENDED` diz s\u00f3 que a toler\u00e2ncia acabou. O que cada estado permite fazer \u00e9 da Stage\n13.4; nada aqui bloqueia acesso."
+   },
+   "SupplierItemLinkResponse": {
+    "properties": {
+     "supplier_tax_id": {
+      "type": "string",
+      "title": "Supplier Tax Id"
+     },
+     "item_code": {
+      "type": "string",
+      "title": "Item Code"
+     },
+     "item_unit": {
+      "type": "string",
+      "title": "Item Unit"
+     },
+     "ingredient": {
+      "$ref": "#/components/schemas/IngredientResponse"
+     },
+     "factor": {
+      "type": "string",
+      "title": "Factor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "supplier_tax_id",
+     "item_code",
+     "item_unit",
+     "ingredient",
+     "factor"
+    ],
+    "title": "SupplierItemLinkResponse",
+    "description": "A liga\u00e7\u00e3o gravada."
+   },
+   "TableOverviewResponse": {
+    "properties": {
+     "table_id": {
+      "type": "string",
+      "title": "Table Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "active": {
+      "type": "boolean",
+      "title": "Active"
+     },
+     "open_service": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TableServiceResponse"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "table_id",
+     "name",
+     "code",
+     "active",
+     "open_service"
+    ],
+    "title": "TableOverviewResponse",
+    "description": "A mesa na lista da unidade, com o atendimento aberto nela, se houver."
+   },
+   "TableServiceDetailResponse": {
+    "properties": {
+     "service": {
+      "$ref": "#/components/schemas/TableServiceResponse"
+     },
+     "table_name": {
+      "type": "string",
+      "title": "Table Name"
+     },
+     "orders": {
+      "items": {
+       "$ref": "#/components/schemas/OrderResponse"
+      },
+      "type": "array",
+      "title": "Orders"
+     },
+     "total": {
+      "type": "string",
+      "title": "Total"
+     }
+    },
+    "type": "object",
+    "required": [
+     "service",
+     "table_name",
+     "orders",
+     "total"
+    ],
+    "title": "TableServiceDetailResponse",
+    "description": "O atendimento com os pedidos; `total` \u00e9 a conta, sem os cancelados."
+   },
+   "TableServiceResponse": {
+    "properties": {
+     "service_id": {
+      "type": "string",
+      "title": "Service Id"
+     },
+     "table_id": {
+      "type": "string",
+      "title": "Table Id"
+     },
+     "opened_by": {
+      "type": "string",
+      "title": "Opened By"
+     },
+     "opened_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Opened At"
+     },
+     "closed_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Closed By"
+     },
+     "closed_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Closed At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "service_id",
+     "table_id",
+     "opened_by",
+     "opened_at",
+     "closed_by",
+     "closed_at"
+    ],
+    "title": "TableServiceResponse",
+    "description": "O atendimento; `closed_by` e `closed_at` nulos enquanto aberto."
    },
    "TokenResponse": {
     "properties": {
@@ -5682,6 +9512,23 @@
     "title": "UnfilledDemandResponse",
     "description": "Uma demanda que a proposta n\u00e3o completa.\n\n`reason`: `no_active_holder` (ningu\u00e9m ativo na unidade exerce a fun\u00e7\u00e3o) ou\n`holders_impeded` (quem exerce n\u00e3o pode; o porqu\u00ea de cada um est\u00e1 em `impediments`)."
    },
+   "UnitMenuResponse": {
+    "properties": {
+     "groups": {
+      "items": {
+       "$ref": "#/components/schemas/MenuGroupResponse"
+      },
+      "type": "array",
+      "title": "Groups"
+     }
+    },
+    "type": "object",
+    "required": [
+     "groups"
+    ],
+    "title": "UnitMenuResponse",
+    "description": "O card\u00e1pio de uma unidade, na ordem de exibi\u00e7\u00e3o."
+   },
    "UnitResponse": {
     "properties": {
      "id": {
@@ -5710,6 +9557,128 @@
     ],
     "title": "UnitResponse",
     "description": "Unidade criada, ou como ficou depois de alterada."
+   },
+   "UpdateCourierRequest": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "phone": {
+      "type": "string",
+      "title": "Phone"
+     },
+     "active": {
+      "type": "boolean",
+      "title": "Active"
+     },
+     "expected_version": {
+      "type": "integer",
+      "maximum": 2147483647.0,
+      "minimum": 1.0,
+      "title": "Expected Version"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "name",
+     "phone",
+     "active",
+     "expected_version"
+    ],
+    "title": "UpdateCourierRequest",
+    "description": "O cadastro inteiro; `active: false` desativa, sem apagar o hist\u00f3rico."
+   },
+   "UpdateDeliveryRequest": {
+    "properties": {
+     "customer_name": {
+      "type": "string",
+      "title": "Customer Name"
+     },
+     "address": {
+      "type": "string",
+      "title": "Address"
+     },
+     "customer_phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Phone"
+     },
+     "amount_due": {
+      "type": "string",
+      "title": "Amount Due"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "expected_version": {
+      "type": "integer",
+      "maximum": 2147483647.0,
+      "minimum": 1.0,
+      "title": "Expected Version"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "customer_name",
+     "address",
+     "amount_due",
+     "expected_version"
+    ],
+    "title": "UpdateDeliveryRequest",
+    "description": "Os dados inteiros da entrega, corrigidos; telefone ou observa\u00e7\u00e3o ausente \u00e9 apagado."
+   },
+   "UpdateModuleSettingsRequest": {
+    "properties": {
+     "modules": {
+      "additionalProperties": {
+       "type": "boolean"
+      },
+      "type": "object",
+      "title": "Modules",
+      "description": "Cada m\u00f3dulo do produto e se fica ligado.",
+      "examples": [
+       {
+        "delivery": false,
+        "hub": true,
+        "inventory": false,
+        "ordering": true,
+        "pos": false,
+        "scheduling": true,
+        "timeclock": true
+       }
+      ]
+     },
+     "expected_version": {
+      "type": "integer",
+      "maximum": 2147483646.0,
+      "minimum": 0.0,
+      "title": "Expected Version"
+     }
+    },
+    "type": "object",
+    "required": [
+     "modules",
+     "expected_version"
+    ],
+    "title": "UpdateModuleSettingsRequest",
+    "description": "`PUT /module-settings` \u2014 a escolha inteira sobre a vers\u00e3o lida (0: nunca gravada).\n\n`modules` traz **todos** os m\u00f3dulos que o `GET` devolveu: m\u00f3dulo desconhecido ou faltando \u00e9\nrecusado pelo dom\u00ednio (422)."
    },
    "UpdateProductRequest": {
     "properties": {
@@ -5786,6 +9755,36 @@
     ],
     "title": "UpdateSchedulingSettingsRequest",
     "description": "`PUT /scheduling-settings` \u2014 a configura\u00e7\u00e3o inteira sobre a vers\u00e3o vista (0: nunca)."
+   },
+   "UpdateTableRequest": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "active": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Active"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "UpdateTableRequest",
+    "description": "O que muda na mesa; campo ausente ou nulo fica como est\u00e1."
    },
    "UpdateUserAccessRequest": {
     "properties": {

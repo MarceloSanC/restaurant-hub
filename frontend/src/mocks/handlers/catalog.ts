@@ -1,4 +1,4 @@
-import type { Product } from '@/shared/api/schema'
+import type { MenuProduct, Product, UnitMenu } from '@/shared/api/schema'
 import { compareBytes } from '@/shared/lib/utils'
 import { actorOf, authorize, tenantOf } from '../auth'
 import { getDb, type MockProduct } from '../db'
@@ -119,5 +119,32 @@ export function registerCatalogHandlers(router: MockRouter): void {
     checkPosCode(tenant, posCode, product.id)
     Object.assign(product, { name, group, pos_code: posCode, active, version: product.version + 1 })
     return ok(toProduct(product))
+  })
+
+  // O cardápio da unidade, como a equipe o vê (Stage 11.3): produto ativo, no cardápio e com preço;
+  // os grupos saem pela ordem do primeiro produto de cada um.
+  router.get('/units/:unitId/menu', (req) => {
+    const actor = actorOf(req)
+    const unitId = req.params.unitId ?? ''
+    authorize(actor, 'operate_menu', unitId)
+    const db = getDb()
+    const groups = new Map<string | null, MenuProduct[]>()
+    const lines = db.menuItems
+      .flatMap((item) => {
+        const product = db.products.find((p) => p.id === item.product_id && p.tenant_id === actor.tenant_id)
+        return product && product.active && item.on_menu && item.price !== null ? [{ product, item, price: item.price }] : []
+      })
+      .sort((a, b) => a.item.position - b.item.position || compareBytes(a.product.name, b.product.name))
+    for (const { product, item, price } of lines) {
+      const offered: MenuProduct = {
+        product_id: product.id,
+        name: product.name,
+        description: item.description,
+        price: (price / 100).toFixed(2),
+        sold_out: db.soldOut.some((s) => s.unit_id === unitId && s.product_id === product.id),
+      }
+      groups.set(product.group, [...(groups.get(product.group) ?? []), offered])
+    }
+    return ok({ groups: [...groups].map(([name, products]) => ({ name, products })) } satisfies UnitMenu)
   })
 }

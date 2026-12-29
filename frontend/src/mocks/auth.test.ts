@@ -202,10 +202,12 @@ describe('requiredToGrant — "não se concede o que não se detém" com a isen�
       'view_schedule',
       'view_own_schedule',
       'view_schedule_settings',
+      'operate_menu',
+      'operate_ordering',
     ])
     expect(requiredToGrant('owner')).toContain('manage_tenant')
-    expect(requiredToGrant('employee')).toEqual(['view_own_schedule', 'view_schedule_settings'])
-    for (const exempt of ['manage_schedule', 'deactivate_users', 'manage_products', 'manage_stock'] as const) {
+    expect(requiredToGrant('employee')).toEqual(['view_own_schedule', 'view_schedule_settings', 'operate_menu', 'operate_ordering'])
+    for (const exempt of ['manage_schedule', 'deactivate_users', 'manage_products', 'manage_stock', 'manage_tables'] as const) {
       for (const role of ROLES) expect(requiredToGrant(role)).not.toContain(exempt)
     }
   })

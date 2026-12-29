@@ -12,6 +12,7 @@ const entry = (number: number, kind: StockEntryKind, reverses: number | null = n
   recorded_by: 'u1',
   recorded_at: '2026-12-01T12:00:00Z',
   note: null,
+  invoice_id: null,
 })
 /** Do mais recente para o mais antigo, como o servidor devolve. */
 const stateOf = (number: number, ledger: StockEntry[]) => {

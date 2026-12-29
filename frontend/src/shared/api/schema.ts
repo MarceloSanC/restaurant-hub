@@ -304,6 +304,27 @@ export type RecordMovementRequest = Schemas['RecordMovementRequest']
 export type RecordCountRequest = Schemas['RecordCountRequest']
 export type ReverseEntryRequest = Schemas['ReverseEntryRequest']
 
+// ── catalog: cardápio da unidade (Stage 11.3 do backend) ────────────────────
+/** Só o produto ativo, posto no cardápio e com preço; o esgotado vem marcado. Preço em texto decimal (`"12.50"`). */
+export type UnitMenu = Schemas['UnitMenuResponse']
+export type MenuProduct = Schemas['OfferedProductResponse']
+
+// ── ordering: mesas, atendimento e fila da cozinha (Stages 11.1 e 11.2 do backend) ──
+export type DiningTable = Schemas['DiningTableResponse']
+export type CreateTableRequest = Schemas['CreateTableRequest']
+export type UpdateTableRequest = Schemas['UpdateTableRequest']
+/** A mesa na lista da unidade, com o atendimento aberto nela, se houver. */
+export type TableOverview = Schemas['TableOverviewResponse']
+export type TableService = Schemas['TableServiceResponse']
+/** O atendimento com os pedidos; `total` é a conta, sem os cancelados. */
+export type TableServiceDetail = Schemas['TableServiceDetailResponse']
+export type OrderStatus = Schemas['OrderStatus']
+/** `version` volta na mudança de estado como `expected_version`. */
+export type TableOrder = Schemas['OrderResponse']
+export type OrderItemRequest = Schemas['OrderItemRequest']
+export type ChangeOrderStatusRequest = Schemas['ChangeOrderStatusRequest']
+export type QueuedOrder = Schemas['QueuedOrderResponse']
+
 // ── servidor ────────────────────────────────────────────────────────────────
 /** `GET /health`, na raiz do servidor e sem credencial; `unavailable` vem com 503 (ADR 0.0.0033 do backend). */
 export type HealthResponse = Schemas['HealthResponse']
