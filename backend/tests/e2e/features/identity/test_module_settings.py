@@ -26,7 +26,7 @@ _DEFAULT = {
     "timeclock": True,
     "inventory": False,
     "pos": False,
-    "ordering": True,
+    "ordering": False,
     "delivery": False,
     "hub": True,
 }

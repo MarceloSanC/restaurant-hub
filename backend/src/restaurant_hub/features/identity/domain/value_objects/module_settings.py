@@ -32,14 +32,9 @@ class ProductModule(StrEnum):
     HUB = "hub"
 
 
-# Os que têm tela hoje. Estoque, vendas e entregas nascem desligados até terem a sua.
+# Os que têm tela hoje. Estoque, vendas, mesas e entregas nascem desligados até terem a sua.
 _ENABLED_BY_DEFAULT = frozenset(
-    {
-        ProductModule.SCHEDULING,
-        ProductModule.TIMECLOCK,
-        ProductModule.ORDERING,
-        ProductModule.HUB,
-    }
+    {ProductModule.SCHEDULING, ProductModule.TIMECLOCK, ProductModule.HUB}
 )
 
 # A escala é o núcleo do produto e não se desliga, como já era na tela (ADR 0.0.0007 do frontend).
