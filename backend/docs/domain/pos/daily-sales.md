@@ -12,6 +12,7 @@ references:
   - ../../adr/10_1_0001-a-sales-day-is-replaced-whole-under-a-unit-lock.md
   - ../../adr/10_1_0002-the-sales-file-is-hostile-input.md
   - ../../adr/10_1_0003-manage-sales-for-owner-and-manager-per-unit.md
+  - ../../adr/10_2_0001-eyemobile-sales-are-read-by-shift-day-with-the-guesses-in-one-module.md
   - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
 ---
 
@@ -108,3 +109,24 @@ Pela fachada de leitura (`application/facade.py`), que não autoriza (quem conso
 A sincronização (cliente na 10.2, gravação a partir da 10.3) grava pelo mesmo caminho, com origem própria e sem autor. É dela calcular o dia
 do caixa, somar o mesmo código, aparar o espaço em volta dos textos (o domínio o recusa) e deixar de fora a venda cancelada e os dados do cliente. O que acontece
 quando arquivo e sincronização trazem o mesmo dia se decide na 10.3; hoje, vale o último a gravar.
+
+## 8. O que só a chave real prova (lista da Stage 10.6)
+
+O cliente do Eyemobile foi escrito pela especificação pública 1.10.0, sem chamar a API. Cada item é uma
+suposição, com o lugar dela no código (`adapters/out/eyemobile/assumptions.py`, quando houver número E).
+
+| # | O que se supôs | Como conferir com a chave |
+|---|---|---|
+| E1 | São venda os tipos 0 (crédito/ticket), 15 (pedido) e 18 (ecommerce); a baixa de produto (4) não é | Somar um dia por tipo e comparar com o relatório do caixa; ver se um pedido pago aparece duas vezes, como 15 e como 0 |
+| E2 | A devolução (tipo 3) não é descontada, só contada | Fazer uma devolução e ver se o relatório do Eyemobile a desconta do dia |
+| E3 | Loja que não é da conta responde 400 ou 404 | Pedir um identificador inventado |
+| E4 | `start` e `end` filtram pela hora da venda e aceitam UTC; nenhum turno fica aberto por mais de um dia além do seu | Sincronizar um dia com venda depois da meia-noite; olhar `start` e `end` dos turnos de um mês |
+| E5 | O código do produto é o `id` dele, igual em todas as lojas da conta | Comparar o `id` com o código do relatório que o restaurante usa no arquivo; vender o mesmo produto em duas lojas |
+| E6 | O `total` do item já tem o desconto da venda e os complementos | O contador de vendas que não fecham, `unmatched_sale_count`, tem de dar zero num dia com desconto, com complemento e com taxa de serviço |
+| E7 | `shift.date` à meia-noite é data; com hora, é um instante no fuso da unidade | Olhar o valor cru de um turno aberto às 22h |
+| — | `quantity` pode vir como número ou texto; `data` das listas é uma lista, embora a especificação a declare objeto em lojas e produtos | A primeira leitura de cada rota |
+| — | Não há limite de requisições documentado: um 429 é repetido, e respeita `Retry-After` até 10 s | Medir quantas páginas e quantos segundos leva sincronizar 7 dias; o prazo é de 50 s |
+| — | O valor do dia bate com o relatório do Eyemobile | O aceite da 10.6 |
+
+Ao olhar uma resposta crua, lembrar que ela traz nome, CPF e telefone do cliente: não a guarde em
+arquivo do repositório, em issue nem em log.
