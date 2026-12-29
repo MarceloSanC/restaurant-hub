@@ -474,3 +474,10 @@ restaurantes, devolve só endereços e não tem rota. Ler e enviar os pedidos de
 Em billing, `GetSignupAvailabilityUseCase` é exclusão nomeada: a tela de quem ainda não tem conta
 pergunta, e a resposta é só a configuração do servidor. O inventário de identity não muda. Nota
 *append-only*; o corpo acima não foi editado.
+
+## Nota — `ChangeMyNameUseCase` entra como exclusão da espécie de `GET /me`
+
+**2026-12-29 — issue #437 ([ADR 0.0.0039](./0_0_0039-an-account-has-an-optional-name-shown-to-whoever-reads-what-it-recorded.md) §4).**
+A troca do próprio nome (`PUT /me/name`) autentica e não autoriza: o alvo é o próprio ator, e o pedido não
+tem como nomear outra conta. É a primeira **escrita** dessa espécie, e uma guarda trava o alcance: só a
+rota e o `composition_root` a nomeiam. Nota *append-only*; o corpo acima não foi editado.
