@@ -54,6 +54,7 @@ references:
   - ../../adr/4_8_0001-scheduling-settings-are-written-forward-only-under-a-version.md
   - ../../adr/5_1_0001-greedy-autofill-judged-by-the-validation-policies.md
   - ../../adr/5_2_0001-applying-the-autofill-is-publishing-its-operations.md
+  - ../../adr/7_4_0002-attendance-permission-and-the-three-read-edges-of-timeclock.md
 ---
 
 # Domínio scheduling/shift-scheduling — escala manual publicável

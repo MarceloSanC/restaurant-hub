@@ -55,6 +55,7 @@ references:
   - ../../adr/4_1_0005-unit-timezone-owned-by-identity.md
   - ../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md
   - ../../adr/9_1_0002-manage-products-for-owner-and-manager.md
+  - ../../adr/7_4_0002-attendance-permission-and-the-three-read-edges-of-timeclock.md
 ---
 
 # Domínio identity/tenancy-and-access — restaurante, acesso e credenciais
