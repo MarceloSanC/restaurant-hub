@@ -578,6 +578,10 @@ CAMPOS_DISPENSADOS: dict[tuple[str, str], str] = {
         "é a página do provedor em que se paga a cobrança (ADR 13.3.0001); quem a tem só pode "
         "pagar, e não entra em conta nenhuma"
     ),
+    ("PosConnectionResponse", "links"): (
+        "são os pares unidade e loja do PDV (ADR 10.3.0002), e não endereços; a chave do PDV não "
+        "sai em resposta nenhuma"
+    ),
 }
 
 # Piso de tamanho do motivo de uma dispensa, o mesmo de `test_deny_by_default.py`.
@@ -706,6 +710,7 @@ def test_a_allowlist_de_campos_dispensados_nao_cresceu() -> None:
         ("InvoicePreviewResponse", "access_key"),
         ("ReceivedInvoiceResponse", "access_key"),
         ("ChargeResponse", "payment_page_url"),
+        ("PosConnectionResponse", "links"),
     }
 
 
