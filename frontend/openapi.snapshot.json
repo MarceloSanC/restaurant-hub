@@ -2775,7 +2775,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/restaurant_hub__features__catalog__adapters__inbound__http__schemas__PosImportResponse"
+         "$ref": "#/components/schemas/PosImportResponse"
         }
        }
       }
@@ -7555,7 +7555,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/restaurant_hub__features__delivery__adapters__inbound__http__pos_import_schemas__PosImportResponse"
+         "$ref": "#/components/schemas/PosOrdersImportResponse"
         }
        }
       }
@@ -12046,6 +12046,39 @@
     "title": "PosImportPreviewResponse",
     "description": "`GET /products/pos-import` \u2014 todos os produtos do PDV, sem p\u00e1gina."
    },
+   "PosImportResponse": {
+    "properties": {
+     "created": {
+      "items": {
+       "$ref": "#/components/schemas/ProductResponse"
+      },
+      "type": "array",
+      "title": "Created"
+     },
+     "linked": {
+      "items": {
+       "$ref": "#/components/schemas/ProductResponse"
+      },
+      "type": "array",
+      "title": "Linked"
+     },
+     "skipped": {
+      "items": {
+       "$ref": "#/components/schemas/SkippedPosProductResponse"
+      },
+      "type": "array",
+      "title": "Skipped"
+     }
+    },
+    "type": "object",
+    "required": [
+     "created",
+     "linked",
+     "skipped"
+    ],
+    "title": "PosImportResponse",
+    "description": "O que a confirma\u00e7\u00e3o fez."
+   },
    "PosImportSkipReason": {
     "type": "string",
     "enum": [
@@ -12063,6 +12096,53 @@
      "linked",
      "invalid"
     ]
+   },
+   "PosOrdersImportResponse": {
+    "properties": {
+     "day": {
+      "type": "string",
+      "format": "date",
+      "title": "Day"
+     },
+     "imported": {
+      "items": {
+       "$ref": "#/components/schemas/DeliveryResponse"
+      },
+      "type": "array",
+      "title": "Imported"
+     },
+     "cancelled": {
+      "items": {
+       "$ref": "#/components/schemas/DeliveryResponse"
+      },
+      "type": "array",
+      "title": "Cancelled"
+     },
+     "cancelled_after_leaving": {
+      "items": {
+       "$ref": "#/components/schemas/DeliveryResponse"
+      },
+      "type": "array",
+      "title": "Cancelled After Leaving"
+     },
+     "skipped": {
+      "items": {
+       "$ref": "#/components/schemas/SkippedOrderResponse"
+      },
+      "type": "array",
+      "title": "Skipped"
+     }
+    },
+    "type": "object",
+    "required": [
+     "day",
+     "imported",
+     "cancelled",
+     "cancelled_after_leaving",
+     "skipped"
+    ],
+    "title": "PosOrdersImportResponse",
+    "description": "O que a importa\u00e7\u00e3o fez.\n\n`amount_due` das entregas criadas \u00e9 a soma dos itens no PDV, que n\u00e3o informa se o pedido j\u00e1 foi\npago nem a taxa de entrega: confira antes de despachar. `cancelled_after_leaving` s\u00e3o as que j\u00e1\ntinham sa\u00eddo quando a venda foi cancelada no PDV: n\u00e3o mudaram, e pedem que algu\u00e9m decida."
    },
    "PosProductLinkRequest": {
     "properties": {
@@ -15450,86 +15530,6 @@
     ],
     "title": "WithdrawDemandOperation",
     "description": "Retira a demanda."
-   },
-   "restaurant_hub__features__catalog__adapters__inbound__http__schemas__PosImportResponse": {
-    "properties": {
-     "created": {
-      "items": {
-       "$ref": "#/components/schemas/ProductResponse"
-      },
-      "type": "array",
-      "title": "Created"
-     },
-     "linked": {
-      "items": {
-       "$ref": "#/components/schemas/ProductResponse"
-      },
-      "type": "array",
-      "title": "Linked"
-     },
-     "skipped": {
-      "items": {
-       "$ref": "#/components/schemas/SkippedPosProductResponse"
-      },
-      "type": "array",
-      "title": "Skipped"
-     }
-    },
-    "type": "object",
-    "required": [
-     "created",
-     "linked",
-     "skipped"
-    ],
-    "title": "PosImportResponse",
-    "description": "O que a confirma\u00e7\u00e3o fez."
-   },
-   "restaurant_hub__features__delivery__adapters__inbound__http__pos_import_schemas__PosImportResponse": {
-    "properties": {
-     "day": {
-      "type": "string",
-      "format": "date",
-      "title": "Day"
-     },
-     "imported": {
-      "items": {
-       "$ref": "#/components/schemas/DeliveryResponse"
-      },
-      "type": "array",
-      "title": "Imported"
-     },
-     "cancelled": {
-      "items": {
-       "$ref": "#/components/schemas/DeliveryResponse"
-      },
-      "type": "array",
-      "title": "Cancelled"
-     },
-     "cancelled_after_leaving": {
-      "items": {
-       "$ref": "#/components/schemas/DeliveryResponse"
-      },
-      "type": "array",
-      "title": "Cancelled After Leaving"
-     },
-     "skipped": {
-      "items": {
-       "$ref": "#/components/schemas/SkippedOrderResponse"
-      },
-      "type": "array",
-      "title": "Skipped"
-     }
-    },
-    "type": "object",
-    "required": [
-     "day",
-     "imported",
-     "cancelled",
-     "cancelled_after_leaving",
-     "skipped"
-    ],
-    "title": "PosImportResponse",
-    "description": "O que a importa\u00e7\u00e3o fez.\n\n`amount_due` das entregas criadas \u00e9 a soma dos itens no PDV, que n\u00e3o informa se o pedido j\u00e1 foi\npago nem a taxa de entrega: confira antes de despachar. `cancelled_after_leaving` s\u00e3o as que j\u00e1\ntinham sa\u00eddo quando a venda foi cancelada no PDV: n\u00e3o mudaram, e pedem que algu\u00e9m decida."
    }
   }
  }

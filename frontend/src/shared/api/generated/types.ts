@@ -4753,10 +4753,45 @@ export interface components {
             /** Items */
             items: components["schemas"]["PosImportItemResponse"][];
         };
+        /**
+         * PosImportResponse
+         * @description O que a confirmação fez.
+         */
+        PosImportResponse: {
+            /** Created */
+            created: components["schemas"]["ProductResponse"][];
+            /** Linked */
+            linked: components["schemas"]["ProductResponse"][];
+            /** Skipped */
+            skipped: components["schemas"]["SkippedPosProductResponse"][];
+        };
         /** @enum {string} */
         PosImportSkipReason: "already_linked" | "code_taken" | "product_has_code" | "product_not_found" | "changed";
         /** @enum {string} */
         PosImportStatus: "new" | "linked" | "invalid";
+        /**
+         * PosOrdersImportResponse
+         * @description O que a importação fez.
+         *
+         *     `amount_due` das entregas criadas é a soma dos itens no PDV, que não informa se o pedido já foi
+         *     pago nem a taxa de entrega: confira antes de despachar. `cancelled_after_leaving` são as que já
+         *     tinham saído quando a venda foi cancelada no PDV: não mudaram, e pedem que alguém decida.
+         */
+        PosOrdersImportResponse: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Imported */
+            imported: components["schemas"]["DeliveryResponse"][];
+            /** Cancelled */
+            cancelled: components["schemas"]["DeliveryResponse"][];
+            /** Cancelled After Leaving */
+            cancelled_after_leaving: components["schemas"]["DeliveryResponse"][];
+            /** Skipped */
+            skipped: components["schemas"]["SkippedOrderResponse"][];
+        };
         /**
          * PosProductLinkRequest
          * @description O código do PDV de um produto já cadastrado sem código.
@@ -6263,41 +6298,6 @@ export interface components {
             op: "withdraw_demand";
             /** Demand Id */
             demand_id: string;
-        };
-        /**
-         * PosImportResponse
-         * @description O que a confirmação fez.
-         */
-        restaurant_hub__features__catalog__adapters__inbound__http__schemas__PosImportResponse: {
-            /** Created */
-            created: components["schemas"]["ProductResponse"][];
-            /** Linked */
-            linked: components["schemas"]["ProductResponse"][];
-            /** Skipped */
-            skipped: components["schemas"]["SkippedPosProductResponse"][];
-        };
-        /**
-         * PosImportResponse
-         * @description O que a importação fez.
-         *
-         *     `amount_due` das entregas criadas é a soma dos itens no PDV, que não informa se o pedido já foi
-         *     pago nem a taxa de entrega: confira antes de despachar. `cancelled_after_leaving` são as que já
-         *     tinham saído quando a venda foi cancelada no PDV: não mudaram, e pedem que alguém decida.
-         */
-        restaurant_hub__features__delivery__adapters__inbound__http__pos_import_schemas__PosImportResponse: {
-            /**
-             * Day
-             * Format: date
-             */
-            day: string;
-            /** Imported */
-            imported: components["schemas"]["DeliveryResponse"][];
-            /** Cancelled */
-            cancelled: components["schemas"]["DeliveryResponse"][];
-            /** Cancelled After Leaving */
-            cancelled_after_leaving: components["schemas"]["DeliveryResponse"][];
-            /** Skipped */
-            skipped: components["schemas"]["SkippedOrderResponse"][];
         };
     };
     responses: never;
@@ -8152,7 +8152,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["restaurant_hub__features__catalog__adapters__inbound__http__schemas__PosImportResponse"];
+                    "application/json": components["schemas"]["PosImportResponse"];
                 };
             };
             /** @description Validation Error */
@@ -11161,7 +11161,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["restaurant_hub__features__delivery__adapters__inbound__http__pos_import_schemas__PosImportResponse"];
+                    "application/json": components["schemas"]["PosOrdersImportResponse"];
                 };
             };
             /** @description Validation Error */
