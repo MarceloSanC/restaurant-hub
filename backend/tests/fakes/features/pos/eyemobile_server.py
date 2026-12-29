@@ -43,6 +43,9 @@ class EyemobileState:
     shops: list[dict[str, Any]] = field(default_factory=list)
     products: list[dict[str, Any]] = field(default_factory=list)
     sales: list[dict[str, Any]] = field(default_factory=list)
+    # Stage 12.5: os pedidos, e os itens de cada um pelo identificador.
+    orders: list[dict[str, Any]] = field(default_factory=list)
+    order_items: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     scripted: dict[str, list[ScriptedAnswer]] = field(default_factory=dict)
     requests: list[tuple[str, dict[str, str]]] = field(default_factory=list)
     base_url: str = ""
@@ -115,6 +118,42 @@ def sale(  # noqa: PLR0913 — só opções, todas com default
     }
 
 
+def order(order_id: object, *, shop_id: object = "loja-1", **changes: object) -> dict[str, Any]:
+    """Um pedido de entrega própria; `changes` troca qualquer campo da especificação."""
+    return {
+        "id": order_id,
+        "delivery_type": 2,
+        "provider": 0,
+        "name": "Ana Souza",
+        "document": CUSTOMER_MARKS[1],
+        "phone": "31 98888-7777",
+        "zipcode": "30110-000",
+        "address": "Rua das Flores",
+        "address2": "apto 3",
+        "number": "10",
+        "district": "Centro",
+        "city": "Belo Horizonte",
+        "state": "MG",
+        "delivery_comment": "Portão azul",
+        "comment": "sem cebola",
+        "schedule_starts_at": None,
+        "schedule_ends_at": None,
+        "receiver_name": None,
+        "customer": {
+            "name": CUSTOMER_MARKS[0],
+            "document": CUSTOMER_MARKS[1],
+            "phone": CUSTOMER_MARKS[2],
+            "address": CUSTOMER_MARKS[3],
+        },
+        "point": shop(str(shop_id), "Loja"),
+        **changes,
+    }
+
+
+def order_item(at: str | None, total: object, *, status: object = 0) -> dict[str, Any]:
+    return {**item("10", "Marmita", 1, total), "registered_time": at, "status": status}
+
+
 class _Handler(BaseHTTPRequestHandler):
     state: EyemobileState
 
@@ -143,6 +182,11 @@ class _Handler(BaseHTTPRequestHandler):
             self._page(self.state.products, query)
         elif path == "/transactions":
             self._page(self._filtered(query), query)
+        elif path == "/orders":
+            self._page(self.state.orders, query)
+        elif path.startswith("/orders/") and path.endswith("/items"):
+            order_id = path.removeprefix("/orders/").removesuffix("/items")
+            self._page(self.state.order_items[order_id], query)
         elif path.startswith("/points/"):
             self._shop(path.removeprefix("/points/"))
         else:
