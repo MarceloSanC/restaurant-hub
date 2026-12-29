@@ -53,7 +53,7 @@ explica o escopo; não há contrato para construir tela.
 | `11.1-tables-and-kitchen-screens` | Mesas, QR code, abrir e encerrar, fila da cozinha (issue #391) — [ADR 11.1.0001](adr/11_1_0001-table-qr-code-address.md) | done | backend 11.2 |
 | `11.2-public-table-page` | Página do cliente (celular ou tablet) e edição do cardápio | draft | backend 11.3 e 11.4 |
 | `12.1-delivery-screens` | Entregadores, entregas e saídas | draft | backend 12.2 e 12.3 |
-| `12.2-courier-page` | Página do entregador aberta por link | draft | backend 12.4 |
+| `12.2-courier-page` | Página do entregador aberta por link (issue #422) — [ADR 12.2.0001](adr/12_2_0001-courier-page-is-a-separate-root.md) | done | backend 12.4 |
 | `13.1-subscription-screens` | Assinatura do restaurante, para o dono e para o admin, e o aviso do restaurante que só consulta (issue #401) | done | backend 13.2, 13.3 e 13.4 |
 | `13.2-self-signup-and-onboarding` | Cadastro público e lista guiada dos primeiros passos (issue #401); o texto dos termos de uso está pendente em `/termos` | done | backend 13.5 |
 | `13.3-module-settings-live` | Módulos ligados lidos e gravados no servidor (issue #401) | done | backend 13.6 |
