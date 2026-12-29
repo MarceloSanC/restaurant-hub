@@ -1,6 +1,7 @@
 import type { TimeclockSettings } from '@/shared/api/planned'
 import type {
   AccountStatus,
+  CourierStop,
   Employee,
   Measure,
   OperationalCalendar,
@@ -269,6 +270,13 @@ export interface MockPosConnection {
 
 export type MockShopLink = ShopLink & { tenant_id: string }
 
+/** A saída que o link do entregador abre (Stage 12.4), com as paradas na ordem. */
+export interface MockCourierRun {
+  token: string
+  status: 'planned' | 'en_route' | 'finished' | 'cancelled'
+  stops: CourierStop[]
+}
+
 export interface MockEmail {
   id: string
   to: string
@@ -309,6 +317,7 @@ export interface MockDb {
   salesDays: MockSalesDay[]
   posConnections: MockPosConnection[]
   shopLinks: MockShopLink[]
+  courierRuns: MockCourierRun[]
   outbox: MockEmail[]
 }
 

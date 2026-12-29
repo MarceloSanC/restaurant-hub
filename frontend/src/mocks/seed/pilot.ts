@@ -2,6 +2,7 @@ import type { DayPeriod, Employee } from '@/shared/api/schema'
 import { addDays, combine, startOfWeek, today, type IsoDate } from '@/shared/lib/datetime'
 import type { MockAssignment, MockBand, MockDb, MockSchedule, MockSubscription } from '../db'
 import { DEFAULT_BILLING, DEFAULT_MODULES, DEFAULT_SCHEDULING_SETTINGS } from './defaults'
+import { seedCourierRuns } from './courier-run'
 import { seedOrdering } from './ordering'
 import { seedSales } from './sales'
 import { seedInvoices, seedProducts, seedRecipes, seedStock } from './stock'
@@ -253,6 +254,7 @@ export function seedPilot(): MockDb {
     billing: { ...DEFAULT_BILLING },
     signups: [],
     ...seedSales(IDS),
+    courierRuns: seedCourierRuns(),
     outbox: [],
   }
 }

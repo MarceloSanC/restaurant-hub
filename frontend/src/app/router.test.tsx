@@ -132,6 +132,7 @@ describe('rotas do shell', () => {
     'funcoes',
     'minha-escala',
     'produtos',
+    'produtos/importar',
     'produtos/11000000-0000-4000-8000-000000000001/ficha',
     'hub',
     'modulos',

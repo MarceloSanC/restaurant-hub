@@ -160,6 +160,16 @@ describe('ProductsPage — cadastrar e editar', () => {
   })
 })
 
+describe('ProductsPage — trazer do Eyemobile', () => {
+  it.each([true, false])('com Vendas ligada=%s', async (pos) => {
+    await renderPage(<ProductsPage />, { route: '/produtos', path: '/produtos', as: 'manager', modules: { pos } })
+    await ready()
+    const link = screen.queryByRole('link', { name: 'Trazer do Eyemobile' })
+    if (pos) expect(link).toHaveAttribute('href', '/produtos/importar')
+    else expect(link).toBeNull()
+  })
+})
+
 describe('ProductsPage — desativar e reativar', () => {
   it('desativado sai da lista, aparece em "Mostrar desativados" e volta com os mesmos dados', async () => {
     const user = await render()

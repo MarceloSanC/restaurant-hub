@@ -1,4 +1,4 @@
-import type { MenuProduct, Product, UnitMenu } from '@/shared/api/schema'
+import type { MenuProduct, PosImportItem, Product, SkippedPosProduct, UnitMenu } from '@/shared/api/schema'
 import { compareBytes } from '@/shared/lib/utils'
 import { actorOf, authorize, tenantOf } from '../auth'
 import { getDb, type MockProduct } from '../db'
@@ -7,6 +7,7 @@ import {
   bool,
   conflict,
   created,
+  HttpError,
   invalidRequest,
   notFound,
   ok,
@@ -17,6 +18,7 @@ import {
   type MockRouter,
 } from '../http'
 import { offeredProducts } from '../menu'
+import { DEMO_POS_PRODUCTS } from '../seed/sales'
 
 /**
  * catalog — os produtos vendidos do restaurante (Stage 9.1 do backend). Uma permissão só,
@@ -61,6 +63,26 @@ function queryInt(req: MockRequest, key: string, fallback: number, min: number, 
   return value
 }
 
+const MAX_IMPORT_ITEMS = 1000
+const sameName = (name: string) => name.trim().split(/\s+/).join(' ').toLowerCase()
+
+/** O que o domínio recusaria ao gravar o item do PDV como está. */
+function problemOf(name: string, code: string): string | null {
+  try {
+    checkFields(name, null, code)
+    return null
+  } catch (error) {
+    return (error as HttpError).message
+  }
+}
+
+/** As linhas de uma lista do corpo da importação. */
+function rowsOf(body: Record<string, unknown>, key: string): Array<Record<string, unknown>> {
+  const rows = body[key] ?? []
+  if (!Array.isArray(rows) || rows.length > MAX_IMPORT_ITEMS) throw invalidRequest()
+  return rows.map(asObject)
+}
+
 /** Campo obrigatório que aceita `null` (ausente é 422 de schema). */
 function nullableStr(body: Record<string, unknown>, key: string): string | null {
   if (!(key in body)) throw invalidRequest()
@@ -94,6 +116,80 @@ export function registerCatalogHandlers(router: MockRouter): void {
     const product: MockProduct = { id: crypto.randomUUID(), tenant_id: tenant, name, group, pos_code: posCode, active: true, version: 1 }
     getDb().products.push(product)
     return created(toProduct(product))
+  })
+
+  // Stage 10.5 (ADR 10.5.0001): a prévia lê o PDV e não grava.
+  router.get('/products/pos-import', (req) => {
+    const actor = actorOf(req)
+    authorize(actor, 'manage_products')
+    const tenant = tenantOf(actor)
+    const db = getDb()
+    if (!db.posConnections.some((c) => c.tenant_id === tenant)) {
+      throw conflict(BC, 'as chaves do PDV não foram gravadas neste restaurante', { code: 'pos_not_ready' })
+    }
+    const mine = db.products.filter((p) => p.tenant_id === tenant)
+    const items = DEMO_POS_PRODUCTS.map(({ code, name, active }): PosImportItem => {
+      const owner = mine.find((p) => p.pos_code === code)
+      const problem = owner ? null : problemOf(name, code)
+      const same = owner ? [] : mine.filter((p) => p.pos_code === null && sameName(p.name) === sameName(name))
+      return {
+        pos_code: code,
+        name,
+        active,
+        status: owner ? 'linked' : problem ? 'invalid' : 'new',
+        problem,
+        product: owner ? toProduct(owner) : null,
+        same_name: same.map(toProduct),
+      }
+    })
+    return ok({ items })
+  })
+
+  // Grava o que cabe e devolve o resto com o motivo; nome, grupo e código já gravados não mudam.
+  router.post('/products/pos-import', (req) => {
+    const actor = actorOf(req)
+    const body = asObject(req.body)
+    const create = rowsOf(body, 'create').map((row) => ({ code: str(row, 'pos_code'), name: str(row, 'name'), group: optStr(row, 'group') ?? null }))
+    const link = rowsOf(body, 'link').map((row) => ({ code: str(row, 'pos_code'), id: str(row, 'product_id') }))
+    authorize(actor, 'manage_products')
+    const tenant = tenantOf(actor)
+    const codes = [...create, ...link].map((row) => row.code)
+    const invalid = (detail: string) => refuse('invalid_pos_import', detail)
+    if (codes.length === 0) throw invalid('nenhum produto escolhido')
+    if (codes.length > MAX_IMPORT_ITEMS) throw invalid(`passa de ${MAX_IMPORT_ITEMS} produtos`)
+    if (new Set(codes).size < codes.length) throw invalid('o mesmo código do PDV aparece mais de uma vez')
+    if (new Set(link.map((row) => row.id)).size < link.length) throw invalid('o mesmo produto foi escolhido para dois códigos')
+    for (const { name, group, code } of create) checkFields(name, group, code)
+
+    const db = getDb()
+    const mine = () => db.products.filter((p) => p.tenant_id === tenant)
+    const createdNow: Product[] = []
+    const linked: Product[] = []
+    const skipped: SkippedPosProduct[] = []
+    const skip = (pos_code: string, reason: SkippedPosProduct['reason'], product?: MockProduct) =>
+      skipped.push({ pos_code, reason, product: product ? toProduct(product) : null })
+    for (const { code, name, group } of create) {
+      const owner = mine().find((p) => p.pos_code === code)
+      if (owner) {
+        skip(code, 'code_taken', owner)
+        continue
+      }
+      const product: MockProduct = { id: crypto.randomUUID(), tenant_id: tenant, name, group, pos_code: code, active: true, version: 1 }
+      db.products.push(product)
+      createdNow.push(toProduct(product))
+    }
+    for (const { code, id } of link) {
+      const owner = mine().find((p) => p.pos_code === code)
+      const target = mine().find((p) => p.id === id)
+      if (owner) skip(code, owner.id === id ? 'already_linked' : 'code_taken', owner)
+      else if (!target) skip(code, 'product_not_found')
+      else if (target.pos_code !== null) skip(code, 'product_has_code', target)
+      else {
+        Object.assign(target, { pos_code: code, version: target.version + 1 })
+        linked.push(toProduct(target))
+      }
+    }
+    return ok({ created: createdNow, linked, skipped })
   })
 
   router.put('/products/:productId', (req) => {

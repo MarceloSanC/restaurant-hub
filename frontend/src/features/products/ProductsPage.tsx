@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { CheckCircle2, ClipboardList, Pencil, Plus, SearchX, Tag } from 'lucide-react'
+import { CheckCircle2, ClipboardList, Download, Pencil, Plus, SearchX, Tag } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { ApiError } from '@/shared/api/errors'
@@ -14,6 +14,7 @@ import { Input } from '@/shared/ui/input'
 import { Page, PageHeader } from '@/shared/ui/page'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
+import { useModules } from '@/entities/modules'
 import { useSession } from '@/entities/session'
 import { productsApi, productsKeys } from './api'
 import { ProductDialog, type ProductTarget } from './components/ProductDialog'
@@ -26,8 +27,9 @@ const collator = new Intl.Collator('pt-BR', { numeric: true })
 
 /** `/produtos` — o que o restaurante vende, por grupo (Stage 9.1 do backend). */
 export function ProductsPage() {
-  const { can } = useSession()
+  const { can, tenantId } = useSession()
   const allowed = can('manage_products')
+  const { preferences } = useModules(tenantId)
   const [params, setParams] = useSearchParams()
   const [target, setTarget] = useState<ProductTarget | null>(null)
 
@@ -86,13 +88,28 @@ export function ProductsPage() {
       Novo produto
     </Button>
   )
+  const importButton = preferences.pos && (
+    <Button asChild variant="outline">
+      <Link to="/produtos/importar">
+        <Download aria-hidden />
+        Trazer do Eyemobile
+      </Link>
+    </Button>
+  )
 
   return (
     <Page>
       <PageHeader
         title="Produtos"
         description="O que o restaurante vende, em todas as unidades. O código é o mesmo do caixa."
-        actions={products.isSuccess && newButton}
+        actions={
+          products.isSuccess && (
+            <>
+              {importButton}
+              {newButton}
+            </>
+          )
+        }
       />
 
       {products.isError && !all ? (

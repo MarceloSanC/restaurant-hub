@@ -1,5 +1,15 @@
 import { apiFetch } from '@/shared/api/client'
-import type { CreateProductRequest, Product, ProductWithoutRecipe, Recipe, SaveRecipeRequest, UpdateProductRequest } from '@/shared/api/schema'
+import type {
+  CreateProductRequest,
+  ImportPosProductsRequest,
+  PosImportPreview,
+  PosImportResult,
+  Product,
+  ProductWithoutRecipe,
+  Recipe,
+  SaveRecipeRequest,
+  UpdateProductRequest,
+} from '@/shared/api/schema'
 import { listAllProducts, productListKey } from '@/entities/products'
 
 /** Um produto como está agora, desativado inclusive. O backend não tem rota de leitura por id. */
@@ -25,6 +35,10 @@ export const productsApi = {
   saveRecipe: (productId: string, body: SaveRecipeRequest) => apiFetch<Recipe>(recipePath(productId), { method: 'PUT', body }),
   /** Só os produtos à venda; ficha esvaziada conta como sem ficha. */
   withoutRecipe: () => apiFetch<ProductWithoutRecipe[]>('/products-without-recipe'),
+  /** Os produtos do Eyemobile, lidos na hora e comparados com o cadastro. Não grava. */
+  previewImport: () => apiFetch<PosImportPreview>('/products/pos-import'),
+  /** O que não cabe volta em `skipped`; repetir o pedido não duplica nada. */
+  importProducts: (body: ImportPosProductsRequest) => apiFetch<PosImportResult>('/products/pos-import', { method: 'POST', body }),
 }
 
 export const productsKeys = {
@@ -32,4 +46,6 @@ export const productsKeys = {
   list: productListKey,
   recipe: (productId: string) => ['products', 'recipe', productId] as const,
   withoutRecipe: () => ['products', 'without-recipe'] as const,
+  /** Fora de `['products']`: gravar o cadastro não pode reler o Eyemobile no meio da conferência. */
+  posImport: ['pos-import'] as const,
 }

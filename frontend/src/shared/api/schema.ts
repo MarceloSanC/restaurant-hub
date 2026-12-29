@@ -288,6 +288,16 @@ export type CreateProductRequest = Schemas['CreateProductRequest']
 /** O `PUT` grava o cadastro inteiro sobre a versão lida; desativar é `active: false`. */
 export type UpdateProductRequest = Schemas['UpdateProductRequest']
 
+// ── catalog: produtos do PDV (Stage 10.5 do backend) ────────────────────────
+/** Um produto do Eyemobile e o que o cadastro tem dele; `same_name` são os daqui sem código e com o mesmo nome. */
+export type PosImportItem = Schemas['PosImportItemResponse']
+export type PosImportPreview = Schemas['PosImportPreviewResponse']
+/** Até 1000 itens somados; código ou produto repetido recusa o pedido inteiro. */
+export type ImportPosProductsRequest = { create: Schemas['NewPosProductRequest'][]; link: Schemas['PosProductLinkRequest'][] }
+export type PosImportResult = Schemas['PosImportResponse']
+/** O item que ficou de fora; `product` é o que impediu, como está agora. */
+export type SkippedPosProduct = Schemas['SkippedPosProductResponse']
+
 // ── inventory: insumos, livro de estoque, nota de compra e ficha técnica (Stages 9.2 a 9.5 do backend) ──
 // Quantidade viaja em texto decimal com ponto (`"12.500"`), nos dois sentidos.
 export type Measure = Schemas['Measure']
@@ -386,6 +396,17 @@ export type PosConnection = Schemas['PosConnectionResponse']
 export type SavePosCredentialsRequest = Schemas['SavePosCredentialsRequest']
 export type PosShop = Schemas['PosShopResponse']
 export type ShopLink = Schemas['ShopLinkResponse']
+
+// ── delivery: a saída aberta pelo link do entregador (Stage 12.4 do backend) ──
+// Sem login: o código do link vai no cabeçalho `Courier-Token`. Valor a receber em texto decimal (`"45.00"`).
+/** `status` só sai `planned` ou `en_route`: encerrada ou cancelada, o link não abre. */
+export type CourierRun = Schemas['CourierRunResponse']
+/** `customer`, `note` e `map_url` nulos: o dado do cliente venceu o prazo de guarda. */
+export type CourierStop = Schemas['CourierStopResponse']
+export type NotDeliveredReason = Schemas['NotDeliveredReason']
+export type CourierOutcomeRequest = Schemas['DeliveredRequest'] | Schemas['NotDeliveredRequest']
+/** `run_finished`: era a última parada, e o link não abre mais nada. */
+export type CourierOutcome = Schemas['CourierOutcomeResponse']
 
 // ── servidor ────────────────────────────────────────────────────────────────
 /** `GET /health`, na raiz do servidor e sem credencial; `unavailable` vem com 503 (ADR 0.0.0033 do backend). */

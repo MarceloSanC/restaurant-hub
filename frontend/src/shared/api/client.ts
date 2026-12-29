@@ -14,6 +14,8 @@ export interface RequestOptions {
   signal?: AbortSignal
   /** `false` para rotas públicas (login, refresh, definir senha). Default: `true`. */
   auth?: boolean
+  /** Cabeçalho próprio da rota: a credencial das páginas sem login, que não pode ir na URL. */
+  headers?: Record<string, string>
   /** `true` para rota na raiz do servidor, fora de `/api/v1` (hoje só `GET /health`). */
   root?: boolean
   /**
@@ -90,7 +92,7 @@ export async function apiFetch<TResponse>(path: string, options: RequestOptions 
 }
 
 async function send(path: string, options: RequestOptions, useAuth: boolean): Promise<TransportResponse> {
-  const headers: Record<string, string> = { Accept: 'application/json' }
+  const headers: Record<string, string> = { Accept: 'application/json', ...options.headers }
   if (options.body !== undefined) headers['Content-Type'] = options.body instanceof Blob ? options.body.type : 'application/json'
   const token = useAuth ? auth?.getAccessToken() : null
   if (token) headers.Authorization = `Bearer ${token}`
@@ -120,6 +122,7 @@ const SERVER_TYPES: ReadonlySet<string> = new Set([
   'ordering_error',
   'billing_error',
   'pos_error',
+  'delivery_error',
   'validation_error',
   'domain_error',
   'internal_error',

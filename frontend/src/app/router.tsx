@@ -38,6 +38,7 @@ const StockCountPage = page(() => import('@/features/stock'), 'StockCountPage')
 const InvoicesPage = page(() => import('@/features/stock'), 'InvoicesPage')
 const ReceiveInvoicePage = page(() => import('@/features/stock'), 'ReceiveInvoicePage')
 const ProductsPage = page(() => import('@/features/products'), 'ProductsPage')
+const ImportProductsPage = page(() => import('@/features/products'), 'ImportProductsPage')
 const RecipePage = page(() => import('@/features/products'), 'RecipePage')
 const TablesPage = page(() => import('@/features/table-orders'), 'TablesPage')
 const TableServicePage = page(() => import('@/features/table-orders'), 'TableServicePage')
@@ -115,6 +116,11 @@ export const routes = [
         children: [
           { path: 'produtos', element: <ProductsPage /> },
           { path: 'produtos/:productId/ficha', element: <RecipePage /> },
+          {
+            path: 'produtos/importar',
+            element: <ModuleRoute id="pos" />,
+            children: [{ index: true, element: <ImportProductsPage /> }],
+          },
         ],
       },
       {
