@@ -29,7 +29,8 @@ describe('ModulesSettingsPage', () => {
     expect(within(inventory).getByText('Step 9')).toBeInTheDocument()
     expect(within(inventory).getByRole('link', { name: /ver detalhes de estoque/i })).toHaveAttribute('href', '/modulos/inventory')
     const delivery = screen.getByRole('heading', { name: 'Delivery' }).closest('li') as HTMLElement
-    expect(within(delivery).getByText('Planejado')).toBeInTheDocument()
+    expect(within(delivery).getByText('Disponível')).toBeInTheDocument()
+    expect(screen.queryByText('Planejado')).not.toBeInTheDocument()
     expect(screen.queryByText('Prévia')).not.toBeInTheDocument()
   })
 
