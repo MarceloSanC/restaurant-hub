@@ -1,25 +1,22 @@
-import { apiFetch } from '@/shared/api/client'
-import type { ChangeMyNameRequest, CreateUnitRequest, MeResponse, UnitResponse, UpdateUnitRequest } from '@/shared/api/schema'
+import { api } from '@/shared/api/routes'
+import type { ChangeMyNameRequest, CreateUnitRequest, MeResponse, UpdateUnitRequest } from '@/shared/api/schema'
 
 export const DEFAULT_TIMEZONE = 'America/Sao_Paulo'
 
 export const workspaceApi = {
   /** IMPLEMENTADO — a própria conta, o restaurante e as unidades visíveis (backend #258, ADR 0.0.0026). */
-  me: () => apiFetch<MeResponse>('/me'),
+  me: () => api.get('/me') as Promise<MeResponse>,
 
   /** IMPLEMENTADO — o nome da própria conta; não há como mudar o de outra (backend #437, ADR 0.0.0039). */
-  changeMyName: (body: ChangeMyNameRequest) => apiFetch<void>('/me/name', { method: 'PUT', body }),
+  changeMyName: (body: ChangeMyNameRequest) => api.put('/me/name', { body }),
 
   /** IMPLEMENTADO — só o dono, no próprio restaurante (A.3.8). */
   createUnit: (restaurantId: string, body: CreateUnitRequest) =>
-    apiFetch<UnitResponse>(`/restaurants/${encodeURIComponent(restaurantId)}/units`, { method: 'POST', body }),
+    api.post('/restaurants/{restaurant_id}/units', { path: { restaurant_id: restaurantId }, body }),
 
   /** IMPLEMENTADO — só o dono (backend #236 e #451, ADR 0.0.0032). Mande só o que muda: nome, fuso ou os dois. */
   updateUnit: (restaurantId: string, unitId: string, body: UpdateUnitRequest) =>
-    apiFetch<UnitResponse>(`/restaurants/${encodeURIComponent(restaurantId)}/units/${encodeURIComponent(unitId)}`, {
-      method: 'PATCH',
-      body,
-    }),
+    api.patch('/restaurants/{restaurant_id}/units/{unit_id}', { path: { restaurant_id: restaurantId, unit_id: unitId }, body }),
 }
 
 export const workspaceKeys = {

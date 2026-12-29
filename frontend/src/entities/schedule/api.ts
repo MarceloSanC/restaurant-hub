@@ -1,21 +1,19 @@
-import { apiFetch } from '@/shared/api/client'
+import { api } from '@/shared/api/routes'
 import type {
   AutofillPreview,
-  CalendarResult,
   CreateScheduleRequest,
+  EvaluateScheduleBody,
   EvaluateScheduleRequest,
   EvaluationResult,
-  MySchedule,
+  PublishScheduleBody,
   PublishScheduleRequest,
   ScheduleResult,
-  ScheduleSummary,
   SchedulingSettings,
   UpdateSchedulingSettingsRequest,
 } from '@/shared/api/schema'
 import type { IsoDate } from '@/shared/lib/datetime'
 
-const enc = encodeURIComponent
-const base = (unitId: string) => `/units/${enc(unitId)}`
+const schedule = (unitId: string, scheduleId: string) => ({ unit_id: unitId, schedule_id: scheduleId })
 
 /**
  * Escala — as 7 rotas da Stage 4.5, as 2 da configuração (4.8) e a prévia do
@@ -23,42 +21,48 @@ const base = (unitId: string) => `/units/${enc(unitId)}`
  */
 export const scheduleApi = {
   create: (unitId: string, body: CreateScheduleRequest) =>
-    apiFetch<ScheduleSummary>(`${base(unitId)}/schedules`, { method: 'POST', body }),
+    api.post('/units/{unit_id}/schedules', { path: { unit_id: unitId }, body }),
   get: (unitId: string, scheduleId: string) =>
-    apiFetch<ScheduleResult>(`${base(unitId)}/schedules/${enc(scheduleId)}`),
+    api.get('/units/{unit_id}/schedules/{schedule_id}', { path: schedule(unitId, scheduleId) }) as Promise<ScheduleResult>,
   /**
    * Escalas que TERMINAM antes de `before` (S6, mais recentes primeiro; `limit` de 1 a 52). A rota
    * não lista a corrente nem as futuras: essas vêm do calendário.
    */
   listPast: (unitId: string, before: IsoDate, limit = 10) =>
-    apiFetch<ScheduleSummary[]>(`${base(unitId)}/schedules`, { query: { before, limit } }),
+    api.get('/units/{unit_id}/schedules', { path: { unit_id: unitId }, query: { before, limit } }),
   /** Avaliação AO VIVO: aplica o lote em memória e devolve violações — não grava. */
   evaluate: (unitId: string, scheduleId: string, body: EvaluateScheduleRequest) =>
-    apiFetch<EvaluationResult>(`${base(unitId)}/schedules/${enc(scheduleId)}/evaluations`, { method: 'POST', body }),
+    api.post('/units/{unit_id}/schedules/{schedule_id}/evaluations', {
+      path: schedule(unitId, scheduleId),
+      body: body as EvaluateScheduleBody,
+    }) as Promise<EvaluationResult>,
   /** Salvar = publicar (não há rascunho no servidor). */
   publish: (unitId: string, scheduleId: string, body: PublishScheduleRequest) =>
-    apiFetch<ScheduleResult>(`${base(unitId)}/schedules/${enc(scheduleId)}/publications`, { method: 'POST', body }),
+    api.post('/units/{unit_id}/schedules/{schedule_id}/publications', {
+      path: schedule(unitId, scheduleId),
+      body: body as PublishScheduleBody,
+    }) as Promise<ScheduleResult>,
   calendar: (unitId: string, firstDay: IsoDate, lastDay: IsoDate) =>
-    apiFetch<CalendarResult>(`${base(unitId)}/calendar`, { query: { first_day: firstDay, last_day: lastDay } }),
+    api.get('/units/{unit_id}/calendar', { path: { unit_id: unitId }, query: { first_day: firstDay, last_day: lastDay } }),
   /**
    * Minha escala NUMA unidade (S7): o "eu" é o sujeito do token. A rota é por unidade (D-OWN
    * do backend); compor as unidades do ator é do cliente (`useMySchedule`).
    */
   mySchedule: (unitId: string, firstDay: IsoDate, lastDay: IsoDate) =>
-    apiFetch<MySchedule>(`${base(unitId)}/my-schedule`, { query: { first_day: firstDay, last_day: lastDay } }),
+    api.get('/units/{unit_id}/my-schedule', { path: { unit_id: unitId }, query: { first_day: firstDay, last_day: lastDay } }),
   /** Propõe alocações para a escala GRAVADA, sem gravar; aplicar é publicar as operações dela. */
   autofillPreview: (unitId: string, scheduleId: string, expectedVersion: number) =>
-    apiFetch<AutofillPreview>(`${base(unitId)}/schedules/${enc(scheduleId)}/autofill-preview`, {
-      method: 'POST',
+    api.post('/units/{unit_id}/schedules/{schedule_id}/autofill-preview', {
+      path: schedule(unitId, scheduleId),
       body: { expected_version: expectedVersion },
-    }),
+    }) as Promise<AutofillPreview>,
 
   // ── configuração do restaurante (Stage 4.8): tenant-wide; lê todo papel, grava o dono ──
   /** Os defaults na versão 0 se o restaurante nunca gravou. 403 sem `view_schedule_settings` (o admin). */
-  getSettings: () => apiFetch<SchedulingSettings>('/scheduling-settings'),
+  getSettings: () => api.get('/scheduling-settings') as Promise<SchedulingSettings>,
   /** Grava a configuração inteira sobre `expected_version` (0 no primeiro); só o dono; 409 se outra pessoa gravou antes. */
   updateSettings: (body: UpdateSchedulingSettingsRequest) =>
-    apiFetch<SchedulingSettings>('/scheduling-settings', { method: 'PUT', body }),
+    api.put('/scheduling-settings', { body }) as Promise<SchedulingSettings>,
 }
 
 export const scheduleKeys = {

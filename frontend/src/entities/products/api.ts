@@ -1,12 +1,12 @@
-import { apiFetch } from '@/shared/api/client'
+import { api } from '@/shared/api/routes'
 import { readAllPages } from '@/shared/api/pages'
-import type { Product, ProductPage } from '@/shared/api/schema'
+import type { Product } from '@/shared/api/schema'
 
 /** A lista inteira de produtos (`manage_products`): a rota não busca nem agrupa, e a tela faz as duas coisas. */
 export const listAllProducts = (includeInactive: boolean): Promise<Product[]> =>
   readAllPages<Product>(
     async (page) => {
-      const { products, has_more } = await apiFetch<ProductPage>('/products', { query: { include_inactive: includeInactive, ...page } })
+      const { products, has_more } = await api.get('/products', { query: { include_inactive: includeInactive, ...page } })
       return { rows: products, hasMore: has_more }
     },
     (product) => product.id,
