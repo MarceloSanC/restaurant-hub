@@ -12,7 +12,8 @@ Backend multi-tenant em FastAPI, arquitetura hexagonal com vertical slices, sobr
 PostgreSQL/SQLAlchemy 2 (Core)/Alembic, Python 3.12. Bounded contexts hoje: `identity`, `staff`,
 `scheduling` (escala de funcionários), `timeclock` (ponto), `catalog` (produtos vendidos),
 `inventory` (estoque de insumos), `pos` (venda diária do PDV),
-`ordering` (pedidos em mesa), `billing` (assinatura do restaurante na plataforma).
+`ordering` (pedidos em mesa), `billing` (assinatura do restaurante na plataforma),
+`delivery` (entregas próprias).
 
 **Como trabalhar numa tarefa: [docs/COMO-TRABALHAMOS.md](docs/COMO-TRABALHAMOS.md).** Leia antes
 de começar uma Stage ou issue.

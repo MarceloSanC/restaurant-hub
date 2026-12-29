@@ -48,6 +48,9 @@ pedido e tocar a fila da cozinha).
 
 `MANAGE_ATTENDANCE` (ver o previsto contra o realizado e sincronizar o relógio de ponto, Stage 7.4,
 ADR 7.4.0002) é **unit-scoped**: o relógio atende uma unidade.
+
+`MANAGE_DELIVERIES` (entregadores e entregas próprias, Stage 12.2, ADR 12.2.0001) é
+**unit-scoped**: entregador e entrega são da unidade.
 """
 
 from enum import StrEnum
@@ -75,6 +78,7 @@ class Permission(StrEnum):
     MANAGE_TABLES = "manage_tables"
     OPERATE_ORDERING = "operate_ordering"
     MANAGE_ATTENDANCE = "manage_attendance"
+    MANAGE_DELIVERIES = "manage_deliveries"
 
 
 # Permissões cujo alvo é o **restaurante**, não a unidade — o critério de entrada

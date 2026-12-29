@@ -1458,6 +1458,12 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         "ClockPersonLinkRepository.add",
         "ClockPersonLinkRepository.remove",
         "ToleranceConfigRepository.save_tolerances",
+        # Stage 12.1: entregadores e entregas, e o apagamento do dado do cliente.
+        "CourierRepository.add",
+        "CourierRepository.update",
+        "DeliveryRepository.add",
+        "DeliveryRepository.update",
+        "DeliveryRepository.erase_customer_data",
     }
     assert check_layout.is_write("IdentityGateway", "provision_employee_login", portas)
     assert check_layout.is_write("IdentityGateway", "revoke_login_sessions", portas)
@@ -1537,6 +1543,13 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     },
     ("features/identity/application/ports/out/unit_of_work.py", "UnitOfWork"): {
         "transaction": _NAO_GRAVA,
+    },
+    ("features/delivery/application/ports/out/access_guard.py", "AccessGuard"): {
+        "authenticate": _NAO_GRAVA,
+        "authorize": _NAO_GRAVA,
+    },
+    ("features/delivery/application/ports/out/unit_timezone_reader.py", "UnitTimezoneReader"): {
+        "timezone_of": _NAO_GRAVA,
     },
     ("features/inventory/application/ports/out/access_guard.py", "AccessGuard"): {
         "authenticate": _NAO_GRAVA,

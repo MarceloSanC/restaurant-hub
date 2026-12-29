@@ -54,6 +54,7 @@ _FEATURES = _SRC / "features"
 _BOUNDED_CONTEXTS = (
     "billing",
     "catalog",
+    "delivery",
     "identity",
     "inventory",
     "pos",
@@ -86,13 +87,15 @@ _BOUNDED_CONTEXTS = (
 # Medido em 2026-12-28 (Stage 11.1): ordering 18 — 12 de domínio e 6 de aplicação.
 # Medido em 2026-12-28 (Stage 13.1): billing 9 — 7 de domínio e 2 de aplicação.
 # Medido em 2026-12-28 (Stage 7.4): timeclock 19 — 6 de domínio e 13 de aplicação.
+# Medido em 2026-12-28 (Stage 12.1): delivery 16 — 10 de domínio e 6 de aplicação.
 _TOTAIS_MINIMOS = {
     "billing": 9,
     "catalog": 14,
+    "delivery": 16,
     "identity": 28,
     "inventory": 13,
-    "pos": 6,
     "ordering": 18,
+    "pos": 6,
     "scheduling": 35,
     "staff": 18,
     "timeclock": 19,

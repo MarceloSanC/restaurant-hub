@@ -179,7 +179,7 @@ graph LR
 | 9 | Estoque de insumos | Entrada por NF, baixa por fechamento × ficha técnica, alertas de reposição | in_progress | 9.1 → 9.7 |
 | 10 | Integração Eyemobile | Fechamento de caixa entra sozinho no sistema | not_started | 10.1 → 10.6 |
 | 11 | Pedidos em mesa | Cliente pede por tablet na mesa ou QR code | in_progress | 11.1 → 11.5 |
-| 12 | Delivery | Entregadores e rotas gerenciados | not_started | 12.1 → 12.5 |
+| 12 | Delivery | Entregadores e rotas gerenciados | in_progress | 12.1 → 12.5 |
 | 13 | Auto-cadastro e cobrança | Dono se cadastra, paga e usa sem intervenção do admin | in_progress | 13.1 → 13.6 |
 
 **Legenda de status (Step):** `not_started`, `in_progress`, `blocked`, `done`, `deprecated`.
@@ -246,8 +246,8 @@ graph LR
 | `11.3-digital-menu` | Cardápio: preço, ordem e esgotado por unidade | vertical (catalog) | done | `9.1-catalog-products` |
 | `11.4-public-table-ordering` | Pedido do cliente pelo código da mesa | vertical (ordering) + catalog (fachada) | draft | `11.2-ordering-staff-api`, `11.3-digital-menu` |
 | `11.5-table-orders-to-pos` | Envio do pedido ao PDV | vertical (ordering) + pos (fachada) | draft | `10.3-eyemobile-connection`, `11.4-public-table-ordering` |
-| `12.1-delivery-domain` | Entregadores e entregas | domain + application (delivery) | draft | — |
-| `12.2-delivery-http` | API de entregadores e entregas | adapters/out/postgres + adapters/inbound/http (delivery) | draft | `12.1-delivery-domain` |
+| `12.1-delivery-domain` | Entregadores e entregas | domain + application (delivery) | done | — |
+| `12.2-delivery-http` | API de entregadores e entregas | adapters/out/postgres + adapters/inbound/http (delivery) | done | `12.1-delivery-domain` |
 | `12.3-delivery-runs` | Saídas com paradas em ordem | vertical (delivery) | draft | `12.2-delivery-http` |
 | `12.4-courier-link` | Página do entregador por link | vertical (delivery) | draft | `12.3-delivery-runs` |
 | `12.5-delivery-orders-from-pos` | Entregas trazidas do PDV | vertical (delivery) + pos (fachada) | draft | `10.3-eyemobile-connection`, `12.2-delivery-http` |
@@ -613,6 +613,8 @@ esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que em
 | 2026-12-28 | Stage `11.2-ordering-staff-api` concluída (`done`): persistência de `ordering` (migration `0017`), dez rotas da equipe sob `/units/{unit_id}`, `AccessGuard` sobre a fachada de identity e o cardápio provisório que devolve o nome e o preço do pedido (ADR 11.2.0001) | Execução da Stage 11.2 — issue #354 |
 | 2026-12-28 | Stage `13.1-billing-domain` concluída (`done`): cria o BC `billing` com plano, assinatura, período e pagamento, o estado calculado pelas datas, a fachada de leitura do estado e o port do provedor de cobrança (cartão, Pix e boleto) com fake e leis; doc de domínio `billing/subscription.md`, ADRs 13.1.0001 a 13.1.0003. Step 13 passa a `in_progress` | Execução da Stage 13.1 — issue #356 |
 | 2026-12-28 | Stage `13.2-billing-http` concluída (`done`): o dono vê a assinatura, o admin da plataforma lista todas e marca pagamento recebido por fora, com o período pago no endereço; migration `0019` sem preencher linha para quem já existia, `IdentityRestaurantFacade` em identity e preço só por configuração; ADR 13.2.0001 | Execução da Stage 13.2 — issue #356 |
+| 2026-12-28 | Stage `12.1-delivery-domain` concluída (`done`): cria o BC `delivery` com entregador e entrega da unidade, transições de estado sob versão e prazo de guarda de 90 dias para o dado do cliente; doc de domínio `delivery/own-deliveries.md`, ADRs 12.1.0001 e 12.1.0002 | Execução da Stage 12.1 — issue #355 |
+| 2026-12-28 | Stage `12.2-delivery-http` concluída (`done`): persistência (`0018_delivery`), rotas de entregadores e entregas por unidade, permissão `manage_deliveries` e comando que apaga o dado de cliente vencido; ADR 12.2.0001 | Execução da Stage 12.2 — issue #355 |
 
 ## Próxima revisão de roadmap
 

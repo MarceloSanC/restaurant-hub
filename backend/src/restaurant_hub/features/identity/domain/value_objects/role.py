@@ -99,6 +99,8 @@ class Role(StrEnum):
 #
 # `manage_attendance` (ponto, Stage 7.4) é do dono, do gerente e do RH, nas unidades deles; o
 # funcionário consulta o próprio ponto no sistema oficial (ADR 7.4.0002).
+#
+# `manage_deliveries` (entregas próprias, Stage 12.2) segue a mesma regra (ADR 12.2.0001).
 _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.PLATFORM_ADMIN: frozenset({Permission.MANAGE_PLATFORM}),
     Role.OWNER: frozenset(
@@ -121,6 +123,7 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.MANAGE_TABLES,
             Permission.OPERATE_ORDERING,
             Permission.MANAGE_ATTENDANCE,
+            Permission.MANAGE_DELIVERIES,
         }
     ),
     Role.MANAGER: frozenset(
@@ -140,6 +143,7 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.MANAGE_TABLES,
             Permission.OPERATE_ORDERING,
             Permission.MANAGE_ATTENDANCE,
+            Permission.MANAGE_DELIVERIES,
         }
     ),
     Role.HR: frozenset(

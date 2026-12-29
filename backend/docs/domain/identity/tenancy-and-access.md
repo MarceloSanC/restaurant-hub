@@ -58,6 +58,7 @@ references:
   - ../../adr/10_1_0003-manage-sales-for-owner-and-manager-per-unit.md
   - ../../adr/11_1_0002-every-restaurant-role-operates-ordering-and-managers-manage-tables.md
   - ../../adr/7_4_0002-attendance-permission-and-the-three-read-edges-of-timeclock.md
+  - ../../adr/12_2_0001-one-unit-permission-and-the-unit-calendar-day.md
 ---
 
 # Domínio identity/tenancy-and-access — restaurante, acesso e credenciais
@@ -361,6 +362,8 @@ Desde a Stage 10.1, `manage_sales` (ver o faturamento) também, com a mesma perg
 ([ADR 10.1.0003](../../adr/10_1_0003-manage-sales-for-owner-and-manager-per-unit.md) §2).
 Desde a Stage 11.1, `manage_tables` também é isenta
 ([ADR 11.1.0002](../../adr/11_1_0002-every-restaurant-role-operates-ordering-and-managers-manage-tables.md) §3).
+Desde a Stage 12.2, `manage_deliveries`, por unidade, também é isenta
+([ADR 12.2.0001](../../adr/12_2_0001-one-unit-permission-and-the-unit-calendar-day.md)).
 Daí: o dono cria
 qualquer papel de restaurante; gerente e RH
 criam gerente, RH e funcionário, mas não dono; ninguém cria `platform_admin` por essa rota. A edição de acesso usa a mesma regra (§3.5). **Não é propriedade
@@ -668,10 +671,11 @@ sua âncora de origem.
   `Permission`/`_ROLE_PERMISSIONS`; os nomes e o mapa são da borda HTTP de scheduling
   ([`shift-scheduling.md`](../scheduling/shift-scheduling.md) §4).
 - **Fuso da unidade** — `Unit.timezone` entrou pela issue #198 (§3.9;
-  [ADR 4.1.0005](../../adr/4_1_0005-unit-timezone-owned-by-identity.md), nota 2026-11-23). O que
-  sobra é do consumidor: o port de leitura do fuso no BC que o usa. O primeiro é timeclock, que
-  montou a `IdentityUnitFacade` no `composition_root` (Stage 7.4, ADR 7.4.0002); editar o fuso de
-  uma unidade já criada tem use case e rota desde a issue #236.
+  [ADR 4.1.0005](../../adr/4_1_0005-unit-timezone-owned-by-identity.md), nota 2026-11-23). A
+  `IdentityUnitFacade` está montada no `composition_root`, e os primeiros consumidores são
+  timeclock (Stage 7.4, ADR 7.4.0002) e delivery (Stage 12.2); o port de leitura do fuso nasce com
+  cada um dos seguintes (hub). Editar o fuso de uma unidade já criada tem use case e rota desde a
+  issue #236.
 - **Distinguir a causa da revogação** — logout reapresentado conta como reuso porque a sessão não
   guarda causa nem linhagem; distinguir exige campo novo (concept 2.4 §5 regra 6).
 - **Link perdido sem e-mail** — para quem não tem e-mail, link em mãos perdido ou vencido é beco sem

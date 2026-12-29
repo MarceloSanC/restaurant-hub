@@ -60,6 +60,8 @@ A Stage 11.2 acrescentou a `0017_ordering`: as quatro tabelas do BC ordering (AD
 A Stage 13.2 acrescentou a `0019_billing`: as duas tabelas do BC billing (ADR 13.1.0002).
 
 A Stage 7.4 acrescentou a `0020_timeclock`: as quatro tabelas do BC timeclock (ADR 7.4.0001).
+
+A Stage 12.2 acrescentou a `0018_delivery`: as duas tabelas do BC delivery (ADR 12.1.0001).
 """
 
 import logging
@@ -120,6 +122,9 @@ _TABELAS_DE_TIMECLOCK = {
     "clock_person_links",
     "timeclock_settings",
 }
+
+# Stage 12.2 — as duas do BC delivery, criadas pela `0018_delivery`.
+_TABELAS_DE_DELIVERY = {"couriers", "deliveries"}
 
 
 def _tabelas(engine: Engine) -> set[str]:
@@ -242,6 +247,7 @@ def test_downgrade_remove_o_que_o_upgrade_criou(engine: Engine, database_url: st
             | _TABELAS_DE_SCHEDULING
             | _TABELAS_DE_INVENTORY
             | _TABELAS_DE_TIMECLOCK
+            | _TABELAS_DE_DELIVERY
         )
         assert restantes == set(), f"downgrade deixou tabelas para trás: {sorted(restantes)}"
     finally:
@@ -254,6 +260,7 @@ def test_downgrade_remove_o_que_o_upgrade_criou(engine: Engine, database_url: st
         | _TABELAS_DE_SCHEDULING
         | _TABELAS_DE_INVENTORY
         | _TABELAS_DE_TIMECLOCK
+        | _TABELAS_DE_DELIVERY
     )
 
 
@@ -947,3 +954,25 @@ def test_downgrade_da_0020_remove_so_as_tabelas_de_timeclock(
     finally:
         command.upgrade(config, "head")
     assert _tabelas(engine) >= _TABELAS_DE_TIMECLOCK
+
+
+# ---------------------------------------------------------------------------
+# Stage 12.2 — `0018_delivery` (ADR 12.1.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_downgrade_da_0018_remove_so_as_tabelas_de_delivery(
+    engine: Engine, database_url: str
+) -> None:
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0018").down_revision
+    assert isinstance(anterior, str)
+    antes = _tabelas(engine)
+    assert antes >= _TABELAS_DE_DELIVERY
+    try:
+        command.downgrade(config, anterior)
+        assert antes - _tabelas(engine) == _TABELAS_DE_DELIVERY
+    finally:
+        command.upgrade(config, "head")
+    assert _tabelas(engine) == antes

@@ -107,6 +107,9 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     "clock_sources",
     "clock_person_links",
     "timeclock_settings",
+    # Stage 12.2 — BC delivery: a entrega antes do entregador (`RESTRICT`).
+    "deliveries",
+    "couriers",
 )
 
 

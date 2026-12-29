@@ -41,6 +41,7 @@ def test_build_engine_usa_url_explicita_e_pool(monkeypatch: pytest.MonkeyPatch) 
     assert captured["pool_pre_ping"] is True
     assert captured["pool_size"] == EXPECTED_POOL_SIZE
     assert captured["max_overflow"] == EXPECTED_MAX_OVERFLOW
+    assert captured["hide_parameters"] is True  # ADR 12.1.0002: o erro não leva o valor ao log
 
 
 def test_build_engine_cai_para_url_das_settings(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -1,0 +1,199 @@
+"""O schema de delivery no catálogo do Postgres, e as garantias do banco sem o adapter."""
+
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Any
+
+import pytest
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
+from sqlalchemy import Connection, Engine, text
+from sqlalchemy.exc import IntegrityError
+
+from restaurant_hub.features.delivery.adapters.out.postgres.tables import (
+    couriers,
+    deliveries,
+    delivery_metadata,
+)
+
+pytestmark = pytest.mark.integration
+
+_AT = datetime(2026, 12, 28, tzinfo=UTC)
+_ENTREGADOR: dict[str, Any] = {
+    "id": "c1",
+    "tenant_id": "t1",
+    "unit_id": "u1",
+    "name": "João",
+    "phone": "11 97777-6666",
+    "active": True,
+    "version": 1,
+}
+_PENDENTE: dict[str, Any] = {
+    "id": "d1",
+    "tenant_id": "t1",
+    "unit_id": "u1",
+    "customer_name": "Maria",
+    "customer_address": "Rua B, 2",
+    "customer_phone": None,
+    "amount_due": Decimal("45.90"),
+    "note": None,
+    "status": "pending",
+    "courier_id": None,
+    "not_delivered_reason": None,
+    "created_at": _AT,
+    "dispatched_at": None,
+    "finished_at": None,
+    "version": 1,
+}
+_EM_ROTA = {**_PENDENTE, "status": "en_route", "courier_id": "c1", "dispatched_at": _AT}
+_ENTREGUE = {**_EM_ROTA, "status": "delivered", "finished_at": _AT}
+_CANCELADA = {
+    **_PENDENTE,
+    "status": "not_delivered",
+    "not_delivered_reason": "cancelled",
+    "finished_at": _AT,
+}
+_SEM_DADO = {"customer_name": None, "customer_address": None}
+
+
+def test_a_migration_criou_as_colunas_e_os_nomes_de_tables_py(engine: Engine) -> None:
+    with engine.connect() as conexao:
+        contexto = MigrationContext.configure(
+            conexao,
+            opts={
+                "compare_type": True,
+                "include_object": lambda _objeto, nome, tipo, _refletido, _outro: (
+                    tipo != "table" or nome in delivery_metadata.tables
+                ),
+            },
+        )
+        assert compare_metadata(contexto, delivery_metadata) == []
+        nomes = {
+            linha[0]
+            for linha in conexao.execute(
+                text(
+                    "SELECT conname FROM pg_constraint WHERE contype <> 'n' AND conrelid IN "
+                    "('couriers'::regclass, 'deliveries'::regclass)"
+                )
+            )
+        }
+    declarados = {
+        str(c.name) for tabela in delivery_metadata.tables.values() for c in tabela.constraints
+    }
+    assert nomes == declarados
+
+
+def _definicoes(conexao: Connection, tabela: str) -> dict[str, str]:
+    linhas = conexao.execute(
+        text(
+            "SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint "
+            "WHERE contype = 'c' AND conrelid = to_regclass(:tabela)"
+        ),
+        {"tabela": tabela},
+    )
+    return {linha[0]: linha[1] for linha in linhas}
+
+
+def test_as_check_do_banco_sao_as_de_tables_py(banco_limpo: Engine) -> None:
+    """A mesma `CHECK`, recriada do texto de `tables.py`, tem a mesma definição no catálogo."""
+    with banco_limpo.connect() as conexao:
+        for tabela in delivery_metadata.sorted_tables:
+            do_banco = _definicoes(conexao, f"public.{tabela.name}")
+            conexao.execute(text("CREATE SCHEMA espelho"))
+            conexao.execute(text("SET LOCAL search_path TO espelho"))
+            delivery_metadata.create_all(conexao)
+            declaradas = _definicoes(conexao, f"espelho.{tabela.name}")
+            conexao.rollback()
+            assert do_banco == declaradas
+            assert do_banco
+
+
+def _grava(conexao: Connection, *linhas: dict[str, Any]) -> None:
+    conexao.execute(couriers.insert().values(_ENTREGADOR))
+    for linha in linhas:
+        conexao.execute(deliveries.insert().values(linha))
+
+
+def test_as_linhas_legais_entram(banco_limpo: Engine) -> None:
+    with banco_limpo.begin() as conexao:
+        _grava(
+            conexao,
+            _PENDENTE,
+            {**_EM_ROTA, "id": "d2"},
+            {**_ENTREGUE, "id": "d3"},
+            {**_CANCELADA, "id": "d4"},
+            {**_CANCELADA, "id": "d5", "courier_id": "c1", "dispatched_at": _AT},
+            {**_ENTREGUE, **_SEM_DADO, "id": "d6", "amount_due": Decimal(0)},
+        )
+
+
+@pytest.mark.parametrize(
+    ("linha", "constraint"),
+    [
+        ({**_EM_ROTA, "courier_id": "c2"}, "fk_deliveries_courier"),
+        ({**_EM_ROTA, "unit_id": "u2"}, "fk_deliveries_courier"),
+        ({**_EM_ROTA, "tenant_id": "t2"}, "fk_deliveries_courier"),
+        ({**_PENDENTE, "version": 0}, "ck_deliveries_version_positive"),
+        ({**_PENDENTE, "amount_due": Decimal("-0.01")}, "ck_deliveries_amount_due_not_negative"),
+        ({**_EM_ROTA, "status": "lost"}, "ck_deliveries_status_known"),
+        ({**_CANCELADA, "not_delivered_reason": "rain"}, "ck_deliveries_reason_known"),
+        ({**_PENDENTE, "customer_name": None}, "ck_deliveries_customer_whole_or_erased"),
+        ({**_PENDENTE, "customer_address": None}, "ck_deliveries_customer_whole_or_erased"),
+        ({**_PENDENTE, **_SEM_DADO, "note": "x"}, "ck_deliveries_customer_whole_or_erased"),
+        (
+            {**_PENDENTE, **_SEM_DADO, "customer_phone": "1"},
+            "ck_deliveries_customer_whole_or_erased",
+        ),
+        ({**_EM_ROTA, "dispatched_at": None}, "ck_deliveries_courier_iff_dispatched"),
+        (
+            {**_PENDENTE, "courier_id": "c1", "dispatched_at": _AT},
+            "ck_deliveries_courier_matches_status",
+        ),
+        (
+            {**_ENTREGUE, "courier_id": None, "dispatched_at": None},
+            "ck_deliveries_courier_matches_status",
+        ),
+        ({**_ENTREGUE, "finished_at": None}, "ck_deliveries_finished_iff_final"),
+        ({**_EM_ROTA, "finished_at": _AT}, "ck_deliveries_finished_iff_final"),
+        (
+            {**_CANCELADA, "not_delivered_reason": None},
+            "ck_deliveries_reason_iff_not_delivered",
+        ),
+        (
+            {**_ENTREGUE, "not_delivered_reason": "other"},
+            "ck_deliveries_reason_iff_not_delivered",
+        ),
+    ],
+)
+def test_a_linha_incoerente_e_recusada_pelo_banco(
+    banco_limpo: Engine, linha: dict[str, Any], constraint: str
+) -> None:
+    with pytest.raises(IntegrityError) as excinfo, banco_limpo.begin() as conexao:
+        _grava(conexao, linha)
+
+    assert _constraint(excinfo.value) == constraint
+
+
+def test_o_entregador_com_versao_invalida_e_recusado(banco_limpo: Engine) -> None:
+    with pytest.raises(IntegrityError) as excinfo, banco_limpo.begin() as conexao:
+        conexao.execute(couriers.insert().values({**_ENTREGADOR, "version": 0}))
+
+    assert _constraint(excinfo.value) == "ck_couriers_version_positive"
+
+
+def test_entregador_com_historico_nao_se_apaga_nem_por_fora_do_adapter(
+    banco_limpo: Engine,
+) -> None:
+    with banco_limpo.begin() as conexao:
+        _grava(conexao, _ENTREGUE)
+
+    with pytest.raises(IntegrityError) as excinfo, banco_limpo.begin() as conexao:
+        conexao.execute(couriers.delete())
+
+    assert _constraint(excinfo.value) == "fk_deliveries_courier"
+
+
+def _constraint(error: IntegrityError) -> str | None:
+    diag = getattr(error.orig, "diag", None)
+    name: str | None = getattr(diag, "constraint_name", None)
+    return name

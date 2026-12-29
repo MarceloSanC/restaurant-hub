@@ -41,17 +41,20 @@ from restaurant_hub.features.billing.adapters.out.postgres.tables import (
 from restaurant_hub.features.catalog.adapters.out.postgres.tables import (
     metadata as catalog_metadata,
 )
+from restaurant_hub.features.delivery.adapters.out.postgres.tables import (
+    delivery_metadata,
+)
 from restaurant_hub.features.identity.adapters.out.postgres.tables import (
     identity_metadata,
 )
 from restaurant_hub.features.inventory.adapters.out.postgres.tables import (
     inventory_metadata,
 )
-from restaurant_hub.features.pos.adapters.out.postgres.tables import (
-    pos_metadata,
-)
 from restaurant_hub.features.ordering.adapters.out.postgres.tables import (
     ordering_metadata,
+)
+from restaurant_hub.features.pos.adapters.out.postgres.tables import (
+    pos_metadata,
 )
 from restaurant_hub.features.scheduling.adapters.out.postgres.tables import (
     scheduling_metadata,
@@ -141,6 +144,7 @@ target_metadata = [
     ordering_metadata,
     billing_metadata,
     timeclock_metadata,
+    delivery_metadata,
 ]
 
 
