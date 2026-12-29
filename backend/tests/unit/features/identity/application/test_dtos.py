@@ -46,6 +46,7 @@ from restaurant_hub.features.identity.application.dtos.results import (
     LoginEmailResult,
     ModuleSettingsResult,
     MyAccountResult,
+    OpenedRestaurantResult,
     PlatformRestaurantResult,
     ProvisionedAccountResult,
     ProvisionedRestaurantResult,
@@ -89,6 +90,8 @@ _RESULT_CLASSES = (
     RestaurantSizeResult,
     # Stage 13.6 — os módulos ligados do restaurante (ADR 13.6.0001).
     ModuleSettingsResult,
+    # Stage 13.5 — o dono do cadastro público; o link tem `repr=False`, como o do convite.
+    OpenedRestaurantResult,
 )
 
 # Prefixo dos módulos de entidade — o que um result nunca pode carregar.
@@ -131,7 +134,9 @@ _ENTITIES_MODULE = "restaurant_hub.features.identity.domain.entities"
 # `UpdateModuleSettingsCommand` e `ModuleSettingsResult`.
 # 52 desde a issue #75: `AccessPrincipal` (antes na fachada), `AuthorizeSystemActionCommand` e
 # `IssueSystemActorCommand`.
-_TOTAL_DE_DTOS = 52
+# 55 desde a Stage 13.5, que acrescenta `CheckEmailRegisteredCommand`, `OpenRestaurantCommand` e
+# `OpenedRestaurantResult`.
+_TOTAL_DE_DTOS = 55
 
 
 def test_create_user_command_tem_unit_ids_vazio_por_padrao() -> None:

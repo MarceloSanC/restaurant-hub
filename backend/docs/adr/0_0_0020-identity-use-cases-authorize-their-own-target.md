@@ -419,3 +419,14 @@ autoridade é a de quem opera o processo. Só a fachada o chama, e ele entra em 
 passa a vinte e oito use cases na pasta, treze afetados e quinze exclusões nomeadas. O resíduo de
 §Consequences para os use cases **de identity** continua: eles recebem `actor_id`, não um ator. Nota
 *append-only*; o corpo acima não foi editado.
+
+## Nota — o cadastro público entra como exclusão nomeada
+
+**2026-12-28 — Stage 13.5 ([ADR 13.5.0001](./13_5_0001-self-signup-is-a-pending-record-until-the-email-is-confirmed.md) §8).**
+`CheckEmailRegisteredUseCase` e `OpenRestaurantUseCase` ficam **fora**, facade-only, atrás de
+`IdentitySignupFacade`. Diferente das anteriores, quem chama a fachada **também não autoriza**: não
+há ator, e a autoridade é o link que chegou à caixa do dono. Por isso `OpenRestaurantUseCase` fixa o
+papel e só cria restaurante novo. O inventário passa a trinta use cases na pasta, treze afetados
+e dezessete exclusões nomeadas. Em billing, `RequestSignupUseCase` e `ConfirmSignupUseCase` são
+exclusões pelo mesmo motivo, na varredura do próprio módulo. Nota *append-only*; o corpo acima não
+foi editado.

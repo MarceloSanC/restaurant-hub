@@ -600,6 +600,10 @@ class TestReexportacao:
             # Stage 13.2 — nome e número de unidades (ADR 13.2.0001).
             "IdentityRestaurantFacade",
             "RestaurantSize",
+            # Stage 13.5 — o cadastro público (ADR 13.5.0001).
+            "IdentitySignupFacade",
+            "SignupEmail",
+            "RestaurantAlreadyExistsError",
             # Issue #198 — a leitura do fuso da unidade (ADR 4.1.0005).
             "IdentityUnitFacade",
             "InvalidEmailError",

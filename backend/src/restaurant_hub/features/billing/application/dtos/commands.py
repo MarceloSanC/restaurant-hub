@@ -25,3 +25,32 @@ class RecordPaymentCommand:
     period_starts_on: date
     amount: Decimal
     received_on: date
+
+
+# --- Stage 13.5: cadastro público. Sem ator: as rotas são públicas (ADR 13.5.0002). ---
+
+
+@dataclass(frozen=True)
+class RequestSignupCommand:
+    """Alguém preencheu o formulário de cadastro.
+
+    Attributes:
+        restaurant_name: o nome do restaurante.
+        owner_name: o nome de quem se cadastra.
+        owner_email: o e-mail como foi digitado.
+        accepted_terms_version: a versão dos termos que a tela mostrou e a pessoa aceitou.
+        origin: de onde veio o pedido, para o limite de tentativas.
+    """
+
+    restaurant_name: str
+    owner_name: str
+    owner_email: str
+    accepted_terms_version: str
+    origin: str
+
+
+@dataclass(frozen=True)
+class ConfirmSignupCommand:
+    """O dono abriu o link do e-mail. O valor fica fora do `repr`: é credencial."""
+
+    token: str = field(repr=False)

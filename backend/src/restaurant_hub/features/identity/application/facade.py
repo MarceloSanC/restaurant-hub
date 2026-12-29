@@ -77,6 +77,12 @@ identity não emitiu é `ActorNotIssuedError`, e o identificador de alvo inváli
 `InvalidIdentifierError`, os dois antes de qualquer repositório (issues #75 e #76). O tradutor de
 cada BC não repete a regra.
 
+**A fachada do cadastro (`IdentitySignupFacade`, Stage 13.5, ADR 13.5.0001)** é a quinta, e a
+única que cria conta de **dono**. A propriedade 3 vale de outro modo: billing também não autoriza,
+porque a rota é pública. A autoridade é o link que chegou ao e-mail do dono, conferido por billing
+antes de chamar. Re-exporta `RestaurantAlreadyExistsError`, que o consumidor traduz: é o que recebe
+o segundo de dois cliques simultâneos no mesmo link.
+
 A fachada é montada **uma vez**, no `composition_root`, sobre os **mesmos
 repositórios, `EmailSender` e `Clock`** que servem as rotas de identity — um
 grafo, não dois. Os três primeiros use cases por baixo dela nasceram na Stage
@@ -98,11 +104,13 @@ from restaurant_hub.features.identity.application.dtos.access_principal import (
 from restaurant_hub.features.identity.application.dtos.commands import (
     AuthorizeActionCommand,
     AuthorizeSystemActionCommand,
+    CheckEmailRegisteredCommand,
     FindAccountByEmailCommand,
     GetAccountRoleCommand,
     GetLoginEmailsCommand,
     GetUnitTimezoneCommand,
     IssueSystemActorCommand,
+    OpenRestaurantCommand,
     ProvisionAccountCommand,
     ReadRestaurantDirectoryCommand,
     RevokeAllSessionsCommand,
@@ -112,11 +120,15 @@ from restaurant_hub.features.identity.application.errors import (
     ActorNotIssuedError,
     EmailAlreadyRegisteredError,
     PermissionDeniedError,
+    RestaurantAlreadyExistsError,
     RoleNotProvisionableError,
 )
 from restaurant_hub.features.identity.application.use_cases.authorize_action import (
     AuthorizeActionUseCase,
     authorize_at_boundary,
+)
+from restaurant_hub.features.identity.application.use_cases.check_email_registered import (
+    CheckEmailRegisteredUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.find_account_by_email import (
     FindAccountByEmailUseCase,
@@ -132,6 +144,9 @@ from restaurant_hub.features.identity.application.use_cases.get_unit_timezone im
 )
 from restaurant_hub.features.identity.application.use_cases.issue_system_actor import (
     IssueSystemActorUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.open_restaurant import (
+    OpenRestaurantUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.provision_account import (
     PROVISIONABLE_ROLES,
@@ -168,12 +183,15 @@ __all__ = [
     "IdentityAccessFacade",
     "IdentityFacade",
     "IdentityRestaurantFacade",
+    "IdentitySignupFacade",
     "IdentitySystemActorFacade",
     "IdentityUnitFacade",
     "InvalidEmailError",
     "PermissionDeniedError",
     "ProvisionedAccount",
+    "RestaurantAlreadyExistsError",
     "RestaurantSize",
+    "SignupEmail",
 ]
 
 
@@ -530,3 +548,50 @@ def _identifier(raw: str, entity: str) -> str:
     if not raw.strip() or "\x00" in raw:
         raise InvalidIdentifierError(entity)
     return raw
+
+
+@dataclass(frozen=True)
+class SignupEmail:
+    """O e-mail de um cadastro, normalizado, e se ele já tem conta (Stage 13.5)."""
+
+    address: str
+    registered: bool
+
+
+class IdentitySignupFacade:
+    """O que o cadastro público pede a identity, em primitivos (Stage 13.5, ADR 13.5.0001)."""
+
+    def __init__(
+        self, check_email: CheckEmailRegisteredUseCase, open_restaurant: OpenRestaurantUseCase
+    ) -> None:
+        self._check_email = check_email
+        self._open_restaurant = open_restaurant
+
+    def email(self, raw: str) -> SignupEmail:
+        """O e-mail normalizado e se já tem conta, pendente e desativada inclusive.
+
+        Raises:
+            InvalidEmailError: `raw` malformado (inclusive byte NUL), antes da consulta.
+        """
+        email = Email(raw)
+        return SignupEmail(
+            address=email.value,
+            registered=self._check_email.execute(CheckEmailRegisteredCommand(email=email)),
+        )
+
+    def open_restaurant(self, *, restaurant_id: str, name: str, owner_email: str) -> str:
+        """Cria o restaurante e o dono pendente, e devolve o link em que ele define a senha.
+
+        Raises:
+            RestaurantAlreadyExistsError: o id já é de um restaurante.
+            EmailAlreadyRegisteredError: o e-mail já tem conta.
+            InvalidEmailError, InvalidNameError: como no use case, sem tradução.
+        """
+        result = self._open_restaurant.execute(
+            OpenRestaurantCommand(
+                restaurant_id=RestaurantId(restaurant_id),
+                name=name,
+                owner_email=Email(owner_email),
+            )
+        )
+        return result.setup_link

@@ -22,7 +22,10 @@ from fastapi.responses import JSONResponse
 from restaurant_hub.features.billing.application.errors import (
     BillingApplicationError,
     CollectionNotFoundError,
+    InvalidSignupLinkError,
     RestaurantNotFoundError,
+    TermsVersionOutdatedError,
+    TooManySignupsError,
 )
 from restaurant_hub.features.billing.domain.exceptions.errors import (
     BillingError,
@@ -30,6 +33,7 @@ from restaurant_hub.features.billing.domain.exceptions.errors import (
     InvalidMoneyError,
     InvalidPlanError,
     InvalidReceiptError,
+    InvalidSignupError,
     InvalidSubscriptionError,
     NotTheNextPeriodError,
     PeriodAlreadyPaidError,
@@ -40,6 +44,7 @@ type BillingFailure = BillingError | BillingApplicationError
 HTTP_NOT_FOUND: Final = 404
 HTTP_CONFLICT: Final = 409
 HTTP_UNPROCESSABLE: Final = 422
+HTTP_TOO_MANY_REQUESTS: Final = 429
 
 BILLING_ERROR_TYPE: Final = "billing_error"
 
@@ -53,6 +58,12 @@ BILLING_ERROR_STATUS: Final[dict[type[BillingFailure], int]] = {
     InvalidPlanError: HTTP_UNPROCESSABLE,
     InvalidReceiptError: HTTP_UNPROCESSABLE,
     InvalidSubscriptionError: HTTP_UNPROCESSABLE,
+    # Stage 13.5 — cadastro público (ADR 13.5.0002). O link inválido é 422, e não 401: ele não é
+    # credencial de sessão, e 401 é de identity.
+    InvalidSignupError: HTTP_UNPROCESSABLE,
+    InvalidSignupLinkError: HTTP_UNPROCESSABLE,
+    TermsVersionOutdatedError: HTTP_CONFLICT,
+    TooManySignupsError: HTTP_TOO_MANY_REQUESTS,
 }
 
 _CAMEL_BOUNDARY: Final = re.compile(r"(?<!^)(?=[A-Z])")

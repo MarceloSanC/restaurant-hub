@@ -1365,6 +1365,8 @@ def test_regra10_a_allowlist_nao_cresceu() -> None:
         # Stage 3.10 — revogam pelo ponto único antes de gravar o vínculo (ADR 3.10.0001 §5).
         "UnlinkLoginUseCase",
         "RelinkLoginUseCase",
+        # Stage 13.5 — o teste em billing, depois restaurante e dono em identity (ADR 13.5.0001).
+        "ConfirmSignupUseCase",
     }
 
 
@@ -1472,6 +1474,9 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         "ModuleSettingsRepository.save",
         # Stage 9.5: a ficha técnica do produto, substituída inteira.
         "RecipeRepository.save",
+        # Stage 13.5: o pedido de cadastro, e a confirmação que grava o período de teste.
+        "SignupRepository.register",
+        "SignupRepository.confirm",
     }
     assert check_layout.is_write("IdentityGateway", "provision_employee_login", portas)
     assert check_layout.is_write("IdentityGateway", "revoke_login_sessions", portas)
@@ -1613,6 +1618,15 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     ): {
         "find_restaurant": _NAO_GRAVA,
         "list_restaurants": _NAO_GRAVA,
+    },
+    # Stage 13.5 — o cadastro público: cria restaurante e dono em identity.
+    ("features/billing/application/ports/out/owner_accounts.py", "OwnerAccounts"): {
+        "check_email": _NAO_GRAVA,
+        "open_restaurant": _GRAVA,
+    },
+    ("features/billing/application/ports/out/signup_link_issuer.py", "SignupLinkIssuer"): {
+        "issue": _NAO_GRAVA,
+        "fingerprint": _NAO_GRAVA,
     },
     ("features/scheduling/application/ports/out/staff_read_port.py", "StaffReadPort"): {
         "list_active_members": _NAO_GRAVA,

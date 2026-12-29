@@ -234,14 +234,18 @@ def test_a_faixa_e_o_code_de_cada_erro() -> None:
 
     assert lidas == {
         404: {"restaurant_not_found", "collection_not_found"},
-        409: {"period_already_paid", "not_the_next_period"},
+        409: {"period_already_paid", "not_the_next_period", "terms_version_outdated"},
         422: {
             "invalid_identifier",
             "invalid_money",
             "invalid_plan",
             "invalid_receipt",
             "invalid_subscription",
+            # Stage 13.5 — cadastro público.
+            "invalid_signup",
+            "invalid_signup_link",
         },
+        429: {"too_many_signups"},
     }
 
 

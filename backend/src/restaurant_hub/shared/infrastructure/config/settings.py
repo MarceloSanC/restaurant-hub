@@ -247,6 +247,20 @@ class Settings(BaseSettings):
     timeclock_person_key: SecretStr = SecretStr("")
 
     # ---------------------------------------------------------------------------
+    # Cadastro público (Stage 13.5, ADR 13.5.0002)
+    # ---------------------------------------------------------------------------
+    # Desligado, as rotas não existem. Abrir ao público espera o envio real de e-mail (#171), a
+    # hospedagem (6.2) e os termos de uso.
+    signup_enabled: bool = False
+    # A versão dos termos em vigor, que o cadastro precisa nomear ao aceitar. Ligar sem ela
+    # impede o boot (`deployment_guard.py`).
+    signup_terms_version: str = ""
+    # Pedidos por hora. Atrás de um proxy, `FORWARDED_ALLOW_IPS` (uvicorn) precisa nomeá-lo, ou
+    # todos os visitantes dividem a contagem dele.
+    signup_max_per_origin: int = 10
+    signup_max_per_email: int = 3
+
+    # ---------------------------------------------------------------------------
     # Logging
     # ---------------------------------------------------------------------------
     log_level: str = "INFO"  # DEBUG, INFO, WARNING, ERROR, CRITICAL

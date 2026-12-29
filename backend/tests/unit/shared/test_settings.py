@@ -204,3 +204,17 @@ def test_preco_da_unidade_malformado_e_recusado(monkeypatch: pytest.MonkeyPatch)
 
     with pytest.raises(ValueError, match="billing_unit_price"):
         Settings(_env_file=None)
+
+
+def test_o_cadastro_publico_nasce_desligado_e_e_ligado_pelo_ambiente(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for nome in ("SIGNUP_ENABLED", "SIGNUP_TERMS_VERSION"):
+        monkeypatch.delenv(nome, raising=False)
+    padrao = Settings(_env_file=None)
+    assert (padrao.signup_enabled, padrao.signup_terms_version) == (False, "")
+
+    monkeypatch.setenv("SIGNUP_ENABLED", "true")
+    monkeypatch.setenv("SIGNUP_TERMS_VERSION", "2027-01")
+    ligado = Settings(_env_file=None)
+    assert (ligado.signup_enabled, ligado.signup_terms_version) == (True, "2027-01")

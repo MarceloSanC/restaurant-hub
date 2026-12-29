@@ -5,7 +5,7 @@ when-use: Reference before changing `POST /restaurants`, `POST /restaurants/{id}
 keywords: [adr, provisioning, restaurant, owner, invitation, pending-account, setup-token, unusable-hash, platform-admin, credential, identity, issue-114]
 status: accepted
 created_at: 2026-11-09
-updated_at: 2026-11-23
+updated_at: 2026-12-28
 adr_id: "0.0.0018"
 decision: "The owner emitted by `POST /restaurants` and by `POST /restaurants/{id}/owners` is born as a pending account (unusable hash + single-use INVITATION setup token) and receives the setup link by e-mail sent after the identity unit commits; neither request body has a password field any more. `ProvisionRestaurantUseCase` writes `restaurants.add` + `users.add` + `tokens.add` in one unit and sends with the existing invitation message; the owner route reuses `InviteUserUseCase` with the literal `Role.OWNER` and the tenant from the path. A failed send propagates (5xx) with restaurant, owner and token committed; the recovery is the public password-reset request."
 context_stage: 0.0-global
@@ -208,3 +208,9 @@ makes the copies diverge or adds a fifth"*) foi fechado por [ADR 0.0.0024](./0_0
 (emitir, montar o registro e o link) tem agora uma definição só, `_invitation.issue_setup_token`,
 que não grava; cada um dos cinco use cases mantém o seu `self._tokens.add(...)` dentro da unidade,
 à vista da regra 10 do `check_layout`. Nota *append-only*; o corpo acima não foi editado.
+
+**2026-12-28 — o cadastro público entrega o link na resposta (Stage 13.5; [ADR 13.5.0001](./13_5_0001-self-signup-is-a-pending-record-until-the-email-is-confirmed.md) §4).**
+O dono do cadastro público nasce pendente e com convite, como aqui, mas o link da senha volta no
+corpo da confirmação. O motivo que recusou isso neste ADR não se aplica: quem recebe a resposta não
+é o admin, é quem acabou de usar o link que chegou à caixa do dono. As duas rotas da plataforma não
+mudam. Nota *append-only*; o corpo acima não foi editado.

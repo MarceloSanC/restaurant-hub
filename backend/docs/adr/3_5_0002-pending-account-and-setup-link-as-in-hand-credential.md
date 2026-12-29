@@ -5,7 +5,7 @@ when-use: Reference before adding any credential-delivery path, before letting a
 keywords: [adr, login, invitation, setup-token, setup-link, pending-account, unusable-hash, provisional-password, delivery-channel, staff, identity]
 status: accepted
 created_at: 2026-09-12
-updated_at: 2026-11-23
+updated_at: 2026-12-28
 adr_id: 3.5.0002
 decision: there is no provisional password — an employee login is born as a pending account (unusable hash + single-use setup token, ADR 2.5.0002/0004) and the manager chooses the delivery channel of the setup link (`email` sent by identity, or `link` returned once in the 201 body to an actor holding `manage_users`); identity exposes `provision_account` and `send_invitation` as separate operations so that staff writes `user_id` between them, the link handed over in person lives under its own configurable TTL (`handover_link_ttl_hours`, default 168h), `InviteUserUseCase` is left intact (only the link/message composition moves to a shared helper), and forced password change is structural because the handed-over secret can only define a password, never authenticate
 context_stage: 3.5-employee-login-link
@@ -265,3 +265,11 @@ registro vinculado à conta de um e-mail digitado errado troca de login (R19) ou
 desvinculado (R20) e, então, removido (R15). O beco do link perdido sem e-mail funcional
 continua: reemitir o link segue finding de identity. Nota *append-only*; o corpo acima
 não foi editado.
+
+## Nota — segunda resposta com o link (Stage 13.5)
+
+**2026-12-28 — [ADR 13.5.0001](./13_5_0001-self-signup-is-a-pending-record-until-the-email-is-confirmed.md) §4.**
+O link de definição de senha sai também na resposta da confirmação do cadastro público
+(`POST /signups/confirmations`), com a mesma marca de resposta sem cache. A autoridade não é uma
+permissão, e sim a posse do link enviado ao e-mail do dono. Fora essas duas, nenhuma resposta leva o
+link. Nota *append-only*; o corpo acima não foi editado.

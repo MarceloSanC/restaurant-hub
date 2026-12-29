@@ -118,6 +118,9 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     "couriers",
     # Stage 13.6 — BC identity: os módulos ligados, com FK para `restaurants`.
     "module_settings",
+    # Stage 13.5 — o cadastro público.
+    "signup_attempts",
+    "signups",
 )
 
 

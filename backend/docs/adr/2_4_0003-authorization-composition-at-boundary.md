@@ -294,3 +294,10 @@ Para `manage_schedule`, `deactivate_users` e `manage_products`, "quem cria deté
 vale. A tabela de consequências do §2 não muda. Espera resposta do sponsor. Base:
 [ADR 9.1.0002](./9_1_0002-manage-products-for-owner-and-manager.md). Nota *append-only*; o corpo
 acima não foi editado.
+
+**2026-12-28 — terceiro caminho que emite `owner` fora da composição (Stage 13.5; [ADR 13.5.0001](./13_5_0001-self-signup-is-a-pending-record-until-the-email-is-confirmed.md)).**
+A confirmação do cadastro público cria restaurante e dono **sem ator**. Como o §5 pede, a garantia
+gasta fica nomeada: ali não vale "quem concede o papel o detém", nem "só `manage_platform` cria
+restaurante". O que continua valendo: o papel é o literal `Role.OWNER` em `OpenRestaurantUseCase`, o
+restaurante é sempre um novo e vazio, e nenhum campo do pedido nomeia papel ou restaurante
+existente. Nenhuma rota emite `platform_admin`. Nota *append-only*; o corpo acima não foi editado.

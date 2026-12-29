@@ -15,16 +15,20 @@ opaco.
 
 from sqlalchemy import (
     TIMESTAMP,
+    BigInteger,
     CheckConstraint,
     Column,
     Date,
     ForeignKeyConstraint,
+    Identity,
+    Index,
     MetaData,
     Numeric,
     PrimaryKeyConstraint,
     SmallInteger,
     Table,
     Text,
+    UniqueConstraint,
 )
 
 # `MetaData` próprio do BC, somado aos outros em `migrations/env.py`.
@@ -69,4 +73,40 @@ subscription_payments = Table(
     CheckConstraint(
         "period_ends_on >= period_starts_on", name="ck_subscription_payments_period_order"
     ),
+)
+
+
+# --- Stage 13.5: cadastro público (migration `0024_signups`) ---
+
+# O pedido de cadastro. Sem FK para `subscriptions`: o cadastro existe antes do teste. O valor do
+# link não tem coluna, só a impressão digital dele.
+signups = Table(
+    "signups",
+    billing_metadata,
+    Column("tenant_id", Text, nullable=False),
+    Column("restaurant_name", Text, nullable=False),
+    Column("owner_name", Text, nullable=False),
+    Column("owner_email", Text, nullable=False),
+    Column("terms_version", Text, nullable=False),
+    Column("accepted_at", TIMESTAMP(timezone=True), nullable=False),
+    Column("link_fingerprint", Text, nullable=False),
+    Column("expires_at", TIMESTAMP(timezone=True), nullable=False),
+    Column("confirmed_at", TIMESTAMP(timezone=True), nullable=True),
+    PrimaryKeyConstraint("tenant_id", name="pk_signups"),
+    UniqueConstraint("link_fingerprint", name="uq_signups_link_fingerprint"),
+)
+
+
+# As tentativas dentro da janela do limite. `subject` é o endereço de rede ou o e-mail; a linha é
+# apagada quando sai da janela.
+signup_attempts = Table(
+    "signup_attempts",
+    billing_metadata,
+    Column("id", BigInteger, Identity(always=True), nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("subject", Text, nullable=False),
+    Column("attempted_at", TIMESTAMP(timezone=True), nullable=False),
+    PrimaryKeyConstraint("id", name="pk_signup_attempts"),
+    CheckConstraint("kind IN ('origin', 'email')", name="ck_signup_attempts_kind_known"),
+    Index("ix_signup_attempts_subject", "kind", "subject"),
 )

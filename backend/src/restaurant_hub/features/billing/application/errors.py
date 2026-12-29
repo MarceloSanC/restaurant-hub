@@ -23,3 +23,35 @@ class CollectionNotFoundError(BillingApplicationError):
 
     def __init__(self, reference: str) -> None:
         super().__init__(f"cobrança recorrente não encontrada no provedor: {reference!r}")
+
+
+# --- Stage 13.5: cadastro público (ADR 13.5.0002) ---
+
+
+class TermsVersionOutdatedError(BillingApplicationError):
+    """O aceite nomeia uma versão dos termos que não é a que está em vigor."""
+
+    def __init__(self) -> None:
+        super().__init__("os termos de uso mudaram: leia e aceite a versão atual")
+
+
+class TooManySignupsError(BillingApplicationError):
+    """A origem ou o e-mail passou do limite de tentativas.
+
+    A mensagem não diz qual dos dois: dizer que foi o e-mail contaria a um estranho que alguém
+    o usou há pouco.
+    """
+
+    def __init__(self) -> None:
+        super().__init__("muitas tentativas de cadastro: espere uma hora e tente de novo")
+
+
+class InvalidSignupLinkError(BillingApplicationError):
+    """O link de confirmação não vale.
+
+    Uma exceção só para link desconhecido, vencido, já usado, e para o e-mail que ganhou conta
+    enquanto isso, sem dizer qual.
+    """
+
+    def __init__(self) -> None:
+        super().__init__("link de confirmação inválido ou vencido")

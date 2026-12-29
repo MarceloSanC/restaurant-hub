@@ -62,6 +62,7 @@ references:
   - ../../adr/11_1_0002-every-restaurant-role-operates-ordering-and-managers-manage-tables.md
   - ../../adr/11_3_0002-price-under-manage-products-and-sold-out-under-operate-menu.md
   - ../../adr/12_2_0001-one-unit-permission-and-the-unit-calendar-day.md
+  - ../../adr/13_5_0001-self-signup-is-a-pending-record-until-the-email-is-confirmed.md
   - ../../adr/13_6_0001-enabled-modules-are-a-versioned-choice-read-against-the-code-list.md
 ---
 
@@ -428,13 +429,16 @@ id nem papel do dono) — fechar isso exigiria rever a unicidade global (idem, �
   ([ADR 0.0.0014](../../adr/0_0_0014-restaurant-provisioning-creates-its-owner-in-one-unit.md)
   §1–§2). Sem isso o restaurante nasceria inoperável, porque o `platform_admin` não detém
   permissão de restaurante ([ADR 2.4.0003](../../adr/2_4_0003-authorization-composition-at-boundary.md)
-  §5).
+  §5). **Exceção declarada (Stage 13.5):** com o cadastro público ligado, a confirmação do e-mail do
+  dono também cria restaurante e dono, sem ator, no mesmo ato atômico e com o mesmo literal `owner`
+  ([ADR 13.5.0001](../../adr/13_5_0001-self-signup-is-a-pending-record-until-the-email-is-confirmed.md)).
 - **Acrescentar dono a restaurante existente** é rota de plataforma separada — suporte quando os
   donos perdem o acesso, e recuperação dos restaurantes criados antes do provisionamento composto
   ([ADR 0.0.0014](../../adr/0_0_0014-restaurant-provisioning-creates-its-owner-in-one-unit.md) §3).
-- **São duas, e só duas, as rotas que emitem papel sem a composição de §3.4**, ambas exigindo
+- **São duas as rotas autenticadas que emitem papel sem a composição de §3.4**, ambas exigindo
   `manage_platform` e ambas emitindo o literal `owner` (idem, §3; supersessão parcial no
-  [ADR 2.4.0003](../../adr/2_4_0003-authorization-composition-at-boundary.md)). Rota nova que emita
+  [ADR 2.4.0003](../../adr/2_4_0003-authorization-composition-at-boundary.md)). A terceira é a
+  confirmação do cadastro público, sem ator, acima. Rota nova que emita
   papel fora da composição exige ADR próprio dizendo qual garantia gasta (ADR 2.4.0003 §5).
 - **Nenhuma rota emite `platform_admin`.** É essa a garantia real — não "a composição o proíbe"; o
   primeiro `platform_admin` é semeado fora da API, como raiz de confiança
@@ -581,7 +585,10 @@ id nem papel do dono) — fechar isso exigiria rever a unicidade global (idem, �
   funcionário com entrega em mãos, o link volta **uma vez** na resposta ao ator que acabou de ser
   autorizado com `manage_staff` e `manage_users` na unidade, e nunca mais
   ([ADR 3.5.0002](../../adr/3_5_0002-pending-account-and-setup-link-as-in-hand-credential.md) §2,
-  §5).
+  §5). **Segunda exceção:** a confirmação do cadastro público devolve o link a quem acabou de provar
+  o acesso à caixa do dono
+  ([ADR 13.5.0001](../../adr/13_5_0001-self-signup-is-a-pending-record-until-the-email-is-confirmed.md)
+  §4).
 - **Não existe senha provisória.** O gestor escolhe o canal (e-mail ou em mãos), não a credencial;
   a troca "obrigatória" é estrutural, porque o segredo entregue só define senha
   ([ADR 3.5.0002](../../adr/3_5_0002-pending-account-and-setup-link-as-in-hand-credential.md) §1–§2).

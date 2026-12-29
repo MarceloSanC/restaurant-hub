@@ -1,6 +1,6 @@
 """Results do BC billing. Nenhuma entidade sai da camada."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
@@ -64,3 +64,13 @@ def to_subscription_result(
         unit_price=plan.unit_price.amount if plan.unit_price is not None else None,
         monthly_amount=plan.monthly_amount(restaurant.unit_count),
     )
+
+
+# --- Stage 13.5: cadastro público ---
+
+
+@dataclass(frozen=True)
+class ConfirmedSignupResult:
+    """O link em que o dono define a senha. Fora do `repr`: é credencial."""
+
+    setup_link: str = field(repr=False)

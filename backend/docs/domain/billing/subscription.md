@@ -2,7 +2,7 @@
 title: Domínio billing/subscription — plano, assinatura e pagamento (teoria canônica)
 description: Camada teórica do subdomínio subscription do BC billing — plano, teste, estados por data, período, pagamento sem efeito duplicado, provedor de cobrança e acesso
 when-use: Consultar antes de escrever qualquer Stage do Step 13 que leia, cobre, suspenda ou cancele a assinatura de um restaurante
-keywords: [domain, billing, subscription, assinatura, plano, teste, atraso, suspensa, cancelada, periodo, pagamento, idempotencia, cartao, pix, boleto, asaas, lingua-ubiqua]
+keywords: [domain, billing, subscription, assinatura, plano, teste, atraso, suspensa, cancelada, periodo, pagamento, idempotencia, cartao, pix, boleto, asaas, cadastro, termos, lingua-ubiqua]
 status: accepted
 created_at: 2026-12-28
 updated_at: 2026-12-28
@@ -13,6 +13,8 @@ references:
   - ../../adr/13_1_0002-a-payment-is-identified-by-the-period-it-pays.md
   - ../../adr/13_1_0003-payment-provider-port-speaks-of-collections-and-charges.md
   - ../../adr/13_2_0001-billing-http-access-and-restaurant-directory.md
+  - ../../adr/13_5_0001-self-signup-is-a-pending-record-until-the-email-is-confirmed.md
+  - ../../adr/13_5_0002-public-signup-hides-accounts-and-limits-attempts.md
   - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
 ---
 
@@ -44,6 +46,9 @@ fora também a nota fiscal de serviço e a cobrança por módulo.
 | **Pagamento** | Um período pago: quanto entrou, em que dia, quem registrou. |
 | **Pagamento por fora** | O que não passou pelo provedor, e o admin da plataforma marca. |
 | **Cobrança recorrente** | O acordo no provedor que gera uma **cobrança** por mês. |
+| **Cadastro** | O pedido de quem quer abrir um restaurante por conta própria. Até a confirmação, não é restaurante. |
+| **Confirmação** | O uso do link enviado ao e-mail do dono. É ela que cria o restaurante. |
+| **Aceite dos termos** | A versão dos termos de uso que o dono aceitou, e quando. |
 
 ## 3. Estados
 
@@ -94,3 +99,20 @@ Decidido no [ADR 13.2.0001](../../adr/13_2_0001-billing-http-access-and-restaura
 - O **dono** vê a assinatura do restaurante dele. Gerente, RH e funcionário não.
 - O **admin da plataforma** vê todas e marca pagamento. Quando entra como dono de um restaurante,
   é dono: vê aquela assinatura e não marca pagamento.
+
+## 7. Cadastro público
+
+Decidido nos ADRs
+[13.5.0001](../../adr/13_5_0001-self-signup-is-a-pending-record-until-the-email-is-confirmed.md) e
+[13.5.0002](../../adr/13_5_0002-public-signup-hides-accounts-and-limits-attempts.md).
+
+1. **O cadastro só vira restaurante quando o dono confirma o e-mail.** Restaurante, dono e teste
+   nascem na confirmação. Cadastro abandonado é apagado depois que o link vence.
+2. **O teste conta do dia da confirmação**, não do pedido.
+3. **O dono define a senha pelo caminho do convite**: a confirmação entrega o link da senha.
+4. **A resposta é a mesma haja conta com o e-mail ou não.** Quem já tem conta recebe um aviso no
+   e-mail; quem fez o pedido não fica sabendo.
+5. **Há limite de pedidos por hora**, por endereço de rede e por e-mail.
+6. **O aceite guarda a versão e o instante**, com o nome e o e-mail de quem aceitou. O texto dos
+   termos não mora aqui. Aceitar uma versão que não é a atual é recusado.
+7. **Nasce desligado.** Quem liga é a configuração do servidor.

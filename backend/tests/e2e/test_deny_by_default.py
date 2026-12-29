@@ -98,6 +98,14 @@ ROTAS_PUBLICAS: dict[tuple[str, str], str] = {
         "quem chama é o monitor de uptime, sem credencial; o corpo só diz `ok` ou "
         "`unavailable` (ADR 0.0.0033)"
     ),
+    # Stage 13.5 — só existem com `SIGNUP_ENABLED`; `_settings` liga para que a varredura as veja.
+    ("POST", f"{API}/signups"): (
+        "quem se cadastra ainda não tem conta; a rota só grava um pedido pendente, sob limite de "
+        "tentativas, e responde o mesmo haja conta ou não (ADR 13.5.0002)"
+    ),
+    ("POST", f"{API}/signups/confirmations"): (
+        "a autoridade é o link que só chegou à caixa do dono, por e-mail (ADR 13.5.0001)"
+    ),
 }
 
 # As rotas que exigem credencial mas **não** autorizam: o único alvo é o próprio ator
@@ -197,6 +205,8 @@ def _settings(database_url: str) -> Settings:
         _env_file=None,
         database_url=database_url,
         jwt_secret_key="segredo-de-teste-e2e-com-32-bytes-ou-mais",
+        signup_enabled=True,
+        signup_terms_version="2027-01",
     )
 
 
@@ -426,7 +436,8 @@ def test_a_allowlist_de_rotas_publicas_nao_cresceu() -> None:
 
     Cinco são as de autenticação, e todas pela mesma razão de fundo: quem as
     chama, por definição, ainda não tem — ou já não tem — credencial. A sexta é o
-    `/health`, chamado por monitor e não por pessoa.
+    `/health`, chamado por monitor e não por pessoa. As duas do cadastro (Stage 13.5)
+    são de quem ainda não tem conta, e nascem desligadas.
 
     `_CORPOS_SOB_MEDIDA` **não** ganha asserção equivalente, de propósito: ela é
     dado de teste, não dispensa. Um corpo mal escrito ali não afrouxa nada — a
@@ -440,6 +451,8 @@ def test_a_allowlist_de_rotas_publicas_nao_cresceu() -> None:
         ("POST", f"{API}/auth/password-reset-requests"),
         ("POST", f"{API}/auth/password"),
         ("GET", "/health"),
+        ("POST", f"{API}/signups"),
+        ("POST", f"{API}/signups/confirmations"),
     }
 
 

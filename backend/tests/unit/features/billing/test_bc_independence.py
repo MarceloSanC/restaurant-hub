@@ -18,6 +18,7 @@ _FEATURES = "restaurant_hub.features."
 _FACADE = "restaurant_hub.features.identity.application.facade"
 _GUARD = "adapters/out/identity/local_access_guard.py"
 _DIRECTORY = "adapters/out/identity/local_restaurant_directory.py"
+_ACCOUNTS = "adapters/out/identity/local_owner_accounts.py"
 
 
 def _trees() -> dict[str, ast.Module]:
@@ -25,7 +26,7 @@ def _trees() -> dict[str, ast.Module]:
         path.relative_to(_BILLING).as_posix(): ast.parse(path.read_text(encoding="utf-8"))
         for path in _BILLING.rglob("*.py")
     }
-    assert {_GUARD, _DIRECTORY} <= set(trees), "a descoberta de módulos quebrou"
+    assert {_GUARD, _DIRECTORY, _ACCOUNTS} <= set(trees), "a descoberta de módulos quebrou"
     return trees
 
 
@@ -47,7 +48,7 @@ def test_so_os_adapters_de_identity_importam_vizinho_e_so_a_fachada() -> None:
         if module.startswith(_FEATURES) and not module.startswith(f"{_FEATURES}billing")
     }
 
-    assert neighbours == {(_GUARD, _FACADE), (_DIRECTORY, _FACADE)}
+    assert neighbours == {(name, _FACADE) for name in (_GUARD, _DIRECTORY, _ACCOUNTS)}
 
 
 def test_nenhum_modulo_nomeia_papel_ou_permissao_de_identity() -> None:

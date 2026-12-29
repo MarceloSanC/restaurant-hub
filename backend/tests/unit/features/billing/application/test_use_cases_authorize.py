@@ -56,9 +56,17 @@ _CENARIOS: dict[str, tuple[type, Callable[[World, object], object], str]] = {
 }
 
 
+# Os use cases sem ator, cada um com a razão (ADR 0.0.0020: exclusão nomeada, nunca omissão).
+_EXCLUSOES = {
+    "request_signup": "público por desenho: cria só um cadastro pendente (ADR 13.5.0002)",
+    "confirm_signup": "o link que chegou ao e-mail do dono é a autoridade (ADR 13.5.0001)",
+}
+
+
 def test_a_tabela_e_a_pasta() -> None:
     modulos = {m.name for m in pkgutil.iter_modules(pacote.__path__) if not m.name.startswith("_")}
-    assert set(_CENARIOS) == modulos
+    assert set(_CENARIOS).isdisjoint(_EXCLUSOES)
+    assert set(_CENARIOS) | set(_EXCLUSOES) == modulos
 
 
 @pytest.mark.parametrize("nome", _CENARIOS)

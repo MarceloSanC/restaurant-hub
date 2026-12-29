@@ -690,6 +690,8 @@ protected_modules =
     restaurant_hub.features.identity.application.use_cases.read_restaurant_directory
     restaurant_hub.features.identity.application.use_cases.revoke_all_sessions
     restaurant_hub.features.identity.application.use_cases.send_invitation
+    restaurant_hub.features.identity.application.use_cases.check_email_registered
+    restaurant_hub.features.identity.application.use_cases.open_restaurant
 allowed_importers =
     restaurant_hub.features.identity.application.facade
     restaurant_hub.composition_root
