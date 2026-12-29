@@ -77,12 +77,19 @@ export const MODULES: readonly ProductModule[] = [
   {
     id: 'inventory',
     label: 'Estoque',
-    description: 'Entrada por nota fiscal, baixa por fechamento × ficha técnica e alertas de reposição.',
+    description: 'Quanto há de cada insumo em cada unidade, com entradas, perdas e contagens, e o cadastro dos produtos vendidos.',
     icon: Package,
     step: 9,
-    availability: 'planned',
+    // Insumos, lançamentos e contagem (Stage 9.2) e produtos (Stage 9.1) são reais. As entregas
+    // que faltam (nota de compra, ficha técnica, baixa pela venda, reposição) entram aqui com a tela.
+    availability: 'live',
     optional: true,
-    capabilities: ['Entrada por NF-e', 'Ficha técnica dos produtos', 'Baixa automática pelo fechamento', 'Alerta de reposição'],
+    capabilities: [
+      'Saldo de cada insumo por unidade',
+      'Entrada, perda e contagem, com quem lançou e quando',
+      'Estorno do que foi lançado errado',
+      'Cadastro dos produtos vendidos, com o código do caixa',
+    ],
   },
   {
     id: 'pos',

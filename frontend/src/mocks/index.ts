@@ -1,8 +1,10 @@
 import { API_PREFIX } from '@/shared/api/client'
 import type { Transport } from '@/shared/api/transport'
 import { configureDb, getDb, saveDb } from './db'
+import { registerCatalogHandlers } from './handlers/catalog'
 import { registerHubHandlers } from './handlers/hub'
 import { registerIdentityHandlers } from './handlers/identity'
+import { registerInventoryHandlers } from './handlers/inventory'
 import { registerSchedulingHandlers } from './handlers/scheduling'
 import { registerSettingsHandlers } from './handlers/settings'
 import { registerStaffHandlers } from './handlers/staff'
@@ -31,6 +33,8 @@ export function buildMockRouter(): MockRouter {
   registerSchedulingHandlers(router)
   registerTimeclockHandlers(router)
   registerHubHandlers(router)
+  registerCatalogHandlers(router)
+  registerInventoryHandlers(router)
   return router
 }
 

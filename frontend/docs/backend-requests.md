@@ -25,7 +25,9 @@ tem dono lá na issue #272 (rota composta de "minha escala").
 | 11 | **Reemitir o link entregue em mãos** | O `setup_link` sai uma vez; quem não tem e-mail e perde o link fica sem caminho | a tela avisa que não dá para mostrar de novo | rota de reemissão (gatilho da issue #82) |
 | 12 | **Renomear unidade** (a troca do fuso foi atendida, ver abaixo) | O `PATCH` da unidade só aceita `timezone`; o ADR 0.0.0032 do backend prevê um campo `name` opcional no mesmo corpo | nada: a tela só oferece trocar o fuso | campo `name` no `PATCH /restaurants/{r}/units/{u}` |
 | 13 | **Erro de validação que diga o campo** (ou catálogo de códigos estável) | O 422 de schema é constante; a SPA duplica as regras para apontar o campo | validação espelhada no cliente | decisão do backend (o corpo é uma constante em `error_handlers.py` › `_VALIDATION_422_BODY`) |
-| 14 | **Limites de tamanho** em nomes e listas | Nome de 5 MiB é aceito; alguns extremos dão 500 (auditoria de 2026-09-28) | tetos no cliente (nome ≤ 120, horas ≤ 80) | validação no domínio |
+| 14 | **Limites de tamanho** em nomes e listas | Nome de 5 MiB é aceito; alguns extremos dão 500 (auditoria de 2026-09-28); o nome do insumo também não tem teto | tetos no cliente (nome ≤ 120, horas ≤ 80) | validação no domínio |
+| 19 | **Quem lançou, com nome**, no histórico do estoque | `recorded_by` é só o id da conta, e o `GET /users` do gerente não traz a do dono: o gerente vê o lançamento do dono sem saber de quem é | resolve o id pelo `GET /users`; sem a conta, escreve "Conta fora do seu acesso" | nome ou e-mail do autor em `GET …/stock/{i}/entries` |
+| 20 | **Chave de idempotência na entrada e na perda** | As duas somam a cada envio; se a resposta se perde, repetir pode lançar em dobro (limite declarado no ADR 9.2.0001 do backend) | avisa para conferir o saldo e o histórico antes de repetir, e relê os dois | id do lançamento gerado pelo cliente, aceito no `POST` |
 
 ## Pedidos da escala (descobertos no editor; a 4.5 fechou sem atendê-los)
 
@@ -37,10 +39,12 @@ tem dono lá na issue #272 (rota composta de "minha escala").
 
 ## Atendidos
 
-Fechados na Stage 3.1 do frontend (backend `211d02be`), na Stage 2.1 (backend `294d3463`) e nas issues #13 (backend #282, PR #284), #342 e #361.
+Fechados na Stage 3.1 do frontend (backend `211d02be`), na Stage 2.1 (backend `294d3463`) e nas issues #13 (backend #282, PR #284), #342, #361 e #365.
 
 | Stage do backend | Recurso | Rota real | Diferença para o previsto |
 |---|---|---|---|
+| 9.2 | estoque de insumos | `GET /units/{u}/stock`, `GET …/stock/{i}/entries?before&limit`, `POST …/stock/{i}/receipts`, `…/losses`, `…/counts` e `…/reversals`, `POST`/`DELETE /units/{u}/ingredients[/{i}]` com `manage_stock`; `PATCH /ingredients/{i}` com `manage_tenant` | não havia contrato previsto; quantidade é texto decimal com ponto, na escala da medida; saldo negativo é aceito; estorno só depois da última contagem; apagar só sem lançamento em nenhuma unidade. Consumido na issue #365 |
+| 9.1 | produtos vendidos | `GET /products?limit&offset&include_inactive`, `POST /products`, `PUT /products/{p}` com `manage_products` | não havia contrato previsto; sem rota por id nem de apagar (desativar é o `PUT` com `active: false`); `expected_version` velho é 409 `product_version_conflict`; o desativado continua dono do `pos_code`. Consumido na issue #365 |
 | 5.2 | auto-preenchimento | `POST /units/{u}/schedules/{id}/autofill-preview` `{expected_version}` com `manage_schedule` → `{operations, unfilled, fairness}`; aplicar é o `POST …/publications` de sempre, com as operações como vieram | motivo da vaga é `no_active_holder` ou `holders_impeded`, com os impedimentos de cada pessoa em `impediments`; versão velha é 409 `schedule_version_conflict`; a proposta pode passar das 500 operações de um lote, e a SPA a aplica em partes (as 500 primeiras; publicadas, uma proposta nova para o resto). Consumido na issue #361 |
 | issue #259 (resto do pedido #4) | desativar e reativar conta | `POST /users/{id}/deactivation` e `…/reactivation`, sem corpo, com `deactivate_users` (dono e RH; o admin no acesso como dono) | status `disabled` em `GET /users`; o RH só alcança gerente e funcionário das unidades dele; 409 na própria conta e no último dono com conta ativa; derruba as sessões na hora (ADR 0.0.0036 do backend). Consumido na issue #361 |
 | issue #329 | healthcheck | `GET /health` → `{status: ok \| unavailable}` | na raiz, fora de `/api/v1`, sem autenticação; 503 quando o banco não responde. Consumido na issue #361 |

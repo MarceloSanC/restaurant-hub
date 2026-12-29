@@ -114,17 +114,22 @@ describe('ModulePage', () => {
     expect(linkTargets(await screens())).toEqual(['/minha-escala'])
   })
 
-  it('Estoque (planejado): estado honesto de "ainda não decomposto", com o que vem e do que depende', async () => {
-    await renderModule('inventory')
+  it('Estoque: leva ao saldo, à contagem e aos produtos; só promete o que já funciona', async () => {
+    await renderModule('inventory', 'manager')
     expect(screen.getByRole('heading', { level: 1, name: 'Estoque' })).toBeInTheDocument()
-    expect(screen.getByText('Ainda não decomposto no backend')).toBeInTheDocument()
-    expect(screen.getByText(/Exige levantar as fichas técnicas e receitas/)).toBeInTheDocument()
     expect(screen.getByText('Step 9 do roteiro')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'O que vem' })).toBeInTheDocument()
-    expect(screen.getByText('Baixa automática pelo fechamento')).toBeInTheDocument()
-    expect(screen.getByText(/Step 9 — ainda sem Stages definidas\./)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Caixa (Eyemobile)' })).toHaveAttribute('href', '/modulos/pos')
-    expect(screen.queryByRole('heading', { level: 2, name: 'Telas deste módulo' })).not.toBeInTheDocument()
+    expect(screen.getByText('Entrada, perda e contagem, com quem lançou e quando')).toBeInTheDocument()
+    expect(screen.queryByText('Ainda não decomposto no backend')).not.toBeInTheDocument()
+    const card = await screens()
+    await within(card).findByText(/abrem em Centro/)
+    expect(linkTargets(card)).toEqual([`/u/${IDS.centro}/estoque`, `/u/${IDS.centro}/estoque/contagem`, '/produtos'])
+  })
+
+  it('Estoque para o RH: sem tela disponível para o papel', async () => {
+    await renderModule('inventory', 'hr')
+    const card = await screens()
+    expect(within(card).getByText('Seu papel não tem acesso às telas deste módulo.')).toBeInTheDocument()
+    expect(within(card).queryByRole('link')).not.toBeInTheDocument()
   })
 
   it.each([
@@ -137,6 +142,11 @@ describe('ModulePage', () => {
     expect(screen.getByRole('heading', { level: 1, name: label })).toBeInTheDocument()
     expect(screen.getByText(`Step ${step} do roteiro`)).toBeInTheDocument()
     expect(screen.getByText('Ainda não decomposto no backend')).toBeInTheDocument()
+    if (id === 'pos') {
+      expect(screen.getByRole('heading', { level: 2, name: 'O que vem' })).toBeInTheDocument()
+      expect(screen.getByText(/Step 10 — ainda sem Stages definidas\./)).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { level: 2, name: 'Telas deste módulo' })).not.toBeInTheDocument()
+    }
     if (id === 'delivery') expect(screen.getByText('Não depende de outro módulo do Restaurant Hub.')).toBeInTheDocument()
   })
 

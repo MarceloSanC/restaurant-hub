@@ -6,7 +6,9 @@ import {
   Home,
   LayoutGrid,
   LogIn,
+  Package,
   Settings,
+  Tag,
   Users,
   BarChart3,
   type LucideIcon,
@@ -75,6 +77,9 @@ export function buildNavigation({ role, unitId, unitName, modules, impersonating
     if (can(role, 'view_timeclock') && moduleOn(modules, 'timeclock')) {
       items.push({ to: `${u}/ponto`, label: 'Ponto', icon: Fingerprint, badge: 'Prévia' })
     }
+    if (can(role, 'manage_stock') && moduleOn(modules, 'inventory')) {
+      items.push({ to: `${u}/estoque`, label: 'Estoque', icon: Package })
+    }
     if (items.length) sections.push({ title: unitName ?? 'Unidade', items })
   }
 
@@ -84,6 +89,10 @@ export function buildNavigation({ role, unitId, unitName, modules, impersonating
       items.push({ to: '/minha-escala', label: 'Minha escala', icon: ClipboardList })
     }
     if (can(role, 'manage_job_functions')) items.push({ to: '/funcoes', label: 'Funções', icon: LayoutGrid })
+    // O cadastro de produtos chega com o Step 9 e só ele o usa hoje: some junto com o Estoque.
+    if (can(role, 'manage_products') && moduleOn(modules, 'inventory')) {
+      items.push({ to: '/produtos', label: 'Produtos', icon: Tag })
+    }
     if (can(role, 'view_hub') && moduleOn(modules, 'hub')) {
       items.push({ to: '/hub', label: 'Hub de análise', icon: BarChart3, badge: 'Prévia' })
     }

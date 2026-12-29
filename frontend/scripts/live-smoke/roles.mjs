@@ -2,7 +2,7 @@
 /**
  * Roteiro de validação LIVE por papel (issue #293): o que a tela mostra ou esconde para o admin da
  * plataforma, o dono, o gerente, o RH e a funcionária, nas rotas reais de hoje (login, início,
- * equipe, funções, escalas, minha escala, configurações).
+ * equipe, funções, escalas, estoque, produtos, minha escala, configurações).
  *
  * O esperado de cada papel é DERIVADO do mapa papel → permissões do backend
  * (`backend/src/restaurant_hub/features/identity/domain/value_objects/role.py`), espelhado em
@@ -69,14 +69,16 @@ const ACCOUNTS = [
 /**
  * Itens do menu lateral que o roteiro confere (`src/app/navigation.ts`), reconhecidos pelo path
  * do link — o rótulo pode mudar sem quebrar o roteiro. Os de escala dependem também do módulo
- * "Escala" ligado no restaurante (o default).
+ * "Escala" ligado no restaurante, e Estoque e Produtos, do módulo "Estoque" (os dois são o default).
  */
 const NAV_ITEMS = [
   { name: 'Restaurantes', path: /^\/plataforma\/restaurantes$/, shown: (role, can) => can('manage_platform') },
   { name: 'Equipe', path: /^\/u\/[^/]+\/equipe$/, shown: (role, can) => tenantUnitRole(role) && can('manage_staff') },
   { name: 'Escala', path: /^\/u\/[^/]+\/escala$/, shown: (role, can) => tenantUnitRole(role) && can('view_schedule') },
+  { name: 'Estoque', path: /^\/u\/[^/]+\/estoque$/, shown: (role, can) => tenantUnitRole(role) && can('manage_stock') },
   { name: 'Minha escala', path: /^\/minha-escala$/, shown: (role, can) => role !== 'platform_admin' && can('view_own_schedule') },
   { name: 'Funções', path: /^\/funcoes$/, shown: (role, can) => role !== 'platform_admin' && can('manage_job_functions') },
+  { name: 'Produtos', path: /^\/produtos$/, shown: (role, can) => role !== 'platform_admin' && can('manage_products') },
   { name: 'Configurações', path: /^\/configuracoes$/, shown: () => true },
 ]
 /** Seções de Configurações e a permissão que as mostra (`src/app/settings-sections.tsx`). */
@@ -327,7 +329,67 @@ async function runAccount(account) {
       }
     }
 
-    // 7. Minha escala: o admin da plataforma não tem escala própria.
+    // 7. Estoque da unidade e contagem (Stage 9.2 do backend): lê, abre o histórico, não lança nada.
+    if (can('manage_stock') && tenantUnitRole(role)) {
+      await step('estoque', async () => {
+        const path = navPath(/^\/u\/[^/]+\/estoque$/)
+        if (!path) throw new Error('sem link de Estoque no menu (módulo Estoque desligado?)')
+        await visit(page, path, 'Estoque')
+        const text = await mainText(page)
+        const live = !/Prévia|em desenvolvimento|Acesso negado|Não foi possível carregar/.test(text)
+        report(live && (await hasButton(page, 'Novo insumo')), label, 'estoque: saldo da rota real, com "Novo insumo", sem selo de prévia', text.slice(0, 160))
+
+        const history = 'estoque: histórico do insumo carrega'
+        const rename = `estoque: "Renomear" ${can('manage_tenant') ? 'presente' : 'ausente'}`
+        const count = 'estoque: contagem com um campo numérico por insumo'
+        const items = await page.$$eval('main ul[aria-label="Insumos"] > li', (rows) => rows.length)
+        if (items === 0) {
+          for (const check of [history, rename, count]) emit('PULADO', label, check, 'o restaurante não tem insumo cadastrado')
+          return
+        }
+        await page.evaluate(() => document.querySelector('main button[aria-label^="Histórico de "]').click())
+        await page.waitForFunction(
+          () => {
+            const sheet = document.querySelector('[role="dialog"]')
+            return sheet && !sheet.querySelector('[aria-busy="true"]')
+          },
+          { timeout: TIMEOUT },
+        )
+        const sheet = await page.evaluate(() => {
+          const el = document.querySelector('[role="dialog"]')
+          return { text: el.innerText.replace(/\s+/g, ' '), rename: [...el.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Renomear') }
+        })
+        report(/Saldo:/.test(sheet.text) && !/Não foi possível carregar|Acesso negado/.test(sheet.text), label, history, sheet.text.slice(0, 160))
+        report(sheet.rename === can('manage_tenant'), label, rename, sheet.rename ? 'apareceu' : 'não apareceu')
+
+        await visit(page, `${path}/contagem`, 'Contar estoque')
+        const fields = await page.$$eval('main li input[inputmode="decimal"]', (inputs) => inputs.length)
+        report(fields === items, label, count, `${fields} campo(s) para ${items} insumo(s)`)
+      })
+    }
+
+    // 8. Produtos (Stage 9.1 do backend): a lista da rota real, ou a recusa pela URL.
+    if (role !== 'platform_admin') {
+      await step('produtos', async () => {
+        await visit(page, '/produtos', 'Produtos')
+        const text = await mainText(page)
+        if (can('manage_products')) {
+          const live = !/Prévia|em desenvolvimento|Acesso negado|Não foi possível carregar/.test(text)
+          report(live && (await hasButton(page, 'Novo produto')), label, 'produtos: lista da rota real, com "Novo produto", sem selo de prévia', text.slice(0, 160))
+        } else {
+          report(text.includes('Acesso negado'), label, 'produtos pela URL: "Acesso negado"', 'não negou')
+        }
+      })
+    }
+    // Estoque pela URL: só o RH tem de onde tirar a unidade (do link de Equipe) sem ter o estoque.
+    if (!can('manage_stock') && navPath(/^\/u\/[^/]+\/equipe$/)) {
+      await step('estoque pela URL', async () => {
+        await visit(page, navPath(/^\/u\/[^/]+\/equipe$/).replace(/equipe$/, 'estoque'), 'Estoque')
+        report((await mainText(page)).includes('Acesso negado'), label, 'estoque pela URL: "Acesso negado"', 'não negou')
+      })
+    }
+
+    // 9. Minha escala: o admin da plataforma não tem escala própria.
     await step('minha escala', async () => {
       await visit(page, '/minha-escala', 'Minha escala')
       const text = await mainText(page)
@@ -340,7 +402,7 @@ async function runAccount(account) {
       }
     })
 
-    // 8. Restaurantes da plataforma: só o admin.
+    // 10. Restaurantes da plataforma: só o admin.
     await step('restaurantes', async () => {
       await visit(page, '/plataforma/restaurantes', 'Restaurantes')
       const restricted = (await mainText(page)).includes('Área restrita')
@@ -348,7 +410,7 @@ async function runAccount(account) {
       report(restricted !== expected, label, `restaurantes: ${expected ? 'acessível' : '"Área restrita"'}`, restricted ? 'mostrou Área restrita' : 'não restringiu')
     })
 
-    // 9. Configurações: as seções que o papel vê.
+    // 11. Configurações: as seções que o papel vê.
     await step('configurações', async () => {
       await visit(page, '/configuracoes', null)
       const shown = await page.$$eval('nav[aria-label="Seções de configuração"] a', (as) =>
@@ -361,7 +423,7 @@ async function runAccount(account) {
       reportInfo(ok, label, 'configurações mostram só as seções do papel', ok ? `[${shown.join(', ')}]` : [missing.length && `faltam ${missing.join(', ')}`, extra.length && `sobram ${extra.join(', ')}`].filter(Boolean).join('; '))
     })
 
-    // 10. Seção negada aberta pela URL: a tela recusa, não só esconde o link.
+    // 12. Seção negada aberta pela URL: a tela recusa, não só esconde o link.
     const denied = role === 'owner' ? null : SETTINGS_SECTIONS.find((s) => s.permission && !can(s.permission) && ['unidades', 'usuarios'].includes(s.path))
     if (denied) {
       await step('configurações pela URL', async () => {
@@ -371,7 +433,7 @@ async function runAccount(account) {
       })
     }
 
-    // 11. Usuários (GET /users, issue #328 do backend): a lista vem da rota real e a própria conta
+    // 13. Usuários (GET /users, issue #328 do backend): a lista vem da rota real e a própria conta
     // aparece sem o botão de editar.
     if (can('view_users')) {
       await step('usuários', async () => {
@@ -394,7 +456,7 @@ async function runAccount(account) {
       })
     }
 
-    // 12. Unidades: só o dono; troca de fuso oferecida (issue #236 do backend), renomear não.
+    // 14. Unidades: só o dono; troca de fuso oferecida (issue #236 do backend), renomear não.
     if (can('manage_tenant')) {
       await step('unidades', async () => {
         await visit(page, '/configuracoes/unidades', null)
@@ -404,9 +466,9 @@ async function runAccount(account) {
       })
     }
 
-    // 13. Configuração da escala (GET/PUT /scheduling-settings, Stage 4.8 + issue #319 do backend):
+    // 15. Configuração da escala (GET/PUT /scheduling-settings, Stage 4.8 + issue #319 do backend):
     // todo papel do restaurante lê (`view_schedule_settings`) e só o dono grava. O dono a abre
-    // editável; gerente, RH e funcionária, em somente leitura, sem o botão de salvar (o passo 15
+    // editável; gerente, RH e funcionária, em somente leitura, sem o botão de salvar (o passo 17
     // pega o 403 se a SPA pedir o que o papel não alcança).
     if (role !== 'platform_admin') {
       await step('configuração da escala', async () => {
@@ -426,7 +488,7 @@ async function runAccount(account) {
       })
     }
 
-    // 14. Sistema e API: a verificação chama o `GET /health` do servidor (issue #329 do backend).
+    // 16. Sistema e API: a verificação chama o `GET /health` do servidor (issue #329 do backend).
     await step('sistema', async () => {
       await visit(page, '/configuracoes/sistema', null)
       if (args.demo) return // a demonstração não tem servidor para verificar
@@ -436,7 +498,7 @@ async function runAccount(account) {
       report(text.includes('O servidor e o banco de dados estão respondendo'), label, 'sistema: servidor e banco respondendo', text.slice(0, 200))
     })
 
-    // 15. Sessão inteira: nenhum 403 da API e console limpo.
+    // 17. Sessão inteira: nenhum 403 da API e console limpo.
     const forbidden = apiResponses.filter((r) => r.status === 403)
     reportInfo(
       forbidden.length === 0,
