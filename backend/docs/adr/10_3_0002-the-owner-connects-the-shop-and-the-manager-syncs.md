@@ -72,7 +72,7 @@ Configuração candidata: nenhuma · Reversível: sim (error map)
 ## Alternatives considered
 
 - **Refuse to sync over a day sent by file** — rejected for the manual sync: the PDV is the origin of the number,
-  and the person chose the days. Stage 10.4 runs without anybody and decides for itself.
+  and the person chose the days. Stage 10.4 runs without anybody and decides for itself *(2026-12-28: it keeps them, [ADR 10.4.0001](./10_4_0001-scheduled-syncs-reread-the-last-closed-week-and-never-replace-a-file-day.md) §5)*.
 - **Several shops per unit** — postponed: the pilot has not said it needs it. It is a change of primary key and a sum.
 - **Start the sync and answer 202** — rejected: there is no job runner. That 7 days fit in a request is an estimate (about 30 pages for 300 sales
   a day), to be measured in 10.6; the limit is a constant.
