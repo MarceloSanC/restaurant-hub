@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getTransport, setTransport, type TransportRequest } from '@/shared/api/transport'
+import { DESKTOP_QUERY } from '@/shared/lib/useMediaQuery'
 import { getDb } from '@/test/helpers'
 import { IDS, renderPage } from '@/test/render'
 import { RestaurantsPage } from './RestaurantsPage'
@@ -12,6 +13,14 @@ const envState = vi.hoisted(() => ({
   env: { apiBaseUrl: 'http://localhost:8000', apiMode: 'live', mockScenario: undefined },
 }))
 vi.mock('@/shared/config/env', () => envState)
+
+/** Computador (tabela) ou celular (cartões); o default de cada teste é o computador. */
+function setDesktop(desktop: boolean): void {
+  vi.mocked(window.matchMedia).mockImplementation(
+    (query: string) => ({ matches: desktop && query === DESKTOP_QUERY, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as MediaQueryList,
+  )
+}
+beforeEach(() => setDesktop(true))
 
 /** Simula o 500 `internal_error` do backend: a operação GRAVA, mas o e-mail não sai. */
 function failInviteEmail(match: (request: TransportRequest) => boolean): void {
@@ -108,6 +117,20 @@ describe('RestaurantsPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Corrigir e reenviar convite' }))
     expect(await screen.findByText('socia@bellavista.dev')).toBeInTheDocument()
     expect(screen.queryByText('socia@bellavsta.dev')).not.toBeInTheDocument()
+  })
+
+  it('no celular vira cartões, com o convite e a correção do e-mail fora de qualquer tabela que role', async () => {
+    setDesktop(false)
+    await render()
+    const user = userEvent.setup()
+    const card = (await screen.findByText('Cantina Bella Vista')).closest('li') as HTMLElement
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(within(card).getByText('2 unidades')).toBeInTheDocument()
+    await user.click(within(card).getByRole('button', { name: 'Convidar dono para Cantina Bella Vista' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText(/e-mail do novo dono/i), 'socia@bellavista.dev')
+    await user.click(within(dialog).getByRole('button', { name: 'Enviar convite' }))
+    expect(await within(card).findByRole('button', { name: 'Corrigir e-mail de socia@bellavista.dev' })).toBeInTheDocument()
   })
 
   it('leva o nome do dono, aparado, ao provisionar e ao convidar; em branco, a conta fica sem nome', async () => {

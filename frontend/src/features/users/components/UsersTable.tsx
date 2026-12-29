@@ -78,8 +78,7 @@ function UserRows({ users, actor, units }: UsersTableProps) {
       <TableHeader>
         <TableRow>
           <TableHead>Usuário</TableHead>
-          <TableHead>Papel</TableHead>
-          <TableHead>Unidades</TableHead>
+          <TableHead>Papel e unidades</TableHead>
           <TableHead>Situação</TableHead>
           <TableHead>
             <span className="sr-only">Ações</span>
@@ -95,8 +94,12 @@ function UserRows({ users, actor, units }: UsersTableProps) {
               <TableCell>
                 <UserIdentity user={user} actorId={actor.id} />
               </TableCell>
-              <TableCell className="whitespace-nowrap">{ROLE_LABELS[user.role] ?? user.role}</TableCell>
-              <TableCell>{describeUnits(user, units)}</TableCell>
+              <TableCell>
+                <div className="flex flex-col gap-0.5">
+                  <span>{ROLE_LABELS[user.role] ?? user.role}</span>
+                  <span className="text-muted-foreground">{describeUnits(user, units)}</span>
+                </div>
+              </TableCell>
               <TableCell>
                 <Badge variant={status.variant}>{status.label}</Badge>
               </TableCell>
@@ -104,7 +107,8 @@ function UserRows({ users, actor, units }: UsersTableProps) {
                 {locked ? (
                   <p className="text-right text-xs text-muted-foreground">{locked}</p>
                 ) : (
-                  <div className="flex justify-end gap-2">
+                  // Os botões quebram em vez de rolar: em 1280 px a tabela divide a largura com dois menus.
+                  <div className="flex flex-wrap justify-end gap-2">
                     {canIssueSetupLink(user, actor, units) && <NewSetupLinkDialog user={user} />}
                     <EditAccessDialog user={user} actorRole={actor.role} units={units} />
                     {canChangeStatus(user, actor, units) && <AccountStatusDialog user={user} />}
