@@ -305,6 +305,9 @@ class Settings(BaseSettings):
     # da casa é uma só. Atrás de um proxy, ela só é a do cliente com `FORWARDED_ALLOW_IPS`
     # declarado no uvicorn; sem isso, todos os restaurantes dividem a mesma contagem.
     table_ordering_origin_limit: int = Field(default=1200, gt=0)
+    # Da mesma origem, com código que não abre mesa nenhuma: conta à parte, para que sortear códigos
+    # não pare as mesas (issue #440).
+    table_ordering_refused_limit: int = Field(default=120, gt=0)
     # Por mesa, somados os celulares nela.
     table_ordering_table_limit: int = Field(default=120, gt=0)
     # Pedidos enviados por mesa, também os recusados.
@@ -316,6 +319,8 @@ class Settings(BaseSettings):
     # Requisições por minuto. Por origem, que na rede de celular é dividida entre clientes da
     # operadora; vale o mesmo aviso de proxy dos limites acima.
     courier_link_origin_limit: int = Field(default=600, gt=0)
+    # Da mesma origem, com link que não vale; conta à parte, como o da mesa.
+    courier_link_refused_limit: int = Field(default=60, gt=0)
     # Pelo link de uma mesma saída.
     courier_link_run_limit: int = Field(default=60, gt=0)
 

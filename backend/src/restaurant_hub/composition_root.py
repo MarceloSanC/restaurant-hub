@@ -1670,6 +1670,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         limiter=InMemoryRequestLimiter(),
         limits=PublicLimits(
             per_origin=cfg.table_ordering_origin_limit,
+            refused_per_origin=cfg.table_ordering_refused_limit,
             per_table=cfg.table_ordering_table_limit,
             orders_per_table=cfg.table_ordering_order_limit,
         ),
@@ -1769,7 +1770,9 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         issuer=delivery_link_issuer,
         limiter=InMemoryRequestLimiter(),
         limits=CourierLimits(
-            per_origin=cfg.courier_link_origin_limit, per_run=cfg.courier_link_run_limit
+            per_origin=cfg.courier_link_origin_limit,
+            refused_per_origin=cfg.courier_link_refused_limit,
+            per_run=cfg.courier_link_run_limit,
         ),
     )
     # Os pedidos do PDV (Stage 12.5), pela fachada de pos, com as chaves e a loja da unidade.

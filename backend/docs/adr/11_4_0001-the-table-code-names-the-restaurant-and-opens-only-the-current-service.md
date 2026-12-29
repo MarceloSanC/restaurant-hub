@@ -169,3 +169,20 @@ de §3 e a mesma coluna: sem migration. Diferente da rota do cliente, a repetiç
 depois de encerrado o atendimento, porque a pessoa da equipe endereça o atendimento, e não a visita
 aberta agora. Sem a chave, o envio repetido ainda cria outro pedido. Nota *append-only*; o corpo acima
 não foi editado.
+
+## Nota — o código que não abre nada tem limite próprio
+
+**2026-12-29 — issue #440.** Muda §6: a origem deixou de ser contada antes da busca. A requisição cujo código
+não abre mesa nenhuma conta em `refused:<origem>`, 120 por minuto (`TABLE_ORDERING_REFUSED_LIMIT`); a que abre
+conta na mesa e, depois, na origem. Esgotar um limite não gasta o outro. Deixa de valer, em §Consequences, que
+um aparelho sem código para as mesas do restaurante.
+
+- **A resposta não distingue mais do que antes.** Código inexistente, trocado, de mesa desativada ou de módulo
+  desligado gastam a mesma contagem: 404 até o limite, 429 depois.
+- **O que o limite não faz:** o código é procurado mesmo com o limite das recusas esgotado, porque só a busca
+  diz se ele vale. Cada recusa custa então uma leitura por índice, e quem acertasse um código entraria. Contra
+  acertar, a defesa é o tamanho do código (128 bits), e não a contagem.
+- Alternativas rejeitadas: contar por código (cada código inventado criaria uma contagem) e atender, com o
+  limite esgotado, só as mesas já vistas naquela origem (quem acabou de sentar não entraria).
+
+Nota *append-only*; o corpo acima não foi editado.

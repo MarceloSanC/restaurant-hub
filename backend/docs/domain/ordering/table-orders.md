@@ -120,7 +120,8 @@ conta: o acesso dele é o da seção 7.
 5. **O envio do cliente sempre leva a chave** da seção 5, regra 8.
 6. O cliente vê prato, preço, observação, hora e estado. Não vê quem atende, nem id de pedido, unidade ou
    restaurante.
-7. Há limite de requisições por minuto, por mesa e por endereço de rede.
+7. Há limite de requisições por minuto, por mesa e por endereço de rede. O código que não abre nada gasta um
+   limite à parte: quem sorteia códigos no wi-fi do restaurante é barrado e não para as mesas.
 8. **Limite conhecido:** quem guardou a foto do QR code vê e pede na mesa enquanto ela estiver aberta. Dono
    ou gerente trocam o código, e a equipe cancela o pedido falso.
 

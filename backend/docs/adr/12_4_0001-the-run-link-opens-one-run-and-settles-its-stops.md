@@ -110,3 +110,12 @@ Configuração candidata: nenhuma · Reversível: sim (one line and one question
 - Issue #407; `docs/domain/delivery/own-deliveries.md` §9.
 - [ADR 0.0.0005](./0_0_0005-tenant-comes-from-the-token-unless-it-is-the-resource.md),
   [ADR 12.3.0001](./12_3_0001-a-run-copies-the-outcome-the-delivery-decided.md).
+
+## Nota — o link que não vale tem limite próprio
+
+**2026-12-29 — issue #440.** Muda §6, pela razão da nota de mesma data do
+[ADR 11.4.0001](./11_4_0001-the-table-code-names-the-restaurant-and-opens-only-the-current-service.md): a rede
+da operadora é uma origem só para muitos celulares. O link que não abre nada conta em `refused:<origem>`, 60 por
+minuto (`COURIER_LINK_REFUSED_LIMIT`); o que abre conta na saída e, depois, na origem. O link é procurado mesmo
+com o limite das recusas esgotado; contra acertar um, a defesa são os 256 bits dele. Nota *append-only*; o corpo
+acima não foi editado.

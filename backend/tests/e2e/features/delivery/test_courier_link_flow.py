@@ -315,7 +315,7 @@ async def test_o_suspenso_encerra_pelo_link_o_que_ja_esta_na_rua(
 
 async def test_o_limite_por_origem(engine: Engine, settings_e2e: Settings) -> None:
     """O da saída é medido no use case; aqui, que a configuração chega à borda de verdade."""
-    app = create_app(settings_e2e.model_copy(update={"courier_link_origin_limit": 5}))
+    app = create_app(settings_e2e.model_copy(update={"courier_link_refused_limit": 5}))
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as um:
         respostas = [await _ve(um, "n" * 43) for _ in range(7)]
     vizinho = ASGITransport(app=app, client=("203.0.113.9", 1))
