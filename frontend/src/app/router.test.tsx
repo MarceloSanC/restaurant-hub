@@ -130,6 +130,7 @@ describe('rotas do shell', () => {
   it.each([
     'funcoes',
     'minha-escala',
+    'produtos',
     'hub',
     'modulos',
     'modulos/inventory',
@@ -140,6 +141,8 @@ describe('rotas do shell', () => {
     `u/${IDS.centro}/escala`,
     `u/${IDS.centro}/escala/s1/imprimir`,
     `u/${IDS.centro}/ponto`,
+    `u/${IDS.centro}/estoque`,
+    `u/${IDS.centro}/estoque/contagem`,
     'configuracoes/unidades',
     'configuracoes/usuarios',
     'configuracoes/escala',

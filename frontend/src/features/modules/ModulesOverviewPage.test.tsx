@@ -24,17 +24,16 @@ describe('ModulesOverviewPage', () => {
     expect(within(preview).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Ponto', 'Hub de análise'])
     const planned = group('Planejado')
     expect(within(planned).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
-      'Estoque',
       'Caixa (Eyemobile)',
       'Pedidos em mesa',
       'Delivery',
       'Assinatura',
     ])
-    // A escala é real desde a Stage 4.5 do backend.
-    expect(within(group('Disponível')).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Escala'])
+    // A escala é real desde a Stage 4.5 do backend; o estoque, desde as 9.1 e 9.2.
+    expect(within(group('Disponível')).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Escala', 'Estoque'])
 
     expect(screen.getAllByRole('listitem')).toHaveLength(MODULES.length)
-    expect(within(planned).getByText('Step 9')).toBeInTheDocument()
+    expect(within(planned).getByText('Step 10')).toBeInTheDocument()
     expect(within(preview).getByText('Step 7')).toBeInTheDocument()
     expect(within(preview).getAllByText('Prévia', { selector: 'span' })).toHaveLength(2)
     expect(screen.getByRole('link', { name: 'Ver detalhes de Estoque' })).toHaveAttribute('href', '/modulos/inventory')

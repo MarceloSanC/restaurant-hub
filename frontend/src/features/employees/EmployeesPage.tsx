@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import type { Employee } from '@/shared/api/schema'
 import { formatNumber, plural } from '@/shared/lib/format'
-import { cn } from '@/shared/lib/utils'
+import { cn, foldText } from '@/shared/lib/utils'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card'
@@ -31,14 +31,6 @@ import { DESKTOP_QUERY, useMediaQuery } from '@/shared/lib/useMediaQuery'
 /** Filtros na URL: o link compartilhado (ou o "voltar") abre a mesma lista. */
 const PARAM = { search: 'q', jobFunction: 'funcao', inactive: 'desligados' } as const
 
-/** Comparação de nome sem acento nem caixa ("joao" acha "João"). */
-function fold(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-}
-
 /** `/u/:unitId/equipe` — funcionários da unidade, com busca, filtro por função e desligados. */
 export function EmployeesPage() {
   const { unitId = '' } = useParams()
@@ -57,10 +49,10 @@ export function EmployeesPage() {
   const names = useJobFunctionNames()
 
   const visible = useMemo(() => {
-    const needle = fold(search.trim())
+    const needle = foldText(search.trim())
     return (employees.data ?? []).filter(
       (employee) =>
-        (needle === '' || fold(employee.name).includes(needle)) &&
+        (needle === '' || foldText(employee.name).includes(needle)) &&
         (jobFunctionId === '' || employee.job_function_ids.includes(jobFunctionId)),
     )
   }, [employees.data, search, jobFunctionId])
@@ -73,7 +65,8 @@ export function EmployeesPage() {
         else next.delete(key)
         return next
       },
-      { replace: true },
+      // Sem `flushSync` o roteador atualiza em transição, e quem digita depressa perde letras na busca.
+      { replace: true, flushSync: true },
     )
   }
 

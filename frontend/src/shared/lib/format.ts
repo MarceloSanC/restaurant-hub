@@ -77,6 +77,13 @@ export function formatNumber(value: number | null | undefined, digits = 0): stri
   return value.toLocaleString(LOCALE, { maximumFractionDigits: digits, minimumFractionDigits: digits })
 }
 
+/** Decimal do fio (`"12.500"`) → `12,5`, sem zeros à direita; `signed` escreve o `+`. */
+export function formatDecimal(value: string | number, maxDigits = 3, signed = false): string {
+  const n = typeof value === 'string' ? (value.trim() === '' ? Number.NaN : Number(value)) : value
+  if (!Number.isFinite(n)) return DASH
+  return n.toLocaleString(LOCALE, { maximumFractionDigits: maxDigits, signDisplay: signed ? 'exceptZero' : 'auto' })
+}
+
 /** Fração → `12,5%`. */
 export function formatPercent(fraction: number | null | undefined, digits = 0): string {
   if (fraction === null || fraction === undefined || !Number.isFinite(fraction)) return DASH

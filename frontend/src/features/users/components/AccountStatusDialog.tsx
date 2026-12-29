@@ -4,7 +4,7 @@ import type { UserSummary } from '@/shared/api/schema'
 import { Button } from '@/shared/ui/button'
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog'
 import { toast } from '@/shared/ui/misc'
-import { usersApi, usersKeys } from '../api'
+import { usersApi, usersKeys } from '@/entities/users'
 
 /** Motivo da recusa na língua de quem administra; o que não for regra de acesso segue como veio. */
 function refusalMessage(error: unknown, user: UserSummary): string {

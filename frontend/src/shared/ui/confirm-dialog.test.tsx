@@ -130,4 +130,24 @@ describe('ConfirmDialog', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Apagar' }))
     expect(screen.getByRole('button', { name: 'Manter' })).toBeInTheDocument()
   })
+
+  it('onDismiss avisa quando a pessoa fecha sem confirmar, e não quando a ação deu certo', async () => {
+    const onDismiss = vi.fn()
+    const onConfirm = vi.fn().mockRejectedValueOnce(new Error('recusado')).mockResolvedValue(undefined)
+    render(
+      <ConfirmDialog trigger={<Button>Apagar</Button>} title="Apagar?" description="Some da lista." confirmLabel="Apagar item" onConfirm={onConfirm} onDismiss={onDismiss} />,
+    )
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Apagar' }))
+    await user.click(screen.getByRole('button', { name: 'Apagar item' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('recusado')
+    expect(onDismiss).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(onDismiss).toHaveBeenCalledTimes(1)
+
+    await user.click(screen.getByRole('button', { name: 'Apagar' }))
+    await user.click(screen.getByRole('button', { name: 'Apagar item' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(onDismiss).toHaveBeenCalledTimes(1)
+  })
 })
