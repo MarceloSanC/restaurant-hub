@@ -7,7 +7,7 @@ technical da Stage cita.
 
 | Roteiro | Como roda | O que confere |
 |---|---|---|
-| `roles.mjs` | `npm run smoke:live -- --out <arquivo>` | por papel (admin da plataforma, dono, gerente, RH, funcionária): login pela tela, início, menu lateral (o que aparece e o que some), seletor de unidade, "Novo funcionário" na equipe, "Nova função" em funções, "Adicionar turno" na escala (dono e gerente sim, RH não), minha escala (o admin recebe "Acesso negado"), restaurantes da plataforma (só o admin), seções de Configurações, seção negada aberta pela URL, usuários (lista da rota real, a própria conta sem edição), unidades (dono troca o fuso), configuração da escala (dono edita; gerente, RH e funcionária em somente leitura), nenhum 403 da API e console sem erro |
+| `roles.mjs` | `npm run smoke:live -- --out <arquivo>` | por papel (admin da plataforma, dono, gerente, RH, funcionária): login pela tela, início, menu lateral (o que aparece e o que some), seletor de unidade, "Novo funcionário" na equipe, "Nova função" em funções, "Adicionar turno" na escala (dono e gerente sim, RH não), "Preencher automaticamente" com a proposta do servidor (dono e gerente; não aplica), minha escala (o admin recebe "Acesso negado"), restaurantes da plataforma (só o admin), seções de Configurações, seção negada aberta pela URL, usuários (lista da rota real, a própria conta sem edição, "Desativar" para dono e RH e não para o gerente; não desativa ninguém), unidades (dono troca o fuso), configuração da escala (dono edita; gerente, RH e funcionária em somente leitura), "Verificar o servidor" em Sistema e API, nenhum 403 da API e console sem erro |
 | `me-units.mjs` | `node scripts/live-smoke/me-units.mjs` | unidades da sessão pelo `GET /me` (Stage 2.1; variáveis no cabeçalho do arquivo) |
 
 O esperado de cada papel em `roles.mjs` sai do mapa papel → permissões do backend
@@ -52,7 +52,8 @@ Todas com a **mesma senha** (`LIVE_PASSWORD`). Nenhuma credencial fica no reposi
    o login dele na aba Login; defina a senha pelo link.
 
 O módulo Escala precisa estar ligado no restaurante (o default): é ele que mostra Escala e Minha
-escala no menu.
+escala no menu. Sem escala criada na semana corrente, a verificação do auto-preenchimento sai como
+`PULADO`; o mesmo vale para "Desativar" quando não há outra conta ao alcance do papel.
 
 ## Variáveis
 

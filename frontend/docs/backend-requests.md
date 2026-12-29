@@ -18,7 +18,6 @@ tem dono lá na issue #272 (rota composta de "minha escala").
 
 | # | Pedido | Por que | O que a SPA faz hoje | Sai quando |
 |---|---|---|---|---|
-| 4 | **Desativar conta** (a edição de papel e unidades foi atendida, ver abaixo) | Não há como cortar o acesso de um gerente que saiu | nada: a tela não oferece a ação | issue #259 do backend |
 | 5 | **Listar restaurantes** (admin da plataforma) | Admin provisiona e não vê o que existe; "convidar dono extra" exige o id | lista da sessão atual + campo para informar o id | `GET /restaurants` |
 | 6 | **Refresh token em cookie httpOnly + SameSite** (ou equivalente) | O refresh vai no corpo JSON e a SPA precisa guardá-lo em storage legível por script — não atende plenamente o ASVS 4.0.3 V3.2.3 | localStorage com mitigação (ADR 0.0.0006) | o backend oferecer transporte por cookie |
 | 7 | **Política de senha no servidor** | Hoje aceita senha vazia; a SPA impõe 12 caracteres (ASVS V2.1.1), mas outro cliente não | validação só no cliente (ADR 0.0.0002) | validação no use case de definir senha |
@@ -38,11 +37,14 @@ tem dono lá na issue #272 (rota composta de "minha escala").
 
 ## Atendidos
 
-Fechados na Stage 3.1 do frontend (backend `211d02be`), na Stage 2.1 (backend `294d3463`) e nas issues #13 (backend #282, PR #284) e #342.
+Fechados na Stage 3.1 do frontend (backend `211d02be`), na Stage 2.1 (backend `294d3463`) e nas issues #13 (backend #282, PR #284), #342 e #361.
 
 | Stage do backend | Recurso | Rota real | Diferença para o previsto |
 |---|---|---|---|
-| issue #328 (pedido #3 e parte do #4) | contas do restaurante e edição de acesso | `GET /users` com `view_users` (dono, gerente, RH) → `[{id, email, role, tenant_id, unit_ids, status}]`; `PATCH /users/{id}` `{role?, unit_ids?}` → a conta como ficou | sem `employee_ids` e sem `disabled`; o dono vê todas as contas, gerente e RH a própria e as que dividem unidade com eles; `unit_ids` substitui a lista e traz também as unidades que quem pede não vê; conta alheia ou inexistente é 403; 409 na própria conta e no último dono com conta ativa; corpo vazio é 422; vale na requisição seguinte, e acesso que diminui derruba as sessões (ADR 0.0.0035 do backend). Consumido na issue #342 |
+| 5.2 | auto-preenchimento | `POST /units/{u}/schedules/{id}/autofill-preview` `{expected_version}` com `manage_schedule` → `{operations, unfilled, fairness}`; aplicar é o `POST …/publications` de sempre, com as operações como vieram | motivo da vaga é `no_active_holder` ou `holders_impeded`, com os impedimentos de cada pessoa em `impediments`; versão velha é 409 `schedule_version_conflict`; a proposta pode passar das 500 operações de um lote, e a SPA a aplica em partes (as 500 primeiras; publicadas, uma proposta nova para o resto). Consumido na issue #361 |
+| issue #259 (resto do pedido #4) | desativar e reativar conta | `POST /users/{id}/deactivation` e `…/reactivation`, sem corpo, com `deactivate_users` (dono e RH; o admin no acesso como dono) | status `disabled` em `GET /users`; o RH só alcança gerente e funcionário das unidades dele; 409 na própria conta e no último dono com conta ativa; derruba as sessões na hora (ADR 0.0.0036 do backend). Consumido na issue #361 |
+| issue #329 | healthcheck | `GET /health` → `{status: ok \| unavailable}` | na raiz, fora de `/api/v1`, sem autenticação; 503 quando o banco não responde. Consumido na issue #361 |
+| issue #328 (pedido #3 e parte do #4) | contas do restaurante e edição de acesso | `GET /users` com `view_users` (dono, gerente, RH) → `[{id, email, role, tenant_id, unit_ids, status}]`; `PATCH /users/{id}` `{role?, unit_ids?}` → a conta como ficou | sem `employee_ids`; `disabled` chegou depois, pela issue #259; o dono vê todas as contas, gerente e RH a própria e as que dividem unidade com eles; `unit_ids` substitui a lista e traz também as unidades que quem pede não vê; conta alheia ou inexistente é 403; 409 na própria conta e no último dono com conta ativa; corpo vazio é 422; vale na requisição seguinte, e acesso que diminui derruba as sessões (ADR 0.0.0035 do backend). Consumido na issue #342 |
 | issue #236 (parte do pedido #12) | trocar o fuso da unidade | `PATCH /restaurants/{r}/units/{u}` `{timezone}` → `UnitResponse` | caminho sob o restaurante, não `/units/{u}`; só o dono; não renomeia (ADR 0.0.0032 do backend). Consumido na issue #342 |
 | issue #329 (pedidos #8 e #9) | `APP_BASE_URL` e CORS | configuração, sem rota | `APP_BASE_URL` já nasce apontando para a SPA local; `CORS_ALLOWED_ORIGINS` lista as origens aceitas, sem credenciais; fora de development/test o boot recusa curinga e endereço sem https (ADR 0.0.0033 do backend). Falta só informar os valores no deploy (Stage 6.2) |
 | issue #319 (pedido #18) | leitura da configuração da escala por todo papel | `GET /scheduling-settings` com `view_schedule_settings` (dono, gerente, RH, funcionário; tenant-wide); `PUT` segue com `manage_schedule_settings` | permissão nova, não `view_schedule`/`view_own_schedule`; o admin só lê no acesso como dono. A SPA calcula a semana e o dia operacional pela configuração real em todo papel e mostra Configurações › Escala em somente leitura a gerente e RH |
@@ -62,10 +64,8 @@ forma, o diff do `openapi.snapshot.json` mostra o que ajustar.
 
 | Stage do backend | Recurso | Rotas assumidas |
 |---|---|---|
-| 5.2 | auto-preenchimento | `POST /units/{u}/schedules/{id}/autofill-preview` |
 | 7.x | ponto | `POST /units/{u}/time-records/sync`, `GET /units/{u}/attendance`, `GET/PUT /timeclock-settings` |
 | 8.2 | hub | `GET /hub/overview?unit_id=<id>|general` |
-| 6.3 | healthcheck | `GET /health` — **já entregue** (issue #329) com outra forma: na raiz, fora de `/api/v1`, `{status: ok \| unavailable}`, 503 quando o banco não responde; a tela Sistema e API ainda usa a prevista |
 
 ## Pontos em que a SPA depende de uma decisão do backend ainda aberta
 

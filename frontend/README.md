@@ -56,9 +56,9 @@ Stage cita.
 |---|---|---|
 | Acesso | login, esqueci a senha, definir senha pelo link | API real |
 | Plataforma | provisionar restaurante + dono, convidar dono | API real (listagem em prévia) |
-| Restaurante | unidades, usuários e acessos | API real (listagem de usuários e edição em prévia) |
+| Restaurante | unidades, usuários e acessos | API real |
 | Equipe | funções de trabalho, funcionários (jornada, preferência, indisponibilidades, login, ciclo de vida) | API real |
-| Escala | criar semana, editor com validações ao vivo, publicar, calendário, impressão, minha escala, auto-preenchimento | API real (configuração, e-mail e auto-preenchimento em prévia) |
+| Escala | criar semana, editor com validações ao vivo, publicar, calendário, impressão, minha escala, auto-preenchimento | API real |
 | Ponto | sincronizar Control iD, previsto × realizado, tolerâncias | prévia |
 | Hub | painéis por unidade e Unidade Geral | prévia |
 | Configurações | validações da escala, módulos, aparência, conta, sistema | — |
