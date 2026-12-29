@@ -36,12 +36,14 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     ChangeUnitTimezoneCommand,
     CreateUnitCommand,
     CreateUserCommand,
+    GetModuleSettingsCommand,
     InviteOwnerCommand,
     InviteUserCommand,
     ListPlatformRestaurantsCommand,
     ListUsersCommand,
     ProvisionRestaurantCommand,
     StartImpersonationCommand,
+    UpdateModuleSettingsCommand,
     UpdateUserAccessCommand,
 )
 from restaurant_hub.features.identity.application.dtos.identifiers import PasswordHash, SessionId
@@ -61,6 +63,9 @@ from restaurant_hub.features.identity.application.use_cases.create_unit import (
 from restaurant_hub.features.identity.application.use_cases.create_user import (
     CreateUserUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.get_module_settings import (
+    GetModuleSettingsUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.invite_owner import (
     InviteOwnerUseCase,
 )
@@ -79,6 +84,9 @@ from restaurant_hub.features.identity.application.use_cases.provision_restaurant
 from restaurant_hub.features.identity.application.use_cases.start_impersonation import (
     StartImpersonationUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.update_module_settings import (
+    UpdateModuleSettingsUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.update_user_access import (
     UpdateUserAccessUseCase,
 )
@@ -91,11 +99,15 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UnitId,
     UserId,
 )
+from restaurant_hub.features.identity.domain.value_objects.module_settings import ModuleSettings
 from restaurant_hub.features.identity.domain.value_objects.permission import Permission
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 from tests.fakes.features.identity.fake_password_hasher import FakePasswordHasher
 from tests.fakes.features.identity.fake_setup_token_issuer import FakeSetupTokenIssuer
 from tests.fakes.features.identity.fake_token_issuer import FakeTokenIssuer
+from tests.fakes.features.identity.in_memory_module_settings_repository import (
+    InMemoryModuleSettingsRepository,
+)
 from tests.fakes.features.identity.in_memory_password_setup_token_repository import (
     InMemoryPasswordSetupTokenRepository,
 )
@@ -403,6 +415,26 @@ def _change_account_status(autorizador: object) -> Montagem:
     )
 
 
+def _get_module_settings(autorizador: object) -> Montagem:
+    return montar(
+        GetModuleSettingsUseCase,
+        GetModuleSettingsCommand(actor_id=ATOR, tenant_id=TENANT),
+        {"module_settings": InMemoryModuleSettingsRepository()},
+        autorizador,
+    )
+
+
+def _update_module_settings(autorizador: object) -> Montagem:
+    return montar(
+        UpdateModuleSettingsUseCase,
+        UpdateModuleSettingsCommand(
+            actor_id=ATOR, tenant_id=TENANT, settings=ModuleSettings.default(), expected_version=0
+        ),
+        {"module_settings": InMemoryModuleSettingsRepository()},
+        autorizador,
+    )
+
+
 # módulo de `use_cases/` → montagem. Cresce por Task; a totalidade contra a pasta
 # nasce na Task 06, quando os cinco estão aqui.
 CENARIOS: dict[str, Callable[[object], Montagem]] = {
@@ -421,6 +453,9 @@ CENARIOS: dict[str, Callable[[object], Montagem]] = {
     "update_user_access": _update_user_access,
     # Issue #259 (ADR 0.0.0036) — desativar e reativar conta.
     "change_account_status": _change_account_status,
+    # Stage 13.6 (ADR 13.6.0001) — ler e gravar os módulos ligados.
+    "get_module_settings": _get_module_settings,
+    "update_module_settings": _update_module_settings,
 }
 
 
@@ -496,6 +531,8 @@ _MATRIZ_R3: dict[str, Callable[[object], list[AuthorizeActionCommand]]] = {
         _pedido(c, Permission.VIEW_USERS, c.tenant_id),
         _pedido(c, Permission.DEACTIVATE_USERS, c.tenant_id, U1),
     ],
+    "get_module_settings": lambda c: [_pedido(c, Permission.VIEW_MODULE_SETTINGS, c.tenant_id)],
+    "update_module_settings": lambda c: [_pedido(c, Permission.MANAGE_TENANT, c.tenant_id)],
 }
 
 
@@ -542,8 +579,15 @@ def test_o_requisito_e_exatamente_o_de_r3(nome: str) -> None:
 # tokens, e o diretório, todos os restaurantes. Os testes próprios de cada um conferem
 # que o restaurante do resultado é o do command, não o do escopo.
 # A listagem de contas devolve uma tupla; o tenant dela é de `test_list_users.py`.
+# Os módulos ligados não repetem o restaurante; quem confere é `test_module_settings.py`.
 _SEM_TENANT_NO_RESULT = frozenset(
-    {"start_impersonation", "list_platform_restaurants", "list_users"}
+    {
+        "start_impersonation",
+        "list_platform_restaurants",
+        "list_users",
+        "get_module_settings",
+        "update_module_settings",
+    }
 )
 
 
@@ -646,6 +690,12 @@ _FORMA_R3: dict[str, tuple[str, str, str | None]] = {
     "list_users": ("frozenset({Permission.VIEW_USERS})", "<p>.tenant_id", None),
     "update_user_access": ("frozenset({Permission.VIEW_USERS})", "<p>.tenant_id", None),
     "change_account_status": ("frozenset({Permission.VIEW_USERS})", "<p>.tenant_id", None),
+    "get_module_settings": (
+        "frozenset({Permission.VIEW_MODULE_SETTINGS})",
+        "<p>.tenant_id",
+        None,
+    ),
+    "update_module_settings": ("frozenset({Permission.MANAGE_TENANT})", "<p>.tenant_id", None),
 }
 
 

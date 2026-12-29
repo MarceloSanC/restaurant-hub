@@ -43,6 +43,7 @@ from restaurant_hub.features.identity.application.dtos.results import (
     AuthenticationResult,
     AuthorizedActor,
     LoginEmailResult,
+    ModuleSettingsResult,
     MyAccountResult,
     PlatformRestaurantResult,
     ProvisionedAccountResult,
@@ -85,6 +86,8 @@ _RESULT_CLASSES = (
     UserSummaryResult,
     # Stage 13.2 — o restaurante e o número de unidades, pela fachada (ADR 13.2.0001).
     RestaurantSizeResult,
+    # Stage 13.6 — os módulos ligados do restaurante (ADR 13.6.0001).
+    ModuleSettingsResult,
 )
 
 # Prefixo dos módulos de entidade — o que um result nunca pode carregar.
@@ -123,7 +126,9 @@ _ENTITIES_MODULE = "restaurant_hub.features.identity.domain.entities"
 # 44 desde a issue #259, que acrescenta `ChangeAccountStatusCommand`.
 # 46 desde a Stage 13.2, que acrescenta `ReadRestaurantDirectoryCommand` e
 # `RestaurantSizeResult`.
-_TOTAL_DE_DTOS = 46
+# 49 desde a Stage 13.6, que acrescenta `GetModuleSettingsCommand`,
+# `UpdateModuleSettingsCommand` e `ModuleSettingsResult`.
+_TOTAL_DE_DTOS = 49
 
 
 def test_create_user_command_tem_unit_ids_vazio_por_padrao() -> None:
@@ -423,6 +428,9 @@ _COMMANDS_QUE_AGEM_POR_ATOR = frozenset(
         "ListPlatformRestaurantsCommand",
         # Issue #328 (ADR 0.0.0035) — listar as contas e editar o acesso de uma.
         "ListUsersCommand",
+        # Stage 13.6 (ADR 13.6.0001) — ler e gravar os módulos ligados.
+        "GetModuleSettingsCommand",
+        "UpdateModuleSettingsCommand",
         "UpdateUserAccessCommand",
         # Issue #259 (ADR 0.0.0036) — desativar e reativar conta.
         "ChangeAccountStatusCommand",

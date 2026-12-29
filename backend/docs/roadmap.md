@@ -256,7 +256,7 @@ graph LR
 | `13.3-payment-gateway-adapter` | Cobrança pelo provedor de pagamento | vertical (billing) | draft | `13.2-billing-http` |
 | `13.4-overdue-access-policy` | Acesso do restaurante em atraso | vertical (billing) + shared/infrastructure/http | draft | `13.2-billing-http` |
 | `13.5-self-signup` | Cadastro público do restaurante | vertical (billing) + identity (fachada) | draft | `13.2-billing-http` |
-| `13.6-module-settings` | Módulos ligados por restaurante | vertical (identity) | draft | `2.7-identity-application-authorization` |
+| `13.6-module-settings` | Módulos ligados por restaurante | vertical (identity) | done | `2.7-identity-application-authorization` |
 
 **Legenda de status (Stage):** `draft`, `in_progress`, `review`, `done`, `archived`.
 
@@ -617,6 +617,7 @@ esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que em
 | 2026-12-28 | Stage `12.2-delivery-http` concluída (`done`): persistência (`0018_delivery`), rotas de entregadores e entregas por unidade, permissão `manage_deliveries` e comando que apaga o dado de cliente vencido; ADR 12.2.0001 | Execução da Stage 12.2 — issue #355 |
 | 2026-12-28 | Stage `9.3-nfe-xml-reader` concluída (`done`): port `InvoiceReader` e adapter que lê o XML da NF-e 4.00 como entrada hostil (`defusedxml` sem DTD, limite de 1 MiB) e só aceita nota de venda autorizada (ADR 9.3.0001) | Execução da Stage 9.3 — issue #352 |
 | 2026-12-28 | Stage `9.4-invoice-receiving` concluída (`done`): prévia, ligação do item do fornecedor ao insumo com fator lembrado por unidade, entrada da nota inteira uma vez no restaurante e estorno da nota inteira (ADRs 9.4.0001 e 9.4.0002, migration `0015`); doc de domínio `inventory/stock-ledger.md` §8 | Execução da Stage 9.4 — issue #352 |
+| 2026-12-28 | Stage `13.6-module-settings` concluída (`done`): módulos ligados por restaurante em `identity`, com leitura por todo papel, troca só pelo dono sobre a versão esperada e default no código; migration `0023` e ADR 13.6.0001 | Execução da Stage 13.6 — issue #358 |
 
 ## Próxima revisão de roadmap
 

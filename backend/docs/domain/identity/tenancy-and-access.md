@@ -59,6 +59,7 @@ references:
   - ../../adr/11_1_0002-every-restaurant-role-operates-ordering-and-managers-manage-tables.md
   - ../../adr/7_4_0002-attendance-permission-and-the-three-read-edges-of-timeclock.md
   - ../../adr/12_2_0001-one-unit-permission-and-the-unit-calendar-day.md
+  - ../../adr/13_6_0001-enabled-modules-are-a-versioned-choice-read-against-the-code-list.md
 ---
 
 # Domínio identity/tenancy-and-access — restaurante, acesso e credenciais
@@ -125,7 +126,7 @@ alcança**:
 | **Vínculo** (membership) | Ligação mínima usuário↔unidade, sem papel por unidade ([ADR 2.1.0001](../../adr/2_1_0001-identity-aggregates-and-membership.md) §Decision). É o que dá visibilidade de unidade aos papéis escopados. |
 | **Visibilidade** | Quais unidades um usuário enxerga (eixo B). Ortogonal às permissões ([ADR 2.1.0001](../../adr/2_1_0001-identity-aggregates-and-membership.md) §Decision). |
 | **Bypass de unidade** | `owner` e `platform_admin` enxergam todo o seu escopo sem vínculo; `manager`, `hr` e `employee` só as unidades vinculadas (concept 2.1 §5 regra 4). |
-| **Permissão tenant-wide** | Permissão cujo alvo é o restaurante, não a unidade; dispensa nomear unidade. Conjunto enumerado: `manage_job_functions`, `manage_schedule_settings`, `view_schedule_settings`, `view_users` e `manage_products` ([ADR 3.4.0008](../../adr/3_4_0008-tenant-wide-permissions-exempt-from-unit-scope.md) §1). |
+| **Permissão tenant-wide** | Permissão cujo alvo é o restaurante, não a unidade; dispensa nomear unidade. Conjunto enumerado: `manage_job_functions`, `manage_schedule_settings`, `view_schedule_settings`, `view_users`, `manage_products` e `view_module_settings` ([ADR 3.4.0008](../../adr/3_4_0008-tenant-wide-permissions-exempt-from-unit-scope.md) §1). |
 | **Admin de plataforma** | `platform_admin`: gerencia acessos e tenants (`overview.md` §3), vive **fora de qualquer tenant** ([ADR 2.1.0002](../../adr/2_1_0002-platform-admin-without-tenant.md)). |
 | **Provisionar** | Criar o restaurante com o seu primeiro dono (ato de plataforma — [ADR 0.0.0014](../../adr/0_0_0014-restaurant-provisioning-creates-its-owner-in-one-unit.md)); por extensão, criar a conta pendente de um funcionário ([ADR 3.5.0002](../../adr/3_5_0002-pending-account-and-setup-link-as-in-hand-credential.md) §3). |
 | **Sessão** | Registro revogável de um login, guardado pela impressão (fingerprint) do refresh token, nunca pelo valor ([ADR 2.2.0001](../../adr/2_2_0001-revocable-refresh-session-port.md) §Decision). |
@@ -243,9 +244,15 @@ e `operate_menu`, nos ADRs 9.2.0002 e 11.3.0002):
   membro; mexer na escala é do gerente e do dono
   ([ADR 3.4.0006](../../adr/3_4_0006-staff-rbac-two-permissions-and-hr-parity.md) §Decision, com
   errata; [ADR 4.1.0004](../../adr/4_1_0004-hr-reads-schedules-in-member-units.md) §Decision).
-- **`employee` tem só autoatendimento e o cardápio da unidade:** vê a própria escala e a configuração
-  dela, e opera o cardápio (acima). Não gerencia nada
-  ([ADR 4.5.0001](../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md);
+- **Os módulos ligados são do restaurante.** Todo papel do restaurante lê (`view_module_settings`,
+  Stage 13.6, tenant-wide), porque o menu de cada um depende deles; só o dono muda
+  (`manage_tenant`). Desligar um módulo só o tira do menu: não é controle de acesso, e as rotas
+  dele seguem respondendo a quem tem a permissão
+  ([ADR 13.6.0001](../../adr/13_6_0001-enabled-modules-are-a-versioned-choice-read-against-the-code-list.md)
+  §Decision 4–5).
+- **`employee` tem só autoatendimento e a operação da unidade:** lê a própria escala, a configuração
+  dela e os módulos ligados; marca o que esgotou no cardápio e opera o pedido em mesa. Não gerencia
+  nada ([ADR 4.5.0001](../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md);
   [ADR 3.5.0003](../../adr/3_5_0003-termination-revokes-sessions-account-remains.md), com notas).
 - **Negar acesso é regra de negócio.** As negações de autorização são erros de **domínio** de
   identity — quem pode fazer o quê é regra de produto
@@ -645,7 +652,7 @@ id nem papel do dono) — fechar isso exigiria rever a unicidade global (idem, �
 | **dono (owner)** | Todas as unidades do tenant, sem vínculo. Cria unidades (`manage_tenant`) e usuários de qualquer papel de restaurante, inclusive outro dono (§3.4). Lista todas as contas e edita o acesso, desativa ou reativa qualquer uma, menos a própria (§3.5). |
 | **gerente (manager)** | Só as unidades de que é membro. Cria e convida gerente, RH e funcionário nessas unidades; não cria dono ([ADR 2.4.0003](../../adr/2_4_0003-authorization-composition-at-boundary.md) §2). Lista as contas dessas unidades e edita as que poderia criar (§3.5). |
 | **RH (hr)** | Como o gerente em identity, e além dele desativa e reativa contas de gerente e funcionário das suas unidades (§3.5; [ADR 0.0.0036](../../adr/0_0_0036-account-deactivation-is-a-flag-every-access-path-reads.md)); diverge também nos produtos vendidos e na escala ([ADR 3.4.0006](../../adr/3_4_0006-staff-rbac-two-permissions-and-hr-parity.md); [ADR 4.1.0004](../../adr/4_1_0004-hr-reads-schedules-in-member-units.md)). |
-| **funcionário (employee)** | Só as unidades de que é membro; vê a própria escala e opera o cardápio da unidade (§3.2); não gerencia nada ([ADR 3.5.0003](../../adr/3_5_0003-termination-revokes-sessions-account-remains.md) §3, §5). |
+| **funcionário (employee)** | Só as unidades de que é membro; lê a própria escala, a configuração de escala e os módulos ligados; opera o cardápio e os pedidos em mesa da unidade (§3.2); não gerencia nada ([ADR 3.5.0003](../../adr/3_5_0003-termination-revokes-sessions-account-remains.md) §3, §5). |
 
 ---
 
@@ -868,6 +875,8 @@ reescreve ADR nem concept — a disposição de cada um está no próprio item):
   de escala; hr lê (§3.2).
 - [ADR 4.1.0005](../../adr/4_1_0005-unit-timezone-owned-by-identity.md) — fuso da unidade em
   identity (§3.9, §5).
+- [ADR 13.6.0001](../../adr/13_6_0001-enabled-modules-are-a-versioned-choice-read-against-the-code-list.md)
+  — módulos ligados por restaurante: todo papel lê, só o dono muda, e só o menu depende deles (§3.2).
 
 ### Fontes primárias externas
 

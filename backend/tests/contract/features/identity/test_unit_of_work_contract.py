@@ -45,6 +45,9 @@ from restaurant_hub.features.identity.application.dtos.setup_tokens import (
 from restaurant_hub.features.identity.application.errors import (
     SessionFingerprintAlreadyExistsError,
 )
+from restaurant_hub.features.identity.application.ports.out.module_settings_repository import (
+    ModuleSettingsRepository,
+)
 from restaurant_hub.features.identity.application.ports.out.password_setup_token_repository import (
     PasswordSetupTokenRepository,
 )
@@ -69,6 +72,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UnitId,
     UserId,
 )
+from restaurant_hub.features.identity.domain.value_objects.module_settings import ModuleSettings
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 from tests.contract.features.identity.conftest import Repositorios
 
@@ -146,6 +150,7 @@ def _retrato(repos: Repositorios) -> tuple[object, ...]:
         credenciais.password_hash if credenciais is not None else None,
         tuple(repos.sessoes.find_by_fingerprint(f"fp::{n}") for n in ("1", "2", "x")),
         tuple(repos.tokens_de_setup.find_by_fingerprint(f"tfp::{n}") for n in ("1", "2", "x")),
+        repos.modulos.find_by_restaurant(RestaurantId("rest-a")),
     )
 
 
@@ -178,7 +183,7 @@ def _desativar_user_1(repos: Repositorios) -> None:
     repos.usuarios.update_active(usuario.deactivate())
 
 
-# Os quinze métodos de escrita dos cinco ports. Um método novo de escrita num port de
+# Os métodos de escrita dos ports de repositório. Um método novo de escrita num port de
 # identity precisa entrar aqui — é o que mantém a L1 total, e o teste de totalidade
 # do fim do módulo reprova enquanto ele não entra.
 _ESCRITAS: dict[str, Callable[[Repositorios], object]] = {
@@ -208,6 +213,10 @@ _ESCRITAS: dict[str, Callable[[Repositorios], object]] = {
         UserId("user-1"), _AGORA
     ),
     "tokens.purge_expired": lambda r: r.tokens_de_setup.purge_expired(_AGORA),
+    # Stage 13.6 (ADR 13.6.0001).
+    "modulos.save": lambda r: r.modulos.save(
+        RestaurantId("rest-a"), ModuleSettings.default(), expected_version=0
+    ),
 }
 
 
@@ -394,6 +403,10 @@ _LEITURAS: dict[str, _Leitura] = {
         _ESCRITAS["tokens.consume"],
         _token_1_consumido,
     ),
+    "modulos.find_by_restaurant": _Leitura(
+        _ESCRITAS["modulos.save"],
+        lambda r: r.modulos.find_by_restaurant(RestaurantId("rest-a")) is not None,
+    ),
 }
 
 
@@ -492,6 +505,7 @@ _PORT_DO_PREFIXO: dict[str, type] = {
     "usuarios": UserRepository,
     "sessoes": SessionRepository,
     "tokens": PasswordSetupTokenRepository,
+    "modulos": ModuleSettingsRepository,
 }
 
 

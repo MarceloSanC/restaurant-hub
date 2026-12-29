@@ -44,6 +44,7 @@ from restaurant_hub.features.identity.application.errors import (
     InvalidSetupTokenError,
     InvitationNotSentError,
     LastOwnerError,
+    ModuleSettingsVersionConflictError,
     OwnAccessChangeError,
     PermissionDeniedError,
     RefreshTokenReuseError,
@@ -71,9 +72,12 @@ from restaurant_hub.features.identity.domain.exceptions.errors import (
     InvalidNameError,
     InvalidRoleError,
     InvalidTimezoneError,
+    MissingModuleError,
     MissingTenantError,
     PlatformAdminMembershipError,
     PlatformAdminTenantError,
+    RequiredModuleError,
+    UnknownModuleError,
 )
 
 _log = logging.getLogger(__name__)
@@ -163,6 +167,8 @@ IDENTITY_ERROR_STATUS: Final[dict[type[IdentityFailure], int]] = {
     # Só chega aqui quem já passou da autorização; a mensagem não nomeia ninguém.
     OwnAccessChangeError: HTTP_CONFLICT,
     LastOwnerError: HTTP_CONFLICT,
+    # Stage 13.6 — outra edição dos módulos entrou antes (ADR 13.6.0001).
+    ModuleSettingsVersionConflictError: HTTP_CONFLICT,
     # 422 — invariante de domínio violada pelo conteúdo enviado.
     InvalidEmailError: HTTP_UNPROCESSABLE,
     InvalidRoleError: HTTP_UNPROCESSABLE,
@@ -174,6 +180,10 @@ IDENTITY_ERROR_STATUS: Final[dict[type[IdentityFailure], int]] = {
     CrossTenantError: HTTP_UNPROCESSABLE,
     # Issue #198 — fuso da unidade fora das chaves IANA (ADR 4.1.0005).
     InvalidTimezoneError: HTTP_UNPROCESSABLE,
+    # Stage 13.6 — a escolha de módulos (ADR 13.6.0001).
+    UnknownModuleError: HTTP_UNPROCESSABLE,
+    MissingModuleError: HTTP_UNPROCESSABLE,
+    RequiredModuleError: HTTP_UNPROCESSABLE,
     # Stage 2.7 — papel válido que a fachada não provisiona. Nenhuma rota o alcança;
     # 422 pela mesma razão de `InvalidRoleError`: o conteúdo pedido é recusado.
     RoleNotProvisionableError: HTTP_UNPROCESSABLE,
@@ -336,10 +346,11 @@ def build_error_response(exc: IdentityFailure) -> JSONResponse:
     # A exceção conhecida é `EmailAlreadyRegisteredError` (409), cuja unicidade é
     # global por decisão de kickoff — o sinal ali é o status, não o corpo, e o
     # corpo só ecoa o e-mail que o cliente enviou.
-    return JSONResponse(
-        status_code=status,
-        content={"detail": str(exc), "type": "identity_error"},
-    )
+    content: dict[str, object] = {"detail": str(exc), "type": "identity_error"}
+    if isinstance(exc, ModuleSettingsVersionConflictError):
+        content["expected_version"] = exc.expected_version
+        content["current_version"] = exc.current_version
+    return JSONResponse(status_code=status, content=content)
 
 
 def register_identity_error_handlers(app: FastAPI) -> None:

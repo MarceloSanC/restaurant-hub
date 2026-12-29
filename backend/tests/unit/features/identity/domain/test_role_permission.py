@@ -66,6 +66,7 @@ def test_permission_e_conjunto_fechado() -> None:
         "operate_ordering",
         "manage_attendance",
         "manage_deliveries",
+        "view_module_settings",
     }
 
 
@@ -127,6 +128,7 @@ def test_mapa_de_permissoes_e_total_sobre_todos_os_papeis() -> None:
                 Permission.OPERATE_ORDERING,
                 Permission.MANAGE_ATTENDANCE,
                 Permission.MANAGE_DELIVERIES,
+                Permission.VIEW_MODULE_SETTINGS,
             },
         ),
         (
@@ -148,6 +150,7 @@ def test_mapa_de_permissoes_e_total_sobre_todos_os_papeis() -> None:
                 Permission.OPERATE_ORDERING,
                 Permission.MANAGE_ATTENDANCE,
                 Permission.MANAGE_DELIVERIES,
+                Permission.VIEW_MODULE_SETTINGS,
             },
         ),
         (
@@ -180,6 +183,15 @@ def test_mapa_de_permissoes_e_total_sobre_todos_os_papeis() -> None:
                 Permission.VIEW_SCHEDULE_SETTINGS,
                 Permission.OPERATE_ORDERING,
                 Permission.MANAGE_ATTENDANCE,
+                Permission.VIEW_MODULE_SETTINGS,
+            },
+        ),
+        (
+            Role.EMPLOYEE,
+            {
+                Permission.VIEW_OWN_SCHEDULE,
+                Permission.VIEW_SCHEDULE_SETTINGS,
+                Permission.VIEW_MODULE_SETTINGS,
             },
         ),
     ],
@@ -200,12 +212,13 @@ def test_nenhum_papel_de_restaurante_gerencia_a_plataforma(role: Role) -> None:
 
 
 def test_employee_nao_tem_capacidade_de_gestao() -> None:
-    """O `employee` vê a própria escala (ADR 4.5.0001), lê a configuração (issue #319), marca o
-    que esgotou no cardápio (ADR 11.3.0002) e opera o pedido em mesa (ADR 11.1.0002), só isso."""
+    """O `employee` lê a própria escala (ADR 4.5.0001), a configuração dela (issue #319) e os
+    módulos (Stage 13.6), marca o que esgotou (ADR 11.3.0002) e opera a mesa (ADR 11.1.0002)."""
     assert Role.EMPLOYEE.permissions == frozenset(
         {
             Permission.VIEW_OWN_SCHEDULE,
             Permission.VIEW_SCHEDULE_SETTINGS,
+            Permission.VIEW_MODULE_SETTINGS,
             Permission.OPERATE_MENU,
             Permission.OPERATE_ORDERING,
         }
@@ -356,6 +369,13 @@ def test_todo_papel_do_restaurante_le_a_configuracao_de_escala() -> None:
     )
 
 
+def test_todo_papel_do_restaurante_le_os_modulos_ligados() -> None:
+    """Stage 13.6 (ADR 13.6.0001) — o menu de cada papel depende deles; o `platform_admin`, não."""
+    assert [r for r in Role if Permission.VIEW_MODULE_SETTINGS in r.permissions] == list(
+        _RESTAURANT_ROLES
+    )
+
+
 # --------------------------------------------------------------------------
 # CA2, CA3 — as duas permissões de staff no mapa de papéis
 # --------------------------------------------------------------------------
@@ -402,6 +422,7 @@ def test_tenant_wide_permissions_e_a_lista_esperada_explicita() -> None:
         Permission.VIEW_SCHEDULE_SETTINGS,
         Permission.VIEW_USERS,
         Permission.MANAGE_PRODUCTS,
+        Permission.VIEW_MODULE_SETTINGS,
     }
 
 

@@ -400,3 +400,12 @@ fachada responde pela autorização do seu lado, e os três use cases de billing
 ler. É a primeira leitura da fachada que devolve mais de um restaurante; o consumidor só a pede
 inteira depois de autorizar `manage_platform`. O inventário passa a vinte e seis use cases na pasta,
 onze afetados e quinze exclusões nomeadas. Nota *append-only*; o corpo acima não foi editado.
+
+## Nota — `GetModuleSettingsUseCase` e `UpdateModuleSettingsUseCase` entram como afetados
+
+**2026-12-28 — issue #358 ([ADR 13.6.0001](./13_6_0001-enabled-modules-are-a-versioned-choice-read-against-the-code-list.md)).**
+Ler (`GET /module-settings`) e trocar (`PUT /module-settings`) os módulos ligados do restaurante agem
+por um ator e **autorizam o próprio alvo** como primeira instrução, com `view_module_settings` e
+`manage_tenant` no restaurante do command. Os dois entram em `CENARIOS`, `_MATRIZ_R3` e `_FORMA_R3`
+de `test_use_cases_authorize.py`. O inventário passa a vinte e sete use cases na pasta, treze
+afetados e catorze exclusões nomeadas. Nota *append-only*; o corpo acima não foi editado.

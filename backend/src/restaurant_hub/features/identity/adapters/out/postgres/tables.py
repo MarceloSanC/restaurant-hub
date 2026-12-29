@@ -38,6 +38,7 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     Index,
+    Integer,
     MetaData,
     PrimaryKeyConstraint,
     Table,
@@ -45,7 +46,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
-from sqlalchemy.dialects.postgresql import TIMESTAMP
+from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP
 
 from restaurant_hub.features.identity.application.dtos.setup_tokens import (
     SetupTokenPurpose,
@@ -241,4 +242,22 @@ password_setup_tokens = Table(
     Index("ix_setup_tokens_user_id", "user_id"),
     # `purge_expired` varre por expiração — sem o índice, o expurgo é sequencial.
     Index("ix_setup_tokens_expires_at", "expires_at"),
+)
+
+
+# Stage 13.6 (ADR 13.6.0001) — os módulos ligados. Só tem linha o restaurante que já gravou; os
+# demais recebem o default do código.
+module_settings = Table(
+    "module_settings",
+    identity_metadata,
+    Column("restaurant_id", Text, nullable=False),
+    # A escolha por módulo. Sem `CHECK` da lista de módulos, de propósito: módulo novo não pede
+    # migration, e quem valida o nome é o domínio, na entrada.
+    Column("modules", JSONB, nullable=False),
+    Column("version", Integer, nullable=False),
+    PrimaryKeyConstraint("restaurant_id", name="pk_module_settings"),
+    ForeignKeyConstraint(
+        ["restaurant_id"], ["restaurants.id"], name="fk_module_settings_restaurant"
+    ),
+    CheckConstraint("version >= 1", name="ck_module_settings_version_positive"),
 )

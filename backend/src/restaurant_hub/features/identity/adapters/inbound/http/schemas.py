@@ -43,10 +43,11 @@ mapa de status de `error_handlers.py` — em vez de virar um
 from datetime import datetime
 from typing import Annotated, Self
 
-from pydantic import BaseModel, Field, SecretStr, model_validator
+from pydantic import BaseModel, Field, SecretStr, StrictBool, StrictInt, model_validator
 
 from restaurant_hub.features.identity.application.dtos.account_status import AccountStatus
 from restaurant_hub.features.identity.domain.entities.unit import DEFAULT_TIMEZONE
+from restaurant_hub.features.identity.domain.value_objects.module_settings import ModuleSettings
 
 # Campo de resposta que carrega credencial (nota 4 do módulo). A anotação do campo
 # continua `str` — a marca vai para o `FieldInfo` e para o JSON Schema, não para o
@@ -343,3 +344,28 @@ class SetPasswordRequest(BaseModel):
 
     token: SecretStr
     password: SecretStr
+
+
+# Teto da versão esperada: a seguinte ainda cabe no INTEGER da coluna.
+_MAX_EXPECTED_VERSION = 2**31 - 2
+
+
+class UpdateModuleSettingsRequest(BaseModel):
+    """`PUT /module-settings` — a escolha inteira sobre a versão lida (0: nunca gravada).
+
+    `modules` traz **todos** os módulos que o `GET` devolveu: módulo desconhecido ou faltando é
+    recusado pelo domínio (422).
+    """
+
+    modules: dict[str, StrictBool] = Field(
+        description="Cada módulo do produto e se fica ligado.",
+        examples=[ModuleSettings.default().choices()],
+    )
+    expected_version: StrictInt = Field(ge=0, le=_MAX_EXPECTED_VERSION)
+
+
+class ModuleSettingsResponse(BaseModel):
+    """Os módulos do restaurante; `version` volta na edição como `expected_version`."""
+
+    modules: dict[str, bool]
+    version: int

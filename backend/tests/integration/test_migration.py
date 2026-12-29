@@ -65,6 +65,9 @@ A Stage 12.2 acrescentou a `0018_delivery`: as duas tabelas do BC delivery (ADR 
 
 A Stage 9.4 acrescentou a `0015_invoices`: notas recebidas, ligações de item de fornecedor e o
 tipo `invoice` no livro (ADRs 9.4.0001 e 9.4.0002).
+
+A Stage 13.6 acrescentou a `0023_module_settings`: a tabela `module_settings`, sem backfill
+(ADR 13.6.0001). O `downgrade` de um passo remove só ela.
 """
 
 import logging
@@ -1046,3 +1049,35 @@ def test_a_0015_preserva_o_livro_e_so_volta_sem_lancamento_de_nota(
             conexao.execute(text("DELETE FROM stock_entries"))
             conexao.execute(text("DELETE FROM ingredients"))
         command.upgrade(config, "head")
+
+
+# ---------------------------------------------------------------------------
+# Stage 13.6 — `0023_module_settings` (ADR 13.6.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_0023_cria_module_settings_vazia_e_o_downgrade_remove_so_ela(
+    engine: Engine, database_url: str
+) -> None:
+    """Sem backfill: o restaurante que já existia fica sem linha e recebe o default do código."""
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0023").down_revision
+    assert isinstance(anterior, str), anterior
+    try:
+        command.downgrade(config, "0023")
+        antes = _tabelas(engine)
+        command.downgrade(config, anterior)
+        assert antes - _tabelas(engine) == {"module_settings"}
+        with engine.begin() as conexao:
+            conexao.execute(text("INSERT INTO restaurants (id, name) VALUES ('r-0023', 'R')"))
+        command.upgrade(config, "head")
+        with engine.connect() as conexao:
+            linhas = conexao.execute(
+                text("SELECT count(*) FROM module_settings WHERE restaurant_id = 'r-0023'")
+            ).scalar_one()
+        assert linhas == 0
+    finally:
+        command.upgrade(config, "head")
+        with engine.begin() as conexao:
+            conexao.execute(text("DELETE FROM restaurants WHERE id = 'r-0023'"))

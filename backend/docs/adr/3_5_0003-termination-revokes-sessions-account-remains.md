@@ -268,3 +268,11 @@ Nota *append-only*; o corpo acima não foi editado.
 O `employee` ganhou `operate_menu`: ver o cardápio da unidade e marcar esgotado nela. É a primeira
 escrita dele que não passa pelo registro ativo de staff, então o corte estrutural do §3 não a alcança.
 O que a encerra é desativar a conta (ADR 0.0.0036). Nota *append-only*; o corpo acima não foi editado.
+
+## Nota — o desligado também lê os módulos ligados do restaurante
+
+**2026-12-28 — issue #358.** O `employee` ganhou `view_module_settings` (tenant-wide; [ADR
+13.6.0001](./13_6_0001-enabled-modules-are-a-versioned-choice-read-against-the-code-list.md) §5). Como
+a configuração de escala (nota de 2026-12-27), ela não passa pelo registro ativo de staff: o
+desligado que ainda autentica lê quais módulos o restaurante ligou, dado do restaurante e não
+pessoal. Deixa de ler quando a conta é desativada.

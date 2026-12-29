@@ -1468,6 +1468,8 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         "InvoiceRepository.receive",
         "InvoiceRepository.reverse",
         "SupplierItemLinkRepository.save",
+        # Stage 13.6: grava os módulos ligados sob a versão esperada.
+        "ModuleSettingsRepository.save",
     }
     assert check_layout.is_write("IdentityGateway", "provision_employee_login", portas)
     assert check_layout.is_write("IdentityGateway", "revoke_login_sessions", portas)

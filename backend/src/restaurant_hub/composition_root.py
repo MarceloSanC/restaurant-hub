@@ -177,6 +177,9 @@ from restaurant_hub.features.identity.adapters.inbound.http import (
     error_handlers as error_handlers_module,
 )
 from restaurant_hub.features.identity.adapters.inbound.http import router as router_module
+from restaurant_hub.features.identity.adapters.out.postgres.module_settings_repository import (
+    PostgresModuleSettingsRepository,
+)
 from restaurant_hub.features.identity.adapters.out.postgres.password_setup_token_repository import (
     PostgresPasswordSetupTokenRepository,
 )
@@ -237,6 +240,9 @@ from restaurant_hub.features.identity.application.use_cases.get_account_role imp
 from restaurant_hub.features.identity.application.use_cases.get_login_emails import (
     GetLoginEmailsUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.get_module_settings import (
+    GetModuleSettingsUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.get_my_account import (
     GetMyAccountUseCase,
 )
@@ -284,6 +290,9 @@ from restaurant_hub.features.identity.application.use_cases.set_password_with_to
 )
 from restaurant_hub.features.identity.application.use_cases.start_impersonation import (
     StartImpersonationUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.update_module_settings import (
+    UpdateModuleSettingsUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.update_user_access import (
     UpdateUserAccessUseCase,
@@ -702,6 +711,9 @@ class ApplicationDependencies:
     # chamava `in` (inalcançável por import estático); a #45 o tornou importável
     # e a #47, que moveu o consumidor, o anotou.
     identity_guard: dependencies_module.IdentityGuard
+    # Stage 13.6 — os módulos ligados do restaurante (ADR 13.6.0001).
+    identity_get_module_settings: GetModuleSettingsUseCase
+    identity_update_module_settings: UpdateModuleSettingsUseCase
 
     # --- staff (Stage 3.3) ---------------------------------------------------
     #
@@ -944,6 +956,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     sessions = PostgresSessionRepository(engine)
 
     setup_tokens = PostgresPasswordSetupTokenRepository(engine)
+    module_settings = PostgresModuleSettingsRepository(engine)
     # Stage 2.6 — a unidade de trabalho de identity sobre o MESMO `Engine` dos
     # repositórios acima: é chaveada por ele, e um repositório de outro engine
     # escreveria fora dela em silêncio (ADR 2.6.0001, concept 2.6 R7).
@@ -1292,6 +1305,12 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         ),
         identity_authorize_action=authorize_action,
         identity_guard=guard,
+        identity_get_module_settings=GetModuleSettingsUseCase(
+            module_settings=module_settings, authorizer=authorize_action
+        ),
+        identity_update_module_settings=UpdateModuleSettingsUseCase(
+            module_settings=module_settings, authorizer=authorize_action
+        ),
         staff_create_job_function=CreateJobFunctionUseCase(
             job_functions=staff_job_functions, id_generator=id_generator, guard=staff_access_guard
         ),
@@ -1735,6 +1754,8 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         router_module._get_request_password_reset: (lambda: deps.identity_request_password_reset),
         router_module._get_set_password_with_token: (lambda: deps.identity_set_password_with_token),
         router_module._get_guard: lambda: deps.identity_guard,
+        router_module._get_get_module_settings: lambda: deps.identity_get_module_settings,
+        router_module._get_update_module_settings: lambda: deps.identity_update_module_settings,
     }
 
     # As 17 entradas de staff: os 16 use cases mais o guard. Escritas uma a uma,

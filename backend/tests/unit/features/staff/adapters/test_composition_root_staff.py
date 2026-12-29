@@ -371,8 +371,8 @@ _TOTAL_DE_OVERRIDES_DE_STAFF = 22
 _TOTAL_DE_ROTAS_DE_STAFF = 22
 # 11 desde a issue #258: `GET /me` (ADR 0.0.0026); 13 desde a #282 (ADR 0.0.0029);
 # 14 desde a #236 (o `PATCH` do fuso da unidade).
-# 16 desde a #328; 18 desde a #259 (desativar e reativar conta).
-_TOTAL_DE_ROTAS_DE_IDENTITY = 18
+# 16 desde a #328; 18 desde a #259 (desativar e reativar conta); 20 desde a Stage 13.6 (módulos).
+_TOTAL_DE_ROTAS_DE_IDENTITY = 20
 _PACOTE_HTTP_IDENTITY = "restaurant_hub.features.identity.adapters.inbound.http"
 _PACOTE_HTTP_STAFF = "restaurant_hub.features.staff.adapters.inbound.http"
 # Stage 4.5 — o terceiro router da app; a partição identity/staff subtrai também os pares dele.
@@ -417,6 +417,9 @@ _ROTAS_DE_IDENTITY: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/v1/users/{user_id}/reactivation"),
         ("POST", "/api/v1/users/invitations"),
         ("GET", "/api/v1/me"),
+        # Stage 13.6 (ADR 13.6.0001) — os módulos ligados do restaurante.
+        ("GET", "/api/v1/module-settings"),
+        ("PUT", "/api/v1/module-settings"),
     }
 )
 

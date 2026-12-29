@@ -101,6 +101,9 @@ class Role(StrEnum):
 # funcionário consulta o próprio ponto no sistema oficial (ADR 7.4.0002).
 #
 # `manage_deliveries` (entregas próprias, Stage 12.2) segue a mesma regra (ADR 12.2.0001).
+#
+# `view_module_settings` (Stage 13.6, tenant-wide) é de **todo** papel do restaurante: o menu de
+# cada um depende dos módulos ligados (ADR 13.6.0001).
 _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.PLATFORM_ADMIN: frozenset({Permission.MANAGE_PLATFORM}),
     Role.OWNER: frozenset(
@@ -124,6 +127,7 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.OPERATE_ORDERING,
             Permission.MANAGE_ATTENDANCE,
             Permission.MANAGE_DELIVERIES,
+            Permission.VIEW_MODULE_SETTINGS,
         }
     ),
     Role.MANAGER: frozenset(
@@ -144,6 +148,7 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.OPERATE_ORDERING,
             Permission.MANAGE_ATTENDANCE,
             Permission.MANAGE_DELIVERIES,
+            Permission.VIEW_MODULE_SETTINGS,
         }
     ),
     Role.HR: frozenset(
@@ -173,6 +178,14 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.VIEW_SCHEDULE_SETTINGS,
             Permission.OPERATE_ORDERING,
             Permission.MANAGE_ATTENDANCE,
+            Permission.VIEW_MODULE_SETTINGS,
+        }
+    ),
+    Role.EMPLOYEE: frozenset(
+        {
+            Permission.VIEW_OWN_SCHEDULE,
+            Permission.VIEW_SCHEDULE_SETTINGS,
+            Permission.VIEW_MODULE_SETTINGS,
         }
     ),
 }

@@ -113,6 +113,8 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     # Stage 12.2 — BC delivery: a entrega antes do entregador (`RESTRICT`).
     "deliveries",
     "couriers",
+    # Stage 13.6 — BC identity: os módulos ligados, com FK para `restaurants`.
+    "module_settings",
 )
 
 
