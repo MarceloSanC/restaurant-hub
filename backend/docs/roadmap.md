@@ -232,7 +232,7 @@ graph LR
 | `9.2-inventory-ledger` | Insumos, lançamentos, contagem e saldo por unidade | vertical (inventory) | done | `2.7-identity-application-authorization` |
 | `9.3-nfe-xml-reader` | Leitura do XML da NF-e | application (port) + adapters/out/nfe | draft | — |
 | `9.4-invoice-receiving` | Entrada de estoque pela nota de compra | vertical (inventory) | draft | `9.2-inventory-ledger`, `9.3-nfe-xml-reader` |
-| `9.5-recipes` | Ficha técnica dos produtos | vertical (inventory) + catalog (fachada) | draft | `9.1-catalog-products`, `9.2-inventory-ledger` |
+| `9.5-recipes` | Ficha técnica dos produtos | vertical (inventory) + catalog (fachada) | done | `9.1-catalog-products`, `9.2-inventory-ledger` |
 | `9.6-sales-depletion` | Baixa do estoque pela venda do dia | vertical (inventory) + catalog, pos (fachadas) | draft | `9.5-recipes`, `10.1-daily-sales-import` |
 | `9.7-replenishment-alerts` | Ponto de reposição e avisos | vertical (inventory) | draft | `9.2-inventory-ledger` |
 | `10.1-daily-sales-import` | Venda diária por arquivo, com totais do dia e do mês | vertical (pos) | draft | `2.7-identity-application-authorization` |
@@ -607,6 +607,7 @@ esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que em
 | 2026-12-28 | Steps 9–13 decompostos em 29 Stages em `draft` (9.1 → 13.6), com escopo, ondas de paralelismo e premissas; seis bounded contexts declarados e ADR 0.0.0034 (dono de cada dado). ASSUM-2 respondida em parte: a API do Eyemobile é pública e documentada, falta a chave do restaurante | Decomposição pedida na issue #330 |
 | 2026-12-28 | Stage `9.1-catalog-products` concluída (`done`): BC `catalog` com produto (nome, grupo, ativo, código no PDV), rotas de cadastro, edição e lista, fachada de leitura e permissão `manage_products` (ADRs 9.1.0001 e 9.1.0002, migration `0013`). Step 9 passa a `in_progress` | Execução da Stage 9.1 — issue #340 |
 | 2026-12-28 | Stage `9.2-inventory-ledger` concluída (`done`): cria o BC `inventory` com insumos, livro de lançamentos só de acréscimo, contagem, estorno e saldo por unidade; doc de domínio `inventory/stock-ledger.md`, ADRs 9.2.0001 e 9.2.0002 | Execução da Stage 9.2 — issue #341 |
+| 2026-12-28 | Stage `9.5-recipes` concluída (`done`): ficha técnica por produto em `inventory`, gravada inteira sob versão, lista dos produtos ativos sem ficha, cálculo do consumo pela venda e recusa de apagar insumo em ficha; o produto vem da fachada de `catalog`; doc de domínio `inventory/recipes.md`, ADR 9.5.0001, migration `0022` | Execução da Stage 9.5 — issue #359 |
 
 ## Próxima revisão de roadmap
 
