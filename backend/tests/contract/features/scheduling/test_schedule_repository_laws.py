@@ -15,6 +15,7 @@ duas semanas, vizinha de outra unidade ou de outro tenant) não conta.
 """
 
 import dataclasses
+import itertools
 from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta
 
@@ -58,6 +59,7 @@ from tests.contract.features.scheduling.support import (
     NO_NEIGHBOURS,
     neighbours_now,
     project,
+    project_bands,
     save_as_read,
 )
 
@@ -226,6 +228,8 @@ def test_l_sc5_endereco_de_tres_partes(schedule_repo: ScheduleRepository) -> Non
     assert schedule_repo.find_by_id(_T, UnitId("u2"), ScheduleId("s1")) is None
     assert schedule_repo.list_in_range(_T, UnitId("u2"), _SEG, _SEG) == ()
     assert schedule_repo.list_in_range(TenantId("t2"), _U, _SEG, _SEG) == ()
+    assert schedule_repo.list_days(_T, UnitId("u2"), _SEG, _SEG) == ()
+    assert schedule_repo.list_days(TenantId("t2"), _U, _SEG, _SEG) == ()
     assert schedule_repo.list_ending_before(TenantId("t2"), _U, _SEG + 5 * _SEMANA, 10) == ()
 
 
@@ -268,6 +272,42 @@ def test_l_sc6_recorte_traz_as_que_cruzam_por_first_day(schedule_repo: ScheduleR
     assert [e.id for e in cruzam] == ["s1", "s2"]
     todas = schedule_repo.list_in_range(_T, _U, _SEG - _SEMANA, _SEG + 4 * _SEMANA)
     assert [e.id for e in todas] == ["s1", "s2", "s3"]
+
+
+def test_l_sc10_o_recorte_por_dia_e_a_escala_sem_as_faixas_dos_outros_dias(
+    schedule_repo: ScheduleRepository,
+) -> None:
+    """Todo recorte em volta das duas escalas, contra o agregado inteiro.
+
+    O esperado sai de `list_in_range`, que L-SC6 e L-SC8 já prendem ao gravado. A faixa da
+    madrugada, antes do corte, separa quem recorta por dia civil.
+    """
+    madrugada = datetime.combine(_SEG + _SEMANA, time(2))
+    s1 = _escala_rica("s1").enable_band(
+        ShiftBandId("fm"), TimeRange(start=madrugada, end=madrugada + timedelta(hours=2))
+    )
+    schedule_repo.add(_vizinha("s2", _SEG + _SEMANA), _mudanca())
+    schedule_repo.add(s1, _mudanca())
+    dias = [_SEG + timedelta(days=n) for n in (-1, 0, 1, 5, 6, 7, 8, 13, 14)]
+
+    for primeiro, ultimo in itertools.combinations_with_replacement(dias, 2):
+        esperado = [
+            (
+                escala.period,
+                escala.calendar,
+                project_bands(
+                    f for f in escala.bands if primeiro <= escala.operational_day_of(f) <= ultimo
+                ),
+            )
+            for escala in schedule_repo.list_in_range(_T, _U, primeiro, ultimo)
+        ]
+        lido = [
+            (recorte.period, recorte.calendar, project_bands(recorte.bands))
+            for recorte in schedule_repo.list_days(_T, _U, primeiro, ultimo)
+        ]
+        assert lido == esperado, (primeiro, ultimo)
+    (domingo,) = schedule_repo.list_days(_T, _U, dias[4], dias[4])
+    assert [faixa.id for faixa in domingo.bands] == ["fm"]
 
 
 def test_l_sc7_anteriores_da_mais_recente_ate_o_limite(schedule_repo: ScheduleRepository) -> None:

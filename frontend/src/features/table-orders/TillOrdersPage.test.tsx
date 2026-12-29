@@ -74,7 +74,7 @@ describe('TillOrdersPage', () => {
     await user.click(button(held, /^Marcar como digitado/))
     const dialog = await screen.findByRole('alertdialog', { name: 'O pedido já está digitado no caixa?' })
     await user.click(within(dialog).getByRole('button', { name: 'Marcar como digitado' }))
-    expect(await screen.findByText('Nenhum pedido nesta lista')).toBeInTheDocument()
+    expect(await screen.findByText('Nada para fazer no caixa')).toBeInTheDocument()
     expect(await orders()).toEqual([])
   })
 
@@ -109,7 +109,7 @@ describe('TillOrdersPage', () => {
     const dialog = await screen.findByRole('alertdialog')
     await actOn(2, 'settle', { task: 'type_order', expected_version: 3 })
     await user.click(within(dialog).getByRole('button', { name: 'Marcar como digitado' }))
-    expect(await screen.findByText('Nenhum pedido nesta lista')).toBeInTheDocument()
+    expect(await screen.findByText('Nada para fazer no caixa')).toBeInTheDocument()
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(warned).toHaveBeenCalledWith(expect.stringContaining('veja no caixa se não entrou duas vezes'), expect.anything())
   })
@@ -146,7 +146,7 @@ describe('TillOrdersPage', () => {
     const dialog = await screen.findByRole('alertdialog', { name: 'Este pedido não está mesmo no caixa?' })
     expect(dialog).toHaveTextContent('Olhe o caixa antes.')
     await user.click(within(dialog).getByRole('button', { name: 'Enviar de novo' }))
-    expect(await screen.findByText('Nenhum pedido nesta lista')).toBeInTheDocument()
+    expect(await screen.findByText('Nada para fazer no caixa')).toBeInTheDocument()
     expect(getDb().tillSubmissions[0]).toMatchObject({ state: 'pending', version: 4 })
   })
 
@@ -160,9 +160,31 @@ describe('TillOrdersPage', () => {
     expect(within(mesa).queryByRole('button')).toBeNull()
   })
 
-  it('vazia: não diz que está tudo no caixa, porque a unidade pode não enviar', async () => {
+  it('vazia com o envio ligado: nada a fazer, e ninguém é mandado digitar', async () => {
     await render(() => only())
-    expect(await screen.findByText(/digite lá cada pedido/)).toBeInTheDocument()
+    expect(await screen.findByText('Nada para fazer no caixa')).toBeInTheDocument()
+    expect(screen.queryByText(/digite/)).toBeNull()
+  })
+
+  it('vazia sem envio: manda digitar cada pedido', async () => {
+    await render(() => {
+      only()
+      getDb().shopLinks = []
+    })
+    expect(await screen.findByText('Os pedidos não vão sozinhos para o caixa')).toBeInTheDocument()
+    expect(screen.getByText(/digite no caixa cada pedido/)).toBeInTheDocument()
+  })
+
+  it('vazia sem saber se envia: diz só o que vale nos dois casos', async () => {
+    await render(() => {
+      only()
+      spyOnTransport().intercept((r) => {
+        if (r.url.endsWith('/till-sending')) throw new Error('sem rede')
+        return undefined
+      })
+    })
+    expect(await screen.findByText('Nenhum pedido nesta lista')).toBeInTheDocument()
+    expect(screen.getByText(/digite lá cada pedido/)).toBeInTheDocument()
   })
 
   it('sem permissão na unidade: acesso negado', async () => {

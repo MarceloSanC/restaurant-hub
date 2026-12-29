@@ -54,6 +54,15 @@ class GetCustomerOrdersQuery:
 
 
 @dataclass(frozen=True)
+class GetTillSendingQuery:
+    """Se os pedidos de mesa da unidade vão sozinhos ao caixa."""
+
+    actor: Actor
+    tenant_id: TenantId
+    unit_id: UnitId
+
+
+@dataclass(frozen=True)
 class ListTillOrdersQuery:
     """O que a equipe tem de ver ou fazer no caixa da unidade."""
 

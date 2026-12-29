@@ -76,7 +76,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 
-from sqlalchemy import Connection, Engine, exists, select
+from sqlalchemy import Connection, Engine, Select, exists, select
 from sqlalchemy.exc import IntegrityError
 
 from restaurant_hub.features.staff.adapters.out.postgres import mappers
@@ -415,7 +415,9 @@ class PostgresEmployeeRepository:
             rows = connection.execute(
                 select(employees).where(*conditions).order_by(*_TOTAL_ORDER)
             ).all()
-            return self._build_aggregates(connection, rows)
+            return self._build_aggregates(
+                connection, rows, select(employees.c.id).where(*conditions)
+            )
 
     def exists_by_job_function(self, tenant_id: TenantId, job_function_id: JobFunctionId) -> bool:
         """L-E7 — tenant-wide, **sem join e sem filtro de `active`** (§5.16).
@@ -697,9 +699,15 @@ class PostgresEmployeeRepository:
 
     @staticmethod
     def _build_aggregates(
-        connection: Connection, rows: Sequence[mappers.Row]
+        connection: Connection,
+        rows: Sequence[mappers.Row],
+        scope: Select[tuple[str]] | None = None,
     ) -> tuple[Employee, ...]:
         """Monta N agregados em **quatro** statements, não em `1 + 3N`.
+
+        `scope` é a consulta dos ids de `rows`: a listagem a manda no lugar deles, e o
+        comando não cresce com a equipe. Com 250 ids por comando, cada uma das três
+        leituras levava 45 ms, contra 2 ms das outras (issue #453).
 
         `find_by_id` passa por aqui com uma linha só de propósito: um segundo
         caminho de montagem seria um segundo lugar onde a ordem dos períodos, ou
@@ -709,7 +717,7 @@ class PostgresEmployeeRepository:
         """
         if not rows:
             return ()
-        ids = [row.id for row in rows]
+        ids = scope if scope is not None else [row.id for row in rows]
 
         function_ids: dict[str, list[str]] = defaultdict(list)
         for link in connection.execute(

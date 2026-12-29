@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { apiFetch, configureAuth } from '@/shared/api/client'
-import type { TableOrder, TillOrder } from '@/shared/api/schema'
+import type { TableOrder, TillOrder, TillSending } from '@/shared/api/schema'
 import { fetchTransport, setTransport } from '@/shared/api/transport'
 import { apiFailure, connectStoredSessionAuth, getDb } from '@/test/helpers'
 import { IDS, installMock, loginAs } from '@/test/render'
@@ -61,6 +61,16 @@ describe('lista', () => {
   it('o pendente sem problema só aparece cinco minutos depois da hora', async () => {
     stored(7).due_at = new Date().toISOString()
     expect(await find(7)).toBeUndefined()
+  })
+})
+
+describe('envio', () => {
+  it('diz se a unidade envia: chaves gravadas e unidade ligada a uma loja', async () => {
+    const sending = () => apiFetch<TillSending>(at('/till-sending'))
+    expect(await sending()).toEqual({ sends_orders: true })
+    getDb().posConnections = []
+    expect(await sending()).toEqual({ sends_orders: false })
+    expect((await apiFailure(apiFetch(at('/till-sending', IDS.shopping)))).status).toBe(403)
   })
 })
 

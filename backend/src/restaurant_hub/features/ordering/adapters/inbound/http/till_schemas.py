@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from restaurant_hub.features.ordering.application.dtos.results import (
     TillOrderItemResult,
     TillOrderResult,
+    TillSendingResult,
 )
 from restaurant_hub.features.ordering.domain.value_objects.order_status import OrderStatus
 from restaurant_hub.features.ordering.domain.value_objects.till import (
@@ -32,6 +33,17 @@ class SeenTillOrderRequest(_Request):
     """A versão que a pessoa viu, para tirar da fila ou enviar de novo."""
 
     expected_version: Annotated[int, Field(strict=True)]
+
+
+class TillSendingResponse(BaseModel):
+    """`sends_orders` falso: a unidade não envia, e cada pedido se digita no caixa."""
+
+    sends_orders: bool
+
+    @classmethod
+    def from_result(cls, result: TillSendingResult) -> "TillSendingResponse":
+        """Result → resposta."""
+        return cls(sends_orders=result.sends_orders)
 
 
 class TillOrderItemResponse(BaseModel):

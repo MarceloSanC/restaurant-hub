@@ -5,7 +5,7 @@ when-use: Reference before storing or caching anything in the hub, before exposi
 keywords: [adr, hub, read-model, facade, bc-independence, attendance, scheduling, staff, unknown, null, performance]
 status: accepted
 created_at: 2026-12-28
-updated_at: 2026-12-28
+updated_at: 2026-12-29
 adr_id: 8.1.0001
 decision: 'The hub is a bounded context without tables: it computes the panels on each request from identity, staff, scheduling and timeclock, one named import pair each; timeclock gets an AttendanceReadFacade over GetAttendanceUseCase that receives the actor; ScheduleReadFacade gets a second method with demanded slots; what is not known is null and leaves the comparison together with its planned minutes.'
 context_stage: 8.1-hub-read-models
@@ -67,16 +67,33 @@ Configuração candidata: none · Reversível: sim (nothing is stored)
 - **Measured** with Postgres, October 2026, two shifts and four punches a day per person, median of 8
   requests on a development machine under load: 5 units and 50 people, **1.3 s**; 5 units and 250
   people, 6.6 s; one unit of 50, 1.3 s. About 70% of the time is the attendance report.
-- Each schedule is read twice per request, once by the hub and once by timeclock. If the panels get
-  slow, that is the first thing to remove; then the duplicate check of the `Schedule` entity, which is
-  quadratic. Only after that, storing.
+- **Measured again** in December 2026 (issue #453), same kind of data. Old and new code one after the
+  other, development machine with the CPU at 100% (other work running), median wall time and, in
+  parentheses, CPU time of the API process:
+
+  | Default period (week) | Before | After |
+  |---|---|---|
+  | 5 units, 250 people | 2.7 s (1.5 s) | 2.0 to 2.3 s (0.9 s) |
+  | 1 unit, 250 people | 4.6 s (2.9 s) | 1.4 to 1.5 s (0.8 to 0.9 s) |
+
+  Wall time below 1 s, the target of the issue, was **not** seen: it still needs a run on an idle machine.
+  A month of 5 units and 250 people takes 3.3 to 3.5 s of CPU; what is left grows in line with the data.
+- The cause was the duplicate check of the `Schedule` entity, which compared every assignment with every
+  other on each read. It is a set now, and the report groups the shifts by person once. The facade of
+  scheduling reads only the days asked for (`list_days`), not the whole neighbour weeks. Three tests hold
+  this without a clock: comparisons, passes over the shifts, and SQL that does not grow with the people.
+- Each schedule is still read twice per request, once by the hub and once by timeclock. If the panels get
+  slow again, that is the first thing to remove. Only after that, storing.
+- `schedule_assignments` has no index that starts by the schedule. With a simulated year of history, the
+  read of three weeks took 96 ms, and 2 ms with an index on `(tenant_id, unit_id, schedule_id)`. It was
+  not the cause of the times above, so the index is left for its own change.
 - The numbers follow today's schedule and today's links, not those of the day.
 - An error of a neighbour comes out with the neighbour's type (`unit_timezone_unavailable`, 409), and
   one unit with it blocks the General Unit.
 
 ## References
 
-- Issue #399; `docs/domain/hub/panels.md`; `docs/domain/timeclock/attendance.md` §9.1.
+- Issues #399 and #453; `docs/domain/hub/panels.md`; `docs/domain/timeclock/attendance.md` §9.1.
 - [ADR 0.0.0034](./0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md),
   [ADR 3.5.0001](./3_5_0001-cross-bc-facade-and-gateway-edge.md),
   [ADR 8.2.0001](./8_2_0001-view-hub-per-unit-and-the-general-unit-is-what-the-actor-sees.md).

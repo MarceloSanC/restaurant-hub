@@ -18,15 +18,22 @@ from restaurant_hub.features.ordering.adapters.inbound.http.till_schemas import 
     SeenTillOrderRequest,
     SettleTillOrderRequest,
     TillOrderResponse,
+    TillSendingResponse,
 )
 from restaurant_hub.features.ordering.application.dtos.commands import (
     HoldTillOrderCommand,
     ResendTillOrderCommand,
     SettleTillOrderCommand,
 )
-from restaurant_hub.features.ordering.application.dtos.queries import ListTillOrdersQuery
+from restaurant_hub.features.ordering.application.dtos.queries import (
+    GetTillSendingQuery,
+    ListTillOrdersQuery,
+)
 from restaurant_hub.features.ordering.application.ports.out.access_guard import (
     PERMISSION_OPERATE_ORDERING,
+)
+from restaurant_hub.features.ordering.application.use_cases.get_till_sending import (
+    GetTillSendingUseCase,
 )
 from restaurant_hub.features.ordering.application.use_cases.hold_till_order import (
     HoldTillOrderUseCase,
@@ -46,6 +53,10 @@ router = APIRouter(tags=["ordering"])
 
 _UNIT = "unidade"
 _ORDER = "pedido"
+
+
+def _get_get_till_sending() -> GetTillSendingUseCase:
+    not_wired("ordering_get_till_sending")
 
 
 def _get_hold_till_order() -> HoldTillOrderUseCase:
@@ -71,13 +82,32 @@ def list_till_orders(
     guard: OrderingAccessGuard,
     use_case: Annotated[ListTillOrdersUseCase, Depends(_get_list_till_orders)],
 ) -> list[TillOrderResponse]:
-    """O que falta fazer no caixa, na ordem dos pedidos; vazia na unidade sem PDV ligado."""
+    """O que falta fazer no caixa, na ordem dos pedidos; vazia na unidade sem PDV ligado.
+
+    Qual dos dois casos é a vazia, `till-sending` diz.
+    """
     unit = validate_identifier(unit_id, entity=_UNIT)
     scope = guard.authorize(actor, PERMISSION_OPERATE_ORDERING, unit_id=unit)
     result = use_case.execute(
         ListTillOrdersQuery(actor=actor, tenant_id=scope.tenant_id, unit_id=UnitId(unit))
     )
     return [TillOrderResponse.from_result(item) for item in result]
+
+
+@router.get("/units/{unit_id}/till-sending", response_model=TillSendingResponse)
+def get_till_sending(
+    unit_id: str,
+    actor: CurrentActor,
+    guard: OrderingAccessGuard,
+    use_case: Annotated[GetTillSendingUseCase, Depends(_get_get_till_sending)],
+) -> TillSendingResponse:
+    """Se os pedidos de mesa desta unidade vão sozinhos ao caixa; não diz por que não vão."""
+    unit = validate_identifier(unit_id, entity=_UNIT)
+    scope = guard.authorize(actor, PERMISSION_OPERATE_ORDERING, unit_id=unit)
+    result = use_case.execute(
+        GetTillSendingQuery(actor=actor, tenant_id=scope.tenant_id, unit_id=UnitId(unit))
+    )
+    return TillSendingResponse.from_result(result)
 
 
 @router.post(

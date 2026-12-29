@@ -631,3 +631,33 @@ def test_so_worked_minutes_of_devolve_minutos_trabalhados() -> None:
         chave for chave, rotulo in _MEMBROS_INTEIROS.items() if rotulo == "minutos trabalhados"
     ]
     assert trabalhados == [(Schedule, "worked_minutes_of")]
+
+
+# --- custo da reidratação (issue #453) -------------------------------------------------
+
+
+class _IdContado(str):
+    """Um id que conta as comparações: o custo sem relógio, que oscila com a carga da máquina."""
+
+    comparacoes = 0
+
+    def __eq__(self, other: object) -> bool:
+        type(self).comparacoes += 1
+        return super().__eq__(other)
+
+    __hash__ = str.__hash__
+
+
+def test_construir_a_escala_nao_compara_cada_alocacao_com_todas_as_outras() -> None:
+    # Uma pessoa por demanda, para que a conta seja só da faixa e da raiz: par a par, 200
+    # pessoas dariam 19.900 comparações em cada uma.
+    pessoas = 200
+    demandas = tuple(
+        _dem(f"d{n}", f"funcao-{n}", _aloc(_IdContado(f"a{n}"), _IdContado(f"p{n}")))
+        for n in range(pessoas)
+    )
+    _IdContado.comparacoes = 0
+
+    _escala(_faixa("f1", _as(_SEXTA, 16), 8, *demandas))
+
+    assert _IdContado.comparacoes <= pessoas

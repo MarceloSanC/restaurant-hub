@@ -89,6 +89,11 @@ class _Unidade:
         lista: list[dict[str, Any]] = await self.pede("GET", "/till-orders")
         return lista
 
+    async def vai_sozinho(self) -> bool:
+        resposta: dict[str, Any] = await self.pede("GET", "/till-sending")
+        assert list(resposta) == ["sends_orders"]
+        return bool(resposta["sends_orders"])
+
     def envia(self) -> int:
         """O comando `send-table-orders`, com a configuração do teste."""
         return cli.run(wire_command_dependencies(self._settings).table_order_sending)
@@ -123,7 +128,9 @@ async def test_sem_pdv_ligado_a_mesa_funciona_sem_pendencia(
     pedido = await unidade.lanca(moqueca)
 
     assert unidade.envia() == 0
-    assert await unidade.caixa() == []
+    assert (await unidade.caixa(), await unidade.vai_sozinho()) == ([], False)
+    await unidade.liga_o_pdv()
+    assert (await unidade.caixa(), await unidade.vai_sozinho()) == ([], True)
     await unidade.muda(pedido, "preparing", "ready", "delivered")
     await unidade.pede("POST", f"/table-services/{pedido['service_id']}/close")
     assert pdv.posts == 0
@@ -216,3 +223,5 @@ async def test_a_lista_do_caixa_e_so_de_quem_alcanca_a_unidade(
     assert (await client.get(caminho)).status_code == HTTPStatus.UNAUTHORIZED
     outra = await client.get(f"{API}/units/de-outro/till-orders", headers=auth(cenario.manager))
     assert outra.status_code == HTTPStatus.FORBIDDEN
+    envio = await client.get(f"{API}/units/de-outro/till-sending", headers=auth(cenario.manager))
+    assert envio.status_code == HTTPStatus.FORBIDDEN

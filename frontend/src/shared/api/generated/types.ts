@@ -1915,8 +1915,30 @@ export interface paths {
         /**
          * List Till Orders
          * @description O que falta fazer no caixa, na ordem dos pedidos; vazia na unidade sem PDV ligado.
+         *
+         *     Qual dos dois casos é a vazia, `till-sending` diz.
          */
         get: operations["list_till_orders_api_v1_units__unit_id__till_orders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/till-sending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Till Sending
+         * @description Se os pedidos de mesa desta unidade vão sozinhos ao caixa; não diz por que não vão.
+         */
+        get: operations["get_till_sending_api_v1_units__unit_id__till_sending_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6178,6 +6200,14 @@ export interface components {
          */
         TillProblem: "unavailable" | "busy" | "keys_refused" | "not_connected" | "no_open_event" | "refused" | "answer_lost" | "no_pos_code" | "late" | "held";
         /**
+         * TillSendingResponse
+         * @description `sends_orders` falso: a unidade não envia, e cada pedido se digita no caixa.
+         */
+        TillSendingResponse: {
+            /** Sends Orders */
+            sends_orders: boolean;
+        };
+        /**
          * TillState
          * @description Onde o envio do pedido está.
          * @enum {string}
@@ -9765,6 +9795,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TillOrderResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_till_sending_api_v1_units__unit_id__till_sending_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TillSendingResponse"];
                 };
             };
             /** @description Validation Error */

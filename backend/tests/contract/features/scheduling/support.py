@@ -18,6 +18,7 @@ vagas pelo próprio port (`list_in_range`), com a regra de `neighbours_of` da ap
 que não são sobre L-SC9 o passam ao `save`; os de L-SC9 montam o esperado à mão.
 """
 
+from collections.abc import Iterable
 from datetime import timedelta
 from typing import Any
 
@@ -38,6 +39,7 @@ from restaurant_hub.features.scheduling.application.ports.out.schedule_repositor
     ScheduleRepository,
 )
 from restaurant_hub.features.scheduling.domain.entities.schedule import Schedule
+from restaurant_hub.features.scheduling.domain.entities.shift_band import ShiftBand
 from restaurant_hub.features.scheduling.domain.value_objects.validation_config import PolicyRule
 
 Projection = tuple[object, ...]
@@ -54,33 +56,38 @@ def project(schedule: Schedule) -> Projection:
         schedule.calendar.week_start.value,
         schedule.calendar.day_cutoff.at,
         schedule.version,
-        tuple(
-            (
-                band.id,
-                band.time_range.start,
-                band.time_range.end,
-                band.time_range.break_minutes,
-                tuple(
-                    (
-                        demand.id,
-                        demand.job_function_id,
-                        demand.quantity.value,
-                        tuple(
-                            (
-                                assignment.id,
-                                assignment.employee_id,
-                                assignment.counts_toward_workload,
-                                assignment.function_exception,
-                                assignment.break_minutes,
-                            )
-                            for assignment in demand.assignments
-                        ),
-                    )
-                    for demand in band.demands
-                ),
-            )
-            for band in schedule.bands
-        ),
+        project_bands(schedule.bands),
+    )
+
+
+def project_bands(bands: Iterable[ShiftBand]) -> Projection:
+    """As faixas em primitivos, com as demandas e as alocações."""
+    return tuple(
+        (
+            band.id,
+            band.time_range.start,
+            band.time_range.end,
+            band.time_range.break_minutes,
+            tuple(
+                (
+                    demand.id,
+                    demand.job_function_id,
+                    demand.quantity.value,
+                    tuple(
+                        (
+                            assignment.id,
+                            assignment.employee_id,
+                            assignment.counts_toward_workload,
+                            assignment.function_exception,
+                            assignment.break_minutes,
+                        )
+                        for assignment in demand.assignments
+                    ),
+                )
+                for demand in band.demands
+            ),
+        )
+        for band in bands
     )
 
 

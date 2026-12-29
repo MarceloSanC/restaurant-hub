@@ -32,6 +32,7 @@ _LIST = "/units/u1/till-orders"
 # nome → (método, caminho, corpo, status), com `o1` sem resposta do PDV na versão 3.
 _ROUTES: dict[str, tuple[str, str, Any, HTTPStatus]] = {
     "list_till_orders": ("GET", _LIST, None, HTTPStatus.OK),
+    "get_till_sending": ("GET", "/units/u1/till-sending", None, HTTPStatus.OK),
     "settle_till_order": (
         "POST",
         f"{_LIST}/o1/settle",
@@ -129,6 +130,15 @@ def test_identificador_invalido_no_path_e_422_sem_autorizar(
         )
         assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY, response.text
         assert world.guard.calls == ["authenticate"]
+
+
+def test_diz_se_a_unidade_envia_e_mais_nada(client: TestClient, world: World) -> None:
+    """Pedido 444a: a lista vazia não distingue sem pendência de sem envio."""
+    assert client.get("/units/u1/till-sending", headers=_ANA).json() == {"sends_orders": True}
+
+    world.till.connected.clear()
+
+    assert client.get("/units/u1/till-sending", headers=_ANA).json() == {"sends_orders": False}
 
 
 def test_a_lista_diz_o_que_fazer_e_o_que_digitar(client: TestClient) -> None:
