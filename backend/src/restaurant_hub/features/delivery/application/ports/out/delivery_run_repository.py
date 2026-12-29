@@ -11,6 +11,7 @@
   entrega **depois** de travá-la, e grava as duas. De dois desfechos simultâneos na mesma saída,
   valem os dois.
 - **L-RU5 — a lista é o intervalo `[start, end)` da criação**, como L-DE3.
+- **L-RU6 — o que ficou aberto**, como L-DE6: em montagem ou em rota.
 """
 
 from collections.abc import Callable, Sequence
@@ -69,4 +70,10 @@ class DeliveryRunRepository(Protocol):
         self, tenant_id: TenantId, unit_id: UnitId, start: datetime, end: datetime
     ) -> tuple[DeliveryRun, ...]:
         """As saídas da unidade abertas em `[start, end)` (L-RU5)."""
+        ...
+
+    def list_open_created_before(
+        self, tenant_id: TenantId, unit_id: UnitId, before: datetime, limit: int
+    ) -> tuple[tuple[DeliveryRun, ...], int]:
+        """As criadas antes do instante e ainda abertas, e quantas são ao todo (L-RU6)."""
         ...

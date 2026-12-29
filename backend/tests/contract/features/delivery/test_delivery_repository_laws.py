@@ -186,3 +186,31 @@ def test_quem_leu_antes_de_apagar_nao_regrava_o_cliente(world: World) -> None:
 
 def _erase(world: World, until: datetime) -> int:
     return world.deliveries.erase_customer_data(until)
+
+
+def test_o_que_ficou_aberto_antes_do_instante_as_mais_recentes_e_o_total(world: World) -> None:
+    """L-DE6."""
+    world.couriers.add(courier())
+    for id_, created_at in (
+        ("oldest", CREATED - 2 * _TICK),
+        ("b", CREATED - _TICK),
+        ("B", CREATED - _TICK),
+        ("now", CREATED),
+    ):
+        world.deliveries.add(delivery(id_, created_at=created_at))
+    world.deliveries.add(
+        delivery("route", created_at=CREATED - 3 * _TICK).dispatch(courier(), LEFT)
+    )
+    world.deliveries.add(
+        delivery("closed", created_at=CREATED - _TICK).fail(NotDeliveredReason.OTHER, ENDED)
+    )
+    world.deliveries.add(delivery("x1", unit=U2, created_at=CREATED - _TICK))
+    world.deliveries.add(delivery("x2", tenant=T2, created_at=CREATED - _TICK))
+
+    def listed(before: datetime, limit: int) -> tuple[list[str], int]:
+        found, total = world.deliveries.list_open_created_before(T1, U1, before, limit)
+        return [d.id for d in found], total
+
+    assert listed(CREATED, 9) == (["route", "oldest", "B", "b"], 4)
+    assert listed(CREATED, 3) == (["oldest", "B", "b"], 4)
+    assert listed(CREATED - 3 * _TICK, 9) == ([], 0)

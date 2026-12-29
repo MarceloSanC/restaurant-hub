@@ -88,8 +88,14 @@ não entregue ──► pendente   (só ao entrar em outra saída, §8)
 ## 5. Lista do dia
 
 O dia é o do calendário no **fuso da unidade**, e a entrega pertence ao dia em que foi digitada. A
-que foi digitada às 23h50 e ainda está em rota à 0h10 aparece na lista do dia anterior. A saída segue
-a mesma regra, pelo momento em que foi aberta. A nova tentativa não muda o dia da entrega.
+saída segue a mesma regra, pelo momento em que foi aberta. A nova tentativa não muda o dia da entrega.
+
+**A lista de hoje traz também, à parte, o que ainda está aberto de dias anteriores**: a entrega
+pendente ou em rota e a saída em montagem ou em rota. A saída que foi para a rua às 23h continua na
+tela às 0h01, e o dia dela não muda. A lista de um dia passado não tem essa parte.
+
+O que foi esquecido aberto não tem prazo para sumir. Vêm no máximo as 50 mais recentes, com o total
+de todas: encerradas estas, aparecem as mais antigas.
 
 ## 6. Quem pode
 

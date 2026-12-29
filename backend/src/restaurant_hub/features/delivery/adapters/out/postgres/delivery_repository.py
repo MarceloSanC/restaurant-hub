@@ -1,9 +1,9 @@
-"""Adapter Postgres de `DeliveryRepository` — L-DE1 a L-DE5. Uma transação por método."""
+"""Adapter Postgres de `DeliveryRepository` — L-DE1 a L-DE6. Uma transação por método."""
 
 from collections.abc import Collection
 from datetime import datetime
 
-from sqlalchemy import Connection, Engine, select
+from sqlalchemy import Connection, Engine, func, select
 
 from restaurant_hub.features.delivery.adapters.out.postgres import mappers
 from restaurant_hub.features.delivery.adapters.out.postgres._versioned_update import (
@@ -112,6 +112,25 @@ class PostgresDeliveryRepository:
                 .order_by(deliveries.c.created_at, deliveries.c.id.collate("C"))
             ).all()
         return tuple(mappers.row_to_delivery(row) for row in rows)
+
+    def list_open_created_before(
+        self, tenant_id: TenantId, unit_id: UnitId, before: datetime, limit: int
+    ) -> tuple[tuple[Delivery, ...], int]:
+        """L-DE6 — o total sai da mesma leitura, antes do corte."""
+        with self._engine.connect() as connection:
+            rows = connection.execute(
+                select(deliveries, func.count().over().label("total"))
+                .where(
+                    deliveries.c.tenant_id == tenant_id,
+                    deliveries.c.unit_id == unit_id,
+                    deliveries.c.created_at < before,
+                    deliveries.c.finished_at.is_(None),
+                )
+                .order_by(deliveries.c.created_at.desc(), deliveries.c.id.collate("C").desc())
+                .limit(limit)
+            ).all()
+        found = tuple(mappers.row_to_delivery(row) for row in reversed(rows))
+        return found, rows[0].total if rows else 0
 
     def erase_customer_data(self, created_until: datetime) -> int:
         """L-DE4 — numa instrução só, para todos os restaurantes."""

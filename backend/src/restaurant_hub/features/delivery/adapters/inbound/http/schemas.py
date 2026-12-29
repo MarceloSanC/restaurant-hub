@@ -226,10 +226,16 @@ class DeliveryResponse(BaseModel):
 
 
 class DeliveryDayResponse(BaseModel):
-    """As entregas digitadas num dia da unidade; `day` diz qual, no calendário dela."""
+    """As entregas digitadas num dia da unidade; `day` diz qual, no calendário dela.
+
+    `open_from_previous_days` só vem preenchida na lista de hoje: as digitadas antes que ainda não
+    terminaram, no máximo as 50 mais recentes. O total conta todas.
+    """
 
     day: date
     deliveries: list[DeliveryResponse]
+    open_from_previous_days: list[DeliveryResponse]
+    open_from_previous_days_total: int
 
     @classmethod
     def from_result(cls, result: DeliveryDayResult) -> "DeliveryDayResponse":
@@ -237,6 +243,10 @@ class DeliveryDayResponse(BaseModel):
         return cls(
             day=result.day,
             deliveries=[DeliveryResponse.from_result(item) for item in result.deliveries],
+            open_from_previous_days=[
+                DeliveryResponse.from_result(item) for item in result.open_from_previous_days
+            ],
+            open_from_previous_days_total=result.open_from_previous_days_total,
         )
 
 
@@ -295,15 +305,28 @@ class RunResponse(BaseModel):
 
 
 class RunDayResponse(BaseModel):
-    """As saídas abertas num dia da unidade; `day` diz qual, no calendário dela."""
+    """As saídas abertas num dia da unidade; `day` diz qual, no calendário dela.
+
+    `open_from_previous_days` só vem preenchida na lista de hoje: as de dias anteriores ainda em
+    montagem ou em rota, no máximo as 50 mais recentes. O total conta todas.
+    """
 
     day: date
     runs: list[RunResponse]
+    open_from_previous_days: list[RunResponse]
+    open_from_previous_days_total: int
 
     @classmethod
     def from_result(cls, result: RunDayResult) -> "RunDayResponse":
         """Result → resposta."""
-        return cls(day=result.day, runs=[RunResponse.from_result(run) for run in result.runs])
+        return cls(
+            day=result.day,
+            runs=[RunResponse.from_result(run) for run in result.runs],
+            open_from_previous_days=[
+                RunResponse.from_result(run) for run in result.open_from_previous_days
+            ],
+            open_from_previous_days_total=result.open_from_previous_days_total,
+        )
 
 
 class IssuedCourierLinkResponse(BaseModel):

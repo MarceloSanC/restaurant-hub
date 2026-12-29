@@ -1,4 +1,4 @@
-"""Adapter Postgres de `DeliveryRunRepository` — L-RU1 a L-RU5 (ADR 12.3.0001).
+"""Adapter Postgres de `DeliveryRunRepository` — L-RU1 a L-RU6 (ADR 12.3.0001).
 
 **A ordem dos locks é uma só: as entregas, por id, e depois a saída.** Entram também as que a
 gravação **retira**: o índice único faz esperar por quem as apagou e ainda não confirmou, e duas
@@ -9,7 +9,7 @@ from collections.abc import Callable, Sequence
 from datetime import datetime
 from itertools import groupby
 
-from sqlalchemy import ColumnElement, Connection, Engine, or_, select
+from sqlalchemy import ColumnElement, Connection, Engine, func, or_, select
 
 from restaurant_hub.features.delivery.adapters.out.postgres import mappers
 from restaurant_hub.features.delivery.adapters.out.postgres._versioned_update import (
@@ -108,6 +108,29 @@ class PostgresDeliveryRunRepository:
                 delivery_runs.c.created_at >= start,
                 delivery_runs.c.created_at < end,
             )
+
+    def list_open_created_before(
+        self, tenant_id: TenantId, unit_id: UnitId, before: datetime, limit: int
+    ) -> tuple[tuple[DeliveryRun, ...], int]:
+        """L-RU6 — o corte é em saídas, e por isso vem antes da junção com as paradas."""
+        with self._engine.connect() as connection:
+            # As duas leituras enxergam o mesmo instante: a encerrada entre elas voltaria aqui.
+            connection.execution_options(isolation_level="REPEATABLE READ")
+            newest = connection.execute(
+                select(delivery_runs.c.id, func.count().over().label("total"))
+                .where(
+                    delivery_runs.c.tenant_id == tenant_id,
+                    delivery_runs.c.unit_id == unit_id,
+                    delivery_runs.c.created_at < before,
+                    delivery_runs.c.finished_at.is_(None),
+                )
+                .order_by(delivery_runs.c.created_at.desc(), delivery_runs.c.id.collate("C").desc())
+                .limit(limit)
+            ).all()
+            if not newest:
+                return (), 0
+            runs = _select_runs(connection, delivery_runs.c.id.in_([row.id for row in newest]))
+        return runs, newest[0].total
 
     def _write(self, operation: str, write: Callable[[Connection], None]) -> None:
         def in_one_transaction() -> None:
