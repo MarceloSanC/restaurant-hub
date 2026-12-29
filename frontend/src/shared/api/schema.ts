@@ -288,7 +288,7 @@ export type CreateProductRequest = Schemas['CreateProductRequest']
 /** O `PUT` grava o cadastro inteiro sobre a versão lida; desativar é `active: false`. */
 export type UpdateProductRequest = Schemas['UpdateProductRequest']
 
-// ── inventory: insumos e livro de estoque (Stage 9.2 do backend) ────────────
+// ── inventory: insumos, livro de estoque, nota de compra e ficha técnica (Stages 9.2 a 9.5 do backend) ──
 // Quantidade viaja em texto decimal com ponto (`"12.500"`), nos dois sentidos.
 export type Measure = Schemas['Measure']
 export type IngredientResponse = Schemas['IngredientResponse']
@@ -296,13 +296,25 @@ export type CreateIngredientRequest = Schemas['CreateIngredientRequest']
 export type RenameIngredientRequest = Schemas['RenameIngredientRequest']
 /** Um insumo do restaurante e o saldo dele na unidade. */
 export type StockItem = Schemas['StockItemResponse']
-/** `kind` sai como `string` no OpenAPI; no fio são estes quatro. */
-export type StockEntryKind = 'receipt' | 'loss' | 'count' | 'reversal'
+/** `kind` sai como `string` no OpenAPI; no fio são estes. `invoice` traz `invoice_id` e só sai com a nota inteira. */
+export type StockEntryKind = 'receipt' | 'loss' | 'count' | 'reversal' | 'invoice'
 /** Um lançamento do livro; na contagem, `balance_after` é o contado e `delta`, a diferença. */
 export type StockEntry = Omit<Schemas['StockEntryResponse'], 'kind'> & { kind: StockEntryKind }
 export type RecordMovementRequest = Schemas['RecordMovementRequest']
 export type RecordCountRequest = Schemas['RecordCountRequest']
 export type ReverseEntryRequest = Schemas['ReverseEntryRequest']
+/** A ficha de um produto; `version` zero é "nunca teve ficha" e volta como `expected_version`. */
+export type Recipe = Schemas['RecipeResponse']
+/** A ficha inteira substitui a anterior; sem itens, o produto volta a contar como sem ficha. */
+export type SaveRecipeRequest = Schemas['SaveRecipeRequest']
+export type ProductWithoutRecipe = Schemas['ProductWithoutRecipeResponse']
+/** A nota lida, sem nada gravado. */
+export type InvoicePreview = Schemas['InvoicePreviewResponse']
+/** `pending`: falta ligar o item, ou o fator dele não converte a quantidade. */
+export type InvoiceItemPreview = Schemas['InvoiceItemPreviewResponse']
+export type ReceivedInvoice = Schemas['ReceivedInvoiceResponse']
+export type LinkSupplierItemRequest = Schemas['LinkSupplierItemRequest']
+export type SupplierItemLink = Schemas['SupplierItemLinkResponse']
 
 // ── servidor ────────────────────────────────────────────────────────────────
 /** `GET /health`, na raiz do servidor e sem credencial; `unavailable` vem com 503 (ADR 0.0.0033 do backend). */

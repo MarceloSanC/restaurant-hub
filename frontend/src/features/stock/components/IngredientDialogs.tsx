@@ -11,10 +11,9 @@ import { Field, FieldGroup, FormError } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
 import { toast } from '@/shared/ui/misc'
 import { Select } from '@/shared/ui/select'
+import { MEASURES, useRefreshStock } from '@/entities/inventory'
 import { stockApi } from '../api'
-import { useRefreshStock } from '../hooks'
 import { stockErrorMessage } from '../lib/messages'
-import { MEASURES } from '../lib/quantity'
 import {
   INGREDIENT_NAME_MAX,
   newIngredientSchema,

@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react'
 import type { Measure } from '@/shared/api/schema'
 import { cn } from '@/shared/lib/utils'
 import { Input } from '@/shared/ui/input'
-import { UNIT_LABEL } from '../lib/quantity'
+import { UNIT_LABEL } from './quantity'
 
 /** Campo de quantidade: teclado numérico com vírgula no celular e a medida escrita dentro do campo. */
 export function QuantityInput({ measure, className, ...props }: { measure: Measure } & ComponentProps<'input'>) {

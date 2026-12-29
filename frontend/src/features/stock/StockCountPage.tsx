@@ -11,12 +11,10 @@ import { Input } from '@/shared/ui/input'
 import { Page, PageHeader } from '@/shared/ui/page'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
+import { formatQuantity, parseQuantity, QuantityInput, useRefreshStock, useStock } from '@/entities/inventory'
 import { useSession } from '@/entities/session'
 import { stockApi } from './api'
-import { QuantityInput } from './components/QuantityInput'
-import { useRefreshStock, useStock } from './hooks'
 import { stockErrorMessage } from './lib/messages'
-import { formatQuantity, parseQuantity } from './lib/quantity'
 
 const FORBIDDEN = new ApiError({ status: 403, type: 'forbidden' })
 

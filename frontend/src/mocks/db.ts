@@ -138,6 +138,38 @@ export interface MockStockEntry {
   recorded_at: string
   note: string | null
   reverses: number | null
+  /** Ausente no banco salvo pelo navegador antes da nota de compra existir. */
+  invoice_id?: string | null
+}
+
+/** Quantidades em milésimos, por porção vendida. */
+export interface MockRecipe {
+  product_id: string
+  items: Array<{ ingredient_id: string; quantity: number }>
+  version: number
+}
+
+export interface MockInvoice {
+  id: string
+  tenant_id: string
+  unit_id: string
+  access_key: string
+  supplier_tax_id: string
+  supplier_name: string
+  issued_at: string
+  received_by: string
+  received_at: string
+  reversed_by: string | null
+  reversed_at: string | null
+}
+
+export interface MockSupplierItemLink {
+  unit_id: string
+  supplier_tax_id: string
+  item_code: string
+  item_unit: string
+  ingredient_id: string
+  factor: string
 }
 
 export interface MockEmail {
@@ -165,6 +197,9 @@ export interface MockDb {
   products: MockProduct[]
   ingredients: MockIngredient[]
   stockEntries: MockStockEntry[]
+  recipes: MockRecipe[]
+  invoices: MockInvoice[]
+  supplierItemLinks: MockSupplierItemLink[]
   outbox: MockEmail[]
 }
 

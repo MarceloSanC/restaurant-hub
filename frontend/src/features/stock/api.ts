@@ -6,7 +6,6 @@ import type {
   RecordMovementRequest,
   ReverseEntryRequest,
   StockEntry,
-  StockItem,
 } from '@/shared/api/schema'
 
 const unitPath = (unitId: string) => `/units/${encodeURIComponent(unitId)}`
@@ -15,11 +14,8 @@ const ledgerPath = (unitId: string, ingredientId: string) => `${unitPath(unitId)
 /** Lançamentos por página do histórico (o default do backend; o teto é 200). */
 export const ENTRIES_PAGE_SIZE = 50
 
-/** Estoque de insumos (Stage 9.2 do backend): `manage_stock` na unidade; renomear é do dono. */
+/** O que se lança no estoque (Stage 9.2 do backend): `manage_stock` na unidade; renomear é do dono. A lista é da entity. */
 export const stockApi = {
-  /** Todo insumo do restaurante, com o saldo nesta unidade. */
-  list: (unitId: string) => apiFetch<StockItem[]>(`${unitPath(unitId)}/stock`),
-
   /** Do mais recente para o mais antigo; `before` é o menor número da página anterior. */
   entries: (unitId: string, ingredientId: string, before?: number) =>
     apiFetch<StockEntry[]>(`${ledgerPath(unitId, ingredientId)}/entries`, { query: { before, limit: ENTRIES_PAGE_SIZE } }),
@@ -41,10 +37,4 @@ export const stockApi = {
   /** Só sem lançamento em nenhuma unidade (409). */
   deleteIngredient: (unitId: string, ingredientId: string) =>
     apiFetch<void>(`${unitPath(unitId)}/ingredients/${encodeURIComponent(ingredientId)}`, { method: 'DELETE' }),
-}
-
-export const stockKeys = {
-  all: ['stock'] as const,
-  list: (unitId: string) => ['stock', unitId, 'list'] as const,
-  entries: (unitId: string, ingredientId: string) => ['stock', unitId, 'entries', ingredientId] as const,
 }

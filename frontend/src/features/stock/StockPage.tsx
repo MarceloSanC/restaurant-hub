@@ -11,13 +11,13 @@ import { Input } from '@/shared/ui/input'
 import { Page, PageHeader } from '@/shared/ui/page'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
+import { useStock } from '@/entities/inventory'
 import { useSession } from '@/entities/session'
 import { useCurrentUnit } from '@/entities/workspace'
 import { HistorySheet } from './components/HistorySheet'
 import { IngredientCard } from './components/IngredientCard'
 import { NewIngredientDialog } from './components/IngredientDialogs'
 import { MovementDialog, type Movement } from './components/MovementDialog'
-import { useStock } from './hooks'
 
 const FORBIDDEN = new ApiError({ status: 403, type: 'forbidden' })
 /** Busca, filtro e insumo aberto na URL: o link abre a mesma tela, e o "voltar" fecha o histórico. */
