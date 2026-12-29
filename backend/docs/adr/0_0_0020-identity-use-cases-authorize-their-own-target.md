@@ -400,3 +400,14 @@ fachada responde pela autorização do seu lado, e os três use cases de billing
 ler. É a primeira leitura da fachada que devolve mais de um restaurante; o consumidor só a pede
 inteira depois de autorizar `manage_platform`. O inventário passa a vinte e seis use cases na pasta,
 onze afetados e quinze exclusões nomeadas. Nota *append-only*; o corpo acima não foi editado.
+
+## Nota — o cadastro público entra como exclusão nomeada
+
+**2026-12-28 — Stage 13.5 ([ADR 13.5.0001](./13_5_0001-self-signup-is-a-pending-record-until-the-email-is-confirmed.md) §8).**
+`CheckEmailRegisteredUseCase` e `OpenRestaurantUseCase` ficam **fora**, facade-only, atrás de
+`IdentitySignupFacade`. Diferente das anteriores, quem chama a fachada **também não autoriza**: não
+há ator, e a autoridade é o link que chegou à caixa do dono. Por isso `OpenRestaurantUseCase` fixa o
+papel e só cria restaurante novo. O inventário passa a vinte e oito use cases na pasta, onze afetados
+e dezessete exclusões nomeadas. Em billing, `RequestSignupUseCase` e `ConfirmSignupUseCase` são
+exclusões pelo mesmo motivo, na varredura do próprio módulo. Nota *append-only*; o corpo acima não
+foi editado.
