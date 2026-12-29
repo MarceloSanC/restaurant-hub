@@ -33,6 +33,8 @@ _DE_DOMINIO = frozenset(
         "UserNotVisibleError",
         "OwnAccessChangeError",
         "LastOwnerError",
+        # Issue #451 (ADR 0.0.0040) — consertar o convite de quem já definiu a senha.
+        "AccountNotPendingError",
     }
 )
 
@@ -132,6 +134,8 @@ def test_modulo_declara_as_excecoes_esperadas() -> None:
         "UserNotVisibleError",
         "OwnAccessChangeError",
         "LastOwnerError",
+        # Issue #451 (ADR 0.0.0040) — consertar o convite de quem já definiu a senha.
+        "AccountNotPendingError",
         # Stage 13.6 (ADR 13.6.0001).
         "ModuleSettingsVersionConflictError",
         # Issue #75 — ator que identity não emitiu (ADR 0.0.0037).

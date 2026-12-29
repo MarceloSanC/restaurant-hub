@@ -407,6 +407,9 @@ from restaurant_hub.features.identity.application.use_cases.change_unit_timezone
 from restaurant_hub.features.identity.application.use_cases.check_email_registered import (
     CheckEmailRegisteredUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.correct_owner_email import (
+    CorrectOwnerEmailUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.create_unit import (
     CreateUnitUseCase,
 )
@@ -1109,6 +1112,7 @@ class ApplicationDependencies:
     identity_change_account_status: ChangeAccountStatusUseCase
     identity_invite_user: InviteUserUseCase
     identity_invite_owner: InviteOwnerUseCase
+    identity_correct_owner_email: CorrectOwnerEmailUseCase
     identity_request_password_reset: RequestPasswordResetUseCase
     identity_set_password_with_token: SetPasswordWithTokenUseCase
     identity_authorize_action: AuthorizeActionUseCase
@@ -1916,7 +1920,11 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             authorizer=authorize_action,
         ),
         identity_list_platform_restaurants=ListPlatformRestaurantsUseCase(
-            restaurants=restaurants, units=units, authorizer=authorize_action
+            restaurants=restaurants,
+            units=units,
+            users=users,
+            tokens=setup_tokens,
+            authorizer=authorize_action,
         ),
         identity_create_user=CreateUserUseCase(
             users=users,
@@ -1968,6 +1976,18 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             users=users,
             restaurants=restaurants,
             hasher=hasher,
+            tokens=setup_tokens,
+            token_issuer=setup_token_issuer,
+            email_sender=sender,
+            id_generator=id_generator,
+            clock=clock,
+            invitation_ttl=invitation_ttl,
+            base_url=cfg.app_base_url,
+            unit_of_work=identity_unit_of_work,
+            authorizer=authorize_action,
+        ),
+        identity_correct_owner_email=CorrectOwnerEmailUseCase(
+            users=users,
             tokens=setup_tokens,
             token_issuer=setup_token_issuer,
             email_sender=sender,
@@ -2793,6 +2813,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         ),
         router_module._get_invite_user: lambda: deps.identity_invite_user,
         router_module._get_invite_owner: lambda: deps.identity_invite_owner,
+        router_module._get_correct_owner_email: lambda: deps.identity_correct_owner_email,
         router_module._get_request_password_reset: (lambda: deps.identity_request_password_reset),
         router_module._get_set_password_with_token: (lambda: deps.identity_set_password_with_token),
         router_module._get_guard: lambda: deps.identity_guard,

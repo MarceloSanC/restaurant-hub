@@ -185,6 +185,12 @@ def _desativar_user_1(repos: Repositorios) -> None:
     repos.usuarios.update_active(usuario.deactivate())
 
 
+def _corrigir_email_do_user_1(repos: Repositorios) -> None:
+    usuario = repos.usuarios.find_by_id(UserId("user-1"))
+    assert usuario is not None
+    repos.usuarios.update_email(usuario.change_email(Email("certo@x.com")))
+
+
 # Os métodos de escrita dos ports de repositório. Um método novo de escrita num port de
 # identity precisa entrar aqui — é o que mantém a L1 total, e o teste de totalidade
 # do fim do módulo reprova enquanto ele não entra.
@@ -205,6 +211,8 @@ _ESCRITAS: dict[str, Callable[[Repositorios], object]] = {
     "usuarios.update_active": _desativar_user_1,
     # Issue #437 (ADR 0.0.0039).
     "usuarios.set_name": lambda r: r.usuarios.set_name(UserId("user-1"), PersonName("Ana")),
+    # Issue #451 (ADR 0.0.0040).
+    "usuarios.update_email": _corrigir_email_do_user_1,
     "sessoes.add": lambda r: r.sessoes.add(_sessao("2")),
     "sessoes.revoke": lambda r: r.sessoes.revoke(SessionId("sess-1"), _AGORA),
     "sessoes.revoke_all_for_user": lambda r: r.sessoes.revoke_all_for_user(

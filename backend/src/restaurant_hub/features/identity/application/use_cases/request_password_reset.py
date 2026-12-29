@@ -46,6 +46,7 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     RequestPasswordResetCommand,
 )
 from restaurant_hub.features.identity.application.dtos.setup_tokens import SetupTokenPurpose
+from restaurant_hub.features.identity.application.errors import UserNotFoundError
 from restaurant_hub.features.identity.application.ports.out.password_setup_token_repository import (
     PasswordSetupTokenRepository,
 )
@@ -60,6 +61,7 @@ from restaurant_hub.features.identity.application.use_cases._attempt_limit impor
 from restaurant_hub.features.identity.application.use_cases._invitation import (
     issue_setup_token,
 )
+from restaurant_hub.features.identity.domain.value_objects.email import Email
 from restaurant_hub.features.identity.domain.value_objects.identifiers import UserId
 from restaurant_hub.shared.application.ports.out.clock import Clock
 from restaurant_hub.shared.application.ports.out.email_sender import (
@@ -131,6 +133,7 @@ class RequestPasswordResetUseCase:
         try:
             with self._unit_of_work.transaction():
                 link = self._issue_token(credentials.user.id)
+                self._assert_still_theirs(credentials.user.id, command.email)
             self._send(command.email.value, link)
         except Exception as exc:
             # Sem `exc_info` e sem `str(exc)`, de propósito — ver o docstring do
@@ -172,6 +175,17 @@ class RequestPasswordResetUseCase:
         )
         self._tokens.add(reset.record)
         return reset.link
+
+    def _assert_still_theirs(self, user_id: UserId, email: Email) -> None:
+        """Desfaz a emissão se a conta mudou de e-mail depois de lida (issue #451, ADR 0.0.0040).
+
+        A plataforma pode corrigir o e-mail de um dono pendente no meio deste pedido; sem reler,
+        o link iria para o endereço errado. Vem **depois** da gravação do token, que espera a
+        correção em curso terminar: antes dela, a releitura ainda veria o e-mail antigo.
+        """
+        account = self._users.find_by_id(user_id)
+        if account is None or account.email != email:
+            raise UserNotFoundError(user_id)
 
     def _send(self, recipient: str, link: str) -> None:
         """Compõe e envia a mensagem.

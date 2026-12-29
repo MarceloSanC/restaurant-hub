@@ -458,6 +458,24 @@ class InviteOwnerCommand:
 
 
 @dataclass(frozen=True)
+class CorrectOwnerEmailCommand:
+    """Correção do e-mail de um dono que ainda não definiu a senha (issue #451, ADR 0.0.0040).
+
+    Attributes:
+        actor_id: quem corrige — o ator que o use case autoriza (`manage_platform`).
+        restaurant_id: o restaurante do dono, vindo do path.
+        user_id: a conta do dono, vinda do path.
+        email: o endereço certo. Igual ao gravado, reenvia o convite.
+    """
+
+    actor_id: UserId
+    restaurant_id: RestaurantId
+    user_id: UserId
+    email: Email
+    acting_tenant_id: RestaurantId | None = None
+
+
+@dataclass(frozen=True)
 class SetPasswordWithTokenCommand:
     """Redenção de um token de setup: define a senha da conta.
 

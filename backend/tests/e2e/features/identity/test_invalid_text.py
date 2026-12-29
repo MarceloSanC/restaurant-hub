@@ -65,6 +65,7 @@ _CORPOS: dict[tuple[str, str], tuple[str | None, dict[str, Any]]] = {
         {"name": "Bistrô", "owner": {"email": "{novo}", "name": "Ana"}},
     ),
     ("POST", "/restaurants/{restaurant_id}/owners"): ("admin", {"email": "{novo}", "name": "Ana"}),
+    ("PATCH", "/restaurants/{restaurant_id}/owners/{user_id}"): ("admin", {"email": "{novo}"}),
     ("POST", "/restaurants/{restaurant_id}/units"): (
         "dono",
         {"name": "Centro", "timezone": "America/Manaus"},

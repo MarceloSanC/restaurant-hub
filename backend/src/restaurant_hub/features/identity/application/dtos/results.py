@@ -234,12 +234,14 @@ class PlatformRestaurantResult:
     """Um restaurante do diretório da plataforma, com as suas unidades (ADR 0.0.0029).
 
     É o que o `platform_admin` vê para escolher onde agir como dono. `units` vem em
-    ordem de nome e id.
+    ordem de nome e id. `owners` são as contas de dono, em ordem de e-mail, com a situação: é
+    por ela que a plataforma acha o convite a corrigir (issue #451, ADR 0.0.0040).
     """
 
     id: RestaurantId
     name: str
     units: tuple[UnitResult, ...]
+    owners: tuple[UserSummaryResult, ...]
 
 
 @dataclass(frozen=True)
@@ -347,16 +349,17 @@ def to_my_account_result(
 
 
 def to_platform_restaurant_result(
-    restaurant: Restaurant, units: tuple[Unit, ...]
+    restaurant: Restaurant, units: tuple[Unit, ...], owners: tuple[UserSummaryResult, ...]
 ) -> PlatformRestaurantResult:
     """O único sítio de construção de `PlatformRestaurantResult` (regra 8).
 
-    `units` chega já ordenada pelo use case; aqui só se converte.
+    `units` e `owners` chegam já ordenadas pelo use case; aqui só se converte.
     """
     return PlatformRestaurantResult(
         id=restaurant.id,
         name=restaurant.name,
         units=tuple(to_unit_result(unit) for unit in units),
+        owners=owners,
     )
 
 

@@ -145,6 +145,10 @@ class User:
         """A mesma conta com outro papel, revalidada (`platform_admin` não cabe num tenant)."""
         return replace(self, role=role)
 
+    def change_email(self, email: Email) -> "User":
+        """A mesma conta com outro e-mail de login. Quem pode, e quando, é do use case."""
+        return replace(self, email=email)
+
     def deactivate(self) -> "User":
         """A mesma conta, desativada. Papel e vínculos ficam."""
         return replace(self, is_active=False)

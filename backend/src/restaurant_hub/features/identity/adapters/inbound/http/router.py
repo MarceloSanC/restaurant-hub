@@ -26,6 +26,7 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     ChangeAccountStatusCommand,
     ChangeMyNameCommand,
     ChangeUnitTimezoneCommand,
+    CorrectOwnerEmailCommand,
     CreateUnitCommand,
     CreateUserCommand,
     GetModuleSettingsCommand,
@@ -67,6 +68,9 @@ from restaurant_hub.features.identity.application.use_cases.change_my_name impor
 )
 from restaurant_hub.features.identity.application.use_cases.change_unit_timezone import (
     ChangeUnitTimezoneUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.correct_owner_email import (
+    CorrectOwnerEmailUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.create_unit import (
     CreateUnitUseCase,
@@ -133,6 +137,7 @@ from .dependencies import AuthenticatedActor, IdentityGuard
 from .schemas import (
     ChangeMyNameRequest,
     ChangeUnitTimezoneRequest,
+    CorrectOwnerEmailRequest,
     CreateUnitRequest,
     CreateUserRequest,
     ImpersonationRequest,
@@ -145,6 +150,7 @@ from .schemas import (
     ModuleSettingsResponse,
     MyRestaurantResponse,
     MyUnitResponse,
+    PlatformOwnerResponse,
     PlatformRestaurantResponse,
     PlatformUnitResponse,
     ProvisionedRestaurantResponse,
@@ -219,6 +225,10 @@ def _get_invite_user() -> InviteUserUseCase:
 
 def _get_invite_owner() -> InviteOwnerUseCase:
     _not_wired("invite_owner")
+
+
+def _get_correct_owner_email() -> CorrectOwnerEmailUseCase:
+    _not_wired("correct_owner_email")
 
 
 def _get_request_password_reset() -> RequestPasswordResetUseCase:
@@ -356,6 +366,12 @@ def _platform_restaurant_response(result: PlatformRestaurantResult) -> PlatformR
         name=result.name,
         units=[
             PlatformUnitResponse(id=u.id, name=u.name, timezone=u.timezone) for u in result.units
+        ],
+        owners=[
+            PlatformOwnerResponse(
+                id=o.id, email=o.email.value, name=_name_text(o.name), status=o.status
+            )
+            for o in result.owners
         ],
     )
 
@@ -596,6 +612,43 @@ def create_restaurant_owner(
             email=Email(payload.email),
             name=_person_name(payload.name),
             tenant_id=RestaurantId(restaurant_id),
+            acting_tenant_id=actor.acting_tenant_id,
+        )
+    )
+    return _user_response(result)
+
+
+@router.patch(
+    "/restaurants/{restaurant_id}/owners/{user_id}",
+    response_model=UserResponse,
+)
+def correct_owner_email(  # noqa: PLR0913 — os dois ids do path, o corpo e as três dependências
+    restaurant_id: PathId,
+    user_id: PathId,
+    payload: CorrectOwnerEmailRequest,
+    actor: Annotated[AuthenticatedActor, Depends(_authenticated_actor)],
+    guard: Annotated[IdentityGuard, Depends(_get_guard)],
+    use_case: Annotated[CorrectOwnerEmailUseCase, Depends(_get_correct_owner_email)],
+) -> UserResponse:
+    """Corrige o e-mail de um dono que ainda não definiu a senha, e o convida de novo.
+
+    Issue #451, ADR 0.0.0040. Ação de **plataforma** (`manage_platform`). Os links já enviados
+    deixam de valer e um convite novo sai para o endereço do corpo; o endereço igual ao
+    gravado só reenvia. A resposta não carrega token nem link.
+
+    - 404: a conta não existe, não é dono, ou não é deste restaurante.
+    - 409: a conta já definiu a senha ou está desativada; ou o e-mail é de outra conta, o mesmo
+      409 de `POST /restaurants/{id}/owners`.
+    - 500: a correção foi gravada e o e-mail não saiu. Repetir o pedido reenvia.
+    """
+    guard.authorize(actor, Permission.MANAGE_PLATFORM)
+
+    result = use_case.execute(
+        CorrectOwnerEmailCommand(
+            actor_id=actor.claims.subject,
+            restaurant_id=RestaurantId(restaurant_id),
+            user_id=UserId(user_id),
+            email=Email(payload.email),
             acting_tenant_id=actor.acting_tenant_id,
         )
     )

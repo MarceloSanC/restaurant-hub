@@ -147,7 +147,8 @@ _ENTITIES_MODULE = "restaurant_hub.features.identity.domain.entities"
 # 58 desde a Stage 9.7, que acrescenta `ReadUnitAudienceCommand` e `UnitAudienceResult`.
 # 61 desde a issue #437, que acrescenta `ChangeMyNameCommand`, `ReadAccountNamesCommand` e
 # `AccountNamesResult`.
-_TOTAL_DE_DTOS = 61
+# 62 desde a issue #451, que acrescenta `CorrectOwnerEmailCommand`.
+_TOTAL_DE_DTOS = 62
 
 
 def test_create_user_command_tem_unit_ids_vazio_por_padrao() -> None:
@@ -463,6 +464,8 @@ _COMMANDS_QUE_AGEM_POR_ATOR = frozenset(
         "UpdateUserAccessCommand",
         # Issue #259 (ADR 0.0.0036) — desativar e reativar conta.
         "ChangeAccountStatusCommand",
+        # Issue #451 (ADR 0.0.0040) — a plataforma corrige o e-mail de um dono pendente.
+        "CorrectOwnerEmailCommand",
     }
 )
 

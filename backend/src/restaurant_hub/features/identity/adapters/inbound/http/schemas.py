@@ -229,12 +229,23 @@ class PlatformUnitResponse(BaseModel):
     timezone: str
 
 
+class PlatformOwnerResponse(BaseModel):
+    """Um dono no diretório da plataforma. `pending`: ainda não definiu a senha (issue #451)."""
+
+    id: str
+    email: str
+    name: str | None
+    status: AccountStatus
+
+
 class PlatformRestaurantResponse(BaseModel):
-    """Um restaurante do diretório da plataforma, com as unidades em ordem de nome."""
+    """Um restaurante do diretório da plataforma: unidades em ordem de nome, donos em ordem de
+    e-mail."""
 
     id: str
     name: str
     units: list[PlatformUnitResponse]
+    owners: list[PlatformOwnerResponse]
 
 
 class InviteOwnerRequest(BaseModel):
@@ -256,6 +267,12 @@ class InviteOwnerRequest(BaseModel):
 
     email: str
     name: GivenName = None
+
+
+class CorrectOwnerEmailRequest(BaseModel):
+    """`PATCH /restaurants/{id}/owners/{id}` — o e-mail certo do dono convidado (issue #451)."""
+
+    email: str
 
 
 class ProvisionRestaurantRequest(BaseModel):

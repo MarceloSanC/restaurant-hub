@@ -215,6 +215,11 @@ _COM_UNIDADE: dict[str, tuple[Callable[[ApplicationDependencies], object], set[s
         lambda d: d.identity_change_account_status,
         {"_users", "_sessions", "_tokens"},
     ),
+    # Issue #451 (ADR 0.0.0040) — o e-mail e o convite de um dono pendente.
+    "correct_owner_email": (
+        lambda d: d.identity_correct_owner_email,
+        {"_users", "_tokens"},
+    ),
     # Stage 13.5 (ADR 13.5.0001) — o da fachada de cadastro, dentro do gateway de billing.
     "open_restaurant": (
         lambda d: d.billing_confirm_signup._accounts._signup._open_restaurant,
@@ -477,6 +482,8 @@ _QUE_AUTORIZAM = (
     "identity_update_user_access",
     # Issue #259 (ADR 0.0.0036) — desativar e reativar conta.
     "identity_change_account_status",
+    # Issue #451 (ADR 0.0.0040) — a plataforma corrige o e-mail de um dono pendente.
+    "identity_correct_owner_email",
     # Stage 13.6 (ADR 13.6.0001) — ler e trocar os módulos ligados.
     "identity_get_module_settings",
     "identity_update_module_settings",

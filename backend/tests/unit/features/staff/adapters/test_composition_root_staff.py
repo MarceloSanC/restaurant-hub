@@ -373,7 +373,8 @@ _TOTAL_DE_ROTAS_DE_STAFF = 22
 # 14 desde a #236 (o `PATCH` do fuso da unidade).
 # 16 desde a #328; 18 desde a #259 (desativar e reativar conta); 20 desde a Stage 13.6 (módulos).
 # 21 desde a issue #437: `PUT /me/name` (ADR 0.0.0039).
-_TOTAL_DE_ROTAS_DE_IDENTITY = 21
+# 22 desde a issue #451: corrigir o e-mail de um dono pendente (ADR 0.0.0040).
+_TOTAL_DE_ROTAS_DE_IDENTITY = 22
 _PACOTE_HTTP_IDENTITY = "restaurant_hub.features.identity.adapters.inbound.http"
 _PACOTE_HTTP_STAFF = "restaurant_hub.features.staff.adapters.inbound.http"
 # Stage 4.5 — o terceiro router da app; a partição identity/staff subtrai também os pares dele.
@@ -408,6 +409,8 @@ _ROTAS_DE_IDENTITY: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/v1/auth/refresh"),
         ("POST", "/api/v1/restaurants"),
         ("POST", "/api/v1/restaurants/{restaurant_id}/owners"),
+        # Issue #451 (ADR 0.0.0040) — corrigir o e-mail de um dono pendente.
+        ("PATCH", "/api/v1/restaurants/{restaurant_id}/owners/{user_id}"),
         ("POST", "/api/v1/restaurants/{restaurant_id}/units"),
         # Issue #236 — o dono altera o fuso de uma unidade já criada.
         ("PATCH", "/api/v1/restaurants/{restaurant_id}/units/{unit_id}"),

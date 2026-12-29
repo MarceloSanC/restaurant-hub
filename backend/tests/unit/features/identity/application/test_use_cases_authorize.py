@@ -34,6 +34,7 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     AuthorizeActionCommand,
     ChangeAccountStatusCommand,
     ChangeUnitTimezoneCommand,
+    CorrectOwnerEmailCommand,
     CreateUnitCommand,
     CreateUserCommand,
     GetModuleSettingsCommand,
@@ -46,8 +47,16 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     UpdateModuleSettingsCommand,
     UpdateUserAccessCommand,
 )
-from restaurant_hub.features.identity.application.dtos.identifiers import PasswordHash, SessionId
+from restaurant_hub.features.identity.application.dtos.identifiers import (
+    PasswordHash,
+    SessionId,
+    SetupTokenId,
+)
 from restaurant_hub.features.identity.application.dtos.session import Session
+from restaurant_hub.features.identity.application.dtos.setup_tokens import (
+    PasswordSetupToken,
+    SetupTokenPurpose,
+)
 from restaurant_hub.features.identity.application.ports.out.action_authorizer import (
     ActionAuthorizer,
 )
@@ -56,6 +65,9 @@ from restaurant_hub.features.identity.application.use_cases.change_account_statu
 )
 from restaurant_hub.features.identity.application.use_cases.change_unit_timezone import (
     ChangeUnitTimezoneUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.correct_owner_email import (
+    CorrectOwnerEmailUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.create_unit import (
     CreateUnitUseCase,
@@ -345,7 +357,7 @@ def _list_platform_restaurants(autorizador: object) -> Montagem:
     return montar(
         ListPlatformRestaurantsUseCase,
         ListPlatformRestaurantsCommand(actor_id=ATOR),
-        {"restaurants": grafo["restaurants"], "units": grafo["units"]},
+        {k: grafo[k] for k in ("restaurants", "units", "users", "tokens")},
         autorizador,
     )
 
@@ -416,6 +428,39 @@ def _change_account_status(autorizador: object) -> Montagem:
     )
 
 
+def _com_convite_aberto(grafo: dict[str, object], papel: Role) -> dict[str, object]:
+    """O grafo de contas, com o alvo no papel dado e à espera de definir a senha."""
+    users, tokens = grafo["users"], grafo["tokens"]
+    assert isinstance(users, InMemoryUserRepository)
+    assert isinstance(tokens, InMemoryPasswordSetupTokenRepository)
+    users.users[ALVO] = users.users[ALVO].change_role(papel)
+    tokens.add(
+        PasswordSetupToken(
+            id=SetupTokenId("convite"),
+            user_id=ALVO,
+            purpose=SetupTokenPurpose.INVITATION,
+            token_fingerprint="tfp::convite",
+            issued_at=_AGORA,
+            expires_at=_AGORA + timedelta(hours=72),
+        )
+    )
+    emissao = {k: _grafo_de_convite()[k] for k in ("token_issuer", "id_generator")}
+    return {k: grafo[k] for k in ("users", "tokens", "clock", "unit_of_work")} | emissao
+
+
+def _correct_owner_email(autorizador: object) -> Montagem:
+    return montar(
+        CorrectOwnerEmailUseCase,
+        CorrectOwnerEmailCommand(
+            actor_id=ATOR, restaurant_id=TENANT, user_id=ALVO, email=Email("certo@x.com")
+        ),
+        _com_convite_aberto(_grafo_de_contas(), Role.OWNER)
+        | {"email_sender": RecordingEmailSender()},
+        autorizador,
+        _ESCALARES_DE_CONVITE,
+    )
+
+
 def _get_module_settings(autorizador: object) -> Montagem:
     return montar(
         GetModuleSettingsUseCase,
@@ -454,6 +499,8 @@ CENARIOS: dict[str, Callable[[object], Montagem]] = {
     "update_user_access": _update_user_access,
     # Issue #259 (ADR 0.0.0036) — desativar e reativar conta.
     "change_account_status": _change_account_status,
+    # Issue #451 (ADR 0.0.0040) — a plataforma corrige o e-mail de um dono pendente.
+    "correct_owner_email": _correct_owner_email,
     # Stage 13.6 (ADR 13.6.0001) — ler e gravar os módulos ligados.
     "get_module_settings": _get_module_settings,
     "update_module_settings": _update_module_settings,
@@ -533,6 +580,7 @@ _MATRIZ_R3: dict[str, Callable[[object], list[AuthorizeActionCommand]]] = {
         _pedido(c, Permission.VIEW_USERS, c.tenant_id),
         _pedido(c, Permission.DEACTIVATE_USERS, c.tenant_id, U1),
     ],
+    "correct_owner_email": lambda c: [_pedido(c, Permission.MANAGE_PLATFORM, None)],
     "get_module_settings": lambda c: [_pedido(c, Permission.VIEW_MODULE_SETTINGS, c.tenant_id)],
     "update_module_settings": lambda c: [_pedido(c, Permission.MANAGE_TENANT, c.tenant_id)],
 }
@@ -712,6 +760,7 @@ _FORMA_R3: dict[str, tuple[str, str, str | None]] = {
     "list_users": ("frozenset({Permission.VIEW_USERS})", "<p>.tenant_id", None),
     "update_user_access": ("frozenset({Permission.VIEW_USERS})", "<p>.tenant_id", None),
     "change_account_status": ("frozenset({Permission.VIEW_USERS})", "<p>.tenant_id", None),
+    "correct_owner_email": ("frozenset({Permission.MANAGE_PLATFORM})", "None", None),
     "get_module_settings": (
         "frozenset({Permission.VIEW_MODULE_SETTINGS})",
         "<p>.tenant_id",
