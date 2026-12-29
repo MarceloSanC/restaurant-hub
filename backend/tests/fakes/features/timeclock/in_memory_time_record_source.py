@@ -8,15 +8,17 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
+from restaurant_hub.features.timeclock.application.errors import (
+    TimeRecordSourceError,
+    TimeRecordSourceNotConfiguredError,
+    TimeRecordSourceUnexpectedAnswerError,
+)
 from restaurant_hub.features.timeclock.application.ports.out.time_record_source import (
     ClockPerson,
     ClockSourceRef,
     LineIssue,
     RawTimeRecord,
     TimeRecordBatch,
-    TimeRecordSourceError,
-    TimeRecordSourceNotConfiguredError,
-    TimeRecordSourceUnexpectedAnswerError,
 )
 
 

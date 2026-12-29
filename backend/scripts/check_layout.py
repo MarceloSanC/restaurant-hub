@@ -657,6 +657,9 @@ NON_WRITING_PORTS: dict[str, str] = {
     "TimeRecordSource": "timeclock lê as marcações do relógio de ponto (Stage 7.3); não grava",
     "Menu": "ordering lê nome e preço do cardápio para copiar no pedido; não grava",
     "TableCodeGenerator": "sorteia o código da mesa em memória; não grava",
+    "ClockSourceCatalog": "timeclock lê da configuração os relógios da unidade (Stage 7.4)",
+    "ScheduleReadPort": "timeclock lê a escala pela fachada de scheduling (Stage 7.4)",
+    "UnitTimezonePort": "timeclock lê o fuso da unidade pela fachada de identity (Stage 7.4)",
     "Clock": "lê a hora; não grava",
     "IdGenerator": "gera o identificador em memória; não grava",
     "EmailSender": (

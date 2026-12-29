@@ -22,13 +22,15 @@ from restaurant_hub.features.timeclock.adapters.out.controlid.rhid_time_record_s
     RhidTimeRecordSource,
     rep_p_equipment_id,
 )
-from restaurant_hub.features.timeclock.application.ports.out.time_record_source import (
-    ClockSourceRef,
-    LineIssueReason,
+from restaurant_hub.features.timeclock.application.errors import (
     TimeRecordSourceCredentialsRefusedError,
     TimeRecordSourceError,
     TimeRecordSourceUnavailableError,
     TimeRecordSourceUnexpectedAnswerError,
+)
+from restaurant_hub.features.timeclock.application.ports.out.time_record_source import (
+    ClockSourceRef,
+    LineIssueReason,
 )
 from tests.fakes.features.timeclock import afd_builder as afd
 from tests.fakes.features.timeclock.rhid_server import (

@@ -25,7 +25,7 @@ from enum import Enum
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
-from restaurant_hub.features.timeclock.application.ports.out.time_record_source import (
+from restaurant_hub.features.timeclock.application.errors import (
     TimeRecordSourceCredentialsRefusedError,
     TimeRecordSourceUnavailableError,
     TimeRecordSourceUnexpectedAnswerError,

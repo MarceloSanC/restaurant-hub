@@ -578,6 +578,9 @@ forbidden_modules =
 # Stage 11.2 (ADR 11.1.0002): ordering, pela mesma fachada.
 #
 # Stage 13.2 (ADR 13.2.0001): billing lê de identity o acesso e os restaurantes, num par só.
+#
+# Stage 7.4 (ADR 7.4.0002): timeclock lê três vizinhos, um par por gateway: o acesso e o fuso
+# da unidade em identity, os nomes em staff e a escala vigente em scheduling.
 [importlinter:contract:bc-independence]
 name = bounded contexts de features/ sao independentes (LAYOUT §1)
 type = independence
@@ -600,6 +603,9 @@ ignore_imports =
     restaurant_hub.features.pos.adapters.out.identity.* -> restaurant_hub.features.identity.application.facade
     restaurant_hub.features.ordering.adapters.out.identity.* -> restaurant_hub.features.identity.application.facade
     restaurant_hub.features.billing.adapters.out.identity.* -> restaurant_hub.features.identity.application.facade
+    restaurant_hub.features.timeclock.adapters.out.identity.* -> restaurant_hub.features.identity.application.facade
+    restaurant_hub.features.timeclock.adapters.out.staff.* -> restaurant_hub.features.staff.application.facade
+    restaurant_hub.features.timeclock.adapters.out.scheduling.* -> restaurant_hub.features.scheduling.application.facade
 unmatched_ignore_imports_alerting = error
 
 # Issue #246 — o ALCANCE dos use cases facade-only de identity. Eles não autorizam:

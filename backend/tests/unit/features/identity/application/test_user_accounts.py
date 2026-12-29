@@ -369,8 +369,9 @@ def test_quem_poderia_criar_as_duas_contas_edita(
             "gerente-1", "func-1", None, (), UnitScopeRequiredError, id="gerente-tira-as-unidades"
         ),
         # Mexer em quem não se poderia criar: a conta como **está**.
+        # O dono não tem unidade: a primeira permissão por unidade conferida já recusa.
         pytest.param(
-            "gerente-1", "dono", Role.EMPLOYEE, (_U1,), PermissionDeniedError, id="rebaixa-o-dono"
+            "gerente-1", "dono", Role.EMPLOYEE, (_U1,), UnitScopeRequiredError, id="rebaixa-o-dono"
         ),
         pytest.param(
             "gerente-1", "func-2", None, (_U1,), UnitNotVisibleError, id="puxa-de-outra-unidade"

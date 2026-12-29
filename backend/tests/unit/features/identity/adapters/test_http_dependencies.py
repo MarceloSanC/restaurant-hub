@@ -361,6 +361,7 @@ def test_unidade_de_outro_tenant_tambem_e_recusada() -> None:
                 Permission.OPERATE_MENU,
                 Permission.OPERATE_ORDERING,
                 Permission.VIEW_USERS,
+                Permission.MANAGE_ATTENDANCE,
             },
         ),
         (
@@ -375,6 +376,7 @@ def test_unidade_de_outro_tenant_tambem_e_recusada() -> None:
                 Permission.OPERATE_MENU,
                 Permission.OPERATE_ORDERING,
                 Permission.VIEW_USERS,
+                Permission.MANAGE_ATTENDANCE,
             },
         ),
         (
@@ -391,6 +393,7 @@ def test_unidade_de_outro_tenant_tambem_e_recusada() -> None:
                 Permission.OPERATE_MENU,
                 Permission.OPERATE_ORDERING,
                 Permission.VIEW_USERS,
+                Permission.MANAGE_ATTENDANCE,
             },
         ),
         (Role.PLATFORM_ADMIN, {Permission.MANAGE_USERS, Permission.MANAGE_PLATFORM}),

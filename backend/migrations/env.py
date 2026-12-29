@@ -59,6 +59,9 @@ from restaurant_hub.features.scheduling.adapters.out.postgres.tables import (
 from restaurant_hub.features.staff.adapters.out.postgres.tables import (
     staff_metadata,
 )
+from restaurant_hub.features.timeclock.adapters.out.postgres.tables import (
+    timeclock_metadata,
+)
 from restaurant_hub.shared.infrastructure.config.settings import Settings
 
 # Objeto de configuração do Alembic — acessa valores do alembic.ini
@@ -127,6 +130,7 @@ if config.config_file_name is not None and config.attributes.get(CONFIGURE_LOGGE
 # O de pos, na 10.1.
 # O de ordering, na 11.2.
 # O de billing, na 13.2.
+# O de timeclock, na 7.4.
 target_metadata = [
     identity_metadata,
     staff_metadata,
@@ -136,6 +140,7 @@ target_metadata = [
     pos_metadata,
     ordering_metadata,
     billing_metadata,
+    timeclock_metadata,
 ]
 
 

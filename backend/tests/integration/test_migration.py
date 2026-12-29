@@ -58,6 +58,8 @@ A Stage 11.3 acrescentou a `0021_catalog_menu`: as duas tabelas do cardápio e a
 A Stage 11.2 acrescentou a `0017_ordering`: as quatro tabelas do BC ordering (ADR 11.2.0001).
 
 A Stage 13.2 acrescentou a `0019_billing`: as duas tabelas do BC billing (ADR 13.1.0002).
+
+A Stage 7.4 acrescentou a `0020_timeclock`: as quatro tabelas do BC timeclock (ADR 7.4.0001).
 """
 
 import logging
@@ -110,6 +112,14 @@ _TABELAS_DE_POS = {"sales_days", "sales_day_products"}
 
 # Stage 13.2 — as duas do BC billing, criadas pela `0019_billing`.
 _TABELAS_DE_BILLING = {"subscriptions", "subscription_payments"}
+
+# Stage 7.4 — as quatro do BC timeclock, criadas pela `0020_timeclock`.
+_TABELAS_DE_TIMECLOCK = {
+    "clock_sources",
+    "time_records",
+    "clock_person_links",
+    "timeclock_settings",
+}
 
 
 def _tabelas(engine: Engine) -> set[str]:
@@ -227,7 +237,11 @@ def test_downgrade_remove_o_que_o_upgrade_criou(engine: Engine, database_url: st
     try:
         command.downgrade(config, "base")
         restantes = _tabelas(engine) & (
-            _TABELAS_ESPERADAS | _TABELAS_DE_STAFF | _TABELAS_DE_SCHEDULING | _TABELAS_DE_INVENTORY
+            _TABELAS_ESPERADAS
+            | _TABELAS_DE_STAFF
+            | _TABELAS_DE_SCHEDULING
+            | _TABELAS_DE_INVENTORY
+            | _TABELAS_DE_TIMECLOCK
         )
         assert restantes == set(), f"downgrade deixou tabelas para trás: {sorted(restantes)}"
     finally:
@@ -235,7 +249,11 @@ def test_downgrade_remove_o_que_o_upgrade_criou(engine: Engine, database_url: st
 
     # E o upgrade de volta reconstrói tudo — o par é reversível, não só destrutivo.
     assert _tabelas(engine) >= (
-        _TABELAS_ESPERADAS | _TABELAS_DE_STAFF | _TABELAS_DE_SCHEDULING | _TABELAS_DE_INVENTORY
+        _TABELAS_ESPERADAS
+        | _TABELAS_DE_STAFF
+        | _TABELAS_DE_SCHEDULING
+        | _TABELAS_DE_INVENTORY
+        | _TABELAS_DE_TIMECLOCK
     )
 
 
@@ -905,3 +923,27 @@ def test_a_0019_cria_so_as_tabelas_de_billing_e_nenhuma_linha(
         command.upgrade(config, "head")
         with engine.begin() as conexao:
             conexao.execute(text("DELETE FROM restaurants WHERE id = 'r-0019'"))
+
+
+# ---------------------------------------------------------------------------
+# Stage 7.4 — `0020_timeclock` (ADR 7.4.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_downgrade_da_0020_remove_so_as_tabelas_de_timeclock(
+    engine: Engine, database_url: str
+) -> None:
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0020").down_revision
+    assert isinstance(anterior, str)
+
+    assert _tabelas(engine) >= _TABELAS_DE_TIMECLOCK
+    try:
+        command.downgrade(config, anterior)
+        restantes = _tabelas(engine)
+        assert restantes & _TABELAS_DE_TIMECLOCK == set()
+        assert restantes >= _TABELAS_ESPERADAS | _TABELAS_DE_STAFF | _TABELAS_DE_SCHEDULING
+    finally:
+        command.upgrade(config, "head")
+    assert _tabelas(engine) >= _TABELAS_DE_TIMECLOCK

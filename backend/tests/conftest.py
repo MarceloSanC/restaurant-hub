@@ -102,6 +102,11 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     # Stage 13.2 — BC billing: o pagamento antes da assinatura, que ele referencia.
     "subscription_payments",
     "subscriptions",
+    # Stage 7.4 — BC timeclock: as marcações antes da fonte, que elas referenciam com `RESTRICT`.
+    "time_records",
+    "clock_sources",
+    "clock_person_links",
+    "timeclock_settings",
 )
 
 

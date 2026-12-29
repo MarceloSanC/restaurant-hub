@@ -85,6 +85,7 @@ _BOUNDED_CONTEXTS = (
 # Medido em 2026-12-28 (Stage 11.3): catalog 14 — 9 de domínio e 5 de aplicação.
 # Medido em 2026-12-28 (Stage 11.1): ordering 18 — 12 de domínio e 6 de aplicação.
 # Medido em 2026-12-28 (Stage 13.1): billing 9 — 7 de domínio e 2 de aplicação.
+# Medido em 2026-12-28 (Stage 7.4): timeclock 19 — 6 de domínio e 13 de aplicação.
 _TOTAIS_MINIMOS = {
     "billing": 9,
     "catalog": 14,
@@ -94,7 +95,7 @@ _TOTAIS_MINIMOS = {
     "ordering": 18,
     "scheduling": 35,
     "staff": 18,
-    "timeclock": 6,
+    "timeclock": 19,
 }
 
 # Os módulos de erro que um BC pode ter. É o import deles que popula

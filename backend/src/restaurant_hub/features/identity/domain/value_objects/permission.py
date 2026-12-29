@@ -45,6 +45,9 @@ e marcar nela o que esgotou.
 **As de pedido em mesa** (Stage 11.1, ADR 11.1.0002) são **unit-scoped**: `MANAGE_TABLES`
 (cadastrar mesa e trocar o código dela) e `OPERATE_ORDERING` (abrir e encerrar atendimento, lançar
 pedido e tocar a fila da cozinha).
+
+`MANAGE_ATTENDANCE` (ver o previsto contra o realizado e sincronizar o relógio de ponto, Stage 7.4,
+ADR 7.4.0002) é **unit-scoped**: o relógio atende uma unidade.
 """
 
 from enum import StrEnum
@@ -71,6 +74,7 @@ class Permission(StrEnum):
     OPERATE_MENU = "operate_menu"
     MANAGE_TABLES = "manage_tables"
     OPERATE_ORDERING = "operate_ordering"
+    MANAGE_ATTENDANCE = "manage_attendance"
 
 
 # Permissões cujo alvo é o **restaurante**, não a unidade — o critério de entrada
