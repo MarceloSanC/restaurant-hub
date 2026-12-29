@@ -33,14 +33,15 @@ class ProductModule(StrEnum):
     HUB = "hub"
 
 
-# Os que têm tela hoje. Mesas e entregas nascem desligados até terem a sua.
-# `ORDERING` fica fora também depois da tela: ligá-lo abre rotas sem login (ADR 11.4.0001 §4).
+# Os que têm tela hoje.
+# `ORDERING` fica fora mesmo tendo a sua: ligá-lo abre rotas sem login (ADR 11.4.0001 §4).
 _ENABLED_BY_DEFAULT = frozenset(
     {
         ProductModule.SCHEDULING,
         ProductModule.TIMECLOCK,
         ProductModule.INVENTORY,
         ProductModule.POS,
+        ProductModule.DELIVERY,
         ProductModule.HUB,
     }
 )

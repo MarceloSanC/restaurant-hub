@@ -95,6 +95,10 @@ export function buildDb(schedules: MockSchedule[] = [emptySchedule()], employees
     posConnections: [],
     shopLinks: [],
     courierRuns: [],
+    couriers: [],
+    deliveries: [],
+    deliveryRuns: [],
+    courierLinks: [],
     outbox: [],
   }
 }

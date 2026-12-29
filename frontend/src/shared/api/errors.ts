@@ -95,6 +95,9 @@ export function isApiError(value: unknown): value is ApiError {
   return value instanceof ApiError
 }
 
+/** A resposta não chegou: o servidor pode ter gravado ou não. */
+export const isUnconfirmed = (error: unknown): boolean => isApiError(error) && (error.type === 'network' || error.status >= 500)
+
 /** `code` da recusa (todos menos identity e staff o mandam), ou `null` quando o corpo não traz. */
 export function errorCode(error: unknown): string | null {
   return isApiError(error) ? codeOf(error.payload) : null

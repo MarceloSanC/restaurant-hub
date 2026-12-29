@@ -1,4 +1,4 @@
-import { errorCode, errorMessage, isApiError } from '@/shared/api/errors'
+import { errorCode, errorMessage, isUnconfirmed } from '@/shared/api/errors'
 
 /** Recusas do módulo em português de quem usa; o `detail` do servidor traz ids e nomes internos. */
 const BY_CODE: Record<string, string> = {
@@ -17,9 +17,6 @@ const BY_CODE: Record<string, string> = {
 export function tableOrdersErrorMessage(error: unknown): string {
   return BY_CODE[errorCode(error) ?? ''] ?? errorMessage(error)
 }
-
-/** A resposta não chegou: o servidor pode ter gravado ou não. */
-export const isUnconfirmed = (error: unknown) => isApiError(error) && (error.type === 'network' || error.status >= 500)
 
 /** Lançar de novo dobraria o pedido na cozinha, por isso a dúvida é dita em vez de "tente de novo". */
 export function placeOrderErrorMessage(error: unknown): string {

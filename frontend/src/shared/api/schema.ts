@@ -413,10 +413,35 @@ export type ShopLink = Schemas['ShopLinkResponse']
 export type CourierRun = Schemas['CourierRunResponse']
 /** `customer`, `note` e `map_url` nulos: o dado do cliente venceu o prazo de guarda. */
 export type CourierStop = Schemas['CourierStopResponse']
-export type NotDeliveredReason = Schemas['NotDeliveredReason']
 export type CourierOutcomeRequest = Schemas['DeliveredRequest'] | Schemas['NotDeliveredRequest']
 /** `run_finished`: era a última parada, e o link não abre mais nada. */
 export type CourierOutcome = Schemas['CourierOutcomeResponse']
+
+// ── delivery: entregadores, entregas e saídas (Stages 12.2 a 12.4 do backend) ──
+// Dinheiro viaja em texto decimal com ponto (`"45.90"`), nos dois sentidos; toda `version` volta como `expected_version`.
+export type Courier = Schemas['CourierResponse']
+export type CreateCourierRequest = Schemas['CreateCourierRequest']
+/** O cadastro inteiro; `active: false` desativa. */
+export type UpdateCourierRequest = Schemas['UpdateCourierRequest']
+export type DeliveryStatus = Schemas['DeliveryStatus']
+export type NotDeliveredReason = Schemas['NotDeliveredReason']
+/** `customer` nulo = o dado do cliente já foi apagado (90 dias, ADR 12.1.0002 do backend). */
+export type Delivery = Schemas['DeliveryResponse']
+export type CreateDeliveryRequest = Schemas['CreateDeliveryRequest']
+export type UpdateDeliveryRequest = Schemas['UpdateDeliveryRequest']
+/** `day` é o dia no fuso da unidade; sem pedir um, é hoje. */
+export type DeliveryDay = Schemas['DeliveryDayResponse']
+export type RunStatus = Schemas['RunStatus']
+export type DeliveryRun = Schemas['RunResponse']
+/** `delivery` é a entrega como está agora; `outcome`, o que houve nesta saída. */
+export type RunStop = Schemas['RunStopResponse']
+export type RunDay = Schemas['RunDayResponse']
+export type CreateRunRequest = Schemas['CreateRunRequest']
+/** O entregador e a lista de paradas inteiros, na ordem. */
+export type UpdateRunRequest = Schemas['UpdateRunRequest']
+/** Desde quando o link da saída vale; `null` se nenhum vale. O valor só sai ao gerar. */
+export type CourierLink = Schemas['CourierLinkResponse']
+export type IssuedCourierLink = Schemas['IssuedCourierLinkResponse']
 
 // ── servidor ────────────────────────────────────────────────────────────────
 /** `GET /health`, na raiz do servidor e sem credencial; `unavailable` vem com 503 (ADR 0.0.0033 do backend). */

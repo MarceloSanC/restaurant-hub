@@ -5,6 +5,7 @@ import { refuseWriteWhenReadOnly, registerBillingHandlers } from './handlers/bil
 import { registerCatalogHandlers } from './handlers/catalog'
 import { registerCourierRunHandlers } from './handlers/courier-run'
 import { registerDepletionHandlers } from './handlers/depletions'
+import { registerDeliveryHandlers } from './handlers/delivery'
 import { registerHubHandlers } from './handlers/hub'
 import { registerIdentityHandlers } from './handlers/identity'
 import { registerInventoryHandlers } from './handlers/inventory'
@@ -55,6 +56,7 @@ export function buildMockRouter(): MockRouter {
   registerSignupHandlers(router)
   registerPosHandlers(router)
   registerCourierRunHandlers(router)
+  registerDeliveryHandlers(router)
   return router
 }
 

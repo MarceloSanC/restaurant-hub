@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { elapsedSince, isPending, NEXT_STEP, tableTitle } from './status'
-import { isLocalOrigin, tableLink } from './table-link'
+import { isLocalOrigin } from '@/shared/lib/origin'
+import { tableLink } from './table-link'
 
 describe('status', () => {
   it('a fila só anda para a frente, e termina na entrega', () => {
