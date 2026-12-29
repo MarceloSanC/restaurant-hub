@@ -230,6 +230,33 @@ from restaurant_hub.features.inventory.application.use_cases.reverse_entry impor
     ReverseEntryUseCase,
 )
 
+# --- pos (Stage 10.1) — adapters, o guard e os use cases, num bloco próprio
+from restaurant_hub.features.pos.adapters.inbound.http import (
+    dependencies as pos_dependencies_module,
+)
+from restaurant_hub.features.pos.adapters.inbound.http import (
+    error_handlers as pos_error_handlers_module,
+)
+from restaurant_hub.features.pos.adapters.inbound.http import (
+    router as pos_router_module,
+)
+from restaurant_hub.features.pos.adapters.out.identity.local_access_guard import (
+    LocalAccessGuard as PosLocalAccessGuard,
+)
+from restaurant_hub.features.pos.adapters.out.postgres.sales_day_repository import (
+    PostgresSalesDayRepository,
+)
+from restaurant_hub.features.pos.application.ports.out.access_guard import (
+    AccessGuard as PosAccessGuard,
+)
+from restaurant_hub.features.pos.application.use_cases.import_sales_file import (
+    ImportSalesFileUseCase,
+)
+from restaurant_hub.features.pos.application.use_cases.read_sales_day import ReadSalesDayUseCase
+from restaurant_hub.features.pos.application.use_cases.read_sales_month import (
+    ReadSalesMonthUseCase,
+)
+
 # --- scheduling (Stages 4.4 e 4.5) — adapters, o guard e os sete use cases, num bloco próprio
 from restaurant_hub.features.scheduling.adapters.inbound.http import (
     dependencies as scheduling_dependencies_module,
@@ -532,6 +559,13 @@ class ApplicationDependencies:
     # Anotado com o port, como o guard dos outros BCs: é o consumido pela borda.
     inventory_access_guard: InventoryAccessGuard
 
+    # --- pos (Stage 10.1) ----------------------------------------------------
+    pos_import_sales_file: ImportSalesFileUseCase
+    pos_read_sales_day: ReadSalesDayUseCase
+    pos_read_sales_month: ReadSalesMonthUseCase
+    # Anotado com o port, como o guard dos outros BCs: é o consumido pela borda.
+    pos_access_guard: PosAccessGuard
+
     # --- operação (issue #329) -----------------------------------------------
     # A sonda do `GET /health`, com `Engine` próprio (ADR 0.0.0033).
     database_health_check: DatabaseHealthCheck
@@ -718,6 +752,14 @@ def wire_dependencies(
     inventory_ingredients = PostgresIngredientRepository(engine)
     inventory_entries = PostgresStockEntryRepository(engine)
     inventory_access_guard = InventoryLocalAccessGuard(
+        access=IdentityAccessFacade(authorize_action=authorize_action),
+        authenticate_request=guard.authenticate_principal,
+    )
+
+    # Pos (Stage 10.1): o repositório da venda e o `AccessGuard`, sobre os mesmos `Engine`,
+    # `AuthorizeActionUseCase` e `IdentityGuard` dos outros BCs.
+    pos_sales = PostgresSalesDayRepository(engine)
+    pos_access_guard = PosLocalAccessGuard(
         access=IdentityAccessFacade(authorize_action=authorize_action),
         authenticate_request=guard.authenticate_principal,
     )
@@ -1059,6 +1101,12 @@ def wire_dependencies(
             guard=inventory_access_guard,
         ),
         inventory_access_guard=inventory_access_guard,
+        pos_import_sales_file=ImportSalesFileUseCase(
+            sales=pos_sales, clock=clock, guard=pos_access_guard
+        ),
+        pos_read_sales_day=ReadSalesDayUseCase(sales=pos_sales, guard=pos_access_guard),
+        pos_read_sales_month=ReadSalesMonthUseCase(sales=pos_sales, guard=pos_access_guard),
+        pos_access_guard=pos_access_guard,
         database_health_check=DatabaseHealthCheck(cfg.database_url),
     )
 
@@ -1212,6 +1260,16 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         }
     )
 
+    # Pos (Stage 10.1): o guard e os três use cases.
+    overrides.update(
+        {
+            pos_dependencies_module.get_access_guard: lambda: deps.pos_access_guard,
+            pos_router_module._get_import_sales_file: lambda: deps.pos_import_sales_file,
+            pos_router_module._get_read_sales_day: lambda: deps.pos_read_sales_day,
+            pos_router_module._get_read_sales_month: lambda: deps.pos_read_sales_month,
+        }
+    )
+
     return HttpWiring(
         routers=(
             router_module.router,
@@ -1219,6 +1277,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             scheduling_router_module.router,
             catalog_router_module.router,
             inventory_router_module.router,
+            pos_router_module.router,
         ),
         register_error_handlers=(
             error_handlers_module.register_identity_error_handlers,
@@ -1226,6 +1285,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             scheduling_error_handlers_module.register_scheduling_error_handlers,
             catalog_error_handlers_module.register_catalog_error_handlers,
             inventory_error_handlers_module.register_inventory_error_handlers,
+            pos_error_handlers_module.register_pos_error_handlers,
         ),
         dependency_overrides=overrides,
     )
