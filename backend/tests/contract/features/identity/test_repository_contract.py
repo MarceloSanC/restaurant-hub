@@ -324,6 +324,48 @@ def test_update_timezone_nao_atravessa_tenant(repos: Repositorios) -> None:
     assert (lida.restaurant_id, lida.timezone) == ("rest-a", "America/Sao_Paulo")
 
 
+def test_update_name_grava_o_nome_e_so_ele(repos: Repositorios) -> None:
+    """Issue #451 — o fuso divergente da entidade não é gravado, e a vizinha não muda."""
+    _semear_tenant(repos)
+    repos.unidades.add(
+        Unit(id=UnitId("unit-a2"), restaurant_id=RestaurantId("rest-a"), name="Praia")
+    )
+    repos.unidades.update_name(
+        Unit(
+            id=UnitId("unit-a1"),
+            restaurant_id=RestaurantId("rest-a"),
+            name="Centro novo",
+            timezone="America/Manaus",
+        )
+    )
+
+    lida = _unidade_a1(repos)
+    assert (lida.restaurant_id, lida.name, lida.timezone) == (
+        "rest-a",
+        "Centro novo",
+        "America/Sao_Paulo",
+    )
+    vizinha = repos.unidades.find_by_id(UnitId("unit-a2"))
+    assert vizinha is not None
+    assert vizinha.name == "Praia"
+
+
+@pytest.mark.parametrize(("restaurante", "unidade"), [("rest-b", "unit-a1"), ("rest-a", "nenhuma")])
+def test_update_name_de_unidade_de_outro_restaurante_ou_ausente_levanta_e_nada_muda(
+    repos: Repositorios, restaurante: str, unidade: str
+) -> None:
+    _semear_tenant(repos, tenant="rest-a", unidade="unit-a1")
+    repos.restaurantes.add(Restaurant(id=RestaurantId("rest-b"), name="Outra"))
+
+    with pytest.raises(UnitNotFoundError):
+        repos.unidades.update_name(
+            Unit(id=UnitId(unidade), restaurant_id=RestaurantId(restaurante), name="Invasora")
+        )
+
+    assert _unidade_a1(repos).name == "Centro"
+    assert repos.unidades.find_by_id(UnitId("nenhuma")) is None
+
+
 # ---------------------------------------------------------------------------
 # UserRepository
 # ---------------------------------------------------------------------------

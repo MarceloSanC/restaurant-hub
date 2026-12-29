@@ -139,7 +139,8 @@ def _retrato(repos: Repositorios) -> tuple[object, ...]:
     user_1 = repos.usuarios.find_by_id(UserId("user-1"))
     return (
         repos.restaurantes.find_by_id(RestaurantId("rest-b")),
-        # O fuso, não a entidade: `Unit` compara por identidade.
+        # O nome e o fuso, não a entidade: `Unit` compara por identidade.
+        unit_a1.name if unit_a1 is not None else None,
         unit_a1.timezone if unit_a1 is not None else None,
         repos.unidades.find_by_id(UnitId("unit-a2")),
         # O papel, não a entidade: `User` também compara por identidade.
@@ -160,6 +161,12 @@ def _trocar_fuso_da_unit_a1(repos: Repositorios) -> None:
     unidade = repos.unidades.find_by_id(UnitId("unit-a1"))
     assert unidade is not None
     repos.unidades.update_timezone(unidade.change_timezone("America/Manaus"))
+
+
+def _renomear_a_unit_a1(repos: Repositorios) -> None:
+    unidade = repos.unidades.find_by_id(UnitId("unit-a1"))
+    assert unidade is not None
+    repos.unidades.update_name(unidade.rename("Centro novo"))
 
 
 def _vincular_user_2(repos: Repositorios) -> None:
@@ -202,6 +209,8 @@ _ESCRITAS: dict[str, Callable[[Repositorios], object]] = {
         Unit(id=UnitId("unit-a2"), restaurant_id=RestaurantId("rest-a"), name="Praia")
     ),
     "unidades.update_timezone": _trocar_fuso_da_unit_a1,
+    # Issue #451 (ADR 0.0.0032, nota de 2026-12-29).
+    "unidades.update_name": _renomear_a_unit_a1,
     "usuarios.add": _vincular_user_2,
     "usuarios.set_password_hash": lambda r: r.usuarios.set_password_hash(
         UserId("user-1"), PasswordHash("hashed::dois")

@@ -79,18 +79,19 @@ class CreateUnitCommand:
 
 
 @dataclass(frozen=True)
-class ChangeUnitTimezoneCommand:
-    """Alteração do fuso de uma unidade já criada (issue #236).
+class UpdateUnitCommand:
+    """Alteração do nome e do fuso de uma unidade já criada (issues #236 e #451).
 
     `actor_id` é quem altera — o ator que o use case autoriza. O endereço é o par
-    (`restaurant_id`, `unit_id`), os dois do path; `timezone` é a chave IANA nova,
-    sem default: quem altera declara o fuso. A validação é da entidade.
+    (`restaurant_id`, `unit_id`), os dois do path; `name` e `timezone` ausentes (`None`)
+    mantêm o gravado. A validação é da entidade.
     """
 
     actor_id: UserId
     restaurant_id: RestaurantId
     unit_id: UnitId
-    timezone: str
+    name: str | None = None
+    timezone: str | None = None
     acting_tenant_id: RestaurantId | None = None
 
 

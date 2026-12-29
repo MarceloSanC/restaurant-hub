@@ -401,9 +401,6 @@ from restaurant_hub.features.identity.application.use_cases.change_account_statu
 from restaurant_hub.features.identity.application.use_cases.change_my_name import (
     ChangeMyNameUseCase,
 )
-from restaurant_hub.features.identity.application.use_cases.change_unit_timezone import (
-    ChangeUnitTimezoneUseCase,
-)
 from restaurant_hub.features.identity.application.use_cases.check_email_registered import (
     CheckEmailRegisteredUseCase,
 )
@@ -496,6 +493,9 @@ from restaurant_hub.features.identity.application.use_cases.start_impersonation 
 )
 from restaurant_hub.features.identity.application.use_cases.update_module_settings import (
     UpdateModuleSettingsUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.update_unit import (
+    UpdateUnitUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.update_user_access import (
     UpdateUserAccessUseCase,
@@ -1104,7 +1104,7 @@ class ApplicationDependencies:
     identity_revoke_session: RevokeSessionUseCase
     identity_provision_restaurant: ProvisionRestaurantUseCase
     identity_create_unit: CreateUnitUseCase
-    identity_change_unit_timezone: ChangeUnitTimezoneUseCase
+    identity_update_unit: UpdateUnitUseCase
     identity_get_my_account: GetMyAccountUseCase
     identity_change_my_name: ChangeMyNameUseCase
     identity_start_impersonation: StartImpersonationUseCase
@@ -1907,8 +1907,8 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             id_generator=id_generator,
             authorizer=authorize_action,
         ),
-        identity_change_unit_timezone=ChangeUnitTimezoneUseCase(
-            units=units, authorizer=authorize_action
+        identity_update_unit=UpdateUnitUseCase(
+            units=units, unit_of_work=identity_unit_of_work, authorizer=authorize_action
         ),
         identity_get_my_account=identity_get_my_account,
         identity_change_my_name=ChangeMyNameUseCase(users=users),
@@ -2815,7 +2815,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         router_module._get_revoke_session: lambda: deps.identity_revoke_session,
         router_module._get_provision_restaurant: lambda: deps.identity_provision_restaurant,
         router_module._get_create_unit: lambda: deps.identity_create_unit,
-        router_module._get_change_unit_timezone: lambda: deps.identity_change_unit_timezone,
+        router_module._get_update_unit: lambda: deps.identity_update_unit,
         router_module._get_create_user: lambda: deps.identity_create_user,
         router_module._get_list_users: lambda: deps.identity_list_users,
         router_module._get_update_user_access: lambda: deps.identity_update_user_access,

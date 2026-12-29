@@ -72,7 +72,7 @@ _CORPOS: dict[tuple[str, str], tuple[str | None, dict[str, Any]]] = {
     ),
     ("PATCH", "/restaurants/{restaurant_id}/units/{unit_id}"): (
         "dono",
-        {"timezone": "America/Manaus"},
+        {"name": "Centro", "timezone": "America/Manaus"},
     ),
     ("GET", "/me"): ("dono", {}),
     ("PUT", "/me/name"): ("dono", {"name": "Ana"}),

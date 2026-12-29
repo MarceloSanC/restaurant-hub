@@ -135,18 +135,26 @@ class CreateUnitRequest(BaseModel):
     )
 
 
-class ChangeUnitTimezoneRequest(BaseModel):
-    """Alteração do fuso de uma unidade já criada (issue #236).
+class UpdateUnitRequest(BaseModel):
+    """Alteração do nome e do fuso de uma unidade já criada (issues #236 e #451).
 
-    Sem `restaurant_id` nem `unit_id`: os dois vêm do path. `timezone` é
-    obrigatório; chave fora da base IANA é recusada pelo domínio
-    (`InvalidTimezoneError`, 422), como na criação.
+    Sem `restaurant_id` nem `unit_id`: os dois vêm do path. Só o que muda: campo ausente ou
+    `null` mantém o gravado, e o corpo precisa trazer ao menos um dos dois. Nome inválido e
+    chave fora da base IANA são recusados pelo domínio (422), como na criação.
     """
 
-    timezone: str = Field(
+    name: str | None = Field(default=None, description="O novo nome da unidade.")
+    timezone: str | None = Field(
+        default=None,
         description="Chave IANA do novo fuso da unidade (ex.: America/Manaus).",
         examples=["America/Manaus"],
     )
+
+    @model_validator(mode="after")
+    def _something_to_change(self) -> Self:
+        if self.name is None and self.timezone is None:
+            raise ValueError("informe name, timezone ou os dois")
+        return self
 
 
 class UnitResponse(BaseModel):

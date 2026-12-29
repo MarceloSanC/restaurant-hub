@@ -133,7 +133,7 @@ _ENTITIES_MODULE = "restaurant_hub.features.identity.domain.entities"
 # 34 desde a issue #258, que acrescenta `GetMyAccountCommand` e `MyAccountResult`.
 # 37 desde a issue #282, que acrescenta `StartImpersonationCommand`,
 # `ListPlatformRestaurantsCommand` e `PlatformRestaurantResult`.
-# 38 desde a issue #236, que acrescenta `ChangeUnitTimezoneCommand`.
+# 38 desde a issue #236, que acrescenta `UpdateUnitCommand`.
 # 40 desde a issue #322, que acrescenta `GetLoginEmailsCommand` e `LoginEmailResult`.
 # 43 desde a issue #328, que acrescenta `ListUsersCommand`, `UpdateUserAccessCommand` e
 # `UserSummaryResult`.
@@ -453,7 +453,7 @@ _COMMANDS_QUE_AGEM_POR_ATOR = frozenset(
         "ProvisionRestaurantCommand",
         "CreateUnitCommand",
         # Issue #236 — o dono altera o fuso de uma unidade.
-        "ChangeUnitTimezoneCommand",
+        "UpdateUnitCommand",
         "CreateUserCommand",
         "InviteUserCommand",
         "InviteOwnerCommand",

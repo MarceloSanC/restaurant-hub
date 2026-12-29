@@ -23,6 +23,7 @@ references:
   - ../../adr/0_0_0037-only-identity-issues-actors-and-commands-act-as-a-system-actor.md
   - ../../adr/0_0_0038-login-attempts-are-limited-per-origin-and-new-passwords-have-a-minimum-length.md
   - ../../adr/0_0_0039-an-account-has-an-optional-name-shown-to-whoever-reads-what-it-recorded.md
+  - ../../adr/0_0_0040-a-pending-account-is-repaired-in-place.md
   - ../../adr/11_4_0001-the-table-code-names-the-restaurant-and-opens-only-the-current-service.md
   - ../../adr/10_4_0001-scheduled-syncs-reread-the-last-closed-week-and-never-replace-a-file-day.md
   - ../../adr/12_4_0001-the-run-link-opens-one-run-and-settles-its-stops.md
@@ -477,7 +478,7 @@ id nem papel do dono) — fechar isso exigiria rever a unicidade global (idem, �
   como conta pendente (§3.7) e recebe o link de definição de senha por e-mail, enviado depois de a
   unidade comitar; nenhum corpo leva senha, e a plataforma nunca escolhe, conhece ou transporta a
   credencial do dono do tenant. Falha de envio propaga com o tenant comitado, e a recuperação é a
-  redefinição pública
+  redefinição pública ou, desde a issue #451, o conserto da conta pendente, abaixo
   ([ADR 0.0.0018](../../adr/0_0_0018-restaurant-owner-is-provisioned-by-invitation.md) §1–§4,
   que supera em parte o
   [ADR 0.0.0014](../../adr/0_0_0014-restaurant-provisioning-creates-its-owner-in-one-unit.md) §5).
@@ -512,6 +513,17 @@ id nem papel do dono) — fechar isso exigiria rever a unicidade global (idem, �
   sessão nenhuma (§8).
 - **O registro de funcionário não muda.** A pessoa segue ativa em staff e na escala; só deixa de
   receber o aviso de publicação por e-mail enquanto a conta estiver desativada (§9).
+
+**Conserto da conta pendente** (issue #451, [ADR 0.0.0040](../../adr/0_0_0040-a-pending-account-is-repaired-in-place.md)): só para a conta que ainda não definiu a senha e está
+ativa; nos dois casos, todo link anterior deixa de valer.
+
+- **A plataforma corrige o e-mail de um dono** (`PATCH /restaurants/{id}/owners/{user_id}`), na mesma conta
+  e no mesmo restaurante, e o convite sai de novo por e-mail. Ela acha o dono no diretório de restaurantes,
+  que traz os donos e a situação da conta. O e-mail que já é de outra conta tem a recusa que o convite de
+  dono já dá à plataforma (idem, §2–§4).
+- **Quem poderia criar a conta emite outro link** (`POST /users/{user_id}/setup-link`), para entregar em
+  mãos: o requisito é o de criar aquele papel em cada unidade da conta. O admin agindo como dono não recebe o
+  link da conta de um dono: entraria como ele, sem a marca do acesso (idem, §5–§6).
 
 **Nome da conta** (issue #437, [ADR 0.0.0039](../../adr/0_0_0039-an-account-has-an-optional-name-shown-to-whoever-reads-what-it-recorded.md)):
 
@@ -598,9 +610,10 @@ id nem papel do dono) — fechar isso exigiria rever a unicidade global (idem, �
 - **Emitir invalida só os do mesmo propósito; redimir invalida todos.** Repedir redefinição deixa
   uma redefinição viva; uma redefinição pública **não** mata um convite pendente — senão qualquer um
   derrubaria o convite de qualquer vítima em loop
-  ([ADR 2.5.0002](../../adr/2_5_0002-dedicated-single-use-setup-token.md) §5). Na prática só a
-  redefinição emite duas vezes: convidar de novo o mesmo e-mail é recusado como e-mail já
-  cadastrado e não emite token (concept 2.5 §5 regra 6; achado C5).
+  ([ADR 2.5.0002](../../adr/2_5_0002-dedicated-single-use-setup-token.md) §5). Convidar de novo o
+  mesmo e-mail é recusado como e-mail já cadastrado e não emite token (concept 2.5 §5 regra 6; achado
+  C5); o convite só sai de novo pelo conserto da conta pendente (§3.5), que invalida **todos** os links
+  anteriores ([ADR 0.0.0040](../../adr/0_0_0040-a-pending-account-is-repaired-in-place.md) §7).
 - **O alvo vem só do token.** Quem define a senha é o usuário que o servidor gravou no token; nem o
   pedido nem o corpo nomeiam usuário (concept 2.5 §5 regra 10).
 - **Definir a senha expulsa o acesso anterior:** revoga todas as sessões do usuário e invalida todos
@@ -631,7 +644,8 @@ id nem papel do dono) — fechar isso exigiria rever a unicidade global (idem, �
   §5). **Segunda exceção:** a confirmação do cadastro público devolve o link a quem acabou de provar
   o acesso à caixa do dono
   ([ADR 13.5.0001](../../adr/13_5_0001-self-signup-is-a-pending-record-until-the-email-is-confirmed.md)
-  §4).
+  §4). **Terceira exceção:** o link emitido de novo para uma conta pendente volta uma vez a quem
+  poderia criá-la ([ADR 0.0.0040](../../adr/0_0_0040-a-pending-account-is-repaired-in-place.md) §5).
 - **Não existe senha provisória.** O gestor escolhe o canal (e-mail ou em mãos), não a credencial;
   a troca "obrigatória" é estrutural, porque o segredo entregue só define senha
   ([ADR 3.5.0002](../../adr/3_5_0002-pending-account-and-setup-link-as-in-hand-credential.md) §1–§2).
@@ -746,13 +760,11 @@ sua âncora de origem.
   `IdentityUnitFacade` está montada no `composition_root`, e os primeiros consumidores são
   timeclock (Stage 7.4, ADR 7.4.0002) e delivery (Stage 12.2); o port de leitura do fuso nasce com
   cada um dos seguintes (hub). Editar o fuso de uma unidade já criada tem use case e rota desde a
-  issue #236.
+  issue #236, e o nome, desde a #451, na mesma rota.
 - **Distinguir a causa da revogação** — logout reapresentado conta como reuso porque a sessão não
   guarda causa nem linhagem; distinguir exige campo novo (concept 2.4 §5 regra 6).
-- **Link perdido sem e-mail** — para quem não tem e-mail, link em mãos perdido ou vencido é beco sem
-  saída declarado; o reenvio seguro depende de identity distinguir conta pendente de ativa
-  ([ADR 3.5.0002](../../adr/3_5_0002-pending-account-and-setup-link-as-in-hand-credential.md),
-  §Neutral / trade-offs accepted).
+- ~~**Link perdido sem e-mail**~~ — fechada pela issue #451: quem poderia criar a conta pendente emite outro
+  link (§3.5; [ADR 0.0.0040](../../adr/0_0_0040-a-pending-account-is-repaired-in-place.md) §5).
 - **Conta órfã de identity** quando a gravação de staff falha depois de provisionar o login —
   janela declarada; a recuperação depende de "vincular login existente"
   ([ADR 2.6.0002](../../adr/2_6_0002-unit-of-work-scope-identity-only-no-cross-bc-transaction.md)
@@ -941,6 +953,8 @@ reescreve ADR nem concept — a disposição de cada um está no próprio item):
   identity (§3.9, §5).
 - [ADR 13.6.0001](../../adr/13_6_0001-enabled-modules-are-a-versioned-choice-read-against-the-code-list.md)
   — módulos ligados por restaurante: todo papel lê, só o dono muda, e só o menu depende deles (§3.2).
+- [ADR 0.0.0040](../../adr/0_0_0040-a-pending-account-is-repaired-in-place.md) — conserto da conta pendente: e-mail do dono e link de definição de senha emitido de novo (§3.5,
+  §3.7).
 
 ### Fontes primárias externas
 

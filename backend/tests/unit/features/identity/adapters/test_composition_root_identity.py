@@ -160,7 +160,7 @@ def test_os_adapters_concretos_continuam_sendo_os_do_postgres() -> None:
     assert isinstance(use_case._sessions, PostgresSessionRepository)
     assert isinstance(deps.identity_create_unit._units, PostgresUnitRepository)
     assert isinstance(deps.identity_create_unit._restaurants, PostgresRestaurantRepository)
-    assert isinstance(deps.identity_change_unit_timezone._units, PostgresUnitRepository)
+    assert isinstance(deps.identity_update_unit._units, PostgresUnitRepository)
     # Issue #258 — a leitura da própria conta, sobre os mesmos repositórios.
     me = deps.identity_get_my_account
     assert isinstance(me._users, PostgresUserRepository)
@@ -220,6 +220,8 @@ _COM_UNIDADE: dict[str, tuple[Callable[[ApplicationDependencies], object], set[s
         lambda d: d.identity_correct_owner_email,
         {"_users", "_tokens"},
     ),
+    # Issue #451 — nome e fuso da unidade, uma escrita por campo.
+    "update_unit": (lambda d: d.identity_update_unit, {"_units"}),
     "reissue_setup_link": (
         lambda d: d.identity_reissue_setup_link,
         {"_users", "_tokens"},
@@ -474,7 +476,7 @@ _QUE_AUTORIZAM = (
     "identity_provision_restaurant",
     "identity_create_unit",
     # Issue #236 — o dono altera o fuso de uma unidade.
-    "identity_change_unit_timezone",
+    "identity_update_unit",
     "identity_create_user",
     "identity_invite_user",
     "identity_invite_owner",

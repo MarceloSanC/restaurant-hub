@@ -34,7 +34,6 @@ import pytest
 from restaurant_hub.features.identity.application.dtos.commands import (
     AuthorizeActionCommand,
     ChangeAccountStatusCommand,
-    ChangeUnitTimezoneCommand,
     CorrectOwnerEmailCommand,
     CreateUnitCommand,
     CreateUserCommand,
@@ -47,6 +46,7 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     ReissueSetupLinkCommand,
     StartImpersonationCommand,
     UpdateModuleSettingsCommand,
+    UpdateUnitCommand,
     UpdateUserAccessCommand,
 )
 from restaurant_hub.features.identity.application.dtos.identifiers import (
@@ -64,9 +64,6 @@ from restaurant_hub.features.identity.application.ports.out.action_authorizer im
 )
 from restaurant_hub.features.identity.application.use_cases.change_account_status import (
     ChangeAccountStatusUseCase,
-)
-from restaurant_hub.features.identity.application.use_cases.change_unit_timezone import (
-    ChangeUnitTimezoneUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.correct_owner_email import (
     CorrectOwnerEmailUseCase,
@@ -103,6 +100,9 @@ from restaurant_hub.features.identity.application.use_cases.start_impersonation 
 )
 from restaurant_hub.features.identity.application.use_cases.update_module_settings import (
     UpdateModuleSettingsUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.update_unit import (
+    UpdateUnitUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.update_user_access import (
     UpdateUserAccessUseCase,
@@ -283,14 +283,14 @@ def _create_unit(autorizador: object) -> Montagem:
     )
 
 
-def _change_unit_timezone(autorizador: object) -> Montagem:
+def _update_unit(autorizador: object) -> Montagem:
     grafo = _grafo_de_convite()
     return montar(
-        ChangeUnitTimezoneUseCase,
-        ChangeUnitTimezoneCommand(
-            actor_id=ATOR, restaurant_id=TENANT, unit_id=U1, timezone="America/Manaus"
+        UpdateUnitUseCase,
+        UpdateUnitCommand(
+            actor_id=ATOR, restaurant_id=TENANT, unit_id=U1, name="Novo", timezone="America/Manaus"
         ),
-        {"units": grafo["units"]},
+        {k: grafo[k] for k in ("units", "unit_of_work")},
         autorizador,
     )
 
@@ -510,7 +510,7 @@ CENARIOS: dict[str, Callable[[object], Montagem]] = {
     "provision_restaurant": _provision_restaurant,
     "create_unit": _create_unit,
     # Issue #236 — o dono altera o fuso de uma unidade já criada.
-    "change_unit_timezone": _change_unit_timezone,
+    "update_unit": _update_unit,
     "create_user": _create_user,
     "invite_user": _invite_user,
     # Issue #282 (ADR 0.0.0029) — as duas ações de plataforma do acesso como dono.
@@ -603,9 +603,7 @@ _MATRIZ_R3: dict[str, Callable[[object], list[AuthorizeActionCommand]]] = {
     "invite_owner": lambda c: [_pedido(c, Permission.MANAGE_PLATFORM, c.tenant_id)],
     "provision_restaurant": lambda c: [_pedido(c, Permission.MANAGE_PLATFORM, None)],
     "create_unit": lambda c: [_pedido(c, Permission.MANAGE_TENANT, c.restaurant_id)],
-    "change_unit_timezone": lambda c: [
-        _pedido(c, Permission.MANAGE_TENANT, c.restaurant_id, c.unit_id)
-    ],
+    "update_unit": lambda c: [_pedido(c, Permission.MANAGE_TENANT, c.restaurant_id, c.unit_id)],
     "create_user": _composto,
     "invite_user": _composto,
     "start_impersonation": lambda c: [_pedido(c, Permission.MANAGE_PLATFORM, None)],
@@ -783,7 +781,7 @@ _FORMA_R3: dict[str, tuple[str, str, str | None]] = {
     "provision_restaurant": ("frozenset({Permission.MANAGE_PLATFORM})", "None", None),
     "invite_owner": ("frozenset({Permission.MANAGE_PLATFORM})", "<p>.tenant_id", None),
     "create_unit": ("frozenset({Permission.MANAGE_TENANT})", "<p>.restaurant_id", None),
-    "change_unit_timezone": (
+    "update_unit": (
         "frozenset({Permission.MANAGE_TENANT})",
         "<p>.restaurant_id",
         "(<p>.unit_id,)",
