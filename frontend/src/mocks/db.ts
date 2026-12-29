@@ -4,11 +4,13 @@ import type {
   Employee,
   Measure,
   OperationalCalendar,
+  OrderStatus,
   Product,
   Role,
   ScheduleSummary,
   SchedulingSettings,
   StockEntryKind,
+  TableService,
   TimeRange,
 } from '@/shared/api/schema'
 import type { IsoDate, NaiveDateTime } from '@/shared/lib/datetime'
@@ -172,6 +174,47 @@ export interface MockSupplierItemLink {
   factor: string
 }
 
+/** Cardápio de um produto (Stage 11.3): preço em centavos; `null` = ainda sem preço, fora do cardápio. */
+export interface MockMenuItem {
+  product_id: string
+  price: number | null
+  description: string | null
+  position: number
+  on_menu: boolean
+}
+
+/** Módulos ligados (Stage 13.6); restaurante sem linha aqui nunca gravou a escolha. */
+export interface MockModuleSettings {
+  tenant_id: string
+  modules: Record<string, boolean>
+  version: number
+}
+
+export interface MockDiningTable {
+  table_id: string
+  unit_id: string
+  name: string
+  code: string
+  active: boolean
+}
+
+export type MockTableService = TableService & { unit_id: string }
+
+/** Preço em centavos inteiros: soma exata. */
+export interface MockTableOrder {
+  order_id: string
+  unit_id: string
+  service_id: string
+  table_id: string
+  author_id: string | null
+  items: Array<{ product_id: string; name: string; unit_price: number; quantity: number; note: string | null }>
+  placed_at: string
+  status: OrderStatus
+  status_changed_by: string | null
+  status_changed_at: string | null
+  version: number
+}
+
 export interface MockEmail {
   id: string
   to: string
@@ -200,6 +243,12 @@ export interface MockDb {
   recipes: MockRecipe[]
   invoices: MockInvoice[]
   supplierItemLinks: MockSupplierItemLink[]
+  moduleSettings: MockModuleSettings[]
+  menuItems: MockMenuItem[]
+  soldOut: Array<{ unit_id: string; product_id: string }>
+  diningTables: MockDiningTable[]
+  tableServices: MockTableService[]
+  tableOrders: MockTableOrder[]
   outbox: MockEmail[]
 }
 

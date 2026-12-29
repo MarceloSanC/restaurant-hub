@@ -26,6 +26,11 @@ export type Permission =
   // produtos vendidos (Stage 9.1) e estoque de insumos (Stage 9.2): dono e gerente
   | 'manage_products'
   | 'manage_stock'
+  // pedidos em mesa (Stages 11.1 e 11.3): operar mesas, cozinha e cardápio é de todo papel do
+  // restaurante; cadastrar mesa e trocar o código, do dono e do gerente
+  | 'operate_menu'
+  | 'operate_ordering'
+  | 'manage_tables'
   // previstas sem nome no backend (lacuna da 7.x/8.x) — nomes provisórios da SPA
   | 'view_timeclock'
   | 'view_hub'
@@ -46,6 +51,9 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'deactivate_users',
     'manage_products',
     'manage_stock',
+    'operate_menu',
+    'operate_ordering',
+    'manage_tables',
     'view_timeclock',
     'view_hub',
   ],
@@ -60,6 +68,9 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'view_schedule_settings',
     'manage_products',
     'manage_stock',
+    'operate_menu',
+    'operate_ordering',
+    'manage_tables',
     'view_timeclock',
     'view_hub',
   ],
@@ -74,9 +85,11 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'view_own_schedule',
     'view_schedule_settings',
     'deactivate_users',
+    'operate_menu',
+    'operate_ordering',
     'view_timeclock',
   ],
-  employee: ['view_own_schedule', 'view_schedule_settings'],
+  employee: ['view_own_schedule', 'view_schedule_settings', 'operate_menu', 'operate_ordering'],
 }
 
 export function permissionsOf(role: Role): readonly Permission[] {
@@ -105,7 +118,7 @@ export const ROLE_DESCRIPTIONS: Record<Role, string> = {
   owner: 'Acesso total ao restaurante: todas as unidades, usuários, equipe, escala e configurações.',
   manager: 'Gerencia equipe, usuários e escala das unidades a que pertence.',
   hr: 'Gerencia equipe e usuários das suas unidades, desativa contas e consulta a escala, sem editá-la.',
-  employee: 'Consulta a própria escala.',
+  employee: 'Consulta a própria escala, atende as mesas e toca a fila da cozinha das suas unidades.',
 }
 
 /** Permissões que o backend conhece no mapa de papéis (as provisórias da SPA ficam fora). */
@@ -124,6 +137,9 @@ const SERVER_PERMISSIONS: ReadonlySet<Permission> = new Set([
   'deactivate_users',
   'manage_products',
   'manage_stock',
+  'operate_menu',
+  'operate_ordering',
+  'manage_tables',
 ])
 
 const TENANT_ROLES: readonly Role[] = ['owner', 'manager', 'hr', 'employee']
@@ -131,8 +147,8 @@ const TENANT_ROLES: readonly Role[] = ['owner', 'manager', 'hr', 'employee']
 /**
  * Permissões que o ator concede sem deter — espelho de `GRANTABLE_WITHOUT_HOLDING` do backend
  * (`identity/application/ports/out/action_authorizer.py`, issue #269 do backend, ADR 4.5.0001
- * nota de 2026-12-02). `manage_schedule`, `manage_products` e `manage_stock` deixam o RH criar
- * gerente sem detê-las; `deactivate_users` deixa o gerente criar RH.
+ * nota de 2026-12-02). `manage_schedule`, `manage_products`, `manage_stock` e `manage_tables` deixam o
+ * RH criar gerente sem detê-las; `deactivate_users` deixa o gerente criar RH.
  *
  * **Lista explícita, não família derivada** (fail-closed, como no backend): isentar "as de
  * escala" em bloco isentaria também `manage_schedule_settings`, e o RH passaria a criar quem a
@@ -144,6 +160,7 @@ export const GRANTABLE_WITHOUT_HOLDING: ReadonlySet<Permission> = new Set<Permis
   'deactivate_users',
   'manage_products',
   'manage_stock',
+  'manage_tables',
 ])
 
 /** De que papéis cada papel desativa e reativa a conta — espelho de `Role.can_deactivate` (ADR 0.0.0036 do backend). */

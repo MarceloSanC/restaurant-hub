@@ -1,7 +1,8 @@
 import type { DayPeriod, Employee } from '@/shared/api/schema'
 import { addDays, combine, startOfWeek, today, type IsoDate } from '@/shared/lib/datetime'
 import type { MockAssignment, MockBand, MockDb, MockSchedule } from '../db'
-import { DEFAULT_SCHEDULING_SETTINGS } from './defaults'
+import { DEFAULT_MODULES, DEFAULT_SCHEDULING_SETTINGS } from './defaults'
+import { seedOrdering } from './ordering'
 import { seedInvoices, seedProducts, seedRecipes, seedStock } from './stock'
 
 /**
@@ -238,6 +239,9 @@ export function seedPilot(): MockDb {
     recipes: seedRecipes(),
     ...seedInvoices(IDS),
     ...seedStock(IDS),
+    ...seedOrdering(IDS),
+    // O dono da demonstração já ligou “Pedidos em mesa”, que nasce desligado.
+    moduleSettings: [{ tenant_id: IDS.restaurant, modules: { ...DEFAULT_MODULES, ordering: true }, version: 1 }],
     outbox: [],
   }
 }

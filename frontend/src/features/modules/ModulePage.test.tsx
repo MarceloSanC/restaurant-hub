@@ -137,9 +137,14 @@ describe('ModulePage', () => {
     expect(within(card).queryByRole('link')).not.toBeInTheDocument()
   })
 
+  it('Pedidos em mesa para o funcionário: Mesas e Cozinha da unidade', async () => {
+    await renderModule('table-orders', 'employee')
+    const card = await screens()
+    expect(linkTargets(card)).toEqual([`/u/${IDS.centro}/mesas`, `/u/${IDS.centro}/cozinha`])
+  })
+
   it.each([
     ['pos', 'Caixa (Eyemobile)', 10],
-    ['table-orders', 'Pedidos em mesa', 11],
     ['delivery', 'Delivery', 12],
     ['billing', 'Assinatura', 13],
   ] as const)('%s (planejado) renderiza o escopo do Step', async (id, label, step) => {

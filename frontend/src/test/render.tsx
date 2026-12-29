@@ -73,6 +73,8 @@ interface RenderPageOptions {
   /** Conta logada; `null` = anônimo. Default: `owner`. */
   as?: TestAccount | null
   scenario?: 'nominal' | 'empty'
+  /** Prepara o servidor mock (com o login já feito) antes da primeira leitura da tela. */
+  before?: () => void | Promise<void>
   /** Rotas extras (destinos de navegação) para afirmar redirecionamentos. */
   extraRoutes?: Array<{ path: string; element: ReactElement }>
 }
@@ -82,9 +84,10 @@ interface RenderPageOptions {
  * Ex.: `await renderPage(<EmployeesPage />, { route: '/u/X/equipe', path: '/u/:unitId/equipe', as: 'manager' })`
  */
 export async function renderPage(ui: ReactElement, options: RenderPageOptions = {}): Promise<RenderResult> {
-  const { route = '/', path = '*', as = 'owner', scenario = 'nominal', extraRoutes = [] } = options
+  const { route = '/', path = '*', as = 'owner', scenario = 'nominal', before, extraRoutes = [] } = options
   installMock(scenario)
   if (as) await loginAs(as)
+  await before?.()
   return render(
     <Providers>
       <MemoryRouter initialEntries={[route]}>

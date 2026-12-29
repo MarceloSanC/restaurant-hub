@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, errorCode, isApiError } from '@/shared/api/errors'
 import type { InvoiceItemPreview, InvoicePreview } from '@/shared/api/schema'
-import { formatDecimal, formatInstant, formatMoney, plural } from '@/shared/lib/format'
+import { formatDecimal, formatInstant, formatCurrency, plural } from '@/shared/lib/format'
 import { cn } from '@/shared/lib/utils'
 import { BackLink } from '@/shared/ui/back-link'
 import { Button } from '@/shared/ui/button'
@@ -268,7 +268,7 @@ function ItemRow({ item, onLink }: { item: InvoiceItemPreview; onLink: () => voi
       <div className="min-w-0 flex-1">
         <p className="font-medium wrap-anywhere">{item.description}</p>
         <p className="tabular text-xs text-muted-foreground">
-          {formatDecimal(item.sold_quantity, 4)} {item.item_unit} · {formatMoney(item.total)}
+          {formatDecimal(item.sold_quantity, 4)} {item.item_unit} · {formatCurrency(item.total)}
         </p>
         {ingredient && (
           <p className={cn('mt-1 wrap-anywhere', item.pending && 'text-negative')}>

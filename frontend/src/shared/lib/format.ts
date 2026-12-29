@@ -53,6 +53,10 @@ export const formatTime = (value: NaiveDateTime | null | undefined): string =>
 export const formatInstant = (iso: string | null | undefined): string =>
   iso ? safe(() => fnsFormat(new Date(iso), "dd/MM/yyyy 'às' HH:mm")) : DASH
 
+/** Instante com fuso, ou milissegundos → só a hora local, `20:15`. */
+export const formatInstantTime = (instant: string | number | null | undefined): string =>
+  instant ? safe(() => fnsFormat(new Date(instant), 'HH:mm')) : DASH
+
 /** Minutos inteiros → `7h30`, `8h`, `45min`, `-1h15`. */
 export function formatMinutes(minutes: number | null | undefined): string {
   if (minutes === null || minutes === undefined || !Number.isFinite(minutes)) return DASH
@@ -84,9 +88,9 @@ export function formatDecimal(value: string | number, maxDigits = 3, signed = fa
   return n.toLocaleString(LOCALE, { maximumFractionDigits: maxDigits, signDisplay: signed ? 'exceptZero' : 'auto' })
 }
 
-/** Decimal do fio (`"180.00"`) → `R$ 180,00`. */
-export function formatMoney(value: string): string {
-  const n = value.trim() === '' ? Number.NaN : Number(value)
+/** Reais do fio (`"1289.9"`) → `R$ 1.289,90`. */
+export function formatCurrency(value: string | number): string {
+  const n = typeof value === 'string' && value.trim() === '' ? Number.NaN : Number(value)
   return Number.isFinite(n) ? n.toLocaleString(LOCALE, { style: 'currency', currency: 'BRL' }) : DASH
 }
 

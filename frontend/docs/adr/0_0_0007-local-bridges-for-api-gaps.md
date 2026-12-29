@@ -52,6 +52,10 @@ Reversível: sim — isolado em `entities/modules/preferences.ts`
 > lê as unidades da rota real, e `unit-directory.ts`, "Adicionar unidade existente" e "Remover da lista" foram
 > removidos. A ponte de módulos (§Decisão 3) e a aparência (§Decisão 4) continuam valendo.
 
+> **Nota de 2026-12-28 (Stage 11.1, issue #391):** "Pedidos em mesa" saiu da preferência do navegador (§Decisão 3):
+> vem do servidor (`GET`/`PUT /module-settings`, Stage 13.6 do backend), porque ligá-lo abre rota pública lá.
+> Os outros módulos continuam aqui até a Stage 13.3 do frontend.
+
 ## Consequências
 
 - O modo live é utilizável hoje para identity e equipe, com um passo manual declarado.

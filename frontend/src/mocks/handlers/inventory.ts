@@ -49,6 +49,7 @@ function toEntry({ unit_id: _unit, ingredient_id: _ingredient, ...entry }: MockS
     balance_after: written(entry.balance_after, measure),
     negative: entry.balance_after < 0,
     invoice_id: entry.invoice_id ?? null,
+    sales_day: null,
   }
 }
 

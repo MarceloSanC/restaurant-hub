@@ -46,7 +46,7 @@ export const forbidden = () => new HttpError(403, { detail: 'acesso negado', typ
 export const invalidRequest = () => new HttpError(422, { detail: 'requisição inválida', type: 'validation_error' })
 export const internalError = () => new HttpError(500, { detail: 'erro interno', type: 'internal_error' })
 
-type Bc = 'identity_error' | 'staff_error' | 'scheduling_error' | 'catalog_error' | 'inventory_error'
+type Bc = 'identity_error' | 'staff_error' | 'scheduling_error' | 'catalog_error' | 'inventory_error' | 'ordering_error'
 export const notFound = (type: Bc, detail: string, extra: Record<string, unknown> = {}) =>
   new HttpError(404, { detail, type, ...extra })
 export const conflict = (type: Bc, detail: string, extra: Record<string, unknown> = {}) =>

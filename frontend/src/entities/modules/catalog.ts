@@ -105,12 +105,18 @@ export const MODULES: readonly ProductModule[] = [
   {
     id: 'table-orders',
     label: 'Pedidos em mesa',
-    description: 'O cliente pede pelo tablet da mesa ou pelo QR code no celular.',
+    description: 'As mesas do salão, os pedidos de cada uma e a fila da cozinha. O pedido do cliente pelo QR code vem depois.',
     icon: UtensilsCrossed,
     step: 11,
-    availability: 'planned',
+    // Mesas, atendimento e fila (Stages 11.1 e 11.2 do backend) são reais. A página do cliente e a
+    // edição do cardápio entram aqui com a tela (Stage 11.2 do frontend).
+    availability: 'live',
     optional: true,
-    capabilities: ['Cardápio digital', 'QR code por mesa', 'Fila de pedidos da cozinha'],
+    capabilities: [
+      'Mesas da unidade, com QR code para imprimir',
+      'Pedidos e conta de cada atendimento',
+      'Fila da cozinha, na tela fixa ou no celular',
+    ],
   },
   {
     id: 'delivery',

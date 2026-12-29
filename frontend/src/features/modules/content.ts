@@ -204,16 +204,35 @@ export const MODULE_DETAILS: Record<ModuleId, ModuleDetails> = {
   },
   'table-orders': {
     summary:
-      'O cliente faz o pedido da própria mesa: num tablet fixo ou lendo um QR code que abre o cardápio no celular. O pedido cai na fila da cozinha.',
-    businessResult: 'O cliente pede pelo tablet da mesa ou pelo QR code.',
-    pendingReason: 'A experiência do cliente e o hardware (tablet ou QR code) ainda vão ser definidos com o restaurante piloto.',
+      'As mesas de cada unidade: abrir o atendimento, lançar os pedidos pelo cardápio, ver a conta e encerrar. Cada pedido cai na fila da cozinha, que anda de recebido a entregue numa tela fixa ou no celular. Cada mesa tem um QR code para imprimir; a página em que o cliente pede sozinho vem na próxima entrega.',
+    businessResult: 'O pedido chega à cozinha sem papel, e todo mundo vê a mesma conta da mesa.',
+    stages: 'Stages 11.1 a 11.4 do backend; a página do cliente e a edição do cardápio vêm na 11.2 do frontend',
     dependencies: [
       {
-        label: 'Cardápio digital',
-        reason: 'Produtos, preços e disponibilidade — cadastro que nasce com o próprio módulo.',
+        label: 'Cardápio com preço',
+        reason: 'Só entra no pedido o produto ativo que tem preço no cardápio.',
+      },
+      {
+        label: 'Módulo ligado pelo dono',
+        reason: 'Nasce desligado, porque ligar abre o pedido pelo QR code. O dono liga em Configurações → Módulos.',
       },
     ],
-    links: [],
+    links: [
+      {
+        label: 'Mesas',
+        description: 'Quais estão ocupadas, o atendimento de cada uma e os QR codes.',
+        to: (unitId) => `/u/${unitId}/mesas`,
+        needsUnit: true,
+        permission: 'operate_ordering',
+      },
+      {
+        label: 'Cozinha',
+        description: 'A fila de pedidos por entregar, que se atualiza sozinha.',
+        to: (unitId) => `/u/${unitId}/cozinha`,
+        needsUnit: true,
+        permission: 'operate_ordering',
+      },
+    ],
   },
   delivery: {
     summary: 'Gestão das entregas: cadastro dos entregadores, montagem das rotas e acompanhamento de cada entrega.',

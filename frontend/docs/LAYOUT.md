@@ -50,7 +50,7 @@ mocks  →  shared
 | Coisa | Lugar |
 |---|---|
 | Chamada HTTP de um recurso usado por mais de uma feature | `entities/<recurso>/api.ts` (`xxxApi` + `xxxKeys`) |
-| Chamada HTTP de um recurso de UMA feature só (plataforma, produtos, estoque, ponto, hub) | `features/<x>/api.ts` (mesmo molde: `xxxApi` + `xxxKeys`) |
+| Chamada HTTP de um recurso de UMA feature só (plataforma, produtos, estoque, mesas e pedidos, ponto, hub) | `features/<x>/api.ts` (mesmo molde: `xxxApi` + `xxxKeys`) |
 | Hook de LEITURA usado por mais de uma feature | `entities/<recurso>/hooks.ts` |
 | Mutação (`useMutation`) | na feature que a dispara: `features/<x>/api/` ou junto do componente |
 | Regra/rótulo de negócio compartilhado (rótulos PT, validação de nome, dicionário de violações) | `entities/<recurso>/model.ts` |

@@ -7,6 +7,8 @@ import { registerIdentityHandlers } from './handlers/identity'
 import { registerInventoryHandlers } from './handlers/inventory'
 import { registerInvoiceHandlers } from './handlers/invoices'
 import { registerRecipeHandlers } from './handlers/recipes'
+import { registerModuleHandlers } from './handlers/modules'
+import { registerOrderingHandlers } from './handlers/ordering'
 import { registerSchedulingHandlers } from './handlers/scheduling'
 import { registerSettingsHandlers } from './handlers/settings'
 import { registerStaffHandlers } from './handlers/staff'
@@ -39,6 +41,8 @@ export function buildMockRouter(): MockRouter {
   registerInventoryHandlers(router)
   registerRecipeHandlers(router)
   registerInvoiceHandlers(router)
+  registerModuleHandlers(router)
+  registerOrderingHandlers(router)
   return router
 }
 

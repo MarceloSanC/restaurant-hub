@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { MODULES, setModuleEnabled } from '@/entities/modules'
 import { IDS, renderPage, type TestAccount } from '@/test/render'
@@ -25,12 +25,11 @@ describe('ModulesOverviewPage', () => {
     const planned = group('Planejado')
     expect(within(planned).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
       'Caixa (Eyemobile)',
-      'Pedidos em mesa',
       'Delivery',
       'Assinatura',
     ])
-    // A escala é real desde a Stage 4.5 do backend; o estoque, desde as 9.1 e 9.2.
-    expect(within(group('Disponível')).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Escala', 'Estoque'])
+    // A escala é real desde a Stage 4.5 do backend; o estoque, desde as 9.1 e 9.2; mesas e cozinha, desde as 11.1 e 11.2.
+    expect(within(group('Disponível')).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Escala', 'Estoque', 'Pedidos em mesa'])
 
     expect(screen.getAllByRole('listitem')).toHaveLength(MODULES.length)
     expect(within(planned).getByText('Step 10')).toBeInTheDocument()
@@ -38,7 +37,7 @@ describe('ModulesOverviewPage', () => {
     expect(within(preview).getAllByText('Prévia', { selector: 'span' })).toHaveLength(2)
     expect(screen.getByRole('link', { name: 'Ver detalhes de Estoque' })).toHaveAttribute('href', '/modulos/inventory')
     expect(screen.getByRole('link', { name: 'Ver detalhes de Hub de análise' })).toHaveAttribute('href', '/modulos/hub')
-    expect(screen.getAllByText('Ativo neste restaurante')).toHaveLength(MODULES.length)
+    await waitFor(() => expect(screen.getAllByText('Ativo neste restaurante')).toHaveLength(MODULES.length))
   })
 
   it('o dono tem o atalho para gerenciar e vê o módulo que ocultou', async () => {
@@ -48,7 +47,7 @@ describe('ModulesOverviewPage', () => {
     const hub = screen.getByRole('heading', { level: 3, name: 'Hub de análise' }).closest('li')
     if (!hub) throw new Error('cartão do hub ausente')
     expect(within(hub).getByText('Oculto neste restaurante')).toBeInTheDocument()
-    expect(screen.getAllByText('Ativo neste restaurante')).toHaveLength(MODULES.length - 1)
+    await waitFor(() => expect(screen.getAllByText('Ativo neste restaurante')).toHaveLength(MODULES.length - 1))
   })
 
   it('quem não é dono vê o roteiro, mas não o atalho de gerenciar', async () => {

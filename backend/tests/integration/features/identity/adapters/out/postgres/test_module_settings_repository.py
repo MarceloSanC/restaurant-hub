@@ -84,7 +84,7 @@ def test_de_duas_gravacoes_simultaneas_sobre_a_mesma_versao_uma_passa(
 def test_linha_gravada_antes_de_um_modulo_existir_o_le_pelo_default(
     engine: Engine, repositorio: PostgresModuleSettingsRepository
 ) -> None:
-    """O aceite da issue #358 no banco: `hub` e `delivery` ainda não existiam nesta linha."""
+    """Aceite da #358 no banco: `inventory`, `hub` e `delivery` não existiam nesta linha."""
     with engine.begin() as conexao:
         conexao.execute(
             text(
@@ -95,5 +95,5 @@ def test_linha_gravada_antes_de_um_modulo_existir_o_le_pelo_default(
 
     lido = repositorio.find_by_restaurant(_REST)
 
-    esperado = ModuleSettings(frozenset({ProductModule.SCHEDULING, ProductModule.HUB}))
-    assert lido == VersionedModuleSettings(esperado, 3)
+    ligados = {ProductModule.SCHEDULING, ProductModule.INVENTORY, ProductModule.HUB}
+    assert lido == VersionedModuleSettings(ModuleSettings(frozenset(ligados)), 3)

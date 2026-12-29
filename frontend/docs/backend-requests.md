@@ -30,6 +30,8 @@ tem dono lá na issue #272 (rota composta de "minha escala").
 | 20 | **Chave de idempotência na entrada e na perda** | As duas somam a cada envio; se a resposta se perde, repetir pode lançar em dobro (limite declarado no ADR 9.2.0001 do backend) | avisa para conferir o saldo e o histórico antes de repetir, e relê os dois | id do lançamento gerado pelo cliente, aceito no `POST` |
 | 21 | **CNPJ da unidade (ou do restaurante)**, comparado com o destinatário da nota de compra | O sistema não guarda o CNPJ, então o servidor aceita a nota emitida para outra empresa (limite declarado no ADR 9.3.0001 do backend, §4) | mostra na conferência para quem a nota foi emitida, lido do XML no navegador, e pede que a pessoa confira | campo de CNPJ no cadastro e recusa própria na prévia e na entrada |
 | 22 | **Um código por motivo** em `invoice_not_accepted` | Cancelada, devolução, cupom e nota de teste voltam com o mesmo `code`; o motivo só vem no `detail`, em jargão fiscal | relê o XML no navegador, na ordem do servidor, para dizer o motivo em português simples | `code` ou `reason` por motivo na resposta |
+| 23 | **Quem lançou o pedido da mesa, com nome** | `author_id` é só o id da conta, e a funcionária não lê `GET /users` | escreve "Lançado por você" ou "Lançado pela equipe" | nome do autor em `TableOrderResponse` |
+| 24 | **Chave de idempotência no pedido da equipe** | Se a resposta se perde, repetir lança em dobro na cozinha; a rota do cliente (11.4) já aceita a chave, a da equipe não | não repete sozinha: relê a mesa, mostra o que já foi lançado e pede para conferir antes de enviar de novo | a mesma chave da 11.4 em `POST …/table-services/{s}/orders` |
 
 ## Pedidos da escala (descobertos no editor; a 4.5 fechou sem atendê-los)
 
@@ -41,12 +43,15 @@ tem dono lá na issue #272 (rota composta de "minha escala").
 
 ## Atendidos
 
-Fechados na Stage 3.1 do frontend (backend `211d02be`), na Stage 2.1 (backend `294d3463`) e nas issues #13 (backend #282, PR #284), #342, #361, #365 e #389.
+Fechados na Stage 3.1 do frontend (backend `211d02be`), na Stage 2.1 (backend `294d3463`) e nas issues #13 (backend #282, PR #284), #342, #361, #365, #389 e #391.
 
 | Stage do backend | Recurso | Rota real | Diferença para o previsto |
 |---|---|---|---|
 | 9.5 | ficha técnica | `GET`/`PUT /products/{p}/recipe` e `GET /products-without-recipe` com `manage_products` | não havia contrato previsto; versão 0 é "nunca gravada"; `expected_version` velho é 409 `recipe_version_conflict`; o `PUT` leva a ficha inteira, e a vazia volta para os sem ficha; insumo em ficha não se apaga (409 `ingredient_in_recipe`, com os produtos). Consumido na issue #389 |
 | 9.3 e 9.4 | nota de compra | `POST /units/{u}/invoices/preview` e `POST /units/{u}/invoices` com o XML no corpo (`application/xml`, até 1 MiB), `GET …/invoices?before&limit`, `POST …/invoices/{n}/reversals`, `PUT /units/{u}/supplier-items`, todos com `manage_stock` | não havia contrato previsto; nada fica guardado entre a prévia e a entrada; a ligação item → insumo é por unidade; a nota entra uma vez no restaurante inteiro, e a estornada pode entrar de novo; cancelamento posterior na SEFAZ não chega ao sistema. Consumido na issue #389 |
+| 11.1 e 11.2 | mesas, atendimento e cozinha | `GET`/`POST /units/{u}/tables`, `PATCH …/tables/{t}`, `POST …/tables/{t}/code`, `POST …/tables/{t}/services`, `GET /units/{u}/table-services/{s}`, `POST …/{s}/close` e `…/{s}/orders`, `GET /units/{u}/kitchen-queue`, `PATCH /units/{u}/orders/{o}` | não havia contrato previsto; `operate_ordering` (dono, gerente, RH, funcionário), e cadastrar mesa ou trocar o código é `manage_tables` (dono e gerente); mesa já aberta é 409 `table_already_open`; mudar pedido leva `expected_version`; encerrar com pendência é 409. **A 11.4 tira `name` e `unit_price` do item lançado**: a SPA já manda sem eles e só repete com eles se o servidor for anterior (`placeOrder`, em `features/table-orders/api.ts`). Consumido na issue #391 |
+| 11.3 | cardápio da unidade (leitura) | `GET /units/{u}/menu` com `operate_menu` | a tela lê o cardápio para lançar pedido; montar o cardápio (preço, grupo, esgotado) é da Stage 11.2 do frontend. Consumido na issue #391 |
+| 13.6 (parte) | módulos ligados | `GET /module-settings` (todo papel do restaurante) e `PUT` `{modules, expected_version}` (dono) | a SPA lê do servidor só "Pedidos em mesa"; os demais seguem no navegador até a Stage 13.3 do frontend. Consumido na issue #391 |
 | 9.2 | estoque de insumos | `GET /units/{u}/stock`, `GET …/stock/{i}/entries?before&limit`, `POST …/stock/{i}/receipts`, `…/losses`, `…/counts` e `…/reversals`, `POST`/`DELETE /units/{u}/ingredients[/{i}]` com `manage_stock`; `PATCH /ingredients/{i}` com `manage_tenant` | não havia contrato previsto; quantidade é texto decimal com ponto, na escala da medida; saldo negativo é aceito; estorno só depois da última contagem; apagar só sem lançamento em nenhuma unidade. Consumido na issue #365 |
 | 9.1 | produtos vendidos | `GET /products?limit&offset&include_inactive`, `POST /products`, `PUT /products/{p}` com `manage_products` | não havia contrato previsto; sem rota por id nem de apagar (desativar é o `PUT` com `active: false`); `expected_version` velho é 409 `product_version_conflict`; o desativado continua dono do `pos_code`. Consumido na issue #365 |
 | 5.2 | auto-preenchimento | `POST /units/{u}/schedules/{id}/autofill-preview` `{expected_version}` com `manage_schedule` → `{operations, unfilled, fairness}`; aplicar é o `POST …/publications` de sempre, com as operações como vieram | motivo da vaga é `no_active_holder` ou `holders_impeded`, com os impedimentos de cada pessoa em `impediments`; versão velha é 409 `schedule_version_conflict`; a proposta pode passar das 500 operações de um lote, e a SPA a aplica em partes (as 500 primeiras; publicadas, uma proposta nova para o resto). Consumido na issue #361 |
@@ -64,6 +69,13 @@ Fechados na Stage 3.1 do frontend (backend `211d02be`), na Stage 2.1 (backend `2
 | 4.4 | fuso da unidade | `timezone` em `CreateUnitRequest`/`UnitResponse` | só na criação; a troca chegou depois, pela issue #236 |
 | 4.5 | escala | `POST/GET /units/{u}/schedules`, `…/{id}`, `…/{id}/evaluations`, `…/{id}/publications`, `GET /units/{u}/calendar`, `GET /units/{u}/my-schedule` | faixa sem `time_range`; violação com `key`; bloqueio/aviso sem aceite em **422**; códigos `schedule_*`; minha escala por unidade |
 | issue #282 (ADR 0.0.0028) | acesso do admin a um restaurante como dono (issue #13 do frontend) | `GET /platform/restaurants` → `[{id, name, units: [{id, name, timezone}]}]`; `POST /auth/impersonation` `{restaurant_id}` → par de tokens do login; `impersonated_by: {user_id, email} \| null` sempre presente no `GET /me`; sair = `POST /auth/logout` com o refresh de acesso | 401 se a sessão de admin de origem não está viva; a sessão de acesso expira no máximo com a de origem (teto mantido na rotação); reapresentar o refresh de acesso revogado é reuso e derruba todas as sessões do admin, então a SPA o descarta já no logout, sob o lock do refresh; no `/me` de acesso, `user_id`/`email` são os do admin e "minha escala" vem vazia (o item sai do menu) |
+
+## Endereço do QR code da mesa
+
+`{origem da SPA}/mesa#{código}` (ADR 11.1.0001). O código vai no fragmento, que não chega a servidor nem a
+log de acesso; a página do cliente (Stage 11.2 do frontend) o lê e o manda no cabeçalho `Table-Code` das
+rotas `/table-ordering`. A origem é a de onde a folha foi aberta, então a impressão sai do endereço
+publicado. **Está no papel: mudar o endereço invalida todo QR code já impresso.**
 
 ## Contratos previstos que a SPA ainda consome (forma inferida)
 
