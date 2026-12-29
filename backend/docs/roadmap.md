@@ -227,7 +227,7 @@ graph LR
 | `7.4-timeclock-delivery` | Use cases e persistência do previsto × realizado | application + adapters/out/postgres | done | `7.2-timeclock-domain` |
 | `7.5-timeclock-http` | API de ponto: sincronizar, previsto × realizado, tolerâncias | adapters/inbound/http | done | `7.4-timeclock-delivery` |
 | `8.1-hub-read-models` | Read models do hub | application | done | `7.5-timeclock-http`, `5.2-autofill-delivery` |
-| `8.2-hub-http` | API dos painéis + Unidade Geral | adapters/inbound/http | draft | `8.1-hub-read-models` |
+| `8.2-hub-http` | API dos painéis + Unidade Geral | adapters/inbound/http | done | `8.1-hub-read-models` |
 | `9.1-catalog-products` | Produtos vendidos do restaurante | vertical (catalog) | done | `2.7-identity-application-authorization` |
 | `9.2-inventory-ledger` | Insumos, lançamentos, contagem e saldo por unidade | vertical (inventory) | done | `2.7-identity-application-authorization` |
 | `9.3-nfe-xml-reader` | Leitura do XML da NF-e | application (port) + adapters/out/nfe | done | — |
