@@ -147,6 +147,11 @@ _CORPOS_SOB_MEDIDA: dict[tuple[str, str], dict[str, Any]] = {
     },
     # Issue #328 — os dois campos são opcionais, mas o corpo vazio é 422.
     ("PATCH", f"{API}/users/{{user_id}}"): {"role": Role.EMPLOYEE.value},
+    # Stage 13.2 — o valor é texto decimal, e o "x" da síntese é 422.
+    ("PUT", f"{API}/platform/subscriptions/{{tenant_id}}/payments/{{period_starts_on}}"): {
+        "amount": "100.00",
+        "received_on": "2026-01-01",
+    },
 }
 
 # Valor por tipo do JSON Schema. Deliberadamente burro: o objetivo é passar pela
@@ -175,6 +180,8 @@ _VALOR_POR_FORMATO: dict[str, Any] = {
 # Substituto de parâmetro de caminho. Qualquer valor serve: a recusa acontece
 # antes de o alvo ser procurado, e é essa ordem que o Gate 2 verifica.
 _PARAMETRO = "x"
+# Exceção: o parâmetro com tipo é validado antes da recusa, e o "x" seria 422.
+_PARAMETROS_COM_TIPO = {"period_starts_on": "2026-01-01"}
 
 # Piso de tamanho do motivo de uma rota pública. Uma palavra não é argumento;
 # o limiar existe para que "histórico" ou "legado" não passem como razão.
@@ -372,7 +379,10 @@ def _query(metodo: str, caminho: str, spec: dict[str, Any]) -> dict[str, Any]:
 def _url(caminho: str) -> str:
     """Substitui os parâmetros de caminho por um valor qualquer."""
     partes = caminho.split("{")
-    return partes[0] + "".join(_PARAMETRO + p.split("}", 1)[1] for p in partes[1:])
+    parametros = (parte.split("}", 1) for parte in partes[1:])
+    return partes[0] + "".join(
+        _PARAMETROS_COM_TIPO.get(nome, _PARAMETRO) + resto for nome, resto in parametros
+    )
 
 
 def _identificador(rota: tuple[str, str]) -> str:
