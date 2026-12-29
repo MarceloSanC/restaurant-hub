@@ -6,13 +6,18 @@ from httpx import ASGITransport, AsyncClient
 
 from restaurant_hub.features.identity.domain.entities.user import User
 from restaurant_hub.shared.infrastructure.config.settings import Settings
+from restaurant_hub.shared.infrastructure.limits.in_memory_request_limiter import (
+    InMemoryRequestLimiter,
+)
 from tests.e2e.features.identity.conftest import ADMIN_EMAIL, API, SENHA_PADRAO
 
 pytestmark = pytest.mark.e2e
 
 
 @pytest.fixture
-def settings_e2e(settings_e2e: Settings) -> Settings:
+def settings_e2e(settings_e2e: Settings, monkeypatch: pytest.MonkeyPatch) -> Settings:
+    """Limites pequenos, e o relógio do limitador parado: o minuto não vira no meio do teste."""
+    monkeypatch.setattr(InMemoryRequestLimiter.__init__, "__defaults__", (lambda: 30.0,))
     return settings_e2e.model_copy(
         update={
             "login_account_limit": 2,

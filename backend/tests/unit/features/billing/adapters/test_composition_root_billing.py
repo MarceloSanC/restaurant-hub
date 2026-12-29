@@ -204,7 +204,7 @@ def test_todo_provedor_da_borda_tem_o_seu_objeto(online: ApplicationDependencies
         if name.startswith("_get_")
     }
 
-    assert set(providers) == _names() - _SIGNUP
+    assert set(providers) == _names() - _SIGNUP - _DISPONIBILIDADE
     providers |= {
         "access_guard": dependencies.get_access_guard,
         "notice_authenticator": payment_router.get_notice_authenticator,

@@ -297,7 +297,7 @@ class TestDefinirSenha:
 
         credenciais = montagem.users.find_credentials_by_email(Email(_CADASTRADO))
         assert credenciais is not None
-        assert credenciais.password_hash == "hashed::primeira"
+        assert credenciais.password_hash == "hashed::primeira-e-uma-senha-longa"
 
 
 class TestPedirRedefinicao:
