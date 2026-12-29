@@ -74,6 +74,9 @@ A Stage 9.5 acrescentou a `0022_recipes`: as duas tabelas da ficha técnica (ADR
 A Stage 13.5 acrescentou a `0024_signups`: as duas tabelas do cadastro público (ADR 13.5.0001).
 
 A Stage 13.3 acrescentou a `0025_subscription_charges`: uma tabela no BC billing (ADR 13.3.0001).
+
+A Stage 10.3 acrescentou a `0026_pos_connection`: as chaves do PDV e a loja de cada unidade (ADRs
+10.3.0001 e 10.3.0002).
 """
 
 import logging
@@ -151,6 +154,9 @@ _TABELAS_DA_FICHA = {"recipes", "recipe_items"}
 
 # Stage 13.5 — as duas do cadastro público, criadas pela `0024_signups`.
 _TABELAS_DO_CADASTRO = {"signups", "signup_attempts"}
+
+# Stage 10.3 — as da ligação com o PDV, criadas pela `0026_pos_connection`.
+_TABELAS_DA_LIGACAO_DE_POS = {"pos_credentials", "pos_shop_links"}
 
 
 def _tabelas(engine: Engine) -> set[str]:
@@ -1162,3 +1168,26 @@ def test_o_downgrade_da_0025_remove_so_as_cobrancas(engine: Engine, database_url
     finally:
         command.upgrade(config, "head")
     assert _tabelas(engine) == no_head
+
+
+# ---------------------------------------------------------------------------
+# Stage 10.3 — `0026_pos_connection` (ADRs 10.3.0001 e 10.3.0002)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_downgrade_da_0026_remove_a_ligacao_com_o_pdv_e_deixa_a_venda(
+    engine: Engine, database_url: str
+) -> None:
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0026").down_revision
+    assert isinstance(anterior, str)
+
+    assert _tabelas(engine) >= _TABELAS_DA_LIGACAO_DE_POS
+    try:
+        command.downgrade(config, anterior)
+        assert _tabelas(engine) & _TABELAS_DA_LIGACAO_DE_POS == set()
+        assert _tabelas(engine) >= _TABELAS_DE_POS
+    finally:
+        command.upgrade(config, "head")
+    assert _tabelas(engine) >= _TABELAS_DA_LIGACAO_DE_POS

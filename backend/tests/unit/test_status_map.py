@@ -94,6 +94,7 @@ _BOUNDED_CONTEXTS = (
 # Medido em 2026-12-28 (Stage 13.5): billing 13 — 8 de domínio e 5 de aplicação.
 # Medido em 2026-12-28 (Stage 13.3): billing 18 — mais a cobrança pelo provedor.
 # Medido em 2026-12-28 (Stage 13.4): billing 19 — mais `SubscriptionReadOnlyError`, de domínio.
+# Medido em 2026-12-28 (Stage 10.2): pos 13 — mais as chaves do PDV e a família `SalesFeedError`.
 _TOTAIS_MINIMOS = {
     "billing": 19,
     "catalog": 14,
@@ -101,7 +102,7 @@ _TOTAIS_MINIMOS = {
     "identity": 28,
     "inventory": 29,
     "ordering": 18,
-    "pos": 6,
+    "pos": 19,
     "scheduling": 35,
     "staff": 18,
     "timeclock": 19,
@@ -561,6 +562,16 @@ def test_o_mapa_do_bc_nao_tem_entrada_orfa(bc: str) -> None:
 _FORA_DA_FAMILIA_4XX: dict[str, dict[str, int]] = {
     "identity": {"InvitationNotSentError": 500},
     "billing": {"PaymentProviderUnavailableError": 503},
+    # Stage 10.2 (ADR 10.3.0002 §7): quem falhou foi o PDV que consultamos, e nada que o cliente
+    # enviou está errado (RFC 9110 §15.6.3 e §15.6.4).
+    "pos": {
+        "SalesFeedError": 502,
+        "SalesFeedUnexpectedAnswerError": 502,
+        "SalesFeedBusyError": 503,
+        "SalesFeedUnavailableError": 503,
+        # Stage 10.3: falta a chave de cifragem no servidor.
+        "CredentialEncryptionNotConfiguredError": 503,
+    },
 }
 
 

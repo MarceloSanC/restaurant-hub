@@ -398,6 +398,7 @@ def test_unidade_de_outro_tenant_tambem_e_recusada() -> None:
                 Permission.VIEW_MODULE_SETTINGS,
                 Permission.VIEW_USERS,
                 Permission.MANAGE_ATTENDANCE,
+                Permission.MANAGE_POS_CONNECTION,
             },
         ),
         (Role.PLATFORM_ADMIN, {Permission.MANAGE_USERS, Permission.MANAGE_PLATFORM}),

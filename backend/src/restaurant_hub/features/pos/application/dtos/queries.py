@@ -29,3 +29,19 @@ class ReadSalesMonthQuery:
     tenant_id: TenantId
     unit_id: UnitId
     month: date
+
+
+@dataclass(frozen=True)
+class ReadPosConnectionQuery:
+    """A situação da ligação do restaurante com o PDV."""
+
+    actor: Actor
+    tenant_id: TenantId
+
+
+@dataclass(frozen=True)
+class ListPosShopsQuery:
+    """As lojas da conta do restaurante no PDV."""
+
+    actor: Actor
+    tenant_id: TenantId

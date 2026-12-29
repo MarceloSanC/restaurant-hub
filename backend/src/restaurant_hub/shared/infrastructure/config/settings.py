@@ -283,6 +283,17 @@ class Settings(BaseSettings):
         return (value.strip() or None) if isinstance(value, str) else value
 
     # ---------------------------------------------------------------------------
+    # Ligação com o PDV (Stage 10.3, ADR 10.3.0001)
+    # ---------------------------------------------------------------------------
+    # As chaves que cifram a credencial do PDV no banco: `id:chave`, separadas por vírgula. A
+    # primeira cifra; todas abrem. Vazio: a API sobe, e gravar a credencial é recusado. Quem lê o
+    # formato é o composition root, para a migration e o backup não dependerem dele.
+    pos_credential_keys: SecretStr = SecretStr("")
+
+    # O endereço da API do Eyemobile. Só muda nos testes, para um servidor local.
+    eyemobile_base_url: str = "https://api.eyemobile.com.br/v1"
+
+    # ---------------------------------------------------------------------------
     # Logging
     # ---------------------------------------------------------------------------
     log_level: str = "INFO"  # DEBUG, INFO, WARNING, ERROR, CRITICAL

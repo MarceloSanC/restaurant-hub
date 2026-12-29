@@ -37,6 +37,7 @@ from restaurant_hub.features.pos.adapters.out.identity.local_access_guard import
     LocalAccessGuard,
 )
 from restaurant_hub.features.pos.application.ports.out.access_guard import (
+    PERMISSION_MANAGE_POS_CONNECTION,
     PERMISSION_MANAGE_SALES,
     AccessGuard,
 )
@@ -88,7 +89,7 @@ def _shape(owner: object, method: str) -> list[tuple[str, object, object]]:
     return [(name, p.kind, p.default) for name, p in parameters if name != "self"]
 
 
-@pytest.mark.parametrize("method", ["authenticate", "authorize"])
+@pytest.mark.parametrize("method", ["authenticate", "authorize", "authorize_tenant"])
 def test_o_adapter_tem_a_forma_do_port(method: str) -> None:
     assert _shape(LocalAccessGuard, method) == _shape(AccessGuard, method)
     assert _shape(_SpyFacade, "authorize") == _shape(IdentityAccessFacade, "authorize")
@@ -193,3 +194,72 @@ def test_cadeia_real_a_venda_da_unidade(
         return
     with pytest.raises(refusal):
         guard.authorize(actor, PERMISSION_MANAGE_SALES, unit_id="u1")
+
+
+# --- o restaurante inteiro (Stage 10.3) ------------------------------------------------------
+
+
+@pytest.mark.parametrize(("asked", "resolved"), [("t9", "t9"), (None, "t1")])
+def test_l_pg2_l_pg5_o_restaurante_vai_a_identity_sem_unidade(
+    asked: str | None, resolved: str
+) -> None:
+    facade = _SpyFacade(actor_tenant_id="t-do-banco")
+
+    scope = _guard(facade).authorize_tenant(
+        _ACTOR, PERMISSION_MANAGE_POS_CONNECTION, tenant_id=asked
+    )
+
+    assert facade.received == [(_ACTOR, "manage_pos_connection", resolved, None)]
+    assert (scope.tenant_id, scope.user_id) == (resolved, "user-1")
+
+
+def test_l_pg6_permissao_por_unidade_nem_chega_a_identity() -> None:
+    facade = _SpyFacade()
+
+    with pytest.raises(ValueError, match="manage_sales"):
+        _guard(facade).authorize_tenant(_ACTOR, PERMISSION_MANAGE_SALES)
+    assert facade.received == []
+
+
+def test_l_pg1_l_pg5_a_recusa_do_restaurante() -> None:
+    error = PermissionDeniedError("manager", PERMISSION_MANAGE_POS_CONNECTION)
+    with pytest.raises(PermissionDeniedError) as excinfo:
+        _guard(_SpyFacade(error=error)).authorize_tenant(_ACTOR, PERMISSION_MANAGE_POS_CONNECTION)
+    assert excinfo.value is error
+
+    admin = AccessPrincipal(user_id="adm", tenant_id=None)
+    with pytest.raises(PermissionDeniedError):
+        _guard(_SpyFacade(actor_tenant_id=None)).authorize_tenant(
+            admin, PERMISSION_MANAGE_POS_CONNECTION
+        )
+    with pytest.raises(TypeError, match="object"):
+        _guard(_SpyFacade()).authorize_tenant(object(), PERMISSION_MANAGE_POS_CONNECTION)
+
+
+@pytest.mark.parametrize(
+    ("role", "tenant", "unit", "refusal"),
+    [
+        (Role.OWNER, _T1, "u1", None),
+        (Role.OWNER, _T1, "x1", TenantNotVisibleError),
+        (Role.OWNER, _T1, "u-inexistente", UnitNotVisibleError),
+        (Role.MANAGER, _T1, "u1", PermissionDeniedError),
+        (Role.HR, _T1, "u1", PermissionDeniedError),
+        (Role.EMPLOYEE, _T1, "u1", PermissionDeniedError),
+        (Role.PLATFORM_ADMIN, None, "u1", PermissionDeniedError),
+    ],
+)
+def test_cadeia_real_a_ligacao_com_o_pdv_e_so_do_dono(
+    role: Role, tenant: RestaurantId | None, unit: str, refusal: type[Exception] | None
+) -> None:
+    guard, actor = _chain(role, tenant, "u1" if role is not Role.OWNER else None)
+
+    if refusal is None:
+        assert guard.authorize_tenant(actor, PERMISSION_MANAGE_POS_CONNECTION).tenant_id == "t1"
+        scope = guard.authorize(actor, PERMISSION_MANAGE_POS_CONNECTION, unit_id=unit)
+        assert scope.unit_id == unit
+        return
+    with pytest.raises(refusal):
+        guard.authorize(actor, PERMISSION_MANAGE_POS_CONNECTION, unit_id=unit)
+    if refusal is PermissionDeniedError:
+        with pytest.raises(refusal):
+            guard.authorize_tenant(actor, PERMISSION_MANAGE_POS_CONNECTION)

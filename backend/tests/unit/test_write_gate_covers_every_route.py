@@ -18,6 +18,7 @@ from http import HTTPStatus
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
 from restaurant_hub.features.billing.application.facade import (
     BillingReadFacade,
@@ -55,8 +56,8 @@ def _app(*, blocks_writes: bool = True) -> FastAPI:
             # As rotas que só existem com a configuração delas também são cobradas.
             signup_enabled=True,
             signup_terms_version="2027-01",
-            asaas_api_key="$aact_hmlg_0123456789",
-            asaas_webhook_token=_TOKEN_DO_PROVEDOR,
+            asaas_api_key=SecretStr("$aact_hmlg_0123456789"),
+            asaas_webhook_token=SecretStr(_TOKEN_DO_PROVEDOR),
         )
     )
 

@@ -12,10 +12,12 @@ from fastapi import Depends, Request
 
 from restaurant_hub.features.pos.application.errors import SalesFileTooLargeError
 from restaurant_hub.features.pos.application.ports.out.access_guard import (
+    PERMISSION_MANAGE_POS_CONNECTION,
     PERMISSION_MANAGE_SALES,
     AccessGuard,
     Actor,
     AuthorizedScope,
+    AuthorizedTenantScope,
 )
 from restaurant_hub.features.pos.domain.exceptions.errors import InvalidIdentifierError
 
@@ -66,6 +68,23 @@ def sales_scope(unit_id: str, actor: CurrentActor, guard: PosAccessGuard) -> Aut
 
 
 SalesScope = Annotated[AuthorizedScope, Depends(sales_scope)]
+
+
+def connection_scope(actor: CurrentActor, guard: PosAccessGuard) -> AuthorizedTenantScope:
+    """O escopo da ligação com o PDV: o restaurante do ator."""
+    return guard.authorize_tenant(actor, PERMISSION_MANAGE_POS_CONNECTION)
+
+
+ConnectionScope = Annotated[AuthorizedTenantScope, Depends(connection_scope)]
+
+
+def unit_link_scope(unit_id: str, actor: CurrentActor, guard: PosAccessGuard) -> AuthorizedScope:
+    """O escopo da ligação da unidade do path com uma loja do PDV."""
+    unit = validate_identifier(unit_id, entity="unidade")
+    return guard.authorize(actor, PERMISSION_MANAGE_POS_CONNECTION, unit_id=unit)
+
+
+UnitLinkScope = Annotated[AuthorizedScope, Depends(unit_link_scope)]
 
 
 async def sales_file_content(request: Request, scope: SalesScope) -> bytes:

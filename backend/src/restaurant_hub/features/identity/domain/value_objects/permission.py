@@ -55,6 +55,9 @@ ADR 7.4.0002) é **unit-scoped**: o relógio atende uma unidade.
 `VIEW_MODULE_SETTINGS` (ler os módulos ligados, Stage 13.6, ADR 13.6.0001) é **tenant-wide**: a
 configuração é do restaurante, e o menu de todo papel depende dela. Ligar e desligar é
 `MANAGE_TENANT`.
+
+`MANAGE_POS_CONNECTION` (as chaves do PDV e a loja de cada unidade, Stage 10.3, ADR 10.3.0002) é
+**tenant-wide**: um par de chaves lê o restaurante inteiro.
 """
 
 from enum import StrEnum
@@ -84,6 +87,7 @@ class Permission(StrEnum):
     MANAGE_ATTENDANCE = "manage_attendance"
     MANAGE_DELIVERIES = "manage_deliveries"
     VIEW_MODULE_SETTINGS = "view_module_settings"
+    MANAGE_POS_CONNECTION = "manage_pos_connection"
 
 
 # Permissões cujo alvo é o **restaurante**, não a unidade — o critério de entrada
@@ -107,6 +111,8 @@ class Permission(StrEnum):
 # `MANAGE_PRODUCTS` (Stage 9.1) entra porque o produto vendido é do restaurante, não da unidade
 # (ADR 9.1.0002).
 # `VIEW_MODULE_SETTINGS` (Stage 13.6) entra porque os módulos ligados são do restaurante.
+# `MANAGE_POS_CONNECTION` (Stage 10.3) entra porque as chaves do PDV são do restaurante, e só o dono
+# a detém (ADR 10.3.0002).
 TENANT_WIDE_PERMISSIONS: frozenset[Permission] = frozenset(
     {
         Permission.MANAGE_JOB_FUNCTIONS,
@@ -115,5 +121,6 @@ TENANT_WIDE_PERMISSIONS: frozenset[Permission] = frozenset(
         Permission.VIEW_USERS,
         Permission.MANAGE_PRODUCTS,
         Permission.VIEW_MODULE_SETTINGS,
+        Permission.MANAGE_POS_CONNECTION,
     }
 )

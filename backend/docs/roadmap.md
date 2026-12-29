@@ -177,7 +177,7 @@ graph LR
 | 7 | Ponto (Control iD) | Previsto × realizado visível sem conferência manual | in_progress | 7.1 → 7.5 |
 | 8 | Hub v1 | Diretores analisam a operação (cobertura, cumprimento, extras) por unidade e na Unidade Geral | not_started | 8.1 → 8.2 |
 | 9 | Estoque de insumos | Entrada por NF, baixa por fechamento × ficha técnica, alertas de reposição | in_progress | 9.1 → 9.7 |
-| 10 | Integração Eyemobile | Fechamento de caixa entra sozinho no sistema | not_started | 10.1 → 10.6 |
+| 10 | Integração Eyemobile | Fechamento de caixa entra sozinho no sistema | in_progress | 10.1 → 10.6 |
 | 11 | Pedidos em mesa | Cliente pede por tablet na mesa ou QR code | in_progress | 11.1 → 11.5 |
 | 12 | Delivery | Entregadores e rotas gerenciados | in_progress | 12.1 → 12.5 |
 | 13 | Auto-cadastro e cobrança | Dono se cadastra, paga e usa sem intervenção do admin | in_progress | 13.1 → 13.6 |
@@ -236,8 +236,8 @@ graph LR
 | `9.6-sales-depletion` | Baixa do estoque pela venda do dia | vertical (inventory) + catalog, pos (fachadas) | draft | `9.5-recipes`, `10.1-daily-sales-import` |
 | `9.7-replenishment-alerts` | Ponto de reposição e avisos | vertical (inventory) | draft | `9.2-inventory-ledger` |
 | `10.1-daily-sales-import` | Venda diária por arquivo, com totais do dia e do mês | vertical (pos) | done | `2.7-identity-application-authorization` |
-| `10.2-eyemobile-adapter` | Cliente da API do Eyemobile | adapters/out/eyemobile (pos) | draft | `10.1-daily-sales-import` |
-| `10.3-eyemobile-connection` | Chaves, loja por unidade e sincronização manual | vertical (pos) | draft | `10.2-eyemobile-adapter` |
+| `10.2-eyemobile-adapter` | Cliente da API do Eyemobile | adapters/out/eyemobile (pos) | done | `10.1-daily-sales-import` |
+| `10.3-eyemobile-connection` | Chaves, loja por unidade e sincronização manual | vertical (pos) | done | `10.2-eyemobile-adapter` |
 | `10.4-scheduled-sales-sync` | Comando de sincronização diária | adapters/inbound/cli (pos) | draft | `10.3-eyemobile-connection` |
 | `10.5-catalog-import-from-pos` | Produtos trazidos do PDV | vertical (catalog) + pos (fachada) | draft | `9.1-catalog-products`, `10.3-eyemobile-connection` |
 | `10.6-eyemobile-live-validation` | Validação com a conta real (ASSUM-2) | adapters/out/eyemobile (pos) | draft | `10.3-eyemobile-connection` |
@@ -623,6 +623,8 @@ esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que em
 | 2026-12-28 | Stage `13.5-self-signup` concluída (`done`): cadastro público em `POST /signups`, desligado por padrão, que só cria restaurante, dono e teste de 14 dias quando o dono confirma o e-mail; mesma resposta com ou sem conta, limite de tentativas por endereço e por e-mail, aceite dos termos com versão e instante; migration `0024`, `IdentitySignupFacade` em identity e ADRs 13.5.0001 e 13.5.0002. Falta a tela | Execução da Stage 13.5 — issue #367 |
 | 2026-12-28 | Stage `13.3-payment-gateway-adapter` concluída (`done`), **faltando a validação com a conta real do Asaas**: o dono pede a cobrança do período por cartão, Pix ou boleto e paga na página do provedor; o aviso de pagamento é autenticado pelo token e conferido no provedor antes de estender a assinatura; sem credencial a rota do aviso não existe e o admin segue marcando; migration `0025`. O que só a conta prova está em `billing/subscription.md` §7. ADRs 13.3.0001 (substitui o 13.1.0003) e 13.3.0002 | Execução da Stage 13.3 — issue #369 |
 | 2026-12-28 | Stage `13.4-overdue-access-policy` concluída (`done`): com o bloqueio ligado (`BILLING_BLOCKS_WRITES`, desligado de fábrica), o restaurante suspenso ou cancelado só consulta; uma porta única por método HTTP sobre todos os routers, lista curta de exceções e teste que cobra rota nova; `GET /subscription` traz `read_only` e `read_only_from`; ADR 13.4.0001 | Execução da Stage 13.4 — issue #368 |
+| 2026-12-28 | Stage `10.2-eyemobile-adapter` concluída (`done`): port `SalesFeed` e cliente da API pública do Eyemobile (lojas, produtos e vendas por dia do turno), testado contra um servidor falso montado pela especificação 1.10.0; suposições num módulo só e lista do que falta provar com a chave na 10.6 (ADR 10.2.0001). Step 10 passa a `in_progress` | Execução da Stage 10.2 — issue #372 |
+| 2026-12-28 | Stage `10.3-eyemobile-connection` concluída (`done`): chaves do PDV cifradas por restaurante (ADR 10.3.0001), loja do Eyemobile por unidade, sincronização manual de até 7 dias pelo caminho do arquivo e permissão `manage_pos_connection` só do dono (ADR 10.3.0002), migration `0026`; dependência `cryptography` | Execução da Stage 10.3 — issue #372 |
 
 ## Próxima revisão de roadmap
 

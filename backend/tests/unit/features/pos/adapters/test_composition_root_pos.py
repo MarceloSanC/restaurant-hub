@@ -4,6 +4,8 @@ import inspect
 import pathlib
 
 import pytest
+from cryptography.fernet import Fernet
+from pydantic import SecretStr
 
 from restaurant_hub.composition_root import (
     ApplicationDependencies,
@@ -13,6 +15,9 @@ from restaurant_hub.composition_root import (
 from restaurant_hub.features.pos.adapters.inbound.http import dependencies, router
 from restaurant_hub.features.pos.adapters.inbound.http.error_handlers import (
     register_pos_error_handlers,
+)
+from restaurant_hub.features.pos.adapters.out.eyemobile.eyemobile_client import (
+    EYEMOBILE_BASE_URL,
 )
 from restaurant_hub.features.pos.adapters.out.identity.local_access_guard import LocalAccessGuard
 from restaurant_hub.features.pos.adapters.out.postgres.sales_day_repository import (
@@ -48,11 +53,43 @@ def test_um_campo_por_use_case_e_o_guard() -> None:
 def test_os_use_cases_partilham_o_repositorio_e_o_guard(deps: ApplicationDependencies) -> None:
     use_cases = [getattr(deps, f"{_PREFIX}{name}") for name in _names()]
     sales = deps.pos_import_sales_file._sales
+    shared = {
+        name: {id(vars(case)[name]) for case in use_cases if name in vars(case)}
+        for name in ("_sales", "_credentials", "_links", "_feed", "_guard")
+    }
 
     assert isinstance(sales, PostgresSalesDayRepository)
     assert sales._engine is deps.inventory_record_count._entries._engine  # type: ignore[attr-defined]
-    assert {id(u._sales) for u in use_cases} == {id(sales)}
-    assert {id(u._guard) for u in use_cases} == {id(deps.pos_access_guard)}
+    assert shared["_sales"] == {id(sales)}
+    assert shared["_guard"] == {id(deps.pos_access_guard)}
+    assert all("_guard" in vars(case) for case in use_cases)
+    assert {name: len(found) for name, found in shared.items()} == dict.fromkeys(shared, 1)
+
+
+def test_a_ligacao_usa_o_endereco_e_as_chaves_da_configuracao() -> None:
+    key = Fernet.generate_key().decode()
+    settings = Settings(  # type: ignore[call-arg]
+        _env_file=None,
+        eyemobile_base_url="http://127.0.0.1:9/v1",
+        pos_credential_keys=SecretStr(f"2026:{key}"),
+    )
+    sync = wire_dependencies(settings).pos_sync_sales
+
+    assert sync._feed._client.base_url == "http://127.0.0.1:9/v1"  # type: ignore[attr-defined]
+    assert set(sync._credentials._cipher._keys) == {"2026"}  # type: ignore[attr-defined]
+    assert key not in repr(settings)
+
+
+def test_a_chave_de_cifragem_malformada_derruba_o_boot_sem_aparecer() -> None:
+    settings = Settings(_env_file=None, pos_credential_keys=SecretStr("2026:nao-e-chave"))  # type: ignore[call-arg]
+
+    with pytest.raises(ValueError, match="POS_CREDENTIAL_KEYS") as excinfo:
+        wire_dependencies(settings)
+    assert "nao-e-chave" not in str(excinfo.value)
+
+
+def test_o_endereco_padrao_e_o_da_especificacao(deps: ApplicationDependencies) -> None:
+    assert deps.pos_sync_sales._feed._client.base_url == EYEMOBILE_BASE_URL  # type: ignore[attr-defined]
 
 
 def test_a_decisao_de_acesso_e_a_mesma_dos_outros_bcs(deps: ApplicationDependencies) -> None:

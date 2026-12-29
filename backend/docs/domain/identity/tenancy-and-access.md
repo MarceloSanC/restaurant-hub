@@ -59,6 +59,7 @@ references:
   - ../../adr/9_1_0002-manage-products-for-owner-and-manager.md
   - ../../adr/9_5_0001-a-recipe-is-replaced-whole-under-a-version-and-guarded-by-manage-products.md
   - ../../adr/10_1_0003-manage-sales-for-owner-and-manager-per-unit.md
+  - ../../adr/10_3_0002-the-owner-connects-the-shop-and-the-manager-syncs.md
   - ../../adr/11_1_0002-every-restaurant-role-operates-ordering-and-managers-manage-tables.md
   - ../../adr/11_3_0002-price-under-manage-products-and-sold-out-under-operate-menu.md
   - ../../adr/12_2_0001-one-unit-permission-and-the-unit-calendar-day.md
@@ -220,13 +221,13 @@ alcança**:
 [ADR 4.5.0001](../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md), e `manage_stock`
 e `operate_menu`, nos ADRs 9.2.0002 e 11.3.0002):
 
-| Papel | `manage_platform` | `manage_tenant` | `manage_users` | `deactivate_users` | `view_users` | `manage_staff` | `manage_job_functions` | `manage_products` | `manage_sales` |
-|---|---|---|---|---|---|---|---|---|---|
-| `platform_admin` | ✔ | | | | | | | | |
-| `owner` | | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `manager` | | | ✔ | | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `hr` | | | ✔ | ✔ | ✔ | ✔ | ✔ | | |
-| `employee` | | | | | | | | | |
+| Papel | `manage_platform` | `manage_tenant` | `manage_users` | `deactivate_users` | `view_users` | `manage_staff` | `manage_job_functions` | `manage_products` | `manage_sales` | `manage_pos_connection` |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `platform_admin` | ✔ | | | | | | | | | |
+| `owner` | | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `manager` | | | ✔ | | ✔ | ✔ | ✔ | ✔ | ✔ | |
+| `hr` | | | ✔ | ✔ | ✔ | ✔ | ✔ | | | |
+| `employee` | | | | | | | | | | |
 
 - **Produtos vendidos são do dono e do gerente.** `manage_products` (Stage 9.1) é ler e editar o
   cadastro do restaurante e, desde a Stage 9.5, a ficha técnica dele; RH e funcionário não têm
@@ -243,6 +244,9 @@ e `operate_menu`, nos ADRs 9.2.0002 e 11.3.0002):
 - **Ponto é do dono, do gerente e do RH, por unidade.** `manage_attendance` (Stage 7.4) é ver o
   previsto × realizado e sincronizar o relógio; funcionário e admin da plataforma não têm acesso
   ([ADR 7.4.0002](../../adr/7_4_0002-attendance-permission-and-the-three-read-edges-of-timeclock.md)).
+- **A ligação com o PDV é só do dono.** `manage_pos_connection` (Stage 10.3) cobre as chaves do Eyemobile e a
+  loja de cada unidade; o gerente só sincroniza a venda das unidades dele, com `manage_sales`
+  ([ADR 10.3.0002](../../adr/10_3_0002-the-owner-connects-the-shop-and-the-manager-syncs.md)).
 
 - **`manager` e `hr` coincidem em staff e, em identity, divergem só em desativar conta** (acima). A
   outra divergência é de **família de operação** e mora na escala: o RH mexe no cadastro e **lê** a escala das unidades de que é

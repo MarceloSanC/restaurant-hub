@@ -1,24 +1,30 @@
-"""Schemas Pydantic de resposta — BC pos.
+"""Schemas Pydantic — BC pos.
 
 **Dinheiro e quantidade viajam como texto** (`"1234.50"`), como em staff e inventory (ADR
 3.6.0003): um número JSON passa por ponto flutuante em quase todo cliente.
 
-Não há schema de request: o corpo do envio é o próprio arquivo (ADR 10.1.0002 §1).
+O corpo do envio não tem schema: é o próprio arquivo (ADR 10.1.0002 §1). **As chaves do PDV só
+existem no request**, como `SecretStr`; nenhuma resposta tem campo para elas (ADR 10.3.0001 §5).
 """
 
+import re
 from datetime import date, datetime
 from typing import Annotated, Final
 
 from fastapi import Path, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, SecretStr
 
 from restaurant_hub.features.pos.application.dtos.results import (
     ImportedDayResult,
     ImportSalesFileResult,
+    PosConnectionResult,
+    PosShopResult,
     SalesDayResult,
     SalesDayTotalResult,
     SalesMonthResult,
+    ShopLinkResult,
     SoldProductResult,
+    SyncSalesResult,
 )
 
 # Texto, e não `date`: o Pydantic aceitaria também um número, lido como segundos desde 1970. O ano
@@ -26,8 +32,20 @@ from restaurant_hub.features.pos.application.dtos.results import (
 _YEAR: Final = "[1-9][0-9]{3}"
 _MONTH: Final = "(0[1-9]|1[0-2])"
 
+_ISO_DAY: Final = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
 MonthText = Annotated[str, Query(pattern=f"^{_YEAR}-{_MONTH}$", examples=["2026-12"])]
 DayPath = Annotated[date, Path(examples=["2026-12-28"])]
+
+
+def _iso_text(value: object) -> object:
+    """Só texto `AAAA-MM-DD`: o Pydantic leria um número como segundos desde 1970."""
+    if not isinstance(value, str) or not _ISO_DAY.fullmatch(value):
+        raise ValueError("a data precisa estar na forma AAAA-MM-DD")
+    return value
+
+
+IsoDay = Annotated[date, BeforeValidator(_iso_text), Field(examples=["2026-12-28"])]
 
 
 def to_month(raw: str) -> date:
@@ -142,4 +160,114 @@ class SalesMonthResponse(BaseModel):
             month=result.first_day.isoformat()[:7],
             amount=str(result.amount),
             days=[SalesDayTotalResponse.from_result(day) for day in result.days],
+        )
+
+
+class SavePosCredentialsRequest(BaseModel):
+    """As chaves que o suporte do PDV entregou ao restaurante."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    access_key: SecretStr
+    secret_key: SecretStr
+
+
+class LinkUnitShopRequest(BaseModel):
+    """A loja do PDV que é esta unidade."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    shop_id: str = Field(min_length=1, max_length=200)
+
+
+class SyncSalesRequest(BaseModel):
+    """O período a buscar no PDV, com os dois dias incluídos; até 7 dias."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    first_day: IsoDay
+    last_day: IsoDay
+
+
+class ShopLinkResponse(BaseModel):
+    """A loja do PDV de uma unidade; `shop_name` é o nome que ela tinha ao ser ligada."""
+
+    unit_id: str
+    shop_id: str
+    shop_name: str
+    linked_at: datetime
+
+    @classmethod
+    def from_result(cls, result: ShopLinkResult) -> "ShopLinkResponse":
+        """Result → resposta."""
+        return cls(
+            unit_id=result.unit_id,
+            shop_id=result.shop_id,
+            shop_name=result.shop_name,
+            linked_at=result.linked_at,
+        )
+
+
+class PosConnectionResponse(BaseModel):
+    """Se há chaves gravadas e desde quando; a chave nunca volta."""
+
+    connected: bool
+    saved_at: datetime | None
+    links: list[ShopLinkResponse]
+
+    @classmethod
+    def from_result(cls, result: PosConnectionResult) -> "PosConnectionResponse":
+        """Result → resposta."""
+        return cls(
+            connected=result.saved_at is not None,
+            saved_at=result.saved_at,
+            links=[ShopLinkResponse.from_result(link) for link in result.links],
+        )
+
+
+class PosShopResponse(BaseModel):
+    """Uma loja da conta do PDV."""
+
+    shop_id: str
+    name: str
+    active: bool
+
+
+class PosShopsResponse(BaseModel):
+    """As lojas da conta, na ordem do PDV."""
+
+    shops: list[PosShopResponse]
+
+    @classmethod
+    def from_result(cls, result: tuple[PosShopResult, ...]) -> "PosShopsResponse":
+        """Result → resposta."""
+        return cls(
+            shops=[
+                PosShopResponse(shop_id=shop.shop_id, name=shop.name, active=shop.active)
+                for shop in result
+            ]
+        )
+
+
+class SyncSalesResponse(BaseModel):
+    """O que a sincronização gravou.
+
+    `kept_days` são os dias sem venda no PDV em que ficou a venda enviada por arquivo. As devoluções
+    (`refund_count`) não são descontadas. `unmatched_sale_count` conta as vendas em que a soma dos
+    itens difere do total cobrado.
+    """
+
+    days: list[ImportedDayResponse]
+    kept_days: list[date]
+    refund_count: int
+    unmatched_sale_count: int
+
+    @classmethod
+    def from_result(cls, result: SyncSalesResult) -> "SyncSalesResponse":
+        """Result → resposta."""
+        return cls(
+            days=[ImportedDayResponse.from_result(day) for day in result.days],
+            kept_days=list(result.kept_days),
+            refund_count=result.refund_count,
+            unmatched_sale_count=result.unmatched_sale_count,
         )

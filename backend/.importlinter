@@ -429,6 +429,7 @@ forbidden_modules =
     httpx
     argon2
     jwt
+    cryptography
 
 [importlinter:contract:pos-application-purity]
 name = features.pos.application nao importa adapters nem frameworks (LAYOUT §3 Application)
@@ -449,6 +450,7 @@ forbidden_modules =
     httpx
     argon2
     jwt
+    cryptography
 
 # Ativados na Stage 11.1 (BC ordering): a pureza de domain e de application, como nos BCs
 # anteriores.
