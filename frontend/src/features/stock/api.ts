@@ -4,6 +4,8 @@ import type {
   IngredientResponse,
   InvoicePreview,
   LinkSupplierItemRequest,
+  ListedInvoice,
+  ListedStockEntry,
   NotStockMark,
   ReceivedInvoice,
   RecordCountRequest,
@@ -36,7 +38,7 @@ export const INVOICES_PAGE_SIZE = 50
 export const stockApi = {
   /** Do mais recente para o mais antigo; `before` é o menor número da página anterior. */
   entries: (unitId: string, ingredientId: string, before?: number) =>
-    apiFetch<StockEntry[]>(`${ledgerPath(unitId, ingredientId)}/entries`, { query: { before, limit: ENTRIES_PAGE_SIZE } }),
+    apiFetch<ListedStockEntry[]>(`${ledgerPath(unitId, ingredientId)}/entries`, { query: { before, limit: ENTRIES_PAGE_SIZE } }),
 
   receipt: (unitId: string, ingredientId: string, body: RecordMovementRequest) =>
     apiFetch<StockEntry>(`${ledgerPath(unitId, ingredientId)}/receipts`, { method: 'POST', body }),
@@ -63,7 +65,7 @@ export const stockApi = {
   receiveInvoice: (unitId: string, xml: Blob) => apiFetch<ReceivedInvoice>(invoicesPath(unitId), { method: 'POST', body: xml }),
   /** Da mais recente para a mais antiga; `before` é a última nota da página anterior. */
   invoices: (unitId: string, before?: string) =>
-    apiFetch<ReceivedInvoice[]>(invoicesPath(unitId), { query: { before, limit: INVOICES_PAGE_SIZE } }),
+    apiFetch<ListedInvoice[]>(invoicesPath(unitId), { query: { before, limit: INVOICES_PAGE_SIZE } }),
   reverseInvoice: (unitId: string, invoiceId: string) =>
     apiFetch<ReceivedInvoice>(`${invoicesPath(unitId)}/${encodeURIComponent(invoiceId)}/reversals`, { method: 'POST', body: {} }),
   /** Vale para as próximas notas do mesmo fornecedor nesta unidade; gravar de novo troca. */

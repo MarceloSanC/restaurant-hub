@@ -2,7 +2,7 @@ import { ArrowLeft, ChefHat, Plus, ReceiptText } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { isApiError } from '@/shared/api/errors'
-import type { TableOrder, TableServiceDetail } from '@/shared/api/schema'
+import type { TableServiceDetail } from '@/shared/api/schema'
 import { formatCurrency, formatInstant, formatInstantTime } from '@/shared/lib/format'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -18,6 +18,7 @@ import { CloseServiceDialog } from './components/CloseServiceDialog'
 import { OrderingGate } from './components/OrderingGate'
 import { OrderStepButton } from './components/OrderStepButton'
 import { useNow, useTableService } from './hooks'
+import { authorOf } from './lib/author'
 import { tableOrdersErrorMessage } from './lib/messages'
 import { elapsedSince, isPending } from './lib/status'
 
@@ -128,7 +129,7 @@ function Detail({ unitId, detail, notice }: { unitId: string; detail: TableServi
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <h2 className="text-sm font-semibold text-foreground">Pedido das {formatInstantTime(order.placed_at)}</h2>
                 <Badge variant={STATUS_BADGE[order.status]}>{STATUS_LABELS[order.status]}</Badge>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs wrap-anywhere text-muted-foreground">
                   {authorOf(order, userId)}
                   {isPending(order) && `, ${elapsedSince(order.placed_at, now)}`}
                 </span>
@@ -162,9 +163,4 @@ function Detail({ unitId, detail, notice }: { unitId: string; detail: TableServi
       />
     </>
   )
-}
-
-function authorOf(order: TableOrder, userId: string | null): string {
-  if (order.author_kind === 'table') return 'Feito pelo cliente'
-  return order.author_id === userId ? 'Lançado por você' : 'Lançado pela equipe'
 }

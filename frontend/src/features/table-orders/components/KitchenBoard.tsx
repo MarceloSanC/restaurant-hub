@@ -9,8 +9,10 @@ import { ConnectionNotice } from '@/shared/ui/connection-notice'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
+import { useSession } from '@/entities/session'
 import { OrderItems, tableTitle } from '@/entities/table-orders'
 import { useKitchenQueue, useNow } from '../hooks'
+import { authorOf } from '../lib/author'
 import { elapsedSince, PENDING_STATUSES, type PendingStatus } from '../lib/status'
 import { OrderStepButton } from './OrderStepButton'
 import { TillNotice } from './TillNotice'
@@ -96,6 +98,7 @@ export function KitchenBoard({ unitId, large = false }: { unitId: string; large?
 }
 
 function Column({ unitId, status, queue, now, large }: { unitId: string; status: PendingStatus; queue: QueuedOrder[]; now: number; large: boolean }) {
+  const { userId } = useSession()
   if (queue.length === 0) {
     return <p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">{COLUMN[status].empty}</p>
   }
@@ -120,6 +123,7 @@ function Column({ unitId, status, queue, now, large }: { unitId: string; status:
               {formatInstantTime(order.placed_at)}, {elapsedSince(order.placed_at, now)}
             </span>
           </div>
+          <p className={cn('wrap-anywhere text-muted-foreground', large ? 'text-lg' : 'text-xs')}>{authorOf(order, userId)}</p>
           <OrderItems items={order.items} large={large} />
           <OrderStepButton unitId={unitId} tableName={table_name} order={order} large={large} className={large ? 'h-12 text-base' : undefined} />
         </li>

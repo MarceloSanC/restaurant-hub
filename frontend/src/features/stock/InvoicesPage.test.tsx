@@ -48,6 +48,11 @@ describe('InvoicesPage', () => {
     expect((await cardOf(/Nota nº 556/)).queryByRole('button')).toBeNull()
   })
 
+  it('diz o nome de quem lançou', async () => {
+    await render()
+    expect((await cardOf(/Nota nº 987/)).getByText(/^Lançada em · Rafael Torres$/)).toBeInTheDocument()
+  })
+
   it('mostra o que veio na nota e não é estoque', async () => {
     const { user } = await render()
     await screen.findByText(/Nota nº 987/)
