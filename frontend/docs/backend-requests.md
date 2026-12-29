@@ -90,13 +90,13 @@ forma, o diff do `openapi.snapshot.json` mostra o que ajustar.
 
 | Stage do backend | Recurso | Rotas assumidas |
 |---|---|---|
-| 7.5 | ponto | **já entregue** (issue #373), com diferenças: ver "Ponto: do contrato previsto ao real" |
-| 8.2 | hub | **já entregue** (issue #399), com diferenças: ver "Hub: do contrato previsto ao real" |
+| 7.5 | ponto | **já entregue** (issue #373), com diferenças: ver "Ponto: do contrato previsto ao real". Consumido na issue #421 |
+| 8.2 | hub | **já entregue** (issue #399), com diferenças: ver "Hub: do contrato previsto ao real". Consumido na issue #421 |
 
 ## Ponto: do contrato previsto ao real
 
-A Stage 7.5 do backend (issue #373, ADRs 7.5.0001 e 7.5.0002 de lá) entregou as rotas. A tela, o hub e o
-mock ainda usam o contrato previsto. Caminhos sob `/api/v1`.
+A Stage 7.5 do backend (issue #373, ADRs 7.5.0001 e 7.5.0002 de lá) entregou as rotas, e a issue #421 levou
+a tela, o hub e o mock para elas. A coluna da esquerda fica como registro. Caminhos sob `/api/v1`.
 
 | Rota | Quem | O que muda para a SPA |
 |---|---|---|
@@ -107,7 +107,7 @@ mock ainda usam o contrato previsto. Caminhos sob `/api/v1`.
 | `DELETE /units/{u}/employees/{e}/clock-link` | dono, gerente, RH | **nova**, 204 |
 | `GET`/`PUT /timeclock-settings` | **só o dono**, também para ler | só `late_tolerance_minutes` e `early_leave_tolerance_minutes`, padrão 5 e 5. O `PUT` recusa campo a mais (422): tirar `auto_sync` |
 
-| Hoje na SPA | No contrato real |
+| No contrato previsto | No contrato real |
 |---|---|
 | Seis situações | Sete: entra `incomplete` (batida esquecida; horas nulas). Precisa de rótulo, contagem e filtro |
 | `worked_minutes: number` | `number \| null`; nulo = não se sabe, e fica fora das somas. O previsto da linha também sai da base da comparação (`attendance.md` §9.1 do backend) |
@@ -135,9 +135,9 @@ mensagem genérica de `errors.ts` esconde o motivo: a tela decide pelo `code`.
 
 A Stage 8.2 do backend (issue #399, ADRs 8.1.0001 e 8.2.0001 de lá) entregou
 `GET /hub/overview?unit_id=<id>|general&first_day&last_day`, com `view_hub`: dono, e gerente nas unidades
-dele. Até 42 dias. A tela e o mock ainda usam o contrato previsto.
+dele. Até 42 dias. A issue #421 levou a tela, o início e o mock para o contrato real.
 
-| Hoje na SPA | No contrato real |
+| No contrato previsto | No contrato real |
 |---|---|
 | "Unidade Geral" só para o dono | O gerente também pode pedir `general`: soma só as unidades dele. RH e funcionário recebem 403 |
 | Nada sobre quais unidades entraram | `units: [{unit_id, name, timezone, days_without_schedule, has_clock, covered_until, last_sync_at}]`. É o que diz quem entrou na soma e o que falta saber de cada uma |

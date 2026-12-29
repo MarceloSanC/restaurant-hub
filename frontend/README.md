@@ -63,8 +63,8 @@ Stage cita.
 | Produtos | cadastro do que o restaurante vende, com grupo e código do caixa, e a ficha técnica de cada um | API real |
 | Pedidos em mesa | mesas e QR code imprimível, atendimento (abrir, lançar pelo cardápio, cancelar, encerrar), fila da cozinha no celular ou em tela fixa | API real |
 | Vendas | total por dia e no mês, o dia por produto, importação por arquivo com modelo, ligação e sincronização com o Eyemobile | API real |
-| Ponto | sincronizar Control iD, previsto × realizado, tolerâncias | prévia |
-| Hub | painéis por unidade e Unidade Geral | prévia |
+| Ponto | sincronizar Control iD, previsto × realizado, pessoas do relógio, tolerâncias | API real |
+| Hub | painéis por unidade e Unidade Geral | API real |
 | Configurações | validações da escala, módulos, aparência, conta, sistema | — |
 | Módulos futuros | delivery | descritos |
 
