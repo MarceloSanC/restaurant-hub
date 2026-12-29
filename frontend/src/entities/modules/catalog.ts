@@ -126,12 +126,18 @@ export const MODULES: readonly ProductModule[] = [
   {
     id: 'delivery',
     label: 'Delivery',
-    description: 'Entregadores e rotas de entrega.',
+    description: 'As entregas de cada unidade, quem leva cada uma e em que ordem.',
     icon: Truck,
     step: 12,
-    availability: 'planned',
+    // Entregadores, entregas, saídas e o link do entregador (Stages 12.2 a 12.4 do backend) são reais.
+    availability: 'live',
     optional: true,
-    capabilities: ['Cadastro de entregadores', 'Roteirização', 'Acompanhamento da entrega'],
+    capabilities: [
+      'Entregas do dia, com endereço e valor a receber',
+      'Saídas por entregador, com a ordem das paradas e o valor somado',
+      'Entregue ou não entregue em cada parada, com o motivo',
+      'Link para o entregador acompanhar a saída no celular',
+    ],
   },
 ]
 

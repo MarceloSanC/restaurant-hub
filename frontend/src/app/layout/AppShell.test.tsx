@@ -109,7 +109,6 @@ describe('AppShell — navegação por papel', () => {
     const team = await within(sidebar()).findByRole('link', { name: 'Equipe' })
     expect(team).toHaveAttribute('href', `/u/${IDS.centro}/equipe`)
     expect(within(sidebar()).getByText('Centro')).toBeInTheDocument()
-    // Sem "Em breve": os módulos ainda sem tela nascem desligados no servidor.
     await waitFor(() => expect(navLabels()).toEqual([
       'Início',
       'Equipe',
@@ -119,6 +118,7 @@ describe('AppShell — navegação por papel', () => {
       'Vendas',
       'Mesas',
       'Cozinha',
+      'Entregas',
       'Minha escala',
       'Funções',
       'Produtos',
@@ -159,10 +159,9 @@ describe('AppShell — navegação por papel', () => {
   })
 
   it('mostra só os módulos ligados no servidor, para todo papel', async () => {
-    await renderShell('/', 'manager', { hub: false, inventory: false, delivery: true })
+    await renderShell('/', 'manager', { hub: false, inventory: false, delivery: false })
     expect(await within(sidebar()).findByRole('link', { name: /Ponto/ })).toBeInTheDocument()
-    expect(within(sidebar()).getByRole('link', { name: /Delivery/ })).toBeInTheDocument()
-    for (const name of [/Hub de análise/, 'Estoque', 'Produtos', /Caixa/]) {
+    for (const name of [/Hub de análise/, 'Estoque', 'Produtos', 'Entregas']) {
       expect(within(sidebar()).queryByRole('link', { name })).toBeNull()
     }
   })

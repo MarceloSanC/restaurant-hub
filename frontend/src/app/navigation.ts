@@ -12,6 +12,7 @@ import {
   Receipt,
   Settings,
   Tag,
+  Truck,
   Users,
   UtensilsCrossed,
   BarChart3,
@@ -93,6 +94,9 @@ export function buildNavigation({ role, unitId, unitName, modules, impersonating
     if (can(role, 'operate_ordering') && moduleOn(modules, 'table-orders')) {
       items.push({ to: `${u}/mesas`, label: 'Mesas', icon: UtensilsCrossed })
       items.push({ to: `${u}/cozinha`, label: 'Cozinha', icon: ChefHat })
+    }
+    if (can(role, 'manage_deliveries') && moduleOn(modules, 'delivery')) {
+      items.push({ to: `${u}/entregas`, label: 'Entregas', icon: Truck })
     }
     if (items.length) sections.push({ title: unitName ?? 'Unidade', items })
   }

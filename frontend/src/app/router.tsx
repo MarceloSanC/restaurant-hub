@@ -45,6 +45,9 @@ const NewOrderPage = page(() => import('@/features/table-orders'), 'NewOrderPage
 const TableCodesPage = page(() => import('@/features/table-orders'), 'TableCodesPage')
 const KitchenPage = page(() => import('@/features/table-orders'), 'KitchenPage')
 const KitchenScreenPage = page(() => import('@/features/table-orders'), 'KitchenScreenPage')
+const DeliveriesPage = page(() => import('@/features/deliveries'), 'DeliveriesPage')
+const RunPage = page(() => import('@/features/deliveries'), 'RunPage')
+const CouriersPage = page(() => import('@/features/deliveries'), 'CouriersPage')
 const SalesPage = page(() => import('@/features/sales'), 'SalesPage')
 const ImportSalesPage = page(() => import('@/features/sales'), 'ImportSalesPage')
 const HubPage = page(() => import('@/features/hub'), 'HubPage')
@@ -165,6 +168,15 @@ export const routes = [
           { path: 'mesas/atendimento/:serviceId', element: <TableServicePage /> },
           { path: 'mesas/atendimento/:serviceId/novo-pedido', element: <NewOrderPage /> },
           { path: 'cozinha', element: <KitchenPage /> },
+          {
+            path: 'entregas',
+            element: <ModuleRoute id="delivery" />,
+            children: [
+              { index: true, element: <DeliveriesPage /> },
+              { path: 'saidas/:runId', element: <RunPage /> },
+              { path: 'entregadores', element: <CouriersPage /> },
+            ],
+          },
         ],
       },
       {
