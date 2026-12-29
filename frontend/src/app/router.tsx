@@ -28,6 +28,9 @@ const SchedulePage = page(() => import('@/features/schedules'), 'SchedulePage')
 const SchedulePrintPage = page(() => import('@/features/schedules'), 'SchedulePrintPage')
 const MySchedulePage = page(() => import('@/features/my-schedule'), 'MySchedulePage')
 const TimeclockPage = page(() => import('@/features/timeclock'), 'TimeclockPage')
+const StockPage = page(() => import('@/features/stock'), 'StockPage')
+const StockCountPage = page(() => import('@/features/stock'), 'StockCountPage')
+const ProductsPage = page(() => import('@/features/products'), 'ProductsPage')
 const HubPage = page(() => import('@/features/hub'), 'HubPage')
 const ModulesOverviewPage = page(() => import('@/features/modules'), 'ModulesOverviewPage')
 const ModulePage = page(() => import('@/features/modules'), 'ModulePage')
@@ -80,6 +83,7 @@ export const routes = [
       { path: 'funcoes', element: <JobFunctionsPage /> },
       // Path FIXO: é o link do e-mail de publicação (`{APP_BASE_URL}/minha-escala?semana=`).
       { path: 'minha-escala', element: <MySchedulePage /> },
+      { path: 'produtos', element: <ProductsPage /> },
       { path: 'hub', element: <HubPage /> },
       { path: 'modulos', element: <ModulesOverviewPage /> },
       { path: 'modulos/:moduleId', element: <ModulePage /> },
@@ -98,6 +102,8 @@ export const routes = [
           { path: 'escalas/*', element: <ToSchedule /> },
           { path: 'calendario', element: <ToSchedule /> },
           { path: 'ponto', element: <TimeclockPage /> },
+          { path: 'estoque', element: <StockPage /> },
+          { path: 'estoque/contagem', element: <StockCountPage /> },
         ],
       },
       {

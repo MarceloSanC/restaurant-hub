@@ -280,6 +280,30 @@ export interface SchedulingErrorPayload {
   value?: string
 }
 
+// ── catalog: produtos vendidos (Stage 9.1 do backend) ───────────────────────
+/** `version` volta na edição como `expected_version`; não há rota de apagar (ADR 9.1.0001 do backend). */
+export type Product = Schemas['ProductResponse']
+export type ProductPage = Schemas['ProductPageResponse']
+export type CreateProductRequest = Schemas['CreateProductRequest']
+/** O `PUT` grava o cadastro inteiro sobre a versão lida; desativar é `active: false`. */
+export type UpdateProductRequest = Schemas['UpdateProductRequest']
+
+// ── inventory: insumos e livro de estoque (Stage 9.2 do backend) ────────────
+// Quantidade viaja em texto decimal com ponto (`"12.500"`), nos dois sentidos.
+export type Measure = Schemas['Measure']
+export type IngredientResponse = Schemas['IngredientResponse']
+export type CreateIngredientRequest = Schemas['CreateIngredientRequest']
+export type RenameIngredientRequest = Schemas['RenameIngredientRequest']
+/** Um insumo do restaurante e o saldo dele na unidade. */
+export type StockItem = Schemas['StockItemResponse']
+/** `kind` sai como `string` no OpenAPI; no fio são estes quatro. */
+export type StockEntryKind = 'receipt' | 'loss' | 'count' | 'reversal'
+/** Um lançamento do livro; na contagem, `balance_after` é o contado e `delta`, a diferença. */
+export type StockEntry = Omit<Schemas['StockEntryResponse'], 'kind'> & { kind: StockEntryKind }
+export type RecordMovementRequest = Schemas['RecordMovementRequest']
+export type RecordCountRequest = Schemas['RecordCountRequest']
+export type ReverseEntryRequest = Schemas['ReverseEntryRequest']
+
 // ── servidor ────────────────────────────────────────────────────────────────
 /** `GET /health`, na raiz do servidor e sem credencial; `unavailable` vem com 503 (ADR 0.0.0033 do backend). */
 export type HealthResponse = Schemas['HealthResponse']

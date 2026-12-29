@@ -4,6 +4,7 @@ import { useId, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { isApiError } from '@/shared/api/errors'
 import type { PlatformRestaurant } from '@/shared/api/schema'
+import { foldText } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Field, FormError } from '@/shared/ui/field'
@@ -16,16 +17,11 @@ import { useSession } from '@/entities/session'
 import { useWorkspace } from '@/entities/workspace'
 import { platformApi, platformKeys } from './api'
 
-/** Busca sem caixa nem acento: "cantina" acha "Cantina", "sao" acha "São". */
-function fold(text: string): string {
-  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-}
-
 /** Restaurantes cujo nome (ou o de uma unidade) contém a busca. */
 function filterRestaurants(restaurants: PlatformRestaurant[], search: string): PlatformRestaurant[] {
-  const needle = fold(search.trim())
+  const needle = foldText(search.trim())
   if (!needle) return restaurants
-  return restaurants.filter((r) => fold(r.name).includes(needle) || r.units.some((u) => fold(u.name).includes(needle)))
+  return restaurants.filter((r) => foldText(r.name).includes(needle) || r.units.some((u) => foldText(u.name).includes(needle)))
 }
 
 interface Target {

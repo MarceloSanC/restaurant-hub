@@ -13,7 +13,7 @@ import { Field, FieldGroup, FieldSet, FormError } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
 import { toast } from '@/shared/ui/misc'
 import { grantableRoles } from '@/entities/session'
-import { usersApi, usersKeys } from '../api'
+import { usersApi, usersKeys } from '@/entities/users'
 import {
   buildNewUserSchema,
   PASSWORD_MAX,

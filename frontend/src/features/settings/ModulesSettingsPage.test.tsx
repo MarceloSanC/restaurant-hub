@@ -16,7 +16,7 @@ describe('ModulesSettingsPage', () => {
     const items = await screen.findAllByRole('listitem')
     expect(items).toHaveLength(MODULES.length)
     const inventory = screen.getByRole('heading', { name: 'Estoque' }).closest('li') as HTMLElement
-    expect(within(inventory).getByText('Planejado')).toBeInTheDocument()
+    expect(within(inventory).getByText('Disponível')).toBeInTheDocument()
     expect(within(inventory).getByText('Step 9')).toBeInTheDocument()
     expect(within(inventory).getByRole('link', { name: /ver detalhes de estoque/i })).toHaveAttribute('href', '/modulos/inventory')
     const timeclock = screen.getByRole('heading', { name: 'Ponto' }).closest('li') as HTMLElement

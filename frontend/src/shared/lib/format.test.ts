@@ -9,6 +9,7 @@ import {
   formatInstant,
   formatMinutes,
   formatMonth,
+  formatDecimal,
   formatNumber,
   formatPercent,
   formatTime,
@@ -163,5 +164,25 @@ describe('entradas degeneradas', () => {
   it('duração que arredonda para zero não ganha sinal', () => {
     expect(formatMinutes(-0.4)).toBe('0min')
     expect(formatMinutes(-0.6)).toBe('-1min')
+  })
+})
+
+describe('formatDecimal', () => {
+  it('escreve o decimal do fio com vírgula e sem zeros à direita', () => {
+    expect(formatDecimal('12.500')).toBe('12,5')
+    expect(formatDecimal('1250.000')).toBe('1.250')
+    expect(formatDecimal('0.000')).toBe('0')
+    expect(formatDecimal('-1.25')).toBe('-1,25')
+    expect(formatDecimal('9.876', 2)).toBe('9,88')
+  })
+
+  it('signed marca o que somou; zero fica sem sinal', () => {
+    expect(formatDecimal('10', 3, true)).toBe('+10')
+    expect(formatDecimal('0', 3, true)).toBe('0')
+  })
+
+  it('texto que não é número vira travessão', () => {
+    expect(formatDecimal('')).toBe(DASH)
+    expect(formatDecimal('abc')).toBe(DASH)
   })
 })
