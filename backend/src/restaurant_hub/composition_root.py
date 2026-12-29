@@ -38,12 +38,12 @@ continua sem conhecer feature nenhuma.
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import timedelta
 from typing import Any
 
 from fastapi import APIRouter, FastAPI
 from sqlalchemy import Engine
 
+from restaurant_hub.composition.billing import BillingDependencies, wire_billing, wire_billing_http
 from restaurant_hub.composition.catalog import CatalogDependencies, wire_catalog, wire_catalog_http
 from restaurant_hub.composition.common import wire_common
 from restaurant_hub.composition.identity import (
@@ -56,6 +56,13 @@ from restaurant_hub.composition.inventory import (
     InventoryDependencies,
     wire_inventory,
     wire_inventory_http,
+)
+from restaurant_hub.composition.ordering import (
+    OrderingDependencies,
+    SendTableOrdersJob,
+    wire_ordering,
+    wire_ordering_command,
+    wire_ordering_http,
 )
 from restaurant_hub.composition.pos import (
     PosDependencies,
@@ -72,93 +79,7 @@ from restaurant_hub.composition.scheduling import (
 from restaurant_hub.composition.staff import StaffDependencies, wire_staff, wire_staff_http
 
 # --- billing (Stage 13.2) — adapters, o guard e os três use cases, num bloco próprio
-from restaurant_hub.features.billing.adapters.inbound.http import (
-    dependencies as billing_dependencies_module,
-)
-from restaurant_hub.features.billing.adapters.inbound.http import (
-    error_handlers as billing_error_handlers_module,
-)
-
 # --- billing (Stage 13.3) — a cobrança pelo provedor de pagamento, num bloco próprio
-from restaurant_hub.features.billing.adapters.inbound.http import (
-    payment_router as billing_payment_router_module,
-)
-from restaurant_hub.features.billing.adapters.inbound.http import (
-    router as billing_router_module,
-)
-from restaurant_hub.features.billing.adapters.inbound.http import (
-    signup_availability_router as billing_signup_availability_router_module,
-)
-from restaurant_hub.features.billing.adapters.inbound.http import (
-    signup_router as billing_signup_router_module,
-)
-from restaurant_hub.features.billing.adapters.inbound.http.payment_notice import (
-    NoticeAuthenticator,
-)
-from restaurant_hub.features.billing.adapters.out.asaas.asaas_client import AsaasClient
-from restaurant_hub.features.billing.adapters.out.asaas.asaas_payment_provider import (
-    AsaasPaymentProvider,
-)
-from restaurant_hub.features.billing.adapters.out.identity.local_access_guard import (
-    LocalAccessGuard as BillingLocalAccessGuard,
-)
-from restaurant_hub.features.billing.adapters.out.identity.local_owner_accounts import (
-    LocalOwnerAccounts,
-)
-from restaurant_hub.features.billing.adapters.out.identity.local_restaurant_directory import (
-    LocalRestaurantDirectory,
-)
-from restaurant_hub.features.billing.adapters.out.postgres.charge_repository import (
-    PostgresChargeRepository,
-)
-from restaurant_hub.features.billing.adapters.out.postgres.signup_repository import (
-    PostgresSignupRepository,
-)
-from restaurant_hub.features.billing.adapters.out.postgres.subscription_repository import (
-    PostgresSubscriptionRepository,
-)
-from restaurant_hub.features.billing.adapters.out.security.signup_link_issuer import (
-    Sha256SignupLinkIssuer,
-)
-from restaurant_hub.features.billing.application.facade import (
-    BillingReadFacade,
-    BillingWriteAccessFacade,
-)
-from restaurant_hub.features.billing.application.ports.out.access_guard import (
-    AccessGuard as BillingAccessGuard,
-)
-from restaurant_hub.features.billing.application.use_cases.confirm_signup import (
-    ConfirmSignupUseCase,
-)
-from restaurant_hub.features.billing.application.use_cases.get_signup_availability import (
-    GetSignupAvailabilityUseCase,
-)
-from restaurant_hub.features.billing.application.use_cases.get_subscription import (
-    GetSubscriptionUseCase,
-)
-from restaurant_hub.features.billing.application.use_cases.handle_payment_notice import (
-    HandlePaymentNoticeUseCase,
-)
-from restaurant_hub.features.billing.application.use_cases.issue_charge import (
-    IssueChargeUseCase,
-)
-from restaurant_hub.features.billing.application.use_cases.list_subscriptions import (
-    ListSubscriptionsUseCase,
-)
-from restaurant_hub.features.billing.application.use_cases.record_payment import (
-    RecordPaymentUseCase,
-)
-from restaurant_hub.features.billing.application.use_cases.request_signup import (
-    RequestSignupUseCase,
-)
-from restaurant_hub.features.billing.domain.exceptions.errors import SubscriptionReadOnlyError
-from restaurant_hub.features.billing.domain.value_objects.money import Money
-from restaurant_hub.features.billing.domain.value_objects.plan import Plan
-from restaurant_hub.features.billing.domain.value_objects.signup_limits import (
-    SIGNUP_WINDOW,
-    SignupLimits,
-)
-
 # --- catalog (Stage 9.1) — adapters, o guard e os três use cases, num bloco próprio
 # --- delivery: o link do entregador (Stage 12.4), num bloco próprio
 from restaurant_hub.features.delivery.adapters.inbound.http import (
@@ -319,126 +240,7 @@ from restaurant_hub.features.hub.application.use_cases.get_hub_overview import (
 # --- inventory (Stages 9.2 e 9.4) — adapters, o guard e os use cases, num bloco próprio
 # --- inventory, ponto de reposição e aviso (Stage 9.7)
 # --- ordering, o envio ao caixa (Stage 11.5)
-from restaurant_hub.features.ordering.adapters.inbound.cli.send_orders_job import (
-    SendTableOrdersJob,
-)
-
 # --- ordering (Stage 11.2) — adapters, o guard e os use cases, num bloco próprio
-from restaurant_hub.features.ordering.adapters.inbound.http import (
-    dependencies as ordering_dependencies_module,
-)
-from restaurant_hub.features.ordering.adapters.inbound.http import (
-    error_handlers as ordering_error_handlers_module,
-)
-from restaurant_hub.features.ordering.adapters.inbound.http import (
-    public_router as ordering_public_router_module,
-)
-from restaurant_hub.features.ordering.adapters.inbound.http import (
-    router as ordering_router_module,
-)
-from restaurant_hub.features.ordering.adapters.inbound.http import (
-    till_router as ordering_till_router_module,
-)
-from restaurant_hub.features.ordering.adapters.out.billing.local_write_permit import (
-    LocalWritePermit,
-)
-from restaurant_hub.features.ordering.adapters.out.catalog.local_menu import LocalMenu
-from restaurant_hub.features.ordering.adapters.out.catalog.local_product_codes import (
-    LocalProductCodes,
-)
-from restaurant_hub.features.ordering.adapters.out.identity.local_access_guard import (
-    LocalAccessGuard as OrderingLocalAccessGuard,
-)
-from restaurant_hub.features.ordering.adapters.out.identity.local_author_names import (
-    LocalAuthorNames as OrderingLocalAuthorNames,
-)
-from restaurant_hub.features.ordering.adapters.out.identity.local_module_switch import (
-    LocalModuleSwitch,
-)
-from restaurant_hub.features.ordering.adapters.out.pos.local_till import LocalTill
-from restaurant_hub.features.ordering.adapters.out.postgres.dining_table_repository import (
-    PostgresDiningTableRepository,
-)
-from restaurant_hub.features.ordering.adapters.out.postgres.order_repository import (
-    PostgresOrderRepository,
-)
-from restaurant_hub.features.ordering.adapters.out.postgres.table_service_repository import (
-    PostgresTableServiceRepository,
-)
-from restaurant_hub.features.ordering.adapters.out.postgres.till_submission_repository import (
-    PostgresTillSubmissionRepository,
-)
-from restaurant_hub.features.ordering.adapters.out.security.random_table_code_generator import (
-    RandomTableCodeGenerator,
-)
-from restaurant_hub.features.ordering.application.ports.out.access_guard import (
-    AccessGuard as OrderingAccessGuard,
-)
-from restaurant_hub.features.ordering.application.use_cases._table_access import (
-    PublicLimits,
-    TableAccess,
-)
-from restaurant_hub.features.ordering.application.use_cases.change_order_status import (
-    ChangeOrderStatusUseCase,
-)
-from restaurant_hub.features.ordering.application.use_cases.close_table_service import (
-    CloseTableServiceUseCase,
-)
-from restaurant_hub.features.ordering.application.use_cases.create_table import (
-    CreateTableUseCase,
-)
-from restaurant_hub.features.ordering.application.use_cases.get_customer_menu import (
-    GetCustomerMenuUseCase,
-)
-from restaurant_hub.features.ordering.application.use_cases.get_customer_orders import (
-    GetCustomerOrdersUseCase,
-)
-from restaurant_hub.features.ordering.application.use_cases.get_table_service import (
-    GetTableServiceUseCase,
-)
-from restaurant_hub.features.ordering.application.use_cases.get_till_sending import (
-    GetTillSendingUseCase,
-)
-from restaurant_hub.features.ordering.application.use_cases.hold_till_order import (
-    HoldTillOrderUseCase,
-)
-from restaurant_hub.features.ordering.application.use_cases.list_due_till_units import (
-    ListDueTillUnitsUseCase,
-)
-from restaurant_hub.features.ordering.application.use_cases.list_kitchen_queue import (
-    ListKitchenQueueUseCase,
-)
-from restaurant_hub.features.ordering.application.use_cases.list_tables import (
-    ListTablesUseCase,
-)
-from restaurant_hub.features.ordering.application.use_cases.list_till_orders import (
-    ListTillOrdersUseCase,
-)
-from restaurant_hub.features.ordering.application.use_cases.open_table_service import (
-    OpenTableServiceUseCase,
-)
-from restaurant_hub.features.ordering.application.use_cases.place_customer_order import (
-    PlaceCustomerOrderUseCase,
-)
-from restaurant_hub.features.ordering.application.use_cases.place_order import (
-    PlaceOrderUseCase,
-)
-from restaurant_hub.features.ordering.application.use_cases.resend_till_order import (
-    ResendTillOrderUseCase,
-)
-from restaurant_hub.features.ordering.application.use_cases.rotate_table_code import (
-    RotateTableCodeUseCase,
-)
-from restaurant_hub.features.ordering.application.use_cases.send_due_orders import (
-    SendDueOrdersUseCase,
-)
-from restaurant_hub.features.ordering.application.use_cases.settle_till_order import (
-    SettleTillOrderUseCase,
-)
-from restaurant_hub.features.ordering.application.use_cases.update_table import (
-    UpdateTableUseCase,
-)
-
 # --- pos (Stages 10.1 e 10.3) — adapters, o guard e os use cases, num bloco próprio
 # --- scheduling (Stages 4.4 e 4.5) — adapters, o guard e os sete use cases, num bloco próprio
 # --- timeclock (Stage 7.4) — adapters, o guard e os use cases, num bloco próprio; a borda HTTP
@@ -543,49 +345,8 @@ class ApplicationDependencies:
     pos: PosDependencies
     catalog: CatalogDependencies
     inventory: InventoryDependencies
-
-    # --- ordering (Stage 11.2) -----------------------------------------------
-    ordering_change_order_status: ChangeOrderStatusUseCase
-    ordering_close_table_service: CloseTableServiceUseCase
-    ordering_create_table: CreateTableUseCase
-    ordering_get_table_service: GetTableServiceUseCase
-    ordering_list_kitchen_queue: ListKitchenQueueUseCase
-    ordering_list_tables: ListTablesUseCase
-    ordering_open_table_service: OpenTableServiceUseCase
-    ordering_place_order: PlaceOrderUseCase
-    ordering_rotate_table_code: RotateTableCodeUseCase
-    ordering_update_table: UpdateTableUseCase
-    # Anotado com o port, como o guard dos outros BCs: é o consumido pela borda.
-    ordering_access_guard: OrderingAccessGuard
-    # Stage 11.4 — sem login: pelo código da mesa, e não pelo guard.
-    ordering_get_customer_menu: GetCustomerMenuUseCase
-    ordering_get_customer_orders: GetCustomerOrdersUseCase
-    ordering_place_customer_order: PlaceCustomerOrderUseCase
-    # Stage 11.5 — o envio ao caixa: quatro rotas, e dois que só o comando agendado usa.
-    # Issue #453 — e a rota que diz se a unidade envia.
-    ordering_get_till_sending: GetTillSendingUseCase
-    ordering_hold_till_order: HoldTillOrderUseCase
-    ordering_list_till_orders: ListTillOrdersUseCase
-    ordering_resend_till_order: ResendTillOrderUseCase
-    ordering_settle_till_order: SettleTillOrderUseCase
-    ordering_list_due_till_units: ListDueTillUnitsUseCase
-    ordering_send_due_orders: SendDueOrdersUseCase
-
-    # --- billing (Stage 13.2) ------------------------------------------------
-    billing_get_subscription: GetSubscriptionUseCase
-    billing_list_subscriptions: ListSubscriptionsUseCase
-    billing_record_payment: RecordPaymentUseCase
-    # Anotado com o port, como o guard dos outros BCs.
-    billing_access_guard: BillingAccessGuard
-    # Stage 13.5 — cadastro público. Montado sempre; as rotas, só com `signup_enabled`.
-    billing_request_signup: RequestSignupUseCase
-    billing_confirm_signup: ConfirmSignupUseCase
-    signup_enabled: bool
-    # Issue #425 — montado sempre: diz se as duas de cima estão no ar.
-    billing_get_signup_availability: GetSignupAvailabilityUseCase
-    # Stage 13.4: o ponto único que fecha a escrita do restaurante suspenso; `None` com o
-    # bloqueio desligado na configuração (ADR 13.4.0001).
-    billing_write_gate: WriteGate | None
+    billing: BillingDependencies
+    ordering: OrderingDependencies
 
     # --- timeclock (Stage 7.4) -----------------------------------------------
     timeclock_get_attendance: GetAttendanceUseCase
@@ -634,12 +395,6 @@ class ApplicationDependencies:
     # Anotado com o port, como o guard dos outros BCs.
     hub_access_guard: HubAccessGuard
 
-    # Stage 13.3 — a cobrança pelo provedor. As duas de baixo são `None` sem credencial, e a
-    # rota do aviso então não existe.
-    billing_issue_charge: IssueChargeUseCase
-    billing_handle_payment_notice: HandlePaymentNoticeUseCase | None
-    billing_notice_authenticator: NoticeAuthenticator | None
-
     # --- operação (issue #329) -----------------------------------------------
     # A sonda do `GET /health`, com `Engine` próprio (ADR 0.0.0033).
     database_health_check: DatabaseHealthCheck
@@ -687,7 +442,7 @@ class HttpWiring:
     write_gate: WriteGate | None
 
 
-def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
+def wire_dependencies(
     settings: Settings | None = None,
     *,
     email_sender: EmailSender | None = None,
@@ -726,82 +481,13 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     pos = wire_pos(common, shared)
     catalog = wire_catalog(common, shared, pos_catalog=pos.products)
     inventory = wire_inventory(common, shared, catalog=catalog.read, pos_sales=pos.sales)
-
-    ordering_authors = OrderingLocalAuthorNames(shared.account_names)
-
-    # Ordering (Stage 11.2): os três repositórios sobre o **mesmo** `Engine`, e o `AccessGuard`
-    # sobre a mesma decisão de acesso dos outros BCs.
-    ordering_tables = PostgresDiningTableRepository(common.engine)
-    ordering_services = PostgresTableServiceRepository(common.engine)
-    ordering_orders = PostgresOrderRepository(common.engine)
-    ordering_codes = RandomTableCodeGenerator()
-    ordering_access_guard = OrderingLocalAccessGuard(
-        access=shared.access,
-        authenticate_request=shared.authenticate_request,
-    )
-
-    # O cliente na mesa (Stage 11.4): o cardápio da fachada de catalog, sobre os **mesmos**
-    # repositórios das rotas dele, e a entrada pelo código da mesa. O limitador é um só para as
-    # três rotas: é ele que guarda a contagem.
-    ordering_menu = LocalMenu(catalog.read)
-    # O caixa (Stage 11.5): o código do produto em catalog e o envio pela fachada de pos, com as
-    # mesmas chaves e ligações das rotas dele.
-    ordering_submissions = PostgresTillSubmissionRepository(common.engine)
-    ordering_product_codes = LocalProductCodes(catalog.read)
-    ordering_till = LocalTill(pos.orders)
-
-    # Billing (Stage 13.2): o repositório sobre o **mesmo** `Engine`, o `AccessGuard` sobre a
-    # mesma decisão de acesso, e os restaurantes pela fachada de identity, sobre os **mesmos**
-    # repositórios das rotas dela. O plano é a configuração, conferida pelo domínio no boot.
-    billing_subscriptions = PostgresSubscriptionRepository(common.engine)
-    billing_restaurants = LocalRestaurantDirectory(shared.restaurants)
-    billing_plan = Plan(
-        unit_price=Money(cfg.billing_unit_price) if cfg.billing_unit_price is not None else None,
-        trial_days=cfg.billing_trial_days,
-        overdue_grace_days=cfg.billing_overdue_grace_days,
-        blocks_writes=cfg.billing_blocks_writes,
-    )
-    billing_access_guard = BillingLocalAccessGuard(
-        access=shared.access,
-        authenticate_request=shared.authenticate_request,
-    )
-    # Stage 13.3: sem a credencial do Asaas não há provedor. Só uma das duas variáveis é recusada
-    # no boot, em `deployment_guard.py`.
-    billing_charges = PostgresChargeRepository(common.engine)
-    billing_provider = (
-        AsaasPaymentProvider(AsaasClient(cfg.asaas_api_key.get_secret_value()))
-        if cfg.asaas_api_key is not None
-        else None
-    )
-
-    # Stage 13.4: o restaurante é o do token, lido pelo **mesmo** guard das rotas, e quem responde
-    # se ele grava é billing. Desligado, não existe porta: nem a leitura da assinatura acontece.
-    billing_write_access = BillingWriteAccessFacade(
-        BillingReadFacade(billing_subscriptions, billing_plan, common.clock)
-    )
-    # A mesma resposta para o pedido do cliente na mesa, que chega sem token (Stage 11.4).
-    ordering_table_access = TableAccess(
-        tables=ordering_tables,
-        modules=LocalModuleSwitch(shared.modules),
-        permit=LocalWritePermit(billing_write_access),
-        limiter=InMemoryRequestLimiter(),
-        limits=PublicLimits(
-            per_origin=cfg.table_ordering_origin_limit,
-            refused_per_origin=cfg.table_ordering_refused_limit,
-            per_table=cfg.table_ordering_table_limit,
-            orders_per_table=cfg.table_ordering_order_limit,
-        ),
-    )
-
-    billing_write_gate = (
-        WriteGate(
-            tenant_of=lambda request: shared.authenticate_request(request).tenant_id,
-            accepts_writes=billing_write_access.accepts_writes,
-            confirm_account=shared.confirm_account,
-            refusal=SubscriptionReadOnlyError,
-        )
-        if billing_plan.blocks_writes
-        else None
+    billing = wire_billing(common, shared)
+    ordering = wire_ordering(
+        common,
+        shared,
+        catalog=catalog.read,
+        pos_orders=pos.orders,
+        write_access=billing.write_access,
     )
 
     # Timeclock (Stage 7.4): três repositórios sobre o **mesmo** `Engine`, o relógio do RHiD sobre
@@ -876,13 +562,6 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     # Os pedidos do PDV (Stage 12.5), pela fachada de pos, com as chaves e a loja da unidade.
     delivery_pos_orders = LocalPosOrderReader(pos.delivery_orders)
 
-    # Cadastro público (Stage 13.5): os cadastros sobre o **mesmo** `Engine`, e a conta do dono pela
-    # fachada de identity, sobre os **mesmos** repositórios e a mesma unidade de trabalho das rotas
-    # dela.
-    billing_signups = PostgresSignupRepository(common.engine)
-    billing_signup_links = Sha256SignupLinkIssuer()
-    billing_owner_accounts = LocalOwnerAccounts(shared.signup)
-
     return ApplicationDependencies(
         identity=identity.container,
         staff=staff.container,
@@ -890,146 +569,8 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         pos=pos.container,
         catalog=catalog.container,
         inventory=inventory,
-        ordering_change_order_status=ChangeOrderStatusUseCase(
-            orders=ordering_orders,
-            clock=common.clock,
-            guard=ordering_access_guard,
-        ),
-        ordering_close_table_service=CloseTableServiceUseCase(
-            services=ordering_services,
-            clock=common.clock,
-            guard=ordering_access_guard,
-        ),
-        ordering_create_table=CreateTableUseCase(
-            tables=ordering_tables,
-            codes=ordering_codes,
-            ids=common.id_generator,
-            guard=ordering_access_guard,
-        ),
-        ordering_get_table_service=GetTableServiceUseCase(
-            services=ordering_services,
-            tables=ordering_tables,
-            orders=ordering_orders,
-            authors=ordering_authors,
-            guard=ordering_access_guard,
-        ),
-        ordering_list_kitchen_queue=ListKitchenQueueUseCase(
-            orders=ordering_orders,
-            tables=ordering_tables,
-            authors=ordering_authors,
-            guard=ordering_access_guard,
-        ),
-        ordering_list_tables=ListTablesUseCase(
-            tables=ordering_tables,
-            services=ordering_services,
-            guard=ordering_access_guard,
-        ),
-        ordering_open_table_service=OpenTableServiceUseCase(
-            services=ordering_services,
-            ids=common.id_generator,
-            clock=common.clock,
-            guard=ordering_access_guard,
-        ),
-        ordering_place_order=PlaceOrderUseCase(
-            orders=ordering_orders,
-            menu=ordering_menu,
-            ids=common.id_generator,
-            clock=common.clock,
-            till=ordering_till,
-            guard=ordering_access_guard,
-        ),
-        ordering_rotate_table_code=RotateTableCodeUseCase(
-            tables=ordering_tables,
-            codes=ordering_codes,
-            guard=ordering_access_guard,
-        ),
-        ordering_update_table=UpdateTableUseCase(
-            tables=ordering_tables,
-            guard=ordering_access_guard,
-        ),
-        ordering_access_guard=ordering_access_guard,
-        ordering_get_customer_menu=GetCustomerMenuUseCase(
-            access=ordering_table_access,
-            services=ordering_services,
-            menu=ordering_menu,
-        ),
-        ordering_get_customer_orders=GetCustomerOrdersUseCase(
-            access=ordering_table_access,
-            services=ordering_services,
-            orders=ordering_orders,
-        ),
-        ordering_place_customer_order=PlaceCustomerOrderUseCase(
-            access=ordering_table_access,
-            services=ordering_services,
-            orders=ordering_orders,
-            menu=ordering_menu,
-            ids=common.id_generator,
-            clock=common.clock,
-            till=ordering_till,
-        ),
-        ordering_get_till_sending=GetTillSendingUseCase(
-            till=ordering_till, guard=ordering_access_guard
-        ),
-        ordering_hold_till_order=HoldTillOrderUseCase(
-            submissions=ordering_submissions,
-            orders=ordering_orders,
-            guard=ordering_access_guard,
-        ),
-        ordering_list_till_orders=ListTillOrdersUseCase(
-            submissions=ordering_submissions,
-            orders=ordering_orders,
-            tables=ordering_tables,
-            product_codes=ordering_product_codes,
-            clock=common.clock,
-            guard=ordering_access_guard,
-        ),
-        ordering_resend_till_order=ResendTillOrderUseCase(
-            submissions=ordering_submissions,
-            orders=ordering_orders,
-            clock=common.clock,
-            guard=ordering_access_guard,
-        ),
-        ordering_settle_till_order=SettleTillOrderUseCase(
-            submissions=ordering_submissions,
-            orders=ordering_orders,
-            clock=common.clock,
-            guard=ordering_access_guard,
-        ),
-        ordering_list_due_till_units=ListDueTillUnitsUseCase(
-            submissions=ordering_submissions, clock=common.clock
-        ),
-        ordering_send_due_orders=SendDueOrdersUseCase(
-            submissions=ordering_submissions,
-            orders=ordering_orders,
-            tables=ordering_tables,
-            product_codes=ordering_product_codes,
-            till=ordering_till,
-            clock=common.clock,
-            guard=ordering_access_guard,
-        ),
-        billing_get_subscription=GetSubscriptionUseCase(
-            subscriptions=billing_subscriptions,
-            restaurants=billing_restaurants,
-            plan=billing_plan,
-            clock=common.clock,
-            guard=billing_access_guard,
-        ),
-        billing_list_subscriptions=ListSubscriptionsUseCase(
-            subscriptions=billing_subscriptions,
-            restaurants=billing_restaurants,
-            plan=billing_plan,
-            clock=common.clock,
-            guard=billing_access_guard,
-        ),
-        billing_record_payment=RecordPaymentUseCase(
-            subscriptions=billing_subscriptions,
-            restaurants=billing_restaurants,
-            plan=billing_plan,
-            clock=common.clock,
-            guard=billing_access_guard,
-        ),
-        billing_access_guard=billing_access_guard,
-        billing_write_gate=billing_write_gate,
+        billing=billing.container,
+        ordering=ordering,
         timeclock_get_attendance=timeclock_get_attendance,
         timeclock_get_tolerances=GetTolerancesUseCase(
             config=timeclock_config, guard=timeclock_access_guard
@@ -1197,58 +738,6 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         delivery_access_guard=delivery_access_guard,
         hub_get_hub_overview=hub_get_hub_overview,
         hub_access_guard=hub_access_guard,
-        billing_request_signup=RequestSignupUseCase(
-            signups=billing_signups,
-            accounts=billing_owner_accounts,
-            link_issuer=billing_signup_links,
-            email_sender=common.email_sender,
-            id_generator=common.id_generator,
-            clock=common.clock,
-            limits=SignupLimits(
-                per_origin=cfg.signup_max_per_origin,
-                per_email=cfg.signup_max_per_email,
-                window=SIGNUP_WINDOW,
-            ),
-            link_ttl=timedelta(hours=cfg.invitation_token_ttl_hours),
-            terms_version=cfg.signup_terms_version,
-            base_url=cfg.app_base_url,
-        ),
-        billing_confirm_signup=ConfirmSignupUseCase(
-            signups=billing_signups,
-            accounts=billing_owner_accounts,
-            link_issuer=billing_signup_links,
-            plan=billing_plan,
-            clock=common.clock,
-        ),
-        signup_enabled=cfg.signup_enabled,
-        billing_get_signup_availability=GetSignupAvailabilityUseCase(
-            enabled=cfg.signup_enabled, terms_version=cfg.signup_terms_version
-        ),
-        billing_issue_charge=IssueChargeUseCase(
-            subscriptions=billing_subscriptions,
-            restaurants=billing_restaurants,
-            plan=billing_plan,
-            clock=common.clock,
-            guard=billing_access_guard,
-            charges=billing_charges,
-            id_generator=common.id_generator,
-            provider=billing_provider,
-        ),
-        billing_handle_payment_notice=(
-            HandlePaymentNoticeUseCase(
-                charges=billing_charges,
-                provider=billing_provider,
-                plan=billing_plan,
-                clock=common.clock,
-            )
-            if billing_provider is not None
-            else None
-        ),
-        billing_notice_authenticator=(
-            NoticeAuthenticator(cfg.asaas_webhook_token.get_secret_value())
-            if cfg.asaas_webhook_token is not None
-            else None
-        ),
         database_health_check=DatabaseHealthCheck(cfg.database_url),
     )
 
@@ -1276,12 +765,9 @@ def wire_command_dependencies(settings: Settings) -> CommandDependencies:
                 "timeclock_sync", tenant_id=tenant_id
             ),
         ),
-        table_order_sending=SendTableOrdersJob(
-            list_units=deps.ordering_list_due_till_units,
-            send_orders=deps.ordering_send_due_orders,
-            issue_actor=lambda tenant_id: system_actors.issue(
-                "table_order_sending", tenant_id=tenant_id
-            ),
+        table_order_sending=wire_ordering_command(
+            deps.ordering,
+            lambda tenant_id: system_actors.issue("table_order_sending", tenant_id=tenant_id),
         ),
     )
 
@@ -1304,74 +790,9 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
     catalog = wire_catalog_http(deps.catalog)
     stock, invoices, depletion_and_replenishment = wire_inventory_http(deps.inventory)
     pos = wire_pos_http(deps.pos)
+    ordering = wire_ordering_http(deps.ordering)
+    subscription, signup_and_payment = wire_billing_http(deps.billing)
     overrides: dict[Callable[..., Any], Callable[..., Any]] = {}
-
-    # Ordering (Stage 11.2): o guard e os use cases, um a um.
-    overrides.update(
-        {
-            ordering_dependencies_module.get_access_guard: lambda: deps.ordering_access_guard,
-            ordering_router_module._get_change_order_status: lambda: (
-                deps.ordering_change_order_status
-            ),
-            ordering_router_module._get_close_table_service: lambda: (
-                deps.ordering_close_table_service
-            ),
-            ordering_router_module._get_create_table: lambda: deps.ordering_create_table,
-            ordering_router_module._get_get_table_service: lambda: deps.ordering_get_table_service,
-            ordering_router_module._get_list_kitchen_queue: lambda: (
-                deps.ordering_list_kitchen_queue
-            ),
-            ordering_router_module._get_list_tables: lambda: deps.ordering_list_tables,
-            ordering_router_module._get_open_table_service: lambda: (
-                deps.ordering_open_table_service
-            ),
-            ordering_router_module._get_place_order: lambda: deps.ordering_place_order,
-            ordering_router_module._get_rotate_table_code: lambda: deps.ordering_rotate_table_code,
-            ordering_router_module._get_update_table: lambda: deps.ordering_update_table,
-        }
-    )
-    # As rotas sem login (Stage 11.4).
-    overrides.update(
-        {
-            ordering_public_router_module._get_get_customer_menu: lambda: (
-                deps.ordering_get_customer_menu
-            ),
-            ordering_public_router_module._get_get_customer_orders: lambda: (
-                deps.ordering_get_customer_orders
-            ),
-            ordering_public_router_module._get_place_customer_order: lambda: (
-                deps.ordering_place_customer_order
-            ),
-        }
-    )
-    # A lista do caixa (Stage 11.5).
-    overrides.update(
-        {
-            ordering_till_router_module._get_get_till_sending: lambda: (
-                deps.ordering_get_till_sending
-            ),
-            ordering_till_router_module._get_hold_till_order: lambda: deps.ordering_hold_till_order,
-            ordering_till_router_module._get_list_till_orders: lambda: (
-                deps.ordering_list_till_orders
-            ),
-            ordering_till_router_module._get_resend_till_order: lambda: (
-                deps.ordering_resend_till_order
-            ),
-            ordering_till_router_module._get_settle_till_order: lambda: (
-                deps.ordering_settle_till_order
-            ),
-        }
-    )
-
-    # Billing (Stage 13.2): o guard e os três use cases.
-    overrides.update(
-        {
-            billing_dependencies_module.get_access_guard: lambda: deps.billing_access_guard,
-            billing_router_module._get_get_subscription: lambda: deps.billing_get_subscription,
-            billing_router_module._get_list_subscriptions: lambda: deps.billing_list_subscriptions,
-            billing_router_module._get_record_payment: lambda: deps.billing_record_payment,
-        }
-    )
 
     # Delivery (Stage 12.2): o guard e os use cases, um a um.
     overrides.update(
@@ -1420,41 +841,6 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         }
     )
 
-    overrides[billing_signup_availability_router_module._get_get_signup_availability] = lambda: (
-        deps.billing_get_signup_availability
-    )
-
-    # Cadastro público (Stage 13.5): desligado, o router não é montado e a rota não existe.
-    optional_routers: tuple[APIRouter, ...] = ()
-    if deps.signup_enabled:
-        optional_routers = (billing_signup_router_module.router,)
-        overrides.update(
-            {
-                billing_signup_router_module._get_request_signup: (
-                    lambda: deps.billing_request_signup
-                ),
-                billing_signup_router_module._get_confirm_signup: (
-                    lambda: deps.billing_confirm_signup
-                ),
-            }
-        )
-
-    # Billing (Stage 13.3): a rota do dono existe sempre; a do aviso, só com a credencial.
-    overrides[billing_payment_router_module._get_issue_charge] = lambda: deps.billing_issue_charge
-    billing_notice_routers: tuple[APIRouter, ...] = ()
-    if deps.billing_handle_payment_notice is not None:
-        overrides.update(
-            {
-                billing_payment_router_module._get_handle_payment_notice: (
-                    lambda: deps.billing_handle_payment_notice
-                ),
-                billing_payment_router_module.get_notice_authenticator: (
-                    lambda: deps.billing_notice_authenticator
-                ),
-            }
-        )
-        billing_notice_routers = (billing_payment_router_module.notice_router,)
-
     # Timeclock (Stage 7.5): o guard e os use cases, um a um.
     overrides.update(
         {
@@ -1496,6 +882,9 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         invoices,
         depletion_and_replenishment,
         pos,
+        ordering,
+        subscription,
+        signup_and_payment,
     ):
         overrides.update(block.dependency_overrides)
 
@@ -1507,19 +896,13 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             *catalog.routers,
             *stock.routers,
             *pos.routers,
-            ordering_router_module.router,
-            # Sem login (Stage 11.4, ADR 11.4.0001).
-            ordering_public_router_module.router,
-            ordering_till_router_module.router,
-            billing_router_module.router,
+            *ordering.routers,
+            *subscription.routers,
             delivery_router_module.router,
             # Sem login (Stage 12.4, ADR 12.4.0001).
             delivery_courier_router_module.router,
             *invoices.routers,
-            billing_signup_availability_router_module.router,
-            *optional_routers,
-            billing_payment_router_module.router,
-            *billing_notice_routers,
+            *signup_and_payment.routers,
             timeclock_router_module.router,
             *depletion_and_replenishment.routers,
             hub_router_module.router,
@@ -1532,12 +915,12 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             *catalog.register_error_handlers,
             *stock.register_error_handlers,
             *pos.register_error_handlers,
-            ordering_error_handlers_module.register_ordering_error_handlers,
-            billing_error_handlers_module.register_billing_error_handlers,
+            *ordering.register_error_handlers,
+            *subscription.register_error_handlers,
             delivery_error_handlers_module.register_delivery_error_handlers,
             timeclock_error_handlers_module.register_timeclock_error_handlers,
             hub_error_handlers_module.register_hub_error_handlers,
         ),
         dependency_overrides=overrides,
-        write_gate=deps.billing_write_gate,
+        write_gate=deps.billing.write_gate,
     )

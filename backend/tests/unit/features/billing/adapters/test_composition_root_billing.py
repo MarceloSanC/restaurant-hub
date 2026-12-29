@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from restaurant_hub.composition.billing import BillingDependencies
 from restaurant_hub.composition_root import (
     ApplicationDependencies,
     build_http_wiring,
@@ -91,29 +92,31 @@ def _names() -> set[str]:
 
 
 def test_um_campo_por_use_case_e_os_dois_guards() -> None:
-    fields = {f for f in ApplicationDependencies.__dataclass_fields__ if f.startswith(_PREFIX)}
+    fields = set(BillingDependencies.__dataclass_fields__)
 
-    assert fields == {
-        f"{_PREFIX}{name}"
-        for name in _names() | {"access_guard", "notice_authenticator", "write_gate"}
+    assert fields == _names() | {
+        "access_guard",
+        "notice_authenticator",
+        "signup_enabled",
+        "write_gate",
     }
 
 
 def test_os_use_cases_partilham_os_adapters_e_o_guard(deps: ApplicationDependencies) -> None:
     com_ator = _names() - _SIGNUP - _DISPONIBILIDADE - _SO_COM_CREDENCIAL
-    use_cases = [getattr(deps, f"{_PREFIX}{name}") for name in com_ator]
-    one = deps.billing_get_subscription
+    use_cases = [getattr(deps.billing, name) for name in com_ator]
+    one = deps.billing.get_subscription
 
     assert isinstance(one._subscriptions, PostgresSubscriptionRepository)
     assert isinstance(one._restaurants, LocalRestaurantDirectory)
     assert one._subscriptions._engine is deps.inventory.list_stock._entries._engine  # type: ignore[attr-defined]
     for name in ("_subscriptions", "_restaurants", "_plan", "_clock"):
         assert {id(getattr(u, name)) for u in use_cases} == {id(getattr(one, name))}
-    assert {id(u._guard) for u in use_cases} == {id(deps.billing_access_guard)}
+    assert {id(u._guard) for u in use_cases} == {id(deps.billing.access_guard)}
 
 
 def test_a_decisao_de_acesso_e_a_mesma_dos_outros_bcs(deps: ApplicationDependencies) -> None:
-    ours, theirs = deps.billing_access_guard, deps.scheduling.access_guard
+    ours, theirs = deps.billing.access_guard, deps.scheduling.access_guard
 
     assert isinstance(ours, LocalAccessGuard)
     assert ours._access._authorize_action is theirs._access._authorize_action  # type: ignore[attr-defined]
@@ -129,8 +132,8 @@ def test_o_plano_vem_da_configuracao(deps: ApplicationDependencies) -> None:
         }
     )
 
-    assert deps.billing_get_subscription._plan == Plan(None, trial_days=14, overdue_grace_days=7)
-    assert configured.billing_get_subscription._plan == Plan(
+    assert deps.billing.get_subscription._plan == Plan(None, trial_days=14, overdue_grace_days=7)
+    assert configured.billing.get_subscription._plan == Plan(
         Money(Decimal("12.50")), trial_days=30, overdue_grace_days=3
     )
 
@@ -155,11 +158,11 @@ def _paths(deps: ApplicationDependencies) -> set[str]:
 def test_a_porta_da_escrita_so_existe_com_o_bloqueio_ligado(deps: ApplicationDependencies) -> None:
     ligado = _wire({"billing_blocks_writes": True})
 
-    assert deps.billing_write_gate is None
+    assert deps.billing.write_gate is None
     assert build_http_wiring(deps).write_gate is None
-    assert isinstance(ligado.billing_write_gate, WriteGate)
-    assert build_http_wiring(ligado).write_gate is ligado.billing_write_gate
-    assert ligado.billing_get_subscription._plan.blocks_writes is True
+    assert isinstance(ligado.billing.write_gate, WriteGate)
+    assert build_http_wiring(ligado).write_gate is ligado.billing.write_gate
+    assert ligado.billing.get_subscription._plan.blocks_writes is True
 
 
 def test_os_routers_e_o_mapa_de_erros_estao_montados(deps: ApplicationDependencies) -> None:
@@ -170,8 +173,8 @@ def test_os_routers_e_o_mapa_de_erros_estao_montados(deps: ApplicationDependenci
 
 
 def test_sem_credencial_nao_ha_provedor_nem_rota_de_aviso(deps: ApplicationDependencies) -> None:
-    assert deps.billing_issue_charge._provider is None
-    assert (deps.billing_handle_payment_notice, deps.billing_notice_authenticator) == (None, None)
+    assert deps.billing.issue_charge._provider is None
+    assert (deps.billing.handle_payment_notice, deps.billing.notice_authenticator) == (None, None)
     assert "/subscription/charges" in _paths(deps)
     assert _AVISO not in _paths(deps)
 
@@ -179,17 +182,17 @@ def test_sem_credencial_nao_ha_provedor_nem_rota_de_aviso(deps: ApplicationDepen
 def test_com_credencial_o_pedido_e_o_aviso_usam_o_mesmo_provedor(
     online: ApplicationDependencies,
 ) -> None:
-    issue, notice = online.billing_issue_charge, online.billing_handle_payment_notice
+    issue, notice = online.billing.issue_charge, online.billing.handle_payment_notice
 
     assert _AVISO in _paths(online)
     assert notice is not None
     assert isinstance(issue._provider, AsaasPaymentProvider)
     assert isinstance(issue._charges, PostgresChargeRepository)
-    assert issue._charges._engine is online.billing_get_subscription._subscriptions._engine  # type: ignore[attr-defined]
+    assert issue._charges._engine is online.billing.get_subscription._subscriptions._engine  # type: ignore[attr-defined]
     for name in ("_provider", "_charges", "_plan", "_clock"):
         assert getattr(notice, name) is getattr(issue, name)
-    assert online.billing_notice_authenticator is not None
-    assert online.billing_notice_authenticator.accepts("t" * 32)
+    assert online.billing.notice_authenticator is not None
+    assert online.billing.notice_authenticator.accepts("t" * 32)
 
 
 def test_o_grafo_nao_mostra_a_credencial(online: ApplicationDependencies) -> None:
@@ -213,7 +216,7 @@ def test_todo_provedor_da_borda_tem_o_seu_objeto(online: ApplicationDependencies
     for name, provider in providers.items():
         with pytest.raises(RuntimeError, match=f"{_PREFIX}{name}"):
             provider()
-        assert overrides[provider]() is getattr(online, f"{_PREFIX}{name}")
+        assert overrides[provider]() is getattr(online.billing, name)
 
 
 # --- Stage 13.5: cadastro público ---
@@ -226,7 +229,7 @@ def _ligado(**settings: Any) -> ApplicationDependencies:  # noqa: ANN401 — cam
 def test_o_cadastro_nasce_desligado_e_sem_rota(deps: ApplicationDependencies) -> None:
     wiring = build_http_wiring(deps)
 
-    assert not deps.signup_enabled
+    assert not deps.billing.signup_enabled
     assert signup_router.router not in wiring.routers
     assert signup_router._get_request_signup not in wiring.dependency_overrides
     assert signup_availability_router.router in wiring.routers
@@ -248,7 +251,7 @@ def test_ligado_o_router_e_os_provedores_estao_montados() -> None:
     for name, provider in providers.items():
         with pytest.raises(RuntimeError, match=f"{_PREFIX}{name}"):
             provider()
-        assert wiring.dependency_overrides[provider]() is getattr(deps, f"{_PREFIX}{name}")
+        assert wiring.dependency_overrides[provider]() is getattr(deps.billing, name)
 
 
 def test_o_cadastro_usa_a_configuracao_e_o_grafo_dos_outros() -> None:
@@ -259,12 +262,12 @@ def test_o_cadastro_usa_a_configuracao_e_o_grafo_dos_outros() -> None:
         billing_trial_days=30,
         app_base_url="https://app.test",
     )
-    pedido, confirmacao = deps.billing_request_signup, deps.billing_confirm_signup
+    pedido, confirmacao = deps.billing.request_signup, deps.billing.confirm_signup
 
     assert pedido._limits == SignupLimits(7, 5, SIGNUP_WINDOW)
     assert (pedido._link_ttl, pedido._terms_version) == (timedelta(hours=9), "2027-01")
     assert pedido._base_url == "https://app.test"
-    assert confirmacao._plan is deps.billing_get_subscription._plan
+    assert confirmacao._plan is deps.billing.get_subscription._plan
     for name in ("_signups", "_accounts", "_link_issuer", "_clock"):
         assert getattr(pedido, name) is getattr(confirmacao, name)
     abre = pedido._accounts._signup._open_restaurant  # type: ignore[attr-defined]

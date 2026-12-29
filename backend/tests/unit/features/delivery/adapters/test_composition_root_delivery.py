@@ -123,7 +123,7 @@ def test_o_link_que_a_equipe_gera_e_o_que_o_entregador_apresenta() -> None:
     )
     assert access._limits == CourierLimits(per_origin=7, refused_per_origin=6, per_run=5)
     # Contagens separadas: as chaves de origem são as mesmas nos dois.
-    assert access._limiter is not deps.ordering_get_customer_menu._access._limiter
+    assert access._limiter is not deps.ordering.get_customer_menu._access._limiter
 
 
 @pytest.mark.parametrize("limit", ["origin", "run"])

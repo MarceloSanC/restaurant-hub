@@ -233,7 +233,7 @@ _COM_UNIDADE: dict[str, tuple[Callable[[ApplicationDependencies], object], set[s
     ),
     # Stage 13.5 (ADR 13.5.0001) — o da fachada de cadastro, dentro do gateway de billing.
     "open_restaurant": (
-        lambda d: d.billing_confirm_signup._accounts._signup._open_restaurant,
+        lambda d: d.billing.confirm_signup._accounts._signup._open_restaurant,
         {"_restaurants", "_users", "_tokens"},
     ),
 }
