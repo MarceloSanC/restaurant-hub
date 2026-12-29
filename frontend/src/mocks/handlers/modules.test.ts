@@ -16,11 +16,11 @@ afterEach(() => {
 })
 
 describe('GET e PUT /module-settings', () => {
-  it('quem nunca gravou recebe o default na versão 0, com estoque e vendas ligados e pedidos em mesa desligado', async () => {
+  it('quem nunca gravou recebe o default na versão 0, com estoque, vendas e entregas ligados e pedidos em mesa desligado', async () => {
     installMock('empty')
     await loginAs('owner')
     await expect(read()).resolves.toEqual({
-      modules: { scheduling: true, timeclock: true, inventory: true, pos: true, ordering: false, delivery: false, hub: true },
+      modules: { scheduling: true, timeclock: true, inventory: true, pos: true, ordering: false, delivery: true, hub: true },
       version: 0,
     })
   })

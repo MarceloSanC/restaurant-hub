@@ -72,12 +72,12 @@ describe('ModulesSettingsPage', () => {
     expect(await screen.findByText('Outra pessoa mudou os módulos enquanto você estava aqui')).toBeInTheDocument()
     expect(screen.getByText(/A sua mudança em Delivery não foi gravada/)).toBeInTheDocument()
     expect(await toggle('Hub de análise')).not.toBeChecked()
-    expect(await toggle('Delivery')).not.toBeChecked()
+    expect(await toggle('Delivery')).toBeChecked()
     // Agora sobre a versão nova, entra, e o aviso sai.
     await user.click(await toggle('Delivery'))
-    await waitFor(async () => expect(await toggle('Delivery')).toBeChecked())
+    await waitFor(async () => expect(await toggle('Delivery')).not.toBeChecked())
     expect(screen.queryByText('Outra pessoa mudou os módulos enquanto você estava aqui')).not.toBeInTheDocument()
-    await expect(saved()).resolves.toMatchObject({ modules: { hub: false, delivery: true } })
+    await expect(saved()).resolves.toMatchObject({ modules: { hub: false, delivery: false } })
   })
 
   it('outra falha aparece na tela e a chave fica como estava', async () => {

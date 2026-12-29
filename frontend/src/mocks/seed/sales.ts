@@ -29,6 +29,19 @@ export function soldOn(day: IsoDate): SoldRow[] {
   ]
 }
 
+/** O cadastro de produtos do "Eyemobile": o que já está ligado, um de mesmo nome, novos, um inativo e um que não cabe. */
+export const DEMO_POS_PRODUCTS = [
+  { code: '101', name: 'Pizza margherita', active: true },
+  { code: '102', name: 'PIZZA CALABRESA', active: true },
+  { code: '201', name: 'Lasanha à bolonhesa', active: true },
+  { code: '301', name: 'Refrigerante lata', active: true },
+  { code: '302', name: 'SUCO DE  LARANJA', active: true },
+  { code: '304', name: 'Água com gás', active: true },
+  { code: '905', name: 'Buffet por quilo', active: true },
+  { code: '906', name: 'Couvert antigo', active: false },
+  { code: 'IMPORTADO-DO-SISTEMA-ANTERIOR-000000000000000000000000000000907', name: 'Taxa de serviço', active: true },
+]
+
 /** As lojas da conta do Eyemobile na demonstração. */
 export const DEMO_SHOPS = [
   { shop_id: 'loja-1', name: 'Bella Vista Centro', active: true },

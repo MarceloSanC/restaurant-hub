@@ -4,7 +4,8 @@
 limite de tentativas; a segunda, pelo link do e-mail.
 
 **Router próprio porque ele pode não existir**: com `SIGNUP_ENABLED` desligado o composition root
-não o monta, e a resposta é a de uma rota que não existe.
+não o monta, e a resposta é a de uma rota que não existe. Se o cadastro está aberto,
+quem diz é `signup_availability_router.py`, que existe sempre.
 """
 
 import ipaddress

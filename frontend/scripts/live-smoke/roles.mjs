@@ -47,12 +47,12 @@ const PERMISSIONS = {
     'manage_tenant', 'manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule',
     'manage_schedule', 'view_own_schedule', 'manage_schedule_settings', 'view_schedule_settings',
     'deactivate_users', 'manage_products', 'manage_stock', 'operate_menu', 'operate_ordering', 'manage_tables',
-    'view_timeclock', 'view_hub', 'manage_sales', 'manage_pos_connection',
+    'view_timeclock', 'view_hub', 'manage_sales', 'manage_pos_connection', 'manage_deliveries',
   ],
   manager: [
     'manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'manage_schedule',
     'view_own_schedule', 'view_schedule_settings', 'manage_products', 'manage_stock', 'operate_menu',
-    'operate_ordering', 'manage_tables', 'view_timeclock', 'view_hub', 'manage_sales',
+    'operate_ordering', 'manage_tables', 'view_timeclock', 'view_hub', 'manage_sales', 'manage_deliveries',
   ],
   hr: [
     'manage_users', 'view_users', 'manage_staff', 'manage_job_functions', 'view_schedule', 'view_own_schedule',
@@ -83,6 +83,7 @@ const NAV_ITEMS = [
   { name: 'Mesas', path: /^\/u\/[^/]+\/mesas$/, module: 'ordering', shown: (role, can) => can('operate_ordering') },
   { name: 'Cozinha', path: /^\/u\/[^/]+\/cozinha$/, module: 'ordering', shown: (role, can) => can('operate_ordering') },
   { name: 'Vendas', path: /^\/u\/[^/]+\/vendas$/, module: 'pos', shown: (role, can) => tenantUnitRole(role) && can('manage_sales') },
+  { name: 'Entregas', path: /^\/u\/[^/]+\/entregas$/, module: 'delivery', shown: (role, can) => tenantUnitRole(role) && can('manage_deliveries') },
   { name: 'Minha escala', path: /^\/minha-escala$/, shown: (role, can) => role !== 'platform_admin' && can('view_own_schedule') },
   { name: 'Funções', path: /^\/funcoes$/, shown: (role, can) => role !== 'platform_admin' && can('manage_job_functions') },
   { name: 'Produtos', path: /^\/produtos$/, module: 'inventory', shown: (role, can) => role !== 'platform_admin' && can('manage_products') },
@@ -218,7 +219,9 @@ async function runAccount(account) {
   let subscription = null
   const moduleOn = (name) => !name || (modules?.[name] ?? true)
   page.on('console', (msg) => {
-    if (msg.type() === 'error') consoleErrors.push(msg.text())
+    // Dia que ninguém importou é 404 esperado: o navegador o escreve no console e a tela o explica.
+    const notImported = /404/.test(msg.text()) && /\/(sales\/days|sales-depletions)\/[\d-]+$/.test(msg.location().url ?? '')
+    if (msg.type() === 'error' && !notImported) consoleErrors.push(msg.text())
   })
   page.on('pageerror', (error) => consoleErrors.push(error.message))
   page.on('response', (response) => {
@@ -364,6 +367,13 @@ async function runAccount(account) {
         const invoices = await mainText(page)
         const listed = /Nenhuma nota lançada|Nota nº/.test(invoices) && (await hasButton(page, 'Lançar nota'))
         report(listed, label, 'notas de compra: lista da rota real, com "Lançar nota"', invoices.slice(0, 160))
+        await visit(page, `${path}/baixa`, 'Baixa do dia')
+        const depletion = await mainText(page)
+        const depletionRead = /não foi importada|sem nada a baixar|Ainda não baixado|Falta refazer|Baixado|Nada a baixar/.test(depletion)
+        report(depletionRead, label, 'baixa do dia: o dia da rota real', depletion.slice(0, 160))
+        await visit(page, `${path}/reposicao`, 'Reposição')
+        const reorder = await mainText(page)
+        report(/Avisar por e-mail|Nenhum insumo ainda/.test(reorder), label, 'reposição: lista e aviso da rota real', reorder.slice(0, 160))
         await visit(page, path, 'Estoque')
 
         const history = 'estoque: histórico do insumo carrega'
@@ -478,6 +488,25 @@ async function runAccount(account) {
       await step('vendas pela URL', async () => {
         await visit(page, navPath(/^\/u\/[^/]+\/equipe$/).replace(/equipe$/, 'vendas'), 'Vendas')
         report((await mainText(page)).includes('Acesso negado'), label, 'vendas pela URL: "Acesso negado"', 'não negou')
+      })
+    }
+
+    // Entregas (Stage 12.1): lê a lista e os entregadores; não digita nem monta nada (`delivery.mjs` grava).
+    if (can('manage_deliveries') && tenantUnitRole(role) && navPath(/^\/u\/[^/]+\/entregas$/)) {
+      await step('entregas', async () => {
+        const path = navPath(/^\/u\/[^/]+\/entregas$/)
+        await visit(page, path, 'Entregas')
+        const text = await mainText(page)
+        report(/Hoje, .*Saídas.*Todas/.test(text) && (await hasButton(page, 'Nova entrega')), label, 'entregas: o dia de hoje da rota real, com "Nova entrega"', text.slice(0, 160))
+        await visit(page, `${path}/entregadores`, 'Entregadores')
+        report(await hasButton(page, 'Novo entregador'), label, 'entregas: cadastro de entregadores', (await mainText(page)).slice(0, 160))
+      })
+    }
+    // Entregas pela URL: o dado do cliente é negado ao RH.
+    if (!can('manage_deliveries') && moduleOn('delivery') && navPath(/^\/u\/[^/]+\/equipe$/)) {
+      await step('entregas pela URL', async () => {
+        await visit(page, navPath(/^\/u\/[^/]+\/equipe$/).replace(/equipe$/, 'entregas'), 'Entregas')
+        report((await mainText(page)).includes('Acesso negado'), label, 'entregas pela URL: "Acesso negado"', 'não negou')
       })
     }
 

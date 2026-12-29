@@ -36,6 +36,7 @@ from restaurant_hub.features.identity.domain.exceptions.errors import (
     InvalidNameError,
     InvalidTimezoneError,
 )
+from restaurant_hub.features.identity.domain.value_objects._text import is_storable_text
 from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     RestaurantId,
     UnitId,
@@ -123,7 +124,7 @@ class Unit:
             raise InvalidIdentifierError("unidade")
         if not self.restaurant_id.strip():
             raise InvalidIdentifierError("restaurante da unidade")
-        if not self.name.strip():
+        if not self.name.strip() or not is_storable_text(self.name):
             raise InvalidNameError("unidade")
 
     @property

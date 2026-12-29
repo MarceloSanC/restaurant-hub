@@ -25,19 +25,19 @@ const NEXT: Record<OrderStatus, readonly OrderStatus[]> = {
 const isPending = (order: MockTableOrder) => NEXT[order.status].length > 0
 
 /** `extra="forbid"` do Pydantic: campo a mais é o 422 constante de schema. */
-function exact(raw: unknown, keys: readonly string[]): Record<string, unknown> {
+export function exact(raw: unknown, keys: readonly string[]): Record<string, unknown> {
   const body = asObject(raw)
   if (Object.keys(body).some((key) => !keys.includes(key))) throw invalidRequest()
   return body
 }
 
-function strictInt(body: Record<string, unknown>, key: string): number {
+export function strictInt(body: Record<string, unknown>, key: string): number {
   const value = body[key]
   if (typeof value !== 'number' || !Number.isInteger(value)) throw invalidRequest()
   return value
 }
 
-function textDefect(value: string, max: number): string | null {
+export function textDefect(value: string, max: number): string | null {
   if (value.trim() === '') return 'não pode ser vazio'
   if (value.includes('\u0000')) return 'não pode conter o byte NUL'
   // O limite do backend é em caracteres, não em unidades UTF-16.
@@ -45,7 +45,7 @@ function textDefect(value: string, max: number): string | null {
 }
 
 // ── o que sai no fio ────────────────────────────────────────────────────────
-const reais = (cents: number) => (cents / 100).toFixed(2)
+export const reais = (cents: number) => (cents / 100).toFixed(2)
 const toTable = ({ table_id, name, code, active }: MockDiningTable): DiningTable => ({ table_id, name, code, active })
 const toService = ({ unit_id: _unit, ...service }: MockTableService): TableService => service
 const totalOf = (order: MockTableOrder) => order.items.reduce((sum, item) => sum + item.unit_price * item.quantity, 0)

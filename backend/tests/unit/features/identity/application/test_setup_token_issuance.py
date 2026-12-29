@@ -65,6 +65,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UserId,
 )
 from restaurant_hub.features.identity.domain.value_objects.role import Role
+from tests.fakes.features.identity.attempts import ORIGIN, open_gate
 from tests.fakes.features.identity.fake_password_hasher import FakePasswordHasher
 from tests.fakes.features.identity.fake_setup_token_issuer import FakeSetupTokenIssuer
 from tests.fakes.features.identity.in_memory_password_setup_token_repository import (
@@ -248,7 +249,8 @@ def _pedir_redefinicao(grafo: _Grafo) -> object:
         reset_ttl=_RESET_TTL,
         base_url=_BASE_URL,
         unit_of_work=grafo.unidade,
-    ).execute(RequestPasswordResetCommand(email=Email(_CADASTRADO)))
+        attempts=open_gate(),
+    ).execute(RequestPasswordResetCommand(email=Email(_CADASTRADO), origin=ORIGIN))
 
 
 @dataclass(frozen=True)

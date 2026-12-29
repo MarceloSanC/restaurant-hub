@@ -19,7 +19,8 @@ import {
 
 /**
  * inventory — insumos do restaurante e o livro de estoque de cada unidade (Stage 9.2 do backend). A
- * ficha técnica e a nota de compra têm arquivo próprio (`recipes.ts`, `invoices.ts`).
+ * ficha técnica, a nota de compra, a baixa do dia e a reposição têm arquivo próprio (`recipes.ts`,
+ * `invoices.ts`, `depletions.ts`, `replenishment.ts`).
  * Tudo exige `manage_stock` na unidade do path; renomear é do dono (`manage_tenant`), porque o
  * nome vale para todas as unidades (ADR 9.2.0002). O livro só cresce.
  */
@@ -49,7 +50,7 @@ function toEntry({ unit_id: _unit, ingredient_id: _ingredient, ...entry }: MockS
     balance_after: written(entry.balance_after, measure),
     negative: entry.balance_after < 0,
     invoice_id: entry.invoice_id ?? null,
-    sales_day: null,
+    sales_day: entry.sales_day ?? null,
   }
 }
 
@@ -98,13 +99,13 @@ export const ledgerOf = (unitId: string, ingredientId: string) =>
   getDb()
     .stockEntries.filter((e) => e.unit_id === unitId && e.ingredient_id === ingredientId)
     .sort((a, b) => a.number - b.number)
-const balanceOf = (ledger: MockStockEntry[]) => ledger.at(-1)?.balance_after ?? 0
+export const balanceOf = (ledger: MockStockEntry[]) => ledger.at(-1)?.balance_after ?? 0
 
 export function append(
   actor: MockUser,
   unitId: string,
   ingredient: MockIngredient,
-  line: { kind: StockEntryKind; delta: number; note: string | null; reverses?: number; invoiceId?: string },
+  line: { kind: StockEntryKind; delta: number; note: string | null; reverses?: number; invoiceId?: string; salesDay?: string },
 ) {
   const ledger = ledgerOf(unitId, ingredient.id)
   const entry: MockStockEntry = {
@@ -119,6 +120,7 @@ export function append(
     note: line.note,
     reverses: line.reverses ?? null,
     invoice_id: line.invoiceId ?? null,
+    sales_day: line.salesDay ?? null,
   }
   getDb().stockEntries.push(entry)
   return created(toEntry(entry, ingredient.measure))
@@ -180,6 +182,7 @@ export function registerInventoryHandlers(router: MockRouter): void {
     db.ingredients = db.ingredients.filter((i) => i !== ingredient)
     // A ligação com o item do fornecedor vai junto (ADR 9.4.0002 §4 do backend).
     db.supplierItemLinks = db.supplierItemLinks.filter((l) => l.ingredient_id !== ingredient.id)
+    db.reorderPoints = db.reorderPoints.filter((p) => p.ingredient_id !== ingredient.id)
     return noContent()
   })
 
@@ -257,6 +260,9 @@ export function registerInventoryHandlers(router: MockRouter): void {
     if (!entry) throw notFound(BC, `lançamento não encontrado: ${number}`, { code: 'stock_entry_not_found' })
     if (entry.kind === 'invoice') {
       throw clash('entry_belongs_to_invoice', `o lançamento ${number} é de uma nota de compra; estorne a nota inteira`)
+    }
+    if (entry.kind === 'sale') {
+      throw clash('entry_belongs_to_sales_day', `o lançamento ${number} é da venda de um dia; refaça a baixa do dia`)
     }
     if (entry.kind !== 'receipt' && entry.kind !== 'loss') {
       throw clash('entry_not_reversible', `o lançamento ${number} é do tipo '${entry.kind}' e não pode ser estornado`)

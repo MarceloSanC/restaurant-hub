@@ -96,6 +96,9 @@ Configuração candidata: nenhuma · Reversível: sim (the role map is code)
   Stages 9.1 to 9.3. It now starts on, and three modules start off instead of the four of §3.
   **Note of 2026-12-28 (issue #402):** done for `pos`, whose sales screen shipped with frontend
   Stage 10.1. It now starts on too, so two modules start off.
+  **Note of 2026-12-29 (issue #409):** done for `delivery`, whose screens shipped with frontend
+  Stage 12.1. Its routes without a login do not read the module, and open nothing until someone with
+  `manage_deliveries` generates a link (ADR 12.4.0001 §8). Only `ordering` starts off.
 - When the frontend Stage 13.3 (`13.3-module-settings-live`) reads this API, those four modules leave
   the menu's "Em breve" for the restaurants that never wrote. The module page says the owner hid the
   module, which is not true of a default: that Stage reviews the wording.

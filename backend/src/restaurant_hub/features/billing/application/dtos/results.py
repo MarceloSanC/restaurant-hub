@@ -106,3 +106,16 @@ class ChargeResult:
     amount: Decimal
     due_on: date
     payment_page_url: str | None
+
+
+@dataclass(frozen=True)
+class SignupAvailabilityResult:
+    """Se o cadastro público aceita pedidos.
+
+    Attributes:
+        is_open: as rotas do cadastro existem agora.
+        terms_version: a versão dos termos a aceitar; `None` com o cadastro fechado.
+    """
+
+    is_open: bool
+    terms_version: str | None

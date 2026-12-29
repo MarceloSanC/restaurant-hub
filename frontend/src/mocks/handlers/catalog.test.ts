@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { apiFetch, configureAuth } from '@/shared/api/client'
-import type { Product, ProductPage } from '@/shared/api/schema'
+import type { PosImportPreview, PosImportResult, Product, ProductPage } from '@/shared/api/schema'
 import { fetchTransport, setTransport } from '@/shared/api/transport'
 import { compareBytes } from '@/shared/lib/utils'
-import { apiFailure, connectStoredSessionAuth } from '@/test/helpers'
+import { apiFailure, connectStoredSessionAuth, getDb } from '@/test/helpers'
 import { installMock, loginAs } from '@/test/render'
 
 /** catalog — `/products` contra o contrato da Stage 9.1 do backend. Semente: 9 produtos, 1 desativado. */
@@ -82,5 +82,54 @@ describe('POST e PUT /products', () => {
     expect(await failure(create({ name: 'A', pos_code: ' 1' }))).toMatchObject({ status: 422, code: 'invalid_pos_code' })
     const ghost = { name: 'A', group: null, pos_code: null, active: true, expected_version: 1 }
     expect(await failure(update('nao-existe', ghost))).toMatchObject({ status: 404, code: 'product_not_found' })
+  })
+})
+
+describe('/products/pos-import', () => {
+  const bring = (body: unknown) => apiFetch<PosImportResult>('/products/pos-import', { method: 'POST', body })
+  const item = (pos_code: string, name = 'Item') => ({ pos_code, name, group: null })
+
+  it('a prévia não grava; sem as chaves do PDV é 409 `pos_not_ready`', async () => {
+    await loginAs('manager')
+    const before = await page({ include_inactive: true })
+    const { items } = await apiFetch<PosImportPreview>('/products/pos-import')
+    expect(new Set(items.map((i) => i.status))).toEqual(new Set(['new', 'linked', 'invalid']))
+    expect(await page({ include_inactive: true })).toEqual(before)
+    getDb().posConnections = []
+    expect(await failure(apiFetch('/products/pos-import'))).toMatchObject({ status: 409, code: 'pos_not_ready' })
+  })
+
+  it('recusa o pedido inteiro: vazio, código ou produto repetido, campo que não cabe, mais de 1000', async () => {
+    await loginAs('manager')
+    const before = await page({ include_inactive: true })
+    const link = { pos_code: 'x', product_id: 'p' }
+    const many = Array.from({ length: 501 }, (_, i) => i)
+    for (const body of [
+      {},
+      { create: [item('x'), item('x')] },
+      { create: [item('x')], link: [link] },
+      { link: [link, { ...link, pos_code: 'y' }] },
+      { create: many.map((i) => item(`c${i}`)), link: many.map((i) => ({ pos_code: `l${i}`, product_id: `p${i}` })) },
+    ]) {
+      expect(await failure(bring(body))).toMatchObject({ status: 422, code: 'invalid_pos_import' })
+    }
+    expect(await failure(bring({ create: [item('x', ' ')] }))).toMatchObject({ status: 422, code: 'invalid_product_name' })
+    expect(await page({ include_inactive: true })).toEqual(before)
+  })
+
+  it('mandar de novo não duplica: o que já entrou volta com o motivo', async () => {
+    await loginAs('manager')
+    const target = await create({ name: 'Sem código' })
+    const body = { create: [item('n1', 'Novo')], link: [{ pos_code: 'n2', product_id: target.id }] }
+    expect(await bring(body)).toMatchObject({ created: [{ pos_code: 'n1' }], linked: [{ pos_code: 'n2', version: 2 }], skipped: [] })
+    const again = await bring(body)
+    expect([again.created, again.linked]).toEqual([[], []])
+    expect(again.skipped.map((s) => s.reason)).toEqual(['code_taken', 'already_linked'])
+  })
+
+  it('é de quem gere produtos', async () => {
+    await loginAs('hr')
+    expect(await failure(apiFetch('/products/pos-import'))).toMatchObject({ status: 403 })
+    expect(await failure(bring({ create: [item('x')] }))).toMatchObject({ status: 403 })
   })
 })

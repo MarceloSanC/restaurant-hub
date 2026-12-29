@@ -32,6 +32,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UnitId,
     UserId,
 )
+from restaurant_hub.features.identity.domain.value_objects.new_password import NewPassword
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 from tests.fakes.features.identity.fake_password_hasher import FakePasswordHasher
 from tests.fakes.features.identity.in_memory_restaurant_repository import (
@@ -78,11 +79,14 @@ class _Fixture:
         )
 
 
+_SENHA = "s3nha-de-teste"
+
+
 def _command(**overrides: object) -> CreateUserCommand:
     base: dict[str, object] = {
         "actor_id": TEST_ACTOR_ID,
         "email": Email("gerente@x.com"),
-        "plain_password": "s3nha",
+        "new_password": NewPassword(_SENHA),
         "role": Role.MANAGER,
         "tenant_id": _TENANT_A,
         "unit_ids": (_UNIT_A1,),
@@ -105,8 +109,8 @@ def test_cria_usuario_com_hash_e_nunca_com_a_senha_em_claro() -> None:
 
     assert result.id == str(_FIXED_ID)
     guardado = fixture.users.password_hashes[UserId(result.id)]
-    assert guardado == fixture.hasher.hash("s3nha")
-    assert guardado != "s3nha"
+    assert guardado == fixture.hasher.hash(_SENHA)
+    assert guardado != _SENHA
 
 
 def test_email_duplicado_em_outro_tenant_e_rejeitado() -> None:

@@ -20,7 +20,7 @@ _DEFAULT = {
     "inventory": True,
     "pos": True,
     "ordering": False,
-    "delivery": False,
+    "delivery": True,
     "hub": True,
 }
 

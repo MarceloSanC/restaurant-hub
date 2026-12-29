@@ -14,6 +14,7 @@ from restaurant_hub.features.identity.domain.exceptions.errors import (
     InvalidIdentifierError,
     InvalidNameError,
 )
+from restaurant_hub.features.identity.domain.value_objects._text import is_storable_text
 from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     RestaurantId,
 )
@@ -34,7 +35,7 @@ class Restaurant:
     def __post_init__(self) -> None:
         if not self.id.strip():
             raise InvalidIdentifierError("restaurante")
-        if not self.name.strip():
+        if not self.name.strip() or not is_storable_text(self.name):
             raise InvalidNameError("restaurante")
 
     @property

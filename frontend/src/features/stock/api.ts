@@ -7,14 +7,22 @@ import type {
   ReceivedInvoice,
   RecordCountRequest,
   RecordMovementRequest,
+  ReorderPoint,
   ReverseEntryRequest,
+  SalesDepletion,
+  SetReorderPointRequest,
+  StockAlert,
   StockEntry,
   SupplierItemLink,
 } from '@/shared/api/schema'
+import type { IsoDate } from '@/shared/lib/datetime'
 
 const unitPath = (unitId: string) => `/units/${encodeURIComponent(unitId)}`
 const invoicesPath = (unitId: string) => `${unitPath(unitId)}/invoices`
 const ledgerPath = (unitId: string, ingredientId: string) => `${unitPath(unitId)}/stock/${encodeURIComponent(ingredientId)}`
+
+const depletionUrl = (unitId: string, day: IsoDate) => `${unitPath(unitId)}/sales-depletions/${encodeURIComponent(day)}`
+const reorderPointUrl = (unitId: string, ingredientId: string) => `${ledgerPath(unitId, ingredientId)}/reorder-point`
 
 /** Lançamentos por página do histórico (o default do backend; o teto é 200). */
 export const ENTRIES_PAGE_SIZE = 50
@@ -59,4 +67,21 @@ export const stockApi = {
   /** Vale para as próximas notas do mesmo fornecedor nesta unidade; gravar de novo troca. */
   linkSupplierItem: (unitId: string, body: LinkSupplierItemRequest) =>
     apiFetch<SupplierItemLink>(`${unitPath(unitId)}/supplier-items`, { method: 'PUT', body }),
+
+  /** O que o dia gastou e o que está baixado; não grava. 404 `sales_day_not_imported` (Stage 9.6 do backend). */
+  depletion: (unitId: string, day: IsoDate) => apiFetch<SalesDepletion>(depletionUrl(unitId, day)),
+  /** Baixa o dia, ou refaz: a nova substitui a anterior, e repetir não soma. */
+  deplete: (unitId: string, day: IsoDate) => apiFetch<SalesDepletion>(depletionUrl(unitId, day), { method: 'PUT' }),
+
+  /** Os insumos com ponto de reposição na unidade (Stage 9.7 do backend). */
+  reorderPoints: (unitId: string) => apiFetch<ReorderPoint[]>(`${unitPath(unitId)}/reorder-points`),
+  /** Zero vale: é "avise quando acabar". */
+  setReorderPoint: (unitId: string, ingredientId: string, body: SetReorderPointRequest) =>
+    apiFetch<ReorderPoint>(reorderPointUrl(unitId, ingredientId), { method: 'PUT', body }),
+  clearReorderPoint: (unitId: string, ingredientId: string) =>
+    apiFetch<void>(reorderPointUrl(unitId, ingredientId), { method: 'DELETE' }),
+  /** O e-mail de reposição desta unidade, para quem pergunta. */
+  alert: (unitId: string) => apiFetch<StockAlert>(`${unitPath(unitId)}/stock-alert`),
+  setAlert: (unitId: string, enabled: boolean) =>
+    apiFetch<StockAlert>(`${unitPath(unitId)}/stock-alert`, { method: 'PUT', body: { enabled } }),
 }

@@ -320,6 +320,19 @@ class Settings(BaseSettings):
     courier_link_run_limit: int = Field(default=60, gt=0)
 
     # ---------------------------------------------------------------------------
+    # Tentativas de login e de redefinição de senha (ADR 0.0.0038)
+    # ---------------------------------------------------------------------------
+    # Por minuto. Por origem, que é o endereço de rede: a equipe inteira no wi-fi do restaurante é
+    # uma só. Atrás de um proxy, sem `FORWARDED_ALLOW_IPS` declarado no uvicorn, todos dividem a
+    # mesma origem, e o limite por conta deixa qualquer um trancar a conta de outra pessoa.
+    login_origin_limit: int = Field(default=60, gt=0)
+    # De uma origem para um mesmo e-mail, tenha ele conta ou não.
+    login_account_limit: int = Field(default=10, gt=0)
+    password_reset_origin_limit: int = Field(default=20, gt=0)
+    # Cada pedido envia um e-mail e invalida o link anterior.
+    password_reset_account_limit: int = Field(default=2, gt=0)
+
+    # ---------------------------------------------------------------------------
     # Logging
     # ---------------------------------------------------------------------------
     log_level: str = "INFO"  # DEBUG, INFO, WARNING, ERROR, CRITICAL

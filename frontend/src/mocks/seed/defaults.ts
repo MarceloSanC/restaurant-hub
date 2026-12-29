@@ -33,7 +33,7 @@ export const DEFAULT_MODULES: Record<string, boolean> = {
   inventory: true,
   pos: true,
   ordering: false,
-  delivery: false,
+  delivery: true,
   hub: true,
 }
 

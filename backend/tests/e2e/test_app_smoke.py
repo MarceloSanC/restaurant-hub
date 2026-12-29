@@ -103,3 +103,13 @@ async def test_cors_nao_libera_origem_fora_da_configuracao(probe_client: AsyncCl
         assert "access-control-allow-origin" not in response.headers
         assert "access-control-allow-credentials" not in response.headers
     assert preflight.status_code == HTTPStatus.BAD_REQUEST
+
+
+def test_cada_tipo_do_contrato_tem_nome_proprio() -> None:
+    """Dois modelos com o mesmo nome saem no contrato com o caminho do módulo no lugar do nome.
+
+    O cliente gerado perde os dois nomes de uma vez, inclusive o do módulo que já existia.
+    """
+    nomes = create_app().openapi()["components"]["schemas"]
+
+    assert [nome for nome in nomes if "__" in nome] == []

@@ -119,7 +119,7 @@ describe('ModulePage', () => {
     expect(linkTargets(await screens())).toEqual(['/minha-escala'])
   })
 
-  it('Estoque: leva ao saldo, à contagem, às notas e aos produtos; só promete o que já funciona', async () => {
+  it('Estoque: leva ao saldo, à contagem, à baixa, à reposição, às notas e aos produtos; só promete o que já funciona', async () => {
     await renderModule('inventory', 'manager')
     expect(screen.getByRole('heading', { level: 1, name: 'Estoque' })).toBeInTheDocument()
     expect(screen.getByText('Step 9 do roteiro')).toBeInTheDocument()
@@ -130,6 +130,8 @@ describe('ModulePage', () => {
     expect(linkTargets(card)).toEqual([
       `/u/${IDS.centro}/estoque`,
       `/u/${IDS.centro}/estoque/contagem`,
+      `/u/${IDS.centro}/estoque/baixa`,
+      `/u/${IDS.centro}/estoque/reposicao`,
       `/u/${IDS.centro}/estoque/notas`,
       '/produtos',
     ])
@@ -160,14 +162,15 @@ describe('ModulePage', () => {
     expect(within(await screens()).getByText('Seu papel não tem acesso às telas deste módulo.')).toBeInTheDocument()
   })
 
-  it.each([
-    ['delivery', 'Delivery', 12],
-  ] as const)('%s (planejado) renderiza o escopo do Step', async (id, label, step) => {
-    await renderModule(id)
-    expect(screen.getByRole('heading', { level: 1, name: label })).toBeInTheDocument()
-    expect(screen.getByText(`Step ${step} do roteiro`)).toBeInTheDocument()
-    expect(screen.getByText('Ainda não decomposto no backend')).toBeInTheDocument()
+  it('Delivery: leva às entregas e aos entregadores da unidade; para o funcionário, nenhuma', async () => {
+    const { unmount } = await renderModule('delivery', 'manager')
+    expect(screen.getByRole('heading', { level: 1, name: 'Delivery' })).toBeInTheDocument()
+    expect(screen.getByText('Step 12 do roteiro')).toBeInTheDocument()
     expect(screen.getByText('Não depende de outro módulo do Restaurant Hub.')).toBeInTheDocument()
+    expect(linkTargets(await screens())).toEqual([`/u/${IDS.centro}/entregas`, `/u/${IDS.centro}/entregas/entregadores`])
+    unmount()
+    await renderModule('delivery', 'employee')
+    expect(within(await screens()).getByText('Seu papel não tem acesso às telas deste módulo.')).toBeInTheDocument()
   })
 
   it('id desconhecido: não encontrado, com volta para a lista', async () => {

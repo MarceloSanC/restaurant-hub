@@ -28,7 +28,7 @@ class SkippedOrderResponse(BaseModel):
     reason: SkippedOrderReason
 
 
-class PosImportResponse(BaseModel):
+class PosOrdersImportResponse(BaseModel):
     """O que a importação fez.
 
     `amount_due` das entregas criadas é a soma dos itens no PDV, que não informa se o pedido já foi
@@ -43,7 +43,7 @@ class PosImportResponse(BaseModel):
     skipped: list[SkippedOrderResponse]
 
     @classmethod
-    def from_result(cls, result: PosOrdersImportResult) -> "PosImportResponse":
+    def from_result(cls, result: PosOrdersImportResult) -> "PosOrdersImportResponse":
         """Result → resposta."""
         return cls(
             day=result.day,

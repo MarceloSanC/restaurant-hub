@@ -55,6 +55,9 @@ from restaurant_hub.features.billing.adapters.inbound.http import (
     router as billing_router_module,
 )
 from restaurant_hub.features.billing.adapters.inbound.http import (
+    signup_availability_router as billing_signup_availability_router_module,
+)
+from restaurant_hub.features.billing.adapters.inbound.http import (
     signup_router as billing_signup_router_module,
 )
 from restaurant_hub.features.billing.adapters.out.identity.local_access_guard import (
@@ -84,6 +87,9 @@ from restaurant_hub.features.billing.application.ports.out.access_guard import (
 )
 from restaurant_hub.features.billing.application.use_cases.confirm_signup import (
     ConfirmSignupUseCase,
+)
+from restaurant_hub.features.billing.application.use_cases.get_signup_availability import (
+    GetSignupAvailabilityUseCase,
 )
 from restaurant_hub.features.billing.application.use_cases.get_subscription import (
     GetSubscriptionUseCase,
@@ -377,6 +383,10 @@ from restaurant_hub.features.identity.application.facade import (
     IdentitySystemActorFacade,
     IdentityUnitFacade,
     IdentityVisibleUnitsFacade,
+)
+from restaurant_hub.features.identity.application.use_cases._attempt_limit import (
+    AttemptGate,
+    AttemptLimits,
 )
 from restaurant_hub.features.identity.application.use_cases.authenticate_user import (
     AuthenticateUserUseCase,
@@ -1261,6 +1271,8 @@ class ApplicationDependencies:
     billing_request_signup: RequestSignupUseCase
     billing_confirm_signup: ConfirmSignupUseCase
     signup_enabled: bool
+    # Issue #425 — montado sempre: diz se as duas de cima estão no ar.
+    billing_get_signup_availability: GetSignupAvailabilityUseCase
     # Stage 13.4: o ponto único que fecha a escrita do restaurante suspenso; `None` com o
     # bloqueio desligado na configuração (ADR 13.4.0001).
     billing_write_gate: WriteGate | None
@@ -1815,6 +1827,13 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             clock=clock,
             access_token_ttl=access_ttl,
             refresh_token_ttl=refresh_ttl,
+            # Uma contagem para o login e outra para a redefinição (ADR 0.0.0038).
+            attempts=AttemptGate(
+                InMemoryRequestLimiter(),
+                AttemptLimits(
+                    per_origin=cfg.login_origin_limit, per_account=cfg.login_account_limit
+                ),
+            ),
         ),
         identity_refresh_session=RefreshSessionUseCase(
             users=users,
@@ -1937,6 +1956,13 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             reset_ttl=reset_ttl,
             base_url=cfg.app_base_url,
             unit_of_work=identity_unit_of_work,
+            attempts=AttemptGate(
+                InMemoryRequestLimiter(),
+                AttemptLimits(
+                    per_origin=cfg.password_reset_origin_limit,
+                    per_account=cfg.password_reset_account_limit,
+                ),
+            ),
         ),
         identity_set_password_with_token=SetPasswordWithTokenUseCase(
             users=users,
@@ -2583,6 +2609,9 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             clock=clock,
         ),
         signup_enabled=cfg.signup_enabled,
+        billing_get_signup_availability=GetSignupAvailabilityUseCase(
+            enabled=cfg.signup_enabled, terms_version=cfg.signup_terms_version
+        ),
         billing_issue_charge=IssueChargeUseCase(
             subscriptions=billing_subscriptions,
             restaurants=billing_restaurants,
@@ -3011,6 +3040,10 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         }
     )
 
+    overrides[billing_signup_availability_router_module._get_get_signup_availability] = lambda: (
+        deps.billing_get_signup_availability
+    )
+
     # Cadastro público (Stage 13.5): desligado, o router não é montado e a rota não existe.
     optional_routers: tuple[APIRouter, ...] = ()
     if deps.signup_enabled:
@@ -3124,6 +3157,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             # Sem login (Stage 12.4, ADR 12.4.0001).
             delivery_courier_router_module.router,
             inventory_invoices_router_module.router,
+            billing_signup_availability_router_module.router,
             *optional_routers,
             billing_payment_router_module.router,
             *billing_notice_routers,

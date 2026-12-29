@@ -1,12 +1,17 @@
 import type { TimeclockSettings } from '@/shared/api/planned'
 import type {
   AccountStatus,
+  CourierStop,
+  Courier,
+  Delivery,
+  DeliveryRun,
   Employee,
   Measure,
   OperationalCalendar,
   OrderStatus,
   Product,
   Role,
+  RunStop,
   SalesSource,
   ScheduleSummary,
   SchedulingSettings,
@@ -144,6 +149,24 @@ export interface MockStockEntry {
   reverses: number | null
   /** Ausente no banco salvo pelo navegador antes da nota de compra existir. */
   invoice_id?: string | null
+  /** O dia vendido, só na baixa (`sale`). Ausente no banco salvo antes da baixa existir. */
+  sales_day?: IsoDate | null
+}
+
+/** O registro de que o dia foi baixado; o que saiu está no livro. */
+export interface MockSalesDepletion {
+  unit_id: string
+  day: IsoDate
+  first_at: string
+  depleted_by: string
+  depleted_at: string
+}
+
+/** Ponto de reposição, em milésimos. */
+export interface MockReorderPoint {
+  unit_id: string
+  ingredient_id: string
+  quantity: number
 }
 
 /** Quantidades em milésimos, por porção vendida. */
@@ -269,6 +292,30 @@ export interface MockPosConnection {
 
 export type MockShopLink = ShopLink & { tenant_id: string }
 
+/** A saída que o link do entregador abre (Stage 12.4), com as paradas na ordem. */
+export interface MockCourierRun {
+  token: string
+  status: 'planned' | 'en_route' | 'finished' | 'cancelled'
+  stops: CourierStop[]
+}
+
+export type MockCourier = Courier & { unit_id: string }
+
+/** Valor em centavos inteiros: soma exata. */
+export type MockDelivery = Omit<Delivery, 'amount_due'> & { unit_id: string; amount_due: number }
+
+/** A parada guarda a cópia do desfecho; a entrega e o link do mapa saem na leitura. */
+export type MockRunStop = Omit<RunStop, 'delivery' | 'map_url'> & { delivery_id: string }
+export type MockDeliveryRun = Omit<DeliveryRun, 'stops'> & { unit_id: string; stops: MockRunStop[] }
+
+/** O link da saída, do entregador que ela tinha ao gerá-lo; no máximo um por saída. */
+export interface MockCourierLink {
+  run_id: string
+  courier_id: string
+  token: string
+  issued_at: string
+}
+
 export interface MockEmail {
   id: string
   to: string
@@ -297,6 +344,10 @@ export interface MockDb {
   recipes: MockRecipe[]
   invoices: MockInvoice[]
   supplierItemLinks: MockSupplierItemLink[]
+  salesDepletions: MockSalesDepletion[]
+  reorderPoints: MockReorderPoint[]
+  /** Quem ligou o e-mail de reposição, por unidade. */
+  stockAlerts: Array<{ unit_id: string; user_id: string }>
   moduleSettings: MockModuleSettings[]
   menuItems: MockMenuItem[]
   soldOut: Array<{ unit_id: string; product_id: string }>
@@ -309,6 +360,11 @@ export interface MockDb {
   salesDays: MockSalesDay[]
   posConnections: MockPosConnection[]
   shopLinks: MockShopLink[]
+  courierRuns: MockCourierRun[]
+  couriers: MockCourier[]
+  deliveries: MockDelivery[]
+  deliveryRuns: MockDeliveryRun[]
+  courierLinks: MockCourierLink[]
   outbox: MockEmail[]
 }
 

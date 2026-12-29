@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { CheckCircle2, ClipboardList, Pencil, Plus, SearchX, Tag } from 'lucide-react'
+import { CheckCircle2, ClipboardList, Download, Pencil, Plus, SearchX, Tag } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError } from '@/shared/api/errors'
 import type { Product } from '@/shared/api/schema'
 import { formatNumber, plural } from '@/shared/lib/format'
 import { cn, foldText, groupBy } from '@/shared/lib/utils'
+import { BackLink } from '@/shared/ui/back-link'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Switch } from '@/shared/ui/controls'
@@ -14,11 +15,12 @@ import { Input } from '@/shared/ui/input'
 import { Page, PageHeader } from '@/shared/ui/page'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
+import { useModules } from '@/entities/modules'
+import { NEW_PRODUCT_PARAM, type ProductsOrigin } from '@/entities/products'
 import { useSession } from '@/entities/session'
 import { productsApi, productsKeys } from './api'
 import { ProductDialog, type ProductTarget } from './components/ProductDialog'
 import { ProductStatusDialog } from './components/ProductStatusDialog'
-import type { FromProducts } from './RecipePage'
 
 const FORBIDDEN = new ApiError({ status: 403, type: 'forbidden' })
 const PARAM = { search: 'q', inactive: 'desativados', noRecipe: 'sem-ficha' } as const
@@ -26,10 +28,17 @@ const collator = new Intl.Collator('pt-BR', { numeric: true })
 
 /** `/produtos` — o que o restaurante vende, por grupo (Stage 9.1 do backend). */
 export function ProductsPage() {
-  const { can } = useSession()
+  const { can, tenantId } = useSession()
   const allowed = can('manage_products')
+  const { preferences } = useModules(tenantId)
   const [params, setParams] = useSearchParams()
-  const [target, setTarget] = useState<ProductTarget | null>(null)
+  const navigate = useNavigate()
+  const origin = useLocation().state as ProductsOrigin | null
+  const [chosen, setChosen] = useState<ProductTarget | null>(null)
+  // Quem vem da baixa do dia já chega com o cadastro aberto, no código que o caixa vendeu.
+  const newCode = params.get(NEW_PRODUCT_PARAM.code)
+  const target: ProductTarget | null =
+    chosen ?? (newCode === null ? null : { product: null, draft: { name: params.get(NEW_PRODUCT_PARAM.name) ?? '', posCode: newCode } })
 
   const search = params.get(PARAM.search) ?? ''
   const showInactive = params.get(PARAM.inactive) === '1'
@@ -66,7 +75,20 @@ export function ProductsPage() {
         return next
       },
       // Sem `flushSync` o roteador atualiza em transição, e quem digita depressa perde letras na busca.
-      { replace: true, flushSync: true },
+      { replace: true, flushSync: true, state: origin },
+    )
+  }
+
+  function closeDialog() {
+    setChosen(null)
+    if (newCode === null) return
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        for (const key of Object.values(NEW_PRODUCT_PARAM)) next.delete(key)
+        return next
+      },
+      { replace: true, state: origin },
     )
   }
 
@@ -81,9 +103,17 @@ export function ProductsPage() {
 
   const total = all?.length ?? 0
   const newButton = (
-    <Button onClick={() => setTarget({ product: null })}>
+    <Button onClick={() => setChosen({ product: null })}>
       <Plus aria-hidden />
       Novo produto
+    </Button>
+  )
+  const importButton = preferences.pos && (
+    <Button asChild variant="outline">
+      <Link to="/produtos/importar">
+        <Download aria-hidden />
+        Trazer do Eyemobile
+      </Link>
     </Button>
   )
 
@@ -91,8 +121,16 @@ export function ProductsPage() {
     <Page>
       <PageHeader
         title="Produtos"
+        eyebrow={origin?.returnTo && <BackLink to={origin.returnTo.path}>{origin.returnTo.label}</BackLink>}
         description="O que o restaurante vende, em todas as unidades. O código é o mesmo do caixa."
-        actions={products.isSuccess && newButton}
+        actions={
+          products.isSuccess && (
+            <>
+              {importButton}
+              {newButton}
+            </>
+          )
+        }
       />
 
       {products.isError && !all ? (
@@ -170,12 +208,18 @@ export function ProductsPage() {
               Nenhum produto combina com a busca.
             </EmptyState>
           ) : (
-            <ProductGroups products={visible} noRecipe={noRecipe} onEdit={(product) => setTarget({ product })} />
+            <ProductGroups products={visible} noRecipe={noRecipe} onEdit={(product) => setChosen({ product })} />
           )}
         </>
       )}
 
-      <ProductDialog target={target} groups={groups} onClose={() => setTarget(null)} />
+      <ProductDialog
+        target={target}
+        groups={groups}
+        onClose={closeDialog}
+        // O código vendido só dá baixa com a ficha: é o passo seguinte de quem veio de lá.
+        onCreated={(product) => newCode !== null && void navigate(`/produtos/${product.id}/ficha`, { replace: true, state: origin })}
+      />
     </Page>
   )
 }
@@ -211,7 +255,7 @@ function ProductGroups({ products, noRecipe, onEdit }: GroupsProps) {
 }
 
 function ProductCard({ product, noRecipe, onEdit }: { product: Product; noRecipe: boolean; onEdit: () => void }) {
-  const { search } = useLocation()
+  const { search, state } = useLocation() as { search: string; state: ProductsOrigin | null }
   return (
     <li className={cn('flex min-w-0 flex-col gap-1 rounded-lg border border-border p-3 shadow-xs', product.active ? 'bg-card' : 'bg-muted')}>
       <div className="flex items-baseline gap-2">
@@ -226,7 +270,7 @@ function ProductCard({ product, noRecipe, onEdit }: { product: Product; noRecipe
       </div>
       <div className="-mx-1.5 -mb-1.5 flex justify-end gap-1">
         <Button asChild variant="ghost" size="sm" className="h-9">
-          <Link to={`/produtos/${product.id}/ficha`} state={{ search } satisfies FromProducts} aria-label={`Ficha técnica de ${product.name}`}>
+          <Link to={`/produtos/${product.id}/ficha`} state={{ ...state, search } satisfies ProductsOrigin} aria-label={`Ficha técnica de ${product.name}`}>
             <ClipboardList aria-hidden />
             Ficha
           </Link>

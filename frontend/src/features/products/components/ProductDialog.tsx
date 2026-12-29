@@ -16,30 +16,39 @@ import { PRODUCT_LIMITS, productSchema, type ProductValues } from '../schemas'
 /** `product: null` cadastra um novo. */
 export interface ProductTarget {
   product: Product | null
+  /** O que já vem preenchido no cadastro novo. */
+  draft?: { name: string; posCode: string }
 }
 
-const valuesOf = (product: Product | null): ProductValues => ({
-  name: product?.name ?? '',
+const valuesOf = (product: Product | null, draft?: ProductTarget['draft']): ProductValues => ({
+  name: product?.name ?? draft?.name ?? '',
   group: product?.group ?? '',
-  posCode: product?.pos_code ?? '',
+  posCode: product?.pos_code ?? draft?.posCode ?? '',
 })
 
 /** Cadastrar ou editar um produto. O formulário nasce de novo a cada abertura. */
-export function ProductDialog({ target, groups, onClose }: { target: ProductTarget | null; groups: string[]; onClose: () => void }) {
+export function ProductDialog({ target, ...props }: { target: ProductTarget | null } & Omit<FormProps, keyof ProductTarget>) {
+  const { onClose } = props
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
       {target && (
         <DialogContent>
-          <ProductForm product={target.product} groups={groups} onClose={onClose} />
+          <ProductForm {...target} {...props} />
         </DialogContent>
       )}
     </Dialog>
   )
 }
 
-function ProductForm({ product, groups, onClose }: { product: Product | null; groups: string[]; onClose: () => void }) {
+interface FormProps extends ProductTarget {
+  groups: string[]
+  onClose: () => void
+  onCreated?: (product: Product) => void
+}
+
+function ProductForm({ product, draft, groups, onClose, onCreated }: FormProps) {
   const queryClient = useQueryClient()
-  const form = useForm<ProductValues>({ resolver: zodResolver(productSchema), defaultValues: valuesOf(product) })
+  const form = useForm<ProductValues>({ resolver: zodResolver(productSchema), defaultValues: valuesOf(product, draft) })
   // Lido no render: o react-hook-form só acompanha os campos alterados se alguém os lê.
   const { errors, isSubmitting, isDirty, dirtyFields: _tracked } = form.formState
   /** O cadastro sobre o qual se grava; troca quando outra pessoa salva no meio da edição. */
@@ -72,6 +81,7 @@ function ProductForm({ product, groups, onClose }: { product: Product | null; gr
       toast.success(base ? `${saved.name} salvo.` : `${saved.name} cadastrado.`)
       void queryClient.invalidateQueries({ queryKey: productsKeys.all })
       onClose()
+      if (!base) onCreated?.(saved)
     } catch (error) {
       if (base && isVersionConflict(error)) {
         void queryClient.invalidateQueries({ queryKey: productsKeys.all })
@@ -90,7 +100,9 @@ function ProductForm({ product, groups, onClose }: { product: Product | null; gr
     <form onSubmit={form.handleSubmit(submit)} noValidate className="flex flex-col gap-4">
       <DialogHeader
         title={product ? 'Editar produto' : 'Novo produto'}
-        description={product ? undefined : 'O que o restaurante vende. O cadastro vale para todas as unidades.'}
+        description={product ? undefined : draft
+            ? 'Código e nome vieram do caixa. Depois de cadastrar, você faz a ficha técnica dele.'
+            : 'O que o restaurante vende. O cadastro vale para todas as unidades.'}
       />
       {conflict && base && (
         <Callout tone="warning" title="Outra pessoa mudou este produto enquanto você editava">

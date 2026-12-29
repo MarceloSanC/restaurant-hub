@@ -27,6 +27,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UserId,
 )
 from restaurant_hub.features.identity.domain.value_objects.module_settings import ModuleSettings
+from restaurant_hub.features.identity.domain.value_objects.new_password import NewPassword
 from restaurant_hub.features.identity.domain.value_objects.permission import Permission
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 from restaurant_hub.features.identity.domain.value_objects.system_purpose import SystemPurpose
@@ -98,7 +99,7 @@ class CreateUserCommand:
     Attributes:
         actor_id: quem cria — o ator que o use case autoriza (Stage 2.7).
         email: e-mail de login; a unicidade é global, não por tenant.
-        plain_password: senha em claro — só atravessa o `PasswordHasher`, nunca
+        new_password: a senha, já na regra de `NewPassword` — só atravessa o `PasswordHasher`, nunca
             é persistida nem devolvida.
         role: papel fixo de acesso.
         tenant_id: restaurante do usuário; `None` apenas para `platform_admin`.
@@ -114,7 +115,7 @@ class CreateUserCommand:
     # atravessa o use case, e ela fica nos locals do frame que levanta
     # `EmailAlreadyRegisteredError` — justamente o frame que alguém inspeciona.
     # Senha é pior que refresh token: o humano a reusa em outros sistemas.
-    plain_password: str = field(repr=False)
+    new_password: NewPassword = field(repr=False)
     role: Role
     tenant_id: RestaurantId | None
     unit_ids: Sequence[UnitId] = ()
@@ -174,12 +175,17 @@ class ChangeAccountStatusCommand:
 
 @dataclass(frozen=True)
 class AuthenticateUserCommand:
-    """Tentativa de login por e-mail e senha."""
+    """Tentativa de login por e-mail e senha.
+
+    `origin` é o endereço de rede de quem tenta, para o limite de tentativas (ADR 0.0.0038). A
+    senha é texto livre: a regra de `NewPassword` vale para quem cria, não para quem entra.
+    """
 
     email: Email
     # `repr=False` — ver `CreateUserCommand`. Aqui o frame em risco é o que
     # levanta `InvalidCredentialsError`, que é o mais inspecionado do sistema.
     plain_password: str = field(repr=False)
+    origin: str
 
 
 @dataclass(frozen=True)
@@ -443,7 +449,7 @@ class SetPasswordWithTokenCommand:
     # claro. Ambos ficam nos locals do frame que levanta `InvalidSetupTokenError`,
     # que é justamente o frame que alguém inspeciona.
     token: str = field(repr=False)
-    plain_password: str = field(repr=False)
+    new_password: NewPassword = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -507,13 +513,15 @@ class RevokeAllSessionsCommand:
 class RequestPasswordResetCommand:
     """Pedido público de redefinição de senha.
 
-    Carrega só o e-mail: a rota é pública e não autentica ninguém. O que o use
+    Carrega o e-mail e `origin`, o endereço de rede de quem pede, para o limite de
+    tentativas (ADR 0.0.0038): a rota é pública e não autentica ninguém. O que o use
     case faz com um e-mail inexistente é **nada** — e devolver o mesmo que
     devolveria para um e-mail existente é o que impede a enumeração de contas
     (concept §5 regra 7).
     """
 
     email: Email
+    origin: str
 
 
 @dataclass(frozen=True)

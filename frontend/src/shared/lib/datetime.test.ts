@@ -8,6 +8,7 @@ import {
   daysBetween,
   endOfMonth,
   minutesBetween,
+  naiveIn,
   normalizeNaive,
   operationalDayOf,
   parseIsoDate,
@@ -266,6 +267,15 @@ describe('todayIn', () => {
     expect(todayIn('Asia/Tokyo')).toBe('2026-12-18')
     expect(todayIn('Fuso/Inexistente')).toBe(today())
     vi.useRealTimers()
+  })
+})
+
+describe('naiveIn', () => {
+  it('é o relógio da parede da unidade no instante dado', () => {
+    const instant = new Date('2026-12-18T02:30:05Z')
+    expect(naiveIn('America/Sao_Paulo', instant)).toBe('2026-12-17T23:30:05')
+    expect(naiveIn('Asia/Tokyo', instant)).toBe('2026-12-18T11:30:05')
+    expect(naiveIn('Fuso/Inexistente', instant)).toBe(toNaive(instant))
   })
 })
 

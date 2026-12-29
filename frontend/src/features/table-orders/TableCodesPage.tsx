@@ -3,6 +3,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import type { DiningTable } from '@/shared/api/schema'
 import { branding } from '@/shared/config/branding'
+import { isLocalOrigin } from '@/shared/lib/origin'
 import { Button } from '@/shared/ui/button'
 import { Callout } from '@/shared/ui/callout'
 import { Page, PageHeader } from '@/shared/ui/page'
@@ -12,7 +13,7 @@ import { useCurrentUnit } from '@/entities/workspace'
 import { OrderingGate } from './components/OrderingGate'
 import { useTables } from './hooks'
 import { tableTitle } from './lib/status'
-import { isLocalOrigin, tableLink } from './lib/table-link'
+import { tableLink } from './lib/table-link'
 
 /** `/u/:unitId/mesas/qr-codes` — a folha com o QR code de cada mesa ativa; `?mesa=` imprime uma só. */
 export function TableCodesPage() {

@@ -1,4 +1,6 @@
 export { InvoicesPage } from './InvoicesPage'
 export { ReceiveInvoicePage } from './ReceiveInvoicePage'
+export { ReplenishmentPage } from './ReplenishmentPage'
+export { SalesDepletionPage } from './SalesDepletionPage'
 export { StockPage } from './StockPage'
 export { StockCountPage } from './StockCountPage'

@@ -61,6 +61,7 @@ _CENARIOS: dict[str, tuple[type, Callable[[World, object], object], str]] = {
 _EXCLUSOES = {
     "request_signup": "público por desenho: cria só um cadastro pendente (ADR 13.5.0002)",
     "confirm_signup": "o link que chegou ao e-mail do dono é a autoridade (ADR 13.5.0001)",
+    "get_signup_availability": "a tela de quem ainda não tem conta pergunta (ADR 0.0.0038)",
     # Quem avisa é o provedor, autenticado na borda, e o aviso só diz qual cobrança conferir.
     "handle_payment_notice": "o aviso é do provedor, conferido com ele (ADR 13.3.0002)",
 }

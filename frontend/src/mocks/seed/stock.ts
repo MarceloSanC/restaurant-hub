@@ -1,5 +1,13 @@
 import type { Measure, StockEntryKind } from '@/shared/api/schema'
-import type { MockIngredient, MockInvoice, MockProduct, MockRecipe, MockStockEntry, MockSupplierItemLink } from '../db'
+import type {
+  MockIngredient,
+  MockInvoice,
+  MockProduct,
+  MockRecipe,
+  MockReorderPoint,
+  MockStockEntry,
+  MockSupplierItemLink,
+} from '../db'
 
 /**
  * Produtos vendidos (Stage 9.1), estoque de insumos (Stage 9.2), fichas técnicas (Stage 9.5) e notas de
@@ -52,6 +60,16 @@ export function seedRecipes(): MockRecipe[] {
   }))
 }
 
+/** Pontos de reposição do Centro (Stage 9.7), pela ordem de `seedStock`: dois a repor, um folgado. */
+export function seedReorderPoints(unitId: string): MockReorderPoint[] {
+  const rows: Array<[ingredient: number, quantity: number]> = [
+    [1, 30],
+    [2, 4],
+    [4, 5],
+  ]
+  return rows.map(([ingredient, quantity]) => ({ unit_id: unitId, ingredient_id: uid('12000000', ingredient), quantity: quantity * 1000 }))
+}
+
 /** Fornecedor inventado: a próxima nota dele já traz a farinha ligada. */
 const MILL = { tax_id: '44555666000181', name: 'Moinho Fictício Ltda' }
 const MILL_INVOICE = uid('13000000', 1)
@@ -80,7 +98,7 @@ export function seedInvoices(ids: SeedIds): { invoices: MockInvoice[]; supplierI
   }
 }
 
-type Movement = [kind: Exclude<StockEntryKind, 'reversal'>, quantity: number, daysAgo: number, note?: string]
+type Movement = [kind: Exclude<StockEntryKind, 'reversal' | 'sale'>, quantity: number, daysAgo: number, note?: string]
 
 export function seedStock(ids: SeedIds): { ingredients: MockIngredient[]; stockEntries: MockStockEntry[] } {
   const rows: Array<{ name: string; measure: Measure; centro: Movement[]; shopping?: Movement[] }> = [

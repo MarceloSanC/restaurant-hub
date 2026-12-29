@@ -13,7 +13,7 @@ const entry = (number: number, kind: StockEntryKind, reverses: number | null = n
   recorded_at: '2026-12-01T12:00:00Z',
   note: null,
   invoice_id: kind === 'invoice' ? 'n1' : null,
-  sales_day: null,
+  sales_day: kind === 'sale' ? '2026-12-01' : null,
 })
 /** Do mais recente para o mais antigo, como o servidor devolve. */
 const stateOf = (number: number, ledger: StockEntry[]) => {
@@ -36,6 +36,11 @@ describe('reversalState', () => {
   it('o que veio de nota só sai com ela, e aparece estornado quando ela sai', () => {
     expect(stateOf(1, [entry(1, 'invoice')])).toBe('invoice')
     expect(stateOf(1, [entry(2, 'reversal', 1), entry(1, 'invoice')])).toBe('reversed')
+  })
+
+  it('a baixa da venda não se estorna sozinha, e aparece estornada quando o dia é refeito', () => {
+    expect(stateOf(1, [entry(2, 'count'), entry(1, 'sale')])).toBe('sale')
+    expect(stateOf(1, [entry(3, 'sale'), entry(2, 'reversal', 1), entry(1, 'sale')])).toBe('reversed')
   })
 
   it('estornado antes de uma contagem continua marcado como estornado', () => {

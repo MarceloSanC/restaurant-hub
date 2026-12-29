@@ -36,8 +36,11 @@ const TimeclockPage = page(() => import('@/features/timeclock'), 'TimeclockPage'
 const StockPage = page(() => import('@/features/stock'), 'StockPage')
 const StockCountPage = page(() => import('@/features/stock'), 'StockCountPage')
 const InvoicesPage = page(() => import('@/features/stock'), 'InvoicesPage')
+const SalesDepletionPage = page(() => import('@/features/stock'), 'SalesDepletionPage')
+const ReplenishmentPage = page(() => import('@/features/stock'), 'ReplenishmentPage')
 const ReceiveInvoicePage = page(() => import('@/features/stock'), 'ReceiveInvoicePage')
 const ProductsPage = page(() => import('@/features/products'), 'ProductsPage')
+const ImportProductsPage = page(() => import('@/features/products'), 'ImportProductsPage')
 const RecipePage = page(() => import('@/features/products'), 'RecipePage')
 const TablesPage = page(() => import('@/features/table-orders'), 'TablesPage')
 const TableServicePage = page(() => import('@/features/table-orders'), 'TableServicePage')
@@ -45,6 +48,9 @@ const NewOrderPage = page(() => import('@/features/table-orders'), 'NewOrderPage
 const TableCodesPage = page(() => import('@/features/table-orders'), 'TableCodesPage')
 const KitchenPage = page(() => import('@/features/table-orders'), 'KitchenPage')
 const KitchenScreenPage = page(() => import('@/features/table-orders'), 'KitchenScreenPage')
+const DeliveriesPage = page(() => import('@/features/deliveries'), 'DeliveriesPage')
+const RunPage = page(() => import('@/features/deliveries'), 'RunPage')
+const CouriersPage = page(() => import('@/features/deliveries'), 'CouriersPage')
 const SalesPage = page(() => import('@/features/sales'), 'SalesPage')
 const ImportSalesPage = page(() => import('@/features/sales'), 'ImportSalesPage')
 const HubPage = page(() => import('@/features/hub'), 'HubPage')
@@ -115,6 +121,11 @@ export const routes = [
         children: [
           { path: 'produtos', element: <ProductsPage /> },
           { path: 'produtos/:productId/ficha', element: <RecipePage /> },
+          {
+            path: 'produtos/importar',
+            element: <ModuleRoute id="pos" />,
+            children: [{ index: true, element: <ImportProductsPage /> }],
+          },
         ],
       },
       {
@@ -150,6 +161,8 @@ export const routes = [
               { path: 'contagem', element: <StockCountPage /> },
               { path: 'notas', element: <InvoicesPage /> },
               { path: 'notas/nova', element: <ReceiveInvoicePage /> },
+              { path: 'baixa', element: <SalesDepletionPage /> },
+              { path: 'reposicao', element: <ReplenishmentPage /> },
             ],
           },
           {
@@ -165,6 +178,15 @@ export const routes = [
           { path: 'mesas/atendimento/:serviceId', element: <TableServicePage /> },
           { path: 'mesas/atendimento/:serviceId/novo-pedido', element: <NewOrderPage /> },
           { path: 'cozinha', element: <KitchenPage /> },
+          {
+            path: 'entregas',
+            element: <ModuleRoute id="delivery" />,
+            children: [
+              { index: true, element: <DeliveriesPage /> },
+              { path: 'saidas/:runId', element: <RunPage /> },
+              { path: 'entregadores', element: <CouriersPage /> },
+            ],
+          },
         ],
       },
       {

@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useLocation } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { apiFetch } from '@/shared/api/client'
 import type { Recipe, SaveRecipeRequest } from '@/shared/api/schema'
@@ -27,6 +27,19 @@ const render = async (n: number, as: TestAccount = 'manager') => {
     path: '/produtos/:productId/ficha',
     as,
     extraRoutes: [{ path: '/produtos', element: <Products /> }],
+  })
+  return userEvent.setup()
+}
+/** Entra pelo link da baixa do dia, com o caminho de volta no estado. */
+const renderFromDepletion = async () => {
+  const returnTo = { path: '/u/u1/estoque/baixa?dia=2026-12-16', label: 'Baixa do dia' }
+  await renderPage(<Navigate to={`/produtos/${product(CALABRESA)}/ficha`} state={{ returnTo }} replace />, {
+    as: 'manager',
+    path: '/',
+    extraRoutes: [
+      { path: '/produtos/:productId/ficha', element: <RecipePage /> },
+      { path: '/u/:unitId/estoque/baixa', element: <p>Tela da baixa</p> },
+    ],
   })
   return userEvent.setup()
 }
@@ -173,5 +186,16 @@ describe('RecipePage', () => {
       expect(await screen.findByText('Acesso negado')).toBeInTheDocument()
       denied.unmount()
     }
+  })
+})
+
+describe('RecipePage: vinda da baixa do dia', () => {
+  it('salvar e voltar levam de volta ao dia, e não à lista de produtos', async () => {
+    const user = await renderFromDepletion()
+    expect(await screen.findByRole('link', { name: 'Baixa do dia' })).toHaveAttribute('href', '/u/u1/estoque/baixa?dia=2026-12-16')
+    await add(user, TOMATO)
+    await retype(user, 'Tomate italiano', '0,1')
+    await user.click(save())
+    expect(await screen.findByText('Tela da baixa')).toBeInTheDocument()
   })
 })

@@ -35,7 +35,8 @@ export interface paths {
          * @description Autentica por e-mail e senha e abre uma sessão de refresh.
          *
          *     Pública por definição. E-mail malformado levanta `InvalidEmailError` (422)
-         *     antes de qualquer consulta — sem custo e sem tocar o banco.
+         *     antes de qualquer consulta — sem custo e sem tocar o banco. Tentativas demais no
+         *     minuto são 429 com `Retry-After`, tenha o e-mail conta ou não.
          */
         post: operations["login_api_v1_auth_login_post"];
         delete?: never;
@@ -489,6 +490,9 @@ export interface paths {
          * Request Password Reset
          * @description Pede a redefinição de senha. **Sempre 202, sempre com o mesmo corpo.**
          *
+         *     A exceção é o 429 do limite de tentativas, com `Retry-After`: conta igual com conta e sem
+         *     conta (ADR 0.0.0038).
+         *
          *     Pública por definição, e é justamente por isso que a resposta não pode
          *     depender de o e-mail existir. **202 e não 200**: o servidor aceitou o pedido
          *     e não afirma nada sobre o que fez com ele — que é literalmente a semântica
@@ -531,6 +535,9 @@ export interface paths {
          *     O usuário alvo **não** vem do corpo: sai do registro que o servidor gravou ao
          *     emitir o token. Token desconhecido, expirado, já usado ou de usuário apagado
          *     produzem o mesmo 401 de corpo constante.
+         *
+         *     Senha fora da regra (ADR 0.0.0038) é 422 antes de o token ser lido: não o gasta nem diz se
+         *     ele vale.
          */
         post: operations["set_password_api_v1_auth_password_post"];
         delete?: never;
@@ -2443,6 +2450,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/signups/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Signup Availability
+         * @description Se o cadastro público está aberto, e a versão dos termos que ele aceita. Sem login.
+         */
+        get: operations["get_signup_availability_api_v1_signups_availability_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/signups": {
         parameters: {
             query?: never;
@@ -3381,6 +3408,7 @@ export interface components {
             /**
              * Password
              * Format: password
+             * @description De 12 a 128 caracteres quaisquer.
              */
             password: string;
             /** Role */
@@ -4753,10 +4781,45 @@ export interface components {
             /** Items */
             items: components["schemas"]["PosImportItemResponse"][];
         };
+        /**
+         * PosImportResponse
+         * @description O que a confirmação fez.
+         */
+        PosImportResponse: {
+            /** Created */
+            created: components["schemas"]["ProductResponse"][];
+            /** Linked */
+            linked: components["schemas"]["ProductResponse"][];
+            /** Skipped */
+            skipped: components["schemas"]["SkippedPosProductResponse"][];
+        };
         /** @enum {string} */
         PosImportSkipReason: "already_linked" | "code_taken" | "product_has_code" | "product_not_found" | "changed";
         /** @enum {string} */
         PosImportStatus: "new" | "linked" | "invalid";
+        /**
+         * PosOrdersImportResponse
+         * @description O que a importação fez.
+         *
+         *     `amount_due` das entregas criadas é a soma dos itens no PDV, que não informa se o pedido já foi
+         *     pago nem a taxa de entrega: confira antes de despachar. `cancelled_after_leaving` são as que já
+         *     tinham saído quando a venda foi cancelada no PDV: não mudaram, e pedem que alguém decida.
+         */
+        PosOrdersImportResponse: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Imported */
+            imported: components["schemas"]["DeliveryResponse"][];
+            /** Cancelled */
+            cancelled: components["schemas"]["DeliveryResponse"][];
+            /** Cancelled After Leaving */
+            cancelled_after_leaving: components["schemas"]["DeliveryResponse"][];
+            /** Skipped */
+            skipped: components["schemas"]["SkippedOrderResponse"][];
+        };
         /**
          * PosProductLinkRequest
          * @description O código do PDV de um produto já cadastrado sem código.
@@ -5409,6 +5472,7 @@ export interface components {
             /**
              * Password
              * Format: password
+             * @description De 12 a 128 caracteres quaisquer.
              */
             password: string;
         };
@@ -5473,6 +5537,16 @@ export interface components {
              * Format: date-time
              */
             linked_at: string;
+        };
+        /**
+         * SignupAvailabilityResponse
+         * @description Se o cadastro está aberto. `terms_version` é a que `POST /signups` aceita, ou `null`.
+         */
+        SignupAvailabilityResponse: {
+            /** Is Open */
+            is_open: boolean;
+            /** Terms Version */
+            terms_version: string | null;
         };
         /**
          * SignupRequest
@@ -6036,7 +6110,7 @@ export interface components {
              * Modules
              * @description Cada módulo do produto e se fica ligado.
              * @example {
-             *       "delivery": false,
+             *       "delivery": true,
              *       "hub": true,
              *       "inventory": true,
              *       "ordering": false,
@@ -6263,41 +6337,6 @@ export interface components {
             op: "withdraw_demand";
             /** Demand Id */
             demand_id: string;
-        };
-        /**
-         * PosImportResponse
-         * @description O que a confirmação fez.
-         */
-        restaurant_hub__features__catalog__adapters__inbound__http__schemas__PosImportResponse: {
-            /** Created */
-            created: components["schemas"]["ProductResponse"][];
-            /** Linked */
-            linked: components["schemas"]["ProductResponse"][];
-            /** Skipped */
-            skipped: components["schemas"]["SkippedPosProductResponse"][];
-        };
-        /**
-         * PosImportResponse
-         * @description O que a importação fez.
-         *
-         *     `amount_due` das entregas criadas é a soma dos itens no PDV, que não informa se o pedido já foi
-         *     pago nem a taxa de entrega: confira antes de despachar. `cancelled_after_leaving` são as que já
-         *     tinham saído quando a venda foi cancelada no PDV: não mudaram, e pedem que alguém decida.
-         */
-        restaurant_hub__features__delivery__adapters__inbound__http__pos_import_schemas__PosImportResponse: {
-            /**
-             * Day
-             * Format: date
-             */
-            day: string;
-            /** Imported */
-            imported: components["schemas"]["DeliveryResponse"][];
-            /** Cancelled */
-            cancelled: components["schemas"]["DeliveryResponse"][];
-            /** Cancelled After Leaving */
-            cancelled_after_leaving: components["schemas"]["DeliveryResponse"][];
-            /** Skipped */
-            skipped: components["schemas"]["SkippedOrderResponse"][];
         };
     };
     responses: never;
@@ -8152,7 +8191,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["restaurant_hub__features__catalog__adapters__inbound__http__schemas__PosImportResponse"];
+                    "application/json": components["schemas"]["PosImportResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10558,6 +10597,26 @@ export interface operations {
             };
         };
     };
+    get_signup_availability_api_v1_signups_availability_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignupAvailabilityResponse"];
+                };
+            };
+        };
+    };
     request_signup_api_v1_signups_post: {
         parameters: {
             query?: never;
@@ -11161,7 +11220,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["restaurant_hub__features__delivery__adapters__inbound__http__pos_import_schemas__PosImportResponse"];
+                    "application/json": components["schemas"]["PosOrdersImportResponse"];
                 };
             };
             /** @description Validation Error */

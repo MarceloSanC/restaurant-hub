@@ -1,5 +1,6 @@
 import { apiFetch } from '@/shared/api/client'
 import { isApiError } from '@/shared/api/errors'
+import { READ_TIMEOUT_MS } from '@/shared/api/polled'
 import type {
   ChangeOrderStatusRequest,
   CreateTableRequest,
@@ -18,8 +19,6 @@ const unitPath = (unitId: string) => `/units/${encodeURIComponent(unitId)}`
 const tablePath = (unitId: string, tableId: string) => `${unitPath(unitId)}/tables/${encodeURIComponent(tableId)}`
 const servicePath = (unitId: string, serviceId: string) => `${unitPath(unitId)}/table-services/${encodeURIComponent(serviceId)}`
 
-/** Leitura que não volta conta como falta de conexão, senão a tela ficaria muda esperando. */
-export const READ_TIMEOUT_MS = 10_000
 const read = <T>(path: string) => apiFetch<T>(path, { signal: AbortSignal.timeout(READ_TIMEOUT_MS) })
 
 /** Uma linha do pedido, já com o produto como o cardápio o mostrou a quem anotou. */

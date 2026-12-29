@@ -2,9 +2,11 @@ import type { DayPeriod, Employee } from '@/shared/api/schema'
 import { addDays, combine, startOfWeek, today, type IsoDate } from '@/shared/lib/datetime'
 import type { MockAssignment, MockBand, MockDb, MockSchedule, MockSubscription } from '../db'
 import { DEFAULT_BILLING, DEFAULT_MODULES, DEFAULT_SCHEDULING_SETTINGS } from './defaults'
+import { seedCourierRuns } from './courier-run'
+import { seedDelivery } from './delivery'
 import { seedOrdering } from './ordering'
 import { seedSales } from './sales'
-import { seedInvoices, seedProducts, seedRecipes, seedStock } from './stock'
+import { seedInvoices, seedProducts, seedRecipes, seedReorderPoints, seedStock } from './stock'
 
 /**
  * Semente "nominal": restaurante piloto com 2 unidades, os 5 papéis e 4 semanas de
@@ -246,6 +248,9 @@ export function seedPilot(): MockDb {
     recipes: seedRecipes(),
     ...seedInvoices(IDS),
     ...seedStock(IDS),
+    salesDepletions: [],
+    reorderPoints: seedReorderPoints(IDS.centro),
+    stockAlerts: [],
     ...seedOrdering(IDS),
     // O dono da demonstração já ligou “Pedidos em mesa”, que nasce desligado.
     moduleSettings: [{ tenant_id: IDS.restaurant, modules: { ...DEFAULT_MODULES, ordering: true }, version: 1 }],
@@ -253,6 +258,8 @@ export function seedPilot(): MockDb {
     billing: { ...DEFAULT_BILLING },
     signups: [],
     ...seedSales(IDS),
+    courierRuns: seedCourierRuns(),
+    ...seedDelivery(IDS),
     outbox: [],
   }
 }

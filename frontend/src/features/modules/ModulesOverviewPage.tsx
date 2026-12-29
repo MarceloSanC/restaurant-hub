@@ -69,6 +69,7 @@ export function ModulesOverviewPage() {
 
       {GROUPS.map((availability) => {
         const modules = MODULES.filter((m) => m.availability === availability)
+        if (modules.length === 0) return null
         const headingId = `modules-${availability}`
         return (
           <section key={availability} aria-labelledby={headingId} className="flex flex-col gap-3">

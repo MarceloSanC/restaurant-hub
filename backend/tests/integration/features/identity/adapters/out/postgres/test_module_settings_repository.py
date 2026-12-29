@@ -101,6 +101,7 @@ def test_linha_gravada_antes_de_um_modulo_existir_o_le_pelo_default(
                 ProductModule.SCHEDULING,
                 ProductModule.INVENTORY,
                 ProductModule.POS,
+                ProductModule.DELIVERY,
                 ProductModule.HUB,
             }
         )
