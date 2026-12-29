@@ -91,3 +91,24 @@ class CrossTenantError(IdentityError):
             f"isolamento de tenant violado: usuário do tenant {user_tenant!r} "
             f"e unidade do tenant {unit_tenant!r}"
         )
+
+
+class UnknownModuleError(IdentityError):
+    """Módulo fora do conjunto fechado de `ProductModule` (Stage 13.6)."""
+
+    def __init__(self, value: str) -> None:
+        super().__init__(f"módulo desconhecido: {value!r}")
+
+
+class MissingModuleError(IdentityError):
+    """A escolha de módulos não diz se um dos módulos fica ligado (Stage 13.6)."""
+
+    def __init__(self, module: str) -> None:
+        super().__init__(f"falta dizer se o módulo {module!r} fica ligado")
+
+
+class RequiredModuleError(IdentityError):
+    """A escolha desliga um módulo que não se desliga (Stage 13.6, ADR 13.6.0001)."""
+
+    def __init__(self, module: str) -> None:
+        super().__init__(f"o módulo {module!r} não pode ser desligado")

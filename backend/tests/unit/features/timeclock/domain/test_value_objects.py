@@ -76,6 +76,15 @@ def test_turno_previsto_recusa_identificador_vazio(field: str) -> None:
         dataclasses.replace(_SHIFT, **{field: "  "})  # type: ignore[arg-type]
 
 
+def test_marcacao_recusa_documento_em_claro_sem_repetir_o_valor() -> None:
+    document = "12345678909"
+
+    with pytest.raises(InvalidTimeRecordError) as excinfo:
+        dataclasses.replace(_RECORD, person_ref=PersonRef(document))
+
+    assert document not in str(excinfo.value)
+
+
 @pytest.mark.parametrize("sequence", [0, -1])
 def test_marcacao_recusa_nsr_nao_positivo(sequence: int) -> None:
     with pytest.raises(InvalidTimeRecordError):

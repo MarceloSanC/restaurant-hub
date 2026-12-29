@@ -39,7 +39,8 @@ _NOMES_PROIBIDOS_EM_RESPOSTA = (
 # 10 desde a issue #282: `ImpersonatorResponse` e o diretório da plataforma
 # (`PlatformRestaurantResponse`, `PlatformUnitResponse`) — ADR 0.0.0029.
 # 11 desde a issue #328: `UserSummaryResponse` (ADR 0.0.0035).
-_TOTAL_DE_SCHEMAS_DE_RESPOSTA = 11
+# 12 desde a Stage 13.6: `ModuleSettingsResponse` (ADR 13.6.0001).
+_TOTAL_DE_SCHEMAS_DE_RESPOSTA = 12
 
 
 def _schemas_do_modulo() -> list[type[BaseModel]]:

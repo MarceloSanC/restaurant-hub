@@ -61,8 +61,9 @@ def _usos_indevidos_do_engine(arquivo: pathlib.Path) -> list[str]:
     return sorted(achados)
 
 
-def test_os_cinco_repositorios_estao_na_varredura() -> None:
+def test_todos_os_repositorios_estao_na_varredura() -> None:
     assert [r.name for r in _REPOSITORIOS] == [
+        "module_settings_repository.py",
         "password_setup_token_repository.py",
         "restaurant_repository.py",
         "session_repository.py",

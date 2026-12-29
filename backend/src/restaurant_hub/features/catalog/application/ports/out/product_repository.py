@@ -48,9 +48,9 @@ class ProductRepository(Protocol):
         ...
 
     def list_by_tenant(
-        self, tenant_id: TenantId, *, include_inactive: bool, limit: int, offset: int
+        self, tenant_id: TenantId, *, include_inactive: bool, limit: int | None, offset: int
     ) -> tuple[Product, ...]:
-        """Até `limit` produtos do tenant depois dos `offset` primeiros (L-PR5)."""
+        """Até `limit` produtos do tenant depois dos `offset` primeiros (L-PR5); `None`, todos."""
         ...
 
     def list_by_ids(

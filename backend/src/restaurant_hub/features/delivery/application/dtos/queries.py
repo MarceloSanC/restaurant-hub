@@ -1,0 +1,27 @@
+"""Queries do BC delivery."""
+
+from dataclasses import dataclass, field
+from datetime import date
+
+from restaurant_hub.features.delivery.application.ports.out.access_guard import Actor
+from restaurant_hub.features.delivery.domain.value_objects.identifiers import TenantId, UnitId
+
+
+@dataclass(frozen=True)
+class ListCouriersQuery:
+    """Os entregadores da unidade; os desativados só quando pedidos."""
+
+    actor: Actor = field(repr=False)
+    tenant_id: TenantId
+    unit_id: UnitId
+    include_inactive: bool
+
+
+@dataclass(frozen=True)
+class ListDeliveriesQuery:
+    """As entregas digitadas num dia da unidade; `day` ausente é hoje, no relógio dela."""
+
+    actor: Actor = field(repr=False)
+    tenant_id: TenantId
+    unit_id: UnitId
+    day: date | None

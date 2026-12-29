@@ -14,6 +14,7 @@ from restaurant_hub.features.catalog.adapters.out.identity.local_access_guard im
 )
 from restaurant_hub.features.catalog.application.ports.out.access_guard import (
     PERMISSION_MANAGE_PRODUCTS,
+    PERMISSION_OPERATE_MENU,
     AccessGuard,
 )
 from restaurant_hub.features.identity.application.dtos.identifiers import PasswordHash
@@ -21,6 +22,7 @@ from restaurant_hub.features.identity.application.errors import (
     InvalidAccessTokenError,
     PermissionDeniedError,
     TenantNotVisibleError,
+    UnitNotVisibleError,
 )
 from restaurant_hub.features.identity.application.facade import (
     AccessGrant,
@@ -84,7 +86,7 @@ def _forma(alvo: object, metodo: str) -> list[tuple[str, object, object]]:
 
 
 def test_as_formas_conferem() -> None:
-    for metodo in ("authenticate", "authorize_tenant"):
+    for metodo in ("authenticate", "authorize_tenant", "authorize"):
         assert _forma(LocalAccessGuard, metodo) == _forma(AccessGuard, metodo)
     assert _forma(_SpyAccessFacade, "authorize") == _forma(IdentityAccessFacade, "authorize")
 
@@ -147,8 +149,33 @@ def test_permissao_por_unidade_nao_chega_a_identity() -> None:
 
 
 def test_ator_que_nao_veio_do_guard_e_defeito_de_wiring() -> None:
+    guard = _guard(_SpyAccessFacade())
     with pytest.raises(TypeError, match="object"):
-        _guard(_SpyAccessFacade()).authorize_tenant(object(), PERMISSION_MANAGE_PRODUCTS)
+        guard.authorize_tenant(object(), PERMISSION_MANAGE_PRODUCTS)
+    with pytest.raises(TypeError, match="object"):
+        guard.authorize(object(), PERMISSION_OPERATE_MENU, unit_id="u1")
+
+
+@pytest.mark.parametrize("pedido", ["t1", None], ids=["nomeado", "omitido"])
+def test_a_unidade_vai_a_identity_e_volta_no_escopo(pedido: str | None) -> None:
+    facade = _SpyAccessFacade(actor_tenant_id="t-do-banco")
+    escopo = _guard(facade).authorize(
+        _ATOR, PERMISSION_OPERATE_MENU, tenant_id=pedido, unit_id="u1"
+    )
+    assert (escopo.tenant_id, escopo.unit_id, escopo.user_id) == ("t1", "u1", "user-1")
+    assert facade.received == [(_ATOR, PERMISSION_OPERATE_MENU, "t1", "u1")]
+
+
+def test_por_unidade_a_recusa_sobe_crua_e_o_ator_sem_tenant_e_negado() -> None:
+    erro = PermissionDeniedError("hr", PERMISSION_OPERATE_MENU)
+    with pytest.raises(PermissionDeniedError) as excinfo:
+        _guard(_SpyAccessFacade(error=erro)).authorize(_ATOR, PERMISSION_OPERATE_MENU, unit_id="u1")
+    assert excinfo.value is erro
+    sem_tenant = AccessPrincipal(user_id="user-1", tenant_id=None)
+    with pytest.raises(PermissionDeniedError):
+        _guard(_SpyAccessFacade(actor_tenant_id=None)).authorize(
+            sem_tenant, PERMISSION_OPERATE_MENU, unit_id="u1"
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -157,12 +184,16 @@ def test_ator_que_nao_veio_do_guard_e_defeito_de_wiring() -> None:
 
 _TENANT: Final = RestaurantId("tenant-a")
 _U1: Final = UnitId("u1")
+_U2: Final = UnitId("u2")
+_U_ALHEIA: Final = UnitId("u-alheia")
 
 
 def _cadeia(papel: Role, tenant: RestaurantId | None) -> tuple[LocalAccessGuard, AccessPrincipal]:
     """O guard como no `composition_root`, e um usuário do papel gravado em identity."""
     users, units = InMemoryUserRepository(), InMemoryUnitRepository()
     units.add(Unit(id=_U1, restaurant_id=_TENANT, name="Centro"))
+    units.add(Unit(id=_U2, restaurant_id=_TENANT, name="Praia"))
+    units.add(Unit(id=_U_ALHEIA, restaurant_id=RestaurantId("tenant-x"), name="Do outro"))
     user_id = UserId("user-1")
     com_vinculo = papel in {Role.MANAGER, Role.HR, Role.EMPLOYEE}
     users.add(
@@ -191,3 +222,26 @@ def test_cadeia_real_os_outros_papeis_sao_negados(papel: Role) -> None:
     guard, ator = _cadeia(papel, None if papel is Role.PLATFORM_ADMIN else _TENANT)
     with pytest.raises(PermissionDeniedError):
         guard.authorize_tenant(ator, PERMISSION_MANAGE_PRODUCTS)
+
+
+@pytest.mark.parametrize("papel", [Role.OWNER, Role.MANAGER, Role.HR, Role.EMPLOYEE])
+def test_cadeia_real_todo_papel_opera_o_cardapio_das_suas_unidades(papel: Role) -> None:
+    """O dono alcança todas; os demais, só a unidade de que são membros (u1)."""
+    guard, ator = _cadeia(papel, _TENANT)
+    escopo = guard.authorize(ator, PERMISSION_OPERATE_MENU, unit_id=_U1)
+    assert (str(escopo.tenant_id), str(escopo.unit_id)) == (str(_TENANT), str(_U1))
+    if papel is Role.OWNER:
+        assert str(guard.authorize(ator, PERMISSION_OPERATE_MENU, unit_id=_U2).unit_id) == "u2"
+    else:
+        with pytest.raises(UnitNotVisibleError):
+            guard.authorize(ator, PERMISSION_OPERATE_MENU, unit_id=_U2)
+    with pytest.raises(TenantNotVisibleError):
+        guard.authorize(ator, PERMISSION_OPERATE_MENU, unit_id=_U_ALHEIA)
+    with pytest.raises(UnitNotVisibleError):
+        guard.authorize(ator, PERMISSION_OPERATE_MENU, unit_id="nao-existe")
+
+
+def test_cadeia_real_o_admin_da_plataforma_nao_opera_cardapio() -> None:
+    guard, ator = _cadeia(Role.PLATFORM_ADMIN, None)
+    with pytest.raises(PermissionDeniedError):
+        guard.authorize(ator, PERMISSION_OPERATE_MENU, tenant_id=_TENANT, unit_id=_U1)

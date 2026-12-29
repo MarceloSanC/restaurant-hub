@@ -1,11 +1,12 @@
 """Mapa exceção → status HTTP do BC inventory (ADR 3.9.0001), com as faixas de staff.
 
-404: o recurso endereçado não existe. 409: conflito com o que está gravado. 422: o pedido
-viola uma regra por si só. **401 e 403 não aparecem**: são de identity, com corpo constante
-(L-IG1).
+404: o recurso endereçado não existe. 409: conflito com o que está gravado. 413: o arquivo da
+nota é grande demais. 422: o pedido viola uma regra por si só. **401 e 403 não aparecem**: são de
+identity, com corpo constante (L-IG1).
 
 O corpo é o de scheduling (ADR 4.5.0002): `{"detail", "type": "inventory_error", "code"}`, em
 que `code` é o nome da classe em snake_case sem `Error`, e é por ele que o cliente decide.
+Duas recusas da ficha técnica levam também o estado que as explica (`refusal_state`).
 """
 
 import re
@@ -16,28 +17,45 @@ from fastapi.responses import JSONResponse
 
 from restaurant_hub.features.inventory.application.errors import (
     DuplicateIngredientNameError,
+    IngredientInRecipeError,
     IngredientInUseError,
     IngredientNotFoundError,
     InvalidStockRequestError,
     InventoryApplicationError,
+    InvoiceAlreadyReceivedError,
+    InvoiceItemsPendingError,
+    InvoiceNotAcceptedError,
+    InvoiceNotFoundError,
+    InvoiceTooLargeError,
+    ProductNotFoundError,
+    RecipeVersionConflictError,
     StockEntryNotFoundError,
+    UnreadableInvoiceError,
 )
 from restaurant_hub.features.inventory.domain.exceptions.errors import (
+    DuplicateRecipeIngredientError,
     EntryAlreadyReversedError,
+    EntryBelongsToInvoiceError,
     EntryNotReversibleError,
     EntryPrecedesCountError,
+    InvalidConversionFactorError,
     InvalidEntryNoteError,
     InvalidIdentifierError,
     InvalidIngredientNameError,
+    InvalidInvoiceError,
     InvalidQuantityError,
+    InvalidRecipeVersionError,
     InvalidStockEntryError,
     InventoryError,
+    InvoiceAlreadyReversedError,
+    InvoicePrecedesCountError,
 )
 
 type InventoryFailure = InventoryError | InventoryApplicationError
 
 HTTP_NOT_FOUND: Final = 404
 HTTP_CONFLICT: Final = 409
+HTTP_CONTENT_TOO_LARGE: Final = 413
 HTTP_UNPROCESSABLE: Final = 422
 
 INVENTORY_ERROR_TYPE: Final = "inventory_error"
@@ -57,6 +75,25 @@ INVENTORY_ERROR_STATUS: Final[dict[type[InventoryFailure], int]] = {
     InvalidStockRequestError: HTTP_UNPROCESSABLE,
     # Entrada por totalidade: o lançamento é montado pelo domínio, não pelo cliente.
     InvalidStockEntryError: HTTP_UNPROCESSABLE,
+    # Nota de compra (Stages 9.3 e 9.4).
+    InvoiceTooLargeError: HTTP_CONTENT_TOO_LARGE,
+    UnreadableInvoiceError: HTTP_UNPROCESSABLE,
+    InvoiceNotAcceptedError: HTTP_UNPROCESSABLE,
+    InvalidInvoiceError: HTTP_UNPROCESSABLE,
+    InvalidConversionFactorError: HTTP_UNPROCESSABLE,
+    InvoiceNotFoundError: HTTP_NOT_FOUND,
+    InvoiceAlreadyReceivedError: HTTP_CONFLICT,
+    InvoiceItemsPendingError: HTTP_CONFLICT,
+    EntryBelongsToInvoiceError: HTTP_CONFLICT,
+    InvoiceAlreadyReversedError: HTTP_CONFLICT,
+    InvoicePrecedesCountError: HTTP_CONFLICT,
+    # Stage 9.5 — ficha técnica.
+    ProductNotFoundError: HTTP_NOT_FOUND,
+    RecipeVersionConflictError: HTTP_CONFLICT,
+    IngredientInRecipeError: HTTP_CONFLICT,
+    DuplicateRecipeIngredientError: HTTP_UNPROCESSABLE,
+    # Entrada por totalidade: a versão esperada negativa já para no schema.
+    InvalidRecipeVersionError: HTTP_UNPROCESSABLE,
 }
 
 _CAMEL_BOUNDARY: Final = re.compile(r"(?<!^)(?=[A-Z])")
@@ -76,6 +113,20 @@ def error_code(exc: BaseException) -> str:
     return _CAMEL_BOUNDARY.sub("_", type(exc).__name__.removesuffix("Error")).lower()
 
 
+def refusal_state(exc: InventoryFailure) -> dict[str, object]:
+    """O que o cliente precisa para sair da recusa, além do `code` (ADR 9.5.0001)."""
+    if isinstance(exc, RecipeVersionConflictError):
+        return {"expected_version": exc.expected_version, "current_version": exc.current_version}
+    if isinstance(exc, IngredientInRecipeError):
+        return {
+            "products": [
+                {"product_id": p.product_id, "name": p.name, "active": p.active}
+                for p in exc.products
+            ]
+        }
+    return {}
+
+
 def register_inventory_error_handlers(app: FastAPI) -> None:
     """Registra o handler único do BC sobre as duas raízes."""
 
@@ -88,5 +139,6 @@ def register_inventory_error_handlers(app: FastAPI) -> None:
                 "detail": str(exc),
                 "type": INVENTORY_ERROR_TYPE,
                 "code": error_code(exc),
+                **refusal_state(exc),
             },
         )

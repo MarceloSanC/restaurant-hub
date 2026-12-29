@@ -43,6 +43,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UnitId,
     UserId,
 )
+from restaurant_hub.features.identity.domain.value_objects.module_settings import ModuleSettings
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 from restaurant_hub.features.identity.domain.value_objects.unit_membership import (
     UnitMembership,
@@ -148,6 +149,15 @@ class UnitTimezoneResult:
 
 
 @dataclass(frozen=True)
+class RestaurantSizeResult:
+    """Um restaurante e quantas unidades ele tem (Stage 13.2, ADR 13.2.0001)."""
+
+    id: RestaurantId
+    name: str
+    unit_count: int
+
+
+@dataclass(frozen=True)
 class LoginEmailResult:
     """O e-mail de login de uma conta do tenant pedido (issue #322, ADR 4.6.0001 §4).
 
@@ -249,6 +259,14 @@ class AuthorizedActor:
     scope_unit_id: UnitId | None
 
 
+@dataclass(frozen=True)
+class ModuleSettingsResult:
+    """Os módulos ligados do restaurante e a versão deles (0: o default, nunca gravado)."""
+
+    settings: ModuleSettings
+    version: int
+
+
 def to_user_result(user: User, memberships: tuple[UnitMembership, ...]) -> UserResult:
     """O único sítio de construção de `UserResult` (Gate 8, issue #45).
 
@@ -345,3 +363,8 @@ def to_authentication_result(
         refresh_token_expires_at=refresh_token_expires_at,
         user_id=user_id,
     )
+
+
+def to_module_settings_result(settings: ModuleSettings, version: int) -> ModuleSettingsResult:
+    """O único sítio de construção de `ModuleSettingsResult` (regra 8)."""
+    return ModuleSettingsResult(settings=settings, version=version)

@@ -1,4 +1,4 @@
-"""Os nove use cases de inventory sobre os fakes."""
+"""Os use cases de insumo e de lançamento sobre os fakes; os da ficha têm o seu módulo."""
 
 from collections.abc import Callable
 from datetime import timedelta
@@ -121,6 +121,7 @@ def test_o_lancamento_guarda_quem_quando_e_a_observacao(world: World) -> None:
         recorded_at=NOW,
         note="nota 12",
         reverses=None,
+        invoice_id=None,
     )
 
 

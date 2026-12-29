@@ -13,14 +13,19 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Final
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 from restaurant_hub.features.inventory.application.dtos.results import (
     IngredientResult,
+    ProductWithoutRecipeResult,
+    RecipeResult,
     StockEntryResult,
     StockItemResult,
 )
-from restaurant_hub.features.inventory.domain.exceptions.errors import InvalidQuantityError
+from restaurant_hub.features.inventory.domain.exceptions.errors import (
+    InvalidConversionFactorError,
+    InvalidQuantityError,
+)
 from restaurant_hub.features.inventory.domain.value_objects.measure import Measure
 
 # O maior número de lançamento que a coluna `INTEGER` guarda; acima dele o driver levantaria
@@ -45,38 +50,51 @@ def to_quantity(raw: str) -> Decimal:
     return Decimal(raw)
 
 
-class _Request(BaseModel):
+def to_factor(raw: str) -> Decimal:
+    """Texto → `Decimal`, na mesma forma da quantidade.
+
+    Raises:
+        InvalidConversionFactorError: não é um número decimal com ponto (422).
+    """
+    if _DECIMAL_TEXT.fullmatch(raw) is None:
+        raise InvalidConversionFactorError("use só dígitos e ponto decimal, como 12.5")
+    return Decimal(raw)
+
+
+class StrictRequest(BaseModel):
+    """Corpo que recusa campo desconhecido."""
+
     model_config = ConfigDict(extra="forbid")
 
 
-class CreateIngredientRequest(_Request):
+class CreateIngredientRequest(StrictRequest):
     """Cadastro de insumo; a unidade de medida não muda depois."""
 
     name: str
     measure: Measure
 
 
-class RenameIngredientRequest(_Request):
+class RenameIngredientRequest(StrictRequest):
     """O nome novo do insumo."""
 
     name: str
 
 
-class RecordMovementRequest(_Request):
+class RecordMovementRequest(StrictRequest):
     """Entrada manual ou perda, conforme a rota."""
 
     quantity: str
     note: str | None = None
 
 
-class RecordCountRequest(_Request):
+class RecordCountRequest(StrictRequest):
     """Contagem: o que há na prateleira."""
 
     counted_quantity: str
     note: str | None = None
 
 
-class ReverseEntryRequest(_Request):
+class ReverseEntryRequest(StrictRequest):
     """Estorno do lançamento de número `entry_number`."""
 
     entry_number: EntryNumber
@@ -129,6 +147,7 @@ class StockEntryResponse(BaseModel):
     recorded_at: datetime
     note: str | None
     reverses: int | None
+    invoice_id: str | None
 
     @classmethod
     def from_result(cls, result: StockEntryResult) -> "StockEntryResponse":
@@ -143,4 +162,71 @@ class StockEntryResponse(BaseModel):
             recorded_at=result.recorded_at,
             note=result.note,
             reverses=result.reverses,
+            invoice_id=result.invoice_id,
         )
+
+
+# ---------------------------------------------------------------------------
+# Ficha técnica (Stage 9.5)
+# ---------------------------------------------------------------------------
+
+
+class RecipeItemRequest(StrictRequest):
+    """Um insumo da ficha; `quantity` é por porção vendida, na unidade de medida do insumo."""
+
+    ingredient_id: str
+    quantity: str
+
+
+class SaveRecipeRequest(StrictRequest):
+    """A ficha inteira sobre a versão vista; `expected_version` zero é "não havia ficha"."""
+
+    items: list[RecipeItemRequest]
+    # O teto deixa a versão seguinte caber na coluna `INTEGER`.
+    expected_version: StrictInt = Field(ge=0, lt=2**31 - 1)
+
+
+class RecipeItemResponse(BaseModel):
+    """Um insumo da ficha."""
+
+    ingredient_id: str
+    name: str
+    measure: Measure
+    quantity: str
+
+
+class RecipeResponse(BaseModel):
+    """A ficha do produto; `version` volta na gravação como `expected_version`."""
+
+    product_id: str
+    version: int
+    items: list[RecipeItemResponse]
+
+    @classmethod
+    def from_result(cls, result: RecipeResult) -> "RecipeResponse":
+        """Result → resposta."""
+        return cls(
+            product_id=result.product_id,
+            version=result.version,
+            items=[
+                RecipeItemResponse(
+                    ingredient_id=item.ingredient.ingredient_id,
+                    name=item.ingredient.name,
+                    measure=item.ingredient.measure,
+                    quantity=str(item.quantity),
+                )
+                for item in result.items
+            ],
+        )
+
+
+class ProductWithoutRecipeResponse(BaseModel):
+    """Um produto ativo sem ficha."""
+
+    product_id: str
+    name: str
+
+    @classmethod
+    def from_result(cls, result: ProductWithoutRecipeResult) -> "ProductWithoutRecipeResponse":
+        """Result → resposta."""
+        return cls(product_id=result.product_id, name=result.name)

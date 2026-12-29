@@ -54,7 +54,14 @@ references:
   - ../../adr/4_1_0004-hr-reads-schedules-in-member-units.md
   - ../../adr/4_1_0005-unit-timezone-owned-by-identity.md
   - ../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md
+  - ../../adr/7_4_0002-attendance-permission-and-the-three-read-edges-of-timeclock.md
   - ../../adr/9_1_0002-manage-products-for-owner-and-manager.md
+  - ../../adr/9_5_0001-a-recipe-is-replaced-whole-under-a-version-and-guarded-by-manage-products.md
+  - ../../adr/10_1_0003-manage-sales-for-owner-and-manager-per-unit.md
+  - ../../adr/11_1_0002-every-restaurant-role-operates-ordering-and-managers-manage-tables.md
+  - ../../adr/11_3_0002-price-under-manage-products-and-sold-out-under-operate-menu.md
+  - ../../adr/12_2_0001-one-unit-permission-and-the-unit-calendar-day.md
+  - ../../adr/13_6_0001-enabled-modules-are-a-versioned-choice-read-against-the-code-list.md
 ---
 
 # Domínio identity/tenancy-and-access — restaurante, acesso e credenciais
@@ -121,7 +128,7 @@ alcança**:
 | **Vínculo** (membership) | Ligação mínima usuário↔unidade, sem papel por unidade ([ADR 2.1.0001](../../adr/2_1_0001-identity-aggregates-and-membership.md) §Decision). É o que dá visibilidade de unidade aos papéis escopados. |
 | **Visibilidade** | Quais unidades um usuário enxerga (eixo B). Ortogonal às permissões ([ADR 2.1.0001](../../adr/2_1_0001-identity-aggregates-and-membership.md) §Decision). |
 | **Bypass de unidade** | `owner` e `platform_admin` enxergam todo o seu escopo sem vínculo; `manager`, `hr` e `employee` só as unidades vinculadas (concept 2.1 §5 regra 4). |
-| **Permissão tenant-wide** | Permissão cujo alvo é o restaurante, não a unidade; dispensa nomear unidade. Conjunto enumerado: `manage_job_functions`, `manage_schedule_settings`, `view_schedule_settings`, `view_users` e `manage_products` ([ADR 3.4.0008](../../adr/3_4_0008-tenant-wide-permissions-exempt-from-unit-scope.md) §1). |
+| **Permissão tenant-wide** | Permissão cujo alvo é o restaurante, não a unidade; dispensa nomear unidade. Conjunto enumerado: `manage_job_functions`, `manage_schedule_settings`, `view_schedule_settings`, `view_users`, `manage_products` e `view_module_settings` ([ADR 3.4.0008](../../adr/3_4_0008-tenant-wide-permissions-exempt-from-unit-scope.md) §1). |
 | **Admin de plataforma** | `platform_admin`: gerencia acessos e tenants (`overview.md` §3), vive **fora de qualquer tenant** ([ADR 2.1.0002](../../adr/2_1_0002-platform-admin-without-tenant.md)). |
 | **Provisionar** | Criar o restaurante com o seu primeiro dono (ato de plataforma — [ADR 0.0.0014](../../adr/0_0_0014-restaurant-provisioning-creates-its-owner-in-one-unit.md)); por extensão, criar a conta pendente de um funcionário ([ADR 3.5.0002](../../adr/3_5_0002-pending-account-and-setup-link-as-in-hand-credential.md) §3). |
 | **Sessão** | Registro revogável de um login, guardado pela impressão (fingerprint) do refresh token, nunca pelo valor ([ADR 2.2.0001](../../adr/2_2_0001-revocable-refresh-session-port.md) §Decision). |
@@ -208,28 +215,48 @@ alcança**:
 
 **Matriz vigente** (`src/restaurant_hub/features/identity/domain/value_objects/role.py`,
 `_ROLE_PERMISSIONS`, em 2026-12-28; as permissões de escala estão no
-[ADR 4.5.0001](../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md)):
+[ADR 4.5.0001](../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md), e `manage_stock`
+e `operate_menu`, nos ADRs 9.2.0002 e 11.3.0002):
 
-| Papel | `manage_platform` | `manage_tenant` | `manage_users` | `deactivate_users` | `view_users` | `manage_staff` | `manage_job_functions` | `manage_products` |
-|---|---|---|---|---|---|---|---|---|
-| `platform_admin` | ✔ | | | | | | | |
-| `owner` | | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `manager` | | | ✔ | | ✔ | ✔ | ✔ | ✔ |
-| `hr` | | | ✔ | ✔ | ✔ | ✔ | ✔ | |
-| `employee` | | | | | | | | |
+| Papel | `manage_platform` | `manage_tenant` | `manage_users` | `deactivate_users` | `view_users` | `manage_staff` | `manage_job_functions` | `manage_products` | `manage_sales` |
+|---|---|---|---|---|---|---|---|---|---|
+| `platform_admin` | ✔ | | | | | | | | |
+| `owner` | | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `manager` | | | ✔ | | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `hr` | | | ✔ | ✔ | ✔ | ✔ | ✔ | | |
+| `employee` | | | | | | | | | |
 
 - **Produtos vendidos são do dono e do gerente.** `manage_products` (Stage 9.1) é ler e editar o
-  cadastro do restaurante; RH e funcionário não têm acesso
-  ([ADR 9.1.0002](../../adr/9_1_0002-manage-products-for-owner-and-manager.md)).
+  cadastro do restaurante e, desde a Stage 9.5, a ficha técnica dele; RH e funcionário não têm
+  acesso ([ADR 9.1.0002](../../adr/9_1_0002-manage-products-for-owner-and-manager.md);
+  [ADR 9.5.0001](../../adr/9_5_0001-a-recipe-is-replaced-whole-under-a-version-and-guarded-by-manage-products.md)).
+- **O cardápio da unidade é de quem trabalha nela.** `operate_menu` (Stage 11.3), unit-scoped, é ver
+  o cardápio e marcar o que esgotou: dono, gerente, RH e funcionário, cada um nas suas unidades. Preço
+  e ordem seguem em `manage_products`
+  ([ADR 11.3.0002](../../adr/11_3_0002-price-under-manage-products-and-sold-out-under-operate-menu.md)).
+- **Pedido em mesa** (Stage 11.1), por unidade: `operate_ordering`, de abrir mesa a tocar a fila da
+  cozinha, é de **todo** papel do restaurante, inclusive `employee`; `manage_tables` é do dono e do
+  gerente
+  ([ADR 11.1.0002](../../adr/11_1_0002-every-restaurant-role-operates-ordering-and-managers-manage-tables.md)).
+- **Ponto é do dono, do gerente e do RH, por unidade.** `manage_attendance` (Stage 7.4) é ver o
+  previsto × realizado e sincronizar o relógio; funcionário e admin da plataforma não têm acesso
+  ([ADR 7.4.0002](../../adr/7_4_0002-attendance-permission-and-the-three-read-edges-of-timeclock.md)).
 
 - **`manager` e `hr` coincidem em staff e, em identity, divergem só em desativar conta** (acima). A
   outra divergência é de **família de operação** e mora na escala: o RH mexe no cadastro e **lê** a escala das unidades de que é
   membro; mexer na escala é do gerente e do dono
   ([ADR 3.4.0006](../../adr/3_4_0006-staff-rbac-two-permissions-and-hr-parity.md) §Decision, com
   errata; [ADR 4.1.0004](../../adr/4_1_0004-hr-reads-schedules-in-member-units.md) §Decision).
-- **`employee` tem permissões vazias** na v1: autentica, mas não alcança nada até existir a
-  primeira permissão de autoatendimento ("minha escala") (concept 2.1 §5 regra 6;
-  [ADR 3.5.0003](../../adr/3_5_0003-termination-revokes-sessions-account-remains.md) §Decision 3).
+- **Os módulos ligados são do restaurante.** Todo papel do restaurante lê (`view_module_settings`,
+  Stage 13.6, tenant-wide), porque o menu de cada um depende deles; só o dono muda
+  (`manage_tenant`). Desligar um módulo só o tira do menu: não é controle de acesso, e as rotas
+  dele seguem respondendo a quem tem a permissão
+  ([ADR 13.6.0001](../../adr/13_6_0001-enabled-modules-are-a-versioned-choice-read-against-the-code-list.md)
+  §Decision 4–5).
+- **`employee` tem só autoatendimento e a operação da unidade:** lê a própria escala, a configuração
+  dela e os módulos ligados; marca o que esgotou no cardápio e opera o pedido em mesa. Não gerencia
+  nada ([ADR 4.5.0001](../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md);
+  [ADR 3.5.0003](../../adr/3_5_0003-termination-revokes-sessions-account-remains.md), com notas).
 - **Negar acesso é regra de negócio.** As negações de autorização são erros de **domínio** de
   identity — quem pode fazer o quê é regra de produto
   ([ADR 3.9.0001](../../adr/3_9_0001-error-roots-by-meaning-status-by-map.md) §Decision 3, que
@@ -340,7 +367,14 @@ concedem sem deter (`GRANTABLE_WITHOUT_HOLDING`; decisão do sponsor de 2026-12-
 [ADR 4.5.0001](../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md)) — o RH não
 mexe na escala nem no estoque, mas cria quem mexe. Desde a Stage 9.1, `manage_products` também é
 isenta, em caráter provisório: a decisão do sponsor não a cobre e a pergunta está aberta
-([ADR 9.1.0002](../../adr/9_1_0002-manage-products-for-owner-and-manager.md)). Daí: o dono cria
+([ADR 9.1.0002](../../adr/9_1_0002-manage-products-for-owner-and-manager.md)).
+Desde a Stage 10.1, `manage_sales` (ver o faturamento) também, com a mesma pergunta aberta
+([ADR 10.1.0003](../../adr/10_1_0003-manage-sales-for-owner-and-manager-per-unit.md) §2).
+Desde a Stage 11.1, `manage_tables` também é isenta
+([ADR 11.1.0002](../../adr/11_1_0002-every-restaurant-role-operates-ordering-and-managers-manage-tables.md) §3).
+Desde a Stage 12.2, `manage_deliveries`, por unidade, também é isenta
+([ADR 12.2.0001](../../adr/12_2_0001-one-unit-permission-and-the-unit-calendar-day.md)).
+Daí: o dono cria
 qualquer papel de restaurante; gerente e RH
 criam gerente, RH e funcionário, mas não dono; ninguém cria `platform_admin` por essa rota. A edição de acesso usa a mesma regra (§3.5). **Não é propriedade
 universal do sistema**: vale para essas rotas (ADR 2.4.0003 §2).
@@ -621,7 +655,7 @@ id nem papel do dono) — fechar isso exigiria rever a unicidade global (idem, �
 | **dono (owner)** | Todas as unidades do tenant, sem vínculo. Cria unidades (`manage_tenant`) e usuários de qualquer papel de restaurante, inclusive outro dono (§3.4). Lista todas as contas e edita o acesso, desativa ou reativa qualquer uma, menos a própria (§3.5). |
 | **gerente (manager)** | Só as unidades de que é membro. Cria e convida gerente, RH e funcionário nessas unidades; não cria dono ([ADR 2.4.0003](../../adr/2_4_0003-authorization-composition-at-boundary.md) §2). Lista as contas dessas unidades e edita as que poderia criar (§3.5). |
 | **RH (hr)** | Como o gerente em identity, e além dele desativa e reativa contas de gerente e funcionário das suas unidades (§3.5; [ADR 0.0.0036](../../adr/0_0_0036-account-deactivation-is-a-flag-every-access-path-reads.md)); diverge também nos produtos vendidos e na escala ([ADR 3.4.0006](../../adr/3_4_0006-staff-rbac-two-permissions-and-hr-parity.md); [ADR 4.1.0004](../../adr/4_1_0004-hr-reads-schedules-in-member-units.md)). |
-| **funcionário (employee)** | Só as unidades de que é membro; permissões vazias — autentica e não alcança nada na v1. A primeira permissão de autoatendimento é "minha escala" (Step 4) ([ADR 3.5.0003](../../adr/3_5_0003-termination-revokes-sessions-account-remains.md) §3, §5). |
+| **funcionário (employee)** | Só as unidades de que é membro; lê a própria escala, a configuração de escala e os módulos ligados; opera o cardápio e os pedidos em mesa da unidade (§3.2); não gerencia nada ([ADR 3.5.0003](../../adr/3_5_0003-termination-revokes-sessions-account-remains.md) §3, §5). |
 
 ---
 
@@ -647,10 +681,11 @@ sua âncora de origem.
   `Permission`/`_ROLE_PERMISSIONS`; os nomes e o mapa são da borda HTTP de scheduling
   ([`shift-scheduling.md`](../scheduling/shift-scheduling.md) §4).
 - **Fuso da unidade** — `Unit.timezone` entrou pela issue #198 (§3.9;
-  [ADR 4.1.0005](../../adr/4_1_0005-unit-timezone-owned-by-identity.md), nota 2026-11-23). O que
-  sobra é do consumidor: o port de leitura do fuso no BC que o usa e a montagem da
-  `IdentityUnitFacade` no `composition_root` nascem com o primeiro (e-mail da 4.6, ponto do Step 7,
-  hub); editar o fuso de uma unidade já criada não tem rota.
+  [ADR 4.1.0005](../../adr/4_1_0005-unit-timezone-owned-by-identity.md), nota 2026-11-23). A
+  `IdentityUnitFacade` está montada no `composition_root`, e os primeiros consumidores são
+  timeclock (Stage 7.4, ADR 7.4.0002) e delivery (Stage 12.2); o port de leitura do fuso nasce com
+  cada um dos seguintes (hub). Editar o fuso de uma unidade já criada tem use case e rota desde a
+  issue #236.
 - **Distinguir a causa da revogação** — logout reapresentado conta como reuso porque a sessão não
   guarda causa nem linhagem; distinguir exige campo novo (concept 2.4 §5 regra 6).
 - **Link perdido sem e-mail** — para quem não tem e-mail, link em mãos perdido ou vencido é beco sem
@@ -843,6 +878,8 @@ reescreve ADR nem concept — a disposição de cada um está no próprio item):
   de escala; hr lê (§3.2).
 - [ADR 4.1.0005](../../adr/4_1_0005-unit-timezone-owned-by-identity.md) — fuso da unidade em
   identity (§3.9, §5).
+- [ADR 13.6.0001](../../adr/13_6_0001-enabled-modules-are-a-versioned-choice-read-against-the-code-list.md)
+  — módulos ligados por restaurante: todo papel lê, só o dono muda, e só o menu depende deles (§3.2).
 
 ### Fontes primárias externas
 

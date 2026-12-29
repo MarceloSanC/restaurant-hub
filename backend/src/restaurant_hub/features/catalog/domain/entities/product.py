@@ -1,7 +1,7 @@
 """Entidade `Product`: o que o restaurante vende (Stage 9.1, ADR 0.0.0034).
 
 É do **restaurante**, não da unidade: o mesmo prato vendido em duas unidades é um produto só.
-Preço, ordem e disponibilidade por unidade são do cardápio (Stage 11.3) e não moram aqui.
+Preço e ordem são do `MenuItem`, e o esgotado é por unidade (Stage 11.3); não moram aqui.
 
 **Não se apaga, desativa-se** (ADR 9.1.0001). A ficha técnica guarda o id do produto em outro
 módulo, sem FK, a venda chega pelo código, e catalog não tem como saber quem o usa.

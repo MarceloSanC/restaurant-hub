@@ -53,6 +53,10 @@ def _client(world: World) -> TestClient:
         router_module._get_create_product: lambda: world.create,
         router_module._get_list_products: lambda: world.list,
         router_module._get_update_product: lambda: world.update,
+        router_module._get_edit_menu_item: lambda: world.edit_menu,
+        router_module._get_get_unit_menu: lambda: world.unit_menu,
+        router_module._get_list_menu_items: lambda: world.list_menu,
+        router_module._get_set_sold_out: lambda: world.sold_out,
     }
     app.dependency_overrides.update(provedores)
     app.include_router(router_module.router)
@@ -236,6 +240,10 @@ def test_provedor_sem_wiring_levanta() -> None:
         router_module._get_create_product,
         router_module._get_list_products,
         router_module._get_update_product,
+        router_module._get_edit_menu_item,
+        router_module._get_get_unit_menu,
+        router_module._get_list_menu_items,
+        router_module._get_set_sold_out,
     ):
         with pytest.raises(RuntimeError, match="catalog_"):
             provedor()

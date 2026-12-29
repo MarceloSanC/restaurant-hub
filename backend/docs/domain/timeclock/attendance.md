@@ -19,6 +19,8 @@ references:
   - ../../adr/4_1_0006-termination-reconciled-on-read-and-guarded-delete-by-reverse-port.md
   - ../../adr/7_1_0001-time-records-come-from-the-afd-through-a-vendor-neutral-port.md
   - ../../adr/7_2_0001-attendance-is-computed-on-instants-from-effective-punches.md
+  - ../../adr/7_4_0001-clock-sources-come-from-server-configuration-and-records-are-kept-with-their-cursor.md
+  - ../../adr/7_4_0002-attendance-permission-and-the-three-read-edges-of-timeclock.md
 ---
 
 # Domínio timeclock/attendance — marcações e previsto × realizado
@@ -101,6 +103,10 @@ O arquivo identifica pelo CPF. O cadastro de staff **não tem CPF** por decisão
   um por unidade.
 - **Vincular é ato humano.** O sistema lista as pessoas do relógio (nome e matrícula, lidos na hora e
   não gravados) e pode sugerir por nome igual, mas alguém confirma: o nome não é único no cadastro.
+- **Só aparece para vincular quem já marcou o ponto na unidade** (Stage 7.4): a lista do relógio é da
+  empresa. Quem nunca marcou entra depois da primeira sincronização que trouxer uma marcação dela.
+- **Escalado sem vínculo fica `pending`**, sinalizado como sem vínculo: as marcações dele podem estar
+  guardadas sem identificação, então não se diz que faltou.
 - **Marcação sem vínculo não some.** Fica guardada, fora das linhas do relatório, e a resposta diz
   quantas pessoas e marcações estão sem identificação no período. Ao vincular, as antigas passam a
   contar, porque o relatório é calculado na leitura.
@@ -220,7 +226,8 @@ Uma linha por alocação. Avaliam-se nesta ordem:
   último. Pausa na troca de turno não é uma coisa nem outra.
 - **Falta exige cobertura.** `covered_until` não é a hora do nosso botão "sincronizar": o relógio pode
   estar sem rede. Quando a fonte informa a última comunicação do equipamento, vale a mais antiga das
-  duas. Unidade nunca sincronizada não tem falta, só `pending`.
+  duas. Unidade nunca sincronizada não tem falta, só `pending`. Com mais de um relógio na unidade, vale
+  a cobertura do mais atrasado; faltando a de um deles, não se sabe.
 
 ### 5.2 Trabalho fora de escala
 
@@ -328,17 +335,18 @@ deles sai como `absent`. Quem trabalha direto por **três** blocos, batendo só 
   art. 7º, XXIX; CLT, art. 11). Recomendação (P2 em §10): guardar **5 anos** contados da marcação e
   depois apagar. Efeito: a primeira remoção só vence cinco anos após a primeira importação, então a
   rotina de limpeza não bloqueia a v1. O fim do contrato do restaurante apaga tudo do restaurante.
-- **Quem vê e quem faz** (nomes a fechar na Stage de HTTP):
+- **Quem vê e quem faz** ([ADR 7.4.0002](../../adr/7_4_0002-attendance-permission-and-the-three-read-edges-of-timeclock.md)):
 
-| Capacidade | Quem | Escopo |
-|---|---|---|
-| Ver o relatório | dono, gerente, RH | unidade |
-| Sincronizar | dono, gerente, RH | unidade |
-| Vincular pessoa a funcionário | quem gerencia o cadastro (dono, gerente, RH) | unidade |
-| Mudar tolerâncias | dono | restaurante |
+| Capacidade | Quem | Escopo | Permissão |
+|---|---|---|---|
+| Ver o relatório | dono, gerente, RH | unidade | `manage_attendance` |
+| Sincronizar | dono, gerente, RH | unidade | `manage_attendance` |
+| Vincular pessoa a funcionário | quem gerencia o cadastro (dono, gerente, RH) | unidade | `manage_staff` |
+| Ler e mudar tolerâncias | dono | restaurante | `manage_tenant` |
 
   O funcionário consulta o próprio ponto no RHiD. A credencial do RHiD é segredo do servidor, de um
-  operador criado só para isso, com o mínimo de acesso.
+  operador criado só para isso, com o mínimo de acesso. Ela vem da configuração do servidor; o
+  [ADR 7.4.0001](../../adr/7_4_0001-clock-sources-come-from-server-configuration-and-records-are-kept-with-their-cursor.md) diz como passa a ser por restaurante.
 
 ## 8. O que só o piloto confirma
 
@@ -366,7 +374,7 @@ exemplos de teste são anonimizados.
 |---|---|---|---|
 | **7.2** domínio | `TimeRecord`, `ClockPersonLink`, `PlannedShift`, `ToleranceConfig`, `AttendanceStatus`; janela, pareamento e conciliação puros; os exemplos de §4.1 e §5.5 como teste — *fechada pela Stage 7.2 (ADR 7.2.0001)* | 7.1 | com 7.3 |
 | **7.3** adapter Control iD | leitor de AFD (leiautes 003 e 004) e cliente do RHiD atrás do port `TimeRecordSource`, com o fake e o teste de contrato; sem banco e sem rota — *fechada pela Stage 7.3 (nota no ADR 7.1.0001)* | 7.1 | com 7.2 e 7.4 |
-| **7.4** aplicação e persistência | ports, use cases de sincronizar, vincular e consultar; tabelas de fonte, vínculo, marcação e configuração; fachada de leitura em scheduling | 7.2 | com 7.3, sobre o fake |
+| **7.4** aplicação e persistência | **fechada pela Stage 7.4** (ADRs 7.4.0001 e 7.4.0002): ports, use cases de sincronizar, vincular e consultar; tabelas de fonte, vínculo, marcação e configuração; fachada de leitura em scheduling | 7.2 | com 7.3, sobre o fake |
 | **7.5** HTTP (nova) | rotas, permissões, `covered_until`, pessoas sem vínculo, comando de sincronização para o agendador do servidor; ajuste do contrato do frontend | 7.4 | com 7.3, sobre o fake |
 | Ativação no piloto (issue) | rodar V1–V12, configurar a credencial, vincular a equipe | 7.3, 7.5, deploy | — |
 
@@ -375,10 +383,9 @@ persistência na 7.4, **só a ativação depende do piloto**. O port do ADR 7.1.
 paralelização: quem começar primeiro entre 7.3 e 7.4 o cria.
 
 Insumos que já existem: `ScheduleRepository.list_in_range`, o fuso pela fachada de identity, os
-registros pela fachada de staff. Não existem:
+registros pela fachada de staff e, desde a 7.4, a `ScheduleReadFacade` de scheduling. Não existem:
 
-- fachada de leitura em scheduling
-  ([ADR 3.5.0001](../../adr/3_5_0001-cross-bc-facade-and-gateway-edge.md) dá a forma);
+- a rotina que apaga o que passou dos 5 anos (§7): a importação já não traz o que passou do prazo;
 - a guarda de remoção de staff por port reverso (issue #194): o vínculo entra nela quando ela existir, e
   a 7.4 não a espera;
 - agendador: a sincronização automática é um comando chamado de fora, e o meio sai da Stage 6.2;

@@ -68,3 +68,62 @@ class EntryPrecedesCountError(InventoryError):
             f"o lançamento {number} é anterior a uma contagem, que já corrigiu o saldo; "
             "se o saldo está errado, conte de novo"
         )
+
+
+# --- nota de compra (Stages 9.3 e 9.4) -------------------------------------------------------
+
+
+class InvalidInvoiceError(InventoryError):
+    """Dado da nota de compra fora do que a NF-e admite."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"nota de compra inválida: {reason}")
+
+
+class InvalidConversionFactorError(InventoryError):
+    """Fator que não é número, não é maior que zero, ou tem casas demais."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"fator de conversão inválido: {reason}")
+
+
+class EntryBelongsToInvoiceError(InventoryError):
+    """O lançamento veio de uma nota, que só sai do livro inteira."""
+
+    def __init__(self, number: int) -> None:
+        super().__init__(f"o lançamento {number} é de uma nota de compra; estorne a nota inteira")
+
+
+class InvoiceAlreadyReversedError(InventoryError):
+    """A nota já foi estornada; um segundo estorno tiraria as quantidades duas vezes."""
+
+    def __init__(self, invoice_id: str) -> None:
+        super().__init__(f"a nota já foi estornada: {invoice_id!r}")
+
+
+class InvoicePrecedesCountError(InventoryError):
+    """Um insumo da nota foi contado depois da entrada, e a contagem já corrigiu o saldo."""
+
+    def __init__(self, item_numbers: list[int]) -> None:
+        items = ", ".join(str(number) for number in item_numbers)
+        super().__init__(
+            f"houve contagem depois da entrada desta nota (itens {items}), e ela já corrigiu o "
+            "saldo; se outro item está errado, conte-o também"
+        )
+
+
+# Stage 9.5 — ficha técnica (`docs/domain/inventory/recipes.md`).
+
+
+class DuplicateRecipeIngredientError(InventoryError):
+    """O mesmo insumo duas vezes na ficha: não se sabe se é soma ou engano."""
+
+    def __init__(self, ingredient_id: str) -> None:
+        super().__init__(f"insumo repetido na ficha técnica: {ingredient_id!r}")
+
+
+class InvalidRecipeVersionError(InventoryError):
+    """Versão de ficha menor que 1; a ficha que nunca foi gravada não tem versão."""
+
+    def __init__(self, version: int) -> None:
+        super().__init__(f"versão de ficha técnica inválida: {version}")

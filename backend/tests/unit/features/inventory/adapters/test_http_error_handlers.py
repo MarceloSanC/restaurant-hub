@@ -11,23 +11,42 @@ from restaurant_hub.features.inventory.adapters.inbound.http.error_handlers impo
     resolve_status,
 )
 from restaurant_hub.features.inventory.application.errors import (
+    IngredientInRecipeError,
     IngredientInUseError,
     IngredientNotFoundError,
     InventoryApplicationError,
+    RecipeVersionConflictError,
 )
+from restaurant_hub.features.inventory.application.ports.out.product_read_port import ProductRecord
 from restaurant_hub.features.inventory.domain.exceptions.errors import InventoryError
+from restaurant_hub.features.inventory.domain.value_objects.identifiers import ProductId
 
 pytestmark = pytest.mark.unit
 
+_P1 = ProductId("p1")
+
 _FAIXAS = {
-    404: {"ingredient_not_found", "stock_entry_not_found"},
+    404: {
+        "ingredient_not_found",
+        "stock_entry_not_found",
+        "invoice_not_found",
+        "product_not_found",
+    },
     409: {
         "duplicate_ingredient_name",
         "ingredient_in_use",
         "entry_not_reversible",
         "entry_already_reversed",
         "entry_precedes_count",
+        "entry_belongs_to_invoice",
+        "invoice_already_received",
+        "invoice_items_pending",
+        "invoice_already_reversed",
+        "invoice_precedes_count",
+        "recipe_version_conflict",
+        "ingredient_in_recipe",
     },
+    413: {"invoice_too_large"},
     422: {
         "invalid_identifier",
         "invalid_ingredient_name",
@@ -35,6 +54,12 @@ _FAIXAS = {
         "invalid_entry_note",
         "invalid_stock_request",
         "invalid_stock_entry",
+        "unreadable_invoice",
+        "invoice_not_accepted",
+        "invalid_invoice",
+        "invalid_conversion_factor",
+        "duplicate_recipe_ingredient",
+        "invalid_recipe_version",
     },
 }
 
@@ -57,13 +82,29 @@ def test_a_subclasse_herda_a_faixa_e_a_raiz_nunca_e_500() -> None:
 
 
 @pytest.mark.parametrize(
-    ("erro", "status", "code"),
+    ("erro", "status", "code", "estado"),
     [
-        (IngredientNotFoundError("i1"), 404, "ingredient_not_found"),
-        (IngredientInUseError("i1"), 409, "ingredient_in_use"),
+        (IngredientNotFoundError("i1"), 404, "ingredient_not_found", {}),
+        (IngredientInUseError("i1"), 409, "ingredient_in_use", {}),
+        (
+            RecipeVersionConflictError(1, 3),
+            409,
+            "recipe_version_conflict",
+            {"expected_version": 1, "current_version": 3},
+        ),
+        (
+            IngredientInRecipeError(
+                "i1", frozenset({_P1}), (ProductRecord(_P1, "Moqueca", active=False),)
+            ),
+            409,
+            "ingredient_in_recipe",
+            {"products": [{"product_id": "p1", "name": "Moqueca", "active": False}]},
+        ),
     ],
 )
-def test_o_corpo_leva_detalhe_tipo_e_code(erro: Exception, status: int, code: str) -> None:
+def test_o_corpo_leva_detalhe_tipo_code_e_estado(
+    erro: Exception, status: int, code: str, estado: dict[str, object]
+) -> None:
     app = FastAPI()
     register_inventory_error_handlers(app)
 
@@ -74,4 +115,9 @@ def test_o_corpo_leva_detalhe_tipo_e_code(erro: Exception, status: int, code: st
     resposta = TestClient(app).get("/x")
 
     assert resposta.status_code == status
-    assert resposta.json() == {"detail": str(erro), "type": "inventory_error", "code": code}
+    assert resposta.json() == {
+        "detail": str(erro),
+        "type": "inventory_error",
+        "code": code,
+        **estado,
+    }

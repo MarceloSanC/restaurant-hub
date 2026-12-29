@@ -10,18 +10,35 @@ from restaurant_hub.composition_root import (
     build_http_wiring,
     wire_dependencies,
 )
-from restaurant_hub.features.inventory.adapters.inbound.http import dependencies, router
+from restaurant_hub.features.inventory.adapters.inbound.http import (
+    dependencies,
+    invoices_router,
+    router,
+)
 from restaurant_hub.features.inventory.adapters.inbound.http.error_handlers import (
     register_inventory_error_handlers,
+)
+from restaurant_hub.features.inventory.adapters.out.catalog.local_product_read_adapter import (
+    LocalProductReadAdapter,
 )
 from restaurant_hub.features.inventory.adapters.out.identity.local_access_guard import (
     LocalAccessGuard,
 )
+from restaurant_hub.features.inventory.adapters.out.nfe.xml_invoice_reader import XmlInvoiceReader
 from restaurant_hub.features.inventory.adapters.out.postgres.ingredient_repository import (
     PostgresIngredientRepository,
 )
+from restaurant_hub.features.inventory.adapters.out.postgres.invoice_repository import (
+    PostgresInvoiceRepository,
+)
+from restaurant_hub.features.inventory.adapters.out.postgres.recipe_repository import (
+    PostgresRecipeRepository,
+)
 from restaurant_hub.features.inventory.adapters.out.postgres.stock_entry_repository import (
     PostgresStockEntryRepository,
+)
+from restaurant_hub.features.inventory.adapters.out.postgres.supplier_item_link_repository import (
+    PostgresSupplierItemLinkRepository,
 )
 from restaurant_hub.shared.infrastructure.config.settings import Settings
 
@@ -58,9 +75,42 @@ def test_os_use_cases_partilham_os_adapters_e_o_guard(deps: ApplicationDependenc
     assert isinstance(ingredients, PostgresIngredientRepository)
     assert isinstance(entries, PostgresStockEntryRepository)
     assert ingredients._engine is entries._engine
-    assert {id(u._ingredients) for u in use_cases} == {id(ingredients)}
+    assert {id(u._ingredients) for u in use_cases if hasattr(u, "_ingredients")} == {
+        id(ingredients)
+    }
     assert {id(u._entries) for u in use_cases if hasattr(u, "_entries")} == {id(entries)}
     assert {id(u._guard) for u in use_cases} == {id(deps.inventory_access_guard)}
+
+
+def test_os_use_cases_da_nota_partilham_o_engine_e_o_leitor(deps: ApplicationDependencies) -> None:
+    receive, preview = deps.inventory_receive_invoice, deps.inventory_preview_invoice
+    invoices, links = receive._invoices, receive._links
+
+    assert isinstance(invoices, PostgresInvoiceRepository)
+    assert isinstance(links, PostgresSupplierItemLinkRepository)
+    assert isinstance(receive._reader, XmlInvoiceReader)
+    assert preview._reader is receive._reader
+    ledger = deps.inventory_record_count._entries
+    assert isinstance(ledger, PostgresStockEntryRepository)
+    assert invoices._engine is links._engine is ledger._engine
+    others = (preview, deps.inventory_list_invoices, deps.inventory_reverse_invoice)
+    assert {id(u._invoices) for u in others} == {id(invoices)}
+    assert {id(u._links) for u in (preview, deps.inventory_link_supplier_item)} == {id(links)}
+
+
+def test_a_ficha_le_o_produto_pelo_repositorio_das_rotas_de_catalog(
+    deps: ApplicationDependencies,
+) -> None:
+    use_cases = [getattr(deps, f"{_PREFIX}{name}") for name in _names()]
+    products = deps.inventory_save_recipe._products
+    recipes = deps.inventory_save_recipe._recipes
+
+    assert isinstance(products, LocalProductReadAdapter)
+    assert products._facade._products is deps.catalog_list_products._products
+    assert {id(u._products) for u in use_cases if hasattr(u, "_products")} == {id(products)}
+    assert isinstance(recipes, PostgresRecipeRepository)
+    assert recipes._engine is deps.inventory_record_count._entries._engine  # type: ignore[attr-defined]
+    assert {id(u._recipes) for u in use_cases if hasattr(u, "_recipes")} == {id(recipes)}
 
 
 def test_a_decisao_de_acesso_e_a_mesma_dos_outros_bcs(deps: ApplicationDependencies) -> None:
@@ -75,6 +125,7 @@ def test_o_router_e_o_mapa_de_erros_estao_montados(deps: ApplicationDependencies
     wiring = build_http_wiring(deps)
 
     assert router.router in wiring.routers
+    assert invoices_router.router in wiring.routers
     assert register_inventory_error_handlers in wiring.register_error_handlers
 
 
@@ -82,7 +133,8 @@ def test_todo_provedor_da_borda_tem_o_seu_objeto(deps: ApplicationDependencies) 
     overrides = build_http_wiring(deps).dependency_overrides
     providers = {
         name.removeprefix("_get_"): provider
-        for name, provider in inspect.getmembers(router, inspect.isfunction)
+        for module in (router, invoices_router)
+        for name, provider in inspect.getmembers(module, inspect.isfunction)
         if name.startswith("_get_")
     }
 

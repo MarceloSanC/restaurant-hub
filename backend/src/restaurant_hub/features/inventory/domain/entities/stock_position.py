@@ -21,10 +21,12 @@ from restaurant_hub.features.inventory.domain.entities.stock_entry import (
 )
 from restaurant_hub.features.inventory.domain.exceptions.errors import (
     EntryAlreadyReversedError,
+    EntryBelongsToInvoiceError,
     EntryNotReversibleError,
     EntryPrecedesCountError,
     InvalidQuantityError,
 )
+from restaurant_hub.features.inventory.domain.value_objects.invoice_origin import InvoiceOrigin
 from restaurant_hub.features.inventory.domain.value_objects.measure import Quantity
 from restaurant_hub.features.inventory.domain.value_objects.stock_address import StockAddress
 
@@ -52,6 +54,11 @@ class StockPosition:
     last_number: int = 0
     balance: Decimal = Decimal(0)
 
+    @classmethod
+    def after(cls, entry: StockEntry) -> "StockPosition":
+        """A ponta do livro logo depois de `entry`."""
+        return cls(entry.address, entry.number, entry.balance_after)
+
     def receive(self, quantity: Quantity, stamp: EntryStamp) -> StockEntry:
         """Entrada manual.
 
@@ -59,6 +66,16 @@ class StockPosition:
             InvalidQuantityError: quantidade zero.
         """
         return self._next(EntryKind.RECEIPT, _positive(quantity), stamp)
+
+    def receive_invoice_item(
+        self, quantity: Quantity, stamp: EntryStamp, origin: InvoiceOrigin
+    ) -> StockEntry:
+        """Entrada de um item de nota de compra.
+
+        Raises:
+            InvalidQuantityError: quantidade zero.
+        """
+        return self._next(EntryKind.INVOICE, _positive(quantity), stamp, invoice=origin)
 
     def lose(self, quantity: Quantity, stamp: EntryStamp) -> StockEntry:
         """Perda. Pode deixar o saldo negativo.
@@ -76,13 +93,32 @@ class StockPosition:
         """Estorno: a variação contrária à do lançamento, inteira.
 
         Raises:
+            EntryBelongsToInvoiceError: veio de uma nota, que se estorna inteira.
             EntryNotReversibleError: contagem ou estorno.
             EntryAlreadyReversedError: já estornado.
             EntryPrecedesCountError: uma contagem posterior já corrigiu o saldo.
         """
         entry = history.entry
+        if entry.kind is EntryKind.INVOICE:
+            raise EntryBelongsToInvoiceError(entry.number)
         if entry.kind not in REVERSIBLE_KINDS:
             raise EntryNotReversibleError(entry.number, entry.kind.value)
+        return self._undo(history, stamp)
+
+    def reverse_invoice_item(self, history: EntryHistory, stamp: EntryStamp) -> StockEntry:
+        """Estorno de um lançamento de nota, chamado só pelo estorno da nota inteira.
+
+        Raises:
+            EntryNotReversibleError: não é lançamento de nota.
+            EntryAlreadyReversedError: já estornado.
+            EntryPrecedesCountError: uma contagem posterior já corrigiu o saldo.
+        """
+        if history.entry.kind is not EntryKind.INVOICE:
+            raise EntryNotReversibleError(history.entry.number, history.entry.kind.value)
+        return self._undo(history, stamp)
+
+    def _undo(self, history: EntryHistory, stamp: EntryStamp) -> StockEntry:
+        entry = history.entry
         if history.reversed:
             raise EntryAlreadyReversedError(entry.number)
         if history.counted_after:
@@ -90,7 +126,12 @@ class StockPosition:
         return self._next(EntryKind.REVERSAL, -entry.delta, stamp, reverses=entry.number)
 
     def _next(
-        self, kind: EntryKind, delta: Decimal, stamp: EntryStamp, reverses: int | None = None
+        self,
+        kind: EntryKind,
+        delta: Decimal,
+        stamp: EntryStamp,
+        reverses: int | None = None,
+        invoice: InvoiceOrigin | None = None,
     ) -> StockEntry:
         return StockEntry(
             address=self.address,
@@ -100,6 +141,7 @@ class StockPosition:
             balance_after=self.balance + delta,
             stamp=stamp,
             reverses=reverses,
+            invoice=invoice,
         )
 
 

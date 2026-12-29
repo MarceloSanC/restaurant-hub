@@ -32,6 +32,7 @@ import ast
 import importlib
 import inspect
 import pathlib
+import pkgutil
 from collections.abc import Callable
 from types import ModuleType
 
@@ -370,8 +371,8 @@ _TOTAL_DE_OVERRIDES_DE_STAFF = 22
 _TOTAL_DE_ROTAS_DE_STAFF = 22
 # 11 desde a issue #258: `GET /me` (ADR 0.0.0026); 13 desde a #282 (ADR 0.0.0029);
 # 14 desde a #236 (o `PATCH` do fuso da unidade).
-# 16 desde a #328; 18 desde a #259 (desativar e reativar conta).
-_TOTAL_DE_ROTAS_DE_IDENTITY = 18
+# 16 desde a #328; 18 desde a #259 (desativar e reativar conta); 20 desde a Stage 13.6 (módulos).
+_TOTAL_DE_ROTAS_DE_IDENTITY = 20
 _PACOTE_HTTP_IDENTITY = "restaurant_hub.features.identity.adapters.inbound.http"
 _PACOTE_HTTP_STAFF = "restaurant_hub.features.staff.adapters.inbound.http"
 # Stage 4.5 — o terceiro router da app; a partição identity/staff subtrai também os pares dele.
@@ -379,6 +380,12 @@ _PACOTE_HTTP_SCHEDULING = "restaurant_hub.features.scheduling.adapters.inbound.h
 # Stage 9.1 — o router de catalog, subtraído do mesmo jeito.
 _PACOTE_HTTP_CATALOG = "restaurant_hub.features.catalog.adapters.inbound.http"
 _PACOTE_HTTP_INVENTORY = "restaurant_hub.features.inventory.adapters.inbound.http"
+_PACOTE_HTTP_POS = "restaurant_hub.features.pos.adapters.inbound.http"
+# Stage 11.2.
+_PACOTE_HTTP_ORDERING = "restaurant_hub.features.ordering.adapters.inbound.http"
+# Stage 13.2.
+_PACOTE_HTTP_BILLING = "restaurant_hub.features.billing.adapters.inbound.http"
+_PACOTE_HTTP_DELIVERY = "restaurant_hub.features.delivery.adapters.inbound.http"
 _PREFIXO_DA_API = "/api/v1"
 
 # O inventário de identity, **literal**, como o cliente o alcança. Transcrito e
@@ -410,6 +417,9 @@ _ROTAS_DE_IDENTITY: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/v1/users/{user_id}/reactivation"),
         ("POST", "/api/v1/users/invitations"),
         ("GET", "/api/v1/me"),
+        # Stage 13.6 (ADR 13.6.0001) — os módulos ligados do restaurante.
+        ("GET", "/api/v1/module-settings"),
+        ("PUT", "/api/v1/module-settings"),
     }
 )
 
@@ -490,7 +500,7 @@ def _pares_montados(app: FastAPI) -> set[tuple[str, str]]:
 
 
 def _pares_do_router(modulo: str) -> set[tuple[str, str]]:
-    """Os `(método, path)` que um router **declara**, com o prefixo da aplicação.
+    """Os `(método, path)` que os routers de um BC **declaram**, com o prefixo da aplicação.
 
     **A partição staff/identity vem daqui, e não de uma heurística sobre o
     texto do path.** A primeira versão separava as duas superfícies por
@@ -505,13 +515,16 @@ def _pares_do_router(modulo: str) -> set[tuple[str, str]]:
     pergunta certa. E é o router isolado, não o incluído na app — só ele ainda
     tem `APIRoute` de verdade (ver `_pares_montados`).
     """
-    router = importlib.import_module(f"{modulo}.router").router
+    pacote = importlib.import_module(modulo)
+    nomes = [m.name for m in pkgutil.iter_modules(pacote.__path__) if m.name.endswith("router")]
+    routers = [importlib.import_module(f"{modulo}.{nome}").router for nome in nomes]
     pares = {
         (sorted(rota.methods - {"HEAD", "OPTIONS"})[0], f"{_PREFIXO_DA_API}{rota.path}")
+        for router in routers
         for rota in router.routes
         if isinstance(rota, APIRoute)
     }
-    assert pares, f"o router de {modulo} não declarou rota nenhuma"
+    assert pares, f"nenhum router de {modulo} declarou rota"
     return pares
 
 
@@ -548,10 +561,13 @@ def test_ca30_o_wiring_registra_os_dois_routers_e_os_dois_registradores() -> Non
 
     # Depois dos dois entram scheduling (4.5), catalog (9.1), inventory (9.2) e os seguintes.
     assert wiring.routers[:2] == (identity_router, staff_router)
-    # O total sai da pasta: um router por BC com borda HTTP, sem número para cada onda mexer.
+    # O total sai da pasta, sem número para cada onda mexer: um router por módulo `*router.py`, e
+    # um registrador de erros por BC com borda HTTP. Router dentro de router não serve: o FastAPI
+    # não expõe as rotas dele, e as varreduras de rota deixariam de vê-las.
     com_borda = sorted((_SRC / "features").glob("*/adapters/inbound/http/router.py"))
+    modulos = sorted((_SRC / "features").glob("*/adapters/inbound/http/*router.py"))
     assert len(com_borda) >= 5  # noqa: PLR2004 — piso: a varredura não pode vir vazia
-    assert len(wiring.routers) == len(com_borda)
+    assert len(wiring.routers) == len(modulos)
 
     assert wiring.register_error_handlers[:2] == (
         register_identity_error_handlers,
@@ -638,6 +654,10 @@ def test_ca30_todas_as_rotas_de_staff_ficam_montadas_sob_o_prefixo() -> None:
         _pares_do_router(_PACOTE_HTTP_SCHEDULING)
         | _pares_do_router(_PACOTE_HTTP_CATALOG)
         | _pares_do_router(_PACOTE_HTTP_INVENTORY)
+        | _pares_do_router(_PACOTE_HTTP_POS)
+        | _pares_do_router(_PACOTE_HTTP_ORDERING)
+        | _pares_do_router(_PACOTE_HTTP_BILLING)
+        | _pares_do_router(_PACOTE_HTTP_DELIVERY)
     )
     assert montadas - de_staff - de_outros == _ROTAS_DE_IDENTITY
     assert all(path.startswith(_PREFIXO_DA_API) for _, path in montadas)
@@ -670,6 +690,10 @@ def test_ca30_o_inventario_de_identity_nao_regrediu() -> None:
         - _pares_do_router(_PACOTE_HTTP_SCHEDULING)
         - _pares_do_router(_PACOTE_HTTP_CATALOG)
         - _pares_do_router(_PACOTE_HTTP_INVENTORY)
+        - _pares_do_router(_PACOTE_HTTP_POS)
+        - _pares_do_router(_PACOTE_HTTP_ORDERING)
+        - _pares_do_router(_PACOTE_HTTP_BILLING)
+        - _pares_do_router(_PACOTE_HTTP_DELIVERY)
     )
 
     assert de_identity == _ROTAS_DE_IDENTITY

@@ -35,7 +35,7 @@ class InMemoryStockEntryRepository:
     def record(
         self, address: StockAddress, decide: Callable[[StockPosition], StockEntry]
     ) -> StockEntry:
-        return self._append(address, decide(self._position(address)))
+        return self._append(address, decide(self.position(address)))
 
     def record_reversal(
         self,
@@ -43,17 +43,8 @@ class InMemoryStockEntryRepository:
         number: int,
         decide: Callable[[StockPosition, EntryHistory], StockEntry],
     ) -> StockEntry:
-        book = self._book(address)
-        target = next((e for e in book if e.number == number), None)
-        if target is None:
-            raise StockEntryNotFoundError(number)
-        later = [e for e in book if e.number > number]
-        history = EntryHistory(
-            entry=target,
-            reversed=any(e.reverses == number for e in later),
-            counted_after=any(e.kind is EntryKind.COUNT for e in later),
-        )
-        return self._append(address, decide(self._position(address), history))
+        history = self.history(address, number)
+        return self._append(address, decide(self.position(address), history))
 
     def list_balances(self, tenant_id: TenantId, unit_id: UnitId) -> Mapping[IngredientId, Decimal]:
         return {
@@ -73,7 +64,20 @@ class InMemoryStockEntryRepository:
     def _book(self, address: StockAddress) -> list[StockEntry]:
         return self._ingredients.ledger.get(address, [])
 
-    def _position(self, address: StockAddress) -> StockPosition:
+    def history(self, address: StockAddress, number: int) -> EntryHistory:
+        """O lançamento e o que veio depois; o fake da nota de compra também o usa."""
+        book = self._book(address)
+        target = next((e for e in book if e.number == number), None)
+        if target is None:
+            raise StockEntryNotFoundError(number)
+        later = [e for e in book if e.number > number]
+        return EntryHistory(
+            entry=target,
+            reversed=any(e.reverses == number for e in later),
+            counted_after=any(e.kind is EntryKind.COUNT for e in later),
+        )
+
+    def position(self, address: StockAddress) -> StockPosition:
         book = self._book(address)
         if not book:
             return StockPosition(address)

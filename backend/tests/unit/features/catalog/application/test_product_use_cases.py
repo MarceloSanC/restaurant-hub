@@ -1,4 +1,4 @@
-"""Os três use cases de catalog e a fachada de leitura, sobre os fakes."""
+"""Os use cases do cadastro e as leituras de produto da fachada, sobre os fakes."""
 
 import dataclasses
 
@@ -179,7 +179,7 @@ def _fachada() -> tuple[CatalogReadFacade, ProductResult, ProductResult]:
         edit_of(world, world.created("Peixada", pos_code="002"), active=False)
     )
     world.created("Do outro", pos_code="001", by=world.other_owner)
-    return CatalogReadFacade(world.products), ativo, inativo
+    return CatalogReadFacade(world.products, world.menu), ativo, inativo
 
 
 def test_a_fachada_le_por_id_so_do_restaurante_com_os_desativados() -> None:
@@ -200,3 +200,9 @@ def test_a_fachada_casa_a_venda_pelo_codigo_exato() -> None:
     assert [p.product_id for p in achados] == [ativo.id, inativo.id]
     assert [p.name for p in fachada.list_products_by_pos_codes("t2", codigos)] == ["Do outro"]
     assert fachada.list_products_by_pos_codes("t1", frozenset()) == ()
+
+
+def test_a_fachada_lista_todos_os_ativos_do_restaurante() -> None:
+    fachada, ativo, _ = _fachada()
+    assert [p.product_id for p in fachada.list_active_products("t1")] == [ativo.id]
+    assert [p.name for p in fachada.list_active_products("t2")] == ["Do outro"]

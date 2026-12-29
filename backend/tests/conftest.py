@@ -83,11 +83,41 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     "schedule_bands",
     "schedules",
     "scheduling_settings",
+    # Stage 11.3 — o cardápio, antes de `products`, que as duas referenciam com `RESTRICT`.
+    "sold_out_products",
+    "menu_items",
     # Stage 9.1 — BC catalog.
     "products",
     # Stage 9.2 — BC inventory: o livro antes do insumo, que ele referencia com `RESTRICT`.
+    # Stage 9.5 — a ficha técnica, que também referencia o insumo com `RESTRICT`.
+    "recipe_items",
+    "recipes",
     "stock_entries",
+    # Stage 9.4 — as notas, depois dos lançamentos que as apontam, e as ligações de item.
+    "invoices",
+    "supplier_item_links",
     "ingredients",
+    # Stage 10.1 — BC pos: os produtos vendidos antes do dia, a que pertencem.
+    "sales_day_products",
+    "sales_days",
+    # Stage 11.2 — BC ordering: do item para a mesa, cada um antes do que referencia.
+    "order_items",
+    "orders",
+    "table_services",
+    "dining_tables",
+    # Stage 13.2 — BC billing: o pagamento antes da assinatura, que ele referencia.
+    "subscription_payments",
+    "subscriptions",
+    # Stage 7.4 — BC timeclock: as marcações antes da fonte, que elas referenciam com `RESTRICT`.
+    "time_records",
+    "clock_sources",
+    "clock_person_links",
+    "timeclock_settings",
+    # Stage 12.2 — BC delivery: a entrega antes do entregador (`RESTRICT`).
+    "deliveries",
+    "couriers",
+    # Stage 13.6 — BC identity: os módulos ligados, com FK para `restaurants`.
+    "module_settings",
 )
 
 

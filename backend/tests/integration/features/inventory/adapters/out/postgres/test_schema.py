@@ -18,7 +18,11 @@ from restaurant_hub.features.inventory.adapters.out.postgres.integrity_errors im
 from restaurant_hub.features.inventory.adapters.out.postgres.tables import (
     ingredients,
     inventory_metadata,
+    invoices,
+    recipe_items,
+    recipes,
     stock_entries,
+    supplier_item_links,
 )
 from tests.contract.features.inventory.support import ingredient
 
@@ -38,8 +42,34 @@ _ENTRADA: dict[str, Any] = {
     "recorded_at": datetime(2026, 12, 28, tzinfo=UTC),
     "note": None,
     "reverses": None,
+    "invoice_id": None,
+    "invoice_item": None,
 }
 _ESTORNO = {**_ENTRADA, "number": 2, "kind": "reversal", "delta": -2, "balance_after": 0}
+_NOTA: dict[str, Any] = {
+    "id": "n1",
+    "tenant_id": "t1",
+    "unit_id": "u1",
+    "access_key": "chave",
+    "supplier_tax_id": "11222333000181",
+    "supplier_name": "Hortifruti",
+    "issued_at": _ENTRADA["recorded_at"],
+    "received_by": "ana",
+    "received_at": _ENTRADA["recorded_at"],
+    "reversed_by": None,
+    "reversed_at": None,
+}
+_NOTA_ESTORNADA = {**_NOTA, "reversed_by": "bia", "reversed_at": _ENTRADA["recorded_at"]}
+_DE_NOTA = {**_ENTRADA, "kind": "invoice", "invoice_id": "n1", "invoice_item": 1}
+_LIGACAO: dict[str, Any] = {
+    "tenant_id": "t1",
+    "unit_id": "u1",
+    "supplier_tax_id": "11222333000181",
+    "item_code": "TOM-01",
+    "item_unit": "CX",
+    "ingredient_id": "i1",
+    "factor": Decimal("0.000001"),
+}
 
 
 def test_a_migration_criou_as_colunas_e_os_nomes_de_tables_py(engine: Engine) -> None:
@@ -58,9 +88,10 @@ def test_a_migration_criou_as_colunas_e_os_nomes_de_tables_py(engine: Engine) ->
             linha[0]
             for linha in conexao.execute(
                 text(
-                    "SELECT conname FROM pg_constraint WHERE contype <> 'n' AND conrelid IN "
-                    "('ingredients'::regclass, 'stock_entries'::regclass)"
-                )
+                    "SELECT conname FROM pg_constraint WHERE contype <> 'n' "
+                    "AND conrelid = ANY(CAST(:tabelas AS regclass[]))"
+                ),
+                {"tabelas": list(inventory_metadata.tables)},
             )
         }
     declarados = {
@@ -96,6 +127,7 @@ def test_as_check_do_banco_sao_as_de_tables_py(banco_limpo: Engine) -> None:
 
 def _grava(conexao: Connection, *linhas: dict[str, Any]) -> None:
     conexao.execute(ingredients.insert().values(_INSUMO))
+    conexao.execute(invoices.insert().values(_NOTA))
     for linha in linhas:
         conexao.execute(stock_entries.insert().values(linha))
 
@@ -108,6 +140,8 @@ def test_as_linhas_legais_entram(banco_limpo: Engine) -> None:
             {**_ESTORNO, "reverses": 1},
             {**_ENTRADA, "number": 3, "kind": "loss", "delta": -1, "balance_after": -1},
             {**_ENTRADA, "number": 4, "kind": "count", "delta": 1, "balance_after": 0},
+            {**_DE_NOTA, "number": 5},
+            {**_DE_NOTA, "number": 6, "invoice_item": 2, "balance_after": 4},
         )
 
 
@@ -132,6 +166,14 @@ def test_as_linhas_legais_entram(banco_limpo: Engine) -> None:
             [_ENTRADA, {**_ESTORNO, "reverses": 1}, {**_ESTORNO, "reverses": 1, "number": 3}],
             "uq_stock_entries_reverses",
         ),
+        ([{**_DE_NOTA, "delta": -2, "balance_after": -2}], "ck_stock_entries_delta_matches_kind"),
+        ([{**_ENTRADA, "kind": "invoice"}], "ck_stock_entries_invoice_iff_kind"),
+        ([{**_DE_NOTA, "kind": "receipt"}], "ck_stock_entries_invoice_iff_kind"),
+        ([{**_DE_NOTA, "invoice_item": None}], "ck_stock_entries_invoice_iff_kind"),
+        ([{**_ENTRADA, "invoice_item": 1}], "ck_stock_entries_invoice_iff_kind"),
+        ([{**_DE_NOTA, "invoice_id": "n2"}], "fk_stock_entries_invoice"),
+        ([{**_DE_NOTA, "unit_id": "u2"}], "fk_stock_entries_invoice"),
+        ([_DE_NOTA, {**_DE_NOTA, "number": 2}], "uq_stock_entries_invoice_item"),
     ],
 )
 def test_a_linha_incoerente_e_recusada_pelo_banco(
@@ -184,3 +226,92 @@ def test_violacao_sem_traducao_sobe_intacta(banco_limpo: Engine) -> None:
         repository.add(ingredient("i1", "Alho"))
 
     assert violates(excinfo.value, "pk_ingredients")
+
+
+def test_a_chave_de_acesso_vale_uma_vez_entre_as_nao_estornadas(banco_limpo: Engine) -> None:
+    with banco_limpo.begin() as conexao:
+        for linha in (
+            _NOTA_ESTORNADA,
+            {**_NOTA_ESTORNADA, "id": "n2"},
+            {**_NOTA, "id": "n3"},
+            {**_NOTA, "id": "n4", "tenant_id": "t2"},
+        ):
+            conexao.execute(invoices.insert().values(linha))
+
+    with pytest.raises(IntegrityError) as excinfo, banco_limpo.begin() as conexao:
+        conexao.execute(invoices.insert().values({**_NOTA, "id": "n5", "unit_id": "u2"}))
+
+    assert violates(excinfo.value, "uq_invoices_active_access_key")
+
+
+@pytest.mark.parametrize(
+    ("operacao", "constraint"),
+    [
+        (
+            lambda c: c.execute(invoices.update().values(reversed_by="bia")),
+            "ck_invoices_reversal_complete",
+        ),
+        (lambda c: c.execute(invoices.delete()), "fk_stock_entries_invoice"),
+        (
+            lambda c: c.execute(supplier_item_links.insert().values([_LIGACAO, _LIGACAO])),
+            "pk_supplier_item_links",
+        ),
+        (
+            lambda c: c.execute(supplier_item_links.insert().values({**_LIGACAO, "factor": 0})),
+            "ck_supplier_item_links_factor_positive",
+        ),
+        (
+            lambda c: c.execute(
+                supplier_item_links.insert().values({**_LIGACAO, "tenant_id": "t2"})
+            ),
+            "fk_supplier_item_links_ingredient",
+        ),
+    ],
+)
+def test_a_nota_e_a_ligacao_sao_protegidas_pelo_banco(
+    banco_limpo: Engine, operacao: Callable[[Connection], object], constraint: str
+) -> None:
+    with banco_limpo.begin() as conexao:
+        _grava(conexao, _DE_NOTA)
+
+    with pytest.raises(IntegrityError) as excinfo, banco_limpo.begin() as conexao:
+        operacao(conexao)
+
+    assert violates(excinfo.value, constraint), excinfo.value
+
+
+_FICHA: dict[str, Any] = {"tenant_id": "t1", "product_id": "p1", "version": 1}
+_ITEM: dict[str, Any] = {
+    "tenant_id": "t1",
+    "product_id": "p1",
+    "ingredient_id": "i1",
+    "quantity": Decimal("0.001"),
+}
+
+
+@pytest.mark.parametrize(
+    ("ficha", "itens", "constraint"),
+    [
+        ({**_FICHA, "version": 0}, [], "ck_recipes_version_positive"),
+        (_FICHA, [_ITEM, _ITEM], "pk_recipe_items"),
+        (_FICHA, [{**_ITEM, "quantity": 0}], "ck_recipe_items_quantity_positive"),
+        (_FICHA, [{**_ITEM, "product_id": "p2"}], "fk_recipe_items_recipe"),
+        (_FICHA, [{**_ITEM, "ingredient_id": "i2"}], "fk_recipe_items_ingredient"),
+        # Ficha de um restaurante com insumo de outro é irrepresentável.
+        (
+            {**_FICHA, "tenant_id": "t2"},
+            [{**_ITEM, "tenant_id": "t2"}],
+            "fk_recipe_items_ingredient",
+        ),
+    ],
+)
+def test_a_ficha_incoerente_e_recusada_pelo_banco(
+    banco_limpo: Engine, ficha: dict[str, Any], itens: list[dict[str, Any]], constraint: str
+) -> None:
+    with pytest.raises(IntegrityError) as excinfo, banco_limpo.begin() as conexao:
+        _grava(conexao)
+        conexao.execute(recipes.insert().values(ficha))
+        for item in itens:
+            conexao.execute(recipe_items.insert().values(item))
+
+    assert violates(excinfo.value, constraint), excinfo.value

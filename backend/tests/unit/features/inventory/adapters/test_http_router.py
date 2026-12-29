@@ -10,23 +10,43 @@ from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from httpx import Response
 
+from restaurant_hub.features.inventory.adapters.inbound.http import invoices_router
 from restaurant_hub.features.inventory.adapters.inbound.http import router as router_module
 from restaurant_hub.features.inventory.adapters.inbound.http.dependencies import get_access_guard
 from restaurant_hub.features.inventory.adapters.inbound.http.error_handlers import (
     register_inventory_error_handlers,
 )
+from restaurant_hub.features.inventory.application.ports.out.invoice_reader import (
+    MAX_INVOICE_BYTES,
+)
 from tests.fakes.features.inventory.in_memory_access_guard import (
     FakeAuthenticationRejected,
     FakeAuthorizationRejected,
 )
+from tests.fakes.features.inventory.nfe_builder import SUPPLIER, Line, access_key, nfe
+from tests.fakes.shared.fake_id_generator import FakeIdGenerator
 from tests.unit.features.inventory.application.support import World
 
 pytestmark = pytest.mark.unit
 
 _ANA = {"Authorization": "Bearer ana"}
 _STOCK = "/units/u1/stock/i1"
+_INVOICES = "/units/u1/invoices"
+_FIRST_ID = FakeIdGenerator().next_id()
+_XML = nfe().encode()
+_LINK = {
+    "supplier_tax_id": SUPPLIER,
+    "item_code": "TOM-01",
+    "item_unit": "CX",
+    "ingredient_id": "i1",
+    "factor": "20",
+}
 _UNIT_CALLS = ["authorize(manage_stock,None,u1)", "authorize(manage_stock,t1,u1)"]
 _TENANT_CALLS = ["authorize_tenant(manage_tenant,None)", "authorize_tenant(manage_tenant,t1)"]
+_RECIPE_CALLS = [
+    "authorize_tenant(manage_products,None)",
+    "authorize_tenant(manage_products,t1)",
+]
 
 # (método, caminho, corpo, status, chamadas ao guard) — a da rota sem tenant, a do use case com.
 _ROUTES: dict[str, tuple[str, str, Any, HTTPStatus, list[str]]] = {
@@ -81,6 +101,38 @@ _ROUTES: dict[str, tuple[str, str, Any, HTTPStatus, list[str]]] = {
         HTTPStatus.CREATED,
         _UNIT_CALLS,
     ),
+    "preview_invoice": ("POST", f"{_INVOICES}/preview", _XML, HTTPStatus.OK, _UNIT_CALLS),
+    "receive_invoice": ("POST", _INVOICES, _XML, HTTPStatus.CREATED, _UNIT_CALLS),
+    "list_invoices": ("GET", _INVOICES, None, HTTPStatus.OK, _UNIT_CALLS),
+    "reverse_invoice": (
+        "POST",
+        f"{_INVOICES}/{_FIRST_ID}/reversals",
+        {},
+        HTTPStatus.CREATED,
+        _UNIT_CALLS,
+    ),
+    "link_supplier_item": (
+        "PUT",
+        "/units/u1/supplier-items",
+        _LINK,
+        HTTPStatus.OK,
+        _UNIT_CALLS,
+    ),
+    "get_recipe": ("GET", "/products/p1/recipe", None, HTTPStatus.OK, _RECIPE_CALLS),
+    "save_recipe": (
+        "PUT",
+        "/products/p1/recipe",
+        {"items": [{"ingredient_id": "i1", "quantity": "0.25"}], "expected_version": 0},
+        HTTPStatus.OK,
+        _RECIPE_CALLS,
+    ),
+    "list_products_without_recipe": (
+        "GET",
+        "/products-without-recipe",
+        None,
+        HTTPStatus.OK,
+        _RECIPE_CALLS,
+    ),
 }
 
 
@@ -97,13 +149,30 @@ def _provides(use_case: object) -> Callable[[], object]:
 def client(world: World) -> Iterator[TestClient]:
     app = FastAPI()
     app.include_router(router_module.router)
+    app.include_router(invoices_router.router)
     register_inventory_error_handlers(app)
     app.dependency_overrides[get_access_guard] = lambda: world.guard
     for name, use_case in world.use_cases().items():
-        provider = getattr(router_module, f"_get_{name}")
+        module = invoices_router if hasattr(invoices_router, f"_get_{name}") else router_module
+        provider = getattr(module, f"_get_{name}")
         app.dependency_overrides[provider] = _provides(use_case)
     with TestClient(app) as test_client:
         yield test_client
+
+
+def _send(
+    client: TestClient,
+    method: str,
+    path: str,
+    body: object,
+    headers: dict[str, str] | None = None,
+) -> Response:
+    """O corpo de uma nota é o arquivo; o das outras rotas, JSON."""
+    if isinstance(body, bytes):
+        enviada: Response = client.request(method, path, content=body, headers=headers)
+    else:
+        enviada = client.request(method, path, json=body, headers=headers)
+    return enviada
 
 
 def _post(client: TestClient, path: str, body: dict[str, Any]) -> Response:
@@ -112,7 +181,8 @@ def _post(client: TestClient, path: str, body: dict[str, Any]) -> Response:
 
 
 def test_a_tabela_cobre_o_router_inteiro() -> None:
-    routes = {r.name for r in router_module.router.routes if isinstance(r, APIRoute)}
+    todas = [*router_module.router.routes, *invoices_router.router.routes]
+    routes = {r.name for r in todas if isinstance(r, APIRoute)}
 
     assert routes == set(_ROUTES)
 
@@ -124,9 +194,13 @@ def test_a_rota_autoriza_a_unidade_do_path_e_o_use_case_de_novo(
     method, path, body, status, calls = _ROUTES[name]
     if name == "reverse_entry":
         _post(client, "receipts", {"quantity": "1"})
-        world.guard.calls.clear()
+    if name in {"receive_invoice", "reverse_invoice"}:
+        client.put("/units/u1/supplier-items", json=_LINK, headers=_ANA)
+    if name == "reverse_invoice":
+        client.post(_INVOICES, content=_XML, headers=_ANA)
+    world.guard.calls.clear()
 
-    response = client.request(method, path, json=body, headers=_ANA)
+    response = _send(client, method, path, body, headers=_ANA)
 
     assert response.status_code == status, response.text
     assert world.guard.calls == ["authenticate", *calls]
@@ -141,13 +215,14 @@ def test_sem_credencial_ou_sem_permissao_a_recusa_sobe_e_nada_e_gravado(
     world.guard.tenant_grants.clear()
 
     with pytest.raises(FakeAuthenticationRejected):
-        client.request(method, path, json=body)
+        _send(client, method, path, body)
     with pytest.raises(FakeAuthorizationRejected):
-        client.request(method, path, json=body, headers=_ANA)
+        _send(client, method, path, body, headers=_ANA)
 
     assert world.guard.calls == ["authenticate", "authenticate", calls[0]]
     assert [i.name for i in world.ingredients.list_all("t1")] == ["Tomate"]  # type: ignore[arg-type]
     assert world.ingredients.ledger == {}
+    assert world.ingredients.recipes == {}
 
 
 def test_o_fluxo_pela_borda(client: TestClient) -> None:
@@ -166,6 +241,7 @@ def test_o_fluxo_pela_borda(client: TestClient) -> None:
         "recorded_at": "2026-12-28T09:00:00Z",
         "note": "feira",
         "reverses": None,
+        "invoice_id": None,
     }
     assert (perdido["balance_after"], perdido["negative"]) == ("-1.500", True)
     assert (estorno["reverses"], estorno["note"], estorno["delta"]) == (2, "era 0.4", "4.000")
@@ -202,7 +278,7 @@ def test_insumo_invalido_no_path_e_422_sem_autorizar(
 ) -> None:
     method, path, body, _, _ = _ROUTES[name]
 
-    response = client.request(method, path.replace("i1", "i%00"), json=body, headers=_ANA)
+    response = _send(client, method, path.replace("i1", "i%00"), body, headers=_ANA)
 
     assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
     assert response.json()["code"] == "invalid_identifier"
@@ -216,3 +292,208 @@ def test_recorte_extremo_e_422_e_nunca_500(client: TestClient, params: dict[str,
     response = client.get(f"{_STOCK}/entries", params=params, headers=_ANA)
 
     assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+def test_a_nota_pela_borda(client: TestClient) -> None:
+    ligada = client.put("/units/u1/supplier-items", json=_LINK, headers=_ANA)
+    duas = nfe(Line(), Line("X", "OUTRO", "UN", "1.0000", "5.00")).encode()
+    previa = client.post(f"{_INVOICES}/preview", content=duas, headers=_ANA).json()
+    pendente = client.post(_INVOICES, content=duas, headers=_ANA)
+    recebida = client.post(_INVOICES, content=_XML, headers=_ANA).json()
+    repetida = client.post(_INVOICES, content=_XML, headers=_ANA)
+    historico = client.get(f"{_STOCK}/entries", headers=_ANA).json()
+    avulso = _post(client, "reversals", {"entry_number": 1})
+    estornada = client.post(
+        f"{_INVOICES}/{recebida['invoice_id']}/reversals", json={"note": "errada"}, headers=_ANA
+    ).json()
+    lista = client.get(_INVOICES, params={"limit": 1}, headers=_ANA).json()
+
+    tomate = {"ingredient_id": "i1", "name": "Tomate", "measure": "kg"}
+    assert ligada.json() == {
+        "supplier_tax_id": SUPPLIER,
+        "item_code": "TOM-01",
+        "item_unit": "CX",
+        "ingredient": tomate,
+        "factor": "20.000000",
+    }
+    assert previa == {
+        "access_key": access_key(),
+        "series": 1,
+        "number": 1234,
+        "supplier_tax_id": SUPPLIER,
+        "supplier_name": "Hortifruti Fictício Ltda",
+        "issued_at": "2026-12-27T11:30:00Z",
+        "already_received": False,
+        "items": [
+            {
+                "item_number": 1,
+                "item_code": "TOM-01",
+                "description": "TOMATE ITALIANO CX 20KG",
+                "item_unit": "CX",
+                "sold_quantity": "2.0000",
+                "total": "180.00",
+                "ingredient": tomate,
+                "factor": "20.000000",
+                "quantity": "40.000",
+                "pending": False,
+            },
+            {
+                "item_number": 2,
+                "item_code": "X",
+                "description": "OUTRO",
+                "item_unit": "UN",
+                "sold_quantity": "1.0000",
+                "total": "5.00",
+                "ingredient": None,
+                "factor": None,
+                "quantity": None,
+                "pending": True,
+            },
+        ],
+    }
+    assert recebida == {
+        "invoice_id": recebida["invoice_id"],
+        "access_key": access_key(),
+        "series": 1,
+        "number": 1234,
+        "supplier_tax_id": SUPPLIER,
+        "supplier_name": "Hortifruti Fictício Ltda",
+        "issued_at": "2026-12-27T11:30:00Z",
+        "received_by": "ana",
+        "received_at": "2026-12-28T09:00:00Z",
+        "reversed_by": None,
+        "reversed_at": None,
+    }
+    assert [(r.status_code, r.json()["code"]) for r in (pendente, repetida, avulso)] == [
+        (409, "invoice_items_pending"),
+        (409, "invoice_already_received"),
+        (409, "entry_belongs_to_invoice"),
+    ]
+    assert [(e["kind"], e["delta"], e["invoice_id"]) for e in historico] == [
+        ("invoice", "40.000", recebida["invoice_id"])
+    ]
+    assert estornada == {
+        **recebida,
+        "reversed_by": "ana",
+        "reversed_at": "2026-12-28T09:00:00Z",
+    }
+    assert lista == [estornada]
+
+
+@pytest.mark.parametrize("rota", ["", "/preview"])
+def test_arquivo_grande_demais_e_413_e_o_resto_nao_e_lido(client: TestClient, rota: str) -> None:
+    lidos = 0
+
+    def pedacos() -> Iterator[bytes]:
+        nonlocal lidos
+        for _ in range(64):
+            lidos += 1
+            yield b" " * 64 * 1024
+
+    grande = client.post(f"{_INVOICES}{rota}", content=pedacos(), headers=_ANA)
+    no_limite = client.post(f"{_INVOICES}{rota}", content=b" " * MAX_INVOICE_BYTES, headers=_ANA)
+    vazio = client.post(f"{_INVOICES}{rota}", headers=_ANA)
+
+    assert (grande.status_code, grande.json()["code"]) == (413, "invoice_too_large")
+    assert [(r.status_code, r.json()["code"]) for r in (no_limite, vazio)] == [
+        (422, "unreadable_invoice")
+    ] * 2
+
+
+def test_xml_hostil_e_422_e_nunca_500(client: TestClient) -> None:
+    hostil = nfe(prolog='<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]>').encode()
+
+    resposta = client.post(_INVOICES, content=hostil, headers=_ANA)
+
+    assert (resposta.status_code, resposta.json()["code"]) == (422, "unreadable_invoice")
+    assert "passwd" not in resposta.text
+
+
+@pytest.mark.parametrize(
+    ("campo", "valor", "code"),
+    [
+        ("factor", "1e3", "invalid_conversion_factor"),
+        ("factor", "0", "invalid_conversion_factor"),
+        ("ingredient_id", "i\x00", "invalid_identifier"),
+        ("item_code", "a\x00", "invalid_invoice"),
+        pytest.param("item_code", "a" * 5000, "invalid_invoice", id="codigo-longo"),
+        ("supplier_tax_id", "1", "invalid_invoice"),
+    ],
+)
+def test_ligacao_invalida_e_422(client: TestClient, campo: str, valor: str, code: str) -> None:
+    resposta = client.put("/units/u1/supplier-items", json={**_LINK, campo: valor}, headers=_ANA)
+
+    assert (resposta.status_code, resposta.json()["code"]) == (422, code)
+
+
+def test_a_pagina_da_lista_comeca_depois_de_uma_nota_da_unidade(client: TestClient) -> None:
+    invalida = client.get(_INVOICES, params={"before": "a\x00"}, headers=_ANA)
+    alheia = client.get(_INVOICES, params={"before": "nada"}, headers=_ANA)
+
+    assert [(r.status_code, r.json()["code"]) for r in (invalida, alheia)] == [
+        (422, "invalid_identifier"),
+        (404, "invoice_not_found"),
+    ]
+
+
+def test_o_openapi_diz_que_o_corpo_e_o_xml(client: TestClient) -> None:
+    caminhos = client.get("/openapi.json").json()["paths"]
+
+    for caminho in ("/units/{unit_id}/invoices", "/units/{unit_id}/invoices/preview"):
+        assert list(caminhos[caminho]["post"]["requestBody"]["content"]) == ["application/xml"]
+
+
+def test_a_ficha_pela_borda(client: TestClient) -> None:
+    rota = "/products/p1/recipe"
+    assert client.get("/products-without-recipe", headers=_ANA).json() == [
+        {"product_id": "p1", "name": "Moqueca"}
+    ]
+    assert client.get(rota, headers=_ANA).json() == {"product_id": "p1", "version": 0, "items": []}
+
+    corpo = {"items": [{"ingredient_id": "i1", "quantity": "0.25"}], "expected_version": 0}
+    gravada = client.put(rota, json=corpo, headers=_ANA).json()
+
+    assert gravada == {
+        "product_id": "p1",
+        "version": 1,
+        "items": [
+            {"ingredient_id": "i1", "name": "Tomate", "measure": "kg", "quantity": "0.250"},
+        ],
+    }
+    assert client.get(rota, headers=_ANA).json() == gravada
+    assert client.get("/products-without-recipe", headers=_ANA).json() == []
+
+
+@pytest.mark.parametrize(
+    "corpo",
+    [
+        {"items": []},
+        {"expected_version": 0},
+        {"items": [], "expected_version": -1},
+        {"items": [], "expected_version": 2**31 - 1},
+        {"items": [], "expected_version": "0"},
+        {"items": [], "expected_version": 0, "unit_id": "u1"},
+        {"items": [{"ingredient_id": "i1", "quantity": 1}], "expected_version": 0},
+        {"items": [{"ingredient_id": "i1", "quantity": "1,5"}], "expected_version": 0},
+        {"items": [{"ingredient_id": "i1"}], "expected_version": 0},
+    ],
+)
+def test_corpo_de_ficha_fora_da_forma_e_422(
+    client: TestClient, world: World, corpo: dict[str, Any]
+) -> None:
+    response = client.put("/products/p1/recipe", json=corpo, headers=_ANA)
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert world.ingredients.recipes == {}
+
+
+@pytest.mark.parametrize("method", ["GET", "PUT"])
+def test_produto_invalido_no_path_e_422_sem_autorizar(
+    client: TestClient, world: World, method: str
+) -> None:
+    corpo = {"items": [], "expected_version": 0}
+    response = client.request(method, "/products/p%00/recipe", json=corpo, headers=_ANA)
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert response.json()["code"] == "invalid_identifier"
+    assert world.guard.calls == ["authenticate"]

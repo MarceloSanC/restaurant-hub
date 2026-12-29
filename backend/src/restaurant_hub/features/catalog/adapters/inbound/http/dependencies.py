@@ -10,13 +10,16 @@ from fastapi import Depends, Request
 
 from restaurant_hub.features.catalog.application.ports.out.access_guard import (
     PERMISSION_MANAGE_PRODUCTS,
+    PERMISSION_OPERATE_MENU,
     AccessGuard,
     Actor,
 )
 from restaurant_hub.features.catalog.domain.exceptions.errors import InvalidIdentifierError
 
-# A permissão de todas as rotas do BC, tenant-wide (ADR 9.1.0002).
+# A permissão do cadastro e dos dados de cardápio, tenant-wide (ADR 9.1.0002).
 MANAGE_PRODUCTS_ACCESS: Final = PERMISSION_MANAGE_PRODUCTS
+# A das rotas do cardápio de uma unidade (ADR 11.3.0002).
+OPERATE_MENU_ACCESS: Final = PERMISSION_OPERATE_MENU
 
 _BYTE_NUL: Final = "\x00"
 

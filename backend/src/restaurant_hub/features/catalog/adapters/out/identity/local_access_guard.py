@@ -13,8 +13,9 @@ from restaurant_hub.features.catalog.application.ports.out.access_guard import (
     TENANT_WIDE_PERMISSIONS,
     Actor,
     AuthorizedTenantScope,
+    AuthorizedUnitScope,
 )
-from restaurant_hub.features.catalog.domain.value_objects.identifiers import TenantId
+from restaurant_hub.features.catalog.domain.value_objects.identifiers import TenantId, UnitId
 from restaurant_hub.features.identity.application.facade import (
     AccessPrincipal,
     IdentityAccessFacade,
@@ -57,13 +58,57 @@ class LocalAccessGuard:
         if permission not in TENANT_WIDE_PERMISSIONS:
             msg = f"permissão não é tenant-wide: {permission!r}"
             raise ValueError(msg)
-        if not isinstance(actor, AccessPrincipal):
-            msg = f"ator não autenticado por este guard: {type(actor).__name__}"
-            raise TypeError(msg)
-        target_tenant_id = tenant_id if tenant_id is not None else actor.tenant_id
+        principal = _principal(actor)
+        target_tenant_id = self._decide(principal, permission, tenant_id, None)
+        return AuthorizedTenantScope(
+            tenant_id=TenantId(target_tenant_id), user_id=principal.user_id
+        )
 
-        grant = self._access.authorize(actor, permission, tenant_id=target_tenant_id, unit_id=None)
+    def authorize(
+        self,
+        actor: Actor,
+        permission: str,
+        *,
+        tenant_id: str | None = None,
+        unit_id: str,
+    ) -> AuthorizedUnitScope:
+        """A unidade pedida, no tenant do ator ou no nomeado (L-CG6).
+
+        Raises:
+            TypeError: `actor` não veio de `authenticate` deste guard.
+            PermissionDeniedError: ator sem tenant (L-CG4).
+            Exception: qualquer outra exceção de identity, sem tradução (L-CG1).
+        """
+        principal = _principal(actor)
+        target_tenant_id = self._decide(principal, permission, tenant_id, unit_id)
+        return AuthorizedUnitScope(
+            tenant_id=TenantId(target_tenant_id),
+            unit_id=UnitId(unit_id),
+            user_id=principal.user_id,
+        )
+
+    def _decide(
+        self,
+        principal: AccessPrincipal,
+        permission: str,
+        tenant_id: str | None,
+        unit_id: str | None,
+    ) -> str:
+        """Resolve o tenant omitido, delega a identity e nega o ator sem tenant (L-CG4)."""
+        target_tenant_id = tenant_id if tenant_id is not None else principal.tenant_id
+
+        grant = self._access.authorize(
+            principal, permission, tenant_id=target_tenant_id, unit_id=unit_id
+        )
 
         if not grant.actor_tenant_id or not target_tenant_id:
             raise PermissionDeniedError(grant.role, permission)
-        return AuthorizedTenantScope(tenant_id=TenantId(target_tenant_id), user_id=actor.user_id)
+        return target_tenant_id
+
+
+def _principal(actor: Actor) -> AccessPrincipal:
+    """O ator como `AccessPrincipal`, ou `TypeError`: defeito de wiring, não um 403."""
+    if not isinstance(actor, AccessPrincipal):
+        msg = f"ator não autenticado por este guard: {type(actor).__name__}"
+        raise TypeError(msg)
+    return actor

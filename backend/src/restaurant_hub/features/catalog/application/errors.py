@@ -55,3 +55,18 @@ class PosCodeAlreadyUsedError(CatalogError):
 
     def __init__(self, pos_code: str) -> None:
         super().__init__(f"código do PDV já usado por outro produto do restaurante: {pos_code!r}")
+
+
+class MenuItemVersionConflictError(CatalogApplicationError):
+    """A versão do item de cardápio vista pelo editor não é a gravada (ADR 11.3.0001).
+
+    `current_version` é 0 quando ninguém gravou o item ainda.
+    """
+
+    def __init__(self, expected_version: int, current_version: int) -> None:
+        super().__init__(
+            f"o cardápio do produto mudou: versão esperada {expected_version}, "
+            f"versão atual {current_version}"
+        )
+        self.expected_version = expected_version
+        self.current_version = current_version

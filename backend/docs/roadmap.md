@@ -178,9 +178,9 @@ graph LR
 | 8 | Hub v1 | Diretores analisam a operação (cobertura, cumprimento, extras) por unidade e na Unidade Geral | not_started | 8.1 → 8.2 |
 | 9 | Estoque de insumos | Entrada por NF, baixa por fechamento × ficha técnica, alertas de reposição | in_progress | 9.1 → 9.7 |
 | 10 | Integração Eyemobile | Fechamento de caixa entra sozinho no sistema | not_started | 10.1 → 10.6 |
-| 11 | Pedidos em mesa | Cliente pede por tablet na mesa ou QR code | not_started | 11.1 → 11.5 |
-| 12 | Delivery | Entregadores e rotas gerenciados | not_started | 12.1 → 12.5 |
-| 13 | Auto-cadastro e cobrança | Dono se cadastra, paga e usa sem intervenção do admin | not_started | 13.1 → 13.6 |
+| 11 | Pedidos em mesa | Cliente pede por tablet na mesa ou QR code | in_progress | 11.1 → 11.5 |
+| 12 | Delivery | Entregadores e rotas gerenciados | in_progress | 12.1 → 12.5 |
+| 13 | Auto-cadastro e cobrança | Dono se cadastra, paga e usa sem intervenção do admin | in_progress | 13.1 → 13.6 |
 
 **Legenda de status (Step):** `not_started`, `in_progress`, `blocked`, `done`, `deprecated`.
 
@@ -224,39 +224,39 @@ graph LR
 | `7.1-controlid-spike` | Spike API Control iD (ASSUM-1) | bootstrap | done | `1.2-ci` |
 | `7.2-timeclock-domain` | Domínio de ponto e conciliação | domain | done | `7.1-controlid-spike`, `4.5-scheduling-http` |
 | `7.3-controlid-adapter` | Adapter Control iD (leitura do AFD pela nuvem do RHiD) | adapters/out/controlid | done | `7.1-controlid-spike` |
-| `7.4-timeclock-delivery` | Use cases e persistência do previsto × realizado | application + adapters/out/postgres | draft | `7.2-timeclock-domain` |
+| `7.4-timeclock-delivery` | Use cases e persistência do previsto × realizado | application + adapters/out/postgres | done | `7.2-timeclock-domain` |
 | `7.5-timeclock-http` | API de ponto: sincronizar, previsto × realizado, tolerâncias | adapters/inbound/http | draft | `7.4-timeclock-delivery` |
 | `8.1-hub-read-models` | Read models do hub | application | draft | `7.5-timeclock-http`, `5.2-autofill-delivery` |
 | `8.2-hub-http` | API dos painéis + Unidade Geral | adapters/inbound/http | draft | `8.1-hub-read-models` |
 | `9.1-catalog-products` | Produtos vendidos do restaurante | vertical (catalog) | done | `2.7-identity-application-authorization` |
 | `9.2-inventory-ledger` | Insumos, lançamentos, contagem e saldo por unidade | vertical (inventory) | done | `2.7-identity-application-authorization` |
-| `9.3-nfe-xml-reader` | Leitura do XML da NF-e | application (port) + adapters/out/nfe | draft | — |
-| `9.4-invoice-receiving` | Entrada de estoque pela nota de compra | vertical (inventory) | draft | `9.2-inventory-ledger`, `9.3-nfe-xml-reader` |
-| `9.5-recipes` | Ficha técnica dos produtos | vertical (inventory) + catalog (fachada) | draft | `9.1-catalog-products`, `9.2-inventory-ledger` |
+| `9.3-nfe-xml-reader` | Leitura do XML da NF-e | application (port) + adapters/out/nfe | done | — |
+| `9.4-invoice-receiving` | Entrada de estoque pela nota de compra | vertical (inventory) | done | `9.2-inventory-ledger`, `9.3-nfe-xml-reader` |
+| `9.5-recipes` | Ficha técnica dos produtos | vertical (inventory) + catalog (fachada) | done | `9.1-catalog-products`, `9.2-inventory-ledger` |
 | `9.6-sales-depletion` | Baixa do estoque pela venda do dia | vertical (inventory) + catalog, pos (fachadas) | draft | `9.5-recipes`, `10.1-daily-sales-import` |
 | `9.7-replenishment-alerts` | Ponto de reposição e avisos | vertical (inventory) | draft | `9.2-inventory-ledger` |
-| `10.1-daily-sales-import` | Venda diária por arquivo, com totais do dia e do mês | vertical (pos) | draft | `2.7-identity-application-authorization` |
+| `10.1-daily-sales-import` | Venda diária por arquivo, com totais do dia e do mês | vertical (pos) | done | `2.7-identity-application-authorization` |
 | `10.2-eyemobile-adapter` | Cliente da API do Eyemobile | adapters/out/eyemobile (pos) | draft | `10.1-daily-sales-import` |
 | `10.3-eyemobile-connection` | Chaves, loja por unidade e sincronização manual | vertical (pos) | draft | `10.2-eyemobile-adapter` |
 | `10.4-scheduled-sales-sync` | Comando de sincronização diária | adapters/inbound/cli (pos) | draft | `10.3-eyemobile-connection` |
 | `10.5-catalog-import-from-pos` | Produtos trazidos do PDV | vertical (catalog) + pos (fachada) | draft | `9.1-catalog-products`, `10.3-eyemobile-connection` |
 | `10.6-eyemobile-live-validation` | Validação com a conta real (ASSUM-2) | adapters/out/eyemobile (pos) | draft | `10.3-eyemobile-connection` |
-| `11.1-ordering-domain` | Mesa, atendimento e pedido | domain + application (ordering) | draft | — |
-| `11.2-ordering-staff-api` | Mesas, QR code e fila da cozinha | adapters/out/postgres + adapters/inbound/http (ordering) | draft | `11.1-ordering-domain` |
-| `11.3-digital-menu` | Cardápio: preço, ordem e esgotado por unidade | vertical (catalog) | draft | `9.1-catalog-products` |
+| `11.1-ordering-domain` | Mesa, atendimento e pedido | domain + application (ordering) | done | — |
+| `11.2-ordering-staff-api` | Mesas, QR code e fila da cozinha | adapters/out/postgres + adapters/inbound/http (ordering) | done | `11.1-ordering-domain` |
+| `11.3-digital-menu` | Cardápio: preço, ordem e esgotado por unidade | vertical (catalog) | done | `9.1-catalog-products` |
 | `11.4-public-table-ordering` | Pedido do cliente pelo código da mesa | vertical (ordering) + catalog (fachada) | draft | `11.2-ordering-staff-api`, `11.3-digital-menu` |
 | `11.5-table-orders-to-pos` | Envio do pedido ao PDV | vertical (ordering) + pos (fachada) | draft | `10.3-eyemobile-connection`, `11.4-public-table-ordering` |
-| `12.1-delivery-domain` | Entregadores e entregas | domain + application (delivery) | draft | — |
-| `12.2-delivery-http` | API de entregadores e entregas | adapters/out/postgres + adapters/inbound/http (delivery) | draft | `12.1-delivery-domain` |
+| `12.1-delivery-domain` | Entregadores e entregas | domain + application (delivery) | done | — |
+| `12.2-delivery-http` | API de entregadores e entregas | adapters/out/postgres + adapters/inbound/http (delivery) | done | `12.1-delivery-domain` |
 | `12.3-delivery-runs` | Saídas com paradas em ordem | vertical (delivery) | draft | `12.2-delivery-http` |
 | `12.4-courier-link` | Página do entregador por link | vertical (delivery) | draft | `12.3-delivery-runs` |
 | `12.5-delivery-orders-from-pos` | Entregas trazidas do PDV | vertical (delivery) + pos (fachada) | draft | `10.3-eyemobile-connection`, `12.2-delivery-http` |
-| `13.1-billing-domain` | Plano e assinatura | domain + application (billing) | draft | — |
-| `13.2-billing-http` | API da assinatura e pagamento marcado pelo admin | adapters/out/postgres + adapters/inbound/http (billing) | draft | `13.1-billing-domain` |
+| `13.1-billing-domain` | Plano e assinatura | domain + application (billing) | done | — |
+| `13.2-billing-http` | API da assinatura e pagamento marcado pelo admin | adapters/out/postgres + adapters/inbound/http (billing) | done | `13.1-billing-domain` |
 | `13.3-payment-gateway-adapter` | Cobrança pelo provedor de pagamento | vertical (billing) | draft | `13.2-billing-http` |
 | `13.4-overdue-access-policy` | Acesso do restaurante em atraso | vertical (billing) + shared/infrastructure/http | draft | `13.2-billing-http` |
 | `13.5-self-signup` | Cadastro público do restaurante | vertical (billing) + identity (fachada) | draft | `13.2-billing-http` |
-| `13.6-module-settings` | Módulos ligados por restaurante | vertical (identity) | draft | `2.7-identity-application-authorization` |
+| `13.6-module-settings` | Módulos ligados por restaurante | vertical (identity) | done | `2.7-identity-application-authorization` |
 
 **Legenda de status (Stage):** `draft`, `in_progress`, `review`, `done`, `archived`.
 
@@ -607,6 +607,18 @@ esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que em
 | 2026-12-28 | Steps 9–13 decompostos em 29 Stages em `draft` (9.1 → 13.6), com escopo, ondas de paralelismo e premissas; seis bounded contexts declarados e ADR 0.0.0034 (dono de cada dado). ASSUM-2 respondida em parte: a API do Eyemobile é pública e documentada, falta a chave do restaurante | Decomposição pedida na issue #330 |
 | 2026-12-28 | Stage `9.1-catalog-products` concluída (`done`): BC `catalog` com produto (nome, grupo, ativo, código no PDV), rotas de cadastro, edição e lista, fachada de leitura e permissão `manage_products` (ADRs 9.1.0001 e 9.1.0002, migration `0013`). Step 9 passa a `in_progress` | Execução da Stage 9.1 — issue #340 |
 | 2026-12-28 | Stage `9.2-inventory-ledger` concluída (`done`): cria o BC `inventory` com insumos, livro de lançamentos só de acréscimo, contagem, estorno e saldo por unidade; doc de domínio `inventory/stock-ledger.md`, ADRs 9.2.0001 e 9.2.0002 | Execução da Stage 9.2 — issue #341 |
+| 2026-12-28 | Stage `10.1-daily-sales-import` concluída (`done`): cria o BC `pos` com a venda do dia por unidade e código do PDV, importada de um CSV em modelo nosso; reimportar o dia substitui; totais do dia e do mês, fachada de leitura e permissão `manage_sales` (ADRs 10.1.0001 a 10.1.0003, migration `0016`); doc de domínio `pos/daily-sales.md` | Execução da Stage 10.1 — issue #353 |
+| 2026-12-28 | Stage `11.3-digital-menu` concluída (`done`): preço, descrição, ordem e "no cardápio" por produto, esgotado por unidade, rotas da equipe, `CatalogReadFacade.read_unit_menu` e a permissão `operate_menu`; doc de domínio `catalog/menu.md`, ADRs 11.3.0001 e 11.3.0002, migration `0021`. Step 11 passa a `in_progress` | Execução da Stage 11.3 — issue #360 |
+| 2026-12-28 | Stage `11.1-ordering-domain` concluída (`done`): cria o BC `ordering` com mesa, atendimento e pedido (domínio, dez use cases e os ports), doc de domínio `ordering/table-orders.md` e as permissões `operate_ordering` e `manage_tables` (ADRs 11.1.0001 e 11.1.0002). Step 11 passa a `in_progress` | Execução da Stage 11.1 — issue #354 |
+| 2026-12-28 | Stage `11.2-ordering-staff-api` concluída (`done`): persistência de `ordering` (migration `0017`), dez rotas da equipe sob `/units/{unit_id}`, `AccessGuard` sobre a fachada de identity e o cardápio provisório que devolve o nome e o preço do pedido (ADR 11.2.0001) | Execução da Stage 11.2 — issue #354 |
+| 2026-12-28 | Stage `13.1-billing-domain` concluída (`done`): cria o BC `billing` com plano, assinatura, período e pagamento, o estado calculado pelas datas, a fachada de leitura do estado e o port do provedor de cobrança (cartão, Pix e boleto) com fake e leis; doc de domínio `billing/subscription.md`, ADRs 13.1.0001 a 13.1.0003. Step 13 passa a `in_progress` | Execução da Stage 13.1 — issue #356 |
+| 2026-12-28 | Stage `13.2-billing-http` concluída (`done`): o dono vê a assinatura, o admin da plataforma lista todas e marca pagamento recebido por fora, com o período pago no endereço; migration `0019` sem preencher linha para quem já existia, `IdentityRestaurantFacade` em identity e preço só por configuração; ADR 13.2.0001 | Execução da Stage 13.2 — issue #356 |
+| 2026-12-28 | Stage `12.1-delivery-domain` concluída (`done`): cria o BC `delivery` com entregador e entrega da unidade, transições de estado sob versão e prazo de guarda de 90 dias para o dado do cliente; doc de domínio `delivery/own-deliveries.md`, ADRs 12.1.0001 e 12.1.0002 | Execução da Stage 12.1 — issue #355 |
+| 2026-12-28 | Stage `12.2-delivery-http` concluída (`done`): persistência (`0018_delivery`), rotas de entregadores e entregas por unidade, permissão `manage_deliveries` e comando que apaga o dado de cliente vencido; ADR 12.2.0001 | Execução da Stage 12.2 — issue #355 |
+| 2026-12-28 | Stage `9.3-nfe-xml-reader` concluída (`done`): port `InvoiceReader` e adapter que lê o XML da NF-e 4.00 como entrada hostil (`defusedxml` sem DTD, limite de 1 MiB) e só aceita nota de venda autorizada (ADR 9.3.0001) | Execução da Stage 9.3 — issue #352 |
+| 2026-12-28 | Stage `9.4-invoice-receiving` concluída (`done`): prévia, ligação do item do fornecedor ao insumo com fator lembrado por unidade, entrada da nota inteira uma vez no restaurante e estorno da nota inteira (ADRs 9.4.0001 e 9.4.0002, migration `0015`); doc de domínio `inventory/stock-ledger.md` §8 | Execução da Stage 9.4 — issue #352 |
+| 2026-12-28 | Stage `13.6-module-settings` concluída (`done`): módulos ligados por restaurante em `identity`, com leitura por todo papel, troca só pelo dono sobre a versão esperada e default no código; migration `0023` e ADR 13.6.0001 | Execução da Stage 13.6 — issue #358 |
+| 2026-12-28 | Stage `9.5-recipes` concluída (`done`): ficha técnica por produto em `inventory`, gravada inteira sob versão, lista dos produtos ativos sem ficha, cálculo do consumo pela venda e recusa de apagar insumo em ficha; o produto vem da fachada de `catalog`; doc de domínio `inventory/recipes.md`, ADR 9.5.0001, migration `0022` | Execução da Stage 9.5 — issue #359 |
 
 ## Próxima revisão de roadmap
 

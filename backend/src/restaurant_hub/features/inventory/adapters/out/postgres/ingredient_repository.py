@@ -10,18 +10,22 @@ from sqlalchemy.exc import IntegrityError
 from restaurant_hub.features.inventory.adapters.out.postgres import mappers
 from restaurant_hub.features.inventory.adapters.out.postgres.integrity_errors import violates
 from restaurant_hub.features.inventory.adapters.out.postgres.tables import (
+    FK_RECIPE_ITEMS_INGREDIENT,
     FK_STOCK_ENTRIES_INGREDIENT,
     UQ_INGREDIENTS_TENANT_NAME,
     ingredients,
+    recipe_items,
 )
 from restaurant_hub.features.inventory.application.errors import (
     DuplicateIngredientNameError,
+    IngredientInRecipeError,
     IngredientInUseError,
     IngredientNotFoundError,
 )
 from restaurant_hub.features.inventory.domain.entities.ingredient import Ingredient
 from restaurant_hub.features.inventory.domain.value_objects.identifiers import (
     IngredientId,
+    ProductId,
     TenantId,
 )
 
@@ -84,7 +88,7 @@ class PostgresIngredientRepository:
             raise IngredientNotFoundError(ingredient.id)
 
     def delete(self, tenant_id: TenantId, ingredient_id: IngredientId) -> None:
-        """L-IN5 — a FK `RESTRICT` do livro recusa, inclusive contra lançamento concorrente."""
+        """L-IN5 — as FKs `RESTRICT` do livro e da ficha recusam, também sob concorrência."""
         try:
             with self._engine.begin() as connection:
                 deleted = connection.execute(
@@ -93,8 +97,26 @@ class PostgresIngredientRepository:
                     )
                 ).rowcount
         except IntegrityError as error:
-            if violates(error, FK_STOCK_ENTRIES_INGREDIENT):
-                raise IngredientInUseError(ingredient_id) from error
-            raise
+            in_recipe = violates(error, FK_RECIPE_ITEMS_INGREDIENT)
+            if not in_recipe and not violates(error, FK_STOCK_ENTRIES_INGREDIENT):
+                raise
+            # O banco acusa uma FK só, a primeira que confere; a ficha é procurada nos dois casos.
+            product_ids = self._product_ids_using(tenant_id, ingredient_id)
+            if in_recipe or product_ids:
+                raise IngredientInRecipeError(ingredient_id, product_ids) from error
+            raise IngredientInUseError(ingredient_id) from error
         if not deleted:
             raise IngredientNotFoundError(ingredient_id)
+
+    def _product_ids_using(
+        self, tenant_id: TenantId, ingredient_id: IngredientId
+    ) -> frozenset[ProductId]:
+        """Os produtos cuja ficha técnica usa o insumo."""
+        with self._engine.connect() as connection:
+            found = connection.scalars(
+                select(recipe_items.c.product_id).where(
+                    recipe_items.c.tenant_id == tenant_id,
+                    recipe_items.c.ingredient_id == ingredient_id,
+                )
+            ).all()
+        return frozenset(ProductId(raw) for raw in found)

@@ -595,6 +595,9 @@ class TestReexportacao:
             "EmailAlreadyRegisteredError",
             "IdentityAccessFacade",
             "IdentityFacade",
+            # Stage 13.2 — nome e número de unidades (ADR 13.2.0001).
+            "IdentityRestaurantFacade",
+            "RestaurantSize",
             # Issue #198 — a leitura do fuso da unidade (ADR 4.1.0005).
             "IdentityUnitFacade",
             "InvalidEmailError",

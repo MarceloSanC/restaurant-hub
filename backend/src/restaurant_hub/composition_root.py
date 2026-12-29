@@ -43,6 +43,40 @@ from typing import Any
 
 from fastapi import APIRouter, FastAPI
 
+# --- billing (Stage 13.2) — adapters, o guard e os três use cases, num bloco próprio
+from restaurant_hub.features.billing.adapters.inbound.http import (
+    dependencies as billing_dependencies_module,
+)
+from restaurant_hub.features.billing.adapters.inbound.http import (
+    error_handlers as billing_error_handlers_module,
+)
+from restaurant_hub.features.billing.adapters.inbound.http import (
+    router as billing_router_module,
+)
+from restaurant_hub.features.billing.adapters.out.identity.local_access_guard import (
+    LocalAccessGuard as BillingLocalAccessGuard,
+)
+from restaurant_hub.features.billing.adapters.out.identity.local_restaurant_directory import (
+    LocalRestaurantDirectory,
+)
+from restaurant_hub.features.billing.adapters.out.postgres.subscription_repository import (
+    PostgresSubscriptionRepository,
+)
+from restaurant_hub.features.billing.application.ports.out.access_guard import (
+    AccessGuard as BillingAccessGuard,
+)
+from restaurant_hub.features.billing.application.use_cases.get_subscription import (
+    GetSubscriptionUseCase,
+)
+from restaurant_hub.features.billing.application.use_cases.list_subscriptions import (
+    ListSubscriptionsUseCase,
+)
+from restaurant_hub.features.billing.application.use_cases.record_payment import (
+    RecordPaymentUseCase,
+)
+from restaurant_hub.features.billing.domain.value_objects.money import Money
+from restaurant_hub.features.billing.domain.value_objects.plan import Plan
+
 # --- catalog (Stage 9.1) — adapters, o guard e os três use cases, num bloco próprio
 from restaurant_hub.features.catalog.adapters.inbound.http import (
     dependencies as catalog_dependencies_module,
@@ -56,18 +90,86 @@ from restaurant_hub.features.catalog.adapters.inbound.http import (
 from restaurant_hub.features.catalog.adapters.out.identity.local_access_guard import (
     LocalAccessGuard as CatalogLocalAccessGuard,
 )
+from restaurant_hub.features.catalog.adapters.out.postgres.menu_repository import (
+    PostgresMenuRepository,
+)
 from restaurant_hub.features.catalog.adapters.out.postgres.product_repository import (
     PostgresProductRepository,
 )
+from restaurant_hub.features.catalog.application.facade import CatalogReadFacade
 from restaurant_hub.features.catalog.application.ports.out.access_guard import (
     AccessGuard as CatalogAccessGuard,
 )
 from restaurant_hub.features.catalog.application.use_cases.create_product import (
     CreateProductUseCase,
 )
+from restaurant_hub.features.catalog.application.use_cases.edit_menu_item import (
+    EditMenuItemUseCase,
+)
+from restaurant_hub.features.catalog.application.use_cases.get_unit_menu import GetUnitMenuUseCase
+from restaurant_hub.features.catalog.application.use_cases.list_menu_items import (
+    ListMenuItemsUseCase,
+)
 from restaurant_hub.features.catalog.application.use_cases.list_products import ListProductsUseCase
+from restaurant_hub.features.catalog.application.use_cases.set_sold_out import SetSoldOutUseCase
 from restaurant_hub.features.catalog.application.use_cases.update_product import (
     UpdateProductUseCase,
+)
+
+# --- delivery (Stage 12.2) — adapters, o guard e os use cases, num bloco próprio
+from restaurant_hub.features.delivery.adapters.inbound.http import (
+    dependencies as delivery_dependencies_module,
+)
+from restaurant_hub.features.delivery.adapters.inbound.http import (
+    error_handlers as delivery_error_handlers_module,
+)
+from restaurant_hub.features.delivery.adapters.inbound.http import (
+    router as delivery_router_module,
+)
+from restaurant_hub.features.delivery.adapters.out.identity.local_access_guard import (
+    LocalAccessGuard as DeliveryLocalAccessGuard,
+)
+from restaurant_hub.features.delivery.adapters.out.identity.local_unit_timezone_reader import (
+    LocalUnitTimezoneReader,
+)
+from restaurant_hub.features.delivery.adapters.out.postgres.courier_repository import (
+    PostgresCourierRepository,
+)
+from restaurant_hub.features.delivery.adapters.out.postgres.delivery_repository import (
+    PostgresDeliveryRepository,
+)
+from restaurant_hub.features.delivery.application.ports.out.access_guard import (
+    AccessGuard as DeliveryAccessGuard,
+)
+from restaurant_hub.features.delivery.application.use_cases.complete_delivery import (
+    CompleteDeliveryUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.create_courier import (
+    CreateCourierUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.create_delivery import (
+    CreateDeliveryUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.dispatch_delivery import (
+    DispatchDeliveryUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.erase_customer_data import (
+    EraseCustomerDataUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.fail_delivery import (
+    FailDeliveryUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.list_couriers import (
+    ListCouriersUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.list_deliveries import (
+    ListDeliveriesUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.update_courier import (
+    UpdateCourierUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.update_delivery import (
+    UpdateDeliveryUseCase,
 )
 from restaurant_hub.features.identity.adapters.inbound.http import (
     dependencies as dependencies_module,
@@ -76,6 +178,9 @@ from restaurant_hub.features.identity.adapters.inbound.http import (
     error_handlers as error_handlers_module,
 )
 from restaurant_hub.features.identity.adapters.inbound.http import router as router_module
+from restaurant_hub.features.identity.adapters.out.postgres.module_settings_repository import (
+    PostgresModuleSettingsRepository,
+)
 from restaurant_hub.features.identity.adapters.out.postgres.password_setup_token_repository import (
     PostgresPasswordSetupTokenRepository,
 )
@@ -106,6 +211,8 @@ from restaurant_hub.features.identity.adapters.out.security.setup_token_issuer i
 from restaurant_hub.features.identity.application.facade import (
     IdentityAccessFacade,
     IdentityFacade,
+    IdentityRestaurantFacade,
+    IdentityUnitFacade,
 )
 from restaurant_hub.features.identity.application.use_cases.authenticate_user import (
     AuthenticateUserUseCase,
@@ -134,8 +241,14 @@ from restaurant_hub.features.identity.application.use_cases.get_account_role imp
 from restaurant_hub.features.identity.application.use_cases.get_login_emails import (
     GetLoginEmailsUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.get_module_settings import (
+    GetModuleSettingsUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.get_my_account import (
     GetMyAccountUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.get_unit_timezone import (
+    GetUnitTimezoneUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.invite_owner import (
     InviteOwnerUseCase,
@@ -154,6 +267,9 @@ from restaurant_hub.features.identity.application.use_cases.provision_account im
 )
 from restaurant_hub.features.identity.application.use_cases.provision_restaurant import (
     ProvisionRestaurantUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.read_restaurant_directory import (
+    ReadRestaurantDirectoryUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.refresh_session import (
     RefreshSessionUseCase,
@@ -176,11 +292,14 @@ from restaurant_hub.features.identity.application.use_cases.set_password_with_to
 from restaurant_hub.features.identity.application.use_cases.start_impersonation import (
     StartImpersonationUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.update_module_settings import (
+    UpdateModuleSettingsUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.update_user_access import (
     UpdateUserAccessUseCase,
 )
 
-# --- inventory (Stage 9.2) — adapters, o guard e os use cases, num bloco próprio
+# --- inventory (Stages 9.2 e 9.4) — adapters, o guard e os use cases, num bloco próprio
 from restaurant_hub.features.inventory.adapters.inbound.http import (
     dependencies as inventory_dependencies_module,
 )
@@ -188,16 +307,32 @@ from restaurant_hub.features.inventory.adapters.inbound.http import (
     error_handlers as inventory_error_handlers_module,
 )
 from restaurant_hub.features.inventory.adapters.inbound.http import (
+    invoices_router as inventory_invoices_router_module,
+)
+from restaurant_hub.features.inventory.adapters.inbound.http import (
     router as inventory_router_module,
+)
+from restaurant_hub.features.inventory.adapters.out.catalog.local_product_read_adapter import (
+    LocalProductReadAdapter,
 )
 from restaurant_hub.features.inventory.adapters.out.identity.local_access_guard import (
     LocalAccessGuard as InventoryLocalAccessGuard,
 )
+from restaurant_hub.features.inventory.adapters.out.nfe.xml_invoice_reader import XmlInvoiceReader
 from restaurant_hub.features.inventory.adapters.out.postgres.ingredient_repository import (
     PostgresIngredientRepository,
 )
+from restaurant_hub.features.inventory.adapters.out.postgres.invoice_repository import (
+    PostgresInvoiceRepository,
+)
+from restaurant_hub.features.inventory.adapters.out.postgres.recipe_repository import (
+    PostgresRecipeRepository,
+)
 from restaurant_hub.features.inventory.adapters.out.postgres.stock_entry_repository import (
     PostgresStockEntryRepository,
+)
+from restaurant_hub.features.inventory.adapters.out.postgres.supplier_item_link_repository import (
+    PostgresSupplierItemLinkRepository,
 )
 from restaurant_hub.features.inventory.application.ports.out.access_guard import (
     AccessGuard as InventoryAccessGuard,
@@ -208,11 +343,27 @@ from restaurant_hub.features.inventory.application.use_cases.create_ingredient i
 from restaurant_hub.features.inventory.application.use_cases.delete_ingredient import (
     DeleteIngredientUseCase,
 )
+from restaurant_hub.features.inventory.application.use_cases.get_recipe import GetRecipeUseCase
+from restaurant_hub.features.inventory.application.use_cases.link_supplier_item import (
+    LinkSupplierItemUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.list_invoices import (
+    ListInvoicesUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.list_products_without_recipe import (
+    ListProductsWithoutRecipeUseCase,
+)
 from restaurant_hub.features.inventory.application.use_cases.list_stock import (
     ListStockUseCase,
 )
 from restaurant_hub.features.inventory.application.use_cases.list_stock_entries import (
     ListStockEntriesUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.preview_invoice import (
+    PreviewInvoiceUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.receive_invoice import (
+    ReceiveInvoiceUseCase,
 )
 from restaurant_hub.features.inventory.application.use_cases.record_count import (
     RecordCountUseCase,
@@ -228,6 +379,99 @@ from restaurant_hub.features.inventory.application.use_cases.rename_ingredient i
 )
 from restaurant_hub.features.inventory.application.use_cases.reverse_entry import (
     ReverseEntryUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.reverse_invoice import (
+    ReverseInvoiceUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.save_recipe import SaveRecipeUseCase
+
+# --- ordering (Stage 11.2) — adapters, o guard e os use cases, num bloco próprio
+from restaurant_hub.features.ordering.adapters.inbound.http import (
+    dependencies as ordering_dependencies_module,
+)
+from restaurant_hub.features.ordering.adapters.inbound.http import (
+    error_handlers as ordering_error_handlers_module,
+)
+from restaurant_hub.features.ordering.adapters.inbound.http import (
+    router as ordering_router_module,
+)
+from restaurant_hub.features.ordering.adapters.out.identity.local_access_guard import (
+    LocalAccessGuard as OrderingLocalAccessGuard,
+)
+from restaurant_hub.features.ordering.adapters.out.menu.informed_menu import (
+    InformedMenu,
+)
+from restaurant_hub.features.ordering.adapters.out.postgres.dining_table_repository import (
+    PostgresDiningTableRepository,
+)
+from restaurant_hub.features.ordering.adapters.out.postgres.order_repository import (
+    PostgresOrderRepository,
+)
+from restaurant_hub.features.ordering.adapters.out.postgres.table_service_repository import (
+    PostgresTableServiceRepository,
+)
+from restaurant_hub.features.ordering.adapters.out.security.random_table_code_generator import (
+    RandomTableCodeGenerator,
+)
+from restaurant_hub.features.ordering.application.ports.out.access_guard import (
+    AccessGuard as OrderingAccessGuard,
+)
+from restaurant_hub.features.ordering.application.use_cases.change_order_status import (
+    ChangeOrderStatusUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.close_table_service import (
+    CloseTableServiceUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.create_table import (
+    CreateTableUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.get_table_service import (
+    GetTableServiceUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.list_kitchen_queue import (
+    ListKitchenQueueUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.list_tables import (
+    ListTablesUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.open_table_service import (
+    OpenTableServiceUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.place_order import (
+    PlaceOrderUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.rotate_table_code import (
+    RotateTableCodeUseCase,
+)
+from restaurant_hub.features.ordering.application.use_cases.update_table import (
+    UpdateTableUseCase,
+)
+
+# --- pos (Stage 10.1) — adapters, o guard e os use cases, num bloco próprio
+from restaurant_hub.features.pos.adapters.inbound.http import (
+    dependencies as pos_dependencies_module,
+)
+from restaurant_hub.features.pos.adapters.inbound.http import (
+    error_handlers as pos_error_handlers_module,
+)
+from restaurant_hub.features.pos.adapters.inbound.http import (
+    router as pos_router_module,
+)
+from restaurant_hub.features.pos.adapters.out.identity.local_access_guard import (
+    LocalAccessGuard as PosLocalAccessGuard,
+)
+from restaurant_hub.features.pos.adapters.out.postgres.sales_day_repository import (
+    PostgresSalesDayRepository,
+)
+from restaurant_hub.features.pos.application.ports.out.access_guard import (
+    AccessGuard as PosAccessGuard,
+)
+from restaurant_hub.features.pos.application.use_cases.import_sales_file import (
+    ImportSalesFileUseCase,
+)
+from restaurant_hub.features.pos.application.use_cases.read_sales_day import ReadSalesDayUseCase
+from restaurant_hub.features.pos.application.use_cases.read_sales_month import (
+    ReadSalesMonthUseCase,
 )
 
 # --- scheduling (Stages 4.4 e 4.5) — adapters, o guard e os sete use cases, num bloco próprio
@@ -255,6 +499,7 @@ from restaurant_hub.features.scheduling.adapters.out.postgres.schedule_repositor
 from restaurant_hub.features.scheduling.adapters.out.staff.local_staff_read_adapter import (
     LocalStaffReadAdapter,
 )
+from restaurant_hub.features.scheduling.application.facade import ScheduleReadFacade
 from restaurant_hub.features.scheduling.application.ports.out.access_guard import (
     AccessGuard as SchedulingAccessGuard,
 )
@@ -380,6 +625,60 @@ from restaurant_hub.features.staff.application.use_cases.set_job_function_units 
 from restaurant_hub.features.staff.application.use_cases.unlink_login import (
     UnlinkLoginUseCase,
 )
+
+# --- timeclock (Stage 7.4) — adapters, o guard e os use cases, num bloco próprio; sem rota
+from restaurant_hub.features.timeclock.adapters.out.controlid.configured_sources import (
+    ConfiguredSources,
+)
+from restaurant_hub.features.timeclock.adapters.out.controlid.rhid_client import RhidClient
+from restaurant_hub.features.timeclock.adapters.out.controlid.rhid_time_record_source import (
+    RhidTimeRecordSource,
+)
+from restaurant_hub.features.timeclock.adapters.out.identity.local_access_guard import (
+    LocalAccessGuard as TimeclockLocalAccessGuard,
+)
+from restaurant_hub.features.timeclock.adapters.out.identity.local_unit_timezone import (
+    LocalUnitTimezone,
+)
+from restaurant_hub.features.timeclock.adapters.out.postgres.clock_person_link_repository import (
+    PostgresClockPersonLinkRepository,
+)
+from restaurant_hub.features.timeclock.adapters.out.postgres.time_record_repository import (
+    PostgresTimeRecordRepository,
+)
+from restaurant_hub.features.timeclock.adapters.out.postgres.tolerance_config_repository import (
+    PostgresToleranceConfigRepository,
+)
+from restaurant_hub.features.timeclock.adapters.out.scheduling.local_schedule_read_adapter import (
+    LocalScheduleReadAdapter,
+)
+from restaurant_hub.features.timeclock.adapters.out.staff.local_staff_read_adapter import (
+    LocalStaffReadAdapter as TimeclockLocalStaffReadAdapter,
+)
+from restaurant_hub.features.timeclock.application.ports.out.access_guard import (
+    AccessGuard as TimeclockAccessGuard,
+)
+from restaurant_hub.features.timeclock.application.use_cases.get_attendance import (
+    GetAttendanceUseCase,
+)
+from restaurant_hub.features.timeclock.application.use_cases.get_tolerances import (
+    GetTolerancesUseCase,
+)
+from restaurant_hub.features.timeclock.application.use_cases.link_clock_person import (
+    LinkClockPersonUseCase,
+)
+from restaurant_hub.features.timeclock.application.use_cases.list_clock_people import (
+    ListClockPeopleUseCase,
+)
+from restaurant_hub.features.timeclock.application.use_cases.sync_time_records import (
+    SyncTimeRecordsUseCase,
+)
+from restaurant_hub.features.timeclock.application.use_cases.unlink_clock_person import (
+    UnlinkClockPersonUseCase,
+)
+from restaurant_hub.features.timeclock.application.use_cases.update_tolerances import (
+    UpdateTolerancesUseCase,
+)
 from restaurant_hub.shared.application.ports.out.email_sender import EmailSender
 from restaurant_hub.shared.infrastructure.clock.system_clock import SystemClock
 from restaurant_hub.shared.infrastructure.config.settings import Settings, get_settings
@@ -424,6 +723,9 @@ class ApplicationDependencies:
     # chamava `in` (inalcançável por import estático); a #45 o tornou importável
     # e a #47, que moveu o consumidor, o anotou.
     identity_guard: dependencies_module.IdentityGuard
+    # Stage 13.6 — os módulos ligados do restaurante (ADR 13.6.0001).
+    identity_get_module_settings: GetModuleSettingsUseCase
+    identity_update_module_settings: UpdateModuleSettingsUseCase
 
     # --- staff (Stage 3.3) ---------------------------------------------------
     #
@@ -516,6 +818,11 @@ class ApplicationDependencies:
     catalog_create_product: CreateProductUseCase
     catalog_list_products: ListProductsUseCase
     catalog_update_product: UpdateProductUseCase
+    # Stage 11.3: o cardápio.
+    catalog_edit_menu_item: EditMenuItemUseCase
+    catalog_get_unit_menu: GetUnitMenuUseCase
+    catalog_list_menu_items: ListMenuItemsUseCase
+    catalog_set_sold_out: SetSoldOutUseCase
     # Anotado com o **port**, como os guards de staff e de scheduling.
     catalog_access_guard: CatalogAccessGuard
 
@@ -529,8 +836,73 @@ class ApplicationDependencies:
     inventory_record_receipt: RecordReceiptUseCase
     inventory_rename_ingredient: RenameIngredientUseCase
     inventory_reverse_entry: ReverseEntryUseCase
+    # Stage 9.5: a ficha técnica.
+    inventory_get_recipe: GetRecipeUseCase
+    inventory_list_products_without_recipe: ListProductsWithoutRecipeUseCase
+    inventory_save_recipe: SaveRecipeUseCase
     # Anotado com o port, como o guard dos outros BCs: é o consumido pela borda.
     inventory_access_guard: InventoryAccessGuard
+
+    # --- pos (Stage 10.1) ----------------------------------------------------
+    pos_import_sales_file: ImportSalesFileUseCase
+    pos_read_sales_day: ReadSalesDayUseCase
+    pos_read_sales_month: ReadSalesMonthUseCase
+    # Anotado com o port, como o guard dos outros BCs: é o consumido pela borda.
+    pos_access_guard: PosAccessGuard
+
+    # --- ordering (Stage 11.2) -----------------------------------------------
+    ordering_change_order_status: ChangeOrderStatusUseCase
+    ordering_close_table_service: CloseTableServiceUseCase
+    ordering_create_table: CreateTableUseCase
+    ordering_get_table_service: GetTableServiceUseCase
+    ordering_list_kitchen_queue: ListKitchenQueueUseCase
+    ordering_list_tables: ListTablesUseCase
+    ordering_open_table_service: OpenTableServiceUseCase
+    ordering_place_order: PlaceOrderUseCase
+    ordering_rotate_table_code: RotateTableCodeUseCase
+    ordering_update_table: UpdateTableUseCase
+    # Anotado com o port, como o guard dos outros BCs: é o consumido pela borda.
+    ordering_access_guard: OrderingAccessGuard
+
+    # --- billing (Stage 13.2) ------------------------------------------------
+    billing_get_subscription: GetSubscriptionUseCase
+    billing_list_subscriptions: ListSubscriptionsUseCase
+    billing_record_payment: RecordPaymentUseCase
+    # Anotado com o port, como o guard dos outros BCs.
+    billing_access_guard: BillingAccessGuard
+
+    # --- timeclock (Stage 7.4) -----------------------------------------------
+    timeclock_get_attendance: GetAttendanceUseCase
+    timeclock_get_tolerances: GetTolerancesUseCase
+    timeclock_link_clock_person: LinkClockPersonUseCase
+    timeclock_list_clock_people: ListClockPeopleUseCase
+    timeclock_sync_time_records: SyncTimeRecordsUseCase
+    timeclock_unlink_clock_person: UnlinkClockPersonUseCase
+    timeclock_update_tolerances: UpdateTolerancesUseCase
+    # Anotado com o port, como o guard dos outros BCs: é o que a borda da 7.5 vai consumir.
+    timeclock_access_guard: TimeclockAccessGuard
+
+    # --- delivery (Stage 12.2) ------------------------------------------------
+    delivery_create_courier: CreateCourierUseCase
+    delivery_update_courier: UpdateCourierUseCase
+    delivery_list_couriers: ListCouriersUseCase
+    delivery_create_delivery: CreateDeliveryUseCase
+    delivery_update_delivery: UpdateDeliveryUseCase
+    delivery_dispatch_delivery: DispatchDeliveryUseCase
+    delivery_complete_delivery: CompleteDeliveryUseCase
+    delivery_fail_delivery: FailDeliveryUseCase
+    delivery_list_deliveries: ListDeliveriesUseCase
+    # Sem rota: roda pelo comando `scripts/erase_delivery_customer_data.py` (ADR 12.1.0002).
+    delivery_erase_customer_data: EraseCustomerDataUseCase
+    # Anotado com o port, como o guard dos outros BCs.
+    delivery_access_guard: DeliveryAccessGuard
+
+    # --- inventory, nota de compra (Stage 9.4) --------------------------------
+    inventory_link_supplier_item: LinkSupplierItemUseCase
+    inventory_list_invoices: ListInvoicesUseCase
+    inventory_preview_invoice: PreviewInvoiceUseCase
+    inventory_receive_invoice: ReceiveInvoiceUseCase
+    inventory_reverse_invoice: ReverseInvoiceUseCase
 
     # --- operação (issue #329) -----------------------------------------------
     # A sonda do `GET /health`, com `Engine` próprio (ADR 0.0.0033).
@@ -564,7 +936,7 @@ class HttpWiring:
     dependency_overrides: dict[Callable[..., Any], Callable[..., Any]]
 
 
-def wire_dependencies(
+def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     settings: Settings | None = None,
     *,
     email_sender: EmailSender | None = None,
@@ -600,6 +972,7 @@ def wire_dependencies(
     sessions = PostgresSessionRepository(engine)
 
     setup_tokens = PostgresPasswordSetupTokenRepository(engine)
+    module_settings = PostgresModuleSettingsRepository(engine)
     # Stage 2.6 — a unidade de trabalho de identity sobre o MESMO `Engine` dos
     # repositórios acima: é chaveada por ele, e um repositório de outro engine
     # escreveria fora dela em silêncio (ADR 2.6.0001, concept 2.6 R7).
@@ -705,9 +1078,9 @@ def wire_dependencies(
     )
 
     # Catalog (Stage 9.1): o repositório sobre o **mesmo** `Engine`, e o `AccessGuard` sobre a
-    # mesma decisão de acesso e a mesma autenticação dos outros BCs. A `CatalogReadFacade` não é
-    # montada aqui: nenhum BC a consome ainda (o primeiro é a ficha técnica, Stage 9.5).
+    # mesma decisão de acesso e a mesma autenticação dos outros BCs.
     catalog_products = PostgresProductRepository(engine)
+    catalog_menu = PostgresMenuRepository(engine)
     catalog_access_guard = CatalogLocalAccessGuard(
         access=IdentityAccessFacade(authorize_action=authorize_action),
         authenticate_request=guard.authenticate_principal,
@@ -721,6 +1094,91 @@ def wire_dependencies(
         access=IdentityAccessFacade(authorize_action=authorize_action),
         authenticate_request=guard.authenticate_principal,
     )
+    # Ficha técnica (Stage 9.5): o produto vem da fachada de catalog, sobre a **mesma** instância
+    # de repositório das rotas de catalog.
+    inventory_recipes = PostgresRecipeRepository(engine)
+    inventory_products = LocalProductReadAdapter(
+        CatalogReadFacade(products=catalog_products, menu=catalog_menu)
+    )
+
+    # Pos (Stage 10.1): o repositório da venda e o `AccessGuard`, sobre os mesmos `Engine`,
+    # `AuthorizeActionUseCase` e `IdentityGuard` dos outros BCs.
+    pos_sales = PostgresSalesDayRepository(engine)
+    pos_access_guard = PosLocalAccessGuard(
+        access=IdentityAccessFacade(authorize_action=authorize_action),
+        authenticate_request=guard.authenticate_principal,
+    )
+
+    # Ordering (Stage 11.2): os três repositórios sobre o **mesmo** `Engine`, e o `AccessGuard`
+    # sobre a mesma decisão de acesso dos outros BCs. O `InformedMenu` é provisório: a Stage 11.4 o
+    # troca pelo adapter sobre a fachada de catalog (ADR 11.1.0001 §5).
+    ordering_tables = PostgresDiningTableRepository(engine)
+    ordering_services = PostgresTableServiceRepository(engine)
+    ordering_orders = PostgresOrderRepository(engine)
+    ordering_codes = RandomTableCodeGenerator()
+    ordering_access_guard = OrderingLocalAccessGuard(
+        access=IdentityAccessFacade(authorize_action=authorize_action),
+        authenticate_request=guard.authenticate_principal,
+    )
+
+    # Billing (Stage 13.2): o repositório sobre o **mesmo** `Engine`, o `AccessGuard` sobre a
+    # mesma decisão de acesso, e os restaurantes pela fachada de identity, sobre os **mesmos**
+    # repositórios das rotas dela. O plano é a configuração, conferida pelo domínio no boot. A
+    # `BillingReadFacade` não é montada aqui: o primeiro consumidor é a Stage 13.4.
+    billing_subscriptions = PostgresSubscriptionRepository(engine)
+    billing_restaurants = LocalRestaurantDirectory(
+        IdentityRestaurantFacade(ReadRestaurantDirectoryUseCase(restaurants, units))
+    )
+    billing_plan = Plan(
+        unit_price=Money(cfg.billing_unit_price) if cfg.billing_unit_price is not None else None,
+        trial_days=cfg.billing_trial_days,
+        overdue_grace_days=cfg.billing_overdue_grace_days,
+    )
+    billing_access_guard = BillingLocalAccessGuard(
+        access=IdentityAccessFacade(authorize_action=authorize_action),
+        authenticate_request=guard.authenticate_principal,
+    )
+
+    # Timeclock (Stage 7.4): três repositórios sobre o **mesmo** `Engine`, o relógio do RHiD sobre
+    # as fontes da configuração, e um gateway por vizinho lido (ADR 7.4.0002), cada um sobre a
+    # fachada do vizinho e os **mesmos** repositórios que servem as rotas dele.
+    timeclock_catalog = ConfiguredSources.from_declarations(cfg.timeclock_sources)
+    timeclock_source = RhidTimeRecordSource(
+        client=RhidClient(),
+        resolve_config=timeclock_catalog.resolve,
+        person_key=timeclock_catalog.person_key(cfg.timeclock_person_key),
+    )
+    timeclock_records = PostgresTimeRecordRepository(engine)
+    timeclock_links = PostgresClockPersonLinkRepository(engine)
+    timeclock_config = PostgresToleranceConfigRepository(engine)
+    # Uma `IdentityUnitFacade` só (ADR 4.1.0005), lida por timeclock e delivery.
+    unit_timezones = IdentityUnitFacade(get_unit_timezone=GetUnitTimezoneUseCase(units=units))
+    timeclock_timezones = LocalUnitTimezone(unit_timezones)
+    timeclock_staff = TimeclockLocalStaffReadAdapter(
+        StaffReadFacade(employees=staff_employees, job_functions=staff_job_functions)
+    )
+    timeclock_schedule = LocalScheduleReadAdapter(
+        ScheduleReadFacade(schedules=scheduling_schedules, config=scheduling_settings)
+    )
+    timeclock_access_guard = TimeclockLocalAccessGuard(
+        access=IdentityAccessFacade(authorize_action=authorize_action),
+        authenticate_request=guard.authenticate_principal,
+    )
+
+    # Delivery (Stage 12.2): os dois repositórios sobre o **mesmo** `Engine`, o `AccessGuard` como
+    # o dos outros BCs, e o fuso da unidade lido de identity, sobre o mesmo repositório de unidades.
+    delivery_couriers = PostgresCourierRepository(engine)
+    delivery_deliveries = PostgresDeliveryRepository(engine)
+    delivery_access_guard = DeliveryLocalAccessGuard(
+        access=IdentityAccessFacade(authorize_action=authorize_action),
+        authenticate_request=guard.authenticate_principal,
+    )
+    delivery_timezones = LocalUnitTimezoneReader(unit_timezones)
+
+    # Nota de compra (Stage 9.4): os repositórios sobre o mesmo `Engine`, e o leitor do XML.
+    inventory_invoices = PostgresInvoiceRepository(engine)
+    inventory_links = PostgresSupplierItemLinkRepository(engine)
+    inventory_invoice_reader = XmlInvoiceReader()
 
     return ApplicationDependencies(
         identity_authenticate_user=AuthenticateUserUseCase(
@@ -868,6 +1326,12 @@ def wire_dependencies(
         ),
         identity_authorize_action=authorize_action,
         identity_guard=guard,
+        identity_get_module_settings=GetModuleSettingsUseCase(
+            module_settings=module_settings, authorizer=authorize_action
+        ),
+        identity_update_module_settings=UpdateModuleSettingsUseCase(
+            module_settings=module_settings, authorizer=authorize_action
+        ),
         staff_create_job_function=CreateJobFunctionUseCase(
             job_functions=staff_job_functions, id_generator=id_generator, guard=staff_access_guard
         ),
@@ -1010,6 +1474,16 @@ def wire_dependencies(
         catalog_update_product=UpdateProductUseCase(
             products=catalog_products, guard=catalog_access_guard
         ),
+        catalog_edit_menu_item=EditMenuItemUseCase(
+            products=catalog_products, menu=catalog_menu, guard=catalog_access_guard
+        ),
+        catalog_get_unit_menu=GetUnitMenuUseCase(menu=catalog_menu, guard=catalog_access_guard),
+        catalog_list_menu_items=ListMenuItemsUseCase(
+            products=catalog_products, menu=catalog_menu, guard=catalog_access_guard
+        ),
+        catalog_set_sold_out=SetSoldOutUseCase(
+            products=catalog_products, menu=catalog_menu, guard=catalog_access_guard
+        ),
         catalog_access_guard=catalog_access_guard,
         inventory_create_ingredient=CreateIngredientUseCase(
             ingredients=inventory_ingredients,
@@ -1018,6 +1492,7 @@ def wire_dependencies(
         ),
         inventory_delete_ingredient=DeleteIngredientUseCase(
             ingredients=inventory_ingredients,
+            products=inventory_products,
             guard=inventory_access_guard,
         ),
         inventory_list_stock=ListStockUseCase(
@@ -1058,7 +1533,229 @@ def wire_dependencies(
             clock=clock,
             guard=inventory_access_guard,
         ),
+        inventory_get_recipe=GetRecipeUseCase(
+            recipes=inventory_recipes,
+            ingredients=inventory_ingredients,
+            products=inventory_products,
+            guard=inventory_access_guard,
+        ),
+        inventory_list_products_without_recipe=ListProductsWithoutRecipeUseCase(
+            recipes=inventory_recipes,
+            products=inventory_products,
+            guard=inventory_access_guard,
+        ),
+        inventory_save_recipe=SaveRecipeUseCase(
+            recipes=inventory_recipes,
+            ingredients=inventory_ingredients,
+            products=inventory_products,
+            guard=inventory_access_guard,
+        ),
         inventory_access_guard=inventory_access_guard,
+        pos_import_sales_file=ImportSalesFileUseCase(
+            sales=pos_sales, clock=clock, guard=pos_access_guard
+        ),
+        pos_read_sales_day=ReadSalesDayUseCase(sales=pos_sales, guard=pos_access_guard),
+        pos_read_sales_month=ReadSalesMonthUseCase(sales=pos_sales, guard=pos_access_guard),
+        pos_access_guard=pos_access_guard,
+        ordering_change_order_status=ChangeOrderStatusUseCase(
+            orders=ordering_orders,
+            clock=clock,
+            guard=ordering_access_guard,
+        ),
+        ordering_close_table_service=CloseTableServiceUseCase(
+            services=ordering_services,
+            clock=clock,
+            guard=ordering_access_guard,
+        ),
+        ordering_create_table=CreateTableUseCase(
+            tables=ordering_tables,
+            codes=ordering_codes,
+            ids=id_generator,
+            guard=ordering_access_guard,
+        ),
+        ordering_get_table_service=GetTableServiceUseCase(
+            services=ordering_services,
+            tables=ordering_tables,
+            orders=ordering_orders,
+            guard=ordering_access_guard,
+        ),
+        ordering_list_kitchen_queue=ListKitchenQueueUseCase(
+            orders=ordering_orders,
+            tables=ordering_tables,
+            guard=ordering_access_guard,
+        ),
+        ordering_list_tables=ListTablesUseCase(
+            tables=ordering_tables,
+            services=ordering_services,
+            guard=ordering_access_guard,
+        ),
+        ordering_open_table_service=OpenTableServiceUseCase(
+            services=ordering_services,
+            ids=id_generator,
+            clock=clock,
+            guard=ordering_access_guard,
+        ),
+        ordering_place_order=PlaceOrderUseCase(
+            orders=ordering_orders,
+            menu=InformedMenu(),
+            ids=id_generator,
+            clock=clock,
+            guard=ordering_access_guard,
+        ),
+        ordering_rotate_table_code=RotateTableCodeUseCase(
+            tables=ordering_tables,
+            codes=ordering_codes,
+            guard=ordering_access_guard,
+        ),
+        ordering_update_table=UpdateTableUseCase(
+            tables=ordering_tables,
+            guard=ordering_access_guard,
+        ),
+        ordering_access_guard=ordering_access_guard,
+        billing_get_subscription=GetSubscriptionUseCase(
+            subscriptions=billing_subscriptions,
+            restaurants=billing_restaurants,
+            plan=billing_plan,
+            clock=clock,
+            guard=billing_access_guard,
+        ),
+        billing_list_subscriptions=ListSubscriptionsUseCase(
+            subscriptions=billing_subscriptions,
+            restaurants=billing_restaurants,
+            plan=billing_plan,
+            clock=clock,
+            guard=billing_access_guard,
+        ),
+        billing_record_payment=RecordPaymentUseCase(
+            subscriptions=billing_subscriptions,
+            restaurants=billing_restaurants,
+            plan=billing_plan,
+            clock=clock,
+            guard=billing_access_guard,
+        ),
+        billing_access_guard=billing_access_guard,
+        timeclock_get_attendance=GetAttendanceUseCase(
+            schedule=timeclock_schedule,
+            staff=timeclock_staff,
+            records=timeclock_records,
+            links=timeclock_links,
+            catalog=timeclock_catalog,
+            config=timeclock_config,
+            timezones=timeclock_timezones,
+            guard=timeclock_access_guard,
+        ),
+        timeclock_get_tolerances=GetTolerancesUseCase(
+            config=timeclock_config, guard=timeclock_access_guard
+        ),
+        timeclock_link_clock_person=LinkClockPersonUseCase(
+            records=timeclock_records,
+            links=timeclock_links,
+            staff=timeclock_staff,
+            guard=timeclock_access_guard,
+        ),
+        timeclock_list_clock_people=ListClockPeopleUseCase(
+            source=timeclock_source,
+            catalog=timeclock_catalog,
+            records=timeclock_records,
+            links=timeclock_links,
+            timezones=timeclock_timezones,
+            guard=timeclock_access_guard,
+        ),
+        timeclock_sync_time_records=SyncTimeRecordsUseCase(
+            source=timeclock_source,
+            catalog=timeclock_catalog,
+            records=timeclock_records,
+            timezones=timeclock_timezones,
+            clock=clock,
+            guard=timeclock_access_guard,
+        ),
+        timeclock_unlink_clock_person=UnlinkClockPersonUseCase(
+            links=timeclock_links, guard=timeclock_access_guard
+        ),
+        timeclock_update_tolerances=UpdateTolerancesUseCase(
+            config=timeclock_config, guard=timeclock_access_guard
+        ),
+        timeclock_access_guard=timeclock_access_guard,
+        delivery_create_courier=CreateCourierUseCase(
+            couriers=delivery_couriers,
+            ids=id_generator,
+            guard=delivery_access_guard,
+        ),
+        delivery_update_courier=UpdateCourierUseCase(
+            couriers=delivery_couriers,
+            guard=delivery_access_guard,
+        ),
+        delivery_list_couriers=ListCouriersUseCase(
+            couriers=delivery_couriers,
+            guard=delivery_access_guard,
+        ),
+        delivery_create_delivery=CreateDeliveryUseCase(
+            deliveries=delivery_deliveries,
+            ids=id_generator,
+            clock=clock,
+            guard=delivery_access_guard,
+        ),
+        delivery_update_delivery=UpdateDeliveryUseCase(
+            deliveries=delivery_deliveries,
+            guard=delivery_access_guard,
+        ),
+        delivery_dispatch_delivery=DispatchDeliveryUseCase(
+            deliveries=delivery_deliveries,
+            couriers=delivery_couriers,
+            clock=clock,
+            guard=delivery_access_guard,
+        ),
+        delivery_complete_delivery=CompleteDeliveryUseCase(
+            deliveries=delivery_deliveries,
+            clock=clock,
+            guard=delivery_access_guard,
+        ),
+        delivery_fail_delivery=FailDeliveryUseCase(
+            deliveries=delivery_deliveries,
+            clock=clock,
+            guard=delivery_access_guard,
+        ),
+        delivery_list_deliveries=ListDeliveriesUseCase(
+            deliveries=delivery_deliveries,
+            timezones=delivery_timezones,
+            clock=clock,
+            guard=delivery_access_guard,
+        ),
+        delivery_erase_customer_data=EraseCustomerDataUseCase(
+            deliveries=delivery_deliveries,
+            clock=clock,
+        ),
+        delivery_access_guard=delivery_access_guard,
+        inventory_link_supplier_item=LinkSupplierItemUseCase(
+            links=inventory_links,
+            ingredients=inventory_ingredients,
+            guard=inventory_access_guard,
+        ),
+        inventory_list_invoices=ListInvoicesUseCase(
+            invoices=inventory_invoices,
+            guard=inventory_access_guard,
+        ),
+        inventory_preview_invoice=PreviewInvoiceUseCase(
+            reader=inventory_invoice_reader,
+            invoices=inventory_invoices,
+            links=inventory_links,
+            ingredients=inventory_ingredients,
+            guard=inventory_access_guard,
+        ),
+        inventory_receive_invoice=ReceiveInvoiceUseCase(
+            reader=inventory_invoice_reader,
+            invoices=inventory_invoices,
+            links=inventory_links,
+            ingredients=inventory_ingredients,
+            ids=id_generator,
+            clock=clock,
+            guard=inventory_access_guard,
+        ),
+        inventory_reverse_invoice=ReverseInvoiceUseCase(
+            invoices=inventory_invoices,
+            clock=clock,
+            guard=inventory_access_guard,
+        ),
         database_health_check=DatabaseHealthCheck(cfg.database_url),
     )
 
@@ -1096,6 +1793,8 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         router_module._get_request_password_reset: (lambda: deps.identity_request_password_reset),
         router_module._get_set_password_with_token: (lambda: deps.identity_set_password_with_token),
         router_module._get_guard: lambda: deps.identity_guard,
+        router_module._get_get_module_settings: lambda: deps.identity_get_module_settings,
+        router_module._get_update_module_settings: lambda: deps.identity_update_module_settings,
     }
 
     # As 17 entradas de staff: os 16 use cases mais o guard. Escritas uma a uma,
@@ -1178,13 +1877,17 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         }
     )
 
-    # As quatro entradas de catalog (Stage 9.1): o guard e os três use cases.
+    # Catalog (Stages 9.1 e 11.3): o guard e os use cases, um a um.
     overrides.update(
         {
             catalog_dependencies_module.get_access_guard: lambda: deps.catalog_access_guard,
             catalog_router_module._get_create_product: lambda: deps.catalog_create_product,
             catalog_router_module._get_list_products: lambda: deps.catalog_list_products,
             catalog_router_module._get_update_product: lambda: deps.catalog_update_product,
+            catalog_router_module._get_edit_menu_item: lambda: deps.catalog_edit_menu_item,
+            catalog_router_module._get_get_unit_menu: lambda: deps.catalog_get_unit_menu,
+            catalog_router_module._get_list_menu_items: lambda: deps.catalog_list_menu_items,
+            catalog_router_module._get_set_sold_out: lambda: deps.catalog_set_sold_out,
         }
     )
 
@@ -1211,6 +1914,98 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             inventory_router_module._get_reverse_entry: lambda: deps.inventory_reverse_entry,
         }
     )
+    # Inventory, ficha técnica (Stage 9.5).
+    overrides.update(
+        {
+            inventory_router_module._get_get_recipe: lambda: deps.inventory_get_recipe,
+            inventory_router_module._get_list_products_without_recipe: lambda: (
+                deps.inventory_list_products_without_recipe
+            ),
+            inventory_router_module._get_save_recipe: lambda: deps.inventory_save_recipe,
+        }
+    )
+
+    # Pos (Stage 10.1): o guard e os três use cases.
+    overrides.update(
+        {
+            pos_dependencies_module.get_access_guard: lambda: deps.pos_access_guard,
+            pos_router_module._get_import_sales_file: lambda: deps.pos_import_sales_file,
+            pos_router_module._get_read_sales_day: lambda: deps.pos_read_sales_day,
+            pos_router_module._get_read_sales_month: lambda: deps.pos_read_sales_month,
+        }
+    )
+
+    # Ordering (Stage 11.2): o guard e os use cases, um a um.
+    overrides.update(
+        {
+            ordering_dependencies_module.get_access_guard: lambda: deps.ordering_access_guard,
+            ordering_router_module._get_change_order_status: lambda: (
+                deps.ordering_change_order_status
+            ),
+            ordering_router_module._get_close_table_service: lambda: (
+                deps.ordering_close_table_service
+            ),
+            ordering_router_module._get_create_table: lambda: deps.ordering_create_table,
+            ordering_router_module._get_get_table_service: lambda: deps.ordering_get_table_service,
+            ordering_router_module._get_list_kitchen_queue: lambda: (
+                deps.ordering_list_kitchen_queue
+            ),
+            ordering_router_module._get_list_tables: lambda: deps.ordering_list_tables,
+            ordering_router_module._get_open_table_service: lambda: (
+                deps.ordering_open_table_service
+            ),
+            ordering_router_module._get_place_order: lambda: deps.ordering_place_order,
+            ordering_router_module._get_rotate_table_code: lambda: deps.ordering_rotate_table_code,
+            ordering_router_module._get_update_table: lambda: deps.ordering_update_table,
+        }
+    )
+
+    # Billing (Stage 13.2): o guard e os três use cases.
+    overrides.update(
+        {
+            billing_dependencies_module.get_access_guard: lambda: deps.billing_access_guard,
+            billing_router_module._get_get_subscription: lambda: deps.billing_get_subscription,
+            billing_router_module._get_list_subscriptions: lambda: deps.billing_list_subscriptions,
+            billing_router_module._get_record_payment: lambda: deps.billing_record_payment,
+        }
+    )
+
+    # Delivery (Stage 12.2): o guard e os use cases, um a um.
+    overrides.update(
+        {
+            delivery_dependencies_module.get_access_guard: lambda: deps.delivery_access_guard,
+            delivery_router_module._get_create_courier: lambda: deps.delivery_create_courier,
+            delivery_router_module._get_update_courier: lambda: deps.delivery_update_courier,
+            delivery_router_module._get_list_couriers: lambda: deps.delivery_list_couriers,
+            delivery_router_module._get_create_delivery: lambda: deps.delivery_create_delivery,
+            delivery_router_module._get_update_delivery: lambda: deps.delivery_update_delivery,
+            delivery_router_module._get_dispatch_delivery: lambda: deps.delivery_dispatch_delivery,
+            delivery_router_module._get_complete_delivery: lambda: deps.delivery_complete_delivery,
+            delivery_router_module._get_fail_delivery: lambda: deps.delivery_fail_delivery,
+            delivery_router_module._get_list_deliveries: lambda: deps.delivery_list_deliveries,
+        }
+    )
+
+    # Inventory, nota de compra (Stage 9.4).
+    overrides.update(
+        {
+            inventory_invoices_router_module._get_link_supplier_item: lambda: (
+                deps.inventory_link_supplier_item
+            ),
+            inventory_invoices_router_module._get_list_invoices: lambda: (
+                deps.inventory_list_invoices
+            ),
+            inventory_invoices_router_module._get_preview_invoice: lambda: (
+                deps.inventory_preview_invoice
+            ),
+            inventory_invoices_router_module._get_receive_invoice: lambda: (
+                deps.inventory_receive_invoice
+            ),
+            inventory_invoices_router_module._get_reverse_invoice: lambda: (
+                deps.inventory_reverse_invoice
+            ),
+        }
+    )
 
     return HttpWiring(
         routers=(
@@ -1219,6 +2014,11 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             scheduling_router_module.router,
             catalog_router_module.router,
             inventory_router_module.router,
+            pos_router_module.router,
+            ordering_router_module.router,
+            billing_router_module.router,
+            delivery_router_module.router,
+            inventory_invoices_router_module.router,
         ),
         register_error_handlers=(
             error_handlers_module.register_identity_error_handlers,
@@ -1226,6 +2026,10 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             scheduling_error_handlers_module.register_scheduling_error_handlers,
             catalog_error_handlers_module.register_catalog_error_handlers,
             inventory_error_handlers_module.register_inventory_error_handlers,
+            pos_error_handlers_module.register_pos_error_handlers,
+            ordering_error_handlers_module.register_ordering_error_handlers,
+            billing_error_handlers_module.register_billing_error_handlers,
+            delivery_error_handlers_module.register_delivery_error_handlers,
         ),
         dependency_overrides=overrides,
     )

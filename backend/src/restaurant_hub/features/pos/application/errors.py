@@ -1,0 +1,56 @@
+"""Erros da camada de aplicação do BC pos: recurso inexistente e pedido malformado."""
+
+from dataclasses import dataclass
+from datetime import date
+
+from restaurant_hub.shared.application.errors import ApplicationError
+
+
+class PosApplicationError(ApplicationError):
+    """Raiz das falhas de caso de uso de venda que não são regra de negócio."""
+
+
+class SalesDayNotFoundError(PosApplicationError):
+    """Ninguém importou a venda deste dia nesta unidade."""
+
+    def __init__(self, day: date) -> None:
+        super().__init__(f"não há venda importada para o dia {day.isoformat()}")
+
+
+class SalesFileTooLargeError(PosApplicationError):
+    """O arquivo passa do tamanho aceito; o excedente nem é lido."""
+
+    def __init__(self, max_bytes: int) -> None:
+        super().__init__(f"o arquivo passa do limite de {max_bytes // 1024} KB")
+
+
+@dataclass(frozen=True)
+class FileProblem:
+    """Um defeito do arquivo, para quem vai corrigi-lo na planilha.
+
+    Attributes:
+        line: a linha do arquivo, a partir de 1 (o cabeçalho).
+        column: a coluna do modelo, ou `None` quando o defeito é da linha ou do arquivo.
+        reason: o defeito. **Não repete o conteúdo da célula**: um arquivo exportado do PDV por
+            engano pode trazer dado do cliente final, que não pode ir parar em log.
+    """
+
+    line: int
+    column: str | None
+    reason: str
+
+
+class SalesFileRejectedError(PosApplicationError):
+    """O arquivo tem defeito e nada foi gravado.
+
+    Attributes:
+        problems: os primeiros defeitos, em ordem de linha.
+        problem_count: quantos foram encontrados ao todo.
+    """
+
+    def __init__(self, problems: tuple[FileProblem, ...], problem_count: int) -> None:
+        first = problems[0]
+        where = f"linha {first.line}" + (f", coluna {first.column}" if first.column else "")
+        super().__init__(f"arquivo de venda recusado: {where}: {first.reason}")
+        self.problems = problems
+        self.problem_count = problem_count

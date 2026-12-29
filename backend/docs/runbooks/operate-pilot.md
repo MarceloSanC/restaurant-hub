@@ -111,7 +111,7 @@ backups/<file>.dump restaurado em <host>:<port>/restaurant_hub_restored.
 2. If the damaged database still answers, take a backup of it first (Step 3).
 3. Restore under a new name, as above. On a new server whose `DATABASE_URL` already names the empty target, add `--confirm-current-database`.
 4. Run the Verification section.
-5. Point `DATABASE_URL` at the restored database, apply the migrations if the release is newer than the backup (Step 5), and start the API.
+5. Point `DATABASE_URL` at the restored database, apply the migrations if the release is newer than the backup (Step 5), run Step 6, and start the API. The backup brings back customer data that had already been erased.
 6. Keep the damaged database until the restaurant has confirmed its data.
 
 **If it fails:** the restore is a single transaction, so the target stays empty and the command can be repeated.
@@ -122,6 +122,23 @@ backups/<file>.dump restaurado em <host>:<port>/restaurant_hub_restored.
 2. Apply the migrations with the new version's checkout: `make migrate`.
 3. Deploy the new image. **[pending hosting]** the command. The runtime image has no `migrations/` folder, so today the migration runs from a checkout (Stage 6.2 decides).
 4. Check the health (Step 2).
+
+### Step 6 — Erase expired delivery customer data
+
+Run it at least once a week, and always after a restore. It erases the name, phone, address and note of deliveries typed more than 90 days ago, for every restaurant ([ADR 12.1.0002](../adr/12_1_0002-customer-data-is-kept-for-90-days-and-never-logged.md)). It cannot be undone; the delivery itself stays.
+
+```bash
+uv run python scripts/erase_delivery_customer_data.py
+```
+
+**Expected output:**
+```
+Dado de cliente apagado em <n> entrega(s).
+```
+
+**If it fails:** nothing was erased, and the command can be repeated.
+
+**[pending hosting]** the schedule. Backups taken before the erasure still hold the data, and their retention is not decided (Step 3).
 
 ## Verification
 

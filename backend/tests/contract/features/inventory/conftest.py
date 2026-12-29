@@ -1,7 +1,8 @@
 """Fixtures das leis de inventory, por implementação: o fake e o Postgres.
 
-Os dois ports partilham o mesmo mundo (o livro referencia o cadastro), então a fixture entrega
-o par. O ramo `postgres` trunca no setup e falha alto sem banco (ADR 2.3.0001).
+Os ports partilham o mesmo mundo (o livro e a ficha referenciam o cadastro, e o livro, a nota),
+então a fixture entrega todos. O ramo `postgres` trunca no setup e falha alto sem banco
+(ADR 2.3.0001).
 """
 
 from collections.abc import Iterator
@@ -13,21 +14,46 @@ from sqlalchemy import Engine
 from restaurant_hub.features.inventory.adapters.out.postgres.ingredient_repository import (
     PostgresIngredientRepository,
 )
+from restaurant_hub.features.inventory.adapters.out.postgres.invoice_repository import (
+    PostgresInvoiceRepository,
+)
+from restaurant_hub.features.inventory.adapters.out.postgres.recipe_repository import (
+    PostgresRecipeRepository,
+)
 from restaurant_hub.features.inventory.adapters.out.postgres.stock_entry_repository import (
     PostgresStockEntryRepository,
+)
+from restaurant_hub.features.inventory.adapters.out.postgres.supplier_item_link_repository import (
+    PostgresSupplierItemLinkRepository,
 )
 from restaurant_hub.features.inventory.application.ports.out.ingredient_repository import (
     IngredientRepository,
 )
+from restaurant_hub.features.inventory.application.ports.out.invoice_repository import (
+    InvoiceRepository,
+)
+from restaurant_hub.features.inventory.application.ports.out.recipe_repository import (
+    RecipeRepository,
+)
 from restaurant_hub.features.inventory.application.ports.out.stock_entry_repository import (
     StockEntryRepository,
+)
+from restaurant_hub.features.inventory.application.ports.out.supplier_item_link_repository import (
+    SupplierItemLinkRepository,
 )
 from tests.conftest import truncar_tudo
 from tests.fakes.features.inventory.in_memory_ingredient_repository import (
     InMemoryIngredientRepository,
 )
+from tests.fakes.features.inventory.in_memory_invoice_repository import InMemoryInvoiceRepository
+from tests.fakes.features.inventory.in_memory_recipe_repository import (
+    InMemoryRecipeRepository,
+)
 from tests.fakes.features.inventory.in_memory_stock_entry_repository import (
     InMemoryStockEntryRepository,
+)
+from tests.fakes.features.inventory.in_memory_supplier_item_link_repository import (
+    InMemorySupplierItemLinkRepository,
 )
 
 IMPLEMENTATIONS = ("fake", "postgres")
@@ -35,21 +61,37 @@ IMPLEMENTATIONS = ("fake", "postgres")
 
 @dataclass(frozen=True)
 class World:
-    """O cadastro e o livro sobre a mesma persistência."""
+    """O cadastro, o livro, as notas, as ligações e as fichas sobre a mesma persistência."""
 
     ingredients: IngredientRepository
     entries: StockEntryRepository
+    invoices: InvoiceRepository
+    links: SupplierItemLinkRepository
+    recipes: RecipeRepository
 
 
 @pytest.fixture(params=IMPLEMENTATIONS)
 def world(request: pytest.FixtureRequest) -> Iterator[World]:
     if request.param == "fake":
         ingredients = InMemoryIngredientRepository()
-        yield World(ingredients, InMemoryStockEntryRepository(ingredients))
+        entries = InMemoryStockEntryRepository(ingredients)
+        yield World(
+            ingredients=ingredients,
+            entries=entries,
+            invoices=InMemoryInvoiceRepository(ingredients, entries),
+            links=InMemorySupplierItemLinkRepository(ingredients),
+            recipes=InMemoryRecipeRepository(ingredients),
+        )
         return
     if request.param == "postgres":
         engine: Engine = request.getfixturevalue("engine")
         truncar_tudo(engine)
-        yield World(PostgresIngredientRepository(engine), PostgresStockEntryRepository(engine))
+        yield World(
+            ingredients=PostgresIngredientRepository(engine),
+            entries=PostgresStockEntryRepository(engine),
+            invoices=PostgresInvoiceRepository(engine),
+            links=PostgresSupplierItemLinkRepository(engine),
+            recipes=PostgresRecipeRepository(engine),
+        )
         return
     raise AssertionError(f"implementação desconhecida: {request.param!r}")

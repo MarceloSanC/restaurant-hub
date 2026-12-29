@@ -57,9 +57,15 @@ _MODULO_SCHEDULING = "restaurant_hub.features.scheduling"
 # Stage 9.2 (4º BC).
 _MODULO_INVENTORY = "restaurant_hub.features.inventory"
 _MODULO_STAFF = "restaurant_hub.features.staff"
-# Stage 7.2: o quarto BC, sem aresta com os outros.
+# Stage 7.2; as três arestas dele são da Stage 7.4.
 _MODULO_TIMECLOCK = "restaurant_hub.features.timeclock"
 _MODULO_CATALOG = "restaurant_hub.features.catalog"
+_MODULO_POS = "restaurant_hub.features.pos"
+# Stage 11.1.
+_MODULO_ORDERING = "restaurant_hub.features.ordering"
+# Stage 13.1.
+_MODULO_BILLING = "restaurant_hub.features.billing"
+_MODULO_DELIVERY = "restaurant_hub.features.delivery"
 
 # A única aresta (ADR 3.5.0001 §3): **qual** pacote de staff pode importar
 # identity, **qual** módulo de identity ele pode importar, e o par tal como o
@@ -92,6 +98,38 @@ _PAR_DE_CATALOG = (
 _PAR_DE_INVENTORY_IDENTITY = (
     "restaurant_hub.features.inventory.adapters.out.identity.* -> "
     "restaurant_hub.features.identity.application.facade"
+)
+# Stage 10.1 (ADR 10.1.0003): o `AccessGuard` de pos sobre a fachada de identity.
+_PAR_DE_POS = (
+    "restaurant_hub.features.pos.adapters.out.identity.* -> "
+    "restaurant_hub.features.identity.application.facade"
+)
+# Stage 11.2 (ADR 11.1.0002): o `AccessGuard` de ordering sobre a fachada de identity.
+_PAR_DE_ORDERING_IDENTITY = (
+    "restaurant_hub.features.ordering.adapters.out.identity.* -> "
+    "restaurant_hub.features.identity.application.facade"
+)
+# Stage 13.2 (ADR 13.2.0001): o acesso e os restaurantes, que billing lê de identity.
+_PAR_DE_BILLING = (
+    "restaurant_hub.features.billing.adapters.out.identity.* -> "
+    "restaurant_hub.features.identity.application.facade"
+)
+# Stage 7.4 (ADR 7.4.0002): timeclock lê identity, staff e scheduling, um par por gateway. A
+# forma deles é cobrada no teste de timeclock.
+_PARES_DE_TIMECLOCK = [
+    f"restaurant_hub.features.timeclock.adapters.out.{vizinho}.* -> "
+    f"restaurant_hub.features.{vizinho}.application.facade"
+    for vizinho in ("identity", "staff", "scheduling")
+]
+# Stage 12.2: o par de delivery; a forma dele é cobrada no teste de delivery.
+_PAR_DE_DELIVERY_IDENTITY = (
+    "restaurant_hub.features.delivery.adapters.out.identity.* -> "
+    "restaurant_hub.features.identity.application.facade"
+)
+# Stage 9.5 (ADR 0.0.0034, item 3): a ficha técnica lê o produto pela fachada de catalog.
+_PAR_DE_INVENTORY_CATALOG = (
+    "restaurant_hub.features.inventory.adapters.out.catalog.* -> "
+    "restaurant_hub.features.catalog.application.facade"
 )
 _GATEWAY = _STAFF / "adapters" / "out" / "identity" / "local_identity_gateway.py"
 # Issue #47 (ADR 0.0.0016): o segundo consumidor da mesma aresta — o `AccessGuard`
@@ -263,13 +301,20 @@ def test_ca13_o_contrato_bc_independence_tem_exatamente_os_pares_das_fachadas() 
         _PAR_DE_SCHEDULING_IDENTITY,
         _PAR_DE_CATALOG,
         _PAR_DE_INVENTORY_IDENTITY,
+        _PAR_DE_POS,
+        _PAR_DE_ORDERING_IDENTITY,
+        _PAR_DE_BILLING,
+        *_PARES_DE_TIMECLOCK,
+        _PAR_DE_DELIVERY_IDENTITY,
+        _PAR_DE_INVENTORY_CATALOG,
     ], (
         f"o contrato `bc-independence` tem outra lista de supressões: {pares}. "
         "As arestas entre os BCs são `staff.adapters.out.identity.* -> "
         "identity.application.facade` (ADR 3.5.0001 §3) e `scheduling.adapters.out."
         "staff.* -> staff.application.facade` (ADR 4.4.0004) e `scheduling.adapters.out."
         "identity.* -> identity.application.facade` (ADR 4.5.0003) e `inventory.adapters.out."
-        "identity.* -> identity.application.facade` (ADR 9.2.0002); outra entra por "
+        "identity.* -> identity.application.facade` (ADR 9.2.0002) e `inventory.adapters.out."
+        "catalog.* -> catalog.application.facade` (ADR 0.0.0034); outra entra por "
         "decisão, editando estas constantes e o `.importlinter` no mesmo commit."
     )
     assert contrato["unmatched_ignore_imports_alerting"] == "error"
@@ -294,9 +339,13 @@ def test_ca13_o_contrato_continua_sendo_independencia_entre_os_bcs() -> None:
     assert contrato["type"] == "independence"
     assert sorted(modulos) == sorted(
         [
+            _MODULO_BILLING,
             _MODULO_CATALOG,
+            _MODULO_DELIVERY,
             _MODULO_IDENTITY,
             _MODULO_INVENTORY,
+            _MODULO_POS,
+            _MODULO_ORDERING,
             _MODULO_SCHEDULING,
             _MODULO_STAFF,
             _MODULO_TIMECLOCK,

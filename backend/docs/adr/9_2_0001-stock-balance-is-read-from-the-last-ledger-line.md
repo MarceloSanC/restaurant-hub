@@ -100,3 +100,9 @@ Configuração candidata: separate balance table, if one unit ever has thousands
 - [ADR 0.0.0034](./0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md),
   [ADR 4.4.0003](./4_4_0003-unit-lock-and-version-check-on-schedule-writes.md),
   [ADR 3.3.0002](./3_3_0002-no-cross-bounded-context-foreign-keys.md).
+
+## Supersessão parcial
+
+**2026-12-28 — "Excess decimals are refused, not rounded" (§3) superada em parte pelo
+[ADR 9.4.0001](./9_4_0001-an-invoice-enters-the-ledger-whole-and-once-and-leaves-whole.md) §4.** Vale
+para a quantidade digitada; a conversão do item da nota de compra arredonda uma vez, no fim.

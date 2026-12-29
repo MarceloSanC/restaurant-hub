@@ -42,6 +42,8 @@ part, applied as the recommended option and listed in the PR for the owner.
    to see the stock without recording it. It also covers creating an ingredient and deleting one that
    has no entry in any unit, because both leave every other unit's data as it was. **Renaming** changes
    what every unit sees, so it requires `manage_tenant`, which only the owner holds.
+   > **Note (2026-12-28, Stage 9.5, issue #359):** an ingredient used in a recipe is not deleted
+   > either, even without entries ([ADR 9.5.0001](./9_5_0001-a-recipe-is-replaced-whole-under-a-version-and-guarded-by-manage-products.md) §6).
 3. **`manage_stock` joins `GRANTABLE_WITHOUT_HOLDING`.** Without it, HR would lose the creation of
    managers again. The exemption holds only unit-scoped permissions, which is why no restaurant-wide
    stock permission was created for the manager.
@@ -77,3 +79,9 @@ Configuração candidata: allow the manager who is a member of every unit · Rev
 
 - Issue #341, issue #269; `docs/domain/inventory/stock-ledger.md`.
 - [ADR 3.4.0008](./3_4_0008-tenant-wide-permissions-exempt-from-unit-scope.md).
+
+## Supersessão parcial
+
+**2026-12-28 — "both leave every other unit's data as it was" (§2) superada em parte pelo
+[ADR 9.4.0002](./9_4_0002-supplier-item-link-belongs-to-the-unit.md) §4.** Apagar o insumo apaga
+também as ligações dele com itens de fornecedor, em toda unidade; o estoque de nenhuma muda.

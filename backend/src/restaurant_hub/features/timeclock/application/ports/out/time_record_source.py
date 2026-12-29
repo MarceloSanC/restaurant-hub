@@ -21,15 +21,14 @@ pessoa chega como `person_ref`, um código opaco e estável dentro do restaurant
   configuração própria, recusa; nunca atende com a de outro.
 - **L-TR6 — pessoa.** `person_ref` de `list_people` é o mesmo das marcações dela.
 
-Só lê: nada é gravado na fonte.
+Só lê: nada é gravado na fonte. As falhas são os `TimeRecordSourceError` de
+`application/errors.py`.
 """
 
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 from typing import Protocol
-
-from restaurant_hub.shared.application.errors import ApplicationError
 
 
 @dataclass(frozen=True)
@@ -103,29 +102,6 @@ class ClockPerson:
     person_ref: str | None = field(repr=False)
     name: str = field(repr=False)
     registration: str | None = field(repr=False)
-
-
-class TimeRecordSourceError(ApplicationError):
-    """A fonte de marcações não pôde ser lida.
-
-    A mensagem nunca traz credencial, documento nem conteúdo recebido.
-    """
-
-
-class TimeRecordSourceUnavailableError(TimeRecordSourceError):
-    """A fonte não respondeu a tempo ou falhou do lado dela. Tentar mais tarde pode bastar."""
-
-
-class TimeRecordSourceCredentialsRefusedError(TimeRecordSourceError):
-    """A credencial não foi aceita, ou não alcança o que se pediu. Alguém precisa corrigi-la."""
-
-
-class TimeRecordSourceUnexpectedAnswerError(TimeRecordSourceError):
-    """A fonte respondeu, mas não com o que o contrato dela promete."""
-
-
-class TimeRecordSourceNotConfiguredError(TimeRecordSourceError):
-    """O restaurante não tem esta fonte configurada (L-TR5)."""
 
 
 class TimeRecordSource(Protocol):

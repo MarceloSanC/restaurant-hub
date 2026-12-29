@@ -41,4 +41,7 @@ def build_engine(database_url: str | None = None) -> Engine:
         # deliberados: esta fixação cobre o caminho de produção, e a do mapper cobre
         # qualquer `Engine` construído fora daqui (um script, um teste, a 2.4).
         connect_args={"options": "-c timezone=UTC"},
+        # Sem isto, o erro de qualquer instrução traz os valores dela na mensagem, e um
+        # traceback leva nome e endereço de cliente para o log (Stage 12.2, ADR 12.1.0002).
+        hide_parameters=True,
     )

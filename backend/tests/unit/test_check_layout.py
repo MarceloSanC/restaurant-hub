@@ -1434,12 +1434,44 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         # Stage 9.1: o produto do catalog.
         "ProductRepository.add",
         "ProductRepository.update",
+        # Stage 11.3: o item de cardápio e o esgotado por unidade.
+        "MenuRepository.save",
+        "MenuRepository.set_sold_out",
         # Stage 9.2: insumos e o livro de lançamentos, só de acréscimo.
         "IngredientRepository.add",
         "IngredientRepository.rename",
         "IngredientRepository.delete",
         "StockEntryRepository.record",
         "StockEntryRepository.record_reversal",
+        # Stage 10.1: a venda do dia, substituída inteira.
+        "SalesDayRepository.replace_days",
+        # Stage 11.1: mesas, atendimentos e pedidos.
+        "DiningTableRepository.add",
+        "DiningTableRepository.change",
+        "TableServiceRepository.open",
+        "TableServiceRepository.close",
+        "OrderRepository.place",
+        "OrderRepository.update_status",
+        # Stage 13.1: a assinatura e o pagamento, numa transação do adapter (L-SU2).
+        "SubscriptionRepository.record_payment",
+        "TimeRecordRepository.import_records",
+        "ClockPersonLinkRepository.add",
+        "ClockPersonLinkRepository.remove",
+        "ToleranceConfigRepository.save_tolerances",
+        # Stage 12.1: entregadores e entregas, e o apagamento do dado do cliente.
+        "CourierRepository.add",
+        "CourierRepository.update",
+        "DeliveryRepository.add",
+        "DeliveryRepository.update",
+        "DeliveryRepository.erase_customer_data",
+        # Stage 9.4: nota de compra com os lançamentos dela, e a ligação de item de fornecedor.
+        "InvoiceRepository.receive",
+        "InvoiceRepository.reverse",
+        "SupplierItemLinkRepository.save",
+        # Stage 13.6: grava os módulos ligados sob a versão esperada.
+        "ModuleSettingsRepository.save",
+        # Stage 9.5: a ficha técnica do produto, substituída inteira.
+        "RecipeRepository.save",
     }
     assert check_layout.is_write("IdentityGateway", "provision_employee_login", portas)
     assert check_layout.is_write("IdentityGateway", "revoke_login_sessions", portas)
@@ -1520,10 +1552,22 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     ("features/identity/application/ports/out/unit_of_work.py", "UnitOfWork"): {
         "transaction": _NAO_GRAVA,
     },
+    ("features/delivery/application/ports/out/access_guard.py", "AccessGuard"): {
+        "authenticate": _NAO_GRAVA,
+        "authorize": _NAO_GRAVA,
+    },
+    ("features/delivery/application/ports/out/unit_timezone_reader.py", "UnitTimezoneReader"): {
+        "timezone_of": _NAO_GRAVA,
+    },
     ("features/inventory/application/ports/out/access_guard.py", "AccessGuard"): {
         "authenticate": _NAO_GRAVA,
         "authorize": _NAO_GRAVA,
         "authorize_tenant": _NAO_GRAVA,
+    },
+    # Stage 9.5: o produto de catalog, lido pela fachada — nada é gravado.
+    ("features/inventory/application/ports/out/product_read_port.py", "ProductReadPort"): {
+        "list_products": _NAO_GRAVA,
+        "list_active_products": _NAO_GRAVA,
     },
     ("features/scheduling/application/ports/out/access_guard.py", "AccessGuard"): {
         "authenticate": _NAO_GRAVA,
@@ -1533,7 +1577,42 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     },
     ("features/catalog/application/ports/out/access_guard.py", "AccessGuard"): {
         "authenticate": _NAO_GRAVA,
+        "authorize": _NAO_GRAVA,
         "authorize_tenant": _NAO_GRAVA,
+    },
+    ("features/pos/application/ports/out/access_guard.py", "AccessGuard"): {
+        "authenticate": _NAO_GRAVA,
+        "authorize": _NAO_GRAVA,
+    },
+    # Stage 11.1.
+    ("features/ordering/application/ports/out/access_guard.py", "AccessGuard"): {
+        "authenticate": _NAO_GRAVA,
+        "authorize": _NAO_GRAVA,
+    },
+    ("features/ordering/application/ports/out/menu.py", "Menu"): {
+        "entries_for": _NAO_GRAVA,
+    },
+    ("features/ordering/application/ports/out/table_code_generator.py", "TableCodeGenerator"): {
+        "next_code": _NAO_GRAVA,
+    },
+    # Stage 13.1 — billing.
+    ("features/billing/application/ports/out/access_guard.py", "AccessGuard"): {
+        "authenticate": _NAO_GRAVA,
+        "authorize_tenant": _NAO_GRAVA,
+        "authorize_platform": _NAO_GRAVA,
+    },
+    ("features/billing/application/ports/out/payment_provider.py", "PaymentProvider"): {
+        "start_collection": _GRAVA,
+        "change_amount": _GRAVA,
+        "stop_collection": _GRAVA,
+        "list_charges": _NAO_GRAVA,
+    },
+    (
+        "features/billing/application/ports/out/restaurant_directory.py",
+        "RestaurantDirectory",
+    ): {
+        "find_restaurant": _NAO_GRAVA,
+        "list_restaurants": _NAO_GRAVA,
     },
     ("features/scheduling/application/ports/out/staff_read_port.py", "StaffReadPort"): {
         "list_active_members": _NAO_GRAVA,
@@ -1569,6 +1648,28 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     ): {
         "fetch_after": _NAO_GRAVA,
         "list_people": _NAO_GRAVA,
+    },
+    # Stage 7.4: o guard, a configuração e as três leituras de vizinhos (ADR 7.4.0002).
+    ("features/timeclock/application/ports/out/access_guard.py", "AccessGuard"): {
+        "authenticate": _NAO_GRAVA,
+        "authorize": _NAO_GRAVA,
+        "authorize_tenant": _NAO_GRAVA,
+    },
+    ("features/timeclock/application/ports/out/clock_source_catalog.py", "ClockSourceCatalog"): {
+        "list_unit_sources": _NAO_GRAVA,
+    },
+    ("features/timeclock/application/ports/out/schedule_read_port.py", "ScheduleReadPort"): {
+        "list_planned": _NAO_GRAVA,
+    },
+    ("features/timeclock/application/ports/out/staff_read_port.py", "StaffReadPort"): {
+        "list_members": _NAO_GRAVA,
+    },
+    ("features/timeclock/application/ports/out/unit_timezone_port.py", "UnitTimezonePort"): {
+        "find_timezone": _NAO_GRAVA,
+    },
+    # Stage 9.3: o XML da nota de compra, lido em memória.
+    ("features/inventory/application/ports/out/invoice_reader.py", "InvoiceReader"): {
+        "read": _NAO_GRAVA,
     },
     ("shared/application/ports/out/clock.py", "Clock"): {"now": _NAO_GRAVA},
     # E-mail depois do commit: fora da contagem por propósito (ADR 2.6.0002 §3).

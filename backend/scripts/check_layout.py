@@ -626,6 +626,8 @@ READ_PREFIXES = ("find_", "exists_", "list_")
 # port real (entrada que não existe reprova).
 GATEWAY_WRITE_METHODS: dict[str, frozenset[str]] = {
     "IdentityGateway": frozenset({"provision_employee_login", "revoke_login_sessions"}),
+    # Billing (Stage 13.1): efeito no provedor de cobrança, que não se desfaz com a transação.
+    "PaymentProvider": frozenset({"start_collection", "change_amount", "stop_collection"}),
 }
 
 # Ports de saída que não são repositório e **não gravam**, cada um com o motivo
@@ -648,10 +650,19 @@ NON_WRITING_PORTS: dict[str, str] = {
     "UnitOfWork": "é a própria unidade de trabalho da regra 10 (UNIT_OF_WORK_PORT)",
     "AccessGuard": "autentica e autoriza (um por BC, homônimos); só lê",
     "StaffReadPort": "scheduling lê staff pela fachada de leitura (list_*); não grava",
+    "ProductReadPort": "inventory lê o produto pela fachada de catalog (Stage 9.5); não grava",
     "LoginEmailDirectory": (
         "scheduling lê o e-mail de login dos afetados pela publicação (Stage 4.6); não grava"
     ),
+    "RestaurantDirectory": "billing lê os restaurantes de identity (Stage 13.1); não grava",
     "TimeRecordSource": "timeclock lê as marcações do relógio de ponto (Stage 7.3); não grava",
+    "Menu": "ordering lê nome e preço do cardápio para copiar no pedido; não grava",
+    "TableCodeGenerator": "sorteia o código da mesa em memória; não grava",
+    "ClockSourceCatalog": "timeclock lê da configuração os relógios da unidade (Stage 7.4)",
+    "ScheduleReadPort": "timeclock lê a escala pela fachada de scheduling (Stage 7.4)",
+    "UnitTimezonePort": "timeclock lê o fuso da unidade pela fachada de identity (Stage 7.4)",
+    "UnitTimezoneReader": "delivery lê o fuso da unidade em identity (Stage 12.1); não grava",
+    "InvoiceReader": "inventory lê o XML da nota em memória (Stage 9.3); não grava",
     "Clock": "lê a hora; não grava",
     "IdGenerator": "gera o identificador em memória; não grava",
     "EmailSender": (

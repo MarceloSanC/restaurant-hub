@@ -122,6 +122,10 @@ ROTAS_DE_TODO_PAPEL_DO_RESTAURANTE: dict[tuple[str, str], str] = {
         "lê a configuração de escala do restaurante do token com `view_schedule_settings`, que "
         "todo papel do restaurante detém: as telas de escala de todos calculam a semana por ela"
     ),
+    ("GET", f"{API}/module-settings"): (
+        "lê os módulos ligados do restaurante do token com `view_module_settings`, que todo "
+        "papel do restaurante detém: o menu de todos depende deles (ADR 13.6.0001)"
+    ),
 }
 
 # Corpos escritos à mão para rotas cujo schema a síntese não cobre. A síntese é
@@ -147,6 +151,11 @@ _CORPOS_SOB_MEDIDA: dict[tuple[str, str], dict[str, Any]] = {
     },
     # Issue #328 — os dois campos são opcionais, mas o corpo vazio é 422.
     ("PATCH", f"{API}/users/{{user_id}}"): {"role": Role.EMPLOYEE.value},
+    # Stage 13.2 — o valor é texto decimal, e o "x" da síntese é 422.
+    ("PUT", f"{API}/platform/subscriptions/{{tenant_id}}/payments/{{period_starts_on}}"): {
+        "amount": "100.00",
+        "received_on": "2026-01-01",
+    },
 }
 
 # Valor por tipo do JSON Schema. Deliberadamente burro: o objetivo é passar pela
@@ -175,6 +184,8 @@ _VALOR_POR_FORMATO: dict[str, Any] = {
 # Substituto de parâmetro de caminho. Qualquer valor serve: a recusa acontece
 # antes de o alvo ser procurado, e é essa ordem que o Gate 2 verifica.
 _PARAMETRO = "x"
+# Exceção: o parâmetro com tipo é validado antes da recusa, e o "x" seria 422.
+_PARAMETROS_COM_TIPO = {"period_starts_on": "2026-01-01"}
 
 # Piso de tamanho do motivo de uma rota pública. Uma palavra não é argumento;
 # o limiar existe para que "histórico" ou "legado" não passem como razão.
@@ -372,7 +383,10 @@ def _query(metodo: str, caminho: str, spec: dict[str, Any]) -> dict[str, Any]:
 def _url(caminho: str) -> str:
     """Substitui os parâmetros de caminho por um valor qualquer."""
     partes = caminho.split("{")
-    return partes[0] + "".join(_PARAMETRO + p.split("}", 1)[1] for p in partes[1:])
+    parametros = (parte.split("}", 1) for parte in partes[1:])
+    return partes[0] + "".join(
+        _PARAMETROS_COM_TIPO.get(nome, _PARAMETRO) + resto for nome, resto in parametros
+    )
 
 
 def _identificador(rota: tuple[str, str]) -> str:
@@ -477,7 +491,10 @@ def test_a_allowlist_de_rotas_do_proprio_ator_nao_tem_entrada_morta_nem_motivo_c
 
 def test_a_allowlist_de_rotas_de_todo_papel_do_restaurante_nao_cresceu() -> None:
     """Rota que todo papel do restaurante alcança reprova aqui até ser deliberada (#319)."""
-    assert set(ROTAS_DE_TODO_PAPEL_DO_RESTAURANTE) == {("GET", f"{API}/scheduling-settings")}
+    assert set(ROTAS_DE_TODO_PAPEL_DO_RESTAURANTE) == {
+        ("GET", f"{API}/scheduling-settings"),
+        ("GET", f"{API}/module-settings"),
+    }
     assert set(ROTAS_DE_TODO_PAPEL_DO_RESTAURANTE).isdisjoint(ROTAS_PUBLICAS)
     assert set(ROTAS_DE_TODO_PAPEL_DO_RESTAURANTE).isdisjoint(ROTAS_DO_PROPRIO_ATOR)
 

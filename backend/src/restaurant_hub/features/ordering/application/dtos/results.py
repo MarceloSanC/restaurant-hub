@@ -1,0 +1,144 @@
+"""Results do BC ordering — o que sai da camada application, sem entidade de domínio."""
+
+from dataclasses import dataclass
+from datetime import datetime
+from decimal import Decimal
+
+from restaurant_hub.features.ordering.domain.entities.dining_table import DiningTable
+from restaurant_hub.features.ordering.domain.entities.order import Order
+from restaurant_hub.features.ordering.domain.entities.table_service import TableService
+
+
+@dataclass(frozen=True)
+class DiningTableResult:
+    """Uma mesa; `code` é o que o QR code dela carrega."""
+
+    table_id: str
+    name: str
+    code: str
+    active: bool
+
+
+@dataclass(frozen=True)
+class TableServiceResult:
+    """Um atendimento; `closed_by` e `closed_at` são `None` enquanto aberto."""
+
+    service_id: str
+    table_id: str
+    opened_by: str
+    opened_at: datetime
+    closed_by: str | None
+    closed_at: datetime | None
+
+
+@dataclass(frozen=True)
+class TableOverviewResult:
+    """Uma mesa e o atendimento aberto nela, se houver."""
+
+    table: DiningTableResult
+    open_service: TableServiceResult | None
+
+
+@dataclass(frozen=True)
+class OrderItemResult:
+    """Um item, com o nome e o preço do instante do pedido."""
+
+    product_id: str
+    name: str
+    unit_price: Decimal
+    quantity: int
+    note: str | None
+    total: Decimal
+
+
+@dataclass(frozen=True)
+class OrderResult:
+    """Um pedido.
+
+    Attributes:
+        author_kind: `attendant` ou `table`.
+        author_id: a conta do atendente; `None` quando foi a mesa.
+        total: a soma dos itens, mesmo de pedido cancelado.
+        status_changed_by: a conta que mudou o estado por último; `None` enquanto recebido.
+        status_changed_at: quando.
+        version: a versão a informar para mudar o estado.
+    """
+
+    order_id: str
+    service_id: str
+    table_id: str
+    author_kind: str
+    author_id: str | None
+    items: tuple[OrderItemResult, ...]
+    total: Decimal
+    placed_at: datetime
+    status: str
+    status_changed_by: str | None
+    status_changed_at: datetime | None
+    version: int
+
+
+@dataclass(frozen=True)
+class QueuedOrderResult:
+    """Um pedido na fila da cozinha, com o nome da mesa a que vai."""
+
+    table_name: str
+    order: OrderResult
+
+
+@dataclass(frozen=True)
+class TableServiceDetailResult:
+    """O atendimento, os pedidos dele e o total da conta, sem os cancelados."""
+
+    service: TableServiceResult
+    table_name: str
+    orders: tuple[OrderResult, ...]
+    total: Decimal
+
+
+def to_table_result(table: DiningTable) -> DiningTableResult:
+    """`DiningTable` → result."""
+    return DiningTableResult(
+        table_id=table.id, name=table.name, code=table.code.value, active=table.active
+    )
+
+
+def to_service_result(service: TableService) -> TableServiceResult:
+    """`TableService` → result."""
+    return TableServiceResult(
+        service_id=service.id,
+        table_id=service.table_id,
+        opened_by=service.opened_by,
+        opened_at=service.opened_at,
+        closed_by=service.closed_by,
+        closed_at=service.closed_at,
+    )
+
+
+def to_order_result(order: Order) -> OrderResult:
+    """`Order` → result."""
+    change = order.last_change
+    return OrderResult(
+        order_id=order.id,
+        service_id=order.service_id,
+        table_id=order.table_id,
+        author_kind=order.author.kind.value,
+        author_id=order.author.user_id,
+        items=tuple(
+            OrderItemResult(
+                product_id=item.product_id,
+                name=item.name,
+                unit_price=item.unit_price.amount,
+                quantity=item.quantity,
+                note=item.note,
+                total=item.total,
+            )
+            for item in order.items
+        ),
+        total=order.total,
+        placed_at=order.placed_at,
+        status=order.status.value,
+        status_changed_by=change.changed_by if change is not None else None,
+        status_changed_at=change.changed_at if change is not None else None,
+        version=order.version,
+    )

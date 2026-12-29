@@ -85,6 +85,25 @@ class Role(StrEnum):
 #
 # `manage_stock` (estoque de insumos, Stage 9.2) é do dono e do gerente, nas unidades deles; RH e
 # funcionário não têm acesso (ADR 9.2.0002).
+#
+# `manage_sales` (ver o faturamento e importar a venda, Stage 10.1) é do dono e do gerente, nas
+# unidades deles; RH e funcionário não têm acesso (ADR 10.1.0003).
+#
+# `operate_menu` (Stage 11.3) é de **todo** papel do restaurante, nas unidades de que é membro:
+# quem está no salão ou na cozinha é quem vê o prato acabar. Preço e ordem do cardápio seguem em
+# `manage_products` (ADR 11.3.0002).
+#
+# Pedido em mesa (Stage 11.1, ADR 11.1.0002): `operate_ordering` é de **todo** papel do restaurante,
+# nas unidades de que é membro, porque quem atende e quem cozinha têm login de funcionário.
+# `manage_tables` é do dono e do gerente.
+#
+# `manage_attendance` (ponto, Stage 7.4) é do dono, do gerente e do RH, nas unidades deles; o
+# funcionário consulta o próprio ponto no sistema oficial (ADR 7.4.0002).
+#
+# `manage_deliveries` (entregas próprias, Stage 12.2) segue a mesma regra (ADR 12.2.0001).
+#
+# `view_module_settings` (Stage 13.6, tenant-wide) é de **todo** papel do restaurante: o menu de
+# cada um depende dos módulos ligados (ADR 13.6.0001).
 _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.PLATFORM_ADMIN: frozenset({Permission.MANAGE_PLATFORM}),
     Role.OWNER: frozenset(
@@ -102,6 +121,13 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.DEACTIVATE_USERS,
             Permission.MANAGE_PRODUCTS,
             Permission.MANAGE_STOCK,
+            Permission.MANAGE_SALES,
+            Permission.OPERATE_MENU,
+            Permission.MANAGE_TABLES,
+            Permission.OPERATE_ORDERING,
+            Permission.MANAGE_ATTENDANCE,
+            Permission.MANAGE_DELIVERIES,
+            Permission.VIEW_MODULE_SETTINGS,
         }
     ),
     Role.MANAGER: frozenset(
@@ -116,6 +142,13 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.VIEW_USERS,
             Permission.MANAGE_PRODUCTS,
             Permission.MANAGE_STOCK,
+            Permission.MANAGE_SALES,
+            Permission.OPERATE_MENU,
+            Permission.MANAGE_TABLES,
+            Permission.OPERATE_ORDERING,
+            Permission.MANAGE_ATTENDANCE,
+            Permission.MANAGE_DELIVERIES,
+            Permission.VIEW_MODULE_SETTINGS,
         }
     ),
     Role.HR: frozenset(
@@ -128,9 +161,21 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.VIEW_SCHEDULE_SETTINGS,
             Permission.VIEW_USERS,
             Permission.DEACTIVATE_USERS,
+            Permission.OPERATE_MENU,
+            Permission.OPERATE_ORDERING,
+            Permission.MANAGE_ATTENDANCE,
+            Permission.VIEW_MODULE_SETTINGS,
         }
     ),
-    Role.EMPLOYEE: frozenset({Permission.VIEW_OWN_SCHEDULE, Permission.VIEW_SCHEDULE_SETTINGS}),
+    Role.EMPLOYEE: frozenset(
+        {
+            Permission.VIEW_OWN_SCHEDULE,
+            Permission.VIEW_SCHEDULE_SETTINGS,
+            Permission.OPERATE_MENU,
+            Permission.OPERATE_ORDERING,
+            Permission.VIEW_MODULE_SETTINGS,
+        }
+    ),
 }
 
 # De que papéis cada papel desativa e reativa a conta (issue #259, ADR 0.0.0036). O `hr` alcança

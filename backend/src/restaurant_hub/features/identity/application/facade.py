@@ -57,9 +57,15 @@ própria, e não um método a mais em `IdentityFacade`, porque o consumidor é o
 o gateway de staff não precisa do fuso, e quem precisa do fuso não precisa de
 provisionar conta. Valem as três propriedades — primitivos, sem tradução, sem
 autorizar —, e o endereço é o par (tenant, unidade): unidade de outro tenant é
-`None`, como a inexistente. Ainda **não** é montada no `composition_root`: nenhum
-BC a consome, e o port de leitura do consumidor nasce com ele (o par nomeado no
-`.importlinter` também). A montagem entra no mesmo PR do primeiro consumidor.
+`None`, como a inexistente. Os primeiros consumidores são timeclock (Stage 7.4, ADR
+7.4.0002) e delivery (Stage 12.2), cada um pelo port de leitura dele; o par nomeado no
+`.importlinter` nasce com cada consumidor.
+
+**A fachada dos restaurantes (`IdentityRestaurantFacade`, Stage 13.2, ADR 13.2.0001)** é a
+quarta: nome e número de unidades, para billing cobrar por unidade. Classe própria pela mesma
+razão da anterior, com as mesmas três propriedades. É a única leitura daqui que pode devolver
+mais de um restaurante, e por isso o consumidor só a chama inteira depois de autorizar o admin
+da plataforma.
 
 A fachada é montada **uma vez**, no `composition_root`, sobre os **mesmos
 repositórios, `EmailSender` e `Clock`** que servem as rotas de identity — um
@@ -82,6 +88,7 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     GetLoginEmailsCommand,
     GetUnitTimezoneCommand,
     ProvisionAccountCommand,
+    ReadRestaurantDirectoryCommand,
     RevokeAllSessionsCommand,
     SendInvitationCommand,
 )
@@ -110,6 +117,9 @@ from restaurant_hub.features.identity.application.use_cases.provision_account im
     PROVISIONABLE_ROLES,
     ProvisionAccountUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.read_restaurant_directory import (
+    ReadRestaurantDirectoryUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.revoke_all_sessions import (
     RevokeAllSessionsUseCase,
 )
@@ -133,10 +143,12 @@ __all__ = [
     "EmailAlreadyRegisteredError",
     "IdentityAccessFacade",
     "IdentityFacade",
+    "IdentityRestaurantFacade",
     "IdentityUnitFacade",
     "InvalidEmailError",
     "PermissionDeniedError",
     "ProvisionedAccount",
+    "RestaurantSize",
 ]
 
 
@@ -413,3 +425,35 @@ class IdentityUnitFacade:
             GetUnitTimezoneCommand(tenant_id=RestaurantId(tenant_id), unit_id=UnitId(unit_id))
         )
         return None if result is None else result.timezone
+
+
+@dataclass(frozen=True)
+class RestaurantSize:
+    """Um restaurante e quantas unidades ele tem, em primitivos (Stage 13.2)."""
+
+    restaurant_id: str
+    name: str
+    unit_count: int
+
+
+class IdentityRestaurantFacade:
+    """O que billing lê dos restaurantes, em primitivos (Stage 13.2, ADR 13.2.0001)."""
+
+    def __init__(self, read_directory: ReadRestaurantDirectoryUseCase) -> None:
+        self._read_directory = read_directory
+
+    def restaurant(self, restaurant_id: str) -> RestaurantSize | None:
+        """O restaurante, ou `None` se ele não existe."""
+        found = self._read(RestaurantId(restaurant_id))
+        return found[0] if found else None
+
+    def restaurants(self) -> tuple[RestaurantSize, ...]:
+        """Todos os restaurantes da plataforma, sem ordem prometida."""
+        return self._read(None)
+
+    def _read(self, restaurant_id: RestaurantId | None) -> tuple[RestaurantSize, ...]:
+        results = self._read_directory.execute(ReadRestaurantDirectoryCommand(restaurant_id))
+        return tuple(
+            RestaurantSize(restaurant_id=result.id, name=result.name, unit_count=result.unit_count)
+            for result in results
+        )

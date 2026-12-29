@@ -35,6 +35,26 @@ por unidade só desativa conta cujas unidades são todas suas. Quais papéis cad
 
 `MANAGE_STOCK` (estoque de insumos, Stage 9.2, ADR 9.2.0002) é **unit-scoped**: o saldo é da
 unidade.
+
+`MANAGE_SALES` (ver o faturamento e importar a venda, Stage 10.1, ADR 10.1.0003) é
+**unit-scoped**: a venda é da unidade.
+
+`OPERATE_MENU` (cardápio, Stage 11.3, ADR 11.3.0002) é **unit-scoped**: ver o cardápio da unidade
+e marcar nela o que esgotou.
+
+**As de pedido em mesa** (Stage 11.1, ADR 11.1.0002) são **unit-scoped**: `MANAGE_TABLES`
+(cadastrar mesa e trocar o código dela) e `OPERATE_ORDERING` (abrir e encerrar atendimento, lançar
+pedido e tocar a fila da cozinha).
+
+`MANAGE_ATTENDANCE` (ver o previsto contra o realizado e sincronizar o relógio de ponto, Stage 7.4,
+ADR 7.4.0002) é **unit-scoped**: o relógio atende uma unidade.
+
+`MANAGE_DELIVERIES` (entregadores e entregas próprias, Stage 12.2, ADR 12.2.0001) é
+**unit-scoped**: entregador e entrega são da unidade.
+
+`VIEW_MODULE_SETTINGS` (ler os módulos ligados, Stage 13.6, ADR 13.6.0001) é **tenant-wide**: a
+configuração é do restaurante, e o menu de todo papel depende dela. Ligar e desligar é
+`MANAGE_TENANT`.
 """
 
 from enum import StrEnum
@@ -57,6 +77,13 @@ class Permission(StrEnum):
     DEACTIVATE_USERS = "deactivate_users"
     MANAGE_PRODUCTS = "manage_products"
     MANAGE_STOCK = "manage_stock"
+    MANAGE_SALES = "manage_sales"
+    OPERATE_MENU = "operate_menu"
+    MANAGE_TABLES = "manage_tables"
+    OPERATE_ORDERING = "operate_ordering"
+    MANAGE_ATTENDANCE = "manage_attendance"
+    MANAGE_DELIVERIES = "manage_deliveries"
+    VIEW_MODULE_SETTINGS = "view_module_settings"
 
 
 # Permissões cujo alvo é o **restaurante**, não a unidade — o critério de entrada
@@ -79,6 +106,7 @@ class Permission(StrEnum):
 # é do restaurante; ela só **lê**, e a visibilidade filtra o que volta (ADR 0.0.0035).
 # `MANAGE_PRODUCTS` (Stage 9.1) entra porque o produto vendido é do restaurante, não da unidade
 # (ADR 9.1.0002).
+# `VIEW_MODULE_SETTINGS` (Stage 13.6) entra porque os módulos ligados são do restaurante.
 TENANT_WIDE_PERMISSIONS: frozenset[Permission] = frozenset(
     {
         Permission.MANAGE_JOB_FUNCTIONS,
@@ -86,5 +114,6 @@ TENANT_WIDE_PERMISSIONS: frozenset[Permission] = frozenset(
         Permission.VIEW_SCHEDULE_SETTINGS,
         Permission.VIEW_USERS,
         Permission.MANAGE_PRODUCTS,
+        Permission.VIEW_MODULE_SETTINGS,
     }
 )

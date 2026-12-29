@@ -11,7 +11,7 @@ from http import HTTPStatus
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine, event, text
 
 from restaurant_hub.features.identity.domain.entities.user import User
 from tests.e2e.features.identity.conftest import (
@@ -243,6 +243,7 @@ async def test_senha_enviada_pela_plataforma_nao_abre_a_conta_do_dono(  # noqa: 
     caixa_de_entrada: RecordingEmailSender,
     engine: Engine,
     caplog: pytest.LogCaptureFixture,
+    request: pytest.FixtureRequest,
     rota: str,
 ) -> None:
     """O critério de aceite da #114, pelo entrypoint real e contra o banco real.
@@ -255,9 +256,17 @@ async def test_senha_enviada_pela_plataforma_nao_abre_a_conta_do_dono(  # noqa: 
     admin = await fazer_login(client, admin_semeado.email.value)
     senha_da_plataforma = "senha-escolhida-pela-plataforma"
     email = "dono-convidado@x.com"
-    # DEBUG no root e no `sqlalchemy.engine` — que o boot fixa em WARNING
-    # (`configure_logging`) e que, aberto, registra os parâmetros de cada
-    # statement: uma senha que chegasse ao banco apareceria no log.
+    # DEBUG no root e no `sqlalchemy.engine`, que o boot fixa em WARNING
+    # (`configure_logging`). O engine esconde os parâmetros do log
+    # (`hide_parameters`, ADR 12.1.0002), então o que vai ao banco é lido do
+    # próprio driver, e não do log.
+    ao_banco: list[str] = []
+
+    def anotar(*args: object) -> None:
+        ao_banco.append(repr(args[3]))
+
+    event.listen(Engine, "before_cursor_execute", anotar)
+    request.addfinalizer(lambda: event.remove(Engine, "before_cursor_execute", anotar))
     caplog.clear()
     caplog.set_level(logging.DEBUG)
     caplog.set_level(logging.DEBUG, logger="sqlalchemy.engine")
@@ -280,9 +289,11 @@ async def test_senha_enviada_pela_plataforma_nao_abre_a_conta_do_dono(  # noqa: 
         )
     assert resposta.status_code == HTTPStatus.CREATED, resposta.text
     # Antes do login abaixo, que manda a senha de propósito pela rota pública. O
-    # e-mail no log prova que a captura vê os parâmetros do INSERT — sem ele, a
-    # ausência da senha seria verdade vazia.
-    assert email in caplog.text
+    # e-mail nos parâmetros e o INSERT no log provam que as duas capturas
+    # enxergam — sem eles, a ausência da senha seria verdade vazia.
+    assert any(email in parametros for parametros in ao_banco)
+    assert not any(senha_da_plataforma in parametros for parametros in ao_banco)
+    assert "INSERT INTO users" in caplog.text
     assert senha_da_plataforma not in caplog.text
 
     com_a_senha_da_plataforma = await client.post(

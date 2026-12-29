@@ -1,0 +1,73 @@
+"""Pos só conhece identity, e só pela fachada, a partir do guard (ADR 10.1.0003).
+
+O contrato `bc-independence` cobra o import; aqui se cobra que o contrato não foi afrouxado e
+que o BC não nomeia o vocabulário de decisão de identity. A forma é a de scheduling.
+"""
+
+import ast
+import configparser
+import pathlib
+
+import pytest
+
+pytestmark = pytest.mark.unit
+
+_REPO = pathlib.Path(__file__).resolve().parents[4]
+_POS = _REPO / "src" / "restaurant_hub" / "features" / "pos"
+_FEATURES = "restaurant_hub.features."
+_GUARD = "adapters/out/identity/local_access_guard.py"
+_FACADE = "restaurant_hub.features.identity.application.facade"
+
+
+def _trees() -> dict[str, ast.Module]:
+    trees = {
+        path.relative_to(_POS).as_posix(): ast.parse(path.read_text(encoding="utf-8"))
+        for path in _POS.rglob("*.py")
+    }
+    assert _GUARD in trees, "a descoberta de módulos quebrou"
+    return trees
+
+
+def _imports(tree: ast.AST) -> set[str]:
+    found: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module:
+            found.add(node.module)
+        elif isinstance(node, ast.Import):
+            found.update(alias.name for alias in node.names)
+    return found
+
+
+def test_so_o_guard_importa_vizinho_e_so_a_fachada() -> None:
+    neighbours = {
+        (name, module)
+        for name, tree in _trees().items()
+        for module in _imports(tree)
+        if module.startswith(_FEATURES) and not module.startswith(f"{_FEATURES}pos")
+    }
+
+    assert neighbours == {(_GUARD, _FACADE)}
+
+
+def test_nenhum_modulo_nomeia_papel_ou_permissao_de_identity() -> None:
+    named = {
+        name
+        for name, tree in _trees().items()
+        for node in ast.walk(tree)
+        if (isinstance(node, ast.Name) and node.id in {"Role", "Permission"})
+        or (isinstance(node, ast.alias) and node.name in {"Role", "Permission"})
+    }
+
+    assert named == set()
+
+
+def test_o_unico_par_suprimido_e_o_do_guard() -> None:
+    parser = configparser.ConfigParser()
+    parser.read(_REPO / ".importlinter", encoding="utf-8")
+    contract = parser["importlinter:contract:bc-independence"]
+
+    assert f"{_FEATURES}pos" in contract["modules"].split()
+    pairs = [line.strip() for line in contract["ignore_imports"].splitlines() if line.strip()]
+    assert [pair for pair in pairs if "pos" in pair] == [
+        f"{_FEATURES}pos.adapters.out.identity.* -> {_FACADE}"
+    ]

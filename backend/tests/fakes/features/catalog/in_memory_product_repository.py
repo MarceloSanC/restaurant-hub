@@ -44,11 +44,11 @@ class InMemoryProductRepository:
         return stored if stored is not None and stored.tenant_id == tenant_id else None
 
     def list_by_tenant(
-        self, tenant_id: TenantId, *, include_inactive: bool, limit: int, offset: int
+        self, tenant_id: TenantId, *, include_inactive: bool, limit: int | None, offset: int
     ) -> tuple[Product, ...]:
         self.calls.append("list_by_tenant")
         found = [p for p in self._of(tenant_id) if include_inactive or p.active]
-        return tuple(found[offset : offset + limit])
+        return tuple(found[offset : None if limit is None else offset + limit])
 
     def list_by_ids(
         self, tenant_id: TenantId, product_ids: frozenset[ProductId]
