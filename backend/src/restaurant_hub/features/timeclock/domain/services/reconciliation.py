@@ -4,6 +4,7 @@ Função pura: mesma entrada, mesmo relatório. Não lê relógio (o "até quand
 `covered_until`), não grava nada e não conhece a fonte das marcações.
 """
 
+from bisect import bisect_left
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -101,7 +102,8 @@ def reconcile(request: ReconciliationInput) -> AttendanceReport:
     shifts: list[ShiftAttendance] = []
     unscheduled: list[UnscheduledWork] = []
     for day, group in zip(days, blocks, strict=True):
-        inside = [punch for punch in punches if day.start <= punch < day.end]
+        # Estão em ordem: cada dia corta o seu trecho, em vez de percorrer as do período todo.
+        inside = punches[bisect_left(punches, day.start) : bisect_left(punches, day.end)]
         if not group:
             if inside:
                 unscheduled.append(_unscheduled(request, day.first_day, inside))

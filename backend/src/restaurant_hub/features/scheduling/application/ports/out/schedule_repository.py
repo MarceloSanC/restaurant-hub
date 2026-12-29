@@ -136,6 +136,19 @@ class ScheduledDays:
     bands: tuple[ShiftBand, ...]
 
 
+def only_days(schedule: ScheduledDays, first_day: date, last_day: date) -> ScheduledDays:
+    """Só as faixas de `first_day` a `last_day`. Quem diz o dia é o calendário da escala."""
+    return ScheduledDays(
+        period=schedule.period,
+        calendar=schedule.calendar,
+        bands=tuple(
+            band
+            for band in schedule.bands
+            if first_day <= schedule.calendar.operational_day_of(band.time_range.start) <= last_day
+        ),
+    )
+
+
 class ScheduleRepository(Protocol):
     """Escalas por (tenant, unidade), com a trilha de cada escrita."""
 

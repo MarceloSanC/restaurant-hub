@@ -36,6 +36,9 @@ from restaurant_hub.features.scheduling.domain.value_objects.time_range import T
 from restaurant_hub.features.scheduling.domain.value_objects.validation_config import (
     ValidationConfig,
 )
+from tests.fakes.features.scheduling.in_memory_schedule_repository import (
+    InMemoryScheduleRepository,
+)
 from tests.unit.features.scheduling.application.conftest import (
     COOK,
     MONDAY,
@@ -195,3 +198,73 @@ def test_as_vagas_nao_cruzam_unidade_nem_restaurante(world: World, tenant: str, 
     world.schedules.add(_with_shift(schedule(), MONDAY, "a1"), blank_change())
 
     assert _facade(world).list_staffed_days(tenant, unit, MONDAY, _TUESDAY) == StaffedDays((), ())
+
+
+# --- uma leitura para os dois métodos (issue #453, ADR 8.1.0001) ------------------------------
+
+
+def _three_weeks(world: World) -> ScheduleReadFacade:
+    """Três semanas seguidas, um turno por dia; o hub pede a do meio, e o ponto, um dia a mais."""
+    for week in range(-1, 2):
+        first = MONDAY + timedelta(days=7 * week)
+        planned = schedule(f"s{week}", first)
+        for day in range(7):
+            planned = _with_shift(planned, first + timedelta(days=day), f"{week}.{day}")
+        world.schedules.add(planned, blank_change())
+    return _facade(world)
+
+
+def test_o_pedido_menor_sai_do_que_ja_foi_lido_e_e_o_mesmo(world: World) -> None:
+    facade, sunday = _three_weeks(world), MONDAY + timedelta(days=6)
+    apart = facade.list_staffed_days(T1, U1, MONDAY, sunday)
+    world.schedules.calls.clear()
+
+    with facade.single_reading():
+        facade.list_planned_days(T1, U1, MONDAY - ONE_DAY, sunday + ONE_DAY)
+        together = _facade(world).list_staffed_days(T1, U1, MONDAY, sunday)
+
+    assert world.schedules.calls == ["list_days"]
+    assert together == apart
+    assert len(together.scheduled_days) == 7  # noqa: PLR2004
+
+
+@pytest.mark.parametrize(
+    ("tenant", "unit", "before", "after"),
+    [(T1, U2, 0, 0), ("t2", U1, 0, 0), (T1, U1, 1, 0), (T1, U1, 0, 1)],
+)
+def test_outra_unidade_ou_dia_nao_lido_vai_ao_banco(
+    world: World, tenant: str, unit: str, before: int, after: int
+) -> None:
+    facade = _three_weeks(world)
+    first, last = MONDAY - before * ONE_DAY, MONDAY + after * ONE_DAY
+    apart = facade.list_staffed_days(tenant, unit, first, last)
+    world.schedules.calls.clear()
+
+    with facade.single_reading():
+        facade.list_staffed_days(T1, U1, MONDAY, MONDAY)
+        together = facade.list_staffed_days(tenant, unit, first, last)
+
+    assert world.schedules.calls == ["list_days", "list_days"]
+    assert together == apart
+
+
+def test_a_leitura_guardada_acaba_com_o_trecho_mesmo_com_erro(world: World) -> None:
+    """De um pedido para outro nada fica: a escala corrigida aparece na leitura seguinte."""
+    facade = _facade(world)
+    with pytest.raises(RuntimeError), facade.single_reading():
+        assert facade.list_staffed_days(T1, U1, MONDAY, MONDAY) == StaffedDays((), ())
+        raise RuntimeError
+    world.schedules.add(_with_shift(schedule(), MONDAY, "a1"), blank_change())
+
+    with facade.single_reading():
+        assert facade.list_staffed_days(T1, U1, MONDAY, MONDAY).scheduled_days == (MONDAY,)
+
+
+def test_fachada_sobre_outro_repositorio_nao_entra_na_leitura(world: World) -> None:
+    elsewhere = InMemoryScheduleRepository()
+    elsewhere.add(_with_shift(schedule(), MONDAY, "a1"), blank_change())
+    other = ScheduleReadFacade(elsewhere, world.config)
+
+    with _facade(world).single_reading():
+        assert _facade(world).list_staffed_days(T1, U1, MONDAY, MONDAY) == StaffedDays((), ())
+        assert other.list_staffed_days(T1, U1, MONDAY, MONDAY).scheduled_days == (MONDAY,)

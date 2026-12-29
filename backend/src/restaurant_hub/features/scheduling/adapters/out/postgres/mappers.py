@@ -55,6 +55,7 @@ from restaurant_hub.features.scheduling.application.ports.out.schedule_config_re
 from restaurant_hub.features.scheduling.application.ports.out.schedule_repository import (
     ScheduleChange,
     ScheduledDays,
+    only_days,
 )
 from restaurant_hub.features.scheduling.domain.entities.assignment import Assignment
 from restaurant_hub.features.scheduling.domain.entities.schedule import Schedule
@@ -227,16 +228,12 @@ def rows_to_scheduled_days(  # noqa: PLR0913 — as linhas dos quatro níveis e 
 
     As linhas podem trazer faixa a mais nas pontas: quem diz o dia é o calendário da escala.
     """
-    calendar = _row_to_calendar(root)
-    return ScheduledDays(
+    found = ScheduledDays(
         period=_row_to_period(root),
-        calendar=calendar,
-        bands=tuple(
-            band
-            for band in _rows_to_bands(bands, demands, assignments)
-            if first_day <= calendar.operational_day_of(band.time_range.start) <= last_day
-        ),
+        calendar=_row_to_calendar(root),
+        bands=_rows_to_bands(bands, demands, assignments),
     )
+    return only_days(found, first_day, last_day)
 
 
 def _row_to_period(root: Row) -> SchedulePeriod:

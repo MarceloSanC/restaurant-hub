@@ -1780,6 +1780,7 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
         "read_attendance": _NAO_GRAVA,
     },
     ("features/hub/application/ports/out/schedule_read_port.py", "ScheduleReadPort"): {
+        "single_reading": _NAO_GRAVA,
         "read_staffing": _NAO_GRAVA,
     },
     ("features/hub/application/ports/out/staff_read_port.py", "StaffReadPort"): {

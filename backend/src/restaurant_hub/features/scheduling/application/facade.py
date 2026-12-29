@@ -11,8 +11,14 @@ versão ficam de fora. A escala lida é a **vigente**: salvar é publicar (ADR 4
 
 O segundo é o hub (Stage 8.1, ADR 8.1.0001), por um método próprio, `list_staffed_days`: ele mede
 cobertura, então recebe as vagas de cada dia com quem as ocupa. O ponto segue sem ver demanda.
+
+O pedido do hub passa pelos dois métodos, o do hub e o do ponto. Dentro de `single_reading` a escala
+sai do banco uma vez só, e nenhum dos dois módulos sabe do outro (issue #453).
 """
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import date, datetime, time
 
@@ -22,6 +28,7 @@ from restaurant_hub.features.scheduling.application.ports.out.schedule_config_re
 from restaurant_hub.features.scheduling.application.ports.out.schedule_repository import (
     ScheduledDays,
     ScheduleRepository,
+    only_days,
 )
 from restaurant_hub.features.scheduling.application.use_cases._inputs import settings_of
 from restaurant_hub.features.scheduling.domain.value_objects.identifiers import TenantId, UnitId
@@ -105,6 +112,35 @@ class StaffedDays:
     demands: tuple[StaffedDemand, ...]
 
 
+class _SingleReading:
+    """A última leitura feita dentro de um `single_reading`, e o que dá para tirar dela."""
+
+    def __init__(self, schedules: ScheduleRepository) -> None:
+        self.schedules = schedules
+        self._address: tuple[TenantId, UnitId] | None = None
+        self._first_day = self._last_day = date.min
+        self._days: tuple[ScheduledDays, ...] = ()
+
+    def list_days(
+        self, tenant_id: TenantId, unit_id: UnitId, first_day: date, last_day: date
+    ) -> tuple[ScheduledDays, ...]:
+        address = (tenant_id, unit_id)
+        if address != self._address or first_day < self._first_day or last_day > self._last_day:
+            self._days = self.schedules.list_days(tenant_id, unit_id, first_day, last_day)
+            self._address, self._first_day, self._last_day = address, first_day, last_day
+            return self._days
+        return tuple(
+            only_days(schedule, first_day, last_day)
+            for schedule in self._days
+            if schedule.period.first_day <= last_day and schedule.period.last_day >= first_day
+        )
+
+
+# A leitura aberta neste contexto de execução, `None` fora de `single_reading`. `ContextVar` e não
+# atributo: a fachada é uma só para todos os pedidos, e cada um roda no próprio contexto.
+_open_reading: ContextVar[_SingleReading | None] = ContextVar("leitura_unica_da_escala")
+
+
 class ScheduleReadFacade:
     """As leituras de scheduling que outro BC pode fazer, sem autorizar."""
 
@@ -112,13 +148,36 @@ class ScheduleReadFacade:
         self._schedules = schedules
         self._config = config
 
+    @contextmanager
+    def single_reading(self) -> Iterator[None]:
+        """Dentro do `with`, o que já foi lido de uma unidade serve ao pedido menor dela.
+
+        Vale para toda fachada sobre o mesmo repositório, só neste contexto de execução, e acaba com
+        o `with`: nada passa de um pedido para outro. Peça o intervalo maior primeiro. Escrita feita
+        aqui dentro não aparece na leitura já guardada.
+        """
+        token = _open_reading.set(_SingleReading(self._schedules))
+        try:
+            yield
+        finally:
+            _open_reading.reset(token)
+
+    def _list_days(
+        self, tenant_id: str, unit_id: str, first_day: date, last_day: date
+    ) -> tuple[ScheduledDays, ...]:
+        reading = _open_reading.get(None)
+        # Fachada sobre outro repositório (um teste, um script) não entra na leitura de ninguém.
+        if reading is None or reading.schedules is not self._schedules:
+            return self._schedules.list_days(
+                TenantId(tenant_id), UnitId(unit_id), first_day, last_day
+            )
+        return reading.list_days(TenantId(tenant_id), UnitId(unit_id), first_day, last_day)
+
     def list_planned_days(
         self, tenant_id: str, unit_id: str, first_day: date, last_day: date
     ) -> PlannedDays:
         """O previsto de `first_day` a `last_day`, inclusive, na escala vigente."""
-        schedules = self._schedules.list_days(
-            TenantId(tenant_id), UnitId(unit_id), first_day, last_day
-        )
+        schedules = self._list_days(tenant_id, unit_id, first_day, last_day)
         found = [assignment for schedule in schedules for assignment in _assignments(schedule)]
         return PlannedDays(
             assignments=tuple(sorted(found, key=lambda a: (a.start, a.end, a.assignment_id))),
@@ -135,9 +194,7 @@ class ScheduleReadFacade:
         self, tenant_id: str, unit_id: str, first_day: date, last_day: date
     ) -> StaffedDays:
         """As vagas de `first_day` a `last_day`, inclusive, na escala vigente."""
-        schedules = self._schedules.list_days(
-            TenantId(tenant_id), UnitId(unit_id), first_day, last_day
-        )
+        schedules = self._list_days(tenant_id, unit_id, first_day, last_day)
         return StaffedDays(
             scheduled_days=tuple(
                 sorted(

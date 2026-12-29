@@ -4,6 +4,7 @@
 `bc-independence` (ADR 8.1.0001). Não calcula nada: horas e dia operacional vêm prontos da escala.
 """
 
+from contextlib import AbstractContextManager
 from datetime import date
 
 from restaurant_hub.features.hub.domain.value_objects.facts import (
@@ -24,6 +25,9 @@ class LocalScheduleReadAdapter:
 
     def __init__(self, facade: ScheduleReadFacade) -> None:
         self._facade = facade
+
+    def single_reading(self) -> AbstractContextManager[None]:
+        return self._facade.single_reading()
 
     def read_staffing(
         self, tenant_id: TenantId, unit_id: UnitId, first_day: date, last_day: date
