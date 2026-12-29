@@ -123,3 +123,11 @@ Configuração candidata: nenhuma · Reversível: não (public contract)
 - Issue #368; `docs/domain/billing/subscription.md` §9; RFC 9110 §9.2.1, §15.5.3 and §15.5.4.
 - [ADR 13.2.0001](./13_2_0001-billing-http-access-and-restaurant-directory.md),
   [ADR 0.0.0034](./0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md).
+
+## Nota — o entregador do suspenso encerra o que já está na rua
+
+**2026-12-29 — Stage 12.4, issue #407 ([ADR 12.4.0001](./12_4_0001-the-run-link-opens-one-run-and-settles-its-stops.md) §5).**
+`PUT /courier-run/stops/{delivery_id}/outcome` entra em `OPEN_WRITES` pela primeira saída do §5: tem de
+funcionar para o suspenso, e por isso não pergunta a billing. Só alcança parada de saída já em rota, e o
+suspenso não consegue pôr outra em rota nem gerar link. A equipe segue sem poder encerrar entrega, como
+em §Consequences. Nota *append-only*; o corpo acima não foi editado.

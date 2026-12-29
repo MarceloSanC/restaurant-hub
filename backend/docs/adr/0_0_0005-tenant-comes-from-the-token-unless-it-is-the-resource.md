@@ -398,3 +398,11 @@ a unidade saem da mesa gravada que tem o código apresentado. O princípio se ma
 informa restaurante nem unidade, e o código, que não é declaração de tenant, só abre o que aquele ADR
 lista. Rota nova sem login pede ADR próprio. Nota *append-only*; o corpo acima não foi editado
 (CONVENTIONS §5).
+
+## Nota — as rotas sem login do entregador
+
+**2026-12-29 — Stage 12.4, issue #407 ([ADR 12.4.0001](./12_4_0001-the-run-link-opens-one-run-and-settles-its-stops.md)).**
+Exceção nomeada à cláusula 1, em mais duas rotas de delivery: `GET /courier-run` e
+`PUT /courier-run/stops/{delivery_id}/outcome`. Não há token de login: o restaurante, a unidade e a
+saída saem do link gravado cuja impressão digital confere. O pedido só informa qual parada, e ela tem de
+ser daquela saída. Nota *append-only*; o corpo acima não foi editado (CONVENTIONS §5).
