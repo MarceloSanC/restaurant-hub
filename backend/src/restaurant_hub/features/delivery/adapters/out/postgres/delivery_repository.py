@@ -1,0 +1,103 @@
+"""Adapter Postgres de `DeliveryRepository` — L-DE1 a L-DE5. Uma transação por método."""
+
+from datetime import datetime
+
+from sqlalchemy import Engine, select
+
+from restaurant_hub.features.delivery.adapters.out.postgres import mappers
+from restaurant_hub.features.delivery.adapters.out.postgres._versioned_update import (
+    write_over_previous_version,
+)
+from restaurant_hub.features.delivery.adapters.out.postgres.storage_errors import (
+    without_row_data,
+)
+from restaurant_hub.features.delivery.adapters.out.postgres.tables import deliveries
+from restaurant_hub.features.delivery.application.errors import (
+    DeliveryNotFoundError,
+    DeliveryVersionConflictError,
+)
+from restaurant_hub.features.delivery.domain.entities.delivery import Delivery
+from restaurant_hub.features.delivery.domain.value_objects.identifiers import (
+    DeliveryId,
+    TenantId,
+    UnitId,
+)
+
+
+class PostgresDeliveryRepository:
+    """Implementação PostgreSQL do port `DeliveryRepository`."""
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    def add(self, delivery: Delivery) -> None:
+        """`INSERT` puro."""
+        row = mappers.delivery_to_row(delivery)
+
+        def write() -> None:
+            with self._engine.begin() as connection:
+                connection.execute(deliveries.insert().values(row))
+
+        without_row_data("inserir entrega", write)
+
+    def update(self, delivery: Delivery) -> None:
+        """L-DE2."""
+        row = mappers.delivery_to_row(delivery)
+        refused = without_row_data(
+            "gravar entrega", lambda: write_over_previous_version(self._engine, deliveries, row)
+        )
+        if refused is None:
+            return
+        if refused.current is None:
+            raise DeliveryNotFoundError(delivery.id)
+        raise DeliveryVersionConflictError(delivery.version - 1, refused.current)
+
+    def find_by_id(
+        self, tenant_id: TenantId, unit_id: UnitId, delivery_id: DeliveryId
+    ) -> Delivery | None:
+        """L-DE1."""
+        with self._engine.connect() as connection:
+            row = connection.execute(
+                select(deliveries).where(
+                    deliveries.c.tenant_id == tenant_id,
+                    deliveries.c.unit_id == unit_id,
+                    deliveries.c.id == delivery_id,
+                )
+            ).one_or_none()
+        return None if row is None else mappers.row_to_delivery(row)
+
+    def list_created_between(
+        self, tenant_id: TenantId, unit_id: UnitId, start: datetime, end: datetime
+    ) -> tuple[Delivery, ...]:
+        """L-DE3."""
+        with self._engine.connect() as connection:
+            rows = connection.execute(
+                select(deliveries)
+                .where(
+                    deliveries.c.tenant_id == tenant_id,
+                    deliveries.c.unit_id == unit_id,
+                    deliveries.c.created_at >= start,
+                    deliveries.c.created_at < end,
+                )
+                .order_by(deliveries.c.created_at, deliveries.c.id.collate("C"))
+            ).all()
+        return tuple(mappers.row_to_delivery(row) for row in rows)
+
+    def erase_customer_data(self, created_until: datetime) -> int:
+        """L-DE4 — numa instrução só, para todos os restaurantes."""
+        # Fora de `without_row_data`: a instrução só grava nulos, e o prazo é o único valor dela.
+        with self._engine.begin() as connection:
+            return connection.execute(
+                deliveries.update()
+                .where(
+                    deliveries.c.created_at <= created_until,
+                    deliveries.c.customer_name.is_not(None),
+                )
+                .values(
+                    customer_name=None,
+                    customer_address=None,
+                    customer_phone=None,
+                    note=None,
+                    version=deliveries.c.version + 1,
+                )
+            ).rowcount

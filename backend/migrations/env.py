@@ -38,6 +38,9 @@ from sqlalchemy import create_engine, pool
 from restaurant_hub.features.catalog.adapters.out.postgres.tables import (
     metadata as catalog_metadata,
 )
+from restaurant_hub.features.delivery.adapters.out.postgres.tables import (
+    delivery_metadata,
+)
 from restaurant_hub.features.identity.adapters.out.postgres.tables import (
     identity_metadata,
 )
@@ -121,6 +124,7 @@ target_metadata = [
     scheduling_metadata,
     catalog_metadata,
     inventory_metadata,
+    delivery_metadata,
 ]
 
 

@@ -49,6 +49,8 @@ A Stage 9.1 acrescentou a `0013_catalog_products`: a tabela `products`, a primei
 (ADR 9.1.0001). O `downgrade` de um passo remove só ela.
 
 A Stage 9.2 acrescentou a `0014_inventory`: as duas tabelas do BC inventory (ADR 9.2.0001).
+
+A Stage 12.2 acrescentou a `0018_delivery`: as duas tabelas do BC delivery (ADR 12.1.0001).
 """
 
 import logging
@@ -95,6 +97,9 @@ _TABELAS_DE_SCHEDULING = {
 
 # Stage 9.2 — as duas do BC inventory, criadas pela `0014_inventory`.
 _TABELAS_DE_INVENTORY = {"ingredients", "stock_entries"}
+
+# Stage 12.2 — as duas do BC delivery, criadas pela `0018_delivery`.
+_TABELAS_DE_DELIVERY = {"couriers", "deliveries"}
 
 
 def _tabelas(engine: Engine) -> set[str]:
@@ -212,7 +217,11 @@ def test_downgrade_remove_o_que_o_upgrade_criou(engine: Engine, database_url: st
     try:
         command.downgrade(config, "base")
         restantes = _tabelas(engine) & (
-            _TABELAS_ESPERADAS | _TABELAS_DE_STAFF | _TABELAS_DE_SCHEDULING | _TABELAS_DE_INVENTORY
+            _TABELAS_ESPERADAS
+            | _TABELAS_DE_STAFF
+            | _TABELAS_DE_SCHEDULING
+            | _TABELAS_DE_INVENTORY
+            | _TABELAS_DE_DELIVERY
         )
         assert restantes == set(), f"downgrade deixou tabelas para trás: {sorted(restantes)}"
     finally:
@@ -220,7 +229,11 @@ def test_downgrade_remove_o_que_o_upgrade_criou(engine: Engine, database_url: st
 
     # E o upgrade de volta reconstrói tudo — o par é reversível, não só destrutivo.
     assert _tabelas(engine) >= (
-        _TABELAS_ESPERADAS | _TABELAS_DE_STAFF | _TABELAS_DE_SCHEDULING | _TABELAS_DE_INVENTORY
+        _TABELAS_ESPERADAS
+        | _TABELAS_DE_STAFF
+        | _TABELAS_DE_SCHEDULING
+        | _TABELAS_DE_INVENTORY
+        | _TABELAS_DE_DELIVERY
     )
 
 
@@ -766,3 +779,25 @@ def test_downgrade_da_0014_remove_so_as_tabelas_de_inventory(
     finally:
         command.upgrade(config, "head")
     assert _tabelas(engine) >= _TABELAS_DE_INVENTORY
+
+
+# ---------------------------------------------------------------------------
+# Stage 12.2 — `0018_delivery` (ADR 12.1.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_downgrade_da_0018_remove_so_as_tabelas_de_delivery(
+    engine: Engine, database_url: str
+) -> None:
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0018").down_revision
+    assert isinstance(anterior, str)
+    antes = _tabelas(engine)
+    assert antes >= _TABELAS_DE_DELIVERY
+    try:
+        command.downgrade(config, anterior)
+        assert antes - _tabelas(engine) == _TABELAS_DE_DELIVERY
+    finally:
+        command.upgrade(config, "head")
+    assert _tabelas(engine) == antes
