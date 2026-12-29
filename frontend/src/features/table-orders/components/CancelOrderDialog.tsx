@@ -2,11 +2,11 @@ import type { TableOrder } from '@/shared/api/schema'
 import { formatInstantTime } from '@/shared/lib/format'
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog'
 import { toast } from '@/shared/ui/misc'
+import { OrderItems, STATUS_LABELS } from '@/entities/table-orders'
 import { tableOrdersApi } from '../api'
 import { useRefreshTableOrders } from '../hooks'
 import { isStaleOrder, tableOrdersErrorMessage } from '../lib/messages'
-import { isPending, STATUS_LABELS } from '../lib/status'
-import { OrderItems } from './OrderItems'
+import { isPending } from '../lib/status'
 
 /**
  * Cancelar um pedido por entregar. Fica fora da lista de pedidos: ela se atualiza sozinha, e o

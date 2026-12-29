@@ -42,3 +42,8 @@ Reversível: até a primeira impressão; depois, só com redirecionamento do end
 
 - **Imagem gerada no backend**: rota e dependência lá para o que o navegador desenha com o que já tem.
 - **Serviço externo de QR code**: mandaria a credencial da mesa a um terceiro.
+
+## Nota — a página existe
+
+**2026-12-29 — Stage 11.2, issue #420 ([ADR 11.2.0001](11_2_0001-table-page-is-a-separate-root.md)).** O aviso do
+item 4 de §Decisão saiu da folha. No lugar, ela lembra que o cliente só pede com a mesa aberta.

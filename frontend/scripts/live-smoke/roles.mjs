@@ -72,7 +72,7 @@ const ACCOUNTS = [
 /**
  * Itens do menu lateral que o roteiro confere (`src/app/navigation.ts`), reconhecidos pelo path
  * do link — o rótulo pode mudar sem quebrar o roteiro. `module` é o módulo de que o item depende, com
- * o nome da API: desligado no `GET /module-settings` do restaurante, o item some para todo papel.
+ * o nome da API (numa lista, basta um ligado): desligado no `GET /module-settings` do restaurante, o item some para todo papel.
  */
 const NAV_ITEMS = [
   { name: 'Restaurantes', path: /^\/plataforma\/restaurantes$/, shown: (role, can) => can('manage_platform') },
@@ -82,11 +82,12 @@ const NAV_ITEMS = [
   { name: 'Estoque', path: /^\/u\/[^/]+\/estoque$/, module: 'inventory', shown: (role, can) => tenantUnitRole(role) && can('manage_stock') },
   { name: 'Mesas', path: /^\/u\/[^/]+\/mesas$/, module: 'ordering', shown: (role, can) => can('operate_ordering') },
   { name: 'Cozinha', path: /^\/u\/[^/]+\/cozinha$/, module: 'ordering', shown: (role, can) => can('operate_ordering') },
+  { name: 'Cardápio', path: /^\/u\/[^/]+\/cardapio$/, module: 'ordering', shown: (role, can) => can('operate_menu') },
   { name: 'Vendas', path: /^\/u\/[^/]+\/vendas$/, module: 'pos', shown: (role, can) => tenantUnitRole(role) && can('manage_sales') },
   { name: 'Entregas', path: /^\/u\/[^/]+\/entregas$/, module: 'delivery', shown: (role, can) => tenantUnitRole(role) && can('manage_deliveries') },
   { name: 'Minha escala', path: /^\/minha-escala$/, shown: (role, can) => role !== 'platform_admin' && can('view_own_schedule') },
   { name: 'Funções', path: /^\/funcoes$/, shown: (role, can) => role !== 'platform_admin' && can('manage_job_functions') },
-  { name: 'Produtos', path: /^\/produtos$/, module: 'inventory', shown: (role, can) => role !== 'platform_admin' && can('manage_products') },
+  { name: 'Produtos', path: /^\/produtos$/, module: ['inventory', 'ordering'], shown: (role, can) => role !== 'platform_admin' && can('manage_products') },
   { name: 'Configurações', path: /^\/configuracoes$/, shown: () => true },
 ]
 /** Seções de Configurações, a permissão que as mostra e o módulo de que dependem (`src/app/settings-sections.tsx`). */
@@ -217,7 +218,7 @@ async function runAccount(account) {
   let modules = null
   // A assinatura, pela última resposta do servidor: só o dono a lê.
   let subscription = null
-  const moduleOn = (name) => !name || (modules?.[name] ?? true)
+  const moduleOn = (name) => !name || [name].flat().some((one) => modules?.[one] ?? true)
   page.on('console', (msg) => {
     // Dia que ninguém importou é 404 esperado: o navegador o escreve no console e a tela o explica.
     const notImported = /404/.test(msg.text()) && /\/(sales\/days|sales-depletions)\/[\d-]+$/.test(msg.location().url ?? '')
@@ -410,11 +411,12 @@ async function runAccount(account) {
       await step('produtos', async () => {
         await visit(page, '/produtos', 'Produtos')
         const text = await mainText(page)
-        if (!moduleOn('inventory')) {
+        if (!moduleOn(['inventory', 'ordering'])) {
           report(text.includes('está desligado'), label, 'produtos com o módulo desligado: a tela explica', text.slice(0, 160))
         } else if (can('manage_products')) {
           const live = !/Prévia|em desenvolvimento|Acesso negado|Não foi possível carregar/.test(text)
           report(live && (await hasButton(page, 'Novo produto')), label, 'produtos: lista da rota real, com "Novo produto", sem selo de prévia', text.slice(0, 160))
+          if (!moduleOn('inventory')) return
           const recipe = 'ficha técnica: abre a partir do produto'
           const href = await page.evaluate(() => document.querySelector('main a[aria-label^="Ficha técnica de "]')?.getAttribute('href') ?? null)
           if (!href) {

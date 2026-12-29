@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { cn, compareBytes, foldText, groupBy, newId } from './utils'
 
 describe('cn', () => {
@@ -21,6 +21,14 @@ describe('newId', () => {
   it('gera UUID v4 distinto a cada chamada', () => {
     const ids = new Set(Array.from({ length: 50 }, () => newId()))
     expect(ids.size).toBe(50)
+    for (const id of ids) expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+  })
+
+  it('sem `randomUUID` (SPA aberta por http pelo IP da rede), sorteia do mesmo jeito', () => {
+    vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) })
+    const ids = [newId(), newId()]
+    vi.unstubAllGlobals()
+    expect(ids[0]).not.toBe(ids[1])
     for (const id of ids) expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
   })
 })

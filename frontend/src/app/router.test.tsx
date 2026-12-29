@@ -154,6 +154,8 @@ describe('rotas do shell', () => {
     `u/${IDS.centro}/mesas`,
     `u/${IDS.centro}/mesas/qr-codes`,
     `u/${IDS.centro}/cozinha`,
+    `u/${IDS.centro}/cardapio`,
+    'cardapio',
     `u/${IDS.centro}/vendas`,
     `u/${IDS.centro}/vendas/importar`,
     'configuracoes/unidades',
@@ -214,12 +216,21 @@ describe('módulo desligado', () => {
     [`u/${IDS.centro}/ponto`, 'Ponto', 'timeclock'],
     ['configuracoes/ponto', 'Ponto', 'timeclock'],
     ['hub', 'Hub de análise', 'hub'],
+    ['cardapio', 'Pedidos em mesa', 'ordering'],
+    [`u/${IDS.centro}/cardapio`, 'Pedidos em mesa', 'ordering'],
   ])('/%s explica que o módulo %s está desligado, e o dono tem como ligar', async (path, label, module) => {
     const router = await renderApp(`/${path}`, 'owner', { [module]: false })
     expect(await screen.findByText(`O módulo ${label} está desligado`, undefined, SLOW)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Abrir Configurações › Módulos' })).toHaveAttribute('href', '/configuracoes/modulos')
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(router.state.location.pathname).toBe(`/${path}`)
+  })
+
+  it('com o Estoque desligado, Produtos segue abrindo para o cardápio, sem a ficha técnica', async () => {
+    await renderApp('/produtos', 'manager', { inventory: false, ordering: true })
+    expect(await screen.findByRole('button', { name: 'Editar Pizza margherita' }, SLOW)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Ficha técnica/ })).toBeNull()
+    expect(screen.queryByText('Sem ficha')).toBeNull()
   })
 
   it('o gerente, que não liga módulo, é mandado ao dono', async () => {

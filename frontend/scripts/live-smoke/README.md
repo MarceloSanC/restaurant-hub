@@ -14,6 +14,7 @@ technical da Stage cita.
 | `product-import.mjs` | `node scripts/live-smoke/product-import.mjs --out <arquivo>` | a importação de produtos do Eyemobile, com o dono e o gerente, em 375 px (Stage 10.3): sem as chaves, prévia que não grava, nome e grupo conferidos, produto ligado sem mudar o resto, código usado por outra pessoa no meio e segunda leitura. **Grava** as chaves e os produtos: precisa de um restaurante sem chaves e do backend apontado para o Eyemobile falso (cabeçalho do arquivo) |
 | `depletion-and-replenishment.mjs` | `node scripts/live-smoke/depletion-and-replenishment.mjs` | a baixa do dia e a reposição em 375 px (Stage 9.4): dia não importado, prévia, código sem produto até o cadastro e a ficha e a volta, refazer sem somar, insumo contado, a venda no histórico, ponto de reposição, lista e aviso por e-mail. **Grava** no restaurante da conta e **substitui a venda de hoje** da primeira unidade: use um de teste. Precisa de `API_URL`; `SHOTS=<pasta>` guarda as telas |
 | `delivery.mjs` | `node scripts/live-smoke/delivery.mjs --out <arquivo>` | entregadores, entregas e saídas com o dono e o gerente ao mesmo tempo, cada um no seu navegador (Stage 12.1): módulo desligado e ligado, cadastro e correção no celular de 375 px, montar a saída, reordenar por teclado e por toque, versão velha na mesma saída, link do entregador (gerar, trocar, marcar por ele), desfechos, segunda tentativa, queda de rede. **Grava**: desliga e liga "Delivery", deixa um entregador desativado e três entregas encerradas. Precisa de `API_URL`; `--shots <pasta>` guarda as telas |
+| `table-page.mjs` | `node scripts/live-smoke/table-page.mjs --out <arquivo>` | a página do cliente na mesa num celular de 375 px e num tablet, e o cardápio que a equipe edita (Stage 11.2): módulo desligado, mesa fechada, pedido, resposta perdida com reenvio, preço que muda antes do envio, esgotado, conta encerrada e código trocado; confere que o código não aparece em URL nenhuma. **Grava** um produto, uma mesa (desativada no fim) e pedidos cancelados; liga "Pedidos em mesa" e o devolve como estava. Precisa de `API_URL`; `--shots <pasta>` guarda as telas |
 | `me-units.mjs` | `node scripts/live-smoke/me-units.mjs` | unidades da sessão pelo `GET /me` (Stage 2.1; variáveis no cabeçalho do arquivo) |
 
 O esperado de cada papel em `roles.mjs` sai do mapa papel → permissões do backend
@@ -58,7 +59,7 @@ Todas com a **mesma senha** (`LIVE_PASSWORD`). Nenhuma credencial fica no reposi
    o login dele na aba Login; defina a senha pelo link.
 
 O roteiro lê do servidor os módulos ligados no restaurante e espera no menu só os deles: com Estoque
-desligado, Estoque e Produtos têm de sumir, e a tela de produtos, explicar por quê. Sem insumo cadastrado, o histórico e a
+desligado, Estoque tem de sumir; Produtos some quando Pedidos em mesa também está desligado, e a tela explica por quê. Sem insumo cadastrado, o histórico e a
 contagem saem como `PULADO`. Sem escala criada na semana corrente, a verificação do auto-preenchimento sai como
 `PULADO`; o mesmo vale para "Desativar" quando não há outra conta ao alcance do papel.
 
@@ -69,7 +70,7 @@ contagem saem como `PULADO`. Sem escala criada na semana corrente, a verificaç�
 | `LIVE_PASSWORD` | sim | senha comum das contas |
 | `LIVE_ADMIN`, `LIVE_OWNER`, `LIVE_MANAGER`, `LIVE_HR`, `LIVE_EMPLOYEE` | não | e-mail de cada papel; o papel sem conta sai como `PULADO` |
 | `SPA_URL` | não | default `http://localhost:5173` |
-| `API_URL` | não | só os roteiros que preparam pela API (`table-orders.mjs`, `courier-run.mjs`, `product-import.mjs`, `depletion-and-replenishment.mjs`, `delivery.mjs`); default `http://localhost:8000` |
+| `API_URL` | não | só os roteiros que preparam pela API (`table-orders.mjs`, `courier-run.mjs`, `product-import.mjs`, `depletion-and-replenishment.mjs`, `delivery.mjs`, `table-page.mjs`); default `http://localhost:8000` |
 | `POS_ACCESS_KEY`, `POS_SECRET_KEY` | só no `product-import.mjs` | as chaves que o Eyemobile falso aceita |
 | `CHROME_PATH` | não | caminho do Chrome, se não estiver no lugar usual |
 | `LIVE_TIMEOUT_MS` | não | espera máxima por tela, default `15000` |

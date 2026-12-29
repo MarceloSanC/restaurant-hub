@@ -1,31 +1,36 @@
 import { useMutation } from '@tanstack/react-query'
-import { ArrowLeft, Minus, NotebookPen, Plus, SearchX, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { ArrowLeft, NotebookPen } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { isApiError } from '@/shared/api/errors'
 import type { MenuProduct, TableServiceDetail, UnitMenu } from '@/shared/api/schema'
 import { formatCurrency, formatInstantTime, plural } from '@/shared/lib/format'
-import { foldText } from '@/shared/lib/utils'
-import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Callout } from '@/shared/ui/callout'
-import { Field, FormError } from '@/shared/ui/field'
-import { Input } from '@/shared/ui/input'
+import { ConnectionNotice } from '@/shared/ui/connection-notice'
+import { FormError } from '@/shared/ui/field'
 import { toast } from '@/shared/ui/misc'
 import { Page, PageHeader } from '@/shared/ui/page'
 import { PageSkeleton } from '@/shared/ui/skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
 import { useSession } from '@/entities/session'
+import {
+  addProduct,
+  changeLine,
+  checkLines,
+  DraftLines,
+  MenuPicker,
+  STATUS_LABELS,
+  tableTitle,
+  toOrderItems,
+  totalOf,
+  type DraftLine,
+} from '@/entities/table-orders'
 import { tableOrdersApi } from './api'
-import { ConnectionNotice } from '@/shared/ui/connection-notice'
 import { OrderingGate } from './components/OrderingGate'
 import { useMenu, useRefreshTableOrders, useTableService } from './hooks'
-import { addProduct, checkLines, toOrderLines, totalOf, type CheckedLine, type DraftLine, type LineProblem } from './lib/draft'
 import { placeOrderErrorMessage, tableOrdersErrorMessage } from './lib/messages'
-import { STATUS_LABELS, tableTitle } from './lib/status'
-import { NOTE_MAX, ORDER_LINES_MAX, QUANTITY_MAX } from './schemas'
 
-const PROBLEM: Record<LineProblem, string> = { sold_out: 'Esgotado agora', off_menu: 'Saiu do cardápio' }
 const DRAFT_ID = 'pedido'
 
 /** `/u/:unitId/mesas/atendimento/:serviceId/novo-pedido` — anotar o pedido pelo cardápio da unidade (Stage 11.1). */
@@ -106,7 +111,7 @@ function Composer({ unitId, detail, menu, back }: { unitId: string; detail: Tabl
   }, [unsent])
 
   const send = useMutation({
-    mutationFn: () => tableOrdersApi.placeOrder(unitId, detail.service.service_id, toOrderLines(lines)),
+    mutationFn: () => tableOrdersApi.placeOrder(unitId, detail.service.service_id, toOrderItems(lines)),
     onSuccess: async () => {
       toast.success(`${tableTitle(detail.table_name)}: pedido enviado à cozinha.`)
       await refresh()
@@ -118,7 +123,7 @@ function Composer({ unitId, detail, menu, back }: { unitId: string; detail: Tabl
 
   const change = (key: number, next: Partial<DraftLine> | null) => {
     send.reset()
-    setDraft((current) => current.flatMap((line) => (line.key !== key ? [line] : next ? [{ ...line, ...next }] : [])))
+    setDraft((current) => changeLine(current, key, next))
   }
   const add = (product: MenuProduct) => {
     send.reset()
@@ -128,7 +133,7 @@ function Composer({ unitId, detail, menu, back }: { unitId: string; detail: Tabl
   if (menu.groups.length === 0) return <EmptyMenu />
   return (
     <div className="grid grid-cols-1 gap-6 pb-20 lg:grid-cols-[minmax(0,1fr)_24rem] lg:pb-0">
-      <MenuPicker menu={menu} draft={draft} full={draft.length >= ORDER_LINES_MAX} onAdd={add} />
+      <MenuPicker menu={menu} draft={draft} onAdd={add} />
       <section
         id={DRAFT_ID}
         aria-label="Pedido"
@@ -140,11 +145,7 @@ function Composer({ unitId, detail, menu, back }: { unitId: string; detail: Tabl
         {lines.length === 0 ? (
           <p className="text-sm text-muted-foreground">Toque nos produtos do cardápio para montar o pedido.</p>
         ) : (
-          <ul aria-label="Itens do pedido" className="flex flex-col divide-y divide-border">
-            {lines.map((line) => (
-              <Line key={line.key} line={line} onChange={(next) => change(line.key, next)} />
-            ))}
-          </ul>
+          <DraftLines lines={lines} onChange={change} />
         )}
         <div className="flex items-baseline justify-between gap-3 border-t border-border pt-3">
           <span className="text-sm text-muted-foreground">Total deste pedido</span>
@@ -174,9 +175,18 @@ function Composer({ unitId, detail, menu, back }: { unitId: string; detail: Tabl
 function EmptyMenu() {
   const { can } = useSession()
   return (
-    <EmptyState icon={NotebookPen} title="O cardápio desta unidade está vazio">
-      Só entra no pedido o produto ativo que já tem preço no cardápio.{' '}
-      {can('manage_products') ? 'A tela de montar o cardápio chega na próxima entrega.' : 'Fale com o gerente ou com o dono.'}
+    <EmptyState
+      icon={NotebookPen}
+      title="O cardápio desta unidade está vazio"
+      action={
+        can('manage_products') && (
+          <Button asChild variant="outline">
+            <Link to="/cardapio">Montar o cardápio</Link>
+          </Button>
+        )
+      }
+    >
+      Só entra no pedido o produto ativo que já tem preço no cardápio.{!can('manage_products') && ' Fale com o gerente ou com o dono.'}
     </EmptyState>
   )
 }
@@ -200,113 +210,5 @@ function AlreadyPlaced({ detail }: { detail: TableServiceDetail }) {
         ))}
       </ul>
     </details>
-  )
-}
-
-function MenuPicker({ menu, draft, full, onAdd }: { menu: UnitMenu; draft: DraftLine[]; full: boolean; onAdd: (product: MenuProduct) => void }) {
-  const [search, setSearch] = useState('')
-  const groups = useMemo(() => {
-    const needle = foldText(search.trim())
-    return menu.groups
-      .map((group) => ({ ...group, products: group.products.filter((p) => foldText(`${p.name} ${group.name ?? ''}`).includes(needle)) }))
-      .filter((group) => group.products.length > 0)
-  }, [menu, search])
-  const inDraft = (id: string) => draft.reduce((sum, l) => (l.product.product_id === id ? sum + l.quantity : sum), 0)
-
-  return (
-    <section aria-label="Cardápio" className="flex min-w-0 flex-col gap-5">
-      <Field id="menu-search" label="Buscar no cardápio">
-        {(aria) => <Input type="search" autoComplete="off" placeholder="Ex.: calabresa" value={search} onChange={(e) => setSearch(e.target.value)} {...aria} />}
-      </Field>
-      {full && <Callout tone="warning">Um pedido leva até {ORDER_LINES_MAX} itens. Envie este e lance outro com o restante.</Callout>}
-      {groups.length === 0 && (
-        <EmptyState
-          icon={SearchX}
-          title="Nenhum produto encontrado"
-          action={
-            <Button variant="outline" onClick={() => setSearch('')}>
-              Limpar busca
-            </Button>
-          }
-        />
-      )}
-      {groups.map((group) => (
-        <div key={group.name ?? ''} className="flex flex-col gap-2">
-          <h2 className="text-sm font-semibold text-foreground">{group.name ?? 'Outros'}</h2>
-          <ul aria-label={group.name ?? 'Outros'} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {group.products.map((product) => {
-              const count = inDraft(product.product_id)
-              return (
-                <li key={product.product_id}>
-                  <button
-                    type="button"
-                    disabled={product.sold_out || full}
-                    onClick={() => onAdd(product)}
-                    className="flex h-full min-h-14 w-full items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 text-left shadow-xs transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-60"
-                  >
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="text-sm font-medium wrap-anywhere text-foreground">{product.name}</span>
-                      <span className="tabular text-sm text-muted-foreground">{formatCurrency(product.price)}</span>
-                    </span>
-                    {product.sold_out ? (
-                      <Badge variant="negative">Esgotado</Badge>
-                    ) : count > 0 ? (
-                      <Badge variant="accent">{count} no pedido</Badge>
-                    ) : (
-                      <Plus className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                    )}
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
-      ))}
-    </section>
-  )
-}
-
-function Line({ line, onChange }: { line: CheckedLine; onChange: (next: Partial<DraftLine> | null) => void }) {
-  const { product, quantity, problem } = line
-  return (
-    <li className="flex flex-col gap-2 py-3">
-      <div className="flex items-start justify-between gap-2">
-        <span className="min-w-0 flex-1 text-sm font-medium wrap-anywhere text-foreground">
-          {product.name} {problem && <Badge variant="negative">{PROBLEM[problem]}</Badge>}
-        </span>
-        <span className="tabular text-sm text-muted-foreground">{formatCurrency(totalOf([line]))}</span>
-      </div>
-      <div className="flex items-center gap-2">
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label={quantity === 1 ? `Tirar ${product.name}` : `Um a menos: ${product.name}`}
-          onClick={() => onChange(quantity === 1 ? null : { quantity: quantity - 1 })}
-        >
-          {quantity === 1 ? <Trash2 aria-hidden /> : <Minus aria-hidden />}
-        </Button>
-        <output aria-label={`Quantidade: ${product.name}`} className="tabular w-8 text-center text-sm font-semibold text-foreground">
-          {quantity}
-        </output>
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label={`Mais um: ${product.name}`}
-          disabled={quantity >= QUANTITY_MAX || problem !== null}
-          onClick={() => onChange({ quantity: quantity + 1 })}
-        >
-          <Plus aria-hidden />
-        </Button>
-        <Input
-          aria-label={`Observação: ${product.name}`}
-          autoComplete="off"
-          maxLength={NOTE_MAX}
-          placeholder="Observação, ex.: sem cebola"
-          value={line.note}
-          onChange={(event) => onChange({ note: event.target.value })}
-          className="min-w-0 flex-1"
-        />
-      </div>
-    </li>
   )
 }

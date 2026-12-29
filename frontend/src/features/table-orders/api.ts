@@ -1,11 +1,10 @@
 import { apiFetch } from '@/shared/api/client'
-import { isApiError } from '@/shared/api/errors'
 import { READ_TIMEOUT_MS } from '@/shared/api/polled'
 import type {
   ChangeOrderStatusRequest,
   CreateTableRequest,
   DiningTable,
-  MenuProduct,
+  OrderItemRequest,
   QueuedOrder,
   TableOrder,
   TableOverview,
@@ -20,13 +19,6 @@ const tablePath = (unitId: string, tableId: string) => `${unitPath(unitId)}/tabl
 const servicePath = (unitId: string, serviceId: string) => `${unitPath(unitId)}/table-services/${encodeURIComponent(serviceId)}`
 
 const read = <T>(path: string) => apiFetch<T>(path, { signal: AbortSignal.timeout(READ_TIMEOUT_MS) })
-
-/** Uma linha do pedido, já com o produto como o cardápio o mostrou a quem anotou. */
-export interface OrderLine {
-  product: MenuProduct
-  quantity: number
-  note: string | null
-}
 
 /** Mesas, atendimento e fila da cozinha (Stages 11.1 e 11.2 do backend): `operate_ordering` na unidade; cadastrar mesa é `manage_tables`. */
 export const tableOrdersApi = {
@@ -47,30 +39,13 @@ export const tableOrdersApi = {
     apiFetch<TableService>(`${servicePath(unitId, serviceId)}/close`, { method: 'POST' }),
 
   menu: (unitId: string) => read<UnitMenu>(`${unitPath(unitId)}/menu`),
-  placeOrder,
+  placeOrder: (unitId: string, serviceId: string, items: OrderItemRequest[]) =>
+    apiFetch<TableOrder>(`${servicePath(unitId, serviceId)}/orders`, { method: 'POST', body: { items } }),
 
   /** Pedidos por entregar da unidade, do mais antigo para o mais novo. */
   kitchenQueue: (unitId: string) => read<QueuedOrder[]>(`${unitPath(unitId)}/kitchen-queue`),
   changeStatus: (unitId: string, orderId: string, body: ChangeOrderStatusRequest) =>
     apiFetch<TableOrder>(`${unitPath(unitId)}/orders/${encodeURIComponent(orderId)}`, { method: 'PATCH', body }),
-}
-
-/**
- * Lança o pedido. Nome e preço são os do cardápio no servidor (Stage 11.4 do backend, ADR 11.4.0001
- * §5), e mandá-los é recusado como campo a mais. Servidor anterior à 11.4 exige os dois e recusa este
- * corpo pela forma (422 `validation_error`), antes de gravar: só nesse caso vai o corpo antigo. Com a
- * 11.4 em `develop`, o `catch` sai e `items` passa a ter o tipo gerado `OrderItemRequest`.
- */
-async function placeOrder(unitId: string, serviceId: string, lines: readonly OrderLine[]): Promise<TableOrder> {
-  const send = (items: object[]) =>
-    apiFetch<TableOrder>(`${servicePath(unitId, serviceId)}/orders`, { method: 'POST', body: { items } })
-  const items = lines.map(({ product, quantity, note }) => ({ product_id: product.product_id, quantity, note }))
-  try {
-    return await send(items)
-  } catch (error) {
-    if (!isApiError(error) || error.type !== 'validation_error') throw error
-    return send(items.map((item, i) => ({ ...item, name: lines[i]?.product.name, unit_price: lines[i]?.product.price })))
-  }
 }
 
 export const tableOrdersKeys = {

@@ -10,9 +10,9 @@ import { Page, PageHeader } from '@/shared/ui/page'
 import { PageSkeleton } from '@/shared/ui/skeleton'
 import { EmptyState, ErrorState } from '@/shared/ui/states'
 import { useCurrentUnit } from '@/entities/workspace'
+import { tableTitle } from '@/entities/table-orders'
 import { OrderingGate } from './components/OrderingGate'
 import { useTables } from './hooks'
-import { tableTitle } from './lib/status'
 import { tableLink } from './lib/table-link'
 
 /** `/u/:unitId/mesas/qr-codes` — a folha com o QR code de cada mesa ativa; `?mesa=` imprime uma só. */
@@ -68,9 +68,8 @@ function TableCodes({ unitId }: { unitId: string }) {
             Imprima a partir do endereço publicado do sistema.
           </Callout>
         )}
-        <Callout tone="info" title="A página do cliente ainda não está no ar">
-          O endereço de cada mesa já é o definitivo, então pode imprimir e testar a leitura. O cliente só consegue pedir pelo celular quando
-          essa página for entregue.
+        <Callout tone="info" title="O cliente só pede com a mesa aberta">
+          Sem atendimento aberto, o QR code mostra só o cardápio. Abra a mesa quando o cliente se sentar.
         </Callout>
       </div>
 

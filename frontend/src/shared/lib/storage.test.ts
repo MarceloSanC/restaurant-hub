@@ -37,6 +37,16 @@ describe('storage — caminho feliz', () => {
     expect(readJson('rh:b', null)).toBe(2)
   })
 
+  it('a área pedida é a única tocada', () => {
+    writeJson('rh:area', 1, 'sessionStorage')
+    expect(readJson('rh:area', null)).toBeNull()
+    expect(readJson('rh:area', null, 'sessionStorage')).toBe(1)
+    removeKey('rh:area')
+    expect(readJson('rh:area', null, 'sessionStorage')).toBe(1)
+    removeKey('rh:area', 'sessionStorage')
+    expect(readJson('rh:area', null, 'sessionStorage')).toBeNull()
+  })
+
   it('o prefixo das chaves do app é "rh:"', () => {
     expect(STORAGE_PREFIX).toBe('rh:')
   })

@@ -1,9 +1,22 @@
-import type { DiningTable, OrderStatus, QueuedOrder, TableOrder, TableOverview, TableService, TableServiceDetail } from '@/shared/api/schema'
+import type {
+  CustomerMenu,
+  CustomerOrder,
+  CustomerOrders,
+  DiningTable,
+  OrderStatus,
+  QueuedOrder,
+  TableOrder,
+  TableOverview,
+  TableService,
+  TableServiceDetail,
+} from '@/shared/api/schema'
 import { compareBytes } from '@/shared/lib/utils'
 import { actorOf, authorize } from '../auth'
 import { getDb, type MockDiningTable, type MockTableOrder, type MockTableService } from '../db'
 import { asObject, conflict, created, invalidRequest, notFound, ok, optStr, str, unprocessable, type MockRequest, type MockRouter } from '../http'
-import { offeredProducts } from '../menu'
+import { menuGroups, offeredProducts } from '../menu'
+import { DEFAULT_MODULES } from '../seed/defaults'
+import { onlyReads } from './billing'
 
 /**
  * ordering — mesas, atendimento, pedidos e fila da cozinha (Stages 11.1, 11.2 e 11.4 do backend). Operar
@@ -48,12 +61,12 @@ export function textDefect(value: string, max: number): string | null {
 export const reais = (cents: number) => (cents / 100).toFixed(2)
 const toTable = ({ table_id, name, code, active }: MockDiningTable): DiningTable => ({ table_id, name, code, active })
 const toService = ({ unit_id: _unit, ...service }: MockTableService): TableService => service
-const totalOf = (order: MockTableOrder) => order.items.reduce((sum, item) => sum + item.unit_price * item.quantity, 0)
-const toOrder = ({ unit_id: _unit, ...order }: MockTableOrder): TableOrder => ({
+const totalOf = (order: Pick<MockTableOrder, 'items'>) => order.items.reduce((sum, item) => sum + item.unit_price * item.quantity, 0)
+const toOrder = ({ unit_id: _unit, request_key: _key, ...order }: MockTableOrder): TableOrder => ({
   ...order,
   author_kind: order.author_id === null ? 'table' : 'attendant',
   items: order.items.map((item) => ({ ...item, unit_price: reais(item.unit_price), total: reais(item.unit_price * item.quantity) })),
-  total: reais(totalOf({ unit_id: _unit, ...order })),
+  total: reais(totalOf(order)),
 })
 const byAge = (a: MockTableOrder, b: MockTableOrder) => a.placed_at.localeCompare(b.placed_at) || compareBytes(a.order_id, b.order_id)
 
@@ -122,7 +135,100 @@ function priced(lines: RequestedLine[], unitId: string, tenantId: string | null)
   })
 }
 
+function addOrder(
+  service: MockTableService,
+  items: MockTableOrder['items'],
+  by: Pick<MockTableOrder, 'author_id' | 'request_key'>,
+): MockTableOrder {
+  if (items.length < 1 || items.length > 50) throw refuse('invalid_order', 'pedido inválido: um pedido tem de 1 a 50 itens')
+  const order: MockTableOrder = {
+    order_id: crypto.randomUUID(),
+    unit_id: service.unit_id,
+    service_id: service.service_id,
+    table_id: service.table_id,
+    items,
+    placed_at: new Date().toISOString(),
+    status: 'received',
+    status_changed_by: null,
+    status_changed_at: null,
+    version: 1,
+    ...by,
+  }
+  getDb().tableOrders.push(order)
+  return order
+}
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+const billOf = (orders: MockTableOrder[]) => reais(orders.filter((o) => o.status !== 'cancelled').reduce((sum, o) => sum + totalOf(o), 0))
+
+/** O que o cliente vê: sem id, autor nem quem mudou o estado. */
+const toCustomerOrder = (order: MockTableOrder): CustomerOrder => ({
+  items: order.items.map(({ product_id: _product, ...item }) => ({
+    ...item,
+    unit_price: reais(item.unit_price),
+    total: reais(item.unit_price * item.quantity),
+  })),
+  total: reais(totalOf(order)),
+  placed_at: order.placed_at,
+  status: order.status,
+})
+
+/**
+ * O cliente na mesa, sem login (Stage 11.4 do backend, ADR 11.4.0001): o código do cabeçalho diz a mesa,
+ * e toda recusa de código é a mesma. O limite por minuto não é simulado.
+ */
+function registerTableOrderingHandlers(router: MockRouter): void {
+  const admit = (req: MockRequest) => {
+    const db = getDb()
+    const table = db.diningTables.find((t) => t.code === req.headers['Table-Code'] && t.active)
+    const tenantId = db.units.find((u) => u.id === table?.unit_id)?.restaurant_id
+    const modules = { ...DEFAULT_MODULES, ...db.moduleSettings.find((m) => m.tenant_id === tenantId)?.modules }
+    if (!table || !tenantId || !modules.ordering) throw missing('table_not_available', 'mesa indisponível; peça o QR code atual a um atendente')
+    return { table, tenantId, service: openAt(table) }
+  }
+
+  router.get('/table-ordering/menu', (req) => {
+    const { table, tenantId, service } = admit(req)
+    return ok({
+      table_name: table.name,
+      visit_id: service?.service_id ?? null,
+      groups: menuGroups(tenantId, table.unit_id),
+    } satisfies CustomerMenu)
+  })
+
+  router.get('/table-ordering/orders', (req) => {
+    const { table, service } = admit(req)
+    const orders = service ? ordersOf(service) : []
+    return ok({
+      table_name: table.name,
+      visit_id: service?.service_id ?? null,
+      orders: orders.map(toCustomerOrder),
+      total: billOf(orders),
+    } satisfies CustomerOrders)
+  })
+
+  router.post('/table-ordering/orders', (req) => {
+    const body = exact(req.body, ['visit_id', 'request_id', 'items'])
+    const visitId = str(body, 'visit_id')
+    const requestKey = str(body, 'request_id')
+    if (!Array.isArray(body.items) || body.items.length > 50 || !UUID.test(requestKey)) throw invalidRequest()
+    const lines = body.items.map(toLine)
+    const { table, tenantId, service } = admit(req)
+    if (onlyReads(tenantId)) throw clash('table_ordering_paused', 'não é possível pedir por aqui agora; chame um atendente')
+    if (service?.service_id !== visitId) throw clash('table_service_closed', `atendimento já encerrado: '${visitId}'`)
+    // A repetição responde antes do cardápio: o que esgotou depois não recusa um pedido já feito.
+    const placed = ordersOf(service).find((o) => o.request_key === requestKey)
+    if (placed) {
+      const asked = (items: RequestedLine[]) => JSON.stringify(items.map((i) => [i.product_id, i.quantity, i.note]))
+      if (asked(lines) !== asked(placed.items)) throw clash('order_request_reused', 'esta chave de envio já foi usada em outro pedido')
+      return created(toCustomerOrder(placed))
+    }
+    return created(toCustomerOrder(addOrder(service, priced(lines, table.unit_id, tenantId), { author_id: null, request_key: requestKey })))
+  })
+}
+
 export function registerOrderingHandlers(router: MockRouter): void {
+  registerTableOrderingHandlers(router)
   const operate = (req: MockRequest) => {
     const actor = actorOf(req)
     const unitId = req.params.unitId ?? ''
@@ -203,7 +309,7 @@ export function registerOrderingHandlers(router: MockRouter): void {
       service: toService(service),
       table_name: tableOf(unitId, service.table_id).name,
       orders: orders.map(toOrder),
-      total: reais(orders.filter((o) => o.status !== 'cancelled').reduce((sum, o) => sum + totalOf(o), 0)),
+      total: billOf(orders),
     } satisfies TableServiceDetail)
   })
 
@@ -225,22 +331,7 @@ export function registerOrderingHandlers(router: MockRouter): void {
     allow()
     const items = priced(lines, unitId, actor.tenant_id)
     const service = openServiceOf(unitId, req.params.serviceId)
-    if (items.length < 1 || items.length > 50) throw refuse('invalid_order', 'pedido inválido: um pedido tem de 1 a 50 itens')
-    const order: MockTableOrder = {
-      order_id: crypto.randomUUID(),
-      unit_id: unitId,
-      service_id: service.service_id,
-      table_id: service.table_id,
-      author_id: actor.id,
-      items,
-      placed_at: new Date().toISOString(),
-      status: 'received',
-      status_changed_by: null,
-      status_changed_at: null,
-      version: 1,
-    }
-    getDb().tableOrders.push(order)
-    return created(toOrder(order))
+    return created(toOrder(addOrder(service, items, { author_id: actor.id })))
   })
 
   router.get('/units/:unitId/kitchen-queue', (req) => {

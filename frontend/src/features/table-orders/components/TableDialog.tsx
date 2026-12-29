@@ -7,10 +7,10 @@ import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader } from '
 import { Field, FormError } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
 import { toast } from '@/shared/ui/misc'
+import { tableTitle } from '@/entities/table-orders'
 import { tableOrdersApi } from '../api'
 import { useRefreshTableOrders } from '../hooks'
 import { tableOrdersErrorMessage } from '../lib/messages'
-import { tableTitle } from '../lib/status'
 import { TABLE_NAME_MAX, tableSchema, type TableValues } from '../schemas'
 
 /** `table: null` cria uma nova. */

@@ -33,6 +33,14 @@ const COURIER_PAGE = [
   { regex: '^@/features/(?!courier-run$)', message: 'A página do entregador não importa outra feature (ADR 12.2.0001).' },
 ]
 
+const TABLE_PAGE = [
+  deny(['app', 'mocks'], 'A página da mesa só importa shared/, entities/table-orders e a própria feature (ADR 11.2.0001).'),
+  {
+    regex: '^@/entities/(?!table-orders$)|^@/features/(?!table-page$)|^react-router|^@/shared/ui/(misc|not-found-page)$',
+    message: 'A página da mesa não leva sessão, roteador nem telas da equipe (ADR 11.2.0001).',
+  },
+]
+
 export default defineConfig([
   globalIgnores(['dist', 'coverage', 'src/shared/api/generated/**']),
   {
@@ -117,6 +125,33 @@ export default defineConfig([
       'no-restricted-imports': ['error', { patterns: [
         ...COURIER_PAGE,
         { group: ['./*', '../*'], message: 'CourierApp não usa providers, roteador nem shell da equipe (ADR 12.2.0001).' },
+      ] }],
+    },
+  },
+  {
+    // A página do cliente na mesa é pública e não leva nada da equipe (ADR 11.2.0001). Vem depois das
+    // regras de camada porque as substitui nestes arquivos.
+    files: ['src/features/table-page/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [...TABLE_PAGE, GENERATED] }] },
+  },
+  {
+    files: ['src/app/TableApp.tsx'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [
+        ...TABLE_PAGE,
+        { group: ['./*', '../*'], message: 'TableApp não usa providers, roteador nem shell da equipe (ADR 11.2.0001).' },
+      ] }],
+    },
+  },
+  {
+    files: ['src/entities/table-orders/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [
+        deny(['app', 'features', 'mocks'], 'entities/ só importa shared/ e o index de outra entity (LAYOUT §2).'),
+        ...TABLE_PAGE,
+        GENERATED,
       ] }],
     },
   },

@@ -21,9 +21,10 @@ async function bootstrap() {
     setTransport(mocks.createMockTransport({ scenario: mocks.resolveScenario(env.mockScenario) }))
     registerDemoAccounts(mocks.DEMO_ACCOUNTS, mocks.DEMO_PASSWORD)
   }
-  // A página do entregador é outra raiz, sem o app da equipe no pacote (ADR 12.2.0001 do frontend).
-  const courier = /^\/entrega\/?$/.test(window.location.pathname)
-  const { default: Root } = await (courier ? import('./app/CourierApp') : import('./App'))
+  // As páginas do entregador e do cliente na mesa são outras raízes, sem o app da equipe no pacote (ADRs
+  // 12.2.0001 e 11.2.0001 do frontend).
+  const page = /^\/(entrega|mesa)\/?$/.exec(window.location.pathname)?.[1]
+  const { default: Root } = await (page === 'entrega' ? import('./app/CourierApp') : page === 'mesa' ? import('./app/TableApp') : import('./App'))
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <Root />
