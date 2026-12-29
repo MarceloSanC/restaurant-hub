@@ -4,7 +4,7 @@ description: Steps de produto espelhados do roadmap do backend, com o estado de 
 when-use: Antes de iniciar uma Stage do frontend; ao fechar uma Stage do backend que promove uma rota de prevista a real
 status: in_progress
 created_at: 2026-11-09
-updated_at: 2026-12-28
+updated_at: 2026-12-29
 last_reviewed_at: 2026-12-13
 ---
 
