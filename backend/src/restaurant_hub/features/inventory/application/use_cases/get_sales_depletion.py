@@ -1,5 +1,7 @@
 """Use case: consultar a baixa de um dia de venda (Stage 9.6)."""
 
+from dataclasses import replace
+
 from restaurant_hub.features.inventory.application.dtos.sales_depletion import (
     GetSalesDepletionQuery,
     SalesDepletionResult,
@@ -8,6 +10,7 @@ from restaurant_hub.features.inventory.application.ports.out.access_guard import
     PERMISSION_MANAGE_STOCK,
     AccessGuard,
 )
+from restaurant_hub.features.inventory.application.ports.out.author_names import AuthorNames
 from restaurant_hub.features.inventory.application.ports.out.ingredient_repository import (
     IngredientRepository,
 )
@@ -32,7 +35,7 @@ from restaurant_hub.shared.application.ports.out.clock import Clock
 class GetSalesDepletionUseCase:
     """O que o dia baixou, ao lado do que ele baixaria agora; não grava nada."""
 
-    def __init__(  # noqa: PLR0913 — seis ports de saída, o relógio e o guard
+    def __init__(  # noqa: PLR0913 — sete ports de saída, o relógio e o guard
         self,
         sales: SalesReadPort,
         products: ProductReadPort,
@@ -40,11 +43,13 @@ class GetSalesDepletionUseCase:
         ingredients: IngredientRepository,
         timezones: UnitTimezoneReader,
         depletions: SalesDepletionRepository,
+        authors: AuthorNames,
         clock: Clock,
         guard: AccessGuard,
     ) -> None:
         self._sources = SalesDaySources(sales, products, recipes, ingredients, timezones)
         self._depletions = depletions
+        self._authors = authors
         self._clock = clock
         self._guard = guard
 
@@ -67,4 +72,9 @@ class GetSalesDepletionUseCase:
         address = SalesDayAddress(query.tenant_id, query.unit_id, query.day)
         reading = self._sources.read(address, self._clock.now())
         depletion, ledgers = self._depletions.find_day(address, reading.ingredient_ids)
-        return reading.to_result(depletion, reading.consumption.compare(depletion, ledgers))
+        result = reading.to_result(depletion, reading.consumption.compare(depletion, ledgers))
+        if result.depleted_by is None:
+            return result
+        # O nome de quem baixou, lido agora (ADR 0.0.0039 §5).
+        names = self._authors.names_of(query.tenant_id, frozenset({result.depleted_by}))
+        return replace(result, depleted_by_name=names.get(result.depleted_by))

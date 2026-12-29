@@ -89,7 +89,8 @@ Ficam fora: custo médio, lote, validade, contas a pagar e transferência entre 
 6. **Repetir o envio de uma entrada ou perda não lança de novo**, se quem envia deu a ele uma chave: a
    repetição recebe o lançamento já gravado e não avisa de novo. A chave é do livro, e com outro tipo,
    quantidade ou observação é recusada. Sem chave, cada envio lança.
-7. **O histórico e a lista de notas dizem o nome de quem lançou, recebeu ou estornou** ([ADR 0.0.0039](../../adr/0_0_0039-an-account-has-an-optional-name-shown-to-whoever-reads-what-it-recorded.md)).
+7. **O histórico, a lista de notas e a consulta da baixa do dia dizem o nome de quem lançou, recebeu,
+   estornou ou baixou** ([ADR 0.0.0039](../../adr/0_0_0039-an-account-has-an-optional-name-shown-to-whoever-reads-what-it-recorded.md)).
    O livro guarda só a conta: o nome é o de hoje, lido de `identity`, e conta sem nome fica sem nome.
 
 ## 5. Contagem e correção

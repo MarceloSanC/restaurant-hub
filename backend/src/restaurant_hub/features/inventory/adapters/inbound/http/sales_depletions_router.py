@@ -18,6 +18,7 @@ from restaurant_hub.features.inventory.adapters.inbound.http.dependencies import
     validate_identifier,
 )
 from restaurant_hub.features.inventory.adapters.inbound.http.sales_depletion_schemas import (
+    ConsultedSalesDepletionResponse,
     SalesDayPath,
     SalesDepletionResponse,
 )
@@ -72,17 +73,19 @@ def deplete_sales_day(
     return SalesDepletionResponse.from_result(result)
 
 
-@router.get("/units/{unit_id}/sales-depletions/{day}", response_model=SalesDepletionResponse)
+@router.get(
+    "/units/{unit_id}/sales-depletions/{day}", response_model=ConsultedSalesDepletionResponse
+)
 def get_sales_depletion(
     day: SalesDayPath,
     actor: CurrentActor,
     scope: StockScope,
     use_case: Annotated[GetSalesDepletionUseCase, Depends(_get_get_sales_depletion)],
-) -> SalesDepletionResponse:
+) -> ConsultedSalesDepletionResponse:
     """O que o dia baixou e o que falta refazer; 404 se a venda do dia não foi importada."""
     result = use_case.execute(
         GetSalesDepletionQuery(
             actor=actor, tenant_id=scope.tenant_id, unit_id=scope.unit_id, day=day
         )
     )
-    return SalesDepletionResponse.from_result(result)
+    return ConsultedSalesDepletionResponse.from_result(result)

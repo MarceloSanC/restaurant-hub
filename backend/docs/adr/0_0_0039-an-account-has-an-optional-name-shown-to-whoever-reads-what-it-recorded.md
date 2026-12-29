@@ -18,7 +18,7 @@ bounded_context: transversal
 
 ## Status
 
-`accepted` — 2026-12-29 (issue #437). Closed by convention (record below).
+`accepted` — 2026-12-29 (issue #437; amended the same day by #456, §Decision 5). Closed by convention (record below).
 
 ## Context
 
@@ -49,6 +49,8 @@ bounded_context: transversal
    received and who reversed), the orders of a table service and of the kitchen queue, and the sales day.
    Each page makes **one** reading, through `IdentityAccountNameFacade`, addressed by the restaurant.
    The answers to writes do not carry it: who wrote is who asks.
+   **Amended on 2026-12-29** (issue #456): a fifth reading, `GET /units/{u}/sales-depletions/{day}`,
+   carries `depleted_by_name` by the same rule; whoever reads it already reads the stock entries.
 6. **No name is `null`**: an account without one, an account of no restaurant (the platform
    administrator acting as owner) and an unknown one look the same. The e-mail is never a substitute.
 
@@ -56,7 +58,7 @@ bounded_context: transversal
 
 - **Purpose:** tell the people of a restaurant who recorded something. Any other use needs a new
   decision.
-- **Who sees it:** the person; who lists the accounts (`view_users`); and who already reads the four
+- **Who sees it:** the person; who lists the accounts (`view_users`); and who already reads the
   pages above, the employee included in the orders. Never the customer at the table, the courier link
   or another restaurant.
 - **Deactivated account:** the name stays, and the history keeps saying who recorded. The person has

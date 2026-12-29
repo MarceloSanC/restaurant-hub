@@ -642,10 +642,15 @@ def test_a_baixa_do_dia_pela_borda(client: TestClient, world: World) -> None:
     assert antes == {
         **baixado.json(),
         "depleted_by": None,
+        "depleted_by_name": None,
         "depleted_at": None,
         "up_to_date": False,
         "ingredients": [{**insumo, "depleted": "0.000", "balance": "0.000", "negative": False}],
     }
+    # A resposta da escrita não traz o nome; a da consulta, sim (ADR 0.0.0039 §5).
+    world.authors.set_name(T1, "ana", "Ana")
+    depois = client.get(_DEPLETION, headers=_ANA).json()
+    assert depois == {**baixado.json(), "depleted_by_name": "Ana"}
     (lancamento,) = client.get(f"{_STOCK}/entries", headers=_ANA).json()
     assert (lancamento["kind"], lancamento["sales_day"]) == ("sale", "2026-12-27")
     recusa = _post(client, "reversals", {"entry_number": 1})

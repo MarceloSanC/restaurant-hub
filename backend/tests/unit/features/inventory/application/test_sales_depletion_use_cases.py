@@ -416,3 +416,23 @@ def test_a_consulta_antes_da_primeira_baixa_e_a_previa(cozinha: Cozinha) -> None
     assert (previa.depleted_by, previa.depleted_at, previa.up_to_date) == (None, None, False)
     assert cozinha.saldos() == {}
     assert cozinha.world.depletions.days == {}
+    # Ninguém baixou: não há nome a procurar.
+    assert (previa.depleted_by_name, cozinha.world.authors.asked) == (None, [])
+
+
+def test_a_consulta_diz_o_nome_de_quem_baixou_e_a_escrita_nao(cozinha: Cozinha) -> None:
+    """ADR 0.0.0039 §5 e §6: lido na consulta, e nulo na conta sem nome."""
+    cozinha.ficha("omelete", i3="3")
+    cozinha.world.import_sales(("10", "4"))
+
+    feita = cozinha.baixa()
+    sem_nome = cozinha.consulta()
+    cozinha.world.authors.set_name(T1, "ana", "Ana")
+    com_nome = cozinha.consulta()
+
+    assert [(d.depleted_by, d.depleted_by_name) for d in (feita, sem_nome, com_nome)] == [
+        ("ana", None),
+        ("ana", None),
+        ("ana", "Ana"),
+    ]
+    assert cozinha.world.authors.asked == [frozenset({"ana"})] * 2

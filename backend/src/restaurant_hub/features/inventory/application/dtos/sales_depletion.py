@@ -83,6 +83,8 @@ class SalesDepletionResult:
         up_to_date: baixar o dia agora não mudaria nada.
         ingredients: por insumo, na ordem do cadastro.
         not_depleted: o que foi vendido e não baixou, por código.
+        depleted_by_name: o nome de quem fez a última mudança, só na consulta (ADR 0.0.0039); `None`
+            sem nome.
     """
 
     day: date
@@ -93,3 +95,4 @@ class SalesDepletionResult:
     up_to_date: bool
     ingredients: tuple[IngredientDepletionResult, ...]
     not_depleted: tuple[NotDepletedResult, ...]
+    depleted_by_name: str | None = None

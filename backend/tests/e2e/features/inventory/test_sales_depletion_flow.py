@@ -101,8 +101,15 @@ async def test_da_venda_importada_ao_saldo_baixado(client: AsyncClient, cenario:
     refeita = (await _baixa(client, gerente, unidade)).json()
     assert (await _saldos(client, cenario)) == {"Peixe": "-1.050", "Sal": "1000"}
     assert refeita["recipes_as_of"] > corpo["recipes_as_of"]
+    nome = await client.put(f"{API}/me/name", json={"name": "Gina"}, headers=auth(gerente))
+    assert nome.status_code == HTTPStatus.NO_CONTENT, nome.text
     lida = (await _consulta(client, gerente, unidade)).json()
-    assert {**lida, "recipes_as_of": None} == {**refeita, "recipes_as_of": None}
+    # Só a consulta diz o nome de quem baixou, e diz o de agora (ADR 0.0.0039 §5).
+    assert {**lida, "recipes_as_of": None} == {
+        **refeita,
+        "recipes_as_of": None,
+        "depleted_by_name": "Gina",
+    }
 
 
 async def test_pedidos_simultaneos_do_mesmo_dia_baixam_uma_vez(
