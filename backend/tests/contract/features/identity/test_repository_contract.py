@@ -23,6 +23,7 @@ e não pertencem ao port — `seed_membership`, `list_all_memberships`,
 teste; exigi-los do adapter real seria inventar requisito.
 """
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -57,6 +58,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UnitId,
     UserId,
 )
+from restaurant_hub.features.identity.domain.value_objects.person_name import PersonName
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 from restaurant_hub.features.identity.domain.value_objects.unit_membership import (
     UnitMembership,
@@ -968,6 +970,45 @@ def test_set_password_hash_nao_altera_identidade(repos: Repositorios) -> None:
     assert lido is not None
     assert lido.email == Email("dono@x.com")
     assert lido.role is Role.OWNER
+
+
+def test_set_name_muda_so_o_nome_e_toda_leitura_o_traz(repos: Repositorios) -> None:
+    """Issue #437 — com nome e de volta a sem nome, e as outras contas ficam."""
+    _dois_tenants_com_vinculos(repos)
+
+    for nome in (PersonName("Zé Ø"), None):
+        repos.usuarios.set_name(UserId("ger-a"), nome)
+
+        lido = repos.usuarios.find_by_id(UserId("ger-a"))
+        credenciais = repos.usuarios.find_credentials_by_email(Email("ger-a@x.com"))
+        do_tenant = repos.usuarios.list_by_tenant(RestaurantId("rest-a"))
+        assert lido is not None
+        assert credenciais is not None
+        assert lido.name == credenciais.user.name == nome
+        assert {c.id: c.name for c in do_tenant} == {"dono-a": None, "ger-a": nome}
+        assert (lido.role, lido.is_active) == (Role.MANAGER, True)
+        assert credenciais.password_hash == _HASH
+
+
+def test_a_conta_criada_com_nome_e_lida_com_nome_e_a_edicao_o_guarda(repos: Repositorios) -> None:
+    _semear_tenant(repos)
+    ana = replace(_user("user-1", "ana@x.com"), name=PersonName("Ana"))
+    repos.usuarios.add(ana, _HASH)
+
+    # As entidades editadas vêm sem nome: a edição de papel e situação não o apaga.
+    repos.usuarios.update_active(replace(ana, name=None).deactivate())
+    repos.usuarios.update_access(replace(ana, name=None), [])
+
+    lido = repos.usuarios.find_by_id(UserId("user-1"))
+    assert lido is not None
+    assert (lido.name, lido.is_active) == (PersonName("Ana"), False)
+
+
+def test_set_name_de_conta_inexistente_levanta_e_nao_cria_linha(repos: Repositorios) -> None:
+    with pytest.raises(UserNotFoundError):
+        repos.usuarios.set_name(UserId("fantasma"), PersonName("Ana"))
+
+    assert repos.usuarios.find_by_id(UserId("fantasma")) is None
 
 
 def test_set_password_hash_de_usuario_inexistente_levanta(repos: Repositorios) -> None:

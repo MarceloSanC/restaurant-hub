@@ -65,7 +65,9 @@ def accounts() -> OwnerAccounts:
 def test_o_email_volta_normalizado_e_passa_a_ter_conta(accounts: OwnerAccounts) -> None:
     assert accounts.check_email(" Ze@Cantina.com") == OwnerEmail("ze@cantina.com", False)
 
-    link = accounts.open_restaurant(T1, name="Cantina", owner_email="ze@cantina.com")
+    link = accounts.open_restaurant(
+        T1, name="Cantina", owner_email="ze@cantina.com", owner_name="Zé"
+    )
 
     assert link.startswith("https://app.test/definir-senha?token=")
     assert accounts.check_email("ZE@cantina.com") == OwnerEmail("ze@cantina.com", True)
@@ -84,8 +86,8 @@ def test_restaurante_ou_conta_repetida_e_o_link_invalido(
     accounts: OwnerAccounts, tenant_id: TenantId, email: str
 ) -> None:
     """Dois cliques no mesmo link param no id do restaurante, não no e-mail (L-OA3)."""
-    accounts.open_restaurant(T1, name="Cantina", owner_email="ze@x.com")
+    accounts.open_restaurant(T1, name="Cantina", owner_email="ze@x.com", owner_name="Zé")
 
     with pytest.raises(InvalidSignupLinkError) as recusa:
-        accounts.open_restaurant(tenant_id, name="Outra", owner_email=email)
+        accounts.open_restaurant(tenant_id, name="Outra", owner_email=email, owner_name="Ana")
     assert "t1" not in str(recusa.value)

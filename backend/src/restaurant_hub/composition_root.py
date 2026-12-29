@@ -394,6 +394,9 @@ from restaurant_hub.features.identity.application.use_cases.authorize_action imp
 from restaurant_hub.features.identity.application.use_cases.change_account_status import (
     ChangeAccountStatusUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.change_my_name import (
+    ChangeMyNameUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.change_unit_timezone import (
     ChangeUnitTimezoneUseCase,
 )
@@ -1078,6 +1081,7 @@ class ApplicationDependencies:
     identity_create_unit: CreateUnitUseCase
     identity_change_unit_timezone: ChangeUnitTimezoneUseCase
     identity_get_my_account: GetMyAccountUseCase
+    identity_change_my_name: ChangeMyNameUseCase
     identity_start_impersonation: StartImpersonationUseCase
     identity_list_platform_restaurants: ListPlatformRestaurantsUseCase
     identity_create_user: CreateUserUseCase
@@ -1869,6 +1873,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             units=units, authorizer=authorize_action
         ),
         identity_get_my_account=identity_get_my_account,
+        identity_change_my_name=ChangeMyNameUseCase(users=users),
         identity_start_impersonation=StartImpersonationUseCase(
             users=users,
             restaurants=restaurants,
@@ -2741,6 +2746,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         router_module._get_update_user_access: lambda: deps.identity_update_user_access,
         router_module._get_change_account_status: lambda: deps.identity_change_account_status,
         router_module._get_get_my_account: lambda: deps.identity_get_my_account,
+        router_module._get_change_my_name: lambda: deps.identity_change_my_name,
         router_module._get_start_impersonation: lambda: deps.identity_start_impersonation,
         router_module._get_list_platform_restaurants: (
             lambda: deps.identity_list_platform_restaurants

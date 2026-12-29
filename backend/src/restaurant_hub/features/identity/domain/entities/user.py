@@ -37,6 +37,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UserId,
 )
 from restaurant_hub.features.identity.domain.value_objects.permission import Permission
+from restaurant_hub.features.identity.domain.value_objects.person_name import PersonName
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 from restaurant_hub.features.identity.domain.value_objects.unit_membership import (
     UnitMembership,
@@ -58,6 +59,8 @@ class User:
         is_active: falso na conta desativada (issue #259, ADR 0.0.0036): ela não entra,
             não renova sessão e não age, e guarda papel e vínculos para a reativação.
             Ortogonal a "pendente" (convite em aberto), que não é estado da entidade.
+        name: o nome da pessoa, ou `None` na conta que não o tem (issue #437, ADR 0.0.0039).
+            Nenhuma regra de acesso o lê, e a desativação o guarda.
     """
 
     id: UserId
@@ -65,6 +68,7 @@ class User:
     role: Role
     tenant_id: RestaurantId | None
     is_active: bool = True
+    name: PersonName | None = None
 
     def __post_init__(self) -> None:
         if not self.id.strip():

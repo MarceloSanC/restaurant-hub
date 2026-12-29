@@ -52,6 +52,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     RestaurantId,
     UserId,
 )
+from restaurant_hub.features.identity.domain.value_objects.person_name import PersonName
 from restaurant_hub.features.identity.domain.value_objects.unit_membership import (
     UnitMembership,
 )
@@ -63,6 +64,7 @@ _ACCOUNT_COLUMNS = (
     users.c.role,
     users.c.tenant_id,
     users.c.is_active,
+    users.c.name,
 )
 
 
@@ -182,6 +184,16 @@ class PostgresUserRepository:
             )
             if result.rowcount == 0:
                 raise UserNotFoundError(user.id)
+
+    def set_name(self, user_id: UserId, name: PersonName | None) -> None:
+        with for_write(self._engine) as connection:
+            result = connection.execute(
+                users.update()
+                .where(users.c.id == user_id)
+                .values(name=name.value if name is not None else None)
+            )
+            if result.rowcount == 0:
+                raise UserNotFoundError(user_id)
 
     # ---- núcleo sobre `Connection` (a mesma dentro ou fora da unidade de trabalho) ----
 

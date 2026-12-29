@@ -28,6 +28,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UnitId,
     UserId,
 )
+from restaurant_hub.features.identity.domain.value_objects.person_name import PersonName
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 from restaurant_hub.features.identity.domain.value_objects.unit_membership import (
     UnitMembership,
@@ -138,6 +139,22 @@ def test_a_situacao_da_conta_faz_round_trip(is_active: bool) -> None:
     assert mappers.row_to_user(_linha(**linha)).is_active is is_active
 
 
+@pytest.mark.parametrize("nome", [PersonName("Zé Ø"), None])
+def test_o_nome_da_conta_faz_round_trip(nome: PersonName | None) -> None:
+    user = User(
+        id=UserId("user-1"),
+        email=Email("ana@x.com"),
+        role=Role.EMPLOYEE,
+        tenant_id=RestaurantId("rest-1"),
+        name=nome,
+    )
+
+    linha = mappers.user_to_row(user, _HASH)
+
+    assert linha["name"] == (None if nome is None else "Zé Ø")
+    assert mappers.row_to_user(_linha(**linha)).name == nome
+
+
 def test_platform_admin_faz_round_trip_com_tenant_nulo() -> None:
     admin = User(
         id=UserId("admin-1"),
@@ -222,6 +239,7 @@ def test_linha_com_platform_admin_e_tenant_levanta_ao_ler() -> None:
                 tenant_id="rest-1",
                 password_hash=_HASH,
                 is_active=True,
+                name=None,
             )
         )
 
@@ -236,6 +254,7 @@ def test_linha_de_papel_de_restaurante_sem_tenant_levanta_ao_ler() -> None:
                 tenant_id=None,
                 password_hash=_HASH,
                 is_active=True,
+                name=None,
             )
         )
 
@@ -251,6 +270,7 @@ def test_linha_com_papel_desconhecido_levanta_antes_de_construir_o_usuario() -> 
                 tenant_id="rest-1",
                 password_hash=_HASH,
                 is_active=True,
+                name=None,
             )
         )
 
@@ -265,6 +285,7 @@ def test_linha_com_id_vazio_levanta_ao_ler() -> None:
                 tenant_id="rest-1",
                 password_hash=_HASH,
                 is_active=True,
+                name=None,
             )
         )
 
@@ -285,6 +306,7 @@ def test_precedencia_papel_invalido_vence_tenant_inconsistente() -> None:
                 tenant_id=None,
                 password_hash=_HASH,
                 is_active=True,
+                name=None,
             )
         )
 
@@ -308,6 +330,7 @@ def test_precedencia_papel_invalido_vence_email_malformado() -> None:
                 tenant_id="rest-1",
                 password_hash=_HASH,
                 is_active=True,
+                name=None,
             )
         )
 
@@ -337,6 +360,7 @@ def test_precedencia_id_vazio_vence_iff_de_platform_admin() -> None:
                 tenant_id="rest-1",
                 password_hash=_HASH,
                 is_active=True,
+                name=None,
             )
         )
 

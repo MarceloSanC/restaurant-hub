@@ -66,7 +66,11 @@ def _arranjo(
     fakes = staff_repositories()
     gateway = InMemoryIdentityGateway(mirror=lambda call: fakes.store.record(f"gateway.{call}"))
     antigo = gateway.provision_employee_login(
-        email="errada@cantina.com", tenant_id=_A, unit_id=_U1, delivery=LoginDelivery.LINK
+        email="errada@cantina.com",
+        name="Maria",
+        tenant_id=_A,
+        unit_id=_U1,
+        delivery=LoginDelivery.LINK,
     ).user_id
     gateway.seed_account(
         _NOVA,

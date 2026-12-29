@@ -131,6 +131,7 @@ class InviteOwnerUseCase:
             email=command.email,
             role=Role.OWNER,
             tenant_id=command.tenant_id,
+            name=command.name,
         )
 
         # O hash inutilizável, e não `dummy_hash()` — ADR 2.5.0004. O token é

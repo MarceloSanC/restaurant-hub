@@ -142,7 +142,8 @@ _ENTITIES_MODULE = "restaurant_hub.features.identity.domain.entities"
 # `OpenedRestaurantResult`.
 # 56 desde a Stage 11.4, que acrescenta `ReadModuleSettingsCommand`.
 # 58 desde a Stage 9.7, que acrescenta `ReadUnitAudienceCommand` e `UnitAudienceResult`.
-_TOTAL_DE_DTOS = 58
+# 59 desde a issue #437, que acrescenta `ChangeMyNameCommand`.
+_TOTAL_DE_DTOS = 59
 
 
 def test_create_user_command_tem_unit_ids_vazio_por_padrao() -> None:
@@ -476,9 +477,9 @@ def test_os_commands_com_ator_sao_exatamente_os_que_agem_por_ele() -> None:
         and "actor_id" in {campo.name for campo in dataclasses.fields(obj)}
     }
 
-    assert com_ator - {"AuthorizeActionCommand", "GetMyAccountCommand"} == (
-        _COMMANDS_QUE_AGEM_POR_ATOR
-    )
+    # Os dois do próprio ator não autorizam: a exclusão é nomeada (ADRs 0.0.0026 e 0.0.0039).
+    do_proprio_ator = {"GetMyAccountCommand", "ChangeMyNameCommand"}
+    assert com_ator - {"AuthorizeActionCommand"} - do_proprio_ator == _COMMANDS_QUE_AGEM_POR_ATOR
 
 
 @pytest.mark.parametrize("nome", sorted(_COMMANDS_QUE_AGEM_POR_ATOR))

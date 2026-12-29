@@ -15,6 +15,7 @@ class InMemoryOwnerAccounts:
     def __init__(self, *registered: str) -> None:
         self.registered = set(registered)
         self.restaurants: dict[TenantId, tuple[str, str]] = {}
+        self.owner_names: dict[TenantId, str] = {}
         self.calls: list[str] = []
         self.fail_open_with: Exception | None = None
 
@@ -25,13 +26,16 @@ class InMemoryOwnerAccounts:
             raise InvalidSignupError("e-mail inválido")
         return OwnerEmail(address, address in self.registered)
 
-    def open_restaurant(self, tenant_id: TenantId, *, name: str, owner_email: str) -> str:
+    def open_restaurant(
+        self, tenant_id: TenantId, *, name: str, owner_email: str, owner_name: str
+    ) -> str:
         self.calls.append("open_restaurant")
         if self.fail_open_with is not None:
             raise self.fail_open_with
         if tenant_id in self.restaurants or owner_email in self.registered:
             raise InvalidSignupLinkError()
         self.restaurants[tenant_id] = (name, owner_email)
+        self.owner_names[tenant_id] = owner_name
         self.registered.add(owner_email)
         return f"https://app.test/definir-senha?token=senha-{tenant_id}"
 

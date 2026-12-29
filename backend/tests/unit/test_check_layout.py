@@ -1413,6 +1413,8 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         "UserRepository.update_access",
         # Issue #259 (ADR 0.0.0036): desativar e reativar conta.
         "UserRepository.update_active",
+        # Issue #437 (ADR 0.0.0039): a pessoa troca o próprio nome.
+        "UserRepository.set_name",
         "SessionRepository.add",
         "SessionRepository.revoke",
         "SessionRepository.revoke_all_for_user",

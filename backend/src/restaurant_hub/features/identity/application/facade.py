@@ -198,6 +198,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
 )
 from restaurant_hub.features.identity.domain.value_objects.module_settings import ProductModule
 from restaurant_hub.features.identity.domain.value_objects.permission import Permission
+from restaurant_hub.features.identity.domain.value_objects.person_name import PersonName
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 from restaurant_hub.features.identity.domain.value_objects.system_purpose import SystemPurpose
 
@@ -276,7 +277,7 @@ class IdentityFacade:
         self._find_account_by_email = find_account_by_email
         self._get_login_emails = get_login_emails
 
-    def provision_account(
+    def provision_account(  # noqa: PLR0913 — os insumos da conta, todos nomeados
         self,
         *,
         email: str,
@@ -284,8 +285,12 @@ class IdentityFacade:
         tenant_id: str,
         unit_ids: Sequence[str],
         handed_over: bool,
+        name: str | None = None,
     ) -> ProvisionedAccount:
         """Cria a conta pendente e devolve o link.
+
+        `name` é o do cadastro de quem pede, copiado. O que a conta não aceita (longo demais, por
+        exemplo) não impede o login: ela nasce sem nome (ADR 0.0.0039).
 
         Raises:
             InvalidRoleError: `role` desconhecido.
@@ -310,6 +315,7 @@ class IdentityFacade:
                 tenant_id=RestaurantId(tenant_id),
                 unit_ids=tuple(UnitId(unit_id) for unit_id in unit_ids),
                 handed_over=handed_over,
+                name=_copied_name(name),
             )
         )
         return ProvisionedAccount(user_id=result.user.id, setup_link=result.setup_link)
@@ -611,6 +617,11 @@ class IdentityRestaurantFacade:
         )
 
 
+def _copied_name(raw: str | None) -> PersonName | None:
+    """O nome copiado de outro cadastro, ou `None` se a conta não o aceita."""
+    return None if raw is None else PersonName.if_valid(raw)
+
+
 def _identifier(raw: str, entity: str) -> str:
     """O identificador como veio, ou a recusa — os três casos do ADR 3.6.0002, sem reescrever.
 
@@ -650,8 +661,13 @@ class IdentitySignupFacade:
             registered=self._check_email.execute(CheckEmailRegisteredCommand(email=email)),
         )
 
-    def open_restaurant(self, *, restaurant_id: str, name: str, owner_email: str) -> str:
+    def open_restaurant(
+        self, *, restaurant_id: str, name: str, owner_email: str, owner_name: str | None = None
+    ) -> str:
         """Cria o restaurante e o dono pendente, e devolve o link em que ele define a senha.
+
+        `owner_name` segue a regra de `IdentityFacade.provision_account`: o que a conta não aceita
+        não impede a confirmação do cadastro.
 
         Raises:
             RestaurantAlreadyExistsError: o id já é de um restaurante.
@@ -663,6 +679,7 @@ class IdentitySignupFacade:
                 restaurant_id=RestaurantId(restaurant_id),
                 name=name,
                 owner_email=Email(owner_email),
+                owner_name=_copied_name(owner_name),
             )
         )
         return result.setup_link

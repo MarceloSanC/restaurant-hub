@@ -101,6 +101,9 @@ A Stage 11.5 acrescentou a `0033_till_submissions`: o envio de cada pedido ao ca
 
 A issue #426 acrescentou a `0035_stock_entry_request_key`: a chave do envio no livro de estoque
 (ADR 9.2.0001).
+
+A issue #437 acrescentou a `0036_account_name`: o nome da pessoa em `users` (ADR 0.0.0039), nulo nas
+contas que já existiam.
 """
 
 import logging
@@ -807,9 +810,10 @@ def test_0012_a_conta_existente_nasce_ativa_e_o_downgrade_remove_so_a_coluna(
     config = alembic_config(database_url)
     anterior = ScriptDirectory.from_config(config).get_revision("0012").down_revision
     assert anterior == "0011", anterior
-    depois = _colunas_de(engine, "users")
-    assert "is_active" in depois
     try:
+        command.downgrade(config, "0012")
+        depois = _colunas_de(engine, "users")
+        assert "is_active" in depois
         command.downgrade(config, anterior)
         assert _colunas_de(engine, "users") == depois - {"is_active"}
         with engine.begin() as conexao:
@@ -1537,6 +1541,42 @@ def test_a_0035_poe_a_chave_do_envio_nula_no_lancamento_que_ja_existia(
         command.downgrade(config, anterior)
         with engine.connect() as conexao:
             assert [dict(linha) for linha in conexao.execute(livro).mappings()] == [original]
+    finally:
+        command.upgrade(config, "head")
+        truncar_tudo(engine)
+
+
+# ---------------------------------------------------------------------------
+# Issue #437 — `0036_account_name` (ADR 0.0.0039)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_a_0036_deixa_sem_nome_a_conta_que_ja_existia(engine: Engine, database_url: str) -> None:
+    """A coluna vai e volta sem tocar na conta gravada, e só ela muda em `users`."""
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0036").down_revision
+    assert isinstance(anterior, str), anterior
+    contas = text("SELECT * FROM users")
+    truncar_tudo(engine)
+    try:
+        command.downgrade(config, "0036")
+        command.downgrade(config, anterior)
+        with engine.begin() as conexao:
+            conexao.execute(
+                text(
+                    "INSERT INTO users (id, email, role, tenant_id, password_hash) "
+                    "VALUES ('u1', 'u1@x.com', 'platform_admin', NULL, 'h')"
+                )
+            )
+            (original,) = [dict(linha) for linha in conexao.execute(contas).mappings()]
+        command.upgrade(config, "0036")
+        with engine.connect() as conexao:
+            depois = [dict(linha) for linha in conexao.execute(contas).mappings()]
+        assert depois == [{**original, "name": None}]
+        command.downgrade(config, anterior)
+        with engine.connect() as conexao:
+            assert [dict(linha) for linha in conexao.execute(contas).mappings()] == [original]
     finally:
         command.upgrade(config, "head")
         truncar_tudo(engine)

@@ -26,6 +26,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     RestaurantId,
     UserId,
 )
+from restaurant_hub.features.identity.domain.value_objects.person_name import PersonName
 from restaurant_hub.features.identity.domain.value_objects.unit_membership import (
     UnitMembership,
 )
@@ -151,5 +152,14 @@ class UserRepository(Protocol):
 
         Mesmo endereço e mesma recusa de `update_access`: conta inexistente ou de outro
         restaurante levanta `UserNotFoundError`. Não revoga sessão, idem.
+        """
+        ...
+
+    def set_name(self, user_id: UserId, name: PersonName | None) -> None:
+        """Grava **só** o nome da conta; `None` apaga (issue #437, ADR 0.0.0039).
+
+        É `UPDATE`, não upsert, como `set_password_hash`: conta inexistente levanta
+        `UserNotFoundError`. O endereço é só a conta porque quem troca o nome é ela mesma, e o
+        admin da plataforma não tem restaurante.
         """
         ...

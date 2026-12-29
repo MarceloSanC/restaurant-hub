@@ -87,6 +87,7 @@ class OpenRestaurantUseCase:
             email=command.owner_email,
             role=Role.OWNER,
             tenant_id=restaurant.id,
+            name=command.owner_name,
         )
         with self._unit_of_work.transaction():
             self._restaurants.add(restaurant)

@@ -61,7 +61,11 @@ def _arranjo(*, active: bool = True) -> tuple[StaffFakes, InMemoryIdentityGatewa
     fakes = staff_repositories()
     gateway = InMemoryIdentityGateway(mirror=lambda call: fakes.store.record(f"gateway.{call}"))
     login = gateway.provision_employee_login(
-        email="carla@cantina.com", tenant_id=_A, unit_id=_U1, delivery=LoginDelivery.LINK
+        email="carla@cantina.com",
+        name="Maria",
+        tenant_id=_A,
+        unit_id=_U1,
+        delivery=LoginDelivery.LINK,
     ).user_id
     gateway.calls.clear()
     fakes.store.employees[_E1] = dataclasses.replace(_REGISTRO, user_id=login, active=active)

@@ -98,7 +98,15 @@ async def test_cada_papel_le_a_propria_conta_e_as_unidades_que_enxerga(
         for nome in ("Bairro", "Centro", "Praia")
     ]
     # `impersonated_by` desde a issue #282 (ADR 0.0.0029): sempre presente, nulo aqui.
-    assert set(corpo) == {"user_id", "email", "role", "restaurant", "units", "impersonated_by"}
+    assert set(corpo) == {
+        "user_id",
+        "email",
+        "name",
+        "role",
+        "restaurant",
+        "units",
+        "impersonated_by",
+    }
     assert corpo["impersonated_by"] is None
 
     # Membros: só as unidades dos vínculos — e nunca a do outro restaurante.
@@ -212,3 +220,52 @@ async def test_token_com_tenant_diferente_do_gravado_e_403(
 
     assert resposta.status_code == HTTPStatus.FORBIDDEN
     assert resposta.json() == {"detail": "acesso negado", "type": "forbidden"}
+
+
+async def test_o_nome_da_conta_do_convite_a_troca_pela_propria_pessoa(
+    client: AsyncClient, admin_semeado: User, caixa_de_entrada: RecordingEmailSender
+) -> None:
+    """Issue #437 — cada um troca só o próprio, e quem lista contas o vê."""
+    admin = await fazer_login(client, admin_semeado.email.value)
+    criado = await client.post(
+        f"{API}/restaurants",
+        json={"name": "Cantina", "owner": {"email": "dono@x.com", "name": "Zé"}},
+        headers=auth(admin),
+    )
+    assert criado.json()["owner"]["name"] == "Zé"
+    dono = auth(await login_do_dono(client, caixa_de_entrada, "dono@x.com"))
+    convite = {"email": "rh@x.com", "role": "owner", "name": "Rita"}
+    convidada = await client.post(f"{API}/users/invitations", json=convite, headers=dono)
+    assert (convidada.status_code, convidada.json()["name"]) == (HTTPStatus.CREATED, "Rita")
+    ana_id = (
+        await client.post(
+            f"{API}/users",
+            json={"email": "ana@x.com", "password": SENHA_PADRAO, "role": "owner"},
+            headers=dono,
+        )
+    ).json()["id"]
+    ana = auth(await fazer_login(client, "ana@x.com"))
+    assert (await client.get(f"{API}/me", headers=ana)).json()["name"] is None
+
+    for corpo, esperado in (
+        ({"name": "Ana Ø", "user_id": "outro"}, HTTPStatus.NO_CONTENT),
+        ({"name": "  "}, HTTPStatus.UNPROCESSABLE_ENTITY),
+        ({"name": "a" * 121}, HTTPStatus.UNPROCESSABLE_ENTITY),
+        ({}, HTTPStatus.UNPROCESSABLE_ENTITY),
+    ):
+        troca = await client.put(f"{API}/me/name", json=corpo, headers=ana)
+        assert troca.status_code == esperado, corpo
+        assert "Ana" not in troca.text
+
+    assert (await client.get(f"{API}/me", headers=ana)).json()["name"] == "Ana Ø"
+    contas = (await client.get(f"{API}/users", headers=dono)).json()
+    assert {c["email"]: c["name"] for c in contas} == {
+        "ana@x.com": "Ana Ø",
+        "dono@x.com": "Zé",
+        "rh@x.com": "Rita",
+    }
+    # Desativar guarda o nome, e quem está fora não o troca.
+    fora = await client.post(f"{API}/users/{ana_id}/deactivation", headers=dono)
+    assert (fora.json()["status"], fora.json()["name"]) == ("disabled", "Ana Ø")
+    recusa = await client.put(f"{API}/me/name", json={"name": None}, headers=ana)
+    assert recusa.status_code == HTTPStatus.UNAUTHORIZED

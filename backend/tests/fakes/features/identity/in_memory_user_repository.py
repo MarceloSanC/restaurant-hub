@@ -12,6 +12,7 @@ persistência real:
 """
 
 from collections.abc import Sequence
+from dataclasses import replace
 
 from restaurant_hub.features.identity.application.dtos.credentials import UserCredentials
 from restaurant_hub.features.identity.application.dtos.identifiers import PasswordHash
@@ -31,6 +32,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UnitId,
     UserId,
 )
+from restaurant_hub.features.identity.domain.value_objects.person_name import PersonName
 from restaurant_hub.features.identity.domain.value_objects.unit_membership import (
     UnitMembership,
 )
@@ -147,6 +149,11 @@ class InMemoryUserRepository:
             raise UserNotFoundError(user.id)
         # Só a situação, como no `UPDATE` do Postgres.
         self.users[user.id] = gravado.reactivate() if user.is_active else gravado.deactivate()
+
+    def set_name(self, user_id: UserId, name: PersonName | None) -> None:
+        if user_id not in self.users:
+            raise UserNotFoundError(user_id)
+        self.users[user_id] = replace(self.users[user_id], name=name)
 
     # ---- ganchos de teste (não fazem parte do port) ----
 
