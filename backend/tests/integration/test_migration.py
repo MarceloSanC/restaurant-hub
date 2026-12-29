@@ -89,6 +89,9 @@ livro (ADR 9.6.0001).
 
 A Stage 9.7 acrescentou a `0029_replenishment`: o ponto de reposição e quem recebe o aviso, sem
 backfill (ADR 9.7.0001).
+
+A Stage 12.4 acrescentou a `0032_courier_link`: o link do entregador e por onde cada desfecho foi
+marcado (ADR 12.4.0001). O desfecho que já existia fica como da equipe.
 """
 
 import logging
@@ -163,6 +166,8 @@ _TABELAS_DE_TIMECLOCK = {
 _TABELAS_DE_DELIVERY = {"couriers", "deliveries"}
 # Stage 12.3 — a saída e as paradas, criadas pela `0028_delivery_runs`.
 _TABELAS_DA_SAIDA = {"delivery_runs", "delivery_run_stops"}
+# Stage 12.4 — o link do entregador, criado pela `0032_courier_link`.
+_TABELAS_DO_LINK = {"courier_links"}
 # Stage 9.5 — as da ficha técnica, criadas pela `0022_recipes`.
 _TABELAS_DA_FICHA = {"recipes", "recipe_items"}
 # Stage 9.7 — as da `0029_replenishment`.
@@ -298,6 +303,7 @@ def test_downgrade_remove_o_que_o_upgrade_criou(engine: Engine, database_url: st
             | _TABELAS_DE_TIMECLOCK
             | _TABELAS_DE_DELIVERY
             | _TABELAS_DA_SAIDA
+            | _TABELAS_DO_LINK
         )
         assert restantes == set(), f"downgrade deixou tabelas para trás: {sorted(restantes)}"
     finally:
@@ -313,6 +319,7 @@ def test_downgrade_remove_o_que_o_upgrade_criou(engine: Engine, database_url: st
         | _TABELAS_DE_TIMECLOCK
         | _TABELAS_DE_DELIVERY
         | _TABELAS_DA_SAIDA
+        | _TABELAS_DO_LINK
     )
 
 
@@ -1377,3 +1384,63 @@ def test_0029_cria_as_tabelas_de_reposicao_e_o_downgrade_remove_so_elas(
     finally:
         command.upgrade(config, "head")
     assert _tabelas(engine) == no_head
+
+
+# ---------------------------------------------------------------------------
+# Stage 12.4 — `0032_courier_link` (ADR 12.4.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_a_0032_poe_a_equipe_no_desfecho_que_ja_existia(engine: Engine, database_url: str) -> None:
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0032").down_revision
+    assert isinstance(anterior, str), anterior
+    paradas = text("SELECT * FROM delivery_run_stops ORDER BY position")
+    truncar_tudo(engine)
+    try:
+        command.downgrade(config, "0032")
+        antes = _tabelas(engine)
+        command.downgrade(config, anterior)
+        assert antes - _tabelas(engine) == _TABELAS_DO_LINK
+        with engine.begin() as conexao:
+            conexao.execute(
+                text(
+                    "INSERT INTO couriers (id, tenant_id, unit_id, name, phone, active, version) "
+                    "VALUES ('c', 't', 'u', 'João', '11 97777-6666', true, 1)"
+                )
+            )
+            conexao.execute(
+                text(
+                    "INSERT INTO deliveries (id, tenant_id, unit_id, customer_name, "
+                    "customer_address, amount_due, status, courier_id, created_at, dispatched_at, "
+                    "finished_at, version) VALUES "
+                    "('d1', 't', 'u', 'Ana', 'Rua B', 1, 'delivered', 'c', now(), now(), now(), 3),"
+                    "('d2', 't', 'u', 'Bia', 'Rua C', 1, 'en_route', 'c', now(), now(), NULL, 2)"
+                )
+            )
+            conexao.execute(
+                text(
+                    "INSERT INTO delivery_runs (id, tenant_id, unit_id, courier_id, status, "
+                    "created_at, departed_at, version) "
+                    "VALUES ('r', 't', 'u', 'c', 'en_route', now(), now(), 3)"
+                )
+            )
+            conexao.execute(
+                text(
+                    "INSERT INTO delivery_run_stops (tenant_id, unit_id, run_id, position, "
+                    "delivery_id, active, outcome, finished_at) VALUES "
+                    "('t', 'u', 'r', 1, 'd1', true, 'delivered', now()), "
+                    "('t', 'u', 'r', 2, 'd2', true, NULL, NULL)"
+                )
+            )
+            originais = [dict(linha) for linha in conexao.execute(paradas).mappings()]
+        command.upgrade(config, "0032")
+        with engine.connect() as conexao:
+            assert [dict(linha) for linha in conexao.execute(paradas).mappings()] == [
+                {**originais[0], "settled_by": "team"},
+                {**originais[1], "settled_by": None},
+            ]
+    finally:
+        command.upgrade(config, "head")
+        truncar_tudo(engine)

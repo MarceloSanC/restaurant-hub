@@ -193,6 +193,7 @@ def _select_runs(connection: Connection, *where: ColumnElement[bool]) -> tuple[D
             stops.c.delivery_id,
             stops.c.outcome,
             stops.c.not_delivered_reason,
+            stops.c.settled_by,
             stops.c.finished_at.label("stop_finished_at"),
         )
         .select_from(delivery_runs.outerjoin(stops, stops.c.run_id == delivery_runs.c.id))

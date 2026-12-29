@@ -34,29 +34,38 @@ from restaurant_hub.features.delivery.domain.value_objects.identifiers import (
     require_identifier,
 )
 from restaurant_hub.features.delivery.domain.value_objects.run_status import RunStatus
+from restaurant_hub.features.delivery.domain.value_objects.settled_by import SettledBy
 
 MAX_RUN_STOPS: Final = 50
 
 
 @dataclass(frozen=True)
 class RunStop:
-    """Uma parada; sem `outcome` enquanto a entrega não tem desfecho nesta saída."""
+    """Uma parada; sem `outcome` enquanto a entrega não tem desfecho nesta saída.
+
+    `settled_by` diz por onde o desfecho foi marcado, e existe se, e só se, ele existe.
+    """
 
     delivery_id: DeliveryId
     outcome: DeliveryStatus | None = None
     not_delivered_reason: NotDeliveredReason | None = None
     finished_at: datetime | None = None
+    settled_by: SettledBy | None = None
 
     def __post_init__(self) -> None:
         require_identifier(self.delivery_id, "entrega da parada")
         coherent = (
             (self.outcome is None or self.outcome.is_finished)
-            and (self.outcome is None) == (self.finished_at is None)
+            and (self.outcome is None) == (self.finished_at is None) == (self.settled_by is None)
             and (self.outcome is DeliveryStatus.NOT_DELIVERED)
             == (self.not_delivered_reason is not None)
         )
         if not coherent:
             raise InvalidDeliveryRecordError("desfecho da parada incompleto")
+
+    def was_settled_as(self, reason: NotDeliveredReason | None) -> bool:
+        """`True` se a parada já tem este desfecho; `reason` ausente é "entregue"."""
+        return self.outcome is not None and self.not_delivered_reason is reason
 
 
 @dataclass(frozen=True, eq=False)
@@ -140,6 +149,10 @@ class DeliveryRun:
         """As entregas, na ordem das paradas."""
         return tuple(stop.delivery_id for stop in self.stops)
 
+    def stop_of(self, delivery_id: DeliveryId) -> RunStop | None:
+        """A parada da entrega, ou `None` se ela não é desta saída."""
+        return next((stop for stop in self.stops if stop.delivery_id == delivery_id), None)
+
     def replan(self, courier: Courier, delivery_ids: Sequence[DeliveryId]) -> "DeliveryRun":
         """A saída com o entregador e as paradas substituídos, antes de sair.
 
@@ -186,15 +199,15 @@ class DeliveryRun:
             StopAlreadySettledError: a parada já tem desfecho.
             InvalidRunStatusError: a saída não está em rota.
         """
-        stop = next((stop for stop in self.stops if stop.delivery_id == delivery_id), None)
+        stop = self.stop_of(delivery_id)
         if stop is None:
             raise DeliveryNotInRunError(delivery_id)
         if stop.outcome is not None:
             raise StopAlreadySettledError(delivery_id)
         self._require(RunStatus.EN_ROUTE)
 
-    def record(self, delivery: Delivery) -> "DeliveryRun":
-        """A saída depois do desfecho de uma entrega dela.
+    def record(self, delivery: Delivery, by: SettledBy) -> "DeliveryRun":
+        """A saída depois do desfecho de uma entrega dela, marcado por `by`.
 
         Em rota, a parada guarda o desfecho, e o último encerra a saída. Em montagem, a entrega
         foi cancelada antes de sair, e a parada some.
@@ -213,6 +226,7 @@ class DeliveryRun:
             outcome=delivery.status,
             not_delivered_reason=delivery.not_delivered_reason,
             finished_at=delivery.finished_at,
+            settled_by=by,
         )
         stops = tuple(settled if s.delivery_id == delivery.id else s for s in self.stops)
         if any(stop.outcome is None for stop in stops):

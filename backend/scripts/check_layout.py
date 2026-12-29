@@ -662,6 +662,10 @@ NON_WRITING_PORTS: dict[str, str] = {
         "gera o valor do link de confirmação e a impressão digital (Stage 13.5); quem grava é o "
         "SignupRepository"
     ),
+    "CourierLinkIssuer": (
+        "gera o valor do link do entregador e a impressão digital (Stage 12.4); quem grava é o "
+        "CourierLinkRepository"
+    ),
     "TimeRecordSource": "timeclock lê as marcações do relógio de ponto (Stage 7.3); não grava",
     "Menu": "ordering lê nome e preço do cardápio para copiar no pedido; não grava",
     # Stage 11.4 — a rota sem login de ordering.

@@ -1,6 +1,7 @@
 """O desfecho de uma parada, **sem autorização**: quem chama já autorizou o seu ator.
 
-O gerente chega por `RecordStopOutcomeUseCase`; o entregador, pelo link da Stage 12.4.
+O gerente chega por `RecordStopOutcomeUseCase`; o entregador, pelo link, por
+`RecordCourierOutcomeUseCase`.
 """
 
 from datetime import datetime
@@ -26,6 +27,7 @@ from restaurant_hub.features.delivery.domain.value_objects.identifiers import (
     TenantId,
     UnitId,
 )
+from restaurant_hub.features.delivery.domain.value_objects.settled_by import SettledBy
 
 
 def settle_stop(  # noqa: PLR0913 — os dois repositórios, o endereço da parada e o desfecho
@@ -36,6 +38,7 @@ def settle_stop(  # noqa: PLR0913 — os dois repositórios, o endereço da para
     run_id: RunId,
     delivery_id: DeliveryId,
     reason: NotDeliveredReason | None,
+    by: SettledBy,
     at: datetime,
 ) -> DeliveryRun:
     """Encerra a entrega da parada e acerta a saída; `reason` ausente é "entregue".
@@ -49,6 +52,7 @@ def settle_stop(  # noqa: PLR0913 — os dois repositórios, o endereço da para
         StopAlreadySettledError: a parada já tem desfecho.
         InvalidRunStatusError: a saída não está em rota.
         DeliveryVersionConflictError: a entrega mudou entre a leitura e a gravação.
+        InvalidDeliveryTransitionError: a entrega foi encerrada entre a leitura da saída e a dela.
     """
     run = existing_run(runs, tenant_id, unit_id, run_id)
     run.require_awaiting(delivery_id)
@@ -60,7 +64,7 @@ def settle_stop(  # noqa: PLR0913 — os dois repositórios, o endereço da para
         # autorização de quem chama é sobre a saída pedida, e não alcança a outra.
         if current.id != run_id:
             raise StopAlreadySettledError(delivery_id)
-        return current.record(closed)
+        return current.record(closed, by)
 
     runs.close_delivery(closed, settle)
     return existing_run(runs, tenant_id, unit_id, run_id)

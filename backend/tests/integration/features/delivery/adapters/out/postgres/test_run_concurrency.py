@@ -34,6 +34,7 @@ from restaurant_hub.features.delivery.domain.value_objects.delivery_status impor
 )
 from restaurant_hub.features.delivery.domain.value_objects.identifiers import DeliveryId, RunId
 from restaurant_hub.features.delivery.domain.value_objects.run_status import RunStatus
+from restaurant_hub.features.delivery.domain.value_objects.settled_by import SettledBy
 from tests.unit.features.delivery.domain.support import (
     ENDED,
     LEFT,
@@ -76,7 +77,7 @@ class _Store:
 
     def close(self, closed: Delivery) -> str:
         try:
-            self.runs.close_delivery(closed, lambda r: r.record(closed))
+            self.runs.close_delivery(closed, lambda r: r.record(closed, SettledBy.TEAM))
         except DeliveryVersionConflictError:
             return "conflict"
         return "written"
