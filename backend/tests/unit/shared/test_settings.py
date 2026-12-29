@@ -1,5 +1,7 @@
 """Testes de Settings e get_settings (shared/infrastructure/config/settings.py)."""
 
+from decimal import Decimal
+
 import pytest
 
 from restaurant_hub.shared.infrastructure.config.settings import Settings, get_settings
@@ -181,4 +183,24 @@ def test_origem_que_nunca_casaria_e_recusada(monkeypatch: pytest.MonkeyPatch, ra
     monkeypatch.setenv("CORS_ALLOWED_ORIGINS", raw)
 
     with pytest.raises(ValueError, match="cors_allowed_origins"):
+        Settings(_env_file=None)
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"), [("12.50", Decimal("12.50")), ("", None), (" ", None)]
+)
+def test_preco_da_unidade_vazio_e_nao_definido(
+    monkeypatch: pytest.MonkeyPatch, raw: str, expected: Decimal | None
+) -> None:
+    """Sem default: preço da plataforma nunca nasce do código (ADR 13.1.0001)."""
+    assert Settings.model_fields["billing_unit_price"].default is None
+    monkeypatch.setenv("BILLING_UNIT_PRICE", raw)
+
+    assert Settings(_env_file=None).billing_unit_price == expected
+
+
+def test_preco_da_unidade_malformado_e_recusado(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("BILLING_UNIT_PRICE", "12,50")
+
+    with pytest.raises(ValueError, match="billing_unit_price"):
         Settings(_env_file=None)

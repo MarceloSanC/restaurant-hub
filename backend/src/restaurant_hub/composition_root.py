@@ -43,6 +43,40 @@ from typing import Any
 
 from fastapi import APIRouter, FastAPI
 
+# --- billing (Stage 13.2) — adapters, o guard e os três use cases, num bloco próprio
+from restaurant_hub.features.billing.adapters.inbound.http import (
+    dependencies as billing_dependencies_module,
+)
+from restaurant_hub.features.billing.adapters.inbound.http import (
+    error_handlers as billing_error_handlers_module,
+)
+from restaurant_hub.features.billing.adapters.inbound.http import (
+    router as billing_router_module,
+)
+from restaurant_hub.features.billing.adapters.out.identity.local_access_guard import (
+    LocalAccessGuard as BillingLocalAccessGuard,
+)
+from restaurant_hub.features.billing.adapters.out.identity.local_restaurant_directory import (
+    LocalRestaurantDirectory,
+)
+from restaurant_hub.features.billing.adapters.out.postgres.subscription_repository import (
+    PostgresSubscriptionRepository,
+)
+from restaurant_hub.features.billing.application.ports.out.access_guard import (
+    AccessGuard as BillingAccessGuard,
+)
+from restaurant_hub.features.billing.application.use_cases.get_subscription import (
+    GetSubscriptionUseCase,
+)
+from restaurant_hub.features.billing.application.use_cases.list_subscriptions import (
+    ListSubscriptionsUseCase,
+)
+from restaurant_hub.features.billing.application.use_cases.record_payment import (
+    RecordPaymentUseCase,
+)
+from restaurant_hub.features.billing.domain.value_objects.money import Money
+from restaurant_hub.features.billing.domain.value_objects.plan import Plan
+
 # --- catalog (Stage 9.1) — adapters, o guard e os três use cases, num bloco próprio
 from restaurant_hub.features.catalog.adapters.inbound.http import (
     dependencies as catalog_dependencies_module,
@@ -106,6 +140,7 @@ from restaurant_hub.features.identity.adapters.out.security.setup_token_issuer i
 from restaurant_hub.features.identity.application.facade import (
     IdentityAccessFacade,
     IdentityFacade,
+    IdentityRestaurantFacade,
 )
 from restaurant_hub.features.identity.application.use_cases.authenticate_user import (
     AuthenticateUserUseCase,
@@ -154,6 +189,9 @@ from restaurant_hub.features.identity.application.use_cases.provision_account im
 )
 from restaurant_hub.features.identity.application.use_cases.provision_restaurant import (
     ProvisionRestaurantUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.read_restaurant_directory import (
+    ReadRestaurantDirectoryUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.refresh_session import (
     RefreshSessionUseCase,
@@ -532,6 +570,13 @@ class ApplicationDependencies:
     # Anotado com o port, como o guard dos outros BCs: é o consumido pela borda.
     inventory_access_guard: InventoryAccessGuard
 
+    # --- billing (Stage 13.2) ------------------------------------------------
+    billing_get_subscription: GetSubscriptionUseCase
+    billing_list_subscriptions: ListSubscriptionsUseCase
+    billing_record_payment: RecordPaymentUseCase
+    # Anotado com o port, como o guard dos outros BCs.
+    billing_access_guard: BillingAccessGuard
+
     # --- operação (issue #329) -----------------------------------------------
     # A sonda do `GET /health`, com `Engine` próprio (ADR 0.0.0033).
     database_health_check: DatabaseHealthCheck
@@ -718,6 +763,24 @@ def wire_dependencies(
     inventory_ingredients = PostgresIngredientRepository(engine)
     inventory_entries = PostgresStockEntryRepository(engine)
     inventory_access_guard = InventoryLocalAccessGuard(
+        access=IdentityAccessFacade(authorize_action=authorize_action),
+        authenticate_request=guard.authenticate_principal,
+    )
+
+    # Billing (Stage 13.2): o repositório sobre o **mesmo** `Engine`, o `AccessGuard` sobre a
+    # mesma decisão de acesso, e os restaurantes pela fachada de identity, sobre os **mesmos**
+    # repositórios das rotas dela. O plano é a configuração, conferida pelo domínio no boot. A
+    # `BillingReadFacade` não é montada aqui: o primeiro consumidor é a Stage 13.4.
+    billing_subscriptions = PostgresSubscriptionRepository(engine)
+    billing_restaurants = LocalRestaurantDirectory(
+        IdentityRestaurantFacade(ReadRestaurantDirectoryUseCase(restaurants, units))
+    )
+    billing_plan = Plan(
+        unit_price=Money(cfg.billing_unit_price) if cfg.billing_unit_price is not None else None,
+        trial_days=cfg.billing_trial_days,
+        overdue_grace_days=cfg.billing_overdue_grace_days,
+    )
+    billing_access_guard = BillingLocalAccessGuard(
         access=IdentityAccessFacade(authorize_action=authorize_action),
         authenticate_request=guard.authenticate_principal,
     )
@@ -1059,6 +1122,28 @@ def wire_dependencies(
             guard=inventory_access_guard,
         ),
         inventory_access_guard=inventory_access_guard,
+        billing_get_subscription=GetSubscriptionUseCase(
+            subscriptions=billing_subscriptions,
+            restaurants=billing_restaurants,
+            plan=billing_plan,
+            clock=clock,
+            guard=billing_access_guard,
+        ),
+        billing_list_subscriptions=ListSubscriptionsUseCase(
+            subscriptions=billing_subscriptions,
+            restaurants=billing_restaurants,
+            plan=billing_plan,
+            clock=clock,
+            guard=billing_access_guard,
+        ),
+        billing_record_payment=RecordPaymentUseCase(
+            subscriptions=billing_subscriptions,
+            restaurants=billing_restaurants,
+            plan=billing_plan,
+            clock=clock,
+            guard=billing_access_guard,
+        ),
+        billing_access_guard=billing_access_guard,
         database_health_check=DatabaseHealthCheck(cfg.database_url),
     )
 
@@ -1212,6 +1297,16 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         }
     )
 
+    # Billing (Stage 13.2): o guard e os três use cases.
+    overrides.update(
+        {
+            billing_dependencies_module.get_access_guard: lambda: deps.billing_access_guard,
+            billing_router_module._get_get_subscription: lambda: deps.billing_get_subscription,
+            billing_router_module._get_list_subscriptions: lambda: deps.billing_list_subscriptions,
+            billing_router_module._get_record_payment: lambda: deps.billing_record_payment,
+        }
+    )
+
     return HttpWiring(
         routers=(
             router_module.router,
@@ -1219,6 +1314,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             scheduling_router_module.router,
             catalog_router_module.router,
             inventory_router_module.router,
+            billing_router_module.router,
         ),
         register_error_handlers=(
             error_handlers_module.register_identity_error_handlers,
@@ -1226,6 +1322,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             scheduling_error_handlers_module.register_scheduling_error_handlers,
             catalog_error_handlers_module.register_catalog_error_handlers,
             inventory_error_handlers_module.register_inventory_error_handlers,
+            billing_error_handlers_module.register_billing_error_handlers,
         ),
         dependency_overrides=overrides,
     )

@@ -95,6 +95,11 @@ _PAR_DE_INVENTORY_IDENTITY = (
     "restaurant_hub.features.inventory.adapters.out.identity.* -> "
     "restaurant_hub.features.identity.application.facade"
 )
+# Stage 13.2 (ADR 13.2.0001): o acesso e os restaurantes, que billing lê de identity.
+_PAR_DE_BILLING = (
+    "restaurant_hub.features.billing.adapters.out.identity.* -> "
+    "restaurant_hub.features.identity.application.facade"
+)
 _GATEWAY = _STAFF / "adapters" / "out" / "identity" / "local_identity_gateway.py"
 # Issue #47 (ADR 0.0.0016): o segundo consumidor da mesma aresta — o `AccessGuard`
 # que até ali era `_IdentityAccessGuard`, no composition root.
@@ -265,6 +270,7 @@ def test_ca13_o_contrato_bc_independence_tem_exatamente_os_pares_das_fachadas() 
         _PAR_DE_SCHEDULING_IDENTITY,
         _PAR_DE_CATALOG,
         _PAR_DE_INVENTORY_IDENTITY,
+        _PAR_DE_BILLING,
     ], (
         f"o contrato `bc-independence` tem outra lista de supressões: {pares}. "
         "As arestas entre os BCs são `staff.adapters.out.identity.* -> "

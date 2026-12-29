@@ -484,6 +484,8 @@ forbidden_modules =
 # Stage 9.1: entra o BC catalog, com o par dele para a fachada de acesso de identity.
 #
 # Stage 9.2 (ADR 9.2.0002): inventory decide acesso pelo `AccessGuard` sobre a fachada de identity.
+#
+# Stage 13.2 (ADR 13.2.0001): billing lê de identity o acesso e os restaurantes, num par só.
 [importlinter:contract:bc-independence]
 name = bounded contexts de features/ sao independentes (LAYOUT §1)
 type = independence
@@ -501,6 +503,7 @@ ignore_imports =
     restaurant_hub.features.scheduling.adapters.out.identity.* -> restaurant_hub.features.identity.application.facade
     restaurant_hub.features.catalog.adapters.out.identity.* -> restaurant_hub.features.identity.application.facade
     restaurant_hub.features.inventory.adapters.out.identity.* -> restaurant_hub.features.identity.application.facade
+    restaurant_hub.features.billing.adapters.out.identity.* -> restaurant_hub.features.identity.application.facade
 unmatched_ignore_imports_alerting = error
 
 # Issue #246 — o ALCANCE dos use cases facade-only de identity. Eles não autorizam:
@@ -528,6 +531,7 @@ protected_modules =
     restaurant_hub.features.identity.application.use_cases.get_login_emails
     restaurant_hub.features.identity.application.use_cases.get_unit_timezone
     restaurant_hub.features.identity.application.use_cases.provision_account
+    restaurant_hub.features.identity.application.use_cases.read_restaurant_directory
     restaurant_hub.features.identity.application.use_cases.revoke_all_sessions
     restaurant_hub.features.identity.application.use_cases.send_invitation
 allowed_importers =

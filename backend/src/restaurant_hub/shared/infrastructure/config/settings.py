@@ -10,6 +10,7 @@ Uso em qualquer módulo:
     settings = get_settings()
 """
 
+from decimal import Decimal
 from functools import lru_cache
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
@@ -188,6 +189,24 @@ class Settings(BaseSettings):
     # recuperado pelo pedido público de redefinição de senha, como qualquer
     # convite. Em horas, como o do convite, porque é o mesmo tipo de coisa.
     handover_link_ttl_hours: int = 168
+
+    # ---------------------------------------------------------------------------
+    # Cobrança da plataforma (Stage 13.2, ADR 13.1.0001)
+    # ---------------------------------------------------------------------------
+    # O preço mensal de cada unidade, em reais com ponto decimal. Sem default: enquanto o
+    # dono da plataforma não o define, as assinaturas funcionam e saem sem valor. Valor fora
+    # do domínio (`Money`, `Plan`) impede o boot.
+    billing_unit_price: Decimal | None = None
+    # O teste de quem se cadastra sozinho (Stage 13.5).
+    billing_trial_days: int = 14
+    # Quantos dias a assinatura vencida fica em atraso antes de suspensa.
+    billing_overdue_grace_days: int = 7
+
+    @field_validator("billing_unit_price", mode="before")
+    @classmethod
+    def _blank_price_is_undefined(cls, value: object) -> object:
+        """`BILLING_UNIT_PRICE=` no `.env` é "não definido", não um número malformado."""
+        return None if isinstance(value, str) and not value.strip() else value
 
     # ---------------------------------------------------------------------------
     # Logging

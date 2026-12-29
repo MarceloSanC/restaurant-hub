@@ -47,6 +47,7 @@ from restaurant_hub.features.identity.application.dtos.results import (
     PlatformRestaurantResult,
     ProvisionedAccountResult,
     ProvisionedRestaurantResult,
+    RestaurantSizeResult,
     UnitResult,
     UnitTimezoneResult,
     UserResult,
@@ -82,6 +83,8 @@ _RESULT_CLASSES = (
     LoginEmailResult,
     # Issue #328 — a conta na listagem do restaurante (ADR 0.0.0035).
     UserSummaryResult,
+    # Stage 13.2 — o restaurante e o número de unidades, pela fachada (ADR 13.2.0001).
+    RestaurantSizeResult,
 )
 
 # Prefixo dos módulos de entidade — o que um result nunca pode carregar.
@@ -118,7 +121,9 @@ _ENTITIES_MODULE = "restaurant_hub.features.identity.domain.entities"
 # 43 desde a issue #328, que acrescenta `ListUsersCommand`, `UpdateUserAccessCommand` e
 # `UserSummaryResult`.
 # 44 desde a issue #259, que acrescenta `ChangeAccountStatusCommand`.
-_TOTAL_DE_DTOS = 44
+# 46 desde a Stage 13.2, que acrescenta `ReadRestaurantDirectoryCommand` e
+# `RestaurantSizeResult`.
+_TOTAL_DE_DTOS = 46
 
 
 def test_create_user_command_tem_unit_ids_vazio_por_padrao() -> None:

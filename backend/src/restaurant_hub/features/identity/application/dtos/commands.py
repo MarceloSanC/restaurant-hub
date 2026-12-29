@@ -298,6 +298,17 @@ class GetUnitTimezoneCommand:
 
 
 @dataclass(frozen=True)
+class ReadRestaurantDirectoryCommand:
+    """Consulta de nome e número de unidades (Stage 13.2, ADR 13.2.0001).
+
+    Attributes:
+        restaurant_id: o restaurante; `None` pede todos.
+    """
+
+    restaurant_id: RestaurantId | None
+
+
+@dataclass(frozen=True)
 class GetLoginEmailsCommand:
     """Consulta do e-mail de login de um lote de contas (issue #322, ADR 4.6.0001 §4).
 
