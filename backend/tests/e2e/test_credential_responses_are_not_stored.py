@@ -582,6 +582,10 @@ CAMPOS_DISPENSADOS: dict[tuple[str, str], str] = {
         "são os pares unidade e loja do PDV (ADR 10.3.0002), e não endereços; a chave do PDV não "
         "sai em resposta nenhuma"
     ),
+    ("CourierStopResponse", "map_url"): (
+        "é o mesmo link do Google Maps da parada, visto por quem abriu a saída pelo código dela "
+        "(ADR 12.4.0001); não abre conta nenhuma"
+    ),
     ("RunStopResponse", "map_url"): (
         "é o endereço da entrega num link do Google Maps (ADR 12.3.0001); não abre conta "
         "nenhuma, e quem lê a parada já lê o endereço"
@@ -715,6 +719,7 @@ def test_a_allowlist_de_campos_dispensados_nao_cresceu() -> None:
         ("ReceivedInvoiceResponse", "access_key"),
         ("ChargeResponse", "payment_page_url"),
         ("PosConnectionResponse", "links"),
+        ("CourierStopResponse", "map_url"),
         ("RunStopResponse", "map_url"),
     }
 

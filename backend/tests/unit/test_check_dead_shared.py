@@ -41,7 +41,9 @@ _SCRIPT = _REPO_ROOT / "scripts" / "check_dead_shared.py"
 #   Stage 3.9 com uma subclasse-raiz por BC (ADR 3.9.0001);
 # - `Clock`/`IdGenerator` — ports consumidos por use case de identity e staff;
 # - `EmailSender`/`EmailMessage` — port promovido na 2.5 com o segundo
-#   consumidor já nomeado (Stage 4.6), o critério do ADR 2.5.0001.
+#   consumidor já nomeado (Stage 4.6), o critério do ADR 2.5.0001;
+# - `RequestLimiter`/`network_origin` — limite de pedidos das rotas sem login, consumido por
+#   ordering (Stage 11.4) e delivery (Stage 12.4).
 _NOMES_PUBLICOS_DE_SHARED = frozenset(
     {
         "ApplicationError",
@@ -50,6 +52,8 @@ _NOMES_PUBLICOS_DE_SHARED = frozenset(
         "EmailMessage",
         "EmailSender",
         "IdGenerator",
+        "RequestLimiter",
+        "network_origin",
     }
 )
 
