@@ -377,6 +377,8 @@ export type QueuedOrder = Schemas['QueuedOrderResponse']
 // ── ordering: a lista do caixa (Stage 11.5 do backend) ──────────────────────
 /** Um pedido que não está no caixa como devia; `version` volta em cada ação como `expected_version`. */
 export type TillOrder = Schemas['TillOrderResponse']
+/** `sends_orders` falso: os pedidos de mesa não vão sozinhos, e a lista do caixa fica vazia. */
+export type TillSending = Schemas['TillSendingResponse']
 export type TillTask = Schemas['TillTask']
 export type TillProblem = Schemas['TillProblem']
 export type SettleTillOrderRequest = Schemas['SettleTillOrderRequest']

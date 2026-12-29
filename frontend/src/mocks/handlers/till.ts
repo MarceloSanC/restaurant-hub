@@ -1,14 +1,14 @@
-import type { TillOrder, TillTask } from '@/shared/api/schema'
+import type { TillOrder, TillSending, TillTask } from '@/shared/api/schema'
 import { compareBytes } from '@/shared/lib/utils'
-import { actorOf, authorize } from '../auth'
+import { actorOf, authorize, tenantOf } from '../auth'
 import { getDb, type MockTableOrder, type MockTillSubmission } from '../db'
 import { conflict, invalidRequest, noContent, notFound, ok, str, type MockRequest, type MockRouter } from '../http'
 import { exact, reais, strictInt } from './ordering'
 
 /**
  * ordering — a lista do caixa (Stage 11.5 do backend, ADR 11.5.0001), toda com `operate_ordering`. O comando
- * que envia os pedidos não roda aqui e o pedido novo não entra na lista, como no servidor com o envio
- * desligado: os da semente mostram cada situação, e o reenviado só espera.
+ * que envia os pedidos não roda aqui e o pedido novo não entra na lista: os da semente mostram cada situação,
+ * e o reenviado só espera. `till-sending` responde pela ligação com o PDV gravada no mock.
  */
 const clash = (code: string, detail: string) => conflict('ordering_error', detail, { code })
 const TASKS: readonly TillTask[] = ['type_order', 'type_items', 'check_order', 'remove_order']
@@ -83,6 +83,14 @@ export function registerTillHandlers(router: MockRouter): void {
         return order && needsAttention(submission, order.status === 'cancelled') ? [toTillOrder(submission, order)] : []
       })
     return ok(open.sort((a, b) => a.placed_at.localeCompare(b.placed_at) || compareBytes(a.order_id, b.order_id)))
+  })
+
+  router.get('/units/:unitId/till-sending', (req) => {
+    allow(req)
+    const tenant_id = tenantOf(actorOf(req))
+    const db = getDb()
+    const linked = db.shopLinks.some((link) => link.tenant_id === tenant_id && link.unit_id === req.params.unitId)
+    return ok({ sends_orders: linked && db.posConnections.some((c) => c.tenant_id === tenant_id) } satisfies TillSending)
   })
 
   router.post('/units/:unitId/till-orders/:orderId/hold', (req) => {

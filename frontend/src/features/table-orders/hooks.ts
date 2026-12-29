@@ -32,6 +32,11 @@ export function useTillOrders(unitId: string) {
   return usePolled(tableOrdersKeys.till(unitId), () => tableOrdersApi.tillOrders(unitId), FLOOR_INTERVAL_MS)
 }
 
+/** Se a unidade envia os pedidos ao caixa; só interessa com a lista vazia. */
+export function useTillSending(unitId: string) {
+  return usePolled(tableOrdersKeys.tillSending(unitId), () => tableOrdersApi.tillSending(unitId), FLOOR_INTERVAL_MS)
+}
+
 /** A mesma lista, para quem só mostra o aviso. */
 export function useTillNotice(unitId: string) {
   return usePolled(tableOrdersKeys.till(unitId), () => tableOrdersApi.tillOrders(unitId), TILL_NOTICE_INTERVAL_MS)

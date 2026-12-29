@@ -13,6 +13,7 @@ import type {
   TableService,
   TableServiceDetail,
   TillOrder,
+  TillSending,
   UnitMenu,
   UpdateTableRequest,
 } from '@/shared/api/schema'
@@ -51,8 +52,10 @@ export const tableOrdersApi = {
   changeStatus: (unitId: string, orderId: string, body: ChangeOrderStatusRequest) =>
     apiFetch<TableOrder>(`${unitPath(unitId)}/orders/${encodeURIComponent(orderId)}`, { method: 'PATCH', body }),
 
-  /** O que falta fazer no caixa (Stage 11.5). Vazia também na unidade que não envia os pedidos (pedido 444a ao backend). */
+  /** O que falta fazer no caixa (Stage 11.5). Vazia também na unidade que não envia os pedidos: `tillSending` diz qual é o caso. */
   tillOrders: (unitId: string) => read<TillOrder[]>(`${unitPath(unitId)}/till-orders`),
+  /** Se os pedidos de mesa da unidade vão sozinhos para o caixa (issue #453). */
+  tillSending: (unitId: string) => read<TillSending>(`${unitPath(unitId)}/till-sending`),
   /** Tira o pedido do envio automático: **antes** de digitá-lo no caixa. */
   holdTillOrder: (unitId: string, orderId: string, body: SeenTillOrderRequest) =>
     apiFetch<void>(`${tillPath(unitId, orderId)}/hold`, { method: 'POST', body }),
@@ -71,4 +74,5 @@ export const tableOrdersKeys = {
   queue: (unitId: string) => ['table-orders', unitId, 'queue'] as const,
   menu: (unitId: string) => ['table-orders', unitId, 'menu'] as const,
   till: (unitId: string) => ['table-orders', unitId, 'till'] as const,
+  tillSending: (unitId: string) => ['table-orders', unitId, 'till-sending'] as const,
 }

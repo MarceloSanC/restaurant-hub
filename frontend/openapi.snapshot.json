@@ -4790,7 +4790,7 @@
      "ordering"
     ],
     "summary": "List Till Orders",
-    "description": "O que falta fazer no caixa, na ordem dos pedidos; vazia na unidade sem PDV ligado.",
+    "description": "O que falta fazer no caixa, na ordem dos pedidos; vazia na unidade sem PDV ligado.\n\nQual dos dois casos \u00e9 a vazia, `till-sending` diz.",
     "operationId": "list_till_orders_api_v1_units__unit_id__till_orders_get",
     "parameters": [
      {
@@ -4814,6 +4814,49 @@
           "$ref": "#/components/schemas/TillOrderResponse"
          },
          "title": "Response List Till Orders Api V1 Units  Unit Id  Till Orders Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/units/{unit_id}/till-sending": {
+   "get": {
+    "tags": [
+     "ordering"
+    ],
+    "summary": "Get Till Sending",
+    "description": "Se os pedidos de mesa desta unidade v\u00e3o sozinhos ao caixa; n\u00e3o diz por que n\u00e3o v\u00e3o.",
+    "operationId": "get_till_sending_api_v1_units__unit_id__till_sending_get",
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Unit Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TillSendingResponse"
         }
        }
       }
@@ -15295,6 +15338,20 @@
     ],
     "title": "TillProblem",
     "description": "Por que o pedido, ou parte dele, n\u00e3o est\u00e1 no caixa."
+   },
+   "TillSendingResponse": {
+    "properties": {
+     "sends_orders": {
+      "type": "boolean",
+      "title": "Sends Orders"
+     }
+    },
+    "type": "object",
+    "required": [
+     "sends_orders"
+    ],
+    "title": "TillSendingResponse",
+    "description": "`sends_orders` falso: a unidade n\u00e3o envia, e cada pedido se digita no caixa."
    },
    "TillState": {
     "type": "string",

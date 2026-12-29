@@ -11,7 +11,7 @@ import { EmptyState, ErrorState } from '@/shared/ui/states'
 import { OrderingGate } from './components/OrderingGate'
 import { TillOrderCard } from './components/TillOrderCard'
 import { ResendTillOrderDialog, SettleTillOrderDialog } from './components/TillOrderDialogs'
-import { useNow, useTillOrders } from './hooks'
+import { useNow, useTillOrders, useTillSending } from './hooks'
 
 /** `/u/:unitId/mesas/caixa` — os pedidos de mesa que não estão no caixa como deviam (issue #444, Stage 11.5 do backend). */
 export function TillOrdersPage() {
@@ -34,6 +34,34 @@ export function TillOrdersPage() {
         <TillOrders key={unitId} unitId={unitId} />
       </Page>
     </OrderingGate>
+  )
+}
+
+/** A lista vem vazia sem pendência e também sem envio: num caso não há o que fazer, no outro se digita tudo. */
+function EmptyTill({ unitId }: { unitId: string }) {
+  const { data, failure } = useTillSending(unitId)
+  if (failure) {
+    return (
+      <EmptyState icon={Receipt} title="Nenhum pedido nesta lista">
+        <p>Ela só mostra o pedido que devia ir sozinho para o caixa e não foi.</p>
+        <p className="mt-2 font-medium text-foreground">
+          Se nesta unidade os pedidos não vão sozinhos para o caixa, ela fica vazia: digite lá cada pedido.
+        </p>
+      </EmptyState>
+    )
+  }
+  if (!data) return <Skeleton className="h-40 w-full" aria-busy="true" aria-label="Carregando se os pedidos vão para o caixa" />
+  if (!data.sends_orders) {
+    return (
+      <EmptyState icon={Receipt} title="Os pedidos não vão sozinhos para o caixa">
+        <p className="font-medium text-foreground">Nesta unidade, digite no caixa cada pedido das mesas.</p>
+      </EmptyState>
+    )
+  }
+  return (
+    <EmptyState icon={Receipt} title="Nada para fazer no caixa">
+      <p>Nesta unidade os pedidos das mesas vão sozinhos para o caixa. O que não for aparece aqui em alguns minutos.</p>
+    </EmptyState>
   )
 }
 
@@ -84,15 +112,7 @@ function TillOrders({ unitId }: { unitId: string }) {
     <>
       <ConnectionNotice polled={polled} what="A lista abaixo é a" />
       {!polled.lost && <p className="text-sm text-muted-foreground">Atualizada às {formatInstantTime(polled.updatedAt)}. A lista se atualiza sozinha.</p>}
-      {orders.length === 0 && (
-        // A lista vem vazia também com o envio desligado, e a SPA não tem como saber qual é o caso (pedido 444a).
-        <EmptyState icon={Receipt} title="Nenhum pedido nesta lista">
-          <p>Ela só mostra o pedido que devia ir sozinho para o caixa e não foi.</p>
-          <p className="mt-2 font-medium text-foreground">
-            Se nesta unidade os pedidos não vão sozinhos para o caixa, ela fica vazia: digite lá cada pedido.
-          </p>
-        </EmptyState>
-      )}
+      {orders.length === 0 && <EmptyTill unitId={unitId} />}
       {list(
         'Para fazer no caixa',
         orders.filter((order) => order.task !== null),
