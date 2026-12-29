@@ -116,7 +116,7 @@ import logging
 import pytest
 from alembic import command
 from alembic.script import ScriptDirectory
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 
 from tests.conftest import alembic_config, truncar_tudo
@@ -1687,3 +1687,29 @@ def test_a_0038_preserva_a_ligacao_e_so_apaga_a_marca_na_volta(
     finally:
         command.upgrade(config, "head")
         truncar_tudo(engine)
+
+
+# ---------------------------------------------------------------------------
+# Issue #453 — `0039_schedule_assignments_index` (ADR 4.4.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_a_0039_poe_e_tira_so_o_indice_das_alocacoes(engine: Engine, database_url: str) -> None:
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0039").down_revision
+    assert isinstance(anterior, str), anterior
+
+    def indices() -> set[str | None]:
+        return {indice["name"] for indice in inspect(engine).get_indexes("schedule_assignments")}
+
+    truncar_tudo(engine)
+    try:
+        command.downgrade(config, "0039")
+        assert indices() == {"ix_schedule_assignments_schedule_demand"}
+        command.downgrade(config, anterior)
+        assert indices() == set()
+        command.upgrade(config, "0039")
+        assert indices() == {"ix_schedule_assignments_schedule_demand"}
+    finally:
+        command.upgrade(config, "head")

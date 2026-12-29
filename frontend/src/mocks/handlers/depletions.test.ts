@@ -54,7 +54,7 @@ describe('baixa da venda do dia', () => {
   it('a leitura é a prévia: vendido × ficha, com o que fica de fora e o motivo, e não grava nada', async () => {
     sell([['101', '10.000'], ['102', '4.000'], ['905', '5.250']])
     const day = await read()
-    expect(day).toMatchObject({ depleted_at: null, depleted_by: null, up_to_date: false })
+    expect(day).toMatchObject({ depleted_at: null, depleted_by: null, depleted_by_name: null, up_to_date: false })
     // Margherita: 0,12 kg de tomate, 0,18 de muçarela, 0,25 de farinha e 0,01 L de azeite.
     expect(line(day, TOMATO)).toMatchObject({ consumed: '1.200', depleted: '0.000', counted: false, balance: '22.500' })
     expect(day.not_depleted).toEqual([
@@ -66,7 +66,11 @@ describe('baixa da venda do dia', () => {
 
   it('repetir não soma; refazer estorna e lança só o insumo que mudou', async () => {
     sell([['101', '10.000']])
-    await expect(deplete()).resolves.toMatchObject({ up_to_date: true, depleted_by: IDS.users.manager })
+    const done = await deplete()
+    expect(done).toMatchObject({ up_to_date: true, depleted_by: IDS.users.manager })
+    // O nome vem só na leitura.
+    expect(done).not.toHaveProperty('depleted_by_name')
+    await expect(read()).resolves.toMatchObject({ depleted_by: IDS.users.manager, depleted_by_name: 'Rafael Torres' })
     await deplete()
     expect((await entries(TOMATO))[0]).toMatchObject({ number: 5, kind: 'sale', sales_day: DAY, delta: '-1.200', balance_after: '21.300' })
 

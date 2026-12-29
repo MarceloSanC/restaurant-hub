@@ -237,9 +237,16 @@ schedule_assignments = Table(
         "break_minutes IS NULL OR break_minutes >= 0",
         name="ck_schedule_assignments_break_non_negative",
     ),
-    # Sem índice além das chaves (ADR 4.4.0001): o `CASCADE` da reescrita no `save` e a
-    # leitura das alocações de uma escala usam o prefixo `(tenant_id, unit_id)` da PK, o
-    # que basta ao volume do piloto; índice acompanha acesso medido (ADR 3.3.0005).
+    # As colunas da FK das demandas (nota de 2026-12-29 no ADR 4.4.0001): a leitura das alocações
+    # de uma escala e o `CASCADE` da reescrita no `save` procuram por elas. Sem o índice, os dois
+    # percorriam as alocações da unidade inteira, e o custo crescia com o histórico.
+    Index(
+        "ix_schedule_assignments_schedule_demand",
+        "tenant_id",
+        "unit_id",
+        "schedule_id",
+        "demand_id",
+    ),
 )
 
 

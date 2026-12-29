@@ -82,11 +82,28 @@ Configuração candidata: none · Reversível: sim (nothing is stored)
   other on each read. It is a set now, and the report groups the shifts by person once. The facade of
   scheduling reads only the days asked for (`list_days`), not the whole neighbour weeks. Three tests hold
   this without a clock: comparisons, passes over the shifts, and SQL that does not grow with the people.
-- Each schedule is still read twice per request, once by the hub and once by timeclock. If the panels get
-  slow again, that is the first thing to remove. Only after that, storing.
-- `schedule_assignments` has no index that starts by the schedule. With a simulated year of history, the
-  read of three weeks took 96 ms, and 2 ms with an index on `(tenant_id, unit_id, schedule_id)`. It was
-  not the cause of the times above, so the index is left for its own change.
+- **One reading of the schedule per unit** (issue #453, second round). The hub and timeclock still ask
+  scheduling, each through its own gateway; the hub opens `ScheduleReadFacade.single_reading()` around
+  both, reads the attendance first (it asks for one day more on each side), and its own period comes out
+  of that reading. The scope is a `ContextVar` that ends with the unit: nothing is kept between requests,
+  and timeclock does not know about it. A test counts one statement per schedule table.
+- The assignments have an index since migration `0039`
+  ([ADR 4.4.0001](./4_4_0001-scheduling-schema-keys-and-disjoint-days.md) §Decision 6).
+- **Measured** after both, with 50 weeks of history, old and new code one after the other. The machine
+  never got quiet (CPU at 99 to 100%, other work running), so wall time is an upper bound; in
+  parentheses, CPU time of the API process:
+
+  | Period | Before | After | After, API process at high priority |
+  |---|---|---|---|
+  | Week, 5 units, 250 people | 2.3 s (1.0 s) | 1.8 s (0.8 to 0.9 s) | 1.3 s |
+  | Week, 1 unit, 250 people | 1.7 s (0.9 s) | 1.3 s (0.7 to 0.8 s) | 0.8 s |
+  | Month, 5 units, 250 people | 6.9 s (3.3 s) | 5.4 s (3.1 s) | 3.2 s |
+
+- **What is left in the month has no single cause:** 15,500 shifts and 34,000 punches become objects and
+  are reconciled on each request. Python's garbage collector takes about a fifth of it (1.0 of 4.9 s).
+  Two ways out, both a change of design and neither done: `gc.freeze()` when the API starts, which halved
+  the collector's time in the month but touches every route; and storing the sums of closed days, which
+  removes most of the time but needs every later correction of schedule, link or punch to redo them.
 - The numbers follow today's schedule and today's links, not those of the day.
 - An error of a neighbour comes out with the neighbour's type (`unit_timezone_unavailable`, 409), and
   one unit with it blocks the General Unit.

@@ -3281,6 +3281,39 @@ export interface components {
             setup_link: string;
         };
         /**
+         * ConsultedSalesDepletionResponse
+         * @description A baixa consultada; o nome é nulo sem baixa, ou quando a conta não tem nome.
+         */
+        ConsultedSalesDepletionResponse: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Sales Imported At
+             * Format: date-time
+             */
+            sales_imported_at: string;
+            /**
+             * Recipes As Of
+             * Format: date-time
+             */
+            recipes_as_of: string;
+            /** Depleted By */
+            depleted_by: string | null;
+            /** Depleted At */
+            depleted_at: string | null;
+            /** Up To Date */
+            up_to_date: boolean;
+            /** Ingredients */
+            ingredients: components["schemas"]["IngredientDepletionResponse"][];
+            /** Not Depleted */
+            not_depleted: components["schemas"]["NotDepletedResponse"][];
+            /** Depleted By Name */
+            depleted_by_name?: string | null;
+        };
+        /**
          * CopyEmployeeRequest
          * @description Cópia do funcionário para outra unidade.
          *
@@ -11503,7 +11536,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SalesDepletionResponse"];
+                    "application/json": components["schemas"]["ConsultedSalesDepletionResponse"];
                 };
             };
             /** @description Validation Error */

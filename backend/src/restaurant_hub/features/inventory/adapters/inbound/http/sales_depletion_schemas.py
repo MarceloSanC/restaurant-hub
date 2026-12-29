@@ -104,3 +104,15 @@ class SalesDepletionResponse(BaseModel):
             ingredients=[IngredientDepletionResponse.from_result(i) for i in result.ingredients],
             not_depleted=[NotDepletedResponse.from_result(item) for item in result.not_depleted],
         )
+
+
+class ConsultedSalesDepletionResponse(SalesDepletionResponse):
+    """A baixa consultada; o nome é nulo sem baixa, ou quando a conta não tem nome."""
+
+    depleted_by_name: str | None = None
+
+    @classmethod
+    def from_result(cls, result: SalesDepletionResult) -> "ConsultedSalesDepletionResponse":
+        """Result → resposta."""
+        depletion = SalesDepletionResponse.from_result(result)
+        return cls(**depletion.model_dump(), depleted_by_name=result.depleted_by_name)

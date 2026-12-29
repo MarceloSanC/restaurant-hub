@@ -5,9 +5,9 @@ when-use: Reference before changing a table, key, constraint or column type of t
 keywords: [adr, scheduling, schema, postgres, exclusion-constraint, btree-gist, composite-key, tenant, unit, timestamp, settings, constraint]
 status: accepted
 created_at: 2026-11-16
-updated_at: 2026-11-16
+updated_at: 2026-12-29
 adr_id: 4.4.0001
-decision: 'The schedule aggregate is stored in four relational tables (schedules, schedule_bands, schedule_demands, schedule_assignments); child rows carry tenant_id, unit_id and schedule_id, their primary key is (tenant_id, unit_id, id) and they reference the parent through a composite foreign key with ON DELETE CASCADE; schedules.id is a global primary key; disjoint days per unit are enforced by an exclusion constraint over daterange(first_day, first_day + days) with the btree_gist extension; bands are TIMESTAMP WITHOUT TIME ZONE, the trail instant is TIMESTAMP WITH TIME ZONE; scheduling_settings is one row per tenant with every field a NOT NULL typed column; no foreign key leaves the scheduling metadata and only one non-key index exists.'
+decision: 'The schedule aggregate is stored in four relational tables (schedules, schedule_bands, schedule_demands, schedule_assignments); child rows carry tenant_id, unit_id and schedule_id, their primary key is (tenant_id, unit_id, id) and they reference the parent through a composite foreign key with ON DELETE CASCADE; schedules.id is a global primary key; disjoint days per unit are enforced by an exclusion constraint over daterange(first_day, first_day + days) with the btree_gist extension; bands are TIMESTAMP WITHOUT TIME ZONE, the trail instant is TIMESTAMP WITH TIME ZONE; scheduling_settings is one row per tenant with every field a NOT NULL typed column; no foreign key leaves the scheduling metadata and only two non-key indexes exist, each on a measured access.'
 context_stage: 4.4-scheduling-persistence
 bounded_context: scheduling
 ---
@@ -18,7 +18,8 @@ bounded_context: scheduling
 
 ## Status
 
-`accepted` — 2026-11-16.
+`accepted` — 2026-11-16. Amended on 2026-12-29 (issue #453): a second index, on
+`schedule_assignments` (§Decision 6).
 
 ## Context
 
@@ -59,6 +60,12 @@ Bounded contexts share no foreign key (ADR 3.3.0002).
 6. **Opaque references, one index.** `tenant_id`, `unit_id`, `employee_id`, `job_function_id` and
    `author_user_id` are `TEXT` with no foreign key. Beyond the keys, the only index is
    `(tenant_id, unit_id, first_day)` on `schedules`, the access path of the three reads.
+   **Amended on 2026-12-29** (issue #453, migration `0039`): `schedule_assignments` gets
+   `(tenant_id, unit_id, schedule_id, demand_id)`, the columns of its foreign key. Measured with 50
+   weeks of history: the assignments of a month of one unit, 59.6 ms before and 8 ms after; of one
+   week of 250 people, 56 ms and 4 ms; the cascade of one `save` with 3,500 assignments, 2.3 s and
+   5 ms. With only `(tenant_id, unit_id, schedule_id)` they were 31, 40 and 21 ms: the planner could
+   not start from the demands of the days asked for.
 7. **Aggregate-internal uniqueness stays in the domain.** Distinct `(start, end)` among bands,
    one demand per function in a band and one record per band are enforced by `Schedule` on write
    and again on rehydration (the mappers build through the constructors); they get no constraint.

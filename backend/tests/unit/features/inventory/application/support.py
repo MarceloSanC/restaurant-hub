@@ -247,12 +247,12 @@ class World:
         # O leitor é o de verdade: é puro, e um fake dele só repetiria o XML fictício.
         reader, inv, links = XmlInvoiceReader(), self.invoices, self.links
         rec, products = self.recipes, self.products
-        sales_day = (self.sales, products, rec, ing, self.timezones, self.depletions, clock, guard)
+        sales_day = (self.sales, products, rec, ing, self.timezones, self.depletions)
         return {
             "create_ingredient": CreateIngredientUseCase(ing, self.ids, guard),
             "delete_ingredient": DeleteIngredientUseCase(ing, products, guard),
-            "deplete_sales_day": DepleteSalesDayUseCase(*sales_day),
-            "get_sales_depletion": GetSalesDepletionUseCase(*sales_day),
+            "deplete_sales_day": DepleteSalesDayUseCase(*sales_day, clock, guard),
+            "get_sales_depletion": GetSalesDepletionUseCase(*sales_day, self.authors, clock, guard),
             "get_recipe": GetRecipeUseCase(rec, ing, products, guard),
             "link_supplier_item": LinkSupplierItemUseCase(links, ing, guard),
             "list_invoices": ListInvoicesUseCase(inv, self.authors, guard),

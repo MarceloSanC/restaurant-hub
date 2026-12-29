@@ -2736,6 +2736,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             ingredients=inventory_ingredients,
             timezones=inventory_timezones,
             depletions=inventory_depletions,
+            authors=inventory_authors,
             clock=clock,
             guard=inventory_access_guard,
         ),

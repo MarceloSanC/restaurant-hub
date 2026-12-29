@@ -1,5 +1,7 @@
 """Fakes dos três vizinhos que o hub lê: escala, equipe e ponto. Cada um registra o que se pediu."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -20,6 +22,11 @@ class InMemoryScheduleRead:
 
     staffing: dict[_Address, UnitStaffing] = field(default_factory=dict)
     calls: list[str] = field(default_factory=list)
+
+    @contextmanager
+    def single_reading(self) -> Iterator[None]:
+        """Sem banco, não há segunda leitura a poupar (L-HS4)."""
+        yield
 
     def read_staffing(
         self, tenant_id: TenantId, unit_id: UnitId, first_day: date, last_day: date

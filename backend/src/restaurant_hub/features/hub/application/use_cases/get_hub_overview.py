@@ -81,9 +81,14 @@ class GetHubOverviewUseCase:
         self, actor: Actor, tenant_id: TenantId, unit: UnitRef, period: HubPeriod
     ) -> UnitOverviewResult:
         first, last = period.first_day, period.last_day
-        staffing = self._schedule.read_staffing(tenant_id, unit.unit_id, first, last)
+        with self._schedule.single_reading():
+            # O ponto primeiro: ele lê a escala com um dia a mais de cada lado, e o período do hub
+            # sai dessa leitura. Na ordem inversa seriam duas.
+            attendance = self._attendance.read_attendance(
+                actor, tenant_id, unit.unit_id, first, last
+            )
+            staffing = self._schedule.read_staffing(tenant_id, unit.unit_id, first, last)
         team = self._staff.list_team(tenant_id, unit.unit_id)
-        attendance = self._attendance.read_attendance(actor, tenant_id, unit.unit_id, first, last)
         return UnitOverviewResult(
             unit=unit,
             has_clock=attendance.has_clock,

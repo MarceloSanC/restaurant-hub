@@ -195,6 +195,14 @@ def _sent() -> Iterator[list[tuple[str, int]]]:
         event.remove(Engine, "before_cursor_execute", record)
 
 
+_TREE = ("schedules", "schedule_bands", "schedule_demands", "schedule_assignments")
+
+
+def _reads(sent: Sequence[tuple[str, int]], table: str) -> int:
+    """Quantos comandos trazem linhas da tabela; a que só recorta outra (subconsulta) não conta."""
+    return sum(statement.startswith(f"SELECT {table}.") for statement, _ in sent)
+
+
 def test_o_painel_manda_os_mesmos_comandos_com_poucas_ou_muitas_pessoas(
     deps: ApplicationDependencies, engine: Engine
 ) -> None:
@@ -218,3 +226,5 @@ def test_o_painel_manda_os_mesmos_comandos_com_poucas_ou_muitas_pessoas(
         assert [row.worked_minutes for row in hours] == [240] * people
     assert with_few
     assert with_many == with_few
+    # E a escala sai do banco uma vez, embora o hub e o ponto a peçam, cada um pela sua fachada.
+    assert [table for table in _TREE if _reads(with_few, table) != 1] == []

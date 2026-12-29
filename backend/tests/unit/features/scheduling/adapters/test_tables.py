@@ -153,8 +153,8 @@ def test_nomes_de_constraint_de_cada_tabela() -> None:
     }
 
 
-def test_o_unico_indice_alem_das_chaves_e_o_das_leituras() -> None:
-    """ADR 4.4.0001: o de `schedules` serve as três leituras; nada além do medido."""
+def test_os_indices_alem_das_chaves_sao_os_medidos() -> None:
+    """ADR 4.4.0001: o das leituras de `schedules` e o das alocações de uma escala (issue #453)."""
     indices = {
         index.name: [column.name for column in index.columns]
         for table in scheduling_metadata.tables.values()
@@ -162,6 +162,12 @@ def test_o_unico_indice_alem_das_chaves_e_o_das_leituras() -> None:
     }
     assert indices == {
         "ix_schedules_tenant_unit_first_day": ["tenant_id", "unit_id", "first_day"],
+        "ix_schedule_assignments_schedule_demand": [
+            "tenant_id",
+            "unit_id",
+            "schedule_id",
+            "demand_id",
+        ],
     }
 
 
