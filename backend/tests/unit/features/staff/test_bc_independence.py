@@ -151,6 +151,11 @@ _PAR_DE_CATALOG_POS = (
     "restaurant_hub.features.catalog.adapters.out.pos.* -> "
     "restaurant_hub.features.pos.application.facade"
 )
+# Stage 12.5 (ADR 12.5.0001): delivery lê os pedidos de entrega própria pela fachada de pos.
+_PAR_DE_DELIVERY_POS = (
+    "restaurant_hub.features.delivery.adapters.out.pos.* -> "
+    "restaurant_hub.features.pos.application.facade"
+)
 _GATEWAY = _STAFF / "adapters" / "out" / "identity" / "local_identity_gateway.py"
 # Issue #47 (ADR 0.0.0016): o segundo consumidor da mesma aresta — o `AccessGuard`
 # que até ali era `_IdentityAccessGuard`, no composition root.
@@ -331,6 +336,7 @@ def test_ca13_o_contrato_bc_independence_tem_exatamente_os_pares_das_fachadas() 
         _PAR_DE_ORDERING_BILLING,
         _PAR_DE_INVENTORY_POS,
         _PAR_DE_CATALOG_POS,
+        _PAR_DE_DELIVERY_POS,
     ], (
         f"o contrato `bc-independence` tem outra lista de supressões: {pares}. "
         "As arestas entre os BCs são `staff.adapters.out.identity.* -> "
@@ -339,8 +345,9 @@ def test_ca13_o_contrato_bc_independence_tem_exatamente_os_pares_das_fachadas() 
         "identity.* -> identity.application.facade` (ADR 4.5.0003) e `inventory.adapters.out."
         "identity.* -> identity.application.facade` (ADR 9.2.0002) e `inventory.adapters.out."
         "catalog.* -> catalog.application.facade` (ADR 0.0.0034), `inventory.adapters.out.pos.* -> "
-        "pos.application.facade` (ADR 0.0.0034) e `catalog.adapters.out.pos.* -> "
-        "pos.application.facade` (ADR 10.5.0001); outra entra por "
+        "pos.application.facade` (ADR 0.0.0034), `catalog.adapters.out.pos.* -> "
+        "pos.application.facade` (ADR 10.5.0001) e `delivery.adapters.out.pos.* -> "
+        "pos.application.facade` (ADR 12.5.0001); outra entra por "
         "decisão, editando estas constantes e o `.importlinter` no mesmo commit."
     )
     assert contrato["unmatched_ignore_imports_alerting"] == "error"

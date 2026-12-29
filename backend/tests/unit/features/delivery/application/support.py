@@ -37,6 +37,9 @@ from restaurant_hub.features.delivery.application.use_cases.fail_delivery import
 from restaurant_hub.features.delivery.application.use_cases.get_run import (
     GetRunUseCase,
 )
+from restaurant_hub.features.delivery.application.use_cases.import_pos_orders import (
+    ImportPosOrdersUseCase,
+)
 from restaurant_hub.features.delivery.application.use_cases.list_couriers import (
     ListCouriersUseCase,
 )
@@ -66,6 +69,10 @@ from tests.fakes.features.delivery.in_memory_delivery_repository import (
 from tests.fakes.features.delivery.in_memory_delivery_run_repository import (
     InMemoryDeliveryRunRepository,
 )
+from tests.fakes.features.delivery.in_memory_pos_order_repository import (
+    InMemoryPosOrderRepository,
+)
+from tests.fakes.features.delivery.in_memory_pos_orders import InMemoryPosOrders
 from tests.fakes.features.delivery.in_memory_unit_timezones import InMemoryUnitTimezones
 from tests.fakes.shared.fake_clock import FakeClock
 from tests.fakes.shared.fake_id_generator import FakeIdGenerator
@@ -88,10 +95,13 @@ class World:
     clock: FakeClock = field(default_factory=lambda: FakeClock(NOW))
     ids: FakeIdGenerator = field(default_factory=FakeIdGenerator)
     actor: Any = None
+    pos: InMemoryPosOrders = field(default_factory=InMemoryPosOrders)
     runs: InMemoryDeliveryRunRepository = field(init=False)
+    pos_orders: InMemoryPosOrderRepository = field(init=False)
 
     def __post_init__(self) -> None:
         self.runs = InMemoryDeliveryRunRepository(self.deliveries)
+        self.pos_orders = InMemoryPosOrderRepository(self.deliveries, self.runs)
         self.actor = self.guard.issue("ana", T1)
         self.guard.grant(PERMISSION_MANAGE_DELIVERIES, tenant_id=T1, unit_id=U1)
         self.couriers.add(courier())
@@ -118,6 +128,9 @@ class World:
             "record_stop_outcome": RecordStopOutcomeUseCase(runs, dlv, clock, guard),
             "get_run": GetRunUseCase(runs, dlv, guard),
             "list_runs": ListRunsUseCase(runs, dlv, zones, clock, guard),
+            "import_pos_orders": ImportPosOrdersUseCase(
+                self.pos, self.pos_orders, zones, ids, clock, guard
+            ),
         }
 
     def plan_run(self, *, departed: bool = False) -> None:

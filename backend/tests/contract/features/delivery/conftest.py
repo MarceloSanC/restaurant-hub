@@ -1,7 +1,7 @@
 """Fixtures das leis de delivery, por implementação: o fake e o Postgres.
 
-A entrega referencia o entregador, e a saída, os dois; a fixture entrega o trio sobre a mesma
-persistência. O ramo `postgres` trunca no setup e falha alto sem banco (ADR 2.3.0001).
+A entrega referencia o entregador, e a saída, os dois; a fixture entrega todos sobre a
+mesma persistência. O ramo `postgres` trunca no setup e falha alto sem banco (ADR 2.3.0001).
 """
 
 from collections.abc import Iterator
@@ -19,6 +19,9 @@ from restaurant_hub.features.delivery.adapters.out.postgres.delivery_repository 
 from restaurant_hub.features.delivery.adapters.out.postgres.delivery_run_repository import (
     PostgresDeliveryRunRepository,
 )
+from restaurant_hub.features.delivery.adapters.out.postgres.pos_order_repository import (
+    PostgresPosOrderRepository,
+)
 from restaurant_hub.features.delivery.application.ports.out.courier_repository import (
     CourierRepository,
 )
@@ -28,6 +31,9 @@ from restaurant_hub.features.delivery.application.ports.out.delivery_repository 
 from restaurant_hub.features.delivery.application.ports.out.delivery_run_repository import (
     DeliveryRunRepository,
 )
+from restaurant_hub.features.delivery.application.ports.out.pos_order_repository import (
+    PosOrderRepository,
+)
 from tests.conftest import truncar_tudo
 from tests.fakes.features.delivery.in_memory_courier_repository import InMemoryCourierRepository
 from tests.fakes.features.delivery.in_memory_delivery_repository import (
@@ -35,6 +41,9 @@ from tests.fakes.features.delivery.in_memory_delivery_repository import (
 )
 from tests.fakes.features.delivery.in_memory_delivery_run_repository import (
     InMemoryDeliveryRunRepository,
+)
+from tests.fakes.features.delivery.in_memory_pos_order_repository import (
+    InMemoryPosOrderRepository,
 )
 
 IMPLEMENTATIONS = ("fake", "postgres")
@@ -47,14 +56,19 @@ class World:
     couriers: CourierRepository
     deliveries: DeliveryRepository
     runs: DeliveryRunRepository
+    pos_orders: PosOrderRepository
 
 
 @pytest.fixture(params=IMPLEMENTATIONS)
 def world(request: pytest.FixtureRequest) -> Iterator[World]:
     if request.param == "fake":
         deliveries = InMemoryDeliveryRepository()
+        runs = InMemoryDeliveryRunRepository(deliveries)
         yield World(
-            InMemoryCourierRepository(), deliveries, InMemoryDeliveryRunRepository(deliveries)
+            InMemoryCourierRepository(),
+            deliveries,
+            runs,
+            InMemoryPosOrderRepository(deliveries, runs),
         )
         return
     if request.param == "postgres":
@@ -64,6 +78,7 @@ def world(request: pytest.FixtureRequest) -> Iterator[World]:
             PostgresCourierRepository(engine),
             PostgresDeliveryRepository(engine),
             PostgresDeliveryRunRepository(engine),
+            PostgresPosOrderRepository(engine),
         )
         return
     raise AssertionError(f"implementação desconhecida: {request.param!r}")

@@ -685,6 +685,8 @@ NON_WRITING_PORTS: dict[str, str] = {
     "InvoiceReader": "inventory lê o XML da nota em memória (Stage 9.3); não grava",
     "PosProductReader": "catalog lê os produtos do PDV pela fachada de pos (Stage 10.5); não grava",
     "SalesFeed": "pos lê a venda no PDV do restaurante (Stage 10.2); não grava",
+    "DeliveryOrderFeed": "pos lê os pedidos de entrega própria no PDV (Stage 12.5); não grava",
+    "PosOrderReader": "delivery lê os pedidos do PDV pela fachada de pos (Stage 12.5); não grava",
     "SalesReadPort": "inventory lê a venda do dia pela fachada de pos (Stage 9.6); não grava",
     "AlertAudienceDirectory": "inventory lê de identity para quem vai o aviso (Stage 9.7)",
     "Clock": "lê a hora; não grava",

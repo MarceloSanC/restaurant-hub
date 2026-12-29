@@ -183,6 +183,9 @@ from restaurant_hub.features.delivery.adapters.inbound.http import (
     error_handlers as delivery_error_handlers_module,
 )
 from restaurant_hub.features.delivery.adapters.inbound.http import (
+    pos_import_router as delivery_pos_import_router_module,
+)
+from restaurant_hub.features.delivery.adapters.inbound.http import (
     router as delivery_router_module,
 )
 from restaurant_hub.features.delivery.adapters.out.identity.local_access_guard import (
@@ -190,6 +193,9 @@ from restaurant_hub.features.delivery.adapters.out.identity.local_access_guard i
 )
 from restaurant_hub.features.delivery.adapters.out.identity.local_unit_timezone_reader import (
     LocalUnitTimezoneReader,
+)
+from restaurant_hub.features.delivery.adapters.out.pos.local_pos_order_reader import (
+    LocalPosOrderReader,
 )
 from restaurant_hub.features.delivery.adapters.out.postgres.courier_repository import (
     PostgresCourierRepository,
@@ -201,6 +207,9 @@ from restaurant_hub.features.delivery.adapters.out.postgres.delivery_repository 
 # --- delivery: a saída (Stage 12.3), num bloco próprio
 from restaurant_hub.features.delivery.adapters.out.postgres.delivery_run_repository import (
     PostgresDeliveryRunRepository,
+)
+from restaurant_hub.features.delivery.adapters.out.postgres.pos_order_repository import (
+    PostgresPosOrderRepository,
 )
 from restaurant_hub.features.delivery.application.ports.out.access_guard import (
     AccessGuard as DeliveryAccessGuard,
@@ -234,6 +243,9 @@ from restaurant_hub.features.delivery.application.use_cases.fail_delivery import
 )
 from restaurant_hub.features.delivery.application.use_cases.get_run import (
     GetRunUseCase,
+)
+from restaurant_hub.features.delivery.application.use_cases.import_pos_orders import (
+    ImportPosOrdersUseCase,
 )
 from restaurant_hub.features.delivery.application.use_cases.list_couriers import (
     ListCouriersUseCase,
@@ -637,6 +649,9 @@ from restaurant_hub.features.pos.adapters.inbound.http import (
     router as pos_router_module,
 )
 from restaurant_hub.features.pos.adapters.out.eyemobile.eyemobile_client import EyemobileClient
+from restaurant_hub.features.pos.adapters.out.eyemobile.eyemobile_delivery_orders import (
+    EyemobileDeliveryOrders,
+)
 from restaurant_hub.features.pos.adapters.out.eyemobile.eyemobile_sales_feed import (
     EyemobileSalesFeed,
 )
@@ -656,7 +671,11 @@ from restaurant_hub.features.pos.adapters.out.postgres.sales_day_repository impo
 from restaurant_hub.features.pos.adapters.out.postgres.shop_link_repository import (
     PostgresShopLinkRepository,
 )
-from restaurant_hub.features.pos.application.facade import PosProductFacade, SalesReadFacade
+from restaurant_hub.features.pos.application.facade import (
+    PosDeliveryOrderFacade,
+    PosProductFacade,
+    SalesReadFacade,
+)
 from restaurant_hub.features.pos.application.ports.out.access_guard import (
     AccessGuard as PosAccessGuard,
 )
@@ -1169,6 +1188,8 @@ class ApplicationDependencies:
     delivery_list_runs: ListRunsUseCase
     delivery_record_stop_outcome: RecordStopOutcomeUseCase
     delivery_update_run: UpdateRunUseCase
+    # Stage 12.5: os pedidos trazidos do PDV.
+    delivery_import_pos_orders: ImportPosOrdersUseCase
     # Anotado com o port, como o guard dos outros BCs.
     delivery_access_guard: DeliveryAccessGuard
 
@@ -1562,6 +1583,14 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         authenticate_request=guard.authenticate_principal,
     )
     delivery_timezones = LocalUnitTimezoneReader(unit_timezones)
+    # Os pedidos do PDV (Stage 12.5), pela fachada de pos, com as chaves e a loja da unidade.
+    delivery_pos_orders = LocalPosOrderReader(
+        PosDeliveryOrderFacade(
+            credentials=pos_credentials,
+            links=pos_shop_links,
+            feed=EyemobileDeliveryOrders(EyemobileClient(base_url=cfg.eyemobile_base_url)),
+        )
+    )
 
     # Nota de compra (Stage 9.4): os repositórios sobre o mesmo `Engine`, e o leitor do XML.
     inventory_invoices = PostgresInvoiceRepository(engine, inventory_notifier.entries_recorded)
@@ -2262,6 +2291,14 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             couriers=delivery_couriers,
             guard=delivery_access_guard,
         ),
+        delivery_import_pos_orders=ImportPosOrdersUseCase(
+            pos=delivery_pos_orders,
+            orders=PostgresPosOrderRepository(engine),
+            timezones=delivery_timezones,
+            ids=id_generator,
+            clock=clock,
+            guard=delivery_access_guard,
+        ),
         delivery_access_guard=delivery_access_guard,
         inventory_link_supplier_item=LinkSupplierItemUseCase(
             links=inventory_links,
@@ -2677,6 +2714,10 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
                 deps.delivery_record_stop_outcome
             ),
             delivery_router_module._get_update_run: lambda: deps.delivery_update_run,
+            # Stage 12.5
+            delivery_pos_import_router_module._get_import_pos_orders: (
+                lambda: deps.delivery_import_pos_orders
+            ),
         }
     )
 
@@ -2809,6 +2850,7 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             timeclock_router_module.router,
             inventory_sales_depletions_router_module.router,
             inventory_replenishment_router_module.router,
+            delivery_pos_import_router_module.router,
         ),
         register_error_handlers=(
             error_handlers_module.register_identity_error_handlers,

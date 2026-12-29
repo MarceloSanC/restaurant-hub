@@ -28,6 +28,7 @@ from restaurant_hub.features.delivery.application.dtos.commands import (
     UpdateDeliveryCommand,
     UpdateRunCommand,
 )
+from restaurant_hub.features.delivery.application.dtos.pos_import import ImportPosOrdersCommand
 from restaurant_hub.features.delivery.application.dtos.queries import (
     GetRunQuery,
     ListCouriersQuery,
@@ -71,6 +72,7 @@ _CASES: dict[str, Callable[[Any], Any]] = {
     "record_stop_outcome": lambda a: RecordStopOutcomeCommand(a, T1, U1, _R1, _D1, None),
     "get_run": lambda a: GetRunQuery(a, T1, U1, _R1),
     "list_runs": lambda a: ListRunsQuery(a, T1, U1, None),
+    "import_pos_orders": lambda a: ImportPosOrdersCommand(a, T1, U1, None),
 }
 _ON_A_RUN = {"update_run", "depart_run", "cancel_run", "record_stop_outcome", "get_run"}
 

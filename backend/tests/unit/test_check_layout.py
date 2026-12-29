@@ -1474,6 +1474,8 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         "DeliveryRunRepository.add",
         "DeliveryRunRepository.update",
         "DeliveryRunRepository.close_delivery",
+        # Stage 12.5: os pedidos do PDV, as entregas e os cancelamentos, numa gravação só.
+        "PosOrderRepository.apply_import",
         # Stage 9.4: nota de compra com os lançamentos dela, e a ligação de item de fornecedor.
         "InvoiceRepository.receive",
         "InvoiceRepository.reverse",
@@ -1626,6 +1628,13 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
         "list_shops": _NAO_GRAVA,
         "list_products": _NAO_GRAVA,
         "read_sales": _NAO_GRAVA,
+    },
+    # Stage 12.5: os pedidos de entrega própria — nada é gravado no PDV nem em pos.
+    ("features/pos/application/ports/out/delivery_order_feed.py", "DeliveryOrderFeed"): {
+        "read_delivery_orders": _NAO_GRAVA,
+    },
+    ("features/delivery/application/ports/out/pos_order_reader.py", "PosOrderReader"): {
+        "list_orders": _NAO_GRAVA,
     },
     # Stage 10.3: o fuso da unidade, de identity.
     ("features/pos/application/ports/out/unit_timezone_reader.py", "UnitTimezoneReader"): {

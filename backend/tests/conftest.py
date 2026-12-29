@@ -124,6 +124,8 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     # Stage 12.3 — as paradas antes da saída, e as duas antes da entrega e do entregador.
     "delivery_run_stops",
     "delivery_runs",
+    # Stage 12.5 — o pedido do PDV antes da entrega que ele virou.
+    "delivery_pos_orders",
     "deliveries",
     "couriers",
     # Stage 13.6 — BC identity: os módulos ligados, com FK para `restaurants`.

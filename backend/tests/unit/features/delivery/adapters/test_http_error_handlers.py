@@ -41,6 +41,8 @@ _FAIXAS = {
         "stop_already_settled",
         "empty_run",
         "customer_data_erased",
+        "pos_keys_needed",
+        "pos_shop_needed",
     },
     422: {
         "invalid_identifier",
@@ -52,7 +54,10 @@ _FAIXAS = {
         "invalid_delivery_day",
         "invalid_delivery_record",
         "invalid_run_stops",
+        "invalid_import_day",
     },
+    502: {"pos_unexpected_answer"},
+    503: {"pos_unavailable"},
 }
 
 

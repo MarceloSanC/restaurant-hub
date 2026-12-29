@@ -84,6 +84,9 @@ A Stage 10.3 acrescentou a `0026_pos_connection`: as chaves do PDV e a loja de c
 A Stage 11.4 acrescentou a `0030_order_request_key`: a chave do envio do cliente em `orders`
 (ADR 11.4.0001).
 
+A Stage 12.5 acrescentou a `0034_delivery_pos_orders`: que pedido do PDV virou que entrega
+(ADR 12.5.0001).
+
 A Stage 9.6 acrescentou a `0027_sales_depletions`: os dias de venda baixados e o tipo `sale` no
 livro (ADR 9.6.0001).
 
@@ -1374,6 +1377,29 @@ def test_0029_cria_as_tabelas_de_reposicao_e_o_downgrade_remove_so_elas(
         antes = _tabelas(engine)
         command.downgrade(config, anterior)
         assert antes - _tabelas(engine) == _TABELAS_DE_REPOSICAO
+    finally:
+        command.upgrade(config, "head")
+    assert _tabelas(engine) == no_head
+
+
+# ---------------------------------------------------------------------------
+# Stage 12.5 — `0034_delivery_pos_orders` (ADR 12.5.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_0034_cria_e_tira_so_a_tabela_dos_pedidos_do_pdv(engine: Engine, database_url: str) -> None:
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0034").down_revision
+    assert isinstance(anterior, str), anterior
+    no_head = _tabelas(engine)
+    truncar_tudo(engine)
+    try:
+        # As tabelas das migrations seguintes saem antes, para medir só este passo.
+        command.downgrade(config, "0034")
+        antes = _tabelas(engine)
+        command.downgrade(config, anterior)
+        assert antes - _tabelas(engine) == {"delivery_pos_orders"}
     finally:
         command.upgrade(config, "head")
     assert _tabelas(engine) == no_head

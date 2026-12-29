@@ -15,6 +15,9 @@ As regras dos outros BCs: `MetaData` próprio, `Text` com o limite no domínio, 
 4. **`delivery_run_stops`** — as paradas, na ordem de `position`. `active` repete, por parada, se a
    saída está aberta: é o que `uq_delivery_run_stops_active_delivery` precisa para recusar a mesma
    entrega em duas saídas abertas (L-RU3). Nenhum dado do cliente mora aqui.
+5. **`delivery_pos_orders`** — que pedido do PDV virou que entrega (Stage 12.5). A chave primária é
+   o que impede o mesmo pedido de virar duas (L-PO1). Fica depois que o dado do cliente é apagado:
+   é ela que não deixa o pedido voltar.
 """
 
 from sqlalchemy import (
@@ -206,4 +209,25 @@ delivery_run_stops = Table(
         name="ck_delivery_run_stops_reason_iff_not_delivered",
     ),
     Index(ACTIVE_DELIVERY_INDEX, "delivery_id", unique=True, postgresql_where=text("active")),
+)
+
+
+# Stage 12.5 — os pedidos trazidos do PDV.
+delivery_pos_orders = Table(
+    "delivery_pos_orders",
+    delivery_metadata,
+    Column("tenant_id", Text, nullable=False),
+    Column("unit_id", Text, nullable=False),
+    Column("order_id", Text, nullable=False),
+    Column("delivery_id", Text, nullable=False),
+    Column("cancellation_seen", Boolean, nullable=False),
+    PrimaryKeyConstraint("tenant_id", "unit_id", "order_id", name="pk_delivery_pos_orders"),
+    UniqueConstraint("delivery_id", name="uq_delivery_pos_orders_delivery"),
+    ForeignKeyConstraint(
+        ["tenant_id", "unit_id", "delivery_id"],
+        ["deliveries.tenant_id", "deliveries.unit_id", "deliveries.id"],
+        name="fk_delivery_pos_orders_delivery",
+        ondelete="RESTRICT",
+    ),
+    CheckConstraint("order_id <> ''", name="ck_delivery_pos_orders_order_id_not_empty"),
 )

@@ -641,6 +641,9 @@ forbidden_modules =
 #
 # Stage 10.5 (ADR 10.5.0001): catalog lê os produtos do PDV pelo `LocalPosProductReader`, que
 # importa só a `PosProductFacade`.
+#
+# Stage 12.5 (ADR 12.5.0001): delivery lê os pedidos de entrega própria pelo `LocalPosOrderReader`,
+# que importa só a `PosDeliveryOrderFacade`.
 [importlinter:contract:bc-independence]
 name = bounded contexts de features/ sao independentes (LAYOUT §1)
 type = independence
@@ -673,6 +676,7 @@ ignore_imports =
     restaurant_hub.features.ordering.adapters.out.billing.* -> restaurant_hub.features.billing.application.facade
     restaurant_hub.features.inventory.adapters.out.pos.* -> restaurant_hub.features.pos.application.facade
     restaurant_hub.features.catalog.adapters.out.pos.* -> restaurant_hub.features.pos.application.facade
+    restaurant_hub.features.delivery.adapters.out.pos.* -> restaurant_hub.features.pos.application.facade
 unmatched_ignore_imports_alerting = error
 
 # Issue #246 — o ALCANCE dos use cases facade-only de identity. Eles não autorizam:

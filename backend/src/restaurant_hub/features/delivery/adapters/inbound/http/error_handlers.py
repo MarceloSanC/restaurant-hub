@@ -1,8 +1,8 @@
 """Mapa exceção → status HTTP do BC delivery (ADR 3.9.0001), com as faixas de staff.
 
 404: o recurso endereçado não existe na unidade. 409: conflito com o que está gravado. 422: o
-pedido viola uma regra por si só. **401 e 403 não aparecem**: são de identity, com corpo
-constante (L-DG1).
+pedido viola uma regra por si só. 502 e 503: o PDV não entregou (ADR 12.5.0001). **401 e 403 não
+aparecem**: são de identity, com corpo constante (L-DG1).
 
 O corpo é `{"detail", "type": "delivery_error", "code"}`, em que `code` é o nome da classe em
 snake_case sem `Error`, e é por ele que o cliente decide (ADR 4.5.0002). Nenhum `detail` leva dado
@@ -23,6 +23,11 @@ from restaurant_hub.features.delivery.application.errors import (
     DeliveryNotFoundError,
     DeliveryVersionConflictError,
     InvalidDeliveryDayError,
+    InvalidImportDayError,
+    PosKeysNeededError,
+    PosShopNeededError,
+    PosUnavailableError,
+    PosUnexpectedAnswerError,
     RunNotFoundError,
     RunVersionConflictError,
     UnitTimezoneUnavailableError,
@@ -52,6 +57,8 @@ type DeliveryFailure = DeliveryError | DeliveryApplicationError
 HTTP_NOT_FOUND: Final = 404
 HTTP_CONFLICT: Final = 409
 HTTP_UNPROCESSABLE: Final = 422
+HTTP_BAD_GATEWAY: Final = 502
+HTTP_SERVICE_UNAVAILABLE: Final = 503
 
 DELIVERY_ERROR_TYPE: Final = "delivery_error"
 
@@ -83,6 +90,12 @@ DELIVERY_ERROR_STATUS: Final[dict[type[DeliveryFailure], int]] = {
     EmptyRunError: HTTP_CONFLICT,
     CustomerDataErasedError: HTTP_CONFLICT,
     InvalidRunStopsError: HTTP_UNPROCESSABLE,
+    # Stage 12.5 — o PDV, com as faixas do ADR 10.3.0002 §7.
+    InvalidImportDayError: HTTP_UNPROCESSABLE,
+    PosKeysNeededError: HTTP_CONFLICT,
+    PosShopNeededError: HTTP_CONFLICT,
+    PosUnexpectedAnswerError: HTTP_BAD_GATEWAY,
+    PosUnavailableError: HTTP_SERVICE_UNAVAILABLE,
 }
 
 _CAMEL_BOUNDARY: Final = re.compile(r"(?<!^)(?=[A-Z])")
