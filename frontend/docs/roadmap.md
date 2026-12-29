@@ -30,7 +30,7 @@ explica o escopo; não há contrato para construir tela.
 | 6 | Implantação piloto | not_started | build estático pronto; falta hospedagem, CSP e `APP_BASE_URL` | Stage do front de deploy (a abrir junto com a 6.2) |
 | 7 | Ponto (Control iD) | not_started | **prévia**: sincronizar, previsto × realizado, tolerâncias | Stages 7.1–7.4 |
 | 8 | Hub v1 | not_started | **prévia**: painéis por unidade e Unidade Geral | Stages 8.1–8.2 |
-| 9 | Estoque de insumos | not_started | descrito | backend 9.1 → 9.7; frontend 9.1 → 9.4 |
+| 9 | Estoque de insumos | in_progress (9.1 e 9.2 entregues) | **live** (issue #365): estoque da unidade (saldo, busca, entrada, perda, contagem, histórico com quem e quando, estorno), contagem no celular, cadastro de insumos (renomear é do dono) e produtos (nome, grupo, código do caixa, desativar e reativar) | backend 9.3 → 9.7; frontend 9.2 (ficha técnica) → 9.4 |
 | 10 | Integração Eyemobile | not_started | descrito | backend 10.1 → 10.6; frontend 10.1 → 10.2 |
 | 11 | Pedidos em mesa | not_started | descrito | backend 11.1 → 11.5; frontend 11.1 → 11.2 |
 | 12 | Delivery | not_started | descrito | backend 12.1 → 12.5; frontend 12.1 → 12.2 |
@@ -44,8 +44,8 @@ explica o escopo; não há contrato para construir tela.
 | `3.1-backend-live-contract` | SPA ligada ao backend real: 3.10, 3.11, fuso e as 7 rotas da 4.5 promovidas; validada em modo live — [concept](stages/3.1-backend-live-contract/concept.md), [technical](stages/3.1-backend-live-contract/technical.md) | done | backend `211d02be` |
 | `2.1-workspace-from-api` | Unidades da sessão pelo `GET /me`: diretório local removido, "minha escala" só nas unidades do servidor; validada em modo live por roteiro versionado — [concept](stages/2.1-workspace-from-api/concept.md), [technical](stages/2.1-workspace-from-api/technical.md) | done | backend `294d3463` |
 | `4.1-single-schedule-screen` | Tela única de Escala editável na semana: turno → função → funcionário no cartão do dia, rascunho por semana, copiar a semana anterior; saem a lista, a leitura e o editor por semana — [concept](stages/4.1-single-schedule-screen/concept.md) | done | backend 4.5 |
-| `9.1-inventory-screens` | Insumos, lançamentos, contagem e saldo da unidade | draft | backend 9.2 |
-| `9.2-catalog-and-recipe-screens` | Produtos e ficha técnica | draft | backend 9.1 e 9.5 |
+| `9.1-inventory-screens` | Insumos, lançamentos, contagem e saldo da unidade (issue #365) | done | backend 9.2 |
+| `9.2-catalog-and-recipe-screens` | Produtos (entregue na issue #365) e ficha técnica | in_progress | backend 9.1 e 9.5 |
 | `9.3-invoice-receiving-screen` | Subir o XML da nota e ligar os itens aos insumos | draft | backend 9.4 |
 | `9.4-depletion-and-replenishment-screens` | Baixa do dia, vendidos sem ficha e insumos a repor | draft | backend 9.6 e 9.7 |
 | `10.1-sales-screens` | Importar a venda por arquivo; totais do dia e do mês | draft | backend 10.1 |
