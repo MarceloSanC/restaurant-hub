@@ -230,6 +230,8 @@ def test_a_pagina_conta_so_o_que_o_filtro_deixa(produtos: ProductRepository) -> 
     todos = produtos.list_by_tenant(T1, include_inactive=True, limit=2, offset=1)
     assert [p.id for p in ativos] == ["p2", "p3"]
     assert [p.id for p in todos] == ["p1", "p2"]
+    sem_teto = produtos.list_by_tenant(T1, include_inactive=False, limit=None, offset=0)
+    assert [p.id for p in sem_teto] == ["p0", "p2", "p3", "p4"]
 
 
 def test_as_listas_por_chave_trazem_inativo_e_omitem_o_desconhecido(

@@ -43,6 +43,10 @@ _LINK = {
 }
 _UNIT_CALLS = ["authorize(manage_stock,None,u1)", "authorize(manage_stock,t1,u1)"]
 _TENANT_CALLS = ["authorize_tenant(manage_tenant,None)", "authorize_tenant(manage_tenant,t1)"]
+_RECIPE_CALLS = [
+    "authorize_tenant(manage_products,None)",
+    "authorize_tenant(manage_products,t1)",
+]
 
 # (método, caminho, corpo, status, chamadas ao guard) — a da rota sem tenant, a do use case com.
 _ROUTES: dict[str, tuple[str, str, Any, HTTPStatus, list[str]]] = {
@@ -113,6 +117,21 @@ _ROUTES: dict[str, tuple[str, str, Any, HTTPStatus, list[str]]] = {
         _LINK,
         HTTPStatus.OK,
         _UNIT_CALLS,
+    ),
+    "get_recipe": ("GET", "/products/p1/recipe", None, HTTPStatus.OK, _RECIPE_CALLS),
+    "save_recipe": (
+        "PUT",
+        "/products/p1/recipe",
+        {"items": [{"ingredient_id": "i1", "quantity": "0.25"}], "expected_version": 0},
+        HTTPStatus.OK,
+        _RECIPE_CALLS,
+    ),
+    "list_products_without_recipe": (
+        "GET",
+        "/products-without-recipe",
+        None,
+        HTTPStatus.OK,
+        _RECIPE_CALLS,
     ),
 }
 
@@ -203,6 +222,7 @@ def test_sem_credencial_ou_sem_permissao_a_recusa_sobe_e_nada_e_gravado(
     assert world.guard.calls == ["authenticate", "authenticate", calls[0]]
     assert [i.name for i in world.ingredients.list_all("t1")] == ["Tomate"]  # type: ignore[arg-type]
     assert world.ingredients.ledger == {}
+    assert world.ingredients.recipes == {}
 
 
 def test_o_fluxo_pela_borda(client: TestClient) -> None:
@@ -421,3 +441,59 @@ def test_o_openapi_diz_que_o_corpo_e_o_xml(client: TestClient) -> None:
 
     for caminho in ("/units/{unit_id}/invoices", "/units/{unit_id}/invoices/preview"):
         assert list(caminhos[caminho]["post"]["requestBody"]["content"]) == ["application/xml"]
+
+
+def test_a_ficha_pela_borda(client: TestClient) -> None:
+    rota = "/products/p1/recipe"
+    assert client.get("/products-without-recipe", headers=_ANA).json() == [
+        {"product_id": "p1", "name": "Moqueca"}
+    ]
+    assert client.get(rota, headers=_ANA).json() == {"product_id": "p1", "version": 0, "items": []}
+
+    corpo = {"items": [{"ingredient_id": "i1", "quantity": "0.25"}], "expected_version": 0}
+    gravada = client.put(rota, json=corpo, headers=_ANA).json()
+
+    assert gravada == {
+        "product_id": "p1",
+        "version": 1,
+        "items": [
+            {"ingredient_id": "i1", "name": "Tomate", "measure": "kg", "quantity": "0.250"},
+        ],
+    }
+    assert client.get(rota, headers=_ANA).json() == gravada
+    assert client.get("/products-without-recipe", headers=_ANA).json() == []
+
+
+@pytest.mark.parametrize(
+    "corpo",
+    [
+        {"items": []},
+        {"expected_version": 0},
+        {"items": [], "expected_version": -1},
+        {"items": [], "expected_version": 2**31 - 1},
+        {"items": [], "expected_version": "0"},
+        {"items": [], "expected_version": 0, "unit_id": "u1"},
+        {"items": [{"ingredient_id": "i1", "quantity": 1}], "expected_version": 0},
+        {"items": [{"ingredient_id": "i1", "quantity": "1,5"}], "expected_version": 0},
+        {"items": [{"ingredient_id": "i1"}], "expected_version": 0},
+    ],
+)
+def test_corpo_de_ficha_fora_da_forma_e_422(
+    client: TestClient, world: World, corpo: dict[str, Any]
+) -> None:
+    response = client.put("/products/p1/recipe", json=corpo, headers=_ANA)
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert world.ingredients.recipes == {}
+
+
+@pytest.mark.parametrize("method", ["GET", "PUT"])
+def test_produto_invalido_no_path_e_422_sem_autorizar(
+    client: TestClient, world: World, method: str
+) -> None:
+    corpo = {"items": [], "expected_version": 0}
+    response = client.request(method, "/products/p%00/recipe", json=corpo, headers=_ANA)
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert response.json()["code"] == "invalid_identifier"
+    assert world.guard.calls == ["authenticate"]

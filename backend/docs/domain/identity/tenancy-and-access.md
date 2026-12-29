@@ -225,8 +225,9 @@ e `operate_menu`, nos ADRs 9.2.0002 e 11.3.0002):
 | `employee` | | | | | | | | | |
 
 - **Produtos vendidos são do dono e do gerente.** `manage_products` (Stage 9.1) é ler e editar o
-  cadastro do restaurante; RH e funcionário não têm acesso
-  ([ADR 9.1.0002](../../adr/9_1_0002-manage-products-for-owner-and-manager.md)).
+  cadastro do restaurante e, desde a Stage 9.5, a ficha técnica dele; RH e funcionário não têm
+  acesso ([ADR 9.1.0002](../../adr/9_1_0002-manage-products-for-owner-and-manager.md);
+  [ADR 9.5.0001](../../adr/9_5_0001-a-recipe-is-replaced-whole-under-a-version-and-guarded-by-manage-products.md)).
 - **O cardápio da unidade é de quem trabalha nela.** `operate_menu` (Stage 11.3), unit-scoped, é ver
   o cardápio e marcar o que esgotou: dono, gerente, RH e funcionário, cada um nas suas unidades. Preço
   e ordem seguem em `manage_products`

@@ -18,6 +18,9 @@ from restaurant_hub.features.inventory.adapters.inbound.http import (
 from restaurant_hub.features.inventory.adapters.inbound.http.error_handlers import (
     register_inventory_error_handlers,
 )
+from restaurant_hub.features.inventory.adapters.out.catalog.local_product_read_adapter import (
+    LocalProductReadAdapter,
+)
 from restaurant_hub.features.inventory.adapters.out.identity.local_access_guard import (
     LocalAccessGuard,
 )
@@ -27,6 +30,9 @@ from restaurant_hub.features.inventory.adapters.out.postgres.ingredient_reposito
 )
 from restaurant_hub.features.inventory.adapters.out.postgres.invoice_repository import (
     PostgresInvoiceRepository,
+)
+from restaurant_hub.features.inventory.adapters.out.postgres.recipe_repository import (
+    PostgresRecipeRepository,
 )
 from restaurant_hub.features.inventory.adapters.out.postgres.stock_entry_repository import (
     PostgresStockEntryRepository,
@@ -90,6 +96,21 @@ def test_os_use_cases_da_nota_partilham_o_engine_e_o_leitor(deps: ApplicationDep
     others = (preview, deps.inventory_list_invoices, deps.inventory_reverse_invoice)
     assert {id(u._invoices) for u in others} == {id(invoices)}
     assert {id(u._links) for u in (preview, deps.inventory_link_supplier_item)} == {id(links)}
+
+
+def test_a_ficha_le_o_produto_pelo_repositorio_das_rotas_de_catalog(
+    deps: ApplicationDependencies,
+) -> None:
+    use_cases = [getattr(deps, f"{_PREFIX}{name}") for name in _names()]
+    products = deps.inventory_save_recipe._products
+    recipes = deps.inventory_save_recipe._recipes
+
+    assert isinstance(products, LocalProductReadAdapter)
+    assert products._facade._products is deps.catalog_list_products._products
+    assert {id(u._products) for u in use_cases if hasattr(u, "_products")} == {id(products)}
+    assert isinstance(recipes, PostgresRecipeRepository)
+    assert recipes._engine is deps.inventory_record_count._entries._engine  # type: ignore[attr-defined]
+    assert {id(u._recipes) for u in use_cases if hasattr(u, "_recipes")} == {id(recipes)}
 
 
 def test_a_decisao_de_acesso_e_a_mesma_dos_outros_bcs(deps: ApplicationDependencies) -> None:

@@ -96,6 +96,7 @@ from restaurant_hub.features.catalog.adapters.out.postgres.menu_repository impor
 from restaurant_hub.features.catalog.adapters.out.postgres.product_repository import (
     PostgresProductRepository,
 )
+from restaurant_hub.features.catalog.application.facade import CatalogReadFacade
 from restaurant_hub.features.catalog.application.ports.out.access_guard import (
     AccessGuard as CatalogAccessGuard,
 )
@@ -311,6 +312,9 @@ from restaurant_hub.features.inventory.adapters.inbound.http import (
 from restaurant_hub.features.inventory.adapters.inbound.http import (
     router as inventory_router_module,
 )
+from restaurant_hub.features.inventory.adapters.out.catalog.local_product_read_adapter import (
+    LocalProductReadAdapter,
+)
 from restaurant_hub.features.inventory.adapters.out.identity.local_access_guard import (
     LocalAccessGuard as InventoryLocalAccessGuard,
 )
@@ -320,6 +324,9 @@ from restaurant_hub.features.inventory.adapters.out.postgres.ingredient_reposito
 )
 from restaurant_hub.features.inventory.adapters.out.postgres.invoice_repository import (
     PostgresInvoiceRepository,
+)
+from restaurant_hub.features.inventory.adapters.out.postgres.recipe_repository import (
+    PostgresRecipeRepository,
 )
 from restaurant_hub.features.inventory.adapters.out.postgres.stock_entry_repository import (
     PostgresStockEntryRepository,
@@ -336,11 +343,15 @@ from restaurant_hub.features.inventory.application.use_cases.create_ingredient i
 from restaurant_hub.features.inventory.application.use_cases.delete_ingredient import (
     DeleteIngredientUseCase,
 )
+from restaurant_hub.features.inventory.application.use_cases.get_recipe import GetRecipeUseCase
 from restaurant_hub.features.inventory.application.use_cases.link_supplier_item import (
     LinkSupplierItemUseCase,
 )
 from restaurant_hub.features.inventory.application.use_cases.list_invoices import (
     ListInvoicesUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.list_products_without_recipe import (
+    ListProductsWithoutRecipeUseCase,
 )
 from restaurant_hub.features.inventory.application.use_cases.list_stock import (
     ListStockUseCase,
@@ -372,6 +383,7 @@ from restaurant_hub.features.inventory.application.use_cases.reverse_entry impor
 from restaurant_hub.features.inventory.application.use_cases.reverse_invoice import (
     ReverseInvoiceUseCase,
 )
+from restaurant_hub.features.inventory.application.use_cases.save_recipe import SaveRecipeUseCase
 
 # --- ordering (Stage 11.2) — adapters, o guard e os use cases, num bloco próprio
 from restaurant_hub.features.ordering.adapters.inbound.http import (
@@ -824,6 +836,10 @@ class ApplicationDependencies:
     inventory_record_receipt: RecordReceiptUseCase
     inventory_rename_ingredient: RenameIngredientUseCase
     inventory_reverse_entry: ReverseEntryUseCase
+    # Stage 9.5: a ficha técnica.
+    inventory_get_recipe: GetRecipeUseCase
+    inventory_list_products_without_recipe: ListProductsWithoutRecipeUseCase
+    inventory_save_recipe: SaveRecipeUseCase
     # Anotado com o port, como o guard dos outros BCs: é o consumido pela borda.
     inventory_access_guard: InventoryAccessGuard
 
@@ -1062,8 +1078,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     )
 
     # Catalog (Stage 9.1): o repositório sobre o **mesmo** `Engine`, e o `AccessGuard` sobre a
-    # mesma decisão de acesso e a mesma autenticação dos outros BCs. A `CatalogReadFacade` não é
-    # montada aqui: nenhum BC a consome ainda (o primeiro é a ficha técnica, Stage 9.5).
+    # mesma decisão de acesso e a mesma autenticação dos outros BCs.
     catalog_products = PostgresProductRepository(engine)
     catalog_menu = PostgresMenuRepository(engine)
     catalog_access_guard = CatalogLocalAccessGuard(
@@ -1078,6 +1093,12 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     inventory_access_guard = InventoryLocalAccessGuard(
         access=IdentityAccessFacade(authorize_action=authorize_action),
         authenticate_request=guard.authenticate_principal,
+    )
+    # Ficha técnica (Stage 9.5): o produto vem da fachada de catalog, sobre a **mesma** instância
+    # de repositório das rotas de catalog.
+    inventory_recipes = PostgresRecipeRepository(engine)
+    inventory_products = LocalProductReadAdapter(
+        CatalogReadFacade(products=catalog_products, menu=catalog_menu)
     )
 
     # Pos (Stage 10.1): o repositório da venda e o `AccessGuard`, sobre os mesmos `Engine`,
@@ -1471,6 +1492,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         ),
         inventory_delete_ingredient=DeleteIngredientUseCase(
             ingredients=inventory_ingredients,
+            products=inventory_products,
             guard=inventory_access_guard,
         ),
         inventory_list_stock=ListStockUseCase(
@@ -1509,6 +1531,23 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             ingredients=inventory_ingredients,
             entries=inventory_entries,
             clock=clock,
+            guard=inventory_access_guard,
+        ),
+        inventory_get_recipe=GetRecipeUseCase(
+            recipes=inventory_recipes,
+            ingredients=inventory_ingredients,
+            products=inventory_products,
+            guard=inventory_access_guard,
+        ),
+        inventory_list_products_without_recipe=ListProductsWithoutRecipeUseCase(
+            recipes=inventory_recipes,
+            products=inventory_products,
+            guard=inventory_access_guard,
+        ),
+        inventory_save_recipe=SaveRecipeUseCase(
+            recipes=inventory_recipes,
+            ingredients=inventory_ingredients,
+            products=inventory_products,
             guard=inventory_access_guard,
         ),
         inventory_access_guard=inventory_access_guard,
@@ -1873,6 +1912,16 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
                 deps.inventory_rename_ingredient
             ),
             inventory_router_module._get_reverse_entry: lambda: deps.inventory_reverse_entry,
+        }
+    )
+    # Inventory, ficha técnica (Stage 9.5).
+    overrides.update(
+        {
+            inventory_router_module._get_get_recipe: lambda: deps.inventory_get_recipe,
+            inventory_router_module._get_list_products_without_recipe: lambda: (
+                deps.inventory_list_products_without_recipe
+            ),
+            inventory_router_module._get_save_recipe: lambda: deps.inventory_save_recipe,
         }
     )
 

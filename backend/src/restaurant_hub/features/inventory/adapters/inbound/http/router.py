@@ -1,4 +1,4 @@
-"""Rotas HTTP do BC inventory (Stage 9.2); as da nota de compra moram em `invoices_router.py`.
+"""Rotas HTTP do BC inventory (Stages 9.2 e 9.5); as da nota de compra: `invoices_router.py`.
 
 Adapter fino: valida identificadores, autoriza a permissão na unidade do path, converte o
 corpo, chama **um** use case e mapeia o result. O tenant de todo command sai do escopo
@@ -8,7 +8,8 @@ O livro é endereçado por insumo dentro da unidade
 (`/units/{unit_id}/stock/{ingredient_id}`), e cada tipo de lançamento tem a sua rota de
 criação: não existe rota que altere ou apague lançamento.
 
-Renomear insumo mora fora de `/units` porque o alvo é o restaurante inteiro (ADR 9.2.0002).
+Renomear insumo mora fora de `/units` porque o alvo é o restaurante inteiro (ADR 9.2.0002). A
+ficha técnica também: ela se endereça pelo produto, que não tem unidade (ADR 9.5.0001).
 """
 
 from typing import Annotated
@@ -25,10 +26,13 @@ from restaurant_hub.features.inventory.adapters.inbound.http.schemas import (
     CreateIngredientRequest,
     EntryNumber,
     IngredientResponse,
+    ProductWithoutRecipeResponse,
+    RecipeResponse,
     RecordCountRequest,
     RecordMovementRequest,
     RenameIngredientRequest,
     ReverseEntryRequest,
+    SaveRecipeRequest,
     StockEntryResponse,
     StockItemResponse,
     to_quantity,
@@ -36,17 +40,22 @@ from restaurant_hub.features.inventory.adapters.inbound.http.schemas import (
 from restaurant_hub.features.inventory.application.dtos.commands import (
     CreateIngredientCommand,
     DeleteIngredientCommand,
+    RecipeItemInput,
     RecordCountCommand,
     RecordLossCommand,
     RecordReceiptCommand,
     RenameIngredientCommand,
     ReverseEntryCommand,
+    SaveRecipeCommand,
 )
 from restaurant_hub.features.inventory.application.dtos.queries import (
+    GetRecipeQuery,
+    ListProductsWithoutRecipeQuery,
     ListStockEntriesQuery,
     ListStockQuery,
 )
 from restaurant_hub.features.inventory.application.ports.out.access_guard import (
+    PERMISSION_MANAGE_PRODUCTS,
     PERMISSION_MANAGE_STOCK,
     PERMISSION_MANAGE_TENANT,
 )
@@ -55,6 +64,10 @@ from restaurant_hub.features.inventory.application.use_cases.create_ingredient i
 )
 from restaurant_hub.features.inventory.application.use_cases.delete_ingredient import (
     DeleteIngredientUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.get_recipe import GetRecipeUseCase
+from restaurant_hub.features.inventory.application.use_cases.list_products_without_recipe import (
+    ListProductsWithoutRecipeUseCase,
 )
 from restaurant_hub.features.inventory.application.use_cases.list_stock import (
     ListStockUseCase,
@@ -77,7 +90,12 @@ from restaurant_hub.features.inventory.application.use_cases.rename_ingredient i
 from restaurant_hub.features.inventory.application.use_cases.reverse_entry import (
     ReverseEntryUseCase,
 )
-from restaurant_hub.features.inventory.domain.value_objects.identifiers import IngredientId, UnitId
+from restaurant_hub.features.inventory.application.use_cases.save_recipe import SaveRecipeUseCase
+from restaurant_hub.features.inventory.domain.value_objects.identifiers import (
+    IngredientId,
+    ProductId,
+    UnitId,
+)
 
 router = APIRouter(tags=["inventory"])
 
@@ -372,3 +390,80 @@ def reverse_entry(  # noqa: PLR0913 — endereço (2) + corpo + ator, guard e us
         )
     )
     return StockEntryResponse.from_result(result)
+
+
+# ---------------------------------------------------------------------------
+# Ficha técnica (Stage 9.5) — do restaurante inteiro
+# ---------------------------------------------------------------------------
+
+_PRODUCT = "produto"
+
+
+def _get_get_recipe() -> GetRecipeUseCase:
+    not_wired("inventory_get_recipe")
+
+
+def _get_list_products_without_recipe() -> ListProductsWithoutRecipeUseCase:
+    not_wired("inventory_list_products_without_recipe")
+
+
+def _get_save_recipe() -> SaveRecipeUseCase:
+    not_wired("inventory_save_recipe")
+
+
+@router.get("/products/{product_id}/recipe", response_model=RecipeResponse)
+def get_recipe(
+    product_id: str,
+    actor: CurrentActor,
+    guard: InventoryAccessGuard,
+    use_case: Annotated[GetRecipeUseCase, Depends(_get_get_recipe)],
+) -> RecipeResponse:
+    """A ficha técnica do produto; sem ficha, `version` zero e nenhum item."""
+    product = validate_identifier(product_id, entity=_PRODUCT)
+    scope = guard.authorize_tenant(actor, PERMISSION_MANAGE_PRODUCTS)
+    result = use_case.execute(
+        GetRecipeQuery(actor=actor, tenant_id=scope.tenant_id, product_id=ProductId(product))
+    )
+    return RecipeResponse.from_result(result)
+
+
+@router.put("/products/{product_id}/recipe", response_model=RecipeResponse)
+def save_recipe(
+    product_id: str,
+    payload: SaveRecipeRequest,
+    actor: CurrentActor,
+    guard: InventoryAccessGuard,
+    use_case: Annotated[SaveRecipeUseCase, Depends(_get_save_recipe)],
+) -> RecipeResponse:
+    """Substitui a ficha inteira; 409 se outra gravação entrou antes."""
+    product = validate_identifier(product_id, entity=_PRODUCT)
+    scope = guard.authorize_tenant(actor, PERMISSION_MANAGE_PRODUCTS)
+    result = use_case.execute(
+        SaveRecipeCommand(
+            actor=actor,
+            tenant_id=scope.tenant_id,
+            product_id=ProductId(product),
+            items=tuple(
+                RecipeItemInput(IngredientId(item.ingredient_id), to_quantity(item.quantity))
+                for item in payload.items
+            ),
+            expected_version=payload.expected_version,
+        )
+    )
+    return RecipeResponse.from_result(result)
+
+
+@router.get("/products-without-recipe", response_model=list[ProductWithoutRecipeResponse])
+def list_products_without_recipe(
+    actor: CurrentActor,
+    guard: InventoryAccessGuard,
+    use_case: Annotated[
+        ListProductsWithoutRecipeUseCase, Depends(_get_list_products_without_recipe)
+    ],
+) -> list[ProductWithoutRecipeResponse]:
+    """Os produtos ativos cuja venda ainda não daria baixa em nada."""
+    scope = guard.authorize_tenant(actor, PERMISSION_MANAGE_PRODUCTS)
+    result = use_case.execute(
+        ListProductsWithoutRecipeQuery(actor=actor, tenant_id=scope.tenant_id)
+    )
+    return [ProductWithoutRecipeResponse.from_result(product) for product in result]

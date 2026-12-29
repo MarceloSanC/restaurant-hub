@@ -1,7 +1,8 @@
 """Fixtures das leis de inventory, por implementação: o fake e o Postgres.
 
-Os ports partilham o mesmo mundo (o livro referencia o cadastro e a nota), então a fixture
-entrega todos. O ramo `postgres` trunca no setup e falha alto sem banco (ADR 2.3.0001).
+Os ports partilham o mesmo mundo (o livro e a ficha referenciam o cadastro, e o livro, a nota),
+então a fixture entrega todos. O ramo `postgres` trunca no setup e falha alto sem banco
+(ADR 2.3.0001).
 """
 
 from collections.abc import Iterator
@@ -16,6 +17,9 @@ from restaurant_hub.features.inventory.adapters.out.postgres.ingredient_reposito
 from restaurant_hub.features.inventory.adapters.out.postgres.invoice_repository import (
     PostgresInvoiceRepository,
 )
+from restaurant_hub.features.inventory.adapters.out.postgres.recipe_repository import (
+    PostgresRecipeRepository,
+)
 from restaurant_hub.features.inventory.adapters.out.postgres.stock_entry_repository import (
     PostgresStockEntryRepository,
 )
@@ -28,6 +32,9 @@ from restaurant_hub.features.inventory.application.ports.out.ingredient_reposito
 from restaurant_hub.features.inventory.application.ports.out.invoice_repository import (
     InvoiceRepository,
 )
+from restaurant_hub.features.inventory.application.ports.out.recipe_repository import (
+    RecipeRepository,
+)
 from restaurant_hub.features.inventory.application.ports.out.stock_entry_repository import (
     StockEntryRepository,
 )
@@ -39,6 +46,9 @@ from tests.fakes.features.inventory.in_memory_ingredient_repository import (
     InMemoryIngredientRepository,
 )
 from tests.fakes.features.inventory.in_memory_invoice_repository import InMemoryInvoiceRepository
+from tests.fakes.features.inventory.in_memory_recipe_repository import (
+    InMemoryRecipeRepository,
+)
 from tests.fakes.features.inventory.in_memory_stock_entry_repository import (
     InMemoryStockEntryRepository,
 )
@@ -51,12 +61,13 @@ IMPLEMENTATIONS = ("fake", "postgres")
 
 @dataclass(frozen=True)
 class World:
-    """O cadastro, o livro, as notas e as ligações sobre a mesma persistência."""
+    """O cadastro, o livro, as notas, as ligações e as fichas sobre a mesma persistência."""
 
     ingredients: IngredientRepository
     entries: StockEntryRepository
     invoices: InvoiceRepository
     links: SupplierItemLinkRepository
+    recipes: RecipeRepository
 
 
 @pytest.fixture(params=IMPLEMENTATIONS)
@@ -65,20 +76,22 @@ def world(request: pytest.FixtureRequest) -> Iterator[World]:
         ingredients = InMemoryIngredientRepository()
         entries = InMemoryStockEntryRepository(ingredients)
         yield World(
-            ingredients,
-            entries,
-            InMemoryInvoiceRepository(ingredients, entries),
-            InMemorySupplierItemLinkRepository(ingredients),
+            ingredients=ingredients,
+            entries=entries,
+            invoices=InMemoryInvoiceRepository(ingredients, entries),
+            links=InMemorySupplierItemLinkRepository(ingredients),
+            recipes=InMemoryRecipeRepository(ingredients),
         )
         return
     if request.param == "postgres":
         engine: Engine = request.getfixturevalue("engine")
         truncar_tudo(engine)
         yield World(
-            PostgresIngredientRepository(engine),
-            PostgresStockEntryRepository(engine),
-            PostgresInvoiceRepository(engine),
-            PostgresSupplierItemLinkRepository(engine),
+            ingredients=PostgresIngredientRepository(engine),
+            entries=PostgresStockEntryRepository(engine),
+            invoices=PostgresInvoiceRepository(engine),
+            links=PostgresSupplierItemLinkRepository(engine),
+            recipes=PostgresRecipeRepository(engine),
         )
         return
     raise AssertionError(f"implementação desconhecida: {request.param!r}")

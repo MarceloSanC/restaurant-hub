@@ -5,7 +5,9 @@ revela descende de `InventoryError`; recurso inexistente e pedido malformado, de
 `InventoryApplicationError`.
 """
 
+from restaurant_hub.features.inventory.application.ports.out.product_read_port import ProductRecord
 from restaurant_hub.features.inventory.domain.exceptions.errors import InventoryError
+from restaurant_hub.features.inventory.domain.value_objects.identifiers import ProductId
 from restaurant_hub.shared.application.errors import ApplicationError
 
 
@@ -92,3 +94,44 @@ class InvoiceItemsPendingError(InventoryError):
     def __init__(self, item_numbers: list[int]) -> None:
         items = ", ".join(str(number) for number in item_numbers)
         super().__init__(f"ligue os itens pendentes a um insumo antes de dar entrada: {items}")
+
+
+# Stage 9.5 — ficha técnica.
+
+
+class ProductNotFoundError(InventoryApplicationError):
+    """Produto inexistente no restaurante; o de outro restaurante é indistinguível."""
+
+    def __init__(self, product_id: str) -> None:
+        super().__init__(f"produto não encontrado: {product_id!r}")
+
+
+class RecipeVersionConflictError(InventoryApplicationError):
+    """A ficha gravada não é a que o editor viu; quem recebe relê e refaz."""
+
+    def __init__(self, expected_version: int, current_version: int) -> None:
+        super().__init__(
+            f"a ficha técnica mudou: versão esperada {expected_version}, "
+            f"versão atual {current_version}"
+        )
+        self.expected_version = expected_version
+        self.current_version = current_version
+
+
+class IngredientInRecipeError(InventoryError):
+    """Insumo usado em ficha técnica não se apaga: a ficha perderia um item sem ninguém ver.
+
+    Attributes:
+        product_ids: os produtos cuja ficha o usa, como o repositório os conhece.
+        products: os mesmos, com nome, quando o use case já os leu de catalog.
+    """
+
+    def __init__(
+        self,
+        ingredient_id: str,
+        product_ids: frozenset[ProductId],
+        products: tuple[ProductRecord, ...] = (),
+    ) -> None:
+        super().__init__(f"insumo usado em ficha técnica não pode ser apagado: {ingredient_id!r}")
+        self.product_ids = product_ids
+        self.products = products

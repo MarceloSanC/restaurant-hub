@@ -110,3 +110,20 @@ class InvoicePrecedesCountError(InventoryError):
             f"houve contagem depois da entrada desta nota (itens {items}), e ela já corrigiu o "
             "saldo; se outro item está errado, conte-o também"
         )
+
+
+# Stage 9.5 — ficha técnica (`docs/domain/inventory/recipes.md`).
+
+
+class DuplicateRecipeIngredientError(InventoryError):
+    """O mesmo insumo duas vezes na ficha: não se sabe se é soma ou engano."""
+
+    def __init__(self, ingredient_id: str) -> None:
+        super().__init__(f"insumo repetido na ficha técnica: {ingredient_id!r}")
+
+
+class InvalidRecipeVersionError(InventoryError):
+    """Versão de ficha menor que 1; a ficha que nunca foi gravada não tem versão."""
+
+    def __init__(self, version: int) -> None:
+        super().__init__(f"versão de ficha técnica inválida: {version}")

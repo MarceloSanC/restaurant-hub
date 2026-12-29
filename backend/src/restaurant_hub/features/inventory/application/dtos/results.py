@@ -3,12 +3,16 @@
 Quantidade e saldo saem escritos na escala da unidade de medida do insumo.
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 
+from restaurant_hub.features.inventory.application.ports.out.product_read_port import ProductRecord
 from restaurant_hub.features.inventory.domain.entities.ingredient import Ingredient
+from restaurant_hub.features.inventory.domain.entities.recipe import Recipe
 from restaurant_hub.features.inventory.domain.entities.stock_entry import StockEntry
+from restaurant_hub.features.inventory.domain.value_objects.identifiers import ProductId
 from restaurant_hub.features.inventory.domain.value_objects.measure import Measure
 
 
@@ -94,3 +98,57 @@ def to_stock_entry_result(entry: StockEntry, measure: Measure) -> StockEntryResu
         reverses=entry.reverses,
         invoice_id=None if entry.invoice is None else entry.invoice.invoice_id,
     )
+
+
+# Stage 9.5 — ficha técnica.
+
+
+@dataclass(frozen=True)
+class RecipeItemResult:
+    """Um insumo da ficha e a quantidade por porção, na escala da unidade de medida."""
+
+    ingredient: IngredientResult
+    quantity: Decimal
+
+
+@dataclass(frozen=True)
+class RecipeResult:
+    """A ficha técnica de um produto.
+
+    Attributes:
+        items: os insumos, na ordem do cadastro.
+        version: a versão gravada, ou zero se nunca houve ficha.
+    """
+
+    product_id: str
+    items: tuple[RecipeItemResult, ...]
+    version: int
+
+
+@dataclass(frozen=True)
+class ProductWithoutRecipeResult:
+    """Um produto ativo cuja venda ainda não sabe o que consumir."""
+
+    product_id: str
+    name: str
+
+
+def to_recipe_result(
+    product_id: ProductId, recipe: Recipe | None, ingredients: Iterable[Ingredient]
+) -> RecipeResult:
+    """A ficha, ou a ausência dela, com os insumos do cadastro → result."""
+    quantities = {item.ingredient_id: item.quantity for item in recipe.items} if recipe else {}
+    return RecipeResult(
+        product_id=product_id,
+        items=tuple(
+            RecipeItemResult(to_ingredient_result(ingredient), quantities[ingredient.id].amount)
+            for ingredient in ingredients
+            if ingredient.id in quantities
+        ),
+        version=recipe.version if recipe else 0,
+    )
+
+
+def to_product_without_recipe_result(product: ProductRecord) -> ProductWithoutRecipeResult:
+    """O produto pendente → result."""
+    return ProductWithoutRecipeResult(product_id=product.product_id, name=product.name)

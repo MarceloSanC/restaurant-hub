@@ -76,7 +76,9 @@ leituras de produto trazem também os desativados:
 
 - **por id** — quem guarda o id do produto (a ficha técnica);
 - **por código no PDV** — para casar a venda com o produto. Código sem produto não vem na resposta,
-  e quem consome o lista como pendente.
+  e quem consome o lista como pendente;
+- **todos os ativos** — para a lista dos produtos sem ficha técnica (Stage 9.5). Só esta deixa os
+  desativados de fora.
 
 O cardápio, que o pedido consome, é outra leitura da mesma fachada ([`menu.md`](./menu.md) §5). O que
 a importação do PDV precisar entra com a Stage dela.

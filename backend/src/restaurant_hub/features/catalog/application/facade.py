@@ -12,8 +12,7 @@ baixa. Quem pede um id ou código que não existe recebe a lista sem ele, e trat
 o **cliente final** pode ver, porque a rota pública (Stage 11.4) o serve. Sem código do PDV,
 sem produto desativado, fora do cardápio ou sem preço. O esgotado vem marcado.
 
-O par no contrato `bc-independence` e a montagem no `composition_root` entram com o primeiro
-consumidor (Stage 9.5).
+O primeiro consumidor é a ficha técnica, de inventory (Stage 9.5), que também lista os ativos.
 """
 
 from dataclasses import dataclass
@@ -134,3 +133,10 @@ class CatalogReadFacade:
             )
             for group in groups
         )
+
+    def list_active_products(self, tenant_id: str) -> tuple[CatalogProduct, ...]:
+        """Todos os produtos ativos do restaurante, por nome, sem página."""
+        found = self._products.list_by_tenant(
+            TenantId(tenant_id), include_inactive=False, limit=None, offset=0
+        )
+        return tuple(_record(product) for product in found)

@@ -89,6 +89,9 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     # Stage 9.1 — BC catalog.
     "products",
     # Stage 9.2 — BC inventory: o livro antes do insumo, que ele referencia com `RESTRICT`.
+    # Stage 9.5 — a ficha técnica, que também referencia o insumo com `RESTRICT`.
+    "recipe_items",
+    "recipes",
     "stock_entries",
     # Stage 9.4 — as notas, depois dos lançamentos que as apontam, e as ligações de item.
     "invoices",

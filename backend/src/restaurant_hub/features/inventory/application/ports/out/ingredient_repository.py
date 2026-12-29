@@ -7,8 +7,9 @@
 - **L-IN2** — toda leitura e escrita é do restaurante pedido: insumo alheio é inexistente.
 - **L-IN3** — `list_all` tem ordem total: nome e, no empate, id, ambos por codepoint.
 - **L-IN4** — `rename` grava só o nome. A unidade de medida nunca muda.
-- **L-IN5** — `delete` recusa o insumo que tem lançamento em **qualquer** unidade. A
-  checagem e a remoção são atômicas: lançamento concorrente não fica órfão.
+- **L-IN5** — `delete` recusa o insumo que tem lançamento em **qualquer** unidade, e o que está
+  em alguma ficha técnica (Stage 9.5); com os dois, a recusa é a da ficha. A checagem e a
+  remoção são atômicas: lançamento ou ficha concorrente não fica órfão.
 """
 
 from typing import Protocol
@@ -49,10 +50,11 @@ class IngredientRepository(Protocol):
         ...
 
     def delete(self, tenant_id: TenantId, ingredient_id: IngredientId) -> None:
-        """Apaga o insumo sem lançamentos (L-IN5).
+        """Apaga o insumo sem lançamentos e fora de toda ficha (L-IN5).
 
         Raises:
             IngredientNotFoundError: não existe no restaurante.
             IngredientInUseError: há lançamento dele em alguma unidade.
+            IngredientInRecipeError: há ficha técnica com ele; diz de quais produtos.
         """
         ...

@@ -13,10 +13,12 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Final
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 from restaurant_hub.features.inventory.application.dtos.results import (
     IngredientResult,
+    ProductWithoutRecipeResult,
+    RecipeResult,
     StockEntryResult,
     StockItemResult,
 )
@@ -162,3 +164,69 @@ class StockEntryResponse(BaseModel):
             reverses=result.reverses,
             invoice_id=result.invoice_id,
         )
+
+
+# ---------------------------------------------------------------------------
+# Ficha técnica (Stage 9.5)
+# ---------------------------------------------------------------------------
+
+
+class RecipeItemRequest(StrictRequest):
+    """Um insumo da ficha; `quantity` é por porção vendida, na unidade de medida do insumo."""
+
+    ingredient_id: str
+    quantity: str
+
+
+class SaveRecipeRequest(StrictRequest):
+    """A ficha inteira sobre a versão vista; `expected_version` zero é "não havia ficha"."""
+
+    items: list[RecipeItemRequest]
+    # O teto deixa a versão seguinte caber na coluna `INTEGER`.
+    expected_version: StrictInt = Field(ge=0, lt=2**31 - 1)
+
+
+class RecipeItemResponse(BaseModel):
+    """Um insumo da ficha."""
+
+    ingredient_id: str
+    name: str
+    measure: Measure
+    quantity: str
+
+
+class RecipeResponse(BaseModel):
+    """A ficha do produto; `version` volta na gravação como `expected_version`."""
+
+    product_id: str
+    version: int
+    items: list[RecipeItemResponse]
+
+    @classmethod
+    def from_result(cls, result: RecipeResult) -> "RecipeResponse":
+        """Result → resposta."""
+        return cls(
+            product_id=result.product_id,
+            version=result.version,
+            items=[
+                RecipeItemResponse(
+                    ingredient_id=item.ingredient.ingredient_id,
+                    name=item.ingredient.name,
+                    measure=item.ingredient.measure,
+                    quantity=str(item.quantity),
+                )
+                for item in result.items
+            ],
+        )
+
+
+class ProductWithoutRecipeResponse(BaseModel):
+    """Um produto ativo sem ficha."""
+
+    product_id: str
+    name: str
+
+    @classmethod
+    def from_result(cls, result: ProductWithoutRecipeResult) -> "ProductWithoutRecipeResponse":
+        """Result → resposta."""
+        return cls(product_id=result.product_id, name=result.name)

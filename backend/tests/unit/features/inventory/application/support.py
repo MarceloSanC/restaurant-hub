@@ -4,8 +4,20 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
+from restaurant_hub.features.catalog.application.facade import CatalogReadFacade
+from restaurant_hub.features.catalog.domain.entities.product import Product
+from restaurant_hub.features.catalog.domain.value_objects.identifiers import (
+    ProductId as CatalogProductId,
+)
+from restaurant_hub.features.catalog.domain.value_objects.identifiers import (
+    TenantId as CatalogTenantId,
+)
+from restaurant_hub.features.inventory.adapters.out.catalog.local_product_read_adapter import (
+    LocalProductReadAdapter,
+)
 from restaurant_hub.features.inventory.adapters.out.nfe.xml_invoice_reader import XmlInvoiceReader
 from restaurant_hub.features.inventory.application.ports.out.access_guard import (
+    PERMISSION_MANAGE_PRODUCTS,
     PERMISSION_MANAGE_STOCK,
     PERMISSION_MANAGE_TENANT,
 )
@@ -15,11 +27,15 @@ from restaurant_hub.features.inventory.application.use_cases.create_ingredient i
 from restaurant_hub.features.inventory.application.use_cases.delete_ingredient import (
     DeleteIngredientUseCase,
 )
+from restaurant_hub.features.inventory.application.use_cases.get_recipe import GetRecipeUseCase
 from restaurant_hub.features.inventory.application.use_cases.link_supplier_item import (
     LinkSupplierItemUseCase,
 )
 from restaurant_hub.features.inventory.application.use_cases.list_invoices import (
     ListInvoicesUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.list_products_without_recipe import (
+    ListProductsWithoutRecipeUseCase,
 )
 from restaurant_hub.features.inventory.application.use_cases.list_stock import ListStockUseCase
 from restaurant_hub.features.inventory.application.use_cases.list_stock_entries import (
@@ -47,18 +63,25 @@ from restaurant_hub.features.inventory.application.use_cases.reverse_entry impor
 from restaurant_hub.features.inventory.application.use_cases.reverse_invoice import (
     ReverseInvoiceUseCase,
 )
+from restaurant_hub.features.inventory.application.use_cases.save_recipe import SaveRecipeUseCase
 from restaurant_hub.features.inventory.domain.entities.ingredient import Ingredient
 from restaurant_hub.features.inventory.domain.value_objects.identifiers import (
     IngredientId,
+    ProductId,
     TenantId,
     UnitId,
 )
 from restaurant_hub.features.inventory.domain.value_objects.measure import Measure
+from tests.fakes.features.catalog.in_memory_menu_repository import InMemoryMenuRepository
+from tests.fakes.features.catalog.in_memory_product_repository import InMemoryProductRepository
 from tests.fakes.features.inventory.in_memory_access_guard import InMemoryAccessGuard
 from tests.fakes.features.inventory.in_memory_ingredient_repository import (
     InMemoryIngredientRepository,
 )
 from tests.fakes.features.inventory.in_memory_invoice_repository import InMemoryInvoiceRepository
+from tests.fakes.features.inventory.in_memory_recipe_repository import (
+    InMemoryRecipeRepository,
+)
 from tests.fakes.features.inventory.in_memory_stock_entry_repository import (
     InMemoryStockEntryRepository,
 )
@@ -69,12 +92,16 @@ from tests.fakes.shared.fake_clock import FakeClock
 from tests.fakes.shared.fake_id_generator import FakeIdGenerator
 
 T1, U1, I1 = TenantId("t1"), UnitId("u1"), IngredientId("i1")
+P1 = ProductId("p1")
 NOW = datetime(2026, 12, 28, 9, tzinfo=UTC)
 
 
 @dataclass
 class World:
-    """Os fakes, com o tomate em kg cadastrado e o gerente autorizado na unidade `u1`."""
+    """Os fakes, com o tomate em kg e a moqueca cadastrados, e o gerente autorizado em `u1`.
+
+    O produto vem pelo adapter real, sobre a fachada de catalog e o fake do repositório dela.
+    """
 
     guard: InMemoryAccessGuard = field(default_factory=InMemoryAccessGuard)
     ingredients: InMemoryIngredientRepository = field(default_factory=InMemoryIngredientRepository)
@@ -86,21 +113,39 @@ class World:
         self.entries = InMemoryStockEntryRepository(self.ingredients)
         self.invoices = InMemoryInvoiceRepository(self.ingredients, self.entries)
         self.links = InMemorySupplierItemLinkRepository(self.ingredients)
+        self.recipes = InMemoryRecipeRepository(self.ingredients)
+        self.catalog = InMemoryProductRepository()
+        self.products = LocalProductReadAdapter(
+            CatalogReadFacade(self.catalog, InMemoryMenuRepository(self.catalog))
+        )
+        self.add_product(P1, "Moqueca")
         self.actor = self.guard.issue("ana", T1)
         self.guard.grant(PERMISSION_MANAGE_STOCK, tenant_id=T1, unit_id=U1)
         self.guard.grant_tenant(PERMISSION_MANAGE_TENANT, tenant_id=T1)
+        self.guard.grant_tenant(PERMISSION_MANAGE_PRODUCTS, tenant_id=T1)
         self.ingredients.add(Ingredient(I1, T1, "Tomate", Measure.KILOGRAM))
+
+    def add_product(
+        self, id_: str, name: str, *, active: bool = True, tenant: TenantId = T1
+    ) -> None:
+        """Cadastra um produto em catalog."""
+        self.catalog.add(
+            Product(CatalogProductId(id_), CatalogTenantId(tenant), name, active=active)
+        )
 
     def use_cases(self) -> dict[str, Any]:
         """Todos os use cases do BC, pelo nome do módulo."""
         ing, ent, clock, guard = self.ingredients, self.entries, self.clock, self.guard
         # O leitor é o de verdade: é puro, e um fake dele só repetiria o XML fictício.
         reader, inv, links = XmlInvoiceReader(), self.invoices, self.links
+        rec, products = self.recipes, self.products
         return {
             "create_ingredient": CreateIngredientUseCase(ing, self.ids, guard),
-            "delete_ingredient": DeleteIngredientUseCase(ing, guard),
+            "delete_ingredient": DeleteIngredientUseCase(ing, products, guard),
+            "get_recipe": GetRecipeUseCase(rec, ing, products, guard),
             "link_supplier_item": LinkSupplierItemUseCase(links, ing, guard),
             "list_invoices": ListInvoicesUseCase(inv, guard),
+            "list_products_without_recipe": ListProductsWithoutRecipeUseCase(rec, products, guard),
             "list_stock": ListStockUseCase(ing, ent, guard),
             "list_stock_entries": ListStockEntriesUseCase(ing, ent, guard),
             "preview_invoice": PreviewInvoiceUseCase(reader, inv, links, ing, guard),
@@ -113,4 +158,5 @@ class World:
             "rename_ingredient": RenameIngredientUseCase(ing, guard),
             "reverse_entry": ReverseEntryUseCase(ing, ent, clock, guard),
             "reverse_invoice": ReverseInvoiceUseCase(inv, clock, guard),
+            "save_recipe": SaveRecipeUseCase(rec, ing, products, guard),
         }
