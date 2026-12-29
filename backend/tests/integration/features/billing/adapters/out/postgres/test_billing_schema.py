@@ -53,6 +53,19 @@ _COLUNAS = {
     "subscriptions": set(_ASSINATURA),
     "subscription_payments": set(_PAGAMENTO),
     "subscription_charges": set(_COBRANCA),
+    # Stage 13.5: o cadastro público, anterior a qualquer cobrança.
+    "signups": {
+        "tenant_id",
+        "restaurant_name",
+        "owner_name",
+        "owner_email",
+        "link_fingerprint",
+        "terms_version",
+        "accepted_at",
+        "expires_at",
+        "confirmed_at",
+    },
+    "signup_attempts": {"id", "kind", "subject", "attempted_at"},
 }
 
 
