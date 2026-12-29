@@ -158,7 +158,7 @@ try {
   }
   const wasOn = await setOrdering(false)
   restore = async () => {
-    const open = (await api('GET', `${unit}/tables`)).find((t) => t.table_id === tableId)?.service
+    const open = (await api('GET', `${unit}/tables`)).find((t) => t.table_id === tableId)?.open_service
     if (open) await closeTable(open.service_id)
     await api('PATCH', `${unit}/tables/${tableId}`, { active: false })
     await setOrdering(wasOn)
