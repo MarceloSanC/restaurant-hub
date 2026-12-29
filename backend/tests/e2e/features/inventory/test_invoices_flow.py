@@ -104,7 +104,7 @@ async def test_da_previa_ao_estorno(client: AsyncClient, cenario: Cenario) -> No
     na_a = await _estoque(client, cenario, cenario.unidade_a)
     assert (na_a[tomate]["balance"], na_a[farinha]["balance"]) == ("0.000", "0.000")
     lista = await client.get(_notas(cenario.unidade_a), headers=auth(cenario.manager))
-    assert lista.json() == [estorno.json()]
+    assert lista.json() == [{**estorno.json(), "received_by_name": None, "reversed_by_name": None}]
 
     # A ligação é da unidade: na outra a mesma nota está pendente até ligar.
     assert _erro(await _envia(client, cenario, _DUAS, cenario.unidade_b)) == (
