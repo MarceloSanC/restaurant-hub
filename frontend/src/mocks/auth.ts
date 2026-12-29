@@ -146,6 +146,8 @@ type Perm =
   | 'manage_tables'
   | 'manage_sales'
   | 'manage_pos_connection'
+  | 'manage_attendance'
+  | 'view_hub'
 
 const PERMS: Record<Role, Perm[]> = {
   platform_admin: ['manage_platform'],
@@ -168,6 +170,8 @@ const PERMS: Record<Role, Perm[]> = {
     'manage_tables',
     'manage_sales',
     'manage_pos_connection',
+    'manage_attendance',
+    'view_hub',
   ],
   manager: [
     'manage_users',
@@ -184,6 +188,8 @@ const PERMS: Record<Role, Perm[]> = {
     'operate_ordering',
     'manage_tables',
     'manage_sales',
+    'manage_attendance',
+    'view_hub',
   ],
   hr: [
     'manage_users',
@@ -196,6 +202,7 @@ const PERMS: Record<Role, Perm[]> = {
     'deactivate_users',
     'operate_menu',
     'operate_ordering',
+    'manage_attendance',
   ],
   employee: ['view_own_schedule', 'view_schedule_settings', 'operate_menu', 'operate_ordering'],
 }
@@ -211,6 +218,7 @@ const GRANTABLE_WITHOUT_HOLDING: ReadonlySet<Perm> = new Set<Perm>([
   'manage_stock',
   'manage_tables',
   'manage_sales',
+  'view_hub',
 ])
 
 /**

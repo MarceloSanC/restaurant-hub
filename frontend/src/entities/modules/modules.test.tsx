@@ -33,9 +33,16 @@ describe('catálogo de módulos', () => {
     expect(MODULES.filter((m) => !m.optional).map((m) => m.id)).toEqual(['scheduling'])
   })
 
-  it('disponibilidade: escala, estoque, vendas e pedidos em mesa reais; ponto e hub em prévia; delivery planejado', () => {
-    expect(MODULES.filter((m) => m.availability === 'live').map((m) => m.id)).toEqual(['scheduling', 'inventory', 'pos', 'table-orders'])
-    expect(MODULES.filter((m) => m.availability === 'preview').map((m) => m.id)).toEqual(['timeclock', 'hub'])
+  it('disponibilidade: só o delivery ainda é planejado; o resto é real', () => {
+    expect(MODULES.filter((m) => m.availability === 'live').map((m) => m.id)).toEqual([
+      'scheduling',
+      'timeclock',
+      'hub',
+      'inventory',
+      'pos',
+      'table-orders',
+    ])
+    expect(MODULES.filter((m) => m.availability === 'preview')).toEqual([])
     expect(MODULES.filter((m) => m.availability === 'planned').map((m) => m.id)).toEqual(['delivery'])
     expect(MODULES.filter((m) => m.availability === 'planned').every((m) => m.step >= 12)).toBe(true)
     expect(AVAILABILITY_LABELS).toEqual({ live: 'Disponível', preview: 'Prévia', planned: 'Planejado' })

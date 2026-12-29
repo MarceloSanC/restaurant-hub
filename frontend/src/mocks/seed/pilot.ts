@@ -189,6 +189,27 @@ function buildSchedule(n: number, firstDay: IsoDate, unitId: string, withViolati
   }
 }
 
+/** Quem está no cadastro do Centro e ainda não foi ligado ao relógio: a tela de vínculo tem o que fazer. */
+const NOT_LINKED = 8
+
+/**
+ * O relógio do Centro (o Shopping não tem): todo mundo da unidade está nele, um deles sem ligação, mais
+ * uma pessoa que nunca bateu o ponto ali e só o dono vê.
+ */
+function seedClock(): Pick<MockDb, 'clocks' | 'clockPeople' | 'clockLinks'> {
+  const sourceId = 'relogio-centro'
+  const team = STAFF.filter((s) => s.unit === 'centro' && s.active !== false)
+  const refOf = (n: number) => uid('ac000000', n)
+  return {
+    clocks: [{ source_id: sourceId, unit_id: IDS.centro, name: 'iDFace do Centro', last_sync_at: null, covered_until: null }],
+    clockPeople: [
+      ...team.map((s) => ({ person_ref: refOf(s.n), source_id: sourceId, name: s.name.toUpperCase(), registration: String(100 + s.n), punches_as: emp(s.n) })),
+      { person_ref: refOf(90), source_id: sourceId, name: 'RAFAEL TORRES', registration: '190', punches_as: null },
+    ],
+    clockLinks: team.filter((s) => s.n !== NOT_LINKED).map((s) => ({ unit_id: IDS.centro, person_ref: refOf(s.n), employee_id: emp(s.n) })),
+  }
+}
+
 /** Em dia: pagou o período que termina daqui a 20 dias. */
 function seedSubscription(tenantId: string): MockSubscription {
   const paidThrough = addDays(today(), 20)
@@ -230,18 +251,9 @@ export function seedPilot(): MockDb {
       buildSchedule(4, week, IDS.centro, true),
     ],
     settings: { [IDS.restaurant]: structuredClone(DEFAULT_SCHEDULING_SETTINGS) },
-    timeclock: {
-      [IDS.restaurant]: {
-        provider: 'controlid',
-        connected: true,
-        device_label: 'iDFace — Centro',
-        late_tolerance_minutes: 10,
-        early_leave_tolerance_minutes: 10,
-        auto_sync: true,
-        last_sync_at: null,
-      },
-    },
-    timeRecords: [],
+    tolerances: {},
+    ...seedClock(),
+    punches: [],
     products: seedProducts(IDS.restaurant),
     recipes: seedRecipes(),
     ...seedInvoices(IDS),

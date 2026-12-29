@@ -55,6 +55,8 @@ type Bc =
   | 'ordering_error'
   | 'billing_error'
   | 'pos_error'
+  | 'timeclock_error'
+  | 'hub_error'
 export const notFound = (type: Bc, detail: string, extra: Record<string, unknown> = {}) =>
   new HttpError(404, { detail, type, ...extra })
 export const conflict = (type: Bc, detail: string, extra: Record<string, unknown> = {}) =>

@@ -56,12 +56,18 @@ export const MODULES: readonly ProductModule[] = [
   {
     id: 'timeclock',
     label: 'Ponto',
-    description: 'Marcações do Control iD e previsto × realizado sem conferência manual.',
+    description: 'Marcações do relógio Control iD e previsto × realizado sem conferência manual.',
     icon: Fingerprint,
     step: 7,
-    availability: 'preview',
+    // Sincronização pelo botão, previsto × realizado, pessoas do relógio e tolerâncias (Stage 7.5) são reais.
+    availability: 'live',
     optional: true,
-    capabilities: ['Sincronização com o Control iD Cloud', 'Atrasos, faltas e extras', 'Tolerâncias configuráveis'],
+    capabilities: [
+      'Leitura do relógio Control iD pelo RHiD, a pedido',
+      'Atrasos, faltas, batidas esquecidas e marcações fora da escala',
+      'Ligação de cada pessoa do relógio ao funcionário',
+      'Tolerâncias configuráveis',
+    ],
   },
   {
     id: 'hub',
@@ -69,9 +75,15 @@ export const MODULES: readonly ProductModule[] = [
     description: 'Painéis para a direção: cobertura, horas e uso de extras, por unidade e na Unidade Geral.',
     icon: BarChart3,
     step: 8,
-    availability: 'preview',
+    // Os quatro painéis por unidade e na Unidade Geral (Stages 8.1 e 8.2) são reais.
+    availability: 'live',
     optional: true,
-    capabilities: ['Cobertura da demanda', 'Horas contratadas × escaladas × cumpridas', 'Comparativo entre unidades'],
+    capabilities: [
+      'Cobertura da demanda',
+      'Horas contratadas × escaladas × cumpridas',
+      'Horas sob demanda e período extra da jornada fixa, cada um no seu número',
+      'Comparativo entre unidades',
+    ],
   },
   {
     id: 'inventory',

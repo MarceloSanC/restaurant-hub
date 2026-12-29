@@ -2,33 +2,24 @@ import { actorOf, authorize, can, tenantOf, visibleUnitIds } from '../auth'
 import { getDb } from '../db'
 import { forbidden, invalidRequest, ok, type MockRouter } from '../http'
 import { buildHubOverview } from '../insights/overview'
-import { periodOf } from '../insights/params'
+import { checkPeriod, invalidHubPeriod, periodOf } from '../insights/params'
 
-/**
- * Hub de análise — PREVISTO (Step 8; contrato INFERRED do catálogo D.12, com as quatro
- * consultas numa só resposta). RBAC da Stage 8.2: o dono vê todas as unidades e a
- * "Unidade Geral" (`unit_id=general`, agregado do restaurante); o gerente só as unidades
- * a que pertence; RH e funcionário não entram.
- */
+/** `unit_id` que pede a Unidade Geral: todas as unidades que a pessoa enxerga (ADR 8.2.0001 do backend). */
 export const GENERAL_UNIT = 'general'
 
+/** Hub de análise (Stage 8.2 do backend): dono, e gerente nas unidades dele. */
 export function registerHubHandlers(router: MockRouter): void {
   router.get('/hub/overview', (req) => {
     const actor = actorOf(req)
     const unitId = req.query.get('unit_id')
     if (!unitId) throw invalidRequest()
-    const { firstDay, lastDay } = periodOf(req.query)
-    // `manage_schedule` é exatamente dono + gerente — os papéis de direção do hub.
-    if (!can(actor, 'manage_schedule')) throw forbidden()
-    const tenant = tenantOf(actor)
-    let unitIds: string[]
-    if (unitId === GENERAL_UNIT) {
-      if (!can(actor, 'manage_tenant')) throw forbidden()
-      unitIds = visibleUnitIds(actor)
-    } else {
-      authorize(actor, 'manage_schedule', unitId)
-      unitIds = [unitId]
-    }
-    return ok(buildHubOverview(getDb(), tenant, unitIds, firstDay, lastDay))
+    const period = periodOf(req.query)
+    const ids = unitId === GENERAL_UNIT ? visibleUnitIds(actor) : [unitId]
+    for (const id of ids) authorize(actor, 'view_hub', id)
+    // Sem unidade nenhuma, só o dono passa: recebe os painéis vazios.
+    if (ids.length === 0 && !can(actor, 'manage_tenant')) throw forbidden()
+    checkPeriod(period, invalidHubPeriod)
+    const units = getDb().units.filter((u) => ids.includes(u.id))
+    return ok(buildHubOverview(getDb(), tenantOf(actor), units, period))
   })
 }

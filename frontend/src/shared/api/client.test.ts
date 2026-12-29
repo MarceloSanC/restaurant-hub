@@ -6,7 +6,10 @@ const envState = vi.hoisted(() => ({ apiBaseUrl: 'http://api.test', apiMode: 'mo
 vi.mock('@/shared/config/env', () => ({ env: envState }))
 
 import { API_PREFIX, apiFetch, buildUrl, configureAuth, type AuthHandlers } from './client'
-import { ApiError, plannedObject } from './errors'
+import { ApiError, plannedObject, type PlannedRef } from './errors'
+
+/** Uma rota prevista com Stage. Nenhuma do registro tem hoje; o texto delas continua valendo para a próxima. */
+const WITH_STAGE: PlannedRef = { stage: '8.2', title: 'Os painéis do hub de análise' }
 
 type TransportMock = ReturnType<typeof vi.fn<Transport>>
 
@@ -367,7 +370,7 @@ describe('apiFetch — rotas previstas (ADR 0.0.0004)', () => {
   it('modo live: a mensagem cita a Stage quando há uma', async () => {
     envState.apiMode = 'live'
     install()
-    const error = await failure(apiFetch('/x', { planned: PLANNED.hub }))
+    const error = await failure(apiFetch('/x', { planned: WITH_STAGE }))
     expect(error.message).toContain('Stage 8.2 do backend')
   })
 
@@ -386,8 +389,8 @@ describe('apiFetch — rotas previstas (ADR 0.0.0004)', () => {
 
   it('modo mock: o erro de uma rota prevista carrega a referência planned', async () => {
     install({ status: 403, body: { detail: 'acesso negado', type: 'forbidden' } })
-    const error = await failure(apiFetch('/x', { planned: PLANNED.hub }))
-    expect(error.planned).toBe(PLANNED.hub)
+    const error = await failure(apiFetch('/x', { planned: WITH_STAGE }))
+    expect(error.planned).toBe(WITH_STAGE)
     expect(error.isNotAvailable).toBe(false)
   })
 })

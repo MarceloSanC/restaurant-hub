@@ -1,4 +1,4 @@
-import type { SchedulingSettings } from '@/shared/api/schema'
+import type { SchedulingSettings, TimeclockSettings } from '@/shared/api/schema'
 import type { MockBilling } from '../db'
 
 /**
@@ -25,6 +25,9 @@ export const DEFAULT_SCHEDULING_SETTINGS: SchedulingSettings = {
   notify_on_publish: false,
   version: 0,
 }
+
+/** Tolerâncias de quem nunca as gravou (`attendance.md` §5.3 do backend). */
+export const DEFAULT_TOLERANCES: TimeclockSettings = { late_tolerance_minutes: 5, early_leave_tolerance_minutes: 5 }
 
 /** Módulos de quem nunca gravou a escolha (`_ENABLED_BY_DEFAULT` do backend, Stage 13.6). */
 export const DEFAULT_MODULES: Record<string, boolean> = {

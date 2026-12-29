@@ -34,8 +34,8 @@ export type Permission =
   // venda e faturamento da unidade (Stage 10.1): dono e gerente; a ligação com o PDV (10.3) é só do dono
   | 'manage_sales'
   | 'manage_pos_connection'
-  // previstas sem nome no backend (lacuna da 7.x/8.x) — nomes provisórios da SPA
-  | 'view_timeclock'
+  // ponto (Stage 7.4): dono, gerente e RH; painéis do hub (Stage 8.2): dono e gerente
+  | 'manage_attendance'
   | 'view_hub'
 
 const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
@@ -59,7 +59,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'manage_tables',
     'manage_sales',
     'manage_pos_connection',
-    'view_timeclock',
+    'manage_attendance',
     'view_hub',
   ],
   manager: [
@@ -77,7 +77,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'operate_ordering',
     'manage_tables',
     'manage_sales',
-    'view_timeclock',
+    'manage_attendance',
     'view_hub',
   ],
   // RH = gerente no cadastro da equipe; desativa contas, o que o gerente não faz (ADR 0.0.0036);
@@ -93,7 +93,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'deactivate_users',
     'operate_menu',
     'operate_ordering',
-    'view_timeclock',
+    'manage_attendance',
   ],
   employee: ['view_own_schedule', 'view_schedule_settings', 'operate_menu', 'operate_ordering'],
 }
@@ -127,7 +127,7 @@ export const ROLE_DESCRIPTIONS: Record<Role, string> = {
   employee: 'Consulta a própria escala, atende as mesas e toca a fila da cozinha das suas unidades.',
 }
 
-/** Permissões que o backend conhece no mapa de papéis (as provisórias da SPA ficam fora). */
+/** Permissões que o backend conhece no mapa de papéis (uma provisória da SPA ficaria fora). */
 const SERVER_PERMISSIONS: ReadonlySet<Permission> = new Set([
   'manage_platform',
   'manage_tenant',
@@ -148,6 +148,8 @@ const SERVER_PERMISSIONS: ReadonlySet<Permission> = new Set([
   'manage_tables',
   'manage_sales',
   'manage_pos_connection',
+  'manage_attendance',
+  'view_hub',
 ])
 
 const TENANT_ROLES: readonly Role[] = ['owner', 'manager', 'hr', 'employee']
@@ -155,8 +157,8 @@ const TENANT_ROLES: readonly Role[] = ['owner', 'manager', 'hr', 'employee']
 /**
  * Permissões que o ator concede sem deter — espelho de `GRANTABLE_WITHOUT_HOLDING` do backend
  * (`identity/application/ports/out/action_authorizer.py`, issue #269 do backend, ADR 4.5.0001
- * nota de 2026-12-02). `manage_schedule`, `manage_products`, `manage_stock`, `manage_tables` e
- * `manage_sales` deixam o RH criar gerente sem detê-las; `deactivate_users` deixa o gerente criar RH.
+ * nota de 2026-12-02). `manage_schedule`, `manage_products`, `manage_stock`, `manage_tables`,
+ * `manage_sales` e `view_hub` deixam o RH criar gerente sem detê-las; `deactivate_users` deixa o gerente criar RH.
  *
  * **Lista explícita, não família derivada** (fail-closed, como no backend): isentar "as de
  * escala" em bloco isentaria também `manage_schedule_settings`, e o RH passaria a criar quem a
@@ -170,6 +172,7 @@ export const GRANTABLE_WITHOUT_HOLDING: ReadonlySet<Permission> = new Set<Permis
   'manage_stock',
   'manage_tables',
   'manage_sales',
+  'view_hub',
 ])
 
 /** De que papéis cada papel desativa e reativa a conta — espelho de `Role.can_deactivate` (ADR 0.0.0036 do backend). */
