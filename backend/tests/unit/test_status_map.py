@@ -80,11 +80,12 @@ _BOUNDED_CONTEXTS = (
 # Medido em 2026-12-28 (Stage 9.1): catalog 9 — 5 de domínio e 4 de aplicação.
 # Medido em 2026-12-28 (Stage 9.2): inventory 13 — 8 de domínio e 5 de aplicação.
 # Medido em 2026-12-28 (Stage 10.1): pos 6 — 3 de domínio e 3 de aplicação.
+# Medido em 2026-12-28 (Stage 10.2): pos 13 — mais as chaves do PDV e a família `SalesFeedError`.
 _TOTAIS_MINIMOS = {
     "catalog": 9,
     "identity": 28,
     "inventory": 13,
-    "pos": 6,
+    "pos": 13,
     "scheduling": 35,
     "staff": 18,
     "timeclock": 6,
@@ -539,6 +540,14 @@ def test_o_mapa_do_bc_nao_tem_entrada_orfa(bc: str) -> None:
 # reprovando, e uma entrada daqui que deixar de existir no mapa também.
 _FORA_DA_FAMILIA_4XX: dict[str, dict[str, int]] = {
     "identity": {"InvitationNotSentError": 500},
+    # Stage 10.2 (ADR 10.3.0002 §7): quem falhou foi o PDV que consultamos, e nada que o cliente
+    # enviou está errado (RFC 9110 §15.6.3 e §15.6.4).
+    "pos": {
+        "SalesFeedError": 502,
+        "SalesFeedUnexpectedAnswerError": 502,
+        "SalesFeedBusyError": 503,
+        "SalesFeedUnavailableError": 503,
+    },
 }
 
 

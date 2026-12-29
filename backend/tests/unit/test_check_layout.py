@@ -1541,6 +1541,12 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
         "authenticate": _NAO_GRAVA,
         "authorize": _NAO_GRAVA,
     },
+    # Stage 10.2: o PDV do restaurante — nada é gravado lá (ADR 10.2.0001).
+    ("features/pos/application/ports/out/sales_feed.py", "SalesFeed"): {
+        "list_shops": _NAO_GRAVA,
+        "list_products": _NAO_GRAVA,
+        "read_sales": _NAO_GRAVA,
+    },
     ("features/scheduling/application/ports/out/staff_read_port.py", "StaffReadPort"): {
         "list_active_members": _NAO_GRAVA,
         "list_members": _NAO_GRAVA,

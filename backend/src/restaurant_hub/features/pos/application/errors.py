@@ -54,3 +54,30 @@ class SalesFileRejectedError(PosApplicationError):
         super().__init__(f"arquivo de venda recusado: {where}: {first.reason}")
         self.problems = problems
         self.problem_count = problem_count
+
+
+class SalesFeedError(PosApplicationError):
+    """O PDV não entregou o que se pediu. A mensagem nunca traz corpo, cabeçalho nem URL."""
+
+
+class SalesFeedCredentialsRefusedError(SalesFeedError):
+    """O PDV recusou as chaves do restaurante; repetir não resolve."""
+
+
+class SalesFeedShopNotFoundError(SalesFeedError):
+    """A loja pedida não existe na conta das chaves."""
+
+    def __init__(self) -> None:
+        super().__init__("a loja não existe na conta do PDV")
+
+
+class SalesFeedBusyError(SalesFeedError):
+    """O PDV pediu para esperar (limite de requisições), e a espera não coube na operação."""
+
+
+class SalesFeedUnavailableError(SalesFeedError):
+    """O PDV está fora do ar ou lento, depois das repetições."""
+
+
+class SalesFeedUnexpectedAnswerError(SalesFeedError):
+    """O PDV respondeu algo fora da especificação dele."""
