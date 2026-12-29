@@ -4,7 +4,7 @@ Cria o schema de `features/timeclock/adapters/out/postgres/tables.py`. Escrita Ã
 congelada aqui: a migration descreve o schema do dia em que foi aplicada.
 
 Revision ID: 0020
-Revises: 0014
+Revises: 0019
 Create Date: 2026-12-28
 """
 
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0020"
-down_revision: str | None = "0014"
+down_revision: str | None = "0019"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

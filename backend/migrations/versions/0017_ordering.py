@@ -5,7 +5,7 @@ Cria `dining_tables`, `table_services`, `orders` e `order_items`, o schema de
 congelados aqui: a migration descreve o schema do dia em que foi aplicada.
 
 Revision ID: 0017
-Revises: 0014
+Revises: 0016
 Create Date: 2026-12-28
 """
 
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0017"
-down_revision: str | None = "0014"
+down_revision: str | None = "0016"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

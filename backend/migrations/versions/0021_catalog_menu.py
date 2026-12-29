@@ -6,7 +6,7 @@ existia fica sem linha em `menu_items`, isto é, fora do cardápio. `unit_id` é
 identity (ADR 3.3.0002).
 
 Revision ID: 0021
-Revises: 0014
+Revises: 0020
 Create Date: 2026-12-28
 """
 
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0021"
-down_revision: str | None = "0014"
+down_revision: str | None = "0020"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
