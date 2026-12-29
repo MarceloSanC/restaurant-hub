@@ -77,14 +77,14 @@ class PostgresClockPersonLinkRepository:
                 raise ClockPersonAlreadyLinkedError from None
             raise EmployeeAlreadyLinkedError(link.employee_id) from None
 
-    def remove(self, tenant_id: TenantId, unit_id: UnitId, person_ref: PersonRef) -> bool:
+    def remove(self, tenant_id: TenantId, unit_id: UnitId, employee_id: EmployeeId) -> bool:
         """L-LR4."""
         with self._engine.begin() as connection:
             removed = connection.execute(
                 delete(clock_person_links).where(
                     clock_person_links.c.tenant_id == tenant_id,
                     clock_person_links.c.unit_id == unit_id,
-                    clock_person_links.c.person_ref == person_ref,
+                    clock_person_links.c.employee_id == employee_id,
                 )
             )
         return removed.rowcount > 0

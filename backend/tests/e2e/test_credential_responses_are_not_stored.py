@@ -91,6 +91,8 @@ _ROTAS_DE_HOJE = frozenset(
         ("POST", f"{API}/auth/login"),
         ("POST", f"{API}/auth/refresh"),
         ("POST", f"{API}/units/{{unit_id}}/employees/{{employee_id}}/login"),
+        # Stage 13.5 — o caminho feliz está em `features/billing/test_signup_flow.py`.
+        ("POST", f"{API}/signups/confirmations"),
     }
 )
 
@@ -104,6 +106,8 @@ def _settings(database_url: str) -> Settings:
         _env_file=None,
         database_url=database_url,
         jwt_secret_key="segredo-de-teste-e2e-com-32-bytes-ou-mais",
+        signup_enabled=True,
+        signup_terms_version="2027-01",
     )
 
 
@@ -356,7 +360,7 @@ def test_a_varredura_encontra_as_tres_rotas_de_hoje() -> None:
     """Guarda contra a varredura vacuamente verde, e contra marca removida.
 
     `parametrize` sobre lista vazia produz zero testes e reporta sucesso. Exigir
-    as três rotas de hoje é o piso; rota nova com credencial só aumenta o
+    as rotas de hoje é o piso; rota nova com credencial só aumenta o
     domínio, e não pede edição aqui.
     """
     faltando = sorted(_identificador(rota) for rota in _ROTAS_DE_HOJE - set(_COM_CREDENCIAL))
@@ -570,6 +574,14 @@ CAMPOS_DISPENSADOS: dict[tuple[str, str], str] = {
         )
         for resposta in ("InvoicePreviewResponse", "ReceivedInvoiceResponse")
     },
+    ("ChargeResponse", "payment_page_url"): (
+        "é a página do provedor em que se paga a cobrança (ADR 13.3.0001); quem a tem só pode "
+        "pagar, e não entra em conta nenhuma"
+    ),
+    ("PosConnectionResponse", "links"): (
+        "são os pares unidade e loja do PDV (ADR 10.3.0002), e não endereços; a chave do PDV não "
+        "sai em resposta nenhuma"
+    ),
 }
 
 # Piso de tamanho do motivo de uma dispensa, o mesmo de `test_deny_by_default.py`.
@@ -697,6 +709,8 @@ def test_a_allowlist_de_campos_dispensados_nao_cresceu() -> None:
         ("ViolationResponse", "key"),
         ("InvoicePreviewResponse", "access_key"),
         ("ReceivedInvoiceResponse", "access_key"),
+        ("ChargeResponse", "payment_page_url"),
+        ("PosConnectionResponse", "links"),
     }
 
 

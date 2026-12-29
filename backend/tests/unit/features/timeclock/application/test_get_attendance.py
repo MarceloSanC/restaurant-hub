@@ -3,6 +3,7 @@
 As regras da conta estão nos testes do domínio; aqui, o que o use case monta em volta dela.
 """
 
+from dataclasses import replace
 from datetime import date, datetime, time, timedelta
 
 import pytest
@@ -379,3 +380,17 @@ def test_sem_fuso_nao_ha_relatorio(world: World) -> None:
 
     with pytest.raises(UnitTimezoneUnavailableError, match="u1"):
         _report(world)
+
+
+def test_o_recorte_por_funcionario_so_tira_linhas(world: World) -> None:
+    world.fill(punch(1, "2026-12-21T10:00", REF_BRUNO), punch(2, "2026-12-21T11:00", "ref-outro"))
+    _sync(world)
+    _link(world)
+    _link(world, BRUNO, REF_BRUNO)
+    query = GetAttendanceQuery(world.actor, T1, U1, MONDAY, MONDAY, employee_id=BRUNO)
+
+    result = world.use_cases()["get_attendance"].execute(query)
+
+    whole = _report(world)
+    assert [row.employee_id for row in whole.rows] == [BRUNO, ANA]
+    assert result == replace(whole, rows=whole.rows[:1])

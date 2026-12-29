@@ -40,6 +40,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
 )
 from restaurant_hub.features.identity.domain.value_objects.role import Role
 from restaurant_hub.features.identity.domain.value_objects.unit_membership import UnitMembership
+from tests.fakes.features.identity.access_principals import user_principal
 from tests.fakes.features.identity.in_memory_unit_repository import InMemoryUnitRepository
 from tests.fakes.features.identity.in_memory_user_repository import InMemoryUserRepository
 
@@ -167,7 +168,7 @@ def _chain(
         memberships,
     )
     facade = IdentityAccessFacade(authorize_action=AuthorizeActionUseCase(users=users, units=units))
-    return _guard(facade), AccessPrincipal(user_id=user_id, tenant_id=tenant)
+    return _guard(facade), user_principal(user_id, tenant)
 
 
 @pytest.mark.parametrize(

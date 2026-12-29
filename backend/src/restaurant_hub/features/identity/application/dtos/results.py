@@ -158,6 +158,17 @@ class RestaurantSizeResult:
 
 
 @dataclass(frozen=True)
+class OpenedRestaurantResult:
+    """O dono do restaurante aberto e o link em que ele define a senha (Stage 13.5).
+
+    `repr=False` no link pelo mesmo motivo de `ProvisionedAccountResult`.
+    """
+
+    owner_id: UserId
+    setup_link: str = field(repr=False)
+
+
+@dataclass(frozen=True)
 class LoginEmailResult:
     """O e-mail de login de uma conta do tenant pedido (issue #322, ADR 4.6.0001 §4).
 

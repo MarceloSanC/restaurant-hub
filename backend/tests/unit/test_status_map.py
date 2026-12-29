@@ -91,14 +91,18 @@ _BOUNDED_CONTEXTS = (
 # Medido em 2026-12-28 (Stage 9.3): inventory 17 — mais as quatro da leitura da nota.
 # Medido em 2026-12-28 (Stage 9.4): inventory 24 — mais as sete da entrada pela nota.
 # Medido em 2026-12-28 (Stage 9.5): inventory 18 — mais 2 de domínio e 3 de aplicação.
+# Medido em 2026-12-28 (Stage 13.5): billing 13 — 8 de domínio e 5 de aplicação.
+# Medido em 2026-12-28 (Stage 13.3): billing 18 — mais a cobrança pelo provedor.
+# Medido em 2026-12-28 (Stage 13.4): billing 19 — mais `SubscriptionReadOnlyError`, de domínio.
+# Medido em 2026-12-28 (Stage 10.2): pos 13 — mais as chaves do PDV e a família `SalesFeedError`.
 _TOTAIS_MINIMOS = {
-    "billing": 9,
+    "billing": 19,
     "catalog": 14,
     "delivery": 16,
     "identity": 28,
     "inventory": 29,
     "ordering": 18,
-    "pos": 6,
+    "pos": 19,
     "scheduling": 35,
     "staff": 18,
     "timeclock": 19,
@@ -551,8 +555,30 @@ def test_o_mapa_do_bc_nao_tem_entrada_orfa(bc: str) -> None:
 # enviou está errado, e 500 é a afirmação verdadeira (RFC 9110 §15.6.1). A classe
 # entra pelo nome, com o status exato; qualquer outra entrada 5xx continua
 # reprovando, e uma entrada daqui que deixar de existir no mapa também.
+#
+# Stage 13.3: `PaymentProviderUnavailableError` é o provedor de pagamento que não respondeu. Nada do
+# que o cliente enviou está errado e repetir depois resolve, que é o 503 (RFC 9110 §15.6.4); no
+# aviso de pagamento é o status que faz o provedor reenviar (ADR 13.3.0002).
 _FORA_DA_FAMILIA_4XX: dict[str, dict[str, int]] = {
     "identity": {"InvitationNotSentError": 500},
+    "billing": {"PaymentProviderUnavailableError": 503},
+    # Stage 10.2 (ADR 10.3.0002 §7): quem falhou foi o PDV que consultamos, e nada que o cliente
+    # enviou está errado (RFC 9110 §15.6.3 e §15.6.4).
+    "pos": {
+        "SalesFeedError": 502,
+        "SalesFeedUnexpectedAnswerError": 502,
+        "SalesFeedBusyError": 503,
+        "SalesFeedUnavailableError": 503,
+        # Stage 10.3: falta a chave de cifragem no servidor.
+        "CredentialEncryptionNotConfiguredError": 503,
+    },
+    # Stage 7.5 (ADR 7.5.0001): o pedido está certo e quem falhou foi o serviço do relógio.
+    "timeclock": {
+        "TimeRecordSourceError": 502,
+        "TimeRecordSourceCredentialsRefusedError": 502,
+        "TimeRecordSourceUnexpectedAnswerError": 502,
+        "TimeRecordSourceUnavailableError": 503,
+    },
 }
 
 

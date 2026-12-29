@@ -104,6 +104,9 @@ class Role(StrEnum):
 #
 # `view_module_settings` (Stage 13.6, tenant-wide) é de **todo** papel do restaurante: o menu de
 # cada um depende dos módulos ligados (ADR 13.6.0001).
+#
+# `manage_pos_connection` (as chaves do PDV e a loja de cada unidade, Stage 10.3, tenant-wide) é só
+# do dono (ADR 10.3.0002). Não se concede sem deter.
 _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.PLATFORM_ADMIN: frozenset({Permission.MANAGE_PLATFORM}),
     Role.OWNER: frozenset(
@@ -128,6 +131,7 @@ _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.MANAGE_ATTENDANCE,
             Permission.MANAGE_DELIVERIES,
             Permission.VIEW_MODULE_SETTINGS,
+            Permission.MANAGE_POS_CONNECTION,
         }
     ),
     Role.MANAGER: frozenset(

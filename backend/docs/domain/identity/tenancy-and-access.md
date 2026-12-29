@@ -20,6 +20,7 @@ references:
   - ../../adr/0_0_0029-platform-admin-acts-as-owner-in-a-restaurant.md
   - ../../adr/0_0_0035-listing-accounts-and-editing-role-and-units.md
   - ../../adr/0_0_0036-account-deactivation-is-a-flag-every-access-path-reads.md
+  - ../../adr/0_0_0037-only-identity-issues-actors-and-commands-act-as-a-system-actor.md
   - ../../adr/2_1_0001-identity-aggregates-and-membership.md
   - ../../adr/2_1_0002-platform-admin-without-tenant.md
   - ../../adr/2_2_0001-revocable-refresh-session-port.md
@@ -58,9 +59,11 @@ references:
   - ../../adr/9_1_0002-manage-products-for-owner-and-manager.md
   - ../../adr/9_5_0001-a-recipe-is-replaced-whole-under-a-version-and-guarded-by-manage-products.md
   - ../../adr/10_1_0003-manage-sales-for-owner-and-manager-per-unit.md
+  - ../../adr/10_3_0002-the-owner-connects-the-shop-and-the-manager-syncs.md
   - ../../adr/11_1_0002-every-restaurant-role-operates-ordering-and-managers-manage-tables.md
   - ../../adr/11_3_0002-price-under-manage-products-and-sold-out-under-operate-menu.md
   - ../../adr/12_2_0001-one-unit-permission-and-the-unit-calendar-day.md
+  - ../../adr/13_5_0001-self-signup-is-a-pending-record-until-the-email-is-confirmed.md
   - ../../adr/13_6_0001-enabled-modules-are-a-versioned-choice-read-against-the-code-list.md
 ---
 
@@ -218,13 +221,13 @@ alcança**:
 [ADR 4.5.0001](../../adr/4_5_0001-scheduling-permissions-in-the-identity-role-map.md), e `manage_stock`
 e `operate_menu`, nos ADRs 9.2.0002 e 11.3.0002):
 
-| Papel | `manage_platform` | `manage_tenant` | `manage_users` | `deactivate_users` | `view_users` | `manage_staff` | `manage_job_functions` | `manage_products` | `manage_sales` |
-|---|---|---|---|---|---|---|---|---|---|
-| `platform_admin` | ✔ | | | | | | | | |
-| `owner` | | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `manager` | | | ✔ | | ✔ | ✔ | ✔ | ✔ | ✔ |
-| `hr` | | | ✔ | ✔ | ✔ | ✔ | ✔ | | |
-| `employee` | | | | | | | | | |
+| Papel | `manage_platform` | `manage_tenant` | `manage_users` | `deactivate_users` | `view_users` | `manage_staff` | `manage_job_functions` | `manage_products` | `manage_sales` | `manage_pos_connection` |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `platform_admin` | ✔ | | | | | | | | | |
+| `owner` | | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `manager` | | | ✔ | | ✔ | ✔ | ✔ | ✔ | ✔ | |
+| `hr` | | | ✔ | ✔ | ✔ | ✔ | ✔ | | | |
+| `employee` | | | | | | | | | | |
 
 - **Produtos vendidos são do dono e do gerente.** `manage_products` (Stage 9.1) é ler e editar o
   cadastro do restaurante e, desde a Stage 9.5, a ficha técnica dele; RH e funcionário não têm
@@ -241,6 +244,9 @@ e `operate_menu`, nos ADRs 9.2.0002 e 11.3.0002):
 - **Ponto é do dono, do gerente e do RH, por unidade.** `manage_attendance` (Stage 7.4) é ver o
   previsto × realizado e sincronizar o relógio; funcionário e admin da plataforma não têm acesso
   ([ADR 7.4.0002](../../adr/7_4_0002-attendance-permission-and-the-three-read-edges-of-timeclock.md)).
+- **A ligação com o PDV é só do dono.** `manage_pos_connection` (Stage 10.3) cobre as chaves do Eyemobile e a
+  loja de cada unidade; o gerente só sincroniza a venda das unidades dele, com `manage_sales`
+  ([ADR 10.3.0002](../../adr/10_3_0002-the-owner-connects-the-shop-and-the-manager-syncs.md)).
 
 - **`manager` e `hr` coincidem em staff e, em identity, divergem só em desativar conta** (acima). A
   outra divergência é de **família de operação** e mora na escala: o RH mexe no cadastro e **lê** a escala das unidades de que é
@@ -358,6 +364,16 @@ chamam (idem, §Decision 2). A fachada **não** resolve o tenant omitido — a o
 significado no contrato de quem chama (idem, §Decision 2); autenticar a requisição continua no
 adapter de entrada de identity, que publica o `AccessPrincipal` da fachada (idem, §Decision 3).
 
+**Antes do passo 1, a fachada confere quem chama e o alvo** ([ADR 0.0.0037](../../adr/0_0_0037-only-identity-issues-actors-and-commands-act-as-a-system-actor.md)): ator que identity não emitiu e
+identificador vazio, em branco ou com byte NUL são recusados com erro tipado, antes de qualquer
+repositório. Vale para todo BC, sem que o tradutor dele repita a regra.
+
+**Ator de sistema.** Comando agendado não tem usuário: age por um ator que identity emite
+(`IdentitySystemActorFacade`), preso a **um** restaurante e a **uma** finalidade. Cada finalidade tem o
+seu conjunto fixo e mínimo de permissões (`SystemPurpose`), que nunca inclui a plataforma, as contas
+nem o restaurante inteiro. Ele passa pelos eixos acima sem bypass nenhum, inclusive o de unidade. Não é
+conta nem papel, e a borda HTTP não o emite (idem).
+
 **"Não se concede o que não se detém" — nas rotas de tenant.** Criar ou convidar um usuário de
 papel `P` exige do ator `manage_users` **mais todas as permissões de `P`**, derivado do mapa de
 papéis, uma autorização por permissão e **uma por unidade pedida**
@@ -417,13 +433,16 @@ id nem papel do dono) — fechar isso exigiria rever a unicidade global (idem, �
   ([ADR 0.0.0014](../../adr/0_0_0014-restaurant-provisioning-creates-its-owner-in-one-unit.md)
   §1–§2). Sem isso o restaurante nasceria inoperável, porque o `platform_admin` não detém
   permissão de restaurante ([ADR 2.4.0003](../../adr/2_4_0003-authorization-composition-at-boundary.md)
-  §5).
+  §5). **Exceção declarada (Stage 13.5):** com o cadastro público ligado, a confirmação do e-mail do
+  dono também cria restaurante e dono, sem ator, no mesmo ato atômico e com o mesmo literal `owner`
+  ([ADR 13.5.0001](../../adr/13_5_0001-self-signup-is-a-pending-record-until-the-email-is-confirmed.md)).
 - **Acrescentar dono a restaurante existente** é rota de plataforma separada — suporte quando os
   donos perdem o acesso, e recuperação dos restaurantes criados antes do provisionamento composto
   ([ADR 0.0.0014](../../adr/0_0_0014-restaurant-provisioning-creates-its-owner-in-one-unit.md) §3).
-- **São duas, e só duas, as rotas que emitem papel sem a composição de §3.4**, ambas exigindo
+- **São duas as rotas autenticadas que emitem papel sem a composição de §3.4**, ambas exigindo
   `manage_platform` e ambas emitindo o literal `owner` (idem, §3; supersessão parcial no
-  [ADR 2.4.0003](../../adr/2_4_0003-authorization-composition-at-boundary.md)). Rota nova que emita
+  [ADR 2.4.0003](../../adr/2_4_0003-authorization-composition-at-boundary.md)). A terceira é a
+  confirmação do cadastro público, sem ator, acima. Rota nova que emita
   papel fora da composição exige ADR próprio dizendo qual garantia gasta (ADR 2.4.0003 §5).
 - **Nenhuma rota emite `platform_admin`.** É essa a garantia real — não "a composição o proíbe"; o
   primeiro `platform_admin` é semeado fora da API, como raiz de confiança
@@ -570,7 +589,10 @@ id nem papel do dono) — fechar isso exigiria rever a unicidade global (idem, �
   funcionário com entrega em mãos, o link volta **uma vez** na resposta ao ator que acabou de ser
   autorizado com `manage_staff` e `manage_users` na unidade, e nunca mais
   ([ADR 3.5.0002](../../adr/3_5_0002-pending-account-and-setup-link-as-in-hand-credential.md) §2,
-  §5).
+  §5). **Segunda exceção:** a confirmação do cadastro público devolve o link a quem acabou de provar
+  o acesso à caixa do dono
+  ([ADR 13.5.0001](../../adr/13_5_0001-self-signup-is-a-pending-record-until-the-email-is-confirmed.md)
+  §4).
 - **Não existe senha provisória.** O gestor escolhe o canal (e-mail ou em mãos), não a credencial;
   a troca "obrigatória" é estrutural, porque o segredo entregue só define senha
   ([ADR 3.5.0002](../../adr/3_5_0002-pending-account-and-setup-link-as-in-hand-credential.md) §1–§2).
@@ -664,11 +686,11 @@ id nem papel do dono) — fechar isso exigiria rever a unicidade global (idem, �
 Pontos em que os insumos ratificados **não fixam** a regra. Nenhum é decidido aqui; cada um tem a
 sua âncora de origem.
 
-- **Autenticidade do ator fora da borda HTTP** — os use cases recusam o ator não **autorizado**,
-  não o ator forjado: um driver em processo que fabrique o identificador de um `platform_admin`
-  passa ([ADR 0.0.0020](../../adr/0_0_0020-identity-use-cases-authorize-their-own-target.md)
-  §Consequences). Ator de sistema ou delegado — issue #75; e o seed do primeiro `platform_admin`,
-  que não tem ator que o autorize, fica para a Stage que o criar.
+- **Autenticidade do ator nos use cases de identity** — para os outros BCs a fachada recusa o ator
+  forjado (§3.4), mas os use cases de identity recebem só o identificador: um driver em processo que
+  os chame direto com o de um `platform_admin` passa ([ADR 0.0.0020](../../adr/0_0_0020-identity-use-cases-authorize-their-own-target.md)
+  §Consequences). O seed do primeiro `platform_admin`, que não tem ator que o autorize, fica para a
+  Stage que o criar.
 - **Vincular login existente a registro de staff** (editar as unidades de um usuário entrou pela
   issue #328, §3.5) — o gerente ou dono que também trabalha na escala
   — issue #107; a regra de fim de vínculo a aplicar é a do

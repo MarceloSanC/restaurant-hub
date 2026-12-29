@@ -105,6 +105,8 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     "orders",
     "table_services",
     "dining_tables",
+    # Stage 13.3 — BC billing: a cobrança antes do pagamento, que ela referencia.
+    "subscription_charges",
     # Stage 13.2 — BC billing: o pagamento antes da assinatura, que ele referencia.
     "subscription_payments",
     "subscriptions",
@@ -118,6 +120,12 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     "couriers",
     # Stage 13.6 — BC identity: os módulos ligados, com FK para `restaurants`.
     "module_settings",
+    # Stage 13.5 — o cadastro público.
+    "signup_attempts",
+    "signups",
+    # Stage 10.3 — a ligação com o PDV, sem FK.
+    "pos_shop_links",
+    "pos_credentials",
 )
 
 

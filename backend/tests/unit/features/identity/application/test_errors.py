@@ -60,6 +60,8 @@ _DE_APLICACAO = frozenset(
         "RoleNotProvisionableError",
         # Stage 13.6 — outra edição dos módulos entrou antes.
         "ModuleSettingsVersionConflictError",
+        # Issue #75 — ator que nenhuma emissão de identity sustenta (ADR 0.0.0037).
+        "ActorNotIssuedError",
     }
 )
 
@@ -130,6 +132,8 @@ def test_modulo_declara_as_excecoes_esperadas() -> None:
         "LastOwnerError",
         # Stage 13.6 (ADR 13.6.0001).
         "ModuleSettingsVersionConflictError",
+        # Issue #75 — ator que identity não emitiu (ADR 0.0.0037).
+        "ActorNotIssuedError",
     }
 
 

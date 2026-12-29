@@ -41,7 +41,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, Request
 
 # --- billing (Stage 13.2) — adapters, o guard e os três use cases, num bloco próprio
 from restaurant_hub.features.billing.adapters.inbound.http import (
@@ -53,17 +53,36 @@ from restaurant_hub.features.billing.adapters.inbound.http import (
 from restaurant_hub.features.billing.adapters.inbound.http import (
     router as billing_router_module,
 )
+from restaurant_hub.features.billing.adapters.inbound.http import (
+    signup_router as billing_signup_router_module,
+)
 from restaurant_hub.features.billing.adapters.out.identity.local_access_guard import (
     LocalAccessGuard as BillingLocalAccessGuard,
+)
+from restaurant_hub.features.billing.adapters.out.identity.local_owner_accounts import (
+    LocalOwnerAccounts,
 )
 from restaurant_hub.features.billing.adapters.out.identity.local_restaurant_directory import (
     LocalRestaurantDirectory,
 )
+from restaurant_hub.features.billing.adapters.out.postgres.signup_repository import (
+    PostgresSignupRepository,
+)
 from restaurant_hub.features.billing.adapters.out.postgres.subscription_repository import (
     PostgresSubscriptionRepository,
 )
+from restaurant_hub.features.billing.adapters.out.security.signup_link_issuer import (
+    Sha256SignupLinkIssuer,
+)
+from restaurant_hub.features.billing.application.facade import (
+    BillingReadFacade,
+    BillingWriteAccessFacade,
+)
 from restaurant_hub.features.billing.application.ports.out.access_guard import (
     AccessGuard as BillingAccessGuard,
+)
+from restaurant_hub.features.billing.application.use_cases.confirm_signup import (
+    ConfirmSignupUseCase,
 )
 from restaurant_hub.features.billing.application.use_cases.get_subscription import (
     GetSubscriptionUseCase,
@@ -74,8 +93,38 @@ from restaurant_hub.features.billing.application.use_cases.list_subscriptions im
 from restaurant_hub.features.billing.application.use_cases.record_payment import (
     RecordPaymentUseCase,
 )
+from restaurant_hub.features.billing.application.use_cases.request_signup import (
+    RequestSignupUseCase,
+)
+from restaurant_hub.features.billing.domain.exceptions.errors import SubscriptionReadOnlyError
 from restaurant_hub.features.billing.domain.value_objects.money import Money
 from restaurant_hub.features.billing.domain.value_objects.plan import Plan
+from restaurant_hub.features.billing.domain.value_objects.signup_limits import (
+    SIGNUP_WINDOW,
+    SignupLimits,
+)
+
+# --- billing (Stage 13.3) — a cobrança pelo provedor de pagamento, num bloco próprio
+# isort: split
+from restaurant_hub.features.billing.adapters.inbound.http import (
+    payment_router as billing_payment_router_module,
+)
+from restaurant_hub.features.billing.adapters.inbound.http.payment_notice import (
+    NoticeAuthenticator,
+)
+from restaurant_hub.features.billing.adapters.out.asaas.asaas_client import AsaasClient
+from restaurant_hub.features.billing.adapters.out.asaas.asaas_payment_provider import (
+    AsaasPaymentProvider,
+)
+from restaurant_hub.features.billing.adapters.out.postgres.charge_repository import (
+    PostgresChargeRepository,
+)
+from restaurant_hub.features.billing.application.use_cases.handle_payment_notice import (
+    HandlePaymentNoticeUseCase,
+)
+from restaurant_hub.features.billing.application.use_cases.issue_charge import (
+    IssueChargeUseCase,
+)
 
 # --- catalog (Stage 9.1) — adapters, o guard e os três use cases, num bloco próprio
 from restaurant_hub.features.catalog.adapters.inbound.http import (
@@ -212,6 +261,7 @@ from restaurant_hub.features.identity.application.facade import (
     IdentityAccessFacade,
     IdentityFacade,
     IdentityRestaurantFacade,
+    IdentitySignupFacade,
     IdentityUnitFacade,
 )
 from restaurant_hub.features.identity.application.use_cases.authenticate_user import (
@@ -225,6 +275,9 @@ from restaurant_hub.features.identity.application.use_cases.change_account_statu
 )
 from restaurant_hub.features.identity.application.use_cases.change_unit_timezone import (
     ChangeUnitTimezoneUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.check_email_registered import (
+    CheckEmailRegisteredUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.create_unit import (
     CreateUnitUseCase,
@@ -262,6 +315,9 @@ from restaurant_hub.features.identity.application.use_cases.list_platform_restau
 from restaurant_hub.features.identity.application.use_cases.list_users import (
     ListUsersUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.open_restaurant import (
+    OpenRestaurantUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.provision_account import (
     ProvisionAccountUseCase,
 )
@@ -298,6 +354,7 @@ from restaurant_hub.features.identity.application.use_cases.update_module_settin
 from restaurant_hub.features.identity.application.use_cases.update_user_access import (
     UpdateUserAccessUseCase,
 )
+from restaurant_hub.features.identity.domain.value_objects.permission import Permission
 
 # --- inventory (Stages 9.2 e 9.4) — adapters, o guard e os use cases, num bloco próprio
 from restaurant_hub.features.inventory.adapters.inbound.http import (
@@ -447,7 +504,7 @@ from restaurant_hub.features.ordering.application.use_cases.update_table import 
     UpdateTableUseCase,
 )
 
-# --- pos (Stage 10.1) — adapters, o guard e os use cases, num bloco próprio
+# --- pos (Stages 10.1 e 10.3) — adapters, o guard e os use cases, num bloco próprio
 from restaurant_hub.features.pos.adapters.inbound.http import (
     dependencies as pos_dependencies_module,
 )
@@ -457,21 +514,56 @@ from restaurant_hub.features.pos.adapters.inbound.http import (
 from restaurant_hub.features.pos.adapters.inbound.http import (
     router as pos_router_module,
 )
+from restaurant_hub.features.pos.adapters.out.eyemobile.eyemobile_client import EyemobileClient
+from restaurant_hub.features.pos.adapters.out.eyemobile.eyemobile_sales_feed import (
+    EyemobileSalesFeed,
+)
+from restaurant_hub.features.pos.adapters.out.fernet.credential_cipher import CredentialCipher
 from restaurant_hub.features.pos.adapters.out.identity.local_access_guard import (
     LocalAccessGuard as PosLocalAccessGuard,
+)
+from restaurant_hub.features.pos.adapters.out.identity.local_unit_timezone_reader import (
+    LocalUnitTimezoneReader as PosLocalUnitTimezoneReader,
+)
+from restaurant_hub.features.pos.adapters.out.postgres.pos_credential_repository import (
+    PostgresPosCredentialRepository,
 )
 from restaurant_hub.features.pos.adapters.out.postgres.sales_day_repository import (
     PostgresSalesDayRepository,
 )
+from restaurant_hub.features.pos.adapters.out.postgres.shop_link_repository import (
+    PostgresShopLinkRepository,
+)
 from restaurant_hub.features.pos.application.ports.out.access_guard import (
     AccessGuard as PosAccessGuard,
+)
+from restaurant_hub.features.pos.application.use_cases.delete_pos_credentials import (
+    DeletePosCredentialsUseCase,
 )
 from restaurant_hub.features.pos.application.use_cases.import_sales_file import (
     ImportSalesFileUseCase,
 )
+from restaurant_hub.features.pos.application.use_cases.link_unit_shop import (
+    LinkUnitShopUseCase,
+)
+from restaurant_hub.features.pos.application.use_cases.list_pos_shops import (
+    ListPosShopsUseCase,
+)
+from restaurant_hub.features.pos.application.use_cases.read_pos_connection import (
+    ReadPosConnectionUseCase,
+)
 from restaurant_hub.features.pos.application.use_cases.read_sales_day import ReadSalesDayUseCase
 from restaurant_hub.features.pos.application.use_cases.read_sales_month import (
     ReadSalesMonthUseCase,
+)
+from restaurant_hub.features.pos.application.use_cases.save_pos_credentials import (
+    SavePosCredentialsUseCase,
+)
+from restaurant_hub.features.pos.application.use_cases.sync_sales import (
+    SyncSalesUseCase,
+)
+from restaurant_hub.features.pos.application.use_cases.unlink_unit_shop import (
+    UnlinkUnitShopUseCase,
 )
 
 # --- scheduling (Stages 4.4 e 4.5) — adapters, o guard e os sete use cases, num bloco próprio
@@ -626,7 +718,17 @@ from restaurant_hub.features.staff.application.use_cases.unlink_login import (
     UnlinkLoginUseCase,
 )
 
-# --- timeclock (Stage 7.4) — adapters, o guard e os use cases, num bloco próprio; sem rota
+# --- timeclock (Stage 7.4) — adapters, o guard e os use cases, num bloco próprio; a borda HTTP
+# é da Stage 7.5
+from restaurant_hub.features.timeclock.adapters.inbound.http import (
+    dependencies as timeclock_dependencies_module,
+)
+from restaurant_hub.features.timeclock.adapters.inbound.http import (
+    error_handlers as timeclock_error_handlers_module,
+)
+from restaurant_hub.features.timeclock.adapters.inbound.http import (
+    router as timeclock_router_module,
+)
 from restaurant_hub.features.timeclock.adapters.out.controlid.configured_sources import (
     ConfiguredSources,
 )
@@ -685,9 +787,16 @@ from restaurant_hub.shared.infrastructure.config.settings import Settings, get_s
 from restaurant_hub.shared.infrastructure.database.connection import build_engine
 from restaurant_hub.shared.infrastructure.database.health_check import DatabaseHealthCheck
 from restaurant_hub.shared.infrastructure.email.console_sender import ConsoleSender
+from restaurant_hub.shared.infrastructure.http.write_gate import WriteGate
 from restaurant_hub.shared.infrastructure.uuid_generator.uuid4_generator import (
     Uuid4Generator,
 )
+
+# O RHiD é lido dentro de uma requisição (ADR 7.5.0001): fora do ar, a resposta sai em até 41 s.
+# A página menor que o teto do RHiD é o que cabe nesse tempo; quem chama repete com `has_more`.
+_RHID_TIMEOUT_SECONDS = 20.0
+_RHID_ATTEMPTS = 2
+_RHID_PAGE_LIMIT = 10_000
 
 
 @dataclass
@@ -847,6 +956,13 @@ class ApplicationDependencies:
     pos_import_sales_file: ImportSalesFileUseCase
     pos_read_sales_day: ReadSalesDayUseCase
     pos_read_sales_month: ReadSalesMonthUseCase
+    pos_delete_pos_credentials: DeletePosCredentialsUseCase
+    pos_link_unit_shop: LinkUnitShopUseCase
+    pos_list_pos_shops: ListPosShopsUseCase
+    pos_read_pos_connection: ReadPosConnectionUseCase
+    pos_save_pos_credentials: SavePosCredentialsUseCase
+    pos_sync_sales: SyncSalesUseCase
+    pos_unlink_unit_shop: UnlinkUnitShopUseCase
     # Anotado com o port, como o guard dos outros BCs: é o consumido pela borda.
     pos_access_guard: PosAccessGuard
 
@@ -870,6 +986,13 @@ class ApplicationDependencies:
     billing_record_payment: RecordPaymentUseCase
     # Anotado com o port, como o guard dos outros BCs.
     billing_access_guard: BillingAccessGuard
+    # Stage 13.5 — cadastro público. Montado sempre; as rotas, só com `signup_enabled`.
+    billing_request_signup: RequestSignupUseCase
+    billing_confirm_signup: ConfirmSignupUseCase
+    signup_enabled: bool
+    # Stage 13.4: o ponto único que fecha a escrita do restaurante suspenso; `None` com o
+    # bloqueio desligado na configuração (ADR 13.4.0001).
+    billing_write_gate: WriteGate | None
 
     # --- timeclock (Stage 7.4) -----------------------------------------------
     timeclock_get_attendance: GetAttendanceUseCase
@@ -903,6 +1026,11 @@ class ApplicationDependencies:
     inventory_preview_invoice: PreviewInvoiceUseCase
     inventory_receive_invoice: ReceiveInvoiceUseCase
     inventory_reverse_invoice: ReverseInvoiceUseCase
+    # Stage 13.3 — a cobrança pelo provedor. As duas de baixo são `None` sem credencial, e a
+    # rota do aviso então não existe.
+    billing_issue_charge: IssueChargeUseCase
+    billing_handle_payment_notice: HandlePaymentNoticeUseCase | None
+    billing_notice_authenticator: NoticeAuthenticator | None
 
     # --- operação (issue #329) -----------------------------------------------
     # A sonda do `GET /health`, com `Engine` próprio (ADR 0.0.0033).
@@ -934,6 +1062,8 @@ class HttpWiring:
     routers: tuple[APIRouter, ...]
     register_error_handlers: tuple[Callable[[FastAPI], None], ...]
     dependency_overrides: dict[Callable[..., Any], Callable[..., Any]]
+    # Stage 13.4: roda antes de toda rota dos routers acima; `None` desligado.
+    write_gate: WriteGate | None
 
 
 def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
@@ -1108,6 +1238,13 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         access=IdentityAccessFacade(authorize_action=authorize_action),
         authenticate_request=guard.authenticate_principal,
     )
+    # A ligação com o PDV (Stage 10.3): a cifra lê as chaves do servidor aqui, e a malformada
+    # derruba o boot; sem nenhuma, só a ligação fica de fora (ADR 10.3.0001).
+    pos_credentials = PostgresPosCredentialRepository(
+        engine, CredentialCipher(cfg.pos_credential_keys.get_secret_value())
+    )
+    pos_shop_links = PostgresShopLinkRepository(engine)
+    pos_feed = EyemobileSalesFeed(EyemobileClient(base_url=cfg.eyemobile_base_url))
 
     # Ordering (Stage 11.2): os três repositórios sobre o **mesmo** `Engine`, e o `AccessGuard`
     # sobre a mesma decisão de acesso dos outros BCs. O `InformedMenu` é provisório: a Stage 11.4 o
@@ -1123,8 +1260,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
 
     # Billing (Stage 13.2): o repositório sobre o **mesmo** `Engine`, o `AccessGuard` sobre a
     # mesma decisão de acesso, e os restaurantes pela fachada de identity, sobre os **mesmos**
-    # repositórios das rotas dela. O plano é a configuração, conferida pelo domínio no boot. A
-    # `BillingReadFacade` não é montada aqui: o primeiro consumidor é a Stage 13.4.
+    # repositórios das rotas dela. O plano é a configuração, conferida pelo domínio no boot.
     billing_subscriptions = PostgresSubscriptionRepository(engine)
     billing_restaurants = LocalRestaurantDirectory(
         IdentityRestaurantFacade(ReadRestaurantDirectoryUseCase(restaurants, units))
@@ -1133,10 +1269,41 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         unit_price=Money(cfg.billing_unit_price) if cfg.billing_unit_price is not None else None,
         trial_days=cfg.billing_trial_days,
         overdue_grace_days=cfg.billing_overdue_grace_days,
+        blocks_writes=cfg.billing_blocks_writes,
     )
     billing_access_guard = BillingLocalAccessGuard(
         access=IdentityAccessFacade(authorize_action=authorize_action),
         authenticate_request=guard.authenticate_principal,
+    )
+    # Stage 13.3: sem a credencial do Asaas não há provedor. Só uma das duas variáveis é recusada
+    # no boot, em `deployment_guard.py`.
+    billing_charges = PostgresChargeRepository(engine)
+    billing_provider = (
+        AsaasPaymentProvider(AsaasClient(cfg.asaas_api_key.get_secret_value()))
+        if cfg.asaas_api_key is not None
+        else None
+    )
+
+    # Stage 13.4: o restaurante é o do token, lido pelo **mesmo** guard das rotas, e quem responde
+    # se ele grava é billing. Desligado, não existe porta: nem a leitura da assinatura acontece.
+    billing_write_access = BillingWriteAccessFacade(
+        BillingReadFacade(billing_subscriptions, billing_plan, clock)
+    )
+
+    def confirm_restaurant_account(request: Request) -> None:
+        """401 se a conta não vale mais. A permissão é a que todo papel do restaurante detém."""
+        actor = guard.authenticate(request)
+        guard.authorize(actor, Permission.VIEW_MODULE_SETTINGS, tenant_id=actor.claims.tenant_id)
+
+    billing_write_gate = (
+        WriteGate(
+            tenant_of=lambda request: guard.authenticate_principal(request).tenant_id,
+            accepts_writes=billing_write_access.accepts_writes,
+            confirm_account=confirm_restaurant_account,
+            refusal=SubscriptionReadOnlyError,
+        )
+        if billing_plan.blocks_writes
+        else None
     )
 
     # Timeclock (Stage 7.4): três repositórios sobre o **mesmo** `Engine`, o relógio do RHiD sobre
@@ -1144,9 +1311,10 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     # fachada do vizinho e os **mesmos** repositórios que servem as rotas dele.
     timeclock_catalog = ConfiguredSources.from_declarations(cfg.timeclock_sources)
     timeclock_source = RhidTimeRecordSource(
-        client=RhidClient(),
+        client=RhidClient(timeout_seconds=_RHID_TIMEOUT_SECONDS, attempts=_RHID_ATTEMPTS),
         resolve_config=timeclock_catalog.resolve,
         person_key=timeclock_catalog.person_key(cfg.timeclock_person_key),
+        page_limit=_RHID_PAGE_LIMIT,
     )
     timeclock_records = PostgresTimeRecordRepository(engine)
     timeclock_links = PostgresClockPersonLinkRepository(engine)
@@ -1179,6 +1347,29 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     inventory_invoices = PostgresInvoiceRepository(engine)
     inventory_links = PostgresSupplierItemLinkRepository(engine)
     inventory_invoice_reader = XmlInvoiceReader()
+
+    # Cadastro público (Stage 13.5): os cadastros sobre o **mesmo** `Engine`, e a conta do dono pela
+    # fachada de identity, sobre os **mesmos** repositórios e a mesma unidade de trabalho das rotas
+    # dela.
+    billing_signups = PostgresSignupRepository(engine)
+    billing_signup_links = Sha256SignupLinkIssuer()
+    billing_owner_accounts = LocalOwnerAccounts(
+        IdentitySignupFacade(
+            check_email=CheckEmailRegisteredUseCase(users=users),
+            open_restaurant=OpenRestaurantUseCase(
+                restaurants=restaurants,
+                users=users,
+                hasher=hasher,
+                tokens=setup_tokens,
+                token_issuer=setup_token_issuer,
+                id_generator=id_generator,
+                clock=clock,
+                invitation_ttl=invitation_ttl,
+                base_url=cfg.app_base_url,
+                unit_of_work=identity_unit_of_work,
+            ),
+        )
+    )
 
     return ApplicationDependencies(
         identity_authenticate_user=AuthenticateUserUseCase(
@@ -1556,6 +1747,37 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         ),
         pos_read_sales_day=ReadSalesDayUseCase(sales=pos_sales, guard=pos_access_guard),
         pos_read_sales_month=ReadSalesMonthUseCase(sales=pos_sales, guard=pos_access_guard),
+        pos_delete_pos_credentials=DeletePosCredentialsUseCase(
+            credentials=pos_credentials, guard=pos_access_guard
+        ),
+        pos_link_unit_shop=LinkUnitShopUseCase(
+            credentials=pos_credentials,
+            links=pos_shop_links,
+            feed=pos_feed,
+            clock=clock,
+            guard=pos_access_guard,
+        ),
+        pos_list_pos_shops=ListPosShopsUseCase(
+            credentials=pos_credentials, feed=pos_feed, guard=pos_access_guard
+        ),
+        pos_read_pos_connection=ReadPosConnectionUseCase(
+            credentials=pos_credentials, links=pos_shop_links, guard=pos_access_guard
+        ),
+        pos_save_pos_credentials=SavePosCredentialsUseCase(
+            credentials=pos_credentials, clock=clock, guard=pos_access_guard
+        ),
+        pos_sync_sales=SyncSalesUseCase(
+            credentials=pos_credentials,
+            links=pos_shop_links,
+            timezones=PosLocalUnitTimezoneReader(
+                IdentityUnitFacade(get_unit_timezone=GetUnitTimezoneUseCase(units=units))
+            ),
+            feed=pos_feed,
+            sales=pos_sales,
+            clock=clock,
+            guard=pos_access_guard,
+        ),
+        pos_unlink_unit_shop=UnlinkUnitShopUseCase(links=pos_shop_links, guard=pos_access_guard),
         pos_access_guard=pos_access_guard,
         ordering_change_order_status=ChangeOrderStatusUseCase(
             orders=ordering_orders,
@@ -1634,6 +1856,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             guard=billing_access_guard,
         ),
         billing_access_guard=billing_access_guard,
+        billing_write_gate=billing_write_gate,
         timeclock_get_attendance=GetAttendanceUseCase(
             schedule=timeclock_schedule,
             staff=timeclock_staff,
@@ -1648,9 +1871,12 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             config=timeclock_config, guard=timeclock_access_guard
         ),
         timeclock_link_clock_person=LinkClockPersonUseCase(
+            source=timeclock_source,
+            catalog=timeclock_catalog,
             records=timeclock_records,
             links=timeclock_links,
             staff=timeclock_staff,
+            timezones=timeclock_timezones,
             guard=timeclock_access_guard,
         ),
         timeclock_list_clock_people=ListClockPeopleUseCase(
@@ -1755,6 +1981,52 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             invoices=inventory_invoices,
             clock=clock,
             guard=inventory_access_guard,
+        ),
+        billing_request_signup=RequestSignupUseCase(
+            signups=billing_signups,
+            accounts=billing_owner_accounts,
+            link_issuer=billing_signup_links,
+            email_sender=sender,
+            id_generator=id_generator,
+            clock=clock,
+            limits=SignupLimits(
+                per_origin=cfg.signup_max_per_origin,
+                per_email=cfg.signup_max_per_email,
+                window=SIGNUP_WINDOW,
+            ),
+            link_ttl=invitation_ttl,
+            terms_version=cfg.signup_terms_version,
+            base_url=cfg.app_base_url,
+        ),
+        billing_confirm_signup=ConfirmSignupUseCase(
+            signups=billing_signups,
+            accounts=billing_owner_accounts,
+            link_issuer=billing_signup_links,
+            plan=billing_plan,
+            clock=clock,
+        ),
+        signup_enabled=cfg.signup_enabled,
+        billing_issue_charge=IssueChargeUseCase(
+            subscriptions=billing_subscriptions,
+            restaurants=billing_restaurants,
+            plan=billing_plan,
+            clock=clock,
+            guard=billing_access_guard,
+            charges=billing_charges,
+            id_generator=id_generator,
+            provider=billing_provider,
+        ),
+        billing_handle_payment_notice=(
+            HandlePaymentNoticeUseCase(
+                charges=billing_charges, provider=billing_provider, plan=billing_plan, clock=clock
+            )
+            if billing_provider is not None
+            else None
+        ),
+        billing_notice_authenticator=(
+            NoticeAuthenticator(cfg.asaas_webhook_token.get_secret_value())
+            if cfg.asaas_webhook_token is not None
+            else None
         ),
         database_health_check=DatabaseHealthCheck(cfg.database_url),
     )
@@ -1932,6 +2204,13 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             pos_router_module._get_import_sales_file: lambda: deps.pos_import_sales_file,
             pos_router_module._get_read_sales_day: lambda: deps.pos_read_sales_day,
             pos_router_module._get_read_sales_month: lambda: deps.pos_read_sales_month,
+            pos_router_module._get_delete_pos_credentials: lambda: deps.pos_delete_pos_credentials,
+            pos_router_module._get_link_unit_shop: lambda: deps.pos_link_unit_shop,
+            pos_router_module._get_list_pos_shops: lambda: deps.pos_list_pos_shops,
+            pos_router_module._get_read_pos_connection: lambda: deps.pos_read_pos_connection,
+            pos_router_module._get_save_pos_credentials: lambda: deps.pos_save_pos_credentials,
+            pos_router_module._get_sync_sales: lambda: deps.pos_sync_sales,
+            pos_router_module._get_unlink_unit_shop: lambda: deps.pos_unlink_unit_shop,
         }
     )
 
@@ -2007,6 +2286,61 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
         }
     )
 
+    # Cadastro público (Stage 13.5): desligado, o router não é montado e a rota não existe.
+    optional_routers: tuple[APIRouter, ...] = ()
+    if deps.signup_enabled:
+        optional_routers = (billing_signup_router_module.router,)
+        overrides.update(
+            {
+                billing_signup_router_module._get_request_signup: (
+                    lambda: deps.billing_request_signup
+                ),
+                billing_signup_router_module._get_confirm_signup: (
+                    lambda: deps.billing_confirm_signup
+                ),
+            }
+        )
+
+    # Billing (Stage 13.3): a rota do dono existe sempre; a do aviso, só com a credencial.
+    overrides[billing_payment_router_module._get_issue_charge] = lambda: deps.billing_issue_charge
+    billing_notice_routers: tuple[APIRouter, ...] = ()
+    if deps.billing_handle_payment_notice is not None:
+        overrides.update(
+            {
+                billing_payment_router_module._get_handle_payment_notice: (
+                    lambda: deps.billing_handle_payment_notice
+                ),
+                billing_payment_router_module.get_notice_authenticator: (
+                    lambda: deps.billing_notice_authenticator
+                ),
+            }
+        )
+        billing_notice_routers = (billing_payment_router_module.notice_router,)
+
+    # Timeclock (Stage 7.5): o guard e os use cases, um a um.
+    overrides.update(
+        {
+            timeclock_dependencies_module.get_access_guard: lambda: deps.timeclock_access_guard,
+            timeclock_router_module._get_get_attendance: lambda: deps.timeclock_get_attendance,
+            timeclock_router_module._get_get_tolerances: lambda: deps.timeclock_get_tolerances,
+            timeclock_router_module._get_link_clock_person: lambda: (
+                deps.timeclock_link_clock_person
+            ),
+            timeclock_router_module._get_list_clock_people: lambda: (
+                deps.timeclock_list_clock_people
+            ),
+            timeclock_router_module._get_sync_time_records: lambda: (
+                deps.timeclock_sync_time_records
+            ),
+            timeclock_router_module._get_unlink_clock_person: lambda: (
+                deps.timeclock_unlink_clock_person
+            ),
+            timeclock_router_module._get_update_tolerances: lambda: (
+                deps.timeclock_update_tolerances
+            ),
+        }
+    )
+
     return HttpWiring(
         routers=(
             router_module.router,
@@ -2019,6 +2353,10 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             billing_router_module.router,
             delivery_router_module.router,
             inventory_invoices_router_module.router,
+            *optional_routers,
+            billing_payment_router_module.router,
+            *billing_notice_routers,
+            timeclock_router_module.router,
         ),
         register_error_handlers=(
             error_handlers_module.register_identity_error_handlers,
@@ -2030,6 +2368,8 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             ordering_error_handlers_module.register_ordering_error_handlers,
             billing_error_handlers_module.register_billing_error_handlers,
             delivery_error_handlers_module.register_delivery_error_handlers,
+            timeclock_error_handlers_module.register_timeclock_error_handlers,
         ),
         dependency_overrides=overrides,
+        write_gate=deps.billing_write_gate,
     )

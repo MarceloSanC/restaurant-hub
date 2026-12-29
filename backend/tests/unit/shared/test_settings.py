@@ -204,3 +204,32 @@ def test_preco_da_unidade_malformado_e_recusado(monkeypatch: pytest.MonkeyPatch)
 
     with pytest.raises(ValueError, match="billing_unit_price"):
         Settings(_env_file=None)
+
+
+def test_o_cadastro_publico_nasce_desligado_e_e_ligado_pelo_ambiente(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for nome in ("SIGNUP_ENABLED", "SIGNUP_TERMS_VERSION"):
+        monkeypatch.delenv(nome, raising=False)
+    padrao = Settings(_env_file=None)
+    assert (padrao.signup_enabled, padrao.signup_terms_version) == (False, "")
+
+    monkeypatch.setenv("SIGNUP_ENABLED", "true")
+    monkeypatch.setenv("SIGNUP_TERMS_VERSION", "2027-01")
+    ligado = Settings(_env_file=None)
+    assert (ligado.signup_enabled, ligado.signup_terms_version) == (True, "2027-01")
+
+
+@pytest.mark.parametrize("nome", ["asaas_api_key", "asaas_webhook_token"])
+def test_credencial_do_asaas_vazia_e_nao_definida_e_nunca_sai_no_repr(
+    monkeypatch: pytest.MonkeyPatch, nome: str
+) -> None:
+    """Stage 13.3 — sem default: a credencial só vem da configuração do servidor."""
+    assert Settings.model_fields[nome].default is None
+    monkeypatch.setenv(nome.upper(), "  ")
+    assert getattr(Settings(_env_file=None), nome) is None
+
+    monkeypatch.setenv(nome.upper(), " $aact_segredo\n")
+    settings = Settings(_env_file=None)
+    assert getattr(settings, nome).get_secret_value() == "$aact_segredo"
+    assert "segredo" not in repr(settings) + str(settings.model_dump())

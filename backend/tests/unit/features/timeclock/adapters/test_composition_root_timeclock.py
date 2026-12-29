@@ -1,5 +1,6 @@
-"""O wiring de timeclock: um engine, um guard e uma configuração."""
+"""O wiring de timeclock: um engine, um guard, uma configuração e a borda."""
 
+import inspect
 import json
 import pathlib
 
@@ -7,7 +8,12 @@ import pytest
 
 from restaurant_hub.composition_root import (
     ApplicationDependencies,
+    build_http_wiring,
     wire_dependencies,
+)
+from restaurant_hub.features.timeclock.adapters.inbound.http import dependencies, router
+from restaurant_hub.features.timeclock.adapters.inbound.http.error_handlers import (
+    register_timeclock_error_handlers,
 )
 from restaurant_hub.features.timeclock.adapters.out.controlid.rhid_time_record_source import (
     RhidTimeRecordSource,
@@ -83,6 +89,40 @@ def test_o_adapter_resolve_a_fonte_pelo_mesmo_catalogo(deps: ApplicationDependen
 
     assert isinstance(sync._source, RhidTimeRecordSource)
     assert sync._source._resolve_config == sync._catalog.resolve  # type: ignore[attr-defined]
+
+
+def test_o_relogio_fora_do_ar_responde_dentro_do_tempo_de_uma_requisicao(
+    deps: ApplicationDependencies,
+) -> None:
+    """Cada tentativa espera o prazo inteiro: o produto é o que a pessoa espera na tela."""
+    client = deps.timeclock_sync_time_records._source._client  # type: ignore[attr-defined]
+
+    assert client._timeout * client._attempts <= 45  # noqa: PLR2004
+
+
+def test_o_router_e_o_mapa_de_erros_estao_montados(deps: ApplicationDependencies) -> None:
+    wiring = build_http_wiring(deps)
+
+    assert router.router in wiring.routers
+    assert register_timeclock_error_handlers in wiring.register_error_handlers
+
+
+def test_todo_provedor_da_borda_tem_o_seu_objeto(deps: ApplicationDependencies) -> None:
+    overrides = build_http_wiring(deps).dependency_overrides
+    providers = {
+        name.removeprefix("_get_"): provider
+        for name, provider in inspect.getmembers(router, inspect.isfunction)
+        if name.startswith("_get_")
+    }
+
+    assert set(providers) == _names()
+    for name, provider in providers.items():
+        with pytest.raises(RuntimeError, match=f"{_PREFIX}{name}"):
+            provider()
+        assert overrides[provider]() is getattr(deps, f"{_PREFIX}{name}")
+    with pytest.raises(RuntimeError, match="timeclock_access_guard"):
+        dependencies.get_access_guard()
+    assert overrides[dependencies.get_access_guard]() is deps.timeclock_access_guard
 
 
 @pytest.mark.parametrize("key", ["", "curta"])

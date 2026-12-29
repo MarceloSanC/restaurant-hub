@@ -32,3 +32,10 @@ class InvalidSalesDayError(PosError):
 
     def __init__(self, reason: str) -> None:
         super().__init__(f"dia de venda inválido: {reason}")
+
+
+class InvalidPosCredentialsError(PosError):
+    """A chave do PDV não tem a forma de uma chave. A mensagem nunca traz o valor."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"chave do PDV inválida: {reason}")

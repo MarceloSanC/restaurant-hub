@@ -20,13 +20,20 @@ from restaurant_hub.features.pos.adapters.inbound.http.dependencies import (
 from restaurant_hub.features.pos.adapters.inbound.http.error_handlers import (
     register_pos_error_handlers,
 )
-from restaurant_hub.features.pos.application.errors import SalesFileTooLargeError
+from restaurant_hub.features.pos.application.errors import (
+    SalesFeedBusyError,
+    SalesFeedCredentialsRefusedError,
+    SalesFeedUnavailableError,
+    SalesFeedUnexpectedAnswerError,
+    SalesFileTooLargeError,
+)
 from restaurant_hub.features.pos.application.ports.out.access_guard import AuthorizedScope
-from tests.contract.features.pos.support import T1, U1
+from tests.contract.features.pos.support import D1, D2, T1, U1, sales_day, sold
 from tests.fakes.features.pos.in_memory_access_guard import (
     FakeAuthenticationRejected,
     FakeAuthorizationRejected,
 )
+from tests.fakes.features.pos.in_memory_sales_feed import FeedSale
 from tests.unit.features.pos.application.support import World, sheet
 
 pytestmark = pytest.mark.unit
@@ -35,11 +42,37 @@ _ANA = {"Authorization": "Bearer ana"}
 _SALES = "/units/u1/sales"
 _SHEET = sheet("01/12/2026;1;Café;0,5;13,9", "01/12/2026;2;Pão;1;0,10")
 
+_CONNECTION = "/pos/connection"
+_SHOP = "/units/u1/pos-shop"
+_KEYS = {"access_key": "chave-nova", "secret_key": "segredo-novo"}
+
 _ROUTES: dict[str, tuple[str, str]] = {
     "import_sales_file": ("POST", f"{_SALES}/imports"),
     "read_sales_day": ("GET", f"{_SALES}/days/2026-12-01"),
     "read_sales_month": ("GET", f"{_SALES}?month=2026-12"),
+    "sync_sales": ("POST", f"{_SALES}/syncs"),
+    "read_pos_connection": ("GET", _CONNECTION),
+    "save_pos_credentials": ("PUT", f"{_CONNECTION}/credentials"),
+    "delete_pos_credentials": ("DELETE", f"{_CONNECTION}/credentials"),
+    "list_pos_shops": ("GET", "/pos/shops"),
+    "link_unit_shop": ("PUT", _SHOP),
+    "unlink_unit_shop": ("DELETE", _SHOP),
 }
+_BODIES: dict[str, dict[str, Any]] = {
+    "import_sales_file": {"content": _SHEET},
+    "sync_sales": {"json": {"first_day": "2026-12-01", "last_day": "2026-12-02"}},
+    "save_pos_credentials": {"json": _KEYS},
+    "link_unit_shop": {"json": {"shop_id": "loja-2"}},
+}
+_OF_UNIT = sorted(name for name, (_, path) in _ROUTES.items() if "/u1/" in path)
+_TENANT = "authorize_tenant(manage_pos_connection,{})"
+
+
+def _authorization(name: str, tenant: str | None) -> str:
+    if name not in _OF_UNIT:
+        return _TENANT.format(tenant)
+    permission = "manage_pos_connection" if name.endswith("unit_shop") else "manage_sales"
+    return f"authorize({permission},{tenant},u1)"
 
 
 @pytest.fixture
@@ -71,8 +104,7 @@ def client(world: World) -> Iterator[TestClient]:
 
 def _call(client: TestClient, name: str, headers: dict[str, str] = _ANA) -> Response:
     method, path = _ROUTES[name]
-    content = _SHEET if method == "POST" else None
-    response: Response = client.request(method, path, content=content, headers=headers)
+    response: Response = client.request(method, path, headers=headers, **_BODIES.get(name, {}))
     return response
 
 
@@ -128,11 +160,11 @@ def test_a_rota_autoriza_e_o_use_case_autoriza_de_novo(
     _call(client, "import_sales_file")
     world.guard.calls.clear()
 
-    assert _call(client, name).status_code == HTTPStatus.OK
+    assert _call(client, name).is_success
     assert world.guard.calls == [
         "authenticate",
-        "authorize(manage_sales,None,u1)",
-        "authorize(manage_sales,t1,u1)",
+        _authorization(name, None),
+        _authorization(name, "t1"),
     ]
 
 
@@ -140,19 +172,24 @@ def test_a_rota_autoriza_e_o_use_case_autoriza_de_novo(
 def test_sem_credencial_401_e_sem_permissao_403(
     client: TestClient, world: World, name: str
 ) -> None:
+    before = (dict(world.credentials.stored), dict(world.links.stored))
     assert _call(client, name, {}).status_code == HTTPStatus.UNAUTHORIZED
-    world.guard.grants.clear()
+    world.revoke()
     assert _call(client, name).status_code == HTTPStatus.FORBIDDEN
     assert world.sales.stored == {}
+    assert (world.credentials.stored, world.links.stored) == before
+    assert world.feed.calls == []
 
 
-@pytest.mark.parametrize("name", sorted(_ROUTES))
+@pytest.mark.parametrize("name", _OF_UNIT)
 @pytest.mark.parametrize("unit", ["%00", "%20"])
 def test_unidade_malformada_e_422_antes_do_guard(
     client: TestClient, world: World, name: str, unit: str
 ) -> None:
     method, path = _ROUTES[name]
-    response = client.request(method, path.replace("u1", unit), headers=_ANA)
+    response = client.request(
+        method, path.replace("u1", unit), headers=_ANA, **_BODIES.get(name, {})
+    )
 
     assert (response.status_code, response.json()["code"]) == (422, "invalid_identifier")
     assert world.guard.calls == ["authenticate"]
@@ -231,3 +268,115 @@ def test_o_openapi_declara_o_corpo_csv(client: TestClient) -> None:
     assert operation["requestBody"]["required"] is True
     assert set(operation["requestBody"]["content"]) == {"text/csv"}
     assert [parameter["name"] for parameter in operation["parameters"]] == ["unit_id"]
+
+
+def test_a_situacao_da_ligacao_nunca_traz_a_chave(client: TestClient, world: World) -> None:
+    saved = _call(client, "save_pos_credentials")
+    connection = _call(client, "read_pos_connection")
+
+    assert (saved.status_code, saved.content) == (HTTPStatus.NO_CONTENT, b"")
+    assert connection.json() == {
+        "connected": True,
+        "saved_at": "2026-12-28T09:30:15.123456Z",
+        "links": [
+            {
+                "unit_id": "u1",
+                "shop_id": "loja-1",
+                "shop_name": "Centro",
+                "linked_at": "2026-12-28T09:30:15.123456Z",
+            }
+        ],
+    }
+
+    assert _call(client, "delete_pos_credentials").status_code == HTTPStatus.NO_CONTENT
+    assert _call(client, "unlink_unit_shop").status_code == HTTPStatus.NO_CONTENT
+    assert _call(client, "read_pos_connection").json() == {
+        "connected": False,
+        "saved_at": None,
+        "links": [],
+    }
+
+
+def test_listar_ligar_e_sincronizar(client: TestClient, world: World) -> None:
+    world.feed.sales = [FeedSale("loja-2", D1, (sold("1", "2", "20"),))]
+    world.sales.replace_days(T1, U1, [sales_day(D2, sold("1"))])
+
+    assert _call(client, "list_pos_shops").json() == {
+        "shops": [
+            {"shop_id": "loja-1", "name": "Centro", "active": True},
+            {"shop_id": "loja-2", "name": "Praia", "active": False},
+        ]
+    }
+    assert _call(client, "link_unit_shop").json() == {
+        "unit_id": "u1",
+        "shop_id": "loja-2",
+        "shop_name": "Praia",
+        "linked_at": "2026-12-28T09:30:15.123456Z",
+    }
+    assert _call(client, "sync_sales").json() == {
+        "days": [{"day": "2026-12-01", "replaced": False, "product_count": 1, "amount": "20.00"}],
+        "kept_days": ["2026-12-02"],
+        "refund_count": 0,
+        "unmatched_sale_count": 0,
+    }
+
+
+@pytest.mark.parametrize(
+    ("name", "body"),
+    [
+        ("save_pos_credentials", {"access_key": "chave-nova"}),
+        ("save_pos_credentials", {**_KEYS, "outra": "chave-nova"}),
+        ("save_pos_credentials", {"access_key": "chave nova", "secret_key": "segredo-novo"}),
+        ("save_pos_credentials", {"access_key": "chave-nova" * 51, "secret_key": "segredo-novo"}),
+        ("link_unit_shop", {"shop_id": ""}),
+        ("link_unit_shop", {"shop_id": "x" * 201}),
+        ("sync_sales", {"first_day": "2026-12-01"}),
+        ("sync_sales", {"first_day": 1, "last_day": 1}),
+        ("sync_sales", {"first_day": "2026-12-01T00:00:00", "last_day": "2026-12-01"}),
+        ("sync_sales", {"first_day": "2026-02-30", "last_day": "2026-03-01"}),
+        ("sync_sales", {"first_day": "20261201", "last_day": "20261201"}),
+        ("sync_sales", {"first_day": "2026-12-02", "last_day": "2026-12-01"}),
+    ],
+)
+def test_corpo_malformado_e_422_e_nada_acontece(
+    client: TestClient, world: World, name: str, body: dict[str, Any]
+) -> None:
+    before = (dict(world.credentials.stored), dict(world.links.stored))
+    method, path = _ROUTES[name]
+
+    response = client.request(method, path, json=body, headers=_ANA)
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert (world.credentials.stored, world.links.stored) == before
+    assert (world.sales.stored, world.feed.calls) == ({}, [])
+
+
+@pytest.mark.parametrize(
+    ("failure", "status", "code"),
+    [
+        (SalesFeedCredentialsRefusedError("x"), 409, "sales_feed_credentials_refused"),
+        (SalesFeedBusyError("x"), 503, "sales_feed_busy"),
+        (SalesFeedUnavailableError("x"), 503, "sales_feed_unavailable"),
+        (SalesFeedUnexpectedAnswerError("x"), 502, "sales_feed_unexpected_answer"),
+    ],
+)
+def test_a_falha_do_pdv_tem_status_e_code_e_nao_grava(
+    client: TestClient, world: World, failure: Exception, status: int, code: str
+) -> None:
+    world.feed.failure = failure
+
+    for name in ("list_pos_shops", "link_unit_shop", "sync_sales"):
+        response = _call(client, name)
+        assert (response.status_code, response.json()["code"]) == (status, code)
+    assert world.sales.stored == {}
+
+
+def test_o_openapi_nao_tem_a_chave_em_nenhuma_resposta(client: TestClient) -> None:
+    document: dict[str, Any] = client.get("/openapi.json").json()
+    with_key = {
+        name
+        for name, schema in document["components"]["schemas"].items()
+        if {"access_key", "secret_key"} & set(schema.get("properties", {}))
+    }
+
+    assert with_key == {"SavePosCredentialsRequest"}

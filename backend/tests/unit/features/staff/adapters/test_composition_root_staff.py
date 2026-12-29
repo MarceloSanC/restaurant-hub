@@ -386,6 +386,7 @@ _PACOTE_HTTP_ORDERING = "restaurant_hub.features.ordering.adapters.inbound.http"
 # Stage 13.2.
 _PACOTE_HTTP_BILLING = "restaurant_hub.features.billing.adapters.inbound.http"
 _PACOTE_HTTP_DELIVERY = "restaurant_hub.features.delivery.adapters.inbound.http"
+_PACOTE_HTTP_TIMECLOCK = "restaurant_hub.features.timeclock.adapters.inbound.http"
 _PREFIXO_DA_API = "/api/v1"
 
 # O inventário de identity, **literal**, como o cliente o alcança. Transcrito e
@@ -557,7 +558,9 @@ def test_ca30_o_wiring_registra_os_dois_routers_e_os_dois_registradores() -> Non
     substitui a promessa não é nada — é a asserção de que as duas superfícies
     estão montadas, por identidade de objeto.
     """
-    wiring = build_http_wiring(_dependencias())
+    # Com o cadastro público ligado: desligado, o router dele não é montado (Stage 13.5).
+    ligado = Settings(_env_file=None, signup_enabled=True, signup_terms_version="2027-01")
+    wiring = build_http_wiring(wire_dependencies(ligado))
 
     # Depois dos dois entram scheduling (4.5), catalog (9.1), inventory (9.2) e os seguintes.
     assert wiring.routers[:2] == (identity_router, staff_router)
@@ -658,6 +661,7 @@ def test_ca30_todas_as_rotas_de_staff_ficam_montadas_sob_o_prefixo() -> None:
         | _pares_do_router(_PACOTE_HTTP_ORDERING)
         | _pares_do_router(_PACOTE_HTTP_BILLING)
         | _pares_do_router(_PACOTE_HTTP_DELIVERY)
+        | _pares_do_router(_PACOTE_HTTP_TIMECLOCK)
     )
     assert montadas - de_staff - de_outros == _ROTAS_DE_IDENTITY
     assert all(path.startswith(_PREFIXO_DA_API) for _, path in montadas)
@@ -694,6 +698,7 @@ def test_ca30_o_inventario_de_identity_nao_regrediu() -> None:
         - _pares_do_router(_PACOTE_HTTP_ORDERING)
         - _pares_do_router(_PACOTE_HTTP_BILLING)
         - _pares_do_router(_PACOTE_HTTP_DELIVERY)
+        - _pares_do_router(_PACOTE_HTTP_TIMECLOCK)
     )
 
     assert de_identity == _ROTAS_DE_IDENTITY

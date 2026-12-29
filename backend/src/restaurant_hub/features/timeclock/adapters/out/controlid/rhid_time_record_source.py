@@ -7,6 +7,7 @@ diz quantas marcações vieram e quantos avisos de cada tipo; nunca o conteúdo.
 import hashlib
 import hmac
 import logging
+import re
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -44,6 +45,7 @@ _MIN_PAGE = 2  # a página relê o registro do cursor; com um só, nunca avança
 _REP_P_OFFSET = 99_000_000
 _MIN_KEY_BYTES = 32
 _CPF_DIGITS = 11
+_CPF_SHAPED = re.compile(r"(?<!\d)\d{3}[. ]?\d{3}[. ]?\d{3}[- .]?\d{2}(?!\d)")
 
 
 def rep_p_equipment_id(company_id: int) -> int:
@@ -126,8 +128,8 @@ class RhidTimeRecordSource:
         return tuple(
             ClockPerson(
                 person_ref=self._person_ref_of_number(source, person.get("cpf")),
-                name=_text(person.get("name")) or "",
-                registration=_text(person.get("registration")),
+                name=_shown(person.get("name"), person.get("cpf")) or "",
+                registration=_shown(person.get("registration"), person.get("cpf")),
             )
             for person in self._client.list_people(token)
         )
@@ -212,5 +214,14 @@ def _covered_until(afd: AfdFile, last_sync: datetime | None) -> datetime | None:
     return min(afd.generated_at, last_sync)
 
 
-def _text(value: object) -> str | None:
-    return value if isinstance(value, str) else None
+def _shown(value: object, cpf: object) -> str | None:
+    """O texto que pode aparecer na tela, ou `None` se não sobra nada.
+
+    Nome e matrícula são digitados por gente, e há quem use o CPF como matrícula. Sai o que tem
+    a forma de um, e o próprio número da pessoa sem os zeros da frente.
+    """
+    if not isinstance(value, str):
+        return None
+    text = _CPF_SHAPED.sub("", value).strip()
+    digits = re.sub(r"\D", "", text).lstrip("0")
+    return None if digits and digits == str(cpf) else text or None

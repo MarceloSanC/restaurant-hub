@@ -61,7 +61,7 @@ async def test_o_restaurante_que_ja_existia_esta_em_teste_e_nada_se_bloqueia(
 async def test_suspensa_o_restaurante_continua_entrando(
     client: AsyncClient, cenario: Cenario, engine: Engine
 ) -> None:
-    """Nenhum acesso é bloqueado nesta entrega; a regra é da Stage 13.4."""
+    """Com o bloqueio desligado, o padrão; ligado, é `test_overdue_access.py`."""
     with engine.begin() as conexao:
         conexao.execute(
             text("INSERT INTO subscriptions VALUES (:t, NULL, '2026-01-31', 31, NULL)"),

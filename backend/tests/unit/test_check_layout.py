@@ -1365,6 +1365,10 @@ def test_regra10_a_allowlist_nao_cresceu() -> None:
         # Stage 3.10 — revogam pelo ponto único antes de gravar o vínculo (ADR 3.10.0001 §5).
         "UnlinkLoginUseCase",
         "RelinkLoginUseCase",
+        # Stage 13.5 — o teste em billing, depois restaurante e dono em identity (ADR 13.5.0001).
+        "ConfirmSignupUseCase",
+        # Stage 13.3 — o efeito no provedor de cobrança fica entre as escritas (ADR 13.3.0001).
+        "IssueChargeUseCase",
     }
 
 
@@ -1472,6 +1476,20 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         "ModuleSettingsRepository.save",
         # Stage 9.5: a ficha técnica do produto, substituída inteira.
         "RecipeRepository.save",
+        # Stage 13.5: o pedido de cadastro, e a confirmação que grava o período de teste.
+        "SignupRepository.register",
+        "SignupRepository.confirm",
+        # Stage 13.3: a cobrança pedida ao provedor. `issuing` não grava, mas reserva o pedido.
+        "ChargeRepository.issuing",
+        "ChargeRepository.add",
+        "ChargeRepository.attach_provider_reference",
+        "ChargeRepository.close",
+        "ChargeRepository.settle",
+        # Stage 10.3: a ligação com o PDV.
+        "PosCredentialRepository.save",
+        "PosCredentialRepository.delete",
+        "ShopLinkRepository.save",
+        "ShopLinkRepository.delete",
     }
     assert check_layout.is_write("IdentityGateway", "provision_employee_login", portas)
     assert check_layout.is_write("IdentityGateway", "revoke_login_sessions", portas)
@@ -1583,6 +1601,17 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     ("features/pos/application/ports/out/access_guard.py", "AccessGuard"): {
         "authenticate": _NAO_GRAVA,
         "authorize": _NAO_GRAVA,
+        "authorize_tenant": _NAO_GRAVA,
+    },
+    # Stage 10.2: o PDV do restaurante — nada é gravado lá (ADR 10.2.0001).
+    ("features/pos/application/ports/out/sales_feed.py", "SalesFeed"): {
+        "list_shops": _NAO_GRAVA,
+        "list_products": _NAO_GRAVA,
+        "read_sales": _NAO_GRAVA,
+    },
+    # Stage 10.3: o fuso da unidade, de identity.
+    ("features/pos/application/ports/out/unit_timezone_reader.py", "UnitTimezoneReader"): {
+        "timezone_of": _NAO_GRAVA,
     },
     # Stage 11.1.
     ("features/ordering/application/ports/out/access_guard.py", "AccessGuard"): {
@@ -1602,10 +1631,10 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
         "authorize_platform": _NAO_GRAVA,
     },
     ("features/billing/application/ports/out/payment_provider.py", "PaymentProvider"): {
-        "start_collection": _GRAVA,
-        "change_amount": _GRAVA,
-        "stop_collection": _GRAVA,
-        "list_charges": _NAO_GRAVA,
+        "register_payer": _GRAVA,
+        "issue_charge": _GRAVA,
+        "find_charge": _NAO_GRAVA,
+        "cancel_charge": _GRAVA,
     },
     (
         "features/billing/application/ports/out/restaurant_directory.py",
@@ -1613,6 +1642,15 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     ): {
         "find_restaurant": _NAO_GRAVA,
         "list_restaurants": _NAO_GRAVA,
+    },
+    # Stage 13.5 — o cadastro público: cria restaurante e dono em identity.
+    ("features/billing/application/ports/out/owner_accounts.py", "OwnerAccounts"): {
+        "check_email": _NAO_GRAVA,
+        "open_restaurant": _GRAVA,
+    },
+    ("features/billing/application/ports/out/signup_link_issuer.py", "SignupLinkIssuer"): {
+        "issue": _NAO_GRAVA,
+        "fingerprint": _NAO_GRAVA,
     },
     ("features/scheduling/application/ports/out/staff_read_port.py", "StaffReadPort"): {
         "list_active_members": _NAO_GRAVA,

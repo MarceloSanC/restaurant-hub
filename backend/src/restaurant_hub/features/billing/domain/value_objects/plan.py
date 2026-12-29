@@ -20,11 +20,14 @@ class Plan:
         unit_price: o valor mensal de cada unidade; `None` enquanto não foi definido.
         trial_days: quantos dias dura o teste de quem se cadastra.
         overdue_grace_days: por quantos dias a assinatura fica em atraso antes de suspensa.
+        blocks_writes: se o restaurante suspenso ou cancelado fica só com a consulta (ADR
+            13.4.0001). Desligado enquanto não há cobrança: a assinatura segue sem efeito.
     """
 
     unit_price: Money | None
     trial_days: int
     overdue_grace_days: int
+    blocks_writes: bool = False
 
     def __post_init__(self) -> None:
         if self.trial_days < 1:

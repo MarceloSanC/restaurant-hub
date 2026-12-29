@@ -177,7 +177,7 @@ graph LR
 | 7 | Ponto (Control iD) | Previsto × realizado visível sem conferência manual | in_progress | 7.1 → 7.5 |
 | 8 | Hub v1 | Diretores analisam a operação (cobertura, cumprimento, extras) por unidade e na Unidade Geral | not_started | 8.1 → 8.2 |
 | 9 | Estoque de insumos | Entrada por NF, baixa por fechamento × ficha técnica, alertas de reposição | in_progress | 9.1 → 9.7 |
-| 10 | Integração Eyemobile | Fechamento de caixa entra sozinho no sistema | not_started | 10.1 → 10.6 |
+| 10 | Integração Eyemobile | Fechamento de caixa entra sozinho no sistema | in_progress | 10.1 → 10.6 |
 | 11 | Pedidos em mesa | Cliente pede por tablet na mesa ou QR code | in_progress | 11.1 → 11.5 |
 | 12 | Delivery | Entregadores e rotas gerenciados | in_progress | 12.1 → 12.5 |
 | 13 | Auto-cadastro e cobrança | Dono se cadastra, paga e usa sem intervenção do admin | in_progress | 13.1 → 13.6 |
@@ -225,7 +225,7 @@ graph LR
 | `7.2-timeclock-domain` | Domínio de ponto e conciliação | domain | done | `7.1-controlid-spike`, `4.5-scheduling-http` |
 | `7.3-controlid-adapter` | Adapter Control iD (leitura do AFD pela nuvem do RHiD) | adapters/out/controlid | done | `7.1-controlid-spike` |
 | `7.4-timeclock-delivery` | Use cases e persistência do previsto × realizado | application + adapters/out/postgres | done | `7.2-timeclock-domain` |
-| `7.5-timeclock-http` | API de ponto: sincronizar, previsto × realizado, tolerâncias | adapters/inbound/http | draft | `7.4-timeclock-delivery` |
+| `7.5-timeclock-http` | API de ponto: sincronizar, previsto × realizado, tolerâncias | adapters/inbound/http | done | `7.4-timeclock-delivery` |
 | `8.1-hub-read-models` | Read models do hub | application | draft | `7.5-timeclock-http`, `5.2-autofill-delivery` |
 | `8.2-hub-http` | API dos painéis + Unidade Geral | adapters/inbound/http | draft | `8.1-hub-read-models` |
 | `9.1-catalog-products` | Produtos vendidos do restaurante | vertical (catalog) | done | `2.7-identity-application-authorization` |
@@ -236,8 +236,8 @@ graph LR
 | `9.6-sales-depletion` | Baixa do estoque pela venda do dia | vertical (inventory) + catalog, pos (fachadas) | draft | `9.5-recipes`, `10.1-daily-sales-import` |
 | `9.7-replenishment-alerts` | Ponto de reposição e avisos | vertical (inventory) | draft | `9.2-inventory-ledger` |
 | `10.1-daily-sales-import` | Venda diária por arquivo, com totais do dia e do mês | vertical (pos) | done | `2.7-identity-application-authorization` |
-| `10.2-eyemobile-adapter` | Cliente da API do Eyemobile | adapters/out/eyemobile (pos) | draft | `10.1-daily-sales-import` |
-| `10.3-eyemobile-connection` | Chaves, loja por unidade e sincronização manual | vertical (pos) | draft | `10.2-eyemobile-adapter` |
+| `10.2-eyemobile-adapter` | Cliente da API do Eyemobile | adapters/out/eyemobile (pos) | done | `10.1-daily-sales-import` |
+| `10.3-eyemobile-connection` | Chaves, loja por unidade e sincronização manual | vertical (pos) | done | `10.2-eyemobile-adapter` |
 | `10.4-scheduled-sales-sync` | Comando de sincronização diária | adapters/inbound/cli (pos) | draft | `10.3-eyemobile-connection` |
 | `10.5-catalog-import-from-pos` | Produtos trazidos do PDV | vertical (catalog) + pos (fachada) | draft | `9.1-catalog-products`, `10.3-eyemobile-connection` |
 | `10.6-eyemobile-live-validation` | Validação com a conta real (ASSUM-2) | adapters/out/eyemobile (pos) | draft | `10.3-eyemobile-connection` |
@@ -253,9 +253,9 @@ graph LR
 | `12.5-delivery-orders-from-pos` | Entregas trazidas do PDV | vertical (delivery) + pos (fachada) | draft | `10.3-eyemobile-connection`, `12.2-delivery-http` |
 | `13.1-billing-domain` | Plano e assinatura | domain + application (billing) | done | — |
 | `13.2-billing-http` | API da assinatura e pagamento marcado pelo admin | adapters/out/postgres + adapters/inbound/http (billing) | done | `13.1-billing-domain` |
-| `13.3-payment-gateway-adapter` | Cobrança pelo provedor de pagamento | vertical (billing) | draft | `13.2-billing-http` |
-| `13.4-overdue-access-policy` | Acesso do restaurante em atraso | vertical (billing) + shared/infrastructure/http | draft | `13.2-billing-http` |
-| `13.5-self-signup` | Cadastro público do restaurante | vertical (billing) + identity (fachada) | draft | `13.2-billing-http` |
+| `13.3-payment-gateway-adapter` | Cobrança pelo provedor de pagamento | vertical (billing) | done | `13.2-billing-http` |
+| `13.4-overdue-access-policy` | Acesso do restaurante em atraso | vertical (billing) + shared/infrastructure/http | done | `13.2-billing-http` |
+| `13.5-self-signup` | Cadastro público do restaurante | vertical (billing) + identity (fachada) | done | `13.2-billing-http` |
 | `13.6-module-settings` | Módulos ligados por restaurante | vertical (identity) | done | `2.7-identity-application-authorization` |
 
 **Legenda de status (Stage):** `draft`, `in_progress`, `review`, `done`, `archived`.
@@ -291,8 +291,8 @@ Stages, e seu número fica no `issue_id` do `technical.md`.
 | [#65](https://github.com/MarceloSanC/restaurant-hub/issues/65) | Trazer do financial-forecasting o harness posterior à #56 | shared | tooling + docs | done | #56 |
 | [#67](https://github.com/MarceloSanC/restaurant-hub/issues/67) | Compor o provisionamento restaurante + dono numa unidade de trabalho (gatilho do ADR 2.4.0003) | identity | application + adapters/inbound/http | done | `2.6-identity-unit-of-work` |
 | [#68](https://github.com/MarceloSanC/restaurant-hub/issues/68) | Edição concorrente do registro não pode apagar o vínculo de login (`user_id` condicional) | staff | application + adapters/out | done | — |
-| [#75](https://github.com/MarceloSanC/restaurant-hub/issues/75) | Negar na application de staff ator que o guard não emitiu (drivers fora da borda HTTP) | staff | application | open | `3.7-application-authorization` |
-| [#76](https://github.com/MarceloSanC/restaurant-hub/issues/76) | Validar identificador fora da borda HTTP antes de autorizar | staff | application | open | `3.7-application-authorization` |
+| [#75](https://github.com/MarceloSanC/restaurant-hub/issues/75) | Negar na application de staff ator que o guard não emitiu (drivers fora da borda HTTP) | staff | application | done | `3.7-application-authorization` |
+| [#76](https://github.com/MarceloSanC/restaurant-hub/issues/76) | Validar identificador fora da borda HTTP antes de autorizar | staff | application | done | `3.7-application-authorization` |
 | [#77](https://github.com/MarceloSanC/restaurant-hub/issues/77) | Trocar o ponteiro `(#49)` da fachada de identity e do ADR 3.5.0001 pelo ADR 3.7.0001 | identity | docs + application (fachada) | done | `3.7-application-authorization` |
 | [#78](https://github.com/MarceloSanC/restaurant-hub/issues/78) | Medir sob carga o custo da dupla autorização de staff (borda + use case) | staff | ops (medição) | blocked | `6.3-ops-baseline` |
 | [#79](https://github.com/MarceloSanC/restaurant-hub/issues/79) | Citar o roadmap por âncora estável em vez de número de linha (gate no `docs-check`) | shared | docs + tooling | done | — |
@@ -502,9 +502,10 @@ Eyemobile e, para validar, a chave da 10.6).
 | `13.5-self-signup` | Cadastro público: cria restaurante e dono, confirma o e-mail, registra o aceite dos termos e começa o teste grátis | texto dos termos de uso |
 | `13.6-module-settings` | Módulos ligados por restaurante no servidor; hoje a preferência vive no navegador (ADR 0.0.0007 do frontend) | cobrar por módulo |
 
-**Já dá para construir sem resposta nem acesso externo:** 13.1, 13.2, 13.5 e 13.6. **Espera:** 13.3
-(provedor escolhido e conta de testes aberta pelo dono da plataforma) e 13.4 (resposta sobre
-atraso). Abrir o cadastro ao público espera ainda o envio real de e-mail (#171), a hospedagem (6.2)
+**Já dá para construir sem resposta nem acesso externo:** 13.1, 13.2, 13.5 e 13.6. **Espera:** a
+validação da 13.3 (conta de testes no Asaas, aberta pelo dono da plataforma). A 13.4 foi feita com o
+padrão da tabela abaixo, desligada até a resposta sobre atraso.
+Abrir o cadastro ao público espera ainda o envio real de e-mail (#171), a hospedagem (6.2)
 e os termos de uso.
 
 ### O que anda em paralelo
@@ -619,6 +620,11 @@ esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que em
 | 2026-12-28 | Stage `9.4-invoice-receiving` concluída (`done`): prévia, ligação do item do fornecedor ao insumo com fator lembrado por unidade, entrada da nota inteira uma vez no restaurante e estorno da nota inteira (ADRs 9.4.0001 e 9.4.0002, migration `0015`); doc de domínio `inventory/stock-ledger.md` §8 | Execução da Stage 9.4 — issue #352 |
 | 2026-12-28 | Stage `13.6-module-settings` concluída (`done`): módulos ligados por restaurante em `identity`, com leitura por todo papel, troca só pelo dono sobre a versão esperada e default no código; migration `0023` e ADR 13.6.0001 | Execução da Stage 13.6 — issue #358 |
 | 2026-12-28 | Stage `9.5-recipes` concluída (`done`): ficha técnica por produto em `inventory`, gravada inteira sob versão, lista dos produtos ativos sem ficha, cálculo do consumo pela venda e recusa de apagar insumo em ficha; o produto vem da fachada de `catalog`; doc de domínio `inventory/recipes.md`, ADR 9.5.0001, migration `0022` | Execução da Stage 9.5 — issue #359 |
+| 2026-12-28 | Stage `13.5-self-signup` concluída (`done`): cadastro público em `POST /signups`, desligado por padrão, que só cria restaurante, dono e teste de 14 dias quando o dono confirma o e-mail; mesma resposta com ou sem conta, limite de tentativas por endereço e por e-mail, aceite dos termos com versão e instante; migration `0024`, `IdentitySignupFacade` em identity e ADRs 13.5.0001 e 13.5.0002. Falta a tela | Execução da Stage 13.5 — issue #367 |
+| 2026-12-28 | Stage `13.3-payment-gateway-adapter` concluída (`done`), **faltando a validação com a conta real do Asaas**: o dono pede a cobrança do período por cartão, Pix ou boleto e paga na página do provedor; o aviso de pagamento é autenticado pelo token e conferido no provedor antes de estender a assinatura; sem credencial a rota do aviso não existe e o admin segue marcando; migration `0025`. O que só a conta prova está em `billing/subscription.md` §7. ADRs 13.3.0001 (substitui o 13.1.0003) e 13.3.0002 | Execução da Stage 13.3 — issue #369 |
+| 2026-12-28 | Stage `13.4-overdue-access-policy` concluída (`done`): com o bloqueio ligado (`BILLING_BLOCKS_WRITES`, desligado de fábrica), o restaurante suspenso ou cancelado só consulta; uma porta única por método HTTP sobre todos os routers, lista curta de exceções e teste que cobra rota nova; `GET /subscription` traz `read_only` e `read_only_from`; ADR 13.4.0001 | Execução da Stage 13.4 — issue #368 |
+| 2026-12-28 | Stage `10.2-eyemobile-adapter` concluída (`done`): port `SalesFeed` e cliente da API pública do Eyemobile (lojas, produtos e vendas por dia do turno), testado contra um servidor falso montado pela especificação 1.10.0; suposições num módulo só e lista do que falta provar com a chave na 10.6 (ADR 10.2.0001). Step 10 passa a `in_progress` | Execução da Stage 10.2 — issue #372 |
+| 2026-12-28 | Stage `10.3-eyemobile-connection` concluída (`done`): chaves do PDV cifradas por restaurante (ADR 10.3.0001), loja do Eyemobile por unidade, sincronização manual de até 7 dias pelo caminho do arquivo e permissão `manage_pos_connection` só do dono (ADR 10.3.0002), migration `0026`; dependência `cryptography` | Execução da Stage 10.3 — issue #372 |
 
 ## Próxima revisão de roadmap
 

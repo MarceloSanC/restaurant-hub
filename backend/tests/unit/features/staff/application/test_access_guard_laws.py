@@ -18,6 +18,7 @@ import pytest
 
 from restaurant_hub.features.staff.application.ports.out.access_guard import AuthorizedScope
 from restaurant_hub.features.staff.domain.value_objects.identifiers import TenantId, UnitId
+from tests.fakes.features.identity.access_principals import NOT_ISSUED
 from tests.fakes.features.staff.in_memory_access_guard import (
     FakeActor,
     FakeAuthorizationRejected,
@@ -169,8 +170,10 @@ def test_l_ag2_alvo_nao_concedido_levanta_a_sentinela_crua(
     assert excinfo.value is guard.authorization_error
 
 
+@pytest.mark.parametrize("caso", NOT_ISSUED)
 @pytest.mark.parametrize(("permission", "unit"), _ALVOS)
 def test_l_ag2_ator_que_este_guard_nao_emitiu_e_negado(
+    caso: str,
     permission: str,
     unit: str | None,
 ) -> None:
@@ -179,14 +182,15 @@ def test_l_ag2_ator_que_este_guard_nao_emitiu_e_negado(
     Quem fecha essa porta é a implementação, em runtime — e sem esta asserção o
     fake poderia autorizar um ator forjado e a suíte não notaria. O alvo está
     **concedido** de propósito: o que se prova é que a recusa vem do ator, não
-    da falta de concessão — e vale para as duas permissões.
+    da falta de concessão — e vale para as duas permissões. Os casos são os mesmos
+    que a cadeia de produção cobra (`test_application_authorization_chain.py`, issue #75).
     """
     guard = _guard_with_actor()
     guard.grant(permission, tenant_id=_TENANT, unit_id=unit)
 
     with pytest.raises(FakeAuthorizationRejected) as excinfo:
         guard.authorize(
-            FakeActor(id="forjado", tenant_id=_TENANT),
+            NOT_ISSUED[caso](guard.credential),
             permission,
             tenant_id=_TENANT,
             unit_id=unit,

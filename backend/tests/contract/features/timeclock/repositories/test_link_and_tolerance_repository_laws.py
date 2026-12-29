@@ -72,8 +72,8 @@ def test_l_lr4_remover_diz_se_havia_e_so_tira_aquele(links: ClockPersonLinkRepos
     links.add(_link("ref-b", "bruno"))
     links.add(_link(unit=U2))
 
-    assert links.remove(T1, U1, PersonRef("ref-a")) is True
-    assert links.remove(T1, U1, PersonRef("ref-a")) is False
+    assert links.remove(T1, U1, EmployeeId("ana")) is True
+    assert links.remove(T1, U1, EmployeeId("ana")) is False
     assert links.list_links(T1, U1) == (_link("ref-b", "bruno"),)
     assert links.list_links(T1, U2) == (_link(unit=U2),)
     links.add(_link("ref-c", "ana"))

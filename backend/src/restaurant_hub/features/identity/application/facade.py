@@ -67,6 +67,22 @@ razão da anterior, com as mesmas três propriedades. É a única leitura daqui 
 mais de um restaurante, e por isso o consumidor só a chama inteira depois de autorizar o admin
 da plataforma.
 
+**A fachada do ator de sistema (`IdentitySystemActorFacade`, issue #75, ADR 0.0.0037)** é a
+quarta: como um comando sem usuário obtém o ator que os use cases exigem. Classe própria para
+que só o `composition_root` de um driver fora do HTTP a receba. Também ainda não é montada: a
+montagem entra com o primeiro comando.
+
+**Todo ator que chega à fachada de acesso é conferido aqui**, uma vez para todos os BCs: o que
+identity não emitiu é `ActorNotIssuedError`, e o identificador de alvo inválido é
+`InvalidIdentifierError`, os dois antes de qualquer repositório (issues #75 e #76). O tradutor de
+cada BC não repete a regra.
+
+**A fachada do cadastro (`IdentitySignupFacade`, Stage 13.5, ADR 13.5.0001)** é a quinta, e a
+única que cria conta de **dono**. A propriedade 3 vale de outro modo: billing também não autoriza,
+porque a rota é pública. A autoridade é o link que chegou ao e-mail do dono, conferido por billing
+antes de chamar. Re-exporta `RestaurantAlreadyExistsError`, que o consumidor traduz: é o que recebe
+o segundo de dois cliques simultâneos no mesmo link.
+
 A fachada é montada **uma vez**, no `composition_root`, sobre os **mesmos
 repositórios, `EmailSender` e `Clock`** que servem as rotas de identity — um
 grafo, não dois. Os três primeiros use cases por baixo dela nasceram na Stage
@@ -81,25 +97,38 @@ scheduling (`scheduling/adapters/out/identity/`), pelo par já nomeado da 4.5.
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
+from restaurant_hub.features.identity.application.dtos.access_principal import (
+    AccessPrincipal,
+    is_issued,
+)
 from restaurant_hub.features.identity.application.dtos.commands import (
     AuthorizeActionCommand,
+    AuthorizeSystemActionCommand,
+    CheckEmailRegisteredCommand,
     FindAccountByEmailCommand,
     GetAccountRoleCommand,
     GetLoginEmailsCommand,
     GetUnitTimezoneCommand,
+    IssueSystemActorCommand,
+    OpenRestaurantCommand,
     ProvisionAccountCommand,
     ReadRestaurantDirectoryCommand,
     RevokeAllSessionsCommand,
     SendInvitationCommand,
 )
 from restaurant_hub.features.identity.application.errors import (
+    ActorNotIssuedError,
     EmailAlreadyRegisteredError,
     PermissionDeniedError,
+    RestaurantAlreadyExistsError,
     RoleNotProvisionableError,
 )
 from restaurant_hub.features.identity.application.use_cases.authorize_action import (
     AuthorizeActionUseCase,
     authorize_at_boundary,
+)
+from restaurant_hub.features.identity.application.use_cases.check_email_registered import (
+    CheckEmailRegisteredUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.find_account_by_email import (
     FindAccountByEmailUseCase,
@@ -112,6 +141,12 @@ from restaurant_hub.features.identity.application.use_cases.get_login_emails imp
 )
 from restaurant_hub.features.identity.application.use_cases.get_unit_timezone import (
     GetUnitTimezoneUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.issue_system_actor import (
+    IssueSystemActorUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.open_restaurant import (
+    OpenRestaurantUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.provision_account import (
     PROVISIONABLE_ROLES,
@@ -126,7 +161,10 @@ from restaurant_hub.features.identity.application.use_cases.revoke_all_sessions 
 from restaurant_hub.features.identity.application.use_cases.send_invitation import (
     SendInvitationUseCase,
 )
-from restaurant_hub.features.identity.domain.exceptions.errors import InvalidEmailError
+from restaurant_hub.features.identity.domain.exceptions.errors import (
+    InvalidEmailError,
+    InvalidIdentifierError,
+)
 from restaurant_hub.features.identity.domain.value_objects.email import Email
 from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     RestaurantId,
@@ -135,6 +173,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
 )
 from restaurant_hub.features.identity.domain.value_objects.permission import Permission
 from restaurant_hub.features.identity.domain.value_objects.role import Role
+from restaurant_hub.features.identity.domain.value_objects.system_purpose import SystemPurpose
 
 __all__ = [
     "AccessGrant",
@@ -144,11 +183,15 @@ __all__ = [
     "IdentityAccessFacade",
     "IdentityFacade",
     "IdentityRestaurantFacade",
+    "IdentitySignupFacade",
+    "IdentitySystemActorFacade",
     "IdentityUnitFacade",
     "InvalidEmailError",
     "PermissionDeniedError",
     "ProvisionedAccount",
+    "RestaurantAlreadyExistsError",
     "RestaurantSize",
+    "SignupEmail",
 ]
 
 
@@ -313,37 +356,16 @@ class IdentityFacade:
 
 
 @dataclass(frozen=True)
-class AccessPrincipal:
-    """Quem a credencial verificada diz ser — em primitivos (issue #47).
-
-    É o que o adapter HTTP de identity publica para outro BC depois de verificar
-    o Bearer (`IdentityGuard.authenticate_principal`), e o que volta a esta
-    fachada em `IdentityAccessFacade.authorize`. Só os dois campos que a decisão
-    de acesso de um consumidor usa: o sujeito, que identity reconsulta no banco,
-    e o tenant do token, que resolve o alvo omitido (ADR 0.0.0005, cláusula 3).
-
-    Attributes:
-        user_id: o sujeito do token aceito.
-        tenant_id: o tenant do token; `None` para `platform_admin`.
-        acting_tenant_id: o restaurante em que o `platform_admin` age como dono
-            (sessão de acesso, ADR 0.0.0029); `None` numa sessão normal. Igual a
-            `tenant_id` quando presente.
-    """
-
-    user_id: str
-    tenant_id: str | None
-    acting_tenant_id: str | None = None
-
-
-@dataclass(frozen=True)
 class AccessGrant:
     """O que a decisão de acesso concedeu — campos de `AuthorizedActor`, em texto.
 
     Attributes:
         role: o papel do ator (`Role.value`), para a mensagem de uma negação
-            que o consumidor imponha por conta própria (L-AG3 de staff).
+            que o consumidor imponha por conta própria (L-AG3 de staff). Num ator de
+            sistema, `system:<finalidade>`.
         actor_tenant_id: o tenant do **ator**, lido do banco; `None` para
-            `platform_admin`. Não é o alvo pedido.
+            `platform_admin`. Não é o alvo pedido. Num ator de sistema, o restaurante a
+            que a emissão o prendeu.
         scope_unit_id: a unidade alvo aprovada; `None` quando o pedido não
             nomeou unidade.
     """
@@ -375,6 +397,10 @@ class IdentityAccessFacade:
         para não decidir por ele.
 
         Raises:
+            ActorNotIssuedError: `principal` não saiu de uma emissão de identity, ou foi
+                alterado depois dela (issue #75). Antes de tudo.
+            InvalidIdentifierError: `tenant_id` ou `unit_id` vazio, só com espaço ou com o
+                byte NUL (issue #76), antes de qualquer repositório.
             ValueError: `permission` não é um nome do vocabulário de identity —
                 defeito de programação do chamador, não decisão de acesso, e por
                 isso não é mascarado como 403.
@@ -384,13 +410,40 @@ class IdentityAccessFacade:
             TenantNotVisibleError, UnitScopeRequiredError: como no use case —
                 sem tradução.
         """
+        if not is_issued(principal):
+            raise ActorNotIssuedError(principal)
+        target_tenant = (
+            RestaurantId(_identifier(tenant_id, "restaurante")) if tenant_id is not None else None
+        )
+        target_unit = UnitId(_identifier(unit_id, "unidade")) if unit_id is not None else None
+
+        if principal.system_purpose is not None:
+            self._authorize_action.authorize_system(
+                AuthorizeSystemActionCommand(
+                    purpose=SystemPurpose(principal.system_purpose),
+                    actor_tenant_id=(
+                        RestaurantId(principal.tenant_id)
+                        if principal.tenant_id is not None
+                        else None
+                    ),
+                    permission=Permission(permission),
+                    tenant_id=target_tenant,
+                    unit_id=target_unit,
+                )
+            )
+            return AccessGrant(
+                role=principal.user_id,
+                actor_tenant_id=principal.tenant_id,
+                scope_unit_id=target_unit,
+            )
+
         authorized = authorize_at_boundary(
             self._authorize_action,
             AuthorizeActionCommand(
                 actor_id=UserId(principal.user_id),
                 permission=Permission(permission),
-                tenant_id=RestaurantId(tenant_id) if tenant_id is not None else None,
-                unit_id=UnitId(unit_id) if unit_id is not None else None,
+                tenant_id=target_tenant,
+                unit_id=target_unit,
                 acting_tenant_id=(
                     RestaurantId(principal.acting_tenant_id)
                     if principal.acting_tenant_id is not None
@@ -402,6 +455,34 @@ class IdentityAccessFacade:
             role=authorized.role.value,
             actor_tenant_id=authorized.actor_tenant_id,
             scope_unit_id=authorized.scope_unit_id,
+        )
+
+
+class IdentitySystemActorFacade:
+    """Emite o ator de sistema de um comando fora do HTTP (issue #75, ADR 0.0.0037).
+
+    O comando o põe no `actor` do command, como a rota faz com o do guard, e o `AccessGuard` do
+    BC o autoriza sem saber a diferença. Um ator por restaurante e por execução: a existência do
+    restaurante é conferida na emissão, não a cada uso.
+    """
+
+    def __init__(self, issue_system_actor: IssueSystemActorUseCase) -> None:
+        self._issue_system_actor = issue_system_actor
+
+    def issue(self, purpose: str, *, tenant_id: str) -> AccessPrincipal:
+        """O ator da finalidade `purpose`, preso ao restaurante `tenant_id`.
+
+        Raises:
+            ValueError: `purpose` fora de `SystemPurpose` — defeito de programação do comando,
+                como a permissão desconhecida em `IdentityAccessFacade.authorize`.
+            InvalidIdentifierError: `tenant_id` vazio, só com espaço ou com o byte NUL.
+            RestaurantNotFoundError: o restaurante não existe.
+        """
+        return self._issue_system_actor.execute(
+            IssueSystemActorCommand(
+                purpose=SystemPurpose(purpose),
+                tenant_id=RestaurantId(_identifier(tenant_id, "restaurante")),
+            )
         )
 
 
@@ -457,3 +538,60 @@ class IdentityRestaurantFacade:
             RestaurantSize(restaurant_id=result.id, name=result.name, unit_count=result.unit_count)
             for result in results
         )
+
+
+def _identifier(raw: str, entity: str) -> str:
+    """O identificador como veio, ou a recusa — os três casos do ADR 3.6.0002, sem reescrever.
+
+    A borda HTTP de cada BC já os recusa; aqui a regra vale para o driver que não passa por ela.
+    """
+    if not raw.strip() or "\x00" in raw:
+        raise InvalidIdentifierError(entity)
+    return raw
+
+
+@dataclass(frozen=True)
+class SignupEmail:
+    """O e-mail de um cadastro, normalizado, e se ele já tem conta (Stage 13.5)."""
+
+    address: str
+    registered: bool
+
+
+class IdentitySignupFacade:
+    """O que o cadastro público pede a identity, em primitivos (Stage 13.5, ADR 13.5.0001)."""
+
+    def __init__(
+        self, check_email: CheckEmailRegisteredUseCase, open_restaurant: OpenRestaurantUseCase
+    ) -> None:
+        self._check_email = check_email
+        self._open_restaurant = open_restaurant
+
+    def email(self, raw: str) -> SignupEmail:
+        """O e-mail normalizado e se já tem conta, pendente e desativada inclusive.
+
+        Raises:
+            InvalidEmailError: `raw` malformado (inclusive byte NUL), antes da consulta.
+        """
+        email = Email(raw)
+        return SignupEmail(
+            address=email.value,
+            registered=self._check_email.execute(CheckEmailRegisteredCommand(email=email)),
+        )
+
+    def open_restaurant(self, *, restaurant_id: str, name: str, owner_email: str) -> str:
+        """Cria o restaurante e o dono pendente, e devolve o link em que ele define a senha.
+
+        Raises:
+            RestaurantAlreadyExistsError: o id já é de um restaurante.
+            EmailAlreadyRegisteredError: o e-mail já tem conta.
+            InvalidEmailError, InvalidNameError: como no use case, sem tradução.
+        """
+        result = self._open_restaurant.execute(
+            OpenRestaurantCommand(
+                restaurant_id=RestaurantId(restaurant_id),
+                name=name,
+                owner_email=Email(owner_email),
+            )
+        )
+        return result.setup_link

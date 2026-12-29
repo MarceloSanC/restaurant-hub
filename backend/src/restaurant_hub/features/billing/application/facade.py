@@ -1,16 +1,16 @@
-"""Fachada de leitura de billing — o único módulo de billing que outro BC pode importar.
+"""Fachadas de billing — o único módulo de billing que outro BC pode importar.
 
 A forma da `CatalogReadFacade` (ADR 4.4.0004): entra e sai primitivo, **não autoriza** e nunca
-cruza restaurante. Serve à regra de acesso em atraso (Stage 13.4) e ao cadastro público (13.5).
+cruza restaurante. Todo restaurante tem resposta: o que não tem nada gravado está em teste sem
+prazo, então quem consome nunca trata ausência como falta de pagamento.
 
-**Ela informa, não decide.** O que um estado permite fazer é da 13.4. Todo restaurante tem
-resposta: o que não tem nada gravado está em teste sem prazo, então quem consome nunca trata
-ausência como falta de pagamento.
-
-A montagem no `composition_root` (e o par no contrato `bc-independence`, se quem consumir for
-outro BC) entra com o primeiro consumidor.
+São duas. `BillingReadFacade` informa o estado. `BillingWriteAccessFacade` responde se o
+restaurante pode gravar, e é a resposta que o ponto único da API usa (ADR 13.4.0001). Rota sem
+login, em que o restaurante vem do recurso e não do token, pergunta a ela por
+`accepts_writes`; o BC que o fizer acrescenta o par dele no contrato `bc-independence`.
 """
 
+import logging
 from dataclasses import dataclass
 from datetime import date
 
@@ -21,6 +21,8 @@ from restaurant_hub.features.billing.domain.value_objects.billing_calendar impor
 from restaurant_hub.features.billing.domain.value_objects.identifiers import TenantId
 from restaurant_hub.features.billing.domain.value_objects.plan import Plan
 from restaurant_hub.shared.application.ports.out.clock import Clock
+
+_log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -33,6 +35,7 @@ class SubscriptionState:
         paid_through: o último dia pago; `None` se nada foi pago.
         suspends_on: o dia em que passa a suspensa; só em atraso.
         cancelled_on: o primeiro dia sem assinatura; pode estar no futuro.
+        read_only: o restaurante só consulta hoje; sempre `False` com o bloqueio desligado.
     """
 
     status: str
@@ -40,6 +43,7 @@ class SubscriptionState:
     paid_through: date | None
     suspends_on: date | None
     cancelled_on: date | None
+    read_only: bool
 
 
 class BillingReadFacade:
@@ -55,10 +59,32 @@ class BillingReadFacade:
         subscription = self._subscriptions.find_by_tenant(TenantId(tenant_id))
         today = billing_date(self._clock.now())
         grace_days = self._plan.overdue_grace_days
+        status = subscription.status(today, grace_days=grace_days)
         return SubscriptionState(
-            status=subscription.status(today, grace_days=grace_days).value,
+            status=status.value,
             trial_ends_on=subscription.trial_ends_on,
             paid_through=subscription.paid_through,
             suspends_on=subscription.suspends_on(today, grace_days=grace_days),
             cancelled_on=subscription.cancelled_on,
+            read_only=self._plan.blocks_writes and status.is_read_only,
         )
+
+
+class BillingWriteAccessFacade:
+    """Se o restaurante pode gravar hoje.
+
+    **Falha de leitura libera, e vai para o log** (ADR 13.4.0001): quem está em dia é a maioria, e
+    parar a operação dele por um defeito nosso custa mais do que deixar um suspenso gravar.
+    Não há cache: pagou, a próxima escrita já passa.
+    """
+
+    def __init__(self, billing: BillingReadFacade) -> None:
+        self._billing = billing
+
+    def accepts_writes(self, tenant_id: str) -> bool:
+        """Uma leitura no banco; nunca levanta."""
+        try:
+            return not self._billing.subscription_state(tenant_id).read_only
+        except Exception:
+            _log.exception("assinatura ilegível, escrita liberada: restaurante=%s", tenant_id)
+            return True

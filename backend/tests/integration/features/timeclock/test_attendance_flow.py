@@ -23,7 +23,6 @@ from restaurant_hub.features.identity.adapters.out.postgres.user_repository impo
     PostgresUserRepository,
 )
 from restaurant_hub.features.identity.application.dtos.identifiers import PasswordHash
-from restaurant_hub.features.identity.application.facade import AccessPrincipal
 from restaurant_hub.features.identity.domain.entities.restaurant import Restaurant
 from restaurant_hub.features.identity.domain.entities.unit import Unit
 from restaurant_hub.features.identity.domain.entities.user import User
@@ -87,6 +86,7 @@ from restaurant_hub.features.timeclock.domain.value_objects.identifiers import (
     UnitId,
 )
 from restaurant_hub.shared.infrastructure.config.settings import Settings
+from tests.fakes.features.identity.access_principals import user_principal
 from tests.fakes.features.timeclock import afd_builder as afd
 from tests.fakes.features.timeclock.rhid_server import (
     EMAIL,
@@ -103,7 +103,7 @@ pytestmark = pytest.mark.integration
 T1, U1 = TenantId("t1"), UnitId("u1")
 CLOCK = ClockSourceId("clock-1")
 MONDAY = date(2026, 11, 2)
-MANAGER = AccessPrincipal(user_id="gerente", tenant_id="t1")
+MANAGER = user_principal("gerente", "t1")
 
 
 def _state() -> RhidState:

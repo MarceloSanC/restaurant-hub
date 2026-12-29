@@ -19,7 +19,12 @@ from restaurant_hub.features.identity.application.facade import (
     IdentityAccessFacade,
     PermissionDeniedError,
 )
-from restaurant_hub.features.pos.application.ports.out.access_guard import Actor, AuthorizedScope
+from restaurant_hub.features.pos.application.ports.out.access_guard import (
+    TENANT_WIDE_PERMISSIONS,
+    Actor,
+    AuthorizedScope,
+    AuthorizedTenantScope,
+)
 from restaurant_hub.features.pos.domain.value_objects.identifiers import TenantId, UnitId
 
 
@@ -46,6 +51,36 @@ class LocalAccessGuard:
         tenant_id: str | None = None,
         unit_id: str,
     ) -> AuthorizedScope:
+        """O alvo é a unidade.
+
+        Raises:
+            Exception: ver `_decide`.
+        """
+        tenant, user_id = self._decide(actor, permission, tenant_id, unit_id)
+        return AuthorizedScope(tenant_id=tenant, unit_id=UnitId(unit_id), user_id=user_id)
+
+    def authorize_tenant(
+        self,
+        actor: Actor,
+        permission: str,
+        *,
+        tenant_id: str | None = None,
+    ) -> AuthorizedTenantScope:
+        """O alvo é o restaurante.
+
+        Raises:
+            ValueError: permissão por unidade, antes de identity (L-PG6).
+            Exception: ver `_decide`.
+        """
+        if permission not in TENANT_WIDE_PERMISSIONS:
+            msg = f"permissão não é tenant-wide: {permission!r}"
+            raise ValueError(msg)
+        tenant, user_id = self._decide(actor, permission, tenant_id, None)
+        return AuthorizedTenantScope(tenant_id=tenant, user_id=user_id)
+
+    def _decide(
+        self, actor: Actor, permission: str, tenant_id: str | None, unit_id: str | None
+    ) -> tuple[TenantId, str]:
         """Resolve o tenant omitido, delega a decisão e nega o ator sem tenant na volta.
 
         Raises:
@@ -65,6 +100,4 @@ class LocalAccessGuard:
             # A exceção de identity, e não uma nova de pos: a mesma faixa 403 de corpo
             # constante (L-PG1).
             raise PermissionDeniedError(grant.role, permission)
-        return AuthorizedScope(
-            tenant_id=TenantId(target_tenant_id), unit_id=UnitId(unit_id), user_id=actor.user_id
-        )
+        return TenantId(target_tenant_id), actor.user_id

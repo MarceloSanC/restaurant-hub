@@ -58,7 +58,7 @@ class UnitTimezoneUnavailableError(TimeclockApplicationError):
 
 
 class ClockPersonNotFoundError(TimeclockApplicationError):
-    """A referência não aparece em nenhuma marcação guardada da unidade."""
+    """A referência não aparece nas marcações da unidade nem, se foi pedido, no relógio."""
 
     def __init__(self) -> None:
         super().__init__("pessoa do relógio não encontrada na unidade")
@@ -72,7 +72,7 @@ class LinkedEmployeeNotFoundError(TimeclockApplicationError):
 
 
 class ClockPersonLinkNotFoundError(TimeclockApplicationError):
-    """A pessoa do relógio não está ligada a ninguém na unidade."""
+    """O registro não está ligado a nenhuma pessoa do relógio na unidade."""
 
     def __init__(self) -> None:
         super().__init__("vínculo com a pessoa do relógio não encontrado na unidade")

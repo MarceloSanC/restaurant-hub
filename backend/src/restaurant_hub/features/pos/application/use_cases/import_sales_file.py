@@ -5,8 +5,8 @@ from datetime import date
 
 from restaurant_hub.features.pos.application.dtos.commands import ImportSalesFileCommand
 from restaurant_hub.features.pos.application.dtos.results import (
-    ImportedDayResult,
     ImportSalesFileResult,
+    to_imported_day_result,
 )
 from restaurant_hub.features.pos.application.ports.out.access_guard import (
     PERMISSION_MANAGE_SALES,
@@ -52,13 +52,5 @@ class ImportSalesFileUseCase:
         ]
         replaced = self._sales.replace_days(command.tenant_id, command.unit_id, days)
         return ImportSalesFileResult(
-            days=tuple(
-                ImportedDayResult(
-                    day=sales.day,
-                    replaced=sales.day in replaced,
-                    product_count=len(sales.products),
-                    amount=sales.amount,
-                )
-                for sales in days
-            )
+            days=tuple(to_imported_day_result(day, replaced=day.day in replaced) for day in days)
         )

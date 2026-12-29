@@ -82,6 +82,7 @@ from restaurant_hub.features.identity.domain.entities.user import User
 from restaurant_hub.features.identity.domain.exceptions import errors as erros_de_dominio
 from restaurant_hub.features.identity.domain.exceptions.errors import (
     InvalidEmailError,
+    InvalidIdentifierError,
     InvalidRoleError,
 )
 from restaurant_hub.features.identity.domain.value_objects.email import Email
@@ -91,6 +92,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
     UserId,
 )
 from restaurant_hub.features.identity.domain.value_objects.role import Role
+from tests.fakes.features.identity.access_principals import user_principal
 from tests.fakes.features.identity.fake_password_hasher import FakePasswordHasher
 from tests.fakes.features.identity.fake_setup_token_issuer import FakeSetupTokenIssuer
 from tests.fakes.features.identity.in_memory_password_setup_token_repository import (
@@ -598,11 +600,17 @@ class TestReexportacao:
             # Stage 13.2 — nome e número de unidades (ADR 13.2.0001).
             "IdentityRestaurantFacade",
             "RestaurantSize",
+            # Stage 13.5 — o cadastro público (ADR 13.5.0001).
+            "IdentitySignupFacade",
+            "SignupEmail",
+            "RestaurantAlreadyExistsError",
             # Issue #198 — a leitura do fuso da unidade (ADR 4.1.0005).
             "IdentityUnitFacade",
             "InvalidEmailError",
             "PermissionDeniedError",
             "ProvisionedAccount",
+            # A emissão do ator de sistema (issue #75, ADR 0.0.0037).
+            "IdentitySystemActorFacade",
         }
 
 
@@ -781,7 +789,7 @@ class TestFachadaDeAcesso:
     def _principal(
         self, user_id: str = "gerente", tenant: str | None = "rest-a"
     ) -> AccessPrincipal:
-        return AccessPrincipal(user_id=user_id, tenant_id=tenant)
+        return user_principal(user_id, tenant)
 
     def test_concede_e_devolve_o_escopo_em_texto(self) -> None:
         fachada, _ = self._montar()
@@ -826,9 +834,10 @@ class TestFachadaDeAcesso:
             )
 
     def test_tenant_vazio_nomeado_e_negado_e_nao_tratado_como_omitido(self) -> None:
+        """Identificador inválido desde a issue #76, antes de qualquer repositório."""
         fachada, _ = self._montar()
 
-        with pytest.raises(erros_de_application.TenantNotVisibleError):
+        with pytest.raises(InvalidIdentifierError):
             fachada.authorize(
                 self._principal(), "manage_staff", tenant_id="", unit_id=self._UNIDADE
             )

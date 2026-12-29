@@ -359,6 +359,31 @@ def test_chave_curta_e_recusada_sem_ser_citada(rhid: RhidState) -> None:
 # --- dado pessoal e segredo ----------------------------------------------------------------
 
 
+def test_cpf_digitado_no_nome_ou_na_matricula_nao_sai(rhid: RhidState) -> None:
+    """Há quem use o CPF como matrícula; a pessoa continua reconhecível pelo nome."""
+    cpf = afd.CPF_ANA
+    masked = f"{cpf[:3]}.{cpf[3:6]}.{cpf[6:9]}-{cpf[9:]}"
+    rhid.people = [
+        {"id": 1, "cpf": int(cpf), "name": f"Ana {masked}", "registration": cpf},
+        {"id": 2, "cpf": int(cpf), "name": "Bia", "registration": str(int(cpf))},
+        {"id": 3, "cpf": None, "name": "Caio", "registration": masked},
+        {"id": 4, "cpf": int(cpf), "name": "Davi", "registration": "000123"},
+        {"id": 5, "cpf": int(cpf), "name": cpf, "registration": None},
+        {"id": 6, "cpf": None, "name": f"Eva {masked.replace('.', ' ')}", "registration": "7"},
+    ]
+
+    people = _source(rhid).list_people(_SOURCE)
+
+    assert [(p.name, p.registration) for p in people] == [
+        ("Ana", None),
+        ("Bia", None),
+        ("Caio", None),
+        ("Davi", "000123"),
+        ("", None),
+        ("Eva", "7"),
+    ]
+
+
 def test_o_codigo_da_pessoa_muda_de_restaurante_para_restaurante(rhid: RhidState) -> None:
     source = _source(rhid)
 

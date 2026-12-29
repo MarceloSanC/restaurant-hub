@@ -37,6 +37,10 @@ dependencies = [
     # `python-jose` (CVEs acumuladas, manutenção esparsa) e `authlib`
     # (framework OAuth inteiro onde só se precisa de um codec).
     "pyjwt>=2.9",
+    # Cifra das chaves do PDV no banco (Stage 10.3, ADR 10.3.0001): a receita `Fernet`, que já é
+    # cifra com autenticação. Nenhuma dependência anterior cifra: o PyJWT só assina, o
+    # argon2-cffi só faz hash, e a stdlib não tem cifra simétrica.
+    "cryptography>=49",
     # Base IANA de fusos (issue #198, ADR 4.1.0005): `Unit.timezone` é validado
     # por `zoneinfo`, que no Windows não tem base do sistema e depende deste
     # pacote; a doc do `zoneinfo` ("Data sources") recomenda declará-lo em
@@ -352,6 +356,7 @@ only_mutate = [
     "src/restaurant_hub/features/identity/application/ports/out/action_authorizer.py",
     "src/restaurant_hub/features/identity/application/use_cases/provision_account.py",
     "src/restaurant_hub/features/staff/application/use_cases/_login_link.py",
+    "src/restaurant_hub/features/identity/application/dtos/access_principal.py",
     "src/restaurant_hub/features/scheduling/adapters/out/postgres/schedule_repository.py",
     "src/restaurant_hub/features/scheduling/adapters/out/postgres/mappers.py",
 ]

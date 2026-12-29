@@ -51,6 +51,7 @@ When to execute this runbook:
 | `CORS_ALLOWED_ORIGINS` | the https origin of the SPA; empty if the SPA is on the API origin | wildcard or http: the boot refuses. Wrong origin: the browser blocks the SPA |
 | `APP_BASE_URL` | the https URL of the SPA | http: the boot refuses. Wrong host: invitation links lead nowhere |
 | `DEBUG` | `false` | the error page exposes internals |
+| `POS_CREDENTIAL_KEYS` | `id:key`, generated as in `.env.example`; keep it **outside** the database backup (ADR 10.3.0001) | empty: the owner cannot save the PDV keys (503). Malformed: the boot refuses. Lost: the owner saves the keys again |
 
 The production image still refuses to boot until the real `EmailSender` is wired (Stage 6.2, ADR 0.0.0030).
 

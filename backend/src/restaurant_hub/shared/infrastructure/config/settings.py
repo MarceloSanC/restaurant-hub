@@ -227,6 +227,9 @@ class Settings(BaseSettings):
     billing_trial_days: int = 14
     # Quantos dias a assinatura vencida fica em atraso antes de suspensa.
     billing_overdue_grace_days: int = 7
+    # Se o restaurante suspenso ou cancelado fica só com a consulta (ADR 13.4.0001). Desligado
+    # até haver cobrança real.
+    billing_blocks_writes: bool = False
 
     @field_validator("billing_unit_price", mode="before")
     @classmethod
@@ -245,6 +248,50 @@ class Settings(BaseSettings):
     # declarada, com 32 bytes ou mais. **Trocá-lo muda todos os códigos**: os vínculos
     # gravados deixam de casar com as marcações novas.
     timeclock_person_key: SecretStr = SecretStr("")
+
+    # ---------------------------------------------------------------------------
+    # Cadastro público (Stage 13.5, ADR 13.5.0002)
+    # ---------------------------------------------------------------------------
+    # Desligado, as rotas não existem. Abrir ao público espera o envio real de e-mail (#171), a
+    # hospedagem (6.2) e os termos de uso.
+    signup_enabled: bool = False
+    # A versão dos termos em vigor, que o cadastro precisa nomear ao aceitar. Ligar sem ela
+    # impede o boot (`deployment_guard.py`).
+    signup_terms_version: str = ""
+    # Pedidos por hora. Atrás de um proxy, `FORWARDED_ALLOW_IPS` (uvicorn) precisa nomeá-lo, ou
+    # todos os visitantes dividem a contagem dele.
+    signup_max_per_origin: int = 10
+    signup_max_per_email: int = 3
+
+    # ---------------------------------------------------------------------------
+    # Provedor de pagamento, Asaas (Stage 13.3, ADR 13.3.0002)
+    # ---------------------------------------------------------------------------
+    # As duas juntas, ou nenhuma: sem elas não há cobrança pelo provedor, a rota do aviso não
+    # existe e o admin da plataforma marca o pagamento. `SecretStr` para não sair em `repr`. A
+    # forma de cada uma é conferida no boot, por quem a usa.
+    #
+    # A chave de API. O prefixo dela diz o ambiente (testes ou produção), e o endereço sai daí.
+    asaas_api_key: SecretStr | None = None
+    # O token que o Asaas manda em todo aviso: 32 a 255 caracteres, sem espaço, sorteado para
+    # isto. Não é a chave de API.
+    asaas_webhook_token: SecretStr | None = None
+
+    @field_validator("asaas_api_key", "asaas_webhook_token", mode="before")
+    @classmethod
+    def _blank_secret_is_undefined(cls, value: object) -> object:
+        """`ASAAS_API_KEY=` no `.env` é "não definida"; a quebra de linha da colagem sai."""
+        return (value.strip() or None) if isinstance(value, str) else value
+
+    # ---------------------------------------------------------------------------
+    # Ligação com o PDV (Stage 10.3, ADR 10.3.0001)
+    # ---------------------------------------------------------------------------
+    # As chaves que cifram a credencial do PDV no banco: `id:chave`, separadas por vírgula. A
+    # primeira cifra; todas abrem. Vazio: a API sobe, e gravar a credencial é recusado. Quem lê o
+    # formato é o composition root, para a migration e o backup não dependerem dele.
+    pos_credential_keys: SecretStr = SecretStr("")
+
+    # O endereço da API do Eyemobile. Só muda nos testes, para um servidor local.
+    eyemobile_base_url: str = "https://api.eyemobile.com.br/v1"
 
     # ---------------------------------------------------------------------------
     # Logging

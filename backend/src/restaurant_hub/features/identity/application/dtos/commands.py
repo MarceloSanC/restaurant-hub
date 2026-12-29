@@ -29,6 +29,7 @@ from restaurant_hub.features.identity.domain.value_objects.identifiers import (
 from restaurant_hub.features.identity.domain.value_objects.module_settings import ModuleSettings
 from restaurant_hub.features.identity.domain.value_objects.permission import Permission
 from restaurant_hub.features.identity.domain.value_objects.role import Role
+from restaurant_hub.features.identity.domain.value_objects.system_purpose import SystemPurpose
 
 
 @dataclass(frozen=True)
@@ -232,6 +233,32 @@ class AuthorizeActionCommand:
 
 
 @dataclass(frozen=True)
+class AuthorizeSystemActionCommand:
+    """Pedido de autorização de uma ação de um **ator de sistema** (ADR 0.0.0037).
+
+    Command próprio, e não campos a mais em `AuthorizeActionCommand`: o ator não tem conta,
+    papel nem vínculo, e os use cases de identity, que montam aquele, não o aceitam.
+
+    `actor_tenant_id` é o restaurante a que o ator está preso; `tenant_id` e `unit_id` são o
+    alvo, com a mesma regra de lá: opcionais no tipo, exigidos na decisão.
+    """
+
+    purpose: SystemPurpose
+    actor_tenant_id: RestaurantId | None
+    permission: Permission
+    tenant_id: RestaurantId | None = None
+    unit_id: UnitId | None = None
+
+
+@dataclass(frozen=True)
+class IssueSystemActorCommand:
+    """O ator de sistema de uma finalidade para um restaurante (ADR 0.0.0037)."""
+
+    purpose: SystemPurpose
+    tenant_id: RestaurantId
+
+
+@dataclass(frozen=True)
 class StartImpersonationCommand:
     """O `platform_admin` pede uma sessão que age como dono de um restaurante.
 
@@ -307,6 +334,28 @@ class ReadRestaurantDirectoryCommand:
     """
 
     restaurant_id: RestaurantId | None
+
+
+@dataclass(frozen=True)
+class CheckEmailRegisteredCommand:
+    """Pergunta se o e-mail já tem conta (Stage 13.5, ADR 13.5.0002)."""
+
+    email: Email
+
+
+@dataclass(frozen=True)
+class OpenRestaurantCommand:
+    """Abre o restaurante de um cadastro público confirmado (Stage 13.5, ADR 13.5.0001).
+
+    Attributes:
+        restaurant_id: o id que o restaurante terá; billing já gravou o teste com ele.
+        name: o nome do restaurante.
+        owner_email: o e-mail do dono, já confirmado.
+    """
+
+    restaurant_id: RestaurantId
+    name: str
+    owner_email: Email
 
 
 @dataclass(frozen=True)
