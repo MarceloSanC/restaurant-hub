@@ -57,6 +57,25 @@ class PosCodeAlreadyUsedError(CatalogError):
         super().__init__(f"código do PDV já usado por outro produto do restaurante: {pos_code!r}")
 
 
+class InvalidPosImportError(CatalogApplicationError):
+    """O pedido de importação está vazio, grande demais ou repete um código ou um produto."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"importação inválida: {reason}")
+
+
+class PosNotReadyError(CatalogApplicationError):
+    """O restaurante não ligou o PDV, ou as chaves precisam ser gravadas de novo."""
+
+
+class PosUnavailableError(CatalogApplicationError):
+    """Não deu para consultar o PDV agora; repetir depois pode resolver."""
+
+
+class PosUnexpectedAnswerError(CatalogApplicationError):
+    """O PDV respondeu algo que não se entende."""
+
+
 class MenuItemVersionConflictError(CatalogApplicationError):
     """A versão do item de cardápio vista pelo editor não é a gravada (ADR 11.3.0001).
 

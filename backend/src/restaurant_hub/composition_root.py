@@ -140,6 +140,9 @@ from restaurant_hub.features.catalog.adapters.inbound.http import (
 from restaurant_hub.features.catalog.adapters.out.identity.local_access_guard import (
     LocalAccessGuard as CatalogLocalAccessGuard,
 )
+from restaurant_hub.features.catalog.adapters.out.pos.local_pos_product_reader import (
+    LocalPosProductReader,
+)
 from restaurant_hub.features.catalog.adapters.out.postgres.menu_repository import (
     PostgresMenuRepository,
 )
@@ -157,10 +160,16 @@ from restaurant_hub.features.catalog.application.use_cases.edit_menu_item import
     EditMenuItemUseCase,
 )
 from restaurant_hub.features.catalog.application.use_cases.get_unit_menu import GetUnitMenuUseCase
+from restaurant_hub.features.catalog.application.use_cases.import_pos_products import (
+    ImportPosProductsUseCase,
+)
 from restaurant_hub.features.catalog.application.use_cases.list_menu_items import (
     ListMenuItemsUseCase,
 )
 from restaurant_hub.features.catalog.application.use_cases.list_products import ListProductsUseCase
+from restaurant_hub.features.catalog.application.use_cases.preview_pos_import import (
+    PreviewPosImportUseCase,
+)
 from restaurant_hub.features.catalog.application.use_cases.set_sold_out import SetSoldOutUseCase
 from restaurant_hub.features.catalog.application.use_cases.update_product import (
     UpdateProductUseCase,
@@ -540,6 +549,7 @@ from restaurant_hub.features.pos.adapters.out.postgres.sales_day_repository impo
 from restaurant_hub.features.pos.adapters.out.postgres.shop_link_repository import (
     PostgresShopLinkRepository,
 )
+from restaurant_hub.features.pos.application.facade import PosProductFacade
 from restaurant_hub.features.pos.application.ports.out.access_guard import (
     AccessGuard as PosAccessGuard,
 )
@@ -949,6 +959,9 @@ class ApplicationDependencies:
     catalog_get_unit_menu: GetUnitMenuUseCase
     catalog_list_menu_items: ListMenuItemsUseCase
     catalog_set_sold_out: SetSoldOutUseCase
+    # Stage 10.5: a importação dos produtos do PDV.
+    catalog_import_pos_products: ImportPosProductsUseCase
+    catalog_preview_pos_import: PreviewPosImportUseCase
     # Anotado com o **port**, como os guards de staff e de scheduling.
     catalog_access_guard: CatalogAccessGuard
 
@@ -1283,6 +1296,11 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         IdentityUnitFacade(get_unit_timezone=GetUnitTimezoneUseCase(units=units))
     )
     pos_feed = EyemobileSalesFeed(EyemobileClient(base_url=cfg.eyemobile_base_url))
+    # Catalog lê os produtos do PDV pela fachada de pos (Stage 10.5), com as mesmas chaves e o
+    # mesmo cliente da sincronização.
+    catalog_pos_products = LocalPosProductReader(
+        PosProductFacade(credentials=pos_credentials, feed=pos_feed)
+    )
 
     # Ordering (Stage 11.2): os três repositórios sobre o **mesmo** `Engine`, e o `AccessGuard`
     # sobre a mesma decisão de acesso dos outros BCs. O `InformedMenu` é provisório: a Stage 11.4 o
@@ -1712,6 +1730,14 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         ),
         catalog_set_sold_out=SetSoldOutUseCase(
             products=catalog_products, menu=catalog_menu, guard=catalog_access_guard
+        ),
+        catalog_import_pos_products=ImportPosProductsUseCase(
+            products=catalog_products, guard=catalog_access_guard, id_generator=id_generator
+        ),
+        catalog_preview_pos_import=PreviewPosImportUseCase(
+            products=catalog_products,
+            pos_products=catalog_pos_products,
+            guard=catalog_access_guard,
         ),
         catalog_access_guard=catalog_access_guard,
         inventory_create_ingredient=CreateIngredientUseCase(
@@ -2236,6 +2262,12 @@ def build_http_wiring(deps: ApplicationDependencies) -> HttpWiring:
             catalog_router_module._get_get_unit_menu: lambda: deps.catalog_get_unit_menu,
             catalog_router_module._get_list_menu_items: lambda: deps.catalog_list_menu_items,
             catalog_router_module._get_set_sold_out: lambda: deps.catalog_set_sold_out,
+            catalog_router_module._get_import_pos_products: (
+                lambda: deps.catalog_import_pos_products
+            ),
+            catalog_router_module._get_preview_pos_import: (
+                lambda: deps.catalog_preview_pos_import
+            ),
         }
     )
 

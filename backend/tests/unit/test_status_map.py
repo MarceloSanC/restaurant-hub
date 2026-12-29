@@ -560,6 +560,8 @@ def test_o_mapa_do_bc_nao_tem_entrada_orfa(bc: str) -> None:
 # que o cliente enviou está errado e repetir depois resolve, que é o 503 (RFC 9110 §15.6.4); no
 # aviso de pagamento é o status que faz o provedor reenviar (ADR 13.3.0002).
 _FORA_DA_FAMILIA_4XX: dict[str, dict[str, int]] = {
+    # Stage 10.5 (ADR 10.5.0001): quem falhou foi o PDV consultado na prévia da importação.
+    "catalog": {"PosUnavailableError": 503, "PosUnexpectedAnswerError": 502},
     "identity": {"InvitationNotSentError": 500},
     "billing": {"PaymentProviderUnavailableError": 503},
     # Stage 10.2 (ADR 10.3.0002 §7): quem falhou foi o PDV que consultamos, e nada que o cliente

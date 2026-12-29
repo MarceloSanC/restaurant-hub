@@ -2,7 +2,9 @@
 
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Literal
 
+from restaurant_hub.features.catalog.application.ports.out.pos_product_reader import PosProduct
 from restaurant_hub.features.catalog.domain.entities.menu_item import MenuItem
 from restaurant_hub.features.catalog.domain.entities.product import Product
 from restaurant_hub.features.catalog.domain.services.menu import MenuGroup
@@ -37,6 +39,88 @@ def to_product_result(product: Product) -> ProductResult:
         pos_code=product.pos_code.value if product.pos_code is not None else None,
         active=product.active,
         version=product.version,
+    )
+
+
+# Em que pé está um produto do PDV: sem cadastro aqui, já ligado, ou com código que não se grava.
+type PosImportStatus = Literal["new", "linked", "invalid"]
+
+# Por que um item da confirmação ficou de fora:
+# - `already_linked`: o código já é deste produto;
+# - `code_taken`: o código já é de outro produto;
+# - `product_has_code`: o produto escolhido já tem outro código;
+# - `product_not_found`: o produto escolhido não existe no restaurante;
+# - `changed`: o cadastro mudou no meio; basta repetir.
+type PosImportSkipReason = Literal[
+    "already_linked", "code_taken", "product_has_code", "product_not_found", "changed"
+]
+
+
+@dataclass(frozen=True)
+class PosImportItemResult:
+    """Um produto do PDV e o que o cadastro tem dele.
+
+    Attributes:
+        name: o nome no PDV.
+        active: se está ativo no PDV.
+        problem: por que o código ou o nome não podem ser gravados como estão, ou `None`.
+        product: o produto que já tem este código, ativo ou não.
+        same_name: os produtos **sem código** com o mesmo nome, candidatos a serem ligados.
+    """
+
+    pos_code: str
+    name: str
+    active: bool
+    status: PosImportStatus
+    problem: str | None
+    product: ProductResult | None
+    same_name: tuple[ProductResult, ...]
+
+
+@dataclass(frozen=True)
+class SkippedPosProductResult:
+    """Um item que não foi gravado; `product` é o dono do código ou o produto escolhido."""
+
+    pos_code: str
+    reason: PosImportSkipReason
+    product: ProductResult | None
+
+
+@dataclass(frozen=True)
+class PosImportResult:
+    """O que a confirmação fez, item a item."""
+
+    created: tuple[ProductResult, ...]
+    linked: tuple[ProductResult, ...]
+    skipped: tuple[SkippedPosProductResult, ...]
+
+
+def to_pos_import_item_result(
+    found: PosProduct, *, problem: str | None, owner: Product | None, same_name: tuple[Product, ...]
+) -> PosImportItemResult:
+    """Junta o produto do PDV e o que há no cadastro; o já ligado não tem o que resolver."""
+    status: PosImportStatus = "invalid" if problem else "new"
+    if owner is not None:
+        status, problem, same_name = "linked", None, ()
+    return PosImportItemResult(
+        pos_code=found.code,
+        name=found.name,
+        active=found.active,
+        status=status,
+        problem=problem,
+        product=to_product_result(owner) if owner is not None else None,
+        same_name=tuple(to_product_result(product) for product in same_name),
+    )
+
+
+def to_skipped_pos_product_result(
+    pos_code: str, reason: PosImportSkipReason, product: Product | None
+) -> SkippedPosProductResult:
+    """O item que ficou de fora, com o motivo."""
+    return SkippedPosProductResult(
+        pos_code=pos_code,
+        reason=reason,
+        product=to_product_result(product) if product is not None else None,
     )
 
 

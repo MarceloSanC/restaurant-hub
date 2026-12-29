@@ -18,6 +18,9 @@ from restaurant_hub.features.catalog.adapters.inbound.http.error_handlers import
 from restaurant_hub.features.catalog.adapters.out.identity.local_access_guard import (
     LocalAccessGuard,
 )
+from restaurant_hub.features.catalog.adapters.out.pos.local_pos_product_reader import (
+    LocalPosProductReader,
+)
 from restaurant_hub.features.catalog.adapters.out.postgres.menu_repository import (
     PostgresMenuRepository,
 )
@@ -69,6 +72,8 @@ def test_os_use_cases_dividem_os_repositorios_o_engine_e_a_decisao_de_acesso() -
         deps.catalog_edit_menu_item,
         deps.catalog_list_menu_items,
         deps.catalog_set_sold_out,
+        deps.catalog_import_pos_products,
+        deps.catalog_preview_pos_import,
     ):
         assert use_case._products is produtos
         assert use_case._guard is guard
@@ -84,6 +89,12 @@ def test_os_use_cases_dividem_os_repositorios_o_engine_e_a_decisao_de_acesso() -
         assert do_cardapio._menu is cardapio
     assert deps.catalog_get_unit_menu._guard is guard
 
+    # Stage 10.5: as chaves e o cliente do PDV são os da sincronização.
+    leitor = deps.catalog_preview_pos_import._pos_products
+    assert isinstance(leitor, LocalPosProductReader)
+    assert leitor._facade._credentials is deps.pos_sync_sales._credentials
+    assert leitor._facade._feed is deps.pos_sync_sales._feed
+
 
 def test_cada_provedor_da_borda_entrega_o_objeto_do_conteiner() -> None:
     deps = _dependencias()
@@ -97,6 +108,8 @@ def test_cada_provedor_da_borda_entrega_o_objeto_do_conteiner() -> None:
         router_module._get_get_unit_menu: deps.catalog_get_unit_menu,
         router_module._get_list_menu_items: deps.catalog_list_menu_items,
         router_module._get_set_sold_out: deps.catalog_set_sold_out,
+        router_module._get_import_pos_products: deps.catalog_import_pos_products,
+        router_module._get_preview_pos_import: deps.catalog_preview_pos_import,
     }
     for provedor, objeto in esperado.items():
         assert wiring.dependency_overrides[provedor]() is objeto

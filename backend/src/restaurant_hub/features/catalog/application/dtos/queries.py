@@ -30,6 +30,14 @@ class ListProductsQuery:
 
 
 @dataclass(frozen=True)
+class PreviewPosImportQuery:
+    """Os produtos do PDV comparados com o cadastro."""
+
+    actor: Actor = field(repr=False)
+    tenant_id: TenantId
+
+
+@dataclass(frozen=True)
 class ListMenuItemsQuery:
     """Uma página dos dados de cardápio, na paginação de `ListProductsQuery`."""
 
