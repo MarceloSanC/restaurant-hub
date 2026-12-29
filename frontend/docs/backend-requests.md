@@ -63,13 +63,54 @@ forma, o diff do `openapi.snapshot.json` mostra o que ajustar.
 | Stage do backend | Recurso | Rotas assumidas |
 |---|---|---|
 | 5.2 | auto-preenchimento | `POST /units/{u}/schedules/{id}/autofill-preview` |
-| 7.x | ponto | `POST /units/{u}/time-records/sync`, `GET /units/{u}/attendance`, `GET/PUT /timeclock-settings` |
+| 7.5 | ponto | **já entregue** (issue #373), com diferenças: ver "Ponto: do contrato previsto ao real" |
 | 8.2 | hub | `GET /hub/overview?unit_id=<id>|general` |
 | 6.3 | healthcheck | `GET /health` — **já entregue** (issue #329) com outra forma: na raiz, fora de `/api/v1`, `{status: ok \| unavailable}`, 503 quando o banco não responde; a tela Sistema e API ainda usa a prevista |
 
+## Ponto: do contrato previsto ao real
+
+A Stage 7.5 do backend (issue #373, ADRs 7.5.0001 e 7.5.0002 de lá) entregou as rotas. A tela, o hub e o
+mock ainda usam o contrato previsto. Caminhos sob `/api/v1`.
+
+| Rota | Quem | O que muda para a SPA |
+|---|---|---|
+| `POST /units/{u}/time-records/sync` | dono, gerente, RH | agora com corpo `{source_id}` (vem de `sources` no relatório) e **uma página por chamada**: repetir enquanto `has_more`. Resposta: `{source_id, imported_records, conflicts, issues: [{reason, count}], has_more, covered_until, last_sync_at}` |
+| `GET /units/{u}/attendance?first_day&last_day[&employee_id]` | dono, gerente, RH | até 42 dias. A linha mantém os nomes previstos; ver a tabela seguinte |
+| `GET /units/{u}/clock-people[?include_never_punched=true]` | dono, gerente, RH; com o parâmetro, só o dono | **nova**, para a tela de vínculo: `{people: [{person_ref, name, registration, employee_id, has_punched}], without_document}`. Sem vínculo = `employee_id` nulo. Lê o relógio na hora, então pode falhar com 502/503 |
+| `POST /units/{u}/employees/{e}/clock-link` `{person_ref, before_first_punch?}` | idem | **nova**, 204. Repetir o mesmo par não é erro. `before_first_punch: true` (só o dono) aceita quem nunca marcou o ponto |
+| `DELETE /units/{u}/employees/{e}/clock-link` | dono, gerente, RH | **nova**, 204 |
+| `GET`/`PUT /timeclock-settings` | **só o dono**, também para ler | só `late_tolerance_minutes` e `early_leave_tolerance_minutes`, padrão 5 e 5. O `PUT` recusa campo a mais (422): tirar `auto_sync` |
+
+| Hoje na SPA | No contrato real |
+|---|---|
+| Seis situações | Sete: entra `incomplete` (batida esquecida; horas nulas). Precisa de rótulo, contagem e filtro |
+| `worked_minutes: number` | `number \| null`; nulo = não se sabe, e fica fora das somas. O previsto da linha também sai da base da comparação (`attendance.md` §9.1 do backend) |
+| Falta decidida por `last_sync_at` | `covered_until` no relatório e em cada relógio. **Nulo = "não se sabe até quando": não existe falta**, e a tela diz isso em vez de "em dia" |
+| `last_sync_at` nulo = nada importado | Continua; é a leitura mais recente entre os relógios da unidade |
+| `provider`, `connected`, `device_label` na configuração | Não existem. Os relógios vêm em `sources: [{source_id, name, last_sync_at, covered_until}]` do relatório; lista vazia = unidade sem relógio configurado, o que só nós fazemos no servidor |
+| `auto_sync` | Não existe: não há sincronização automática (issue #75 do backend) |
+| Tolerâncias lidas de `/timeclock-settings` na tela de ponto | Gerente e RH recebem 403 ali. Usar `tolerances`, no próprio relatório |
+| Nada sobre quem não está vinculado | `linked: false` na linha (sempre `pending`) e `unidentified: {people, punches}` no relatório |
+| Uma situação por linha | Mais `late_minutes` e `early_leave_minutes`, `job_function_id`, e `actual_in_inferred`/`actual_out_inferred` (horário que não veio de batida) |
+
+Erros: `{detail, type: "timeclock_error", code}`; `timeclock_error` é novo em `ServerErrorType`. Em 5xx a
+mensagem genérica de `errors.ts` esconde o motivo: a tela decide pelo `code`.
+
+| `code` | Status | O que dizer |
+|---|---|---|
+| `time_record_source_unavailable` | 503 | O relógio não respondeu; tentar mais tarde. Pode levar 41 s, e o `retry` do React Query nas leituras dobra a espera |
+| `time_record_source_credentials_refused` | 502 | O acesso ao RHiD foi recusado; falar com o suporte |
+| `time_record_source_unexpected_answer` | 502 | O RHiD respondeu algo que não sabemos ler; falar com o suporte |
+| `time_record_source_not_configured` | 404 | Este relógio não está configurado para a unidade |
+| `clock_person_already_linked`, `employee_already_linked` | 409 | Uma das pontas já tem vínculo: desfazer antes |
+| `clock_person_not_found` | 404 | A pessoa ainda não marcou o ponto nesta unidade |
+
 ## Pontos em que a SPA depende de uma decisão do backend ainda aberta
 
-- **Literais de status do ponto** (assumidos `on_time | late | absent | unscheduled | early_leave | pending`).
+Nenhum hoje.
+
+Decidido pela 7.5: os literais de situação do ponto são `on_time | late | early_leave | absent | incomplete |
+unscheduled | pending`.
 
 Decididos pela 4.5 e já seguidos pela SPA: discriminador `op`; faixas 404/409/422 com `code` (bloqueio e
 aviso sem aceite em 422); "minha escala" por unidade.
