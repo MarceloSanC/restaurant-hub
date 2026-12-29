@@ -409,3 +409,15 @@ por um ator e **autorizam o próprio alvo** como primeira instrução, com `view
 `manage_tenant` no restaurante do command. Os dois entram em `CENARIOS`, `_MATRIZ_R3` e `_FORMA_R3`
 de `test_use_cases_authorize.py`. O inventário passa a vinte e sete use cases na pasta, treze
 afetados e catorze exclusões nomeadas. Nota *append-only*; o corpo acima não foi editado.
+
+## Nota — `ReadModuleSettingsUseCase` entra como facade-only, e os três use cases do cliente em ordering
+
+**2026-12-28 — Stage 11.4, issue #385 ([ADR 11.4.0001](./11_4_0001-the-table-code-names-the-restaurant-and-opens-only-the-current-service.md)).**
+`ReadModuleSettingsUseCase`, atrás de `IdentityModuleFacade`, diz a ordering se o módulo está ligado.
+Fica **fora**, facade-only: o restaurante vem da mesa gravada, e quem pergunta não tem ator. O
+inventário passa a vinte e oito use cases na pasta, treze afetados e quinze exclusões nomeadas.
+
+Em ordering, `GetCustomerMenuUseCase`, `GetCustomerOrdersUseCase` e `PlaceCustomerOrderUseCase` não têm
+ator para autorizar. A primeira instrução deles é `TableAccess.admit`, que resolve o código da mesa, e
+`test_use_cases_authorize.py` de ordering os lista pelo nome. Nota *append-only*; o corpo acima não foi
+editado.

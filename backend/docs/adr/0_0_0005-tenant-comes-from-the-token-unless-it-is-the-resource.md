@@ -388,3 +388,13 @@ o restaurante é o **recurso** pedido, vem do corpo e é resolvido contra o banc
 como o `{restaurant_id}` de `POST /restaurants/{id}/owners`. O token que ela emite carrega esse
 restaurante como tenant, e daí em diante vale a cláusula 1 em todas as rotas: o tenant da sessão de
 acesso vem do token. Nota *append-only*; o corpo acima não foi editado (CONVENTIONS §5).
+
+## Nota — as rotas sem login do cliente na mesa
+
+**2026-12-28 — Stage 11.4, issue #385 ([ADR 11.4.0001](./11_4_0001-the-table-code-names-the-restaurant-and-opens-only-the-current-service.md)).**
+Exceção nomeada à cláusula 1, em três rotas e só nelas: `GET /table-ordering/menu`,
+`GET /table-ordering/orders` e `POST /table-ordering/orders` (ordering). Não há token: o restaurante e
+a unidade saem da mesa gravada que tem o código apresentado. O princípio se mantém: o pedido não
+informa restaurante nem unidade, e o código, que não é declaração de tenant, só abre o que aquele ADR
+lista. Rota nova sem login pede ADR próprio. Nota *append-only*; o corpo acima não foi editado
+(CONVENTIONS §5).

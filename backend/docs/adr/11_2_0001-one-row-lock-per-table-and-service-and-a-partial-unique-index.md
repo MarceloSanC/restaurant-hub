@@ -75,3 +75,10 @@ PostgreSQL and by precedent.
 - `tests/integration/features/ordering/adapters/out/postgres/test_ordering_concurrency.py`.
 - [ADR 11.1.0001](./11_1_0001-orders-hang-from-an-attendant-opened-service-and-never-change-their-items.md),
   [ADR 3.3.0001](./3_3_0001-staff-schema-tenant-scoping-and-composite-fk-cerco.md).
+
+## Nota — rotas fora de `/units/{unit_id}`
+
+**2026-12-28 — Stage 11.4, issue #385 ([ADR 11.4.0001](./11_4_0001-the-table-code-names-the-restaurant-and-opens-only-the-current-service.md)).**
+As três rotas do cliente ficam em `/table-ordering`, sem unidade no endereço. O pedido dele entra pelo
+mesmo `place`, sob o mesmo lock, que passa a conferir também a chave do envio
+(`uq_orders_service_request`). Nota *append-only*; o corpo acima não foi editado.
