@@ -242,7 +242,7 @@ graph LR
 | `10.5-catalog-import-from-pos` | Produtos trazidos do PDV | vertical (catalog) + pos (fachada) | draft | `9.1-catalog-products`, `10.3-eyemobile-connection` |
 | `10.6-eyemobile-live-validation` | Validação com a conta real (ASSUM-2) | adapters/out/eyemobile (pos) | draft | `10.3-eyemobile-connection` |
 | `11.1-ordering-domain` | Mesa, atendimento e pedido | domain + application (ordering) | done | — |
-| `11.2-ordering-staff-api` | Mesas, QR code e fila da cozinha | adapters/out/postgres + adapters/inbound/http (ordering) | draft | `11.1-ordering-domain` |
+| `11.2-ordering-staff-api` | Mesas, QR code e fila da cozinha | adapters/out/postgres + adapters/inbound/http (ordering) | done | `11.1-ordering-domain` |
 | `11.3-digital-menu` | Cardápio: preço, ordem e esgotado por unidade | vertical (catalog) | draft | `9.1-catalog-products` |
 | `11.4-public-table-ordering` | Pedido do cliente pelo código da mesa | vertical (ordering) + catalog (fachada) | draft | `11.2-ordering-staff-api`, `11.3-digital-menu` |
 | `11.5-table-orders-to-pos` | Envio do pedido ao PDV | vertical (ordering) + pos (fachada) | draft | `10.3-eyemobile-connection`, `11.4-public-table-ordering` |
@@ -608,6 +608,7 @@ esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que em
 | 2026-12-28 | Stage `9.1-catalog-products` concluída (`done`): BC `catalog` com produto (nome, grupo, ativo, código no PDV), rotas de cadastro, edição e lista, fachada de leitura e permissão `manage_products` (ADRs 9.1.0001 e 9.1.0002, migration `0013`). Step 9 passa a `in_progress` | Execução da Stage 9.1 — issue #340 |
 | 2026-12-28 | Stage `9.2-inventory-ledger` concluída (`done`): cria o BC `inventory` com insumos, livro de lançamentos só de acréscimo, contagem, estorno e saldo por unidade; doc de domínio `inventory/stock-ledger.md`, ADRs 9.2.0001 e 9.2.0002 | Execução da Stage 9.2 — issue #341 |
 | 2026-12-28 | Stage `11.1-ordering-domain` concluída (`done`): cria o BC `ordering` com mesa, atendimento e pedido (domínio, dez use cases e os ports), doc de domínio `ordering/table-orders.md` e as permissões `operate_ordering` e `manage_tables` (ADRs 11.1.0001 e 11.1.0002). Step 11 passa a `in_progress` | Execução da Stage 11.1 — issue #354 |
+| 2026-12-28 | Stage `11.2-ordering-staff-api` concluída (`done`): persistência de `ordering` (migration `0017`), dez rotas da equipe sob `/units/{unit_id}`, `AccessGuard` sobre a fachada de identity e o cardápio provisório que devolve o nome e o preço do pedido (ADR 11.2.0001) | Execução da Stage 11.2 — issue #354 |
 
 ## Próxima revisão de roadmap
 
