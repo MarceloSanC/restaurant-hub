@@ -4,7 +4,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from restaurant_hub.features.pos.application.ports.out.access_guard import PERMISSION_MANAGE_SALES
+from restaurant_hub.features.pos.application.ports.out.access_guard import (
+    PERMISSION_MANAGE_POS_CONNECTION,
+    PERMISSION_MANAGE_SALES,
+    TENANT_WIDE_PERMISSIONS,
+)
 from tests.fakes.features.pos.in_memory_access_guard import (
     FakeAuthenticationRejected,
     FakeAuthorizationRejected,
@@ -18,6 +22,7 @@ pytestmark = pytest.mark.unit
 def guard() -> InMemoryAccessGuard:
     guard = InMemoryAccessGuard()
     guard.grant(PERMISSION_MANAGE_SALES, tenant_id="t1", unit_id="u1")
+    guard.grant_tenant(PERMISSION_MANAGE_POS_CONNECTION, tenant_id="t1")
     return guard
 
 
@@ -69,3 +74,32 @@ def test_l_pg1_autentica_so_o_ator_emitido(guard: InMemoryAccessGuard) -> None:
             guard.authenticate(SimpleNamespace(headers=headers))
     with pytest.raises(FakeAuthorizationRejected):
         guard.authorize(object(), PERMISSION_MANAGE_SALES, unit_id="u1")
+
+
+@pytest.mark.parametrize("tenant", ["t1", None])
+def test_l_pg2_l_pg5_o_restaurante_inteiro(guard: InMemoryAccessGuard, tenant: str | None) -> None:
+    scope = guard.authorize_tenant(
+        guard.issue("dona", "t1"), PERMISSION_MANAGE_POS_CONNECTION, tenant_id=tenant
+    )
+
+    assert (scope.tenant_id, scope.user_id) == ("t1", "dona")
+
+
+@pytest.mark.parametrize(
+    ("actor_tenant", "tenant"), [("t2", None), ("t2", "t1"), ("t1", "t2"), ("t1", ""), (None, None)]
+)
+def test_l_pg2_l_pg5_outro_restaurante_e_negado(
+    guard: InMemoryAccessGuard, actor_tenant: str | None, tenant: str | None
+) -> None:
+    actor = guard.issue("dona", actor_tenant)
+
+    with pytest.raises(FakeAuthorizationRejected):
+        guard.authorize_tenant(actor, PERMISSION_MANAGE_POS_CONNECTION, tenant_id=tenant)
+
+
+def test_l_pg6_permissao_por_unidade_nao_vale_para_o_restaurante(
+    guard: InMemoryAccessGuard,
+) -> None:
+    assert frozenset({"manage_pos_connection"}) == TENANT_WIDE_PERMISSIONS
+    with pytest.raises(ValueError, match="manage_sales"):
+        guard.authorize_tenant(guard.issue("ana", "t1"), PERMISSION_MANAGE_SALES)

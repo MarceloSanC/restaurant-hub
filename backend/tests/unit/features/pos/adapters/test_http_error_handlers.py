@@ -25,7 +25,14 @@ pytestmark = pytest.mark.unit
 
 _FAIXAS = {
     404: {"sales_day_not_found"},
-    409: {"sales_feed_credentials_refused", "sales_feed_shop_not_found"},
+    409: {
+        "sales_feed_credentials_refused",
+        "sales_feed_shop_not_found",
+        "pos_connection_missing",
+        "unit_not_linked",
+        "shop_already_linked",
+        "credential_unreadable",
+    },
     413: {"sales_file_too_large"},
     422: {
         "sales_file_rejected",
@@ -33,9 +40,14 @@ _FAIXAS = {
         "invalid_sale_value",
         "invalid_sales_day",
         "invalid_pos_credentials",
+        "invalid_sync_period",
     },
     502: {"sales_feed", "sales_feed_unexpected_answer"},
-    503: {"sales_feed_busy", "sales_feed_unavailable"},
+    503: {
+        "sales_feed_busy",
+        "sales_feed_unavailable",
+        "credential_encryption_not_configured",
+    },
 }
 
 

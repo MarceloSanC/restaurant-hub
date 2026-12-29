@@ -427,6 +427,7 @@ forbidden_modules =
     httpx
     argon2
     jwt
+    cryptography
 
 [importlinter:contract:pos-application-purity]
 name = features.pos.application nao importa adapters nem frameworks (LAYOUT §3 Application)
@@ -447,6 +448,7 @@ forbidden_modules =
     httpx
     argon2
     jwt
+    cryptography
 
 # Ativado na Stage 3.1, quando o 2º BC (staff) passou a existir — contrato de
 # independência entre bounded contexts planejado no cabeçalho deste arquivo

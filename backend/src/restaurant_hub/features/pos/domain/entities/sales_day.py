@@ -1,7 +1,7 @@
 """`SalesDay`: a venda de um dia numa unidade, na forma em que qualquer fonte a entrega.
 
 O dia é o **do caixa**, como o PDV o fecha: a venda de 1h da manhã pertence ao dia em que o turno
-abriu. O arquivo já traz o dia assim, e a fonte automática (Stage 10.2) terá de calculá-lo.
+abriu. O arquivo já traz o dia assim; na sincronização, quem o calcula é o adapter do PDV.
 
 O dia é a unidade de escrita: grava-se inteiro, e gravar de novo **substitui** (ADR 10.1.0001).
 Um dia sem produto é um dia em que não houve venda, diferente de um dia que ninguém importou.
@@ -53,7 +53,7 @@ class SalesDay:
     Attributes:
         day: o dia do caixa.
         source: de onde veio.
-        imported_by: a conta que enviou; `None` só quando a fonte é automática.
+        imported_by: a conta que enviou o arquivo ou pediu a sincronização; `None` na agendada.
         imported_at: o instante do envio, em UTC; muda a cada substituição.
         products: um item por código. O PDV que vende o mesmo código duas vezes chega aqui somado.
 

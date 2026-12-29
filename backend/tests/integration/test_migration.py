@@ -51,6 +51,9 @@ A Stage 9.1 acrescentou a `0013_catalog_products`: a tabela `products`, a primei
 A Stage 9.2 acrescentou a `0014_inventory`: as duas tabelas do BC inventory (ADR 9.2.0001).
 
 A Stage 10.1 acrescentou a `0016_pos_sales`: as duas tabelas do BC pos (ADR 10.1.0001).
+
+A Stage 10.3 acrescentou a `0026_pos_connection`: as chaves do PDV e a loja de cada unidade (ADRs
+10.3.0001 e 10.3.0002).
 """
 
 import logging
@@ -100,6 +103,9 @@ _TABELAS_DE_INVENTORY = {"ingredients", "stock_entries"}
 
 # Stage 10.1 — as duas do BC pos, criadas pela `0016_pos_sales`.
 _TABELAS_DE_POS = {"sales_days", "sales_day_products"}
+
+# Stage 10.3 — as da ligação com o PDV, criadas pela `0026_pos_connection`.
+_TABELAS_DA_LIGACAO_DE_POS = {"pos_credentials", "pos_shop_links"}
 
 
 def _tabelas(engine: Engine) -> set[str]:
@@ -797,3 +803,26 @@ def test_downgrade_da_0016_remove_as_tabelas_de_pos_e_o_upgrade_as_refaz(
     finally:
         command.upgrade(config, "head")
     assert _tabelas(engine) >= _TABELAS_DE_POS
+
+
+# ---------------------------------------------------------------------------
+# Stage 10.3 — `0026_pos_connection` (ADRs 10.3.0001 e 10.3.0002)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_downgrade_da_0026_remove_a_ligacao_com_o_pdv_e_deixa_a_venda(
+    engine: Engine, database_url: str
+) -> None:
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0026").down_revision
+    assert isinstance(anterior, str)
+
+    assert _tabelas(engine) >= _TABELAS_DA_LIGACAO_DE_POS
+    try:
+        command.downgrade(config, anterior)
+        assert _tabelas(engine) & _TABELAS_DA_LIGACAO_DE_POS == set()
+        assert _tabelas(engine) >= _TABELAS_DE_POS
+    finally:
+        command.upgrade(config, "head")
+    assert _tabelas(engine) >= _TABELAS_DA_LIGACAO_DE_POS

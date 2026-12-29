@@ -91,6 +91,9 @@ TABELAS_EM_ORDEM_DE_LIMPEZA = (
     # Stage 10.1 — BC pos: os produtos vendidos antes do dia, a que pertencem.
     "sales_day_products",
     "sales_days",
+    # Stage 10.3 — a ligação com o PDV, sem FK.
+    "pos_shop_links",
+    "pos_credentials",
 )
 
 

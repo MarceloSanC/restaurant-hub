@@ -85,7 +85,7 @@ _TOTAIS_MINIMOS = {
     "catalog": 9,
     "identity": 28,
     "inventory": 13,
-    "pos": 13,
+    "pos": 19,
     "scheduling": 35,
     "staff": 18,
     "timeclock": 6,
@@ -547,6 +547,8 @@ _FORA_DA_FAMILIA_4XX: dict[str, dict[str, int]] = {
         "SalesFeedUnexpectedAnswerError": 502,
         "SalesFeedBusyError": 503,
         "SalesFeedUnavailableError": 503,
+        # Stage 10.3: falta a chave de cifragem no servidor.
+        "CredentialEncryptionNotConfiguredError": 503,
     },
 }
 

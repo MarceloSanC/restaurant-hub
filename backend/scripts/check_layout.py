@@ -653,6 +653,7 @@ NON_WRITING_PORTS: dict[str, str] = {
     ),
     "TimeRecordSource": "timeclock lê as marcações do relógio de ponto (Stage 7.3); não grava",
     "SalesFeed": "pos lê a venda no PDV do restaurante (Stage 10.2); não grava",
+    "UnitTimezoneReader": "pos lê o fuso da unidade em identity (Stage 10.3); não grava",
     "Clock": "lê a hora; não grava",
     "IdGenerator": "gera o identificador em memória; não grava",
     "EmailSender": (

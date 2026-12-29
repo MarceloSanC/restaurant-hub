@@ -197,7 +197,7 @@ def _identifier(value: object) -> str:
     """O identificador como texto; a especificação diz texto, e o número também serve."""
     if isinstance(value, int) and not isinstance(value, bool):
         return str(value)
-    if not isinstance(value, str) or not value.strip():
+    if not isinstance(value, str) or not value.strip() or not value.strip().isprintable():
         raise _unexpected("um registro sem identificador")
     return value.strip()
 

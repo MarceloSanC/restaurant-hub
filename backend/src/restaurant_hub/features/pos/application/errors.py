@@ -81,3 +81,47 @@ class SalesFeedUnavailableError(SalesFeedError):
 
 class SalesFeedUnexpectedAnswerError(SalesFeedError):
     """O PDV respondeu algo fora da especificação dele."""
+
+
+class PosConnectionMissingError(PosApplicationError):
+    """O restaurante não gravou as chaves do PDV."""
+
+    def __init__(self) -> None:
+        super().__init__("as chaves do PDV não foram gravadas neste restaurante")
+
+
+class CredentialEncryptionNotConfiguredError(PosApplicationError):
+    """O servidor não tem chave de cifragem: a chave do PDV não é gravada nem aberta."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "o servidor ainda não está pronto para guardar as chaves do PDV; avise o suporte"
+        )
+
+
+class CredentialUnreadableError(PosApplicationError):
+    """A chave gravada não abre mais com as chaves do servidor."""
+
+    def __init__(self) -> None:
+        super().__init__("as chaves do PDV precisam ser gravadas de novo")
+
+
+class UnitNotLinkedError(PosApplicationError):
+    """A unidade não tem loja do PDV."""
+
+    def __init__(self) -> None:
+        super().__init__("a unidade não está ligada a uma loja do PDV")
+
+
+class ShopAlreadyLinkedError(PosApplicationError):
+    """A loja já é de outra unidade; em duas, a venda contaria em dobro."""
+
+    def __init__(self) -> None:
+        super().__init__("a loja já está ligada a outra unidade")
+
+
+class InvalidSyncPeriodError(PosApplicationError):
+    """O período pedido não se sincroniza."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"período inválido: {reason}")

@@ -18,7 +18,11 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from restaurant_hub.features.pos.application.errors import (
+    CredentialEncryptionNotConfiguredError,
+    CredentialUnreadableError,
+    InvalidSyncPeriodError,
     PosApplicationError,
+    PosConnectionMissingError,
     SalesDayNotFoundError,
     SalesFeedBusyError,
     SalesFeedCredentialsRefusedError,
@@ -28,6 +32,8 @@ from restaurant_hub.features.pos.application.errors import (
     SalesFeedUnexpectedAnswerError,
     SalesFileRejectedError,
     SalesFileTooLargeError,
+    ShopAlreadyLinkedError,
+    UnitNotLinkedError,
 )
 from restaurant_hub.features.pos.domain.exceptions.errors import (
     InvalidIdentifierError,
@@ -64,6 +70,13 @@ POS_ERROR_STATUS: Final[dict[type[PosFailure], int]] = {
     SalesFeedBusyError: HTTP_UNAVAILABLE,
     SalesFeedUnavailableError: HTTP_UNAVAILABLE,
     SalesFeedUnexpectedAnswerError: HTTP_BAD_GATEWAY,
+    # A ligação com o PDV (Stage 10.3).
+    InvalidSyncPeriodError: HTTP_UNPROCESSABLE,
+    PosConnectionMissingError: HTTP_CONFLICT,
+    UnitNotLinkedError: HTTP_CONFLICT,
+    ShopAlreadyLinkedError: HTTP_CONFLICT,
+    CredentialUnreadableError: HTTP_CONFLICT,
+    CredentialEncryptionNotConfiguredError: HTTP_UNAVAILABLE,
 }
 
 _CAMEL_BOUNDARY: Final = re.compile(r"(?<!^)(?=[A-Z])")

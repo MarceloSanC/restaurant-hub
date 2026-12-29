@@ -12,7 +12,7 @@ from restaurant_hub.features.pos.adapters.out.postgres.tables import pos_metadat
 
 pytestmark = pytest.mark.integration
 
-_TABLES = {"sales_days", "sales_day_products"}
+_TABLES = {"sales_days", "sales_day_products", "pos_credentials", "pos_shop_links"}
 _DAY = "INSERT INTO sales_days VALUES ('t1', 'u1', '2026-12-01', :source, :imported_by, now())"
 _PRODUCT = (
     "INSERT INTO sales_day_products VALUES ('t1', 'u1', :day, :code, 'X', :quantity, :amount)"
@@ -52,6 +52,15 @@ def test_nao_ha_coluna_para_o_cliente_final() -> None:
             "product_name",
             "quantity",
             "amount",
+        },
+        "pos_credentials": {"tenant_id", "key_id", "sealed", "saved_by", "saved_at"},
+        "pos_shop_links": {
+            "tenant_id",
+            "unit_id",
+            "shop_id",
+            "shop_name",
+            "linked_by",
+            "linked_at",
         },
     }
 
