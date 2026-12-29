@@ -2,7 +2,7 @@ import { newId } from '@/shared/lib/utils'
 import { errorCode } from './errors'
 
 /** A chave já serviu a outro conteúdo: repetir com ela só daria a mesma recusa. */
-const REUSED = new Set(['entry_request_reused', 'order_request_reused'])
+const REUSED = new Set(['entry_request_reused', 'order_request_reused', 'delivery_request_reused', 'courier_request_reused'])
 
 /**
  * A chave (`request_id`) de cada envio de uma tela, para repetir sem gravar duas vezes. Falhou, o mesmo

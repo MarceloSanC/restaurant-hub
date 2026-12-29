@@ -1,9 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useMutation } from '@tanstack/react-query'
 import { Bike, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useParams } from 'react-router-dom'
 import { errorCode } from '@/shared/api/errors'
+import { createResend } from '@/shared/api/request-id'
 import type { Courier } from '@/shared/api/schema'
 import { BackLink } from '@/shared/ui/back-link'
 import { Button } from '@/shared/ui/button'
@@ -19,7 +21,7 @@ import { EmptyState, ErrorState } from '@/shared/ui/states'
 import { deliveriesApi } from './api'
 import { DeliveriesGate } from './components/DeliveriesGate'
 import { useConfirmed, useCouriers, useRefreshDeliveries } from './hooks'
-import { createErrorMessage, deliveriesErrorMessage } from './lib/messages'
+import { deliveriesErrorMessage, resendErrorMessage } from './lib/messages'
 import { courierSchema, NAME_MAX, PHONE_MAX, type CourierValues } from './schemas'
 
 /** `/u/:unitId/entregas/entregadores` — quem leva as entregas da unidade (Stage 12.1). */
@@ -158,17 +160,32 @@ function CourierForm({ unitId, courier, onClose }: { unitId: string; courier: Co
     defaultValues: { name: courier?.name ?? '', phone: courier?.phone ?? '' },
   })
   const { errors, isSubmitting } = form.formState
+  const typed = { ...form.getValues(), ...useWatch({ control: form.control }) }
+
+  const [resend] = useState(createResend)
+  const create = useMutation({
+    mutationFn: ({ name, phone }: CourierValues) =>
+      resend({ name, phone }, (request_id) => deliveriesApi.createCourier(unitId, { name, phone, request_id })),
+    // Também na falha: se o cadastro entrou sem a resposta chegar, a lista o mostra.
+    onSettled: () => void refresh(),
+  })
+  const sent = create.variables
+  const edited = sent?.name !== typed.name.trim() || sent.phone !== typed.phone.trim()
 
   async function submit(values: CourierValues) {
     setProblem(null)
     try {
-      if (base) await deliveriesApi.updateCourier(unitId, base.courier_id, { ...values, active: base.active, expected_version: base.version })
-      else await deliveriesApi.createCourier(unitId, values)
-      toast.success(base ? `Cadastro de ${values.name} salvo.` : `${values.name} cadastrado.`)
-      void refresh()
+      if (base) {
+        await deliveriesApi.updateCourier(unitId, base.courier_id, { ...values, active: base.active, expected_version: base.version })
+        toast.success(`Cadastro de ${values.name} salvo.`)
+        void refresh()
+      } else {
+        await create.mutateAsync(values)
+        toast.success(`${values.name} cadastrado.`)
+      }
       onClose()
     } catch (error) {
-      if (!base) return setProblem(createErrorMessage(error, 'o entregador foi cadastrado'))
+      if (!base) return
       const fresh =
         errorCode(error) === 'courier_version_conflict'
           ? (await deliveriesApi.couriers(unitId).catch(() => [])).find((other) => other.courier_id === base.courier_id)
@@ -193,7 +210,7 @@ function CourierForm({ unitId, courier, onClose }: { unitId: string; courier: Co
           {(aria) => <Input type="tel" autoComplete="off" maxLength={PHONE_MAX} placeholder="(11) 98765-4321" {...aria} {...form.register('phone')} />}
         </Field>
       </FieldGroup>
-      <FormError message={problem} />
+      <FormError message={create.error ? resendErrorMessage(create.error, edited, 'courier') : problem} />
       <DialogFooter>
         <DialogClose asChild>
           <Button variant="outline">Cancelar</Button>

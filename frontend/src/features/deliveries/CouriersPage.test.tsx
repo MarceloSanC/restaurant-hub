@@ -5,7 +5,7 @@ import { fetchTransport, setTransport } from '@/shared/api/transport'
 import { getDb } from '@/test/helpers'
 import { IDS, renderPage, type TestAccount } from '@/test/render'
 import { CouriersPage } from './CouriersPage'
-import { confirm, courierId, dialog, press } from './testkit'
+import { confirm, courierId, dialog, loseNextAnswer, press } from './testkit'
 
 const render = (as: TestAccount = 'manager') =>
   renderPage(<CouriersPage />, { route: `/u/${IDS.centro}/entregas/entregadores`, path: '/u/:unitId/entregas/entregadores', as })
@@ -38,6 +38,24 @@ describe('CouriersPage', () => {
     await user.type(box.getByLabelText(/^Telefone/), '(11) 91234-5678')
     await user.click(box.getByRole('button', { name: 'Cadastrar' }))
     expect(await (await active()).findByText('Ana Reis')).toBeInTheDocument()
+  })
+
+  it('a resposta se perde: repetir não cadastra o segundo; mudar o cadastro avisa que seria mais um', async () => {
+    await render()
+    const user = userEvent.setup()
+    await press(user, 'Novo entregador')
+    const box = within(await dialog())
+    await user.type(box.getByLabelText(/^Nome/), 'Ana Reis')
+    await user.type(box.getByLabelText(/^Telefone/), '(11) 91234-5678')
+    loseNextAnswer()
+    await user.click(box.getByRole('button', { name: 'Cadastrar' }))
+    expect(await box.findByRole('alert')).toHaveTextContent('o mesmo envio não cadastra dois')
+    await user.type(box.getByLabelText(/^Nome/), 'x')
+    expect(box.getByRole('alert')).toHaveTextContent('pode ter sido gravado, e este seria mais um')
+    await user.type(box.getByLabelText(/^Nome/), '{Backspace}')
+    await user.click(box.getByRole('button', { name: 'Cadastrar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(getDb().couriers.filter((courier) => courier.name === 'Ana Reis')).toHaveLength(1)
   })
 
   it('corrige; se outra pessoa mudou antes, mostra como está e salva de novo', async () => {

@@ -1,7 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { errorCode } from '@/shared/api/errors'
+import { createResend } from '@/shared/api/request-id'
 import type { Delivery } from '@/shared/api/schema'
 import { parseAmount } from '@/shared/lib/money'
 import { Button } from '@/shared/ui/button'
@@ -12,7 +14,7 @@ import { Input, Textarea } from '@/shared/ui/input'
 import { toast } from '@/shared/ui/misc'
 import { deliveriesApi } from '../api'
 import { useRefreshDeliveries } from '../hooks'
-import { createErrorMessage, deliveriesErrorMessage } from '../lib/messages'
+import { deliveriesErrorMessage, resendErrorMessage } from '../lib/messages'
 import { amountLabel, customerName } from '../lib/status'
 import { ADDRESS_MAX, deliverySchema, NAME_MAX, NOTE_MAX, PHONE_MAX, type DeliveryValues } from '../schemas'
 
@@ -50,6 +52,15 @@ const valuesOf = (delivery: Delivery | null): DeliveryValues => ({
   amount: delivery?.amount_due.replace('.', ',') ?? '',
   note: delivery?.note ?? '',
 })
+/** O que vai no fio, igual para o que foi enviado e para o que está digitado agora. */
+const bodyOf = ({ customer, phone, address, amount, note }: DeliveryValues) => ({
+  customer_name: customer.trim(),
+  customer_phone: phone.trim() || null,
+  address: address.trim(),
+  amount_due: parseAmount(amount),
+  note: note.trim() || null,
+})
+type DeliveryBody = ReturnType<typeof bodyOf>
 const FIELDS: ReadonlyArray<[keyof DeliveryValues, string]> = [
   ['customer', 'Cliente'],
   ['phone', 'Telefone'],
@@ -66,37 +77,40 @@ function DeliveryForm({ unitId, delivery, onReload, onCreated, onClose }: Omit<D
   const [problem, setProblem] = useState<string | null>(null)
   const form = useForm<DeliveryValues>({ resolver: zodResolver(deliverySchema), defaultValues: valuesOf(delivery) })
   const { errors, isSubmitting } = form.formState
+  const typed = { ...form.getValues(), ...useWatch({ control: form.control }) }
+
+  const [resend] = useState(createResend)
+  const create = useMutation({
+    mutationFn: (body: DeliveryBody) => resend(body, (request_id) => deliveriesApi.createDelivery(unitId, { ...body, request_id })),
+    // Também na falha: se a entrega entrou sem a resposta chegar, a lista a mostra.
+    onSettled: () => void refresh(),
+  })
+  const edited = JSON.stringify(create.variables) !== JSON.stringify(bodyOf(typed))
 
   async function submit(values: DeliveryValues) {
     setProblem(null)
     setChanged([])
-    const body = {
-      customer_name: values.customer,
-      customer_phone: values.phone || null,
-      address: values.address,
-      amount_due: parseAmount(values.amount),
-      note: values.note || null,
-    }
+    const body = bodyOf(values)
     try {
       if (!base) {
-        const saved = await deliveriesApi.createDelivery(unitId, body)
+        const saved = await create.mutateAsync(body)
         toast.success(`Entrega de ${customerName(saved)} criada.`)
         onCreated()
       } else {
         await save(base, body)
         toast.success(`Entrega de ${values.customer} corrigida.`)
+        void refresh()
       }
-      void refresh()
       onClose()
     } catch (error) {
       if (error instanceof ChangedMeanwhile) {
         setBase(error.current)
         setChanged(error.differences)
-      } else setProblem(base ? deliveriesErrorMessage(error) : createErrorMessage(error, 'a entrega foi criada'))
+      } else if (base) setProblem(deliveriesErrorMessage(error))
     }
   }
 
-  async function save(from: Delivery, body: Parameters<typeof deliveriesApi.createDelivery>[1]): Promise<void> {
+  async function save(from: Delivery, body: DeliveryBody): Promise<void> {
     try {
       await deliveriesApi.updateDelivery(unitId, from.delivery_id, { ...body, expected_version: from.version })
     } catch (error) {
@@ -154,7 +168,7 @@ function DeliveryForm({ unitId, delivery, onReload, onCreated, onClose }: Omit<D
           {(aria) => <Textarea autoComplete="off" rows={2} maxLength={NOTE_MAX} placeholder="Ex.: levar troco para R$ 100" {...aria} {...form.register('note')} />}
         </Field>
       </FieldGroup>
-      <FormError message={problem} />
+      <FormError message={create.error ? resendErrorMessage(create.error, edited, 'delivery') : problem} />
       <DialogFooter>
         <DialogClose asChild>
           <Button variant="outline">Cancelar</Button>
