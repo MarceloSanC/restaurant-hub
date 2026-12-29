@@ -9,7 +9,6 @@ import { syncEveryClock } from '@/test/timeclock'
 import { timeclockApi } from './api'
 import { TimeclockSettingsPage } from './TimeclockSettingsPage'
 
-
 function renderSettings(options: { as?: TestAccount } = {}) {
   return renderPage(
     <>
@@ -116,9 +115,11 @@ describe('TimeclockSettingsPage', () => {
     expect(await screen.findByText(/Não foi possível salvar\. Tolerância de ponto inválida/)).toBeInTheDocument()
   })
 
-  it.each(['manager', 'hr', 'employee'] as const)('%s recebe acesso negado do servidor: a seção é só do dono', async (account) => {
+  it.each(['manager', 'hr', 'employee'] as const)('%s não entra: acesso negado sem chamar a API', async (account) => {
+    const getSettings = vi.spyOn(timeclockApi, 'getSettings')
     await renderSettings({ as: account })
     expect(await screen.findByText('Acesso negado')).toBeInTheDocument()
+    expect(getSettings).not.toHaveBeenCalled()
     expect(screen.queryByLabelText(/Tolerância de atraso/)).not.toBeInTheDocument()
   })
 })

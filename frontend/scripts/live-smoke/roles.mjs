@@ -514,7 +514,7 @@ async function runAccount(account) {
         else {
           await visit(page, `${path}/pessoas`, 'Pessoas do relógio')
           const people = await mainText(page)
-          report(people.includes('Ninguém do relógio para ligar'), label, 'pessoas do relógio: lista vazia explicada', people.slice(0, 160))
+          report(/Ninguém do relógio para ligar|Já ligadas/.test(people), label, 'pessoas do relógio: lista vazia explicada, ou só as ligações antigas', people.slice(0, 160))
         }
       })
     }

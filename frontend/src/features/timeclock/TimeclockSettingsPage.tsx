@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Save } from 'lucide-react'
 import { useMemo } from 'react'
 import { useForm } from 'react-hook-form'
-import { errorMessage } from '@/shared/api/errors'
+import { ApiError, errorMessage } from '@/shared/api/errors'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Field, FieldGroup, FormError } from '@/shared/ui/field'
@@ -13,8 +13,11 @@ import { useDocumentTitle } from '@/shared/ui/page'
 import { PageSkeleton } from '@/shared/ui/skeleton'
 import { ErrorState } from '@/shared/ui/states'
 import { hubKeys } from '@/entities/hub'
+import { useSession } from '@/entities/session'
 import { timeclockApi, timeclockKeys } from './api'
 import { timeclockSettingsSchema, TOLERANCE_MAX_MINUTES, type TimeclockSettingsValues } from './schemas'
+
+const FORBIDDEN = new ApiError({ status: 403, type: 'forbidden' })
 
 /**
  * Configurações → Ponto: as tolerâncias do previsto × realizado, que só o dono lê e grava. O relógio não
@@ -23,8 +26,10 @@ import { timeclockSettingsSchema, TOLERANCE_MAX_MINUTES, type TimeclockSettingsV
  */
 export function TimeclockSettingsPage() {
   useDocumentTitle('Ponto')
+  const { can } = useSession()
+  const allowed = can('manage_tenant')
   const queryClient = useQueryClient()
-  const settings = useQuery({ queryKey: timeclockKeys.settings(), queryFn: timeclockApi.getSettings })
+  const settings = useQuery({ queryKey: timeclockKeys.settings(), queryFn: timeclockApi.getSettings, enabled: allowed })
 
   const values = useMemo<TimeclockSettingsValues | undefined>(
     () =>
@@ -52,6 +57,7 @@ export function TimeclockSettingsPage() {
     },
   })
 
+  if (!allowed) return <ErrorState error={FORBIDDEN} />
   if (settings.isPending) return <PageSkeleton rows={3} />
   if (settings.isError) return <ErrorState error={settings.error} onRetry={() => void settings.refetch()} />
 
