@@ -631,6 +631,9 @@ forbidden_modules =
 #
 # Stage 9.5 (ADR 0.0.0034, item 3): inventory lê o produto vendido pelo `LocalProductReadAdapter`,
 # que importa só a `CatalogReadFacade`, na forma do par de scheduling sobre staff.
+#
+# Stage 9.6 (ADR 0.0.0034): inventory lê a venda do dia pelo `LocalSalesReadAdapter`, que importa só
+# a `SalesReadFacade` de pos. O fuso da unidade entra pelo par que inventory já tem com identity.
 [importlinter:contract:bc-independence]
 name = bounded contexts de features/ sao independentes (LAYOUT §1)
 type = independence
@@ -659,6 +662,7 @@ ignore_imports =
     restaurant_hub.features.timeclock.adapters.out.scheduling.* -> restaurant_hub.features.scheduling.application.facade
     restaurant_hub.features.delivery.adapters.out.identity.* -> restaurant_hub.features.identity.application.facade
     restaurant_hub.features.inventory.adapters.out.catalog.* -> restaurant_hub.features.catalog.application.facade
+    restaurant_hub.features.inventory.adapters.out.pos.* -> restaurant_hub.features.pos.application.facade
 unmatched_ignore_imports_alerting = error
 
 # Issue #246 — o ALCANCE dos use cases facade-only de identity. Eles não autorizam:

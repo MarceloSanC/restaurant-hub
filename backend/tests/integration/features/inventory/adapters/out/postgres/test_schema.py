@@ -1,7 +1,7 @@
 """O schema de inventory no catálogo do Postgres, e as garantias do banco sem o adapter."""
 
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -21,6 +21,7 @@ from restaurant_hub.features.inventory.adapters.out.postgres.tables import (
     invoices,
     recipe_items,
     recipes,
+    sales_depletions,
     stock_entries,
     supplier_item_links,
 )
@@ -44,6 +45,8 @@ _ENTRADA: dict[str, Any] = {
     "reverses": None,
     "invoice_id": None,
     "invoice_item": None,
+    "sales_day": None,
+    "sales_revision": None,
 }
 _ESTORNO = {**_ENTRADA, "number": 2, "kind": "reversal", "delta": -2, "balance_after": 0}
 _NOTA: dict[str, Any] = {
@@ -69,6 +72,24 @@ _LIGACAO: dict[str, Any] = {
     "item_unit": "CX",
     "ingredient_id": "i1",
     "factor": Decimal("0.000001"),
+}
+
+_DIA: dict[str, Any] = {
+    "tenant_id": "t1",
+    "unit_id": "u1",
+    "day": date(2026, 12, 27),
+    "revision": 1,
+    "first_depleted_at": _ENTRADA["recorded_at"],
+    "depleted_by": "ana",
+    "depleted_at": _ENTRADA["recorded_at"],
+}
+_VENDA = {
+    **_ENTRADA,
+    "kind": "sale",
+    "delta": -2,
+    "balance_after": -2,
+    "sales_day": _DIA["day"],
+    "sales_revision": 1,
 }
 
 
@@ -128,6 +149,7 @@ def test_as_check_do_banco_sao_as_de_tables_py(banco_limpo: Engine) -> None:
 def _grava(conexao: Connection, *linhas: dict[str, Any]) -> None:
     conexao.execute(ingredients.insert().values(_INSUMO))
     conexao.execute(invoices.insert().values(_NOTA))
+    conexao.execute(sales_depletions.insert().values(_DIA))
     for linha in linhas:
         conexao.execute(stock_entries.insert().values(linha))
 
@@ -142,6 +164,8 @@ def test_as_linhas_legais_entram(banco_limpo: Engine) -> None:
             {**_ENTRADA, "number": 4, "kind": "count", "delta": 1, "balance_after": 0},
             {**_DE_NOTA, "number": 5},
             {**_DE_NOTA, "number": 6, "invoice_item": 2, "balance_after": 4},
+            {**_VENDA, "number": 7},
+            {**_VENDA, "number": 8, "sales_revision": 2},
         )
 
 
@@ -174,6 +198,18 @@ def test_as_linhas_legais_entram(banco_limpo: Engine) -> None:
         ([{**_DE_NOTA, "invoice_id": "n2"}], "fk_stock_entries_invoice"),
         ([{**_DE_NOTA, "unit_id": "u2"}], "fk_stock_entries_invoice"),
         ([_DE_NOTA, {**_DE_NOTA, "number": 2}], "uq_stock_entries_invoice_item"),
+        ([{**_VENDA, "delta": 2, "balance_after": 2}], "ck_stock_entries_delta_matches_kind"),
+        ([{**_VENDA, "kind": "loss"}], "ck_stock_entries_sales_day_iff_kind"),
+        (
+            [{**_VENDA, "sales_day": None, "sales_revision": None}],
+            "ck_stock_entries_sales_day_iff_kind",
+        ),
+        ([{**_VENDA, "sales_revision": None}], "ck_stock_entries_sales_day_iff_kind"),
+        ([{**_ENTRADA, "sales_revision": 1}], "ck_stock_entries_sales_day_iff_kind"),
+        ([{**_VENDA, "sales_day": date(2026, 12, 26)}], "fk_stock_entries_sales_day"),
+        ([{**_VENDA, "unit_id": "u2"}], "fk_stock_entries_sales_day"),
+        # A mesma baixa do dia não entra duas vezes no livro.
+        ([_VENDA, {**_VENDA, "number": 2}], "uq_stock_entries_sales_day"),
     ],
 )
 def test_a_linha_incoerente_e_recusada_pelo_banco(
@@ -313,5 +349,28 @@ def test_a_ficha_incoerente_e_recusada_pelo_banco(
         conexao.execute(recipes.insert().values(ficha))
         for item in itens:
             conexao.execute(recipe_items.insert().values(item))
+
+    assert violates(excinfo.value, constraint), excinfo.value
+
+
+@pytest.mark.parametrize(
+    ("operacao", "constraint"),
+    [
+        (lambda c: c.execute(sales_depletions.insert().values(_DIA)), "pk_sales_depletions"),
+        (
+            lambda c: c.execute(sales_depletions.update().values(revision=0)),
+            "ck_sales_depletions_revision_positive",
+        ),
+        (lambda c: c.execute(sales_depletions.delete()), "fk_stock_entries_sales_day"),
+    ],
+)
+def test_o_dia_baixado_e_protegido_pelo_banco(
+    banco_limpo: Engine, operacao: Callable[[Connection], object], constraint: str
+) -> None:
+    with banco_limpo.begin() as conexao:
+        _grava(conexao, _VENDA)
+
+    with pytest.raises(IntegrityError) as excinfo, banco_limpo.begin() as conexao:
+        operacao(conexao)
 
     assert violates(excinfo.value, constraint), excinfo.value

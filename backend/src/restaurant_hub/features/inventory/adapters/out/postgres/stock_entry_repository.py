@@ -61,9 +61,29 @@ def _at(address: StockAddress) -> tuple[ColumnElement[bool], ...]:
     )
 
 
+def hold_ingredients(
+    connection: Connection, tenant_id: TenantId, ingredient_ids: frozenset[IngredientId]
+) -> None:
+    """Os insumos existem, e nenhum é apagado até o fim da transação."""
+    found = connection.execute(
+        select(ingredients.c.id)
+        .where(ingredients.c.tenant_id == tenant_id, ingredients.c.id.in_(ingredient_ids))
+        .order_by(ingredients.c.id)
+        .with_for_update(key_share=True, read=True)
+    ).scalars()
+    missing = ingredient_ids - set(found)
+    if missing:
+        raise IngredientNotFoundError(min(missing))
+
+
 def locked_position(connection: Connection, address: StockAddress) -> StockPosition:
-    """Trava o livro e **depois** lê a ponta dele. A nota de compra usa a mesma leitura."""
+    """Trava o livro e **depois** lê a ponta dele. A nota e a venda usam a mesma leitura."""
     connection.execute(ledger_lock_statement(address))
+    return last_position(connection, address)
+
+
+def last_position(connection: Connection, address: StockAddress) -> StockPosition:
+    """A ponta do livro, sem travar: serve a quem só mostra."""
     last = connection.execute(
         select(stock_entries.c.number, stock_entries.c.balance_after)
         .where(*_at(address))

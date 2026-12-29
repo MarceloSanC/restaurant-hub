@@ -1472,6 +1472,8 @@ def test_regra10_o_classificador_bate_com_os_ports_reais() -> None:
         "ModuleSettingsRepository.save",
         # Stage 9.5: a ficha técnica do produto, substituída inteira.
         "RecipeRepository.save",
+        # Stage 9.6: o dia de venda baixado, com os lançamentos dele.
+        "SalesDepletionRepository.replace_day",
     }
     assert check_layout.is_write("IdentityGateway", "provision_employee_login", portas)
     assert check_layout.is_write("IdentityGateway", "revoke_login_sessions", portas)
@@ -1568,6 +1570,8 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     ("features/inventory/application/ports/out/product_read_port.py", "ProductReadPort"): {
         "list_products": _NAO_GRAVA,
         "list_active_products": _NAO_GRAVA,
+        # Stage 9.6: o código do PDV → produto.
+        "find_by_pos_codes": _NAO_GRAVA,
     },
     ("features/scheduling/application/ports/out/access_guard.py", "AccessGuard"): {
         "authenticate": _NAO_GRAVA,
@@ -1670,6 +1674,13 @@ _PORTS_FORA_DE_REPOSITORIO: dict[tuple[str, str], dict[str, bool]] = {
     # Stage 9.3: o XML da nota de compra, lido em memória.
     ("features/inventory/application/ports/out/invoice_reader.py", "InvoiceReader"): {
         "read": _NAO_GRAVA,
+    },
+    # Stage 9.6: a venda do dia, de pos, e o fuso da unidade, de identity — nada é gravado.
+    ("features/inventory/application/ports/out/sales_read_port.py", "SalesReadPort"): {
+        "find_sales_day": _NAO_GRAVA,
+    },
+    ("features/inventory/application/ports/out/unit_timezone_reader.py", "UnitTimezoneReader"): {
+        "timezone_of": _NAO_GRAVA,
     },
     ("shared/application/ports/out/clock.py", "Clock"): {"now": _NAO_GRAVA},
     # E-mail depois do commit: fora da contagem por propósito (ADR 2.6.0002 §3).

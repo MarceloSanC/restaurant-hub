@@ -5,6 +5,8 @@ revela descende de `InventoryError`; recurso inexistente e pedido malformado, de
 `InventoryApplicationError`.
 """
 
+from datetime import date
+
 from restaurant_hub.features.inventory.application.ports.out.product_read_port import ProductRecord
 from restaurant_hub.features.inventory.domain.exceptions.errors import InventoryError
 from restaurant_hub.features.inventory.domain.value_objects.identifiers import ProductId
@@ -135,3 +137,20 @@ class IngredientInRecipeError(InventoryError):
         super().__init__(f"insumo usado em ficha técnica não pode ser apagado: {ingredient_id!r}")
         self.product_ids = product_ids
         self.products = products
+
+
+# Stage 9.6 — baixa pela venda do dia.
+
+
+class SalesDayNotImportedError(InventoryApplicationError):
+    """Ninguém importou a venda do dia; diferente do dia importado sem venda."""
+
+    def __init__(self, day: date) -> None:
+        super().__init__(f"a venda de {day.isoformat()} não foi importada nesta unidade")
+
+
+class UnitTimezoneUnavailableError(InventoryApplicationError):
+    """A unidade não tem um fuso que este processo saiba usar."""
+
+    def __init__(self, unit_id: str) -> None:
+        super().__init__(f"fuso da unidade indisponível: {unit_id!r}")

@@ -20,6 +20,9 @@ from restaurant_hub.features.inventory.adapters.out.postgres.invoice_repository 
 from restaurant_hub.features.inventory.adapters.out.postgres.recipe_repository import (
     PostgresRecipeRepository,
 )
+from restaurant_hub.features.inventory.adapters.out.postgres.sales_depletion_repository import (
+    PostgresSalesDepletionRepository,
+)
 from restaurant_hub.features.inventory.adapters.out.postgres.stock_entry_repository import (
     PostgresStockEntryRepository,
 )
@@ -35,6 +38,9 @@ from restaurant_hub.features.inventory.application.ports.out.invoice_repository 
 from restaurant_hub.features.inventory.application.ports.out.recipe_repository import (
     RecipeRepository,
 )
+from restaurant_hub.features.inventory.application.ports.out.sales_depletion_repository import (
+    SalesDepletionRepository,
+)
 from restaurant_hub.features.inventory.application.ports.out.stock_entry_repository import (
     StockEntryRepository,
 )
@@ -49,6 +55,9 @@ from tests.fakes.features.inventory.in_memory_invoice_repository import InMemory
 from tests.fakes.features.inventory.in_memory_recipe_repository import (
     InMemoryRecipeRepository,
 )
+from tests.fakes.features.inventory.in_memory_sales_depletion_repository import (
+    InMemorySalesDepletionRepository,
+)
 from tests.fakes.features.inventory.in_memory_stock_entry_repository import (
     InMemoryStockEntryRepository,
 )
@@ -61,13 +70,14 @@ IMPLEMENTATIONS = ("fake", "postgres")
 
 @dataclass(frozen=True)
 class World:
-    """O cadastro, o livro, as notas, as ligações e as fichas sobre a mesma persistência."""
+    """O cadastro, o livro, as notas, as fichas e os dias baixados sobre a mesma persistência."""
 
     ingredients: IngredientRepository
     entries: StockEntryRepository
     invoices: InvoiceRepository
     links: SupplierItemLinkRepository
     recipes: RecipeRepository
+    depletions: SalesDepletionRepository
 
 
 @pytest.fixture(params=IMPLEMENTATIONS)
@@ -81,6 +91,7 @@ def world(request: pytest.FixtureRequest) -> Iterator[World]:
             invoices=InMemoryInvoiceRepository(ingredients, entries),
             links=InMemorySupplierItemLinkRepository(ingredients),
             recipes=InMemoryRecipeRepository(ingredients),
+            depletions=InMemorySalesDepletionRepository(ingredients, entries),
         )
         return
     if request.param == "postgres":
@@ -92,6 +103,7 @@ def world(request: pytest.FixtureRequest) -> Iterator[World]:
             invoices=PostgresInvoiceRepository(engine),
             links=PostgresSupplierItemLinkRepository(engine),
             recipes=PostgresRecipeRepository(engine),
+            depletions=PostgresSalesDepletionRepository(engine),
         )
         return
     raise AssertionError(f"implementação desconhecida: {request.param!r}")

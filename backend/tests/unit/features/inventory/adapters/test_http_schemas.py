@@ -80,6 +80,7 @@ def test_as_respostas_levam_a_quantidade_como_texto_na_escala() -> None:
         note="erro",
         reverses=2,
         invoice_id="n1",
+        sales_day=None,
     )
 
     assert StockItemResponse.from_result(item).model_dump(mode="json") == {
@@ -100,4 +101,5 @@ def test_as_respostas_levam_a_quantidade_como_texto_na_escala() -> None:
         "note": "erro",
         "reverses": 2,
         "invoice_id": "n1",
+        "sales_day": None,
     }

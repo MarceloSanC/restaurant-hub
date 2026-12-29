@@ -1,4 +1,4 @@
-"""Fake in-memory de `RecipeRepository`; obedece L-RC1 a L-RC5 (suíte de contrato).
+"""Fake in-memory de `RecipeRepository`; obedece L-RC1 a L-RC6 (suíte de contrato).
 
 Guarda as fichas no fake de insumos, que as consulta ao apagar, como a FK faz no Postgres.
 """
@@ -36,6 +36,12 @@ class InMemoryRecipeRepository:
 
     def find_by_product(self, tenant_id: TenantId, product_id: ProductId) -> Recipe | None:
         return self._recipes.get((tenant_id, product_id))
+
+    def list_by_products(
+        self, tenant_id: TenantId, product_ids: frozenset[ProductId]
+    ) -> tuple[Recipe, ...]:
+        found = (self.find_by_product(tenant_id, product_id) for product_id in product_ids)
+        return tuple(recipe for recipe in found if recipe is not None)
 
     def list_product_ids_with_items(self, tenant_id: TenantId) -> frozenset[ProductId]:
         return frozenset(

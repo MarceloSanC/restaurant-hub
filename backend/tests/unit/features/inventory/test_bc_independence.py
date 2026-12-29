@@ -1,6 +1,7 @@
-"""Inventory só conhece identity e catalog, cada um pela fachada e a partir de um adapter.
+"""Inventory só conhece identity, catalog e pos, cada um pela fachada e a partir de um adapter.
 
-Identity pelo guard (ADR 9.2.0002); catalog pela leitura de produtos (ADR 0.0.0034, item 3).
+Identity pelo guard (ADR 9.2.0002) e pelo fuso da unidade; catalog pela leitura de produtos e pos
+pela venda do dia (ADR 0.0.0034).
 
 O contrato `bc-independence` cobra o import; aqui se cobra que o contrato não foi afrouxado e
 que o BC não nomeia o vocabulário de decisão de identity. A forma é a de scheduling.
@@ -21,6 +22,9 @@ _GUARD = "adapters/out/identity/local_access_guard.py"
 _FACADE = "restaurant_hub.features.identity.application.facade"
 _PRODUCT_READ = "adapters/out/catalog/local_product_read_adapter.py"
 _CATALOG_FACADE = "restaurant_hub.features.catalog.application.facade"
+_TIMEZONE = "adapters/out/identity/local_unit_timezone_reader.py"
+_SALES_READ = "adapters/out/pos/local_sales_read_adapter.py"
+_POS_FACADE = "restaurant_hub.features.pos.application.facade"
 
 
 def _trees() -> dict[str, ast.Module]:
@@ -42,7 +46,7 @@ def _imports(tree: ast.AST) -> set[str]:
     return found
 
 
-def test_so_os_dois_adapters_importam_vizinho_e_so_a_fachada() -> None:
+def test_so_os_adapters_de_leitura_importam_vizinho_e_so_a_fachada() -> None:
     neighbours = {
         (name, module)
         for name, tree in _trees().items()
@@ -50,7 +54,12 @@ def test_so_os_dois_adapters_importam_vizinho_e_so_a_fachada() -> None:
         if module.startswith(_FEATURES) and not module.startswith(f"{_FEATURES}inventory")
     }
 
-    assert neighbours == {(_GUARD, _FACADE), (_PRODUCT_READ, _CATALOG_FACADE)}
+    assert neighbours == {
+        (_GUARD, _FACADE),
+        (_TIMEZONE, _FACADE),
+        (_PRODUCT_READ, _CATALOG_FACADE),
+        (_SALES_READ, _POS_FACADE),
+    }
 
 
 def test_nenhum_modulo_nomeia_papel_ou_permissao_de_identity() -> None:
@@ -65,7 +74,7 @@ def test_nenhum_modulo_nomeia_papel_ou_permissao_de_identity() -> None:
     assert named == set()
 
 
-def test_os_pares_suprimidos_sao_os_dos_dois_adapters() -> None:
+def test_os_pares_suprimidos_sao_um_por_vizinho() -> None:
     parser = configparser.ConfigParser()
     parser.read(_REPO / ".importlinter", encoding="utf-8")
     contract = parser["importlinter:contract:bc-independence"]
@@ -75,4 +84,5 @@ def test_os_pares_suprimidos_sao_os_dos_dois_adapters() -> None:
     assert [pair for pair in pairs if "inventory" in pair] == [
         f"{_FEATURES}inventory.adapters.out.identity.* -> {_FACADE}",
         f"{_FEATURES}inventory.adapters.out.catalog.* -> {_CATALOG_FACADE}",
+        f"{_FEATURES}inventory.adapters.out.pos.* -> {_POS_FACADE}",
     ]

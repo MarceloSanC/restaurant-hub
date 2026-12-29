@@ -1,4 +1,4 @@
-"""As leis L-RC1 a L-RC5 do `RecipeRepository` e a parte da ficha em L-IN5."""
+"""As leis L-RC1 a L-RC6 do `RecipeRepository` e a parte da ficha em L-IN5."""
 
 from decimal import Decimal
 
@@ -146,3 +146,22 @@ def test_l_in5_insumo_em_ficha_nao_se_apaga_e_a_recusa_diz_os_produtos(world: Wo
     world.recipes.save(recipe(("i1", "1"), version=2))
     world.ingredients.delete(T1, IngredientId("i2"))
     assert [i.id for i in world.ingredients.list_all(T1)] == ["i1", "i3"]
+
+
+def test_l_rc6_as_fichas_pedidas_vazias_inclusive_e_so_do_restaurante(world: World) -> None:
+    world.ingredients.add(ingredient("t2-i1", tenant=T2))
+    world.recipes.save(recipe(("i1", "1"), ("i2", "0.5")))
+    world.recipes.save(recipe(product=P2))
+    world.recipes.save(recipe(("i1", "9"), product=ProductId("p3")))
+    world.recipes.save(recipe(("t2-i1", "7"), tenant=T2))
+
+    pedidas = world.recipes.list_by_products(T1, frozenset({P1, P2, ProductId("nada")}))
+
+    assert {
+        ficha.product_id: (
+            ficha.version,
+            {i.ingredient_id: str(i.quantity.amount) for i in ficha.items},
+        )
+        for ficha in pedidas
+    } == {P1: (1, {"i1": "1.000", "i2": "0.500"}), P2: (1, {})}
+    assert world.recipes.list_by_products(T1, frozenset()) == ()

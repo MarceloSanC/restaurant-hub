@@ -122,6 +122,7 @@ def test_o_lancamento_guarda_quem_quando_e_a_observacao(world: World) -> None:
         note="nota 12",
         reverses=None,
         invoice_id=None,
+        sales_day=None,
     )
 
 

@@ -70,6 +70,9 @@ A Stage 13.6 acrescentou a `0023_module_settings`: a tabela `module_settings`, s
 (ADR 13.6.0001). O `downgrade` de um passo remove só ela.
 
 A Stage 9.5 acrescentou a `0022_recipes`: as duas tabelas da ficha técnica (ADR 9.5.0001).
+
+A Stage 9.6 acrescentou a `0027_sales_depletions`: os dias de venda baixados e o tipo `sale` no
+livro (ADR 9.6.0001).
 """
 
 import logging
@@ -1112,3 +1115,55 @@ def test_0022_cria_as_tabelas_da_ficha_e_o_downgrade_remove_so_elas(
     finally:
         command.upgrade(config, "head")
     assert _tabelas(engine) == no_head
+
+
+# ---------------------------------------------------------------------------
+# Stage 9.6 — `0027_sales_depletions` (ADR 9.6.0001)
+# ---------------------------------------------------------------------------
+
+_DIA_BAIXADO = (
+    "INSERT INTO sales_depletions (tenant_id, unit_id, day, revision, first_depleted_at, "
+    "depleted_by, depleted_at) VALUES ('t1', 'u1', '2026-12-27', 1, now(), 'ana', now())"
+)
+_LANCAMENTO_DE_VENDA = (
+    "INSERT INTO stock_entries (tenant_id, unit_id, ingredient_id, number, kind, delta, "
+    "balance_after, recorded_by, recorded_at, sales_day, sales_revision) "
+    "VALUES ('t1', 'u1', 'i1', 2, 'sale', -3, -1, 'ana', now(), '2026-12-27', 1)"
+)
+
+
+@pytest.mark.slow
+def test_a_0027_preserva_o_livro_e_so_volta_sem_lancamento_de_venda(
+    engine: Engine, database_url: str
+) -> None:
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0027").down_revision
+    assert isinstance(anterior, str), anterior
+    try:
+        # As migrations seguintes saem antes, para medir só este passo.
+        command.downgrade(config, "0027")
+        antes = _tabelas(engine)
+        command.downgrade(config, anterior)
+        assert antes - _tabelas(engine) == {"sales_depletions"}
+        with engine.begin() as conexao:
+            conexao.execute(text("INSERT INTO ingredients VALUES ('i1', 't1', 'Tomate', 'kg')"))
+            conexao.execute(text(_LANCAMENTO_MANUAL))
+
+        command.upgrade(config, "0027")
+        with engine.begin() as conexao:
+            conexao.execute(text(_DIA_BAIXADO))
+            conexao.execute(text(_LANCAMENTO_DE_VENDA))
+        with pytest.raises(IntegrityError):
+            command.downgrade(config, anterior)
+
+        with engine.begin() as conexao:
+            conexao.execute(text("DELETE FROM stock_entries WHERE kind = 'sale'"))
+        command.downgrade(config, anterior)
+        with engine.connect() as conexao:
+            livro = conexao.execute(text("SELECT number, kind FROM stock_entries")).all()
+        assert [tuple(linha) for linha in livro] == [(1, "receipt")]
+    finally:
+        with engine.begin() as conexao:
+            conexao.execute(text("DELETE FROM stock_entries"))
+            conexao.execute(text("DELETE FROM ingredients"))
+        command.upgrade(config, "head")

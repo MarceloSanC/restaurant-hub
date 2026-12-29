@@ -10,6 +10,8 @@
   algum, nada é gravado.
 - **L-RC4** — tudo é do restaurante pedido: ficha alheia é inexistente.
 - **L-RC5** — `list_product_ids_with_items` ignora a ficha vazia.
+- **L-RC6** — `list_by_products` traz a ficha gravada de cada produto pedido, vazia ou não; todas
+  do mesmo instante, sem ordem prometida.
 """
 
 from typing import Protocol
@@ -36,4 +38,10 @@ class RecipeRepository(Protocol):
 
     def list_product_ids_with_items(self, tenant_id: TenantId) -> frozenset[ProductId]:
         """Os produtos cuja ficha tem algum insumo (L-RC5)."""
+        ...
+
+    def list_by_products(
+        self, tenant_id: TenantId, product_ids: frozenset[ProductId]
+    ) -> tuple[Recipe, ...]:
+        """As fichas dos produtos pedidos (L-RC6)."""
         ...
