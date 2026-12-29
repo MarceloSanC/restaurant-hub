@@ -166,7 +166,7 @@ function DayRow({ day, total, isToday, onOpen }: { day: IsoDate; total: SalesDay
       onClick={onOpen}
       className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left text-sm transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden focus-visible:ring-inset sm:px-4"
     >
-      <span className={cn('tabular w-24 shrink-0', total ? 'font-medium' : 'text-muted-foreground')}>{formatDayShort(day)}</span>
+      <span className={cn('tabular w-28 shrink-0', total ? 'font-medium' : 'text-muted-foreground')}>{formatDayShort(day)}</span>
       {total && total.product_count > 0 ? (
         <>
           <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">

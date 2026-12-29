@@ -81,10 +81,7 @@ function KeysCard({ connection }: { connection: PosConnection }) {
           </p>
         )}
         {!connection.connected || changing ? (
-          <KeysForm
-            replacing={connection.connected}
-            onDone={() => setChanging(false)}
-          />
+          <KeysForm replacing={connection.connected} onDone={() => setChanging(false)} />
         ) : (
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => setChanging(true)}>
@@ -132,8 +129,9 @@ function KeysForm({ replacing, onDone }: { replacing: boolean; onDone: () => voi
   function submit(event: FormEvent) {
     event.preventDefault()
     setSubmitted(true)
-    if (keys.access_key.trim() === '' || keys.secret_key.trim() === '' || save.isPending) return
-    save.mutate(keys)
+    const empty = keys.access_key.trim() === '' ? 'pos-access-key' : keys.secret_key.trim() === '' ? 'pos-secret-key' : null
+    if (empty) document.getElementById(empty)?.focus()
+    else if (!save.isPending) save.mutate(keys)
   }
 
   return (

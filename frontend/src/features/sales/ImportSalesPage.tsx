@@ -126,7 +126,8 @@ function Importer({ unitId }: { unitId: string }) {
               <Input
                 type="file"
                 accept=".csv,text/csv"
-                className="h-11 py-2 file:mr-3 file:border-0 file:bg-transparent file:font-medium file:text-accent"
+                // O texto do navegador diria "nenhum arquivo" depois de limpo; o nome aparece logo abaixo.
+                className="h-11 py-2 text-transparent file:mr-3 file:border-0 file:bg-transparent file:font-medium file:text-accent"
                 disabled={send.isPending}
                 onChange={(event) => {
                   const input = event.target

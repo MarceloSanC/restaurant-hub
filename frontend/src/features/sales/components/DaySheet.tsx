@@ -74,8 +74,8 @@ function DayDetail({ unitId, day }: { unitId: string; day: IsoDate }) {
 
 function originOf({ source, imported_by, imported_at }: SalesDay, authorName: (id: string) => string): string {
   const origin = source === 'file' ? 'Arquivo enviado' : 'Sincronizado com o Eyemobile'
-  const author = imported_by === null ? 'automaticamente' : `por ${authorName(imported_by)}`
-  return `${origin} ${author} em ${formatInstant(imported_at)}.`
+  const at = `em ${formatInstant(imported_at)}`
+  return imported_by === null ? `${origin} automaticamente ${at}.` : `${origin} ${at}. Quem: ${authorName(imported_by)}.`
 }
 
 function SoldProducts({ sales }: { sales: SalesDay }) {

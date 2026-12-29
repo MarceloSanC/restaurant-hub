@@ -102,7 +102,7 @@ describe('SalesPage: o dia', () => {
     await user.click(await row('16/12'))
     expect(screen.getByTestId('location')).toHaveTextContent('?dia=2026-12-16')
     const sheet = await screen.findByRole('dialog')
-    expect(await within(sheet).findByText(/Sincronizado com o Eyemobile por/)).toBeInTheDocument()
+    expect(await within(sheet).findByText(/Sincronizado com o Eyemobile em .* Quem: /)).toBeInTheDocument()
     expect(await within(sheet).findByText(/1 vendido sem produto ligado: R\$ 579,28/)).toBeInTheDocument()
     const sold = within(sheet).getByRole('list', { name: 'Produtos vendidos' })
     expect(within(sold).getAllByRole('listitem')).toHaveLength(5)

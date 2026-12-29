@@ -34,6 +34,7 @@ describe('EyemobileSettingsPage: chaves', () => {
     await user.type(access, 'nova-chave-1')
     await user.click(screen.getByRole('button', { name: 'Trocar chaves' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Cole a chave.')
+    expect(screen.getByLabelText(/Chave secreta/)).toHaveFocus()
 
     const spy = spyOnTransport()
     await user.type(screen.getByLabelText(/Chave secreta/), 'novo-segredo-2')
