@@ -86,6 +86,9 @@ A Stage 11.4 acrescentou a `0030_order_request_key`: a chave do envio do cliente
 
 A Stage 9.6 acrescentou a `0027_sales_depletions`: os dias de venda baixados e o tipo `sale` no
 livro (ADR 9.6.0001).
+
+A Stage 9.7 acrescentou a `0029_replenishment`: o ponto de reposição e quem recebe o aviso, sem
+backfill (ADR 9.7.0001).
 """
 
 import logging
@@ -162,6 +165,8 @@ _TABELAS_DE_DELIVERY = {"couriers", "deliveries"}
 _TABELAS_DA_SAIDA = {"delivery_runs", "delivery_run_stops"}
 # Stage 9.5 — as da ficha técnica, criadas pela `0022_recipes`.
 _TABELAS_DA_FICHA = {"recipes", "recipe_items"}
+# Stage 9.7 — as da `0029_replenishment`.
+_TABELAS_DE_REPOSICAO = {"reorder_points", "stock_alert_subscriptions"}
 
 # Stage 13.5 — as duas do cadastro público, criadas pela `0024_signups`.
 _TABELAS_DO_CADASTRO = {"signups", "signup_attempts"}
@@ -1349,3 +1354,26 @@ def test_a_0027_preserva_o_livro_e_so_volta_sem_lancamento_de_venda(
             conexao.execute(text("DELETE FROM stock_entries"))
             conexao.execute(text("DELETE FROM ingredients"))
         command.upgrade(config, "head")
+
+
+# ---------------------------------------------------------------------------
+# Stage 9.7 — `0029_replenishment` (ADR 9.7.0001)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.slow
+def test_0029_cria_as_tabelas_de_reposicao_e_o_downgrade_remove_so_elas(
+    engine: Engine, database_url: str
+) -> None:
+    config = alembic_config(database_url)
+    anterior = ScriptDirectory.from_config(config).get_revision("0029").down_revision
+    assert isinstance(anterior, str), anterior
+    no_head = _tabelas(engine)
+    try:
+        command.downgrade(config, "0029")
+        antes = _tabelas(engine)
+        command.downgrade(config, anterior)
+        assert antes - _tabelas(engine) == _TABELAS_DE_REPOSICAO
+    finally:
+        command.upgrade(config, "head")
+    assert _tabelas(engine) == no_head

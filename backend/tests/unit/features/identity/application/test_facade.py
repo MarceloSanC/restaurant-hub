@@ -604,6 +604,9 @@ class TestReexportacao:
             "IdentitySignupFacade",
             "SignupEmail",
             "RestaurantAlreadyExistsError",
+            # Stage 9.7 — os destinatários do aviso de estoque (ADR 9.7.0001 §4).
+            "IdentityAudienceFacade",
+            "UnitAudience",
             # Issue #198 — a leitura do fuso da unidade (ADR 4.1.0005).
             "IdentityUnitFacade",
             # Stage 11.4 — se um módulo está ligado (ADR 11.4.0001).

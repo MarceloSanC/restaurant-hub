@@ -87,6 +87,10 @@ o segundo de dois cliques simultâneos no mesmo link.
 módulo está ligado num restaurante, para a rota sem login de ordering fechar quando ele está
 desligado. Classe própria e com as mesmas três propriedades.
 
+**A fachada dos destinatários (`IdentityAudienceFacade`, Stage 9.7, ADR 9.7.0001)** é a quinta: das
+contas que pediram um aviso de uma unidade, quais ainda a alcançam, com o e-mail e o nome da
+unidade. Quem pergunta é inventory. Valem as mesmas três propriedades.
+
 A fachada é montada **uma vez**, no `composition_root`, sobre os **mesmos
 repositórios, `EmailSender` e `Clock`** que servem as rotas de identity — um
 grafo, não dois. Os três primeiros use cases por baixo dela nasceram na Stage
@@ -118,6 +122,7 @@ from restaurant_hub.features.identity.application.dtos.commands import (
     ProvisionAccountCommand,
     ReadModuleSettingsCommand,
     ReadRestaurantDirectoryCommand,
+    ReadUnitAudienceCommand,
     RevokeAllSessionsCommand,
     SendInvitationCommand,
 )
@@ -163,6 +168,9 @@ from restaurant_hub.features.identity.application.use_cases.read_module_settings
 from restaurant_hub.features.identity.application.use_cases.read_restaurant_directory import (
     ReadRestaurantDirectoryUseCase,
 )
+from restaurant_hub.features.identity.application.use_cases.read_unit_audience import (
+    ReadUnitAudienceUseCase,
+)
 from restaurant_hub.features.identity.application.use_cases.revoke_all_sessions import (
     RevokeAllSessionsUseCase,
 )
@@ -190,6 +198,7 @@ __all__ = [
     "AccountSummary",
     "EmailAlreadyRegisteredError",
     "IdentityAccessFacade",
+    "IdentityAudienceFacade",
     "IdentityFacade",
     "IdentityModuleFacade",
     "IdentityRestaurantFacade",
@@ -202,6 +211,7 @@ __all__ = [
     "RestaurantAlreadyExistsError",
     "RestaurantSize",
     "SignupEmail",
+    "UnitAudience",
 ]
 
 
@@ -624,3 +634,43 @@ class IdentityModuleFacade:
             ReadModuleSettingsCommand(tenant_id=RestaurantId(tenant_id))
         )
         return wanted in result.settings.enabled
+
+
+@dataclass(frozen=True)
+class UnitAudience:
+    """O nome da unidade e `user_id` → e-mail, em primitivos (Stage 9.7)."""
+
+    unit_name: str
+    emails: dict[str, str]
+
+
+class IdentityAudienceFacade:
+    """Para quem vai o aviso de uma unidade, em primitivos (Stage 9.7, ADR 9.7.0001 §4)."""
+
+    def __init__(self, read_audience: ReadUnitAudienceUseCase) -> None:
+        self._read_audience = read_audience
+
+    def unit_audience(
+        self, *, tenant_id: str, unit_id: str, permission: str, user_ids: Iterable[str]
+    ) -> UnitAudience | None:
+        """As contas ativas, entre as pedidas, que exercem `permission` na unidade.
+
+        Unidade inexistente ou de outro tenant é `None`. A falha do repositório sobe como é.
+
+        Raises:
+            ValueError: `permission` não é do vocabulário de identity — defeito do chamador.
+        """
+        result = self._read_audience.execute(
+            ReadUnitAudienceCommand(
+                tenant_id=RestaurantId(tenant_id),
+                unit_id=UnitId(unit_id),
+                permission=Permission(permission),
+                user_ids=frozenset(UserId(user_id) for user_id in user_ids),
+            )
+        )
+        if result is None:
+            return None
+        return UnitAudience(
+            unit_name=result.unit_name,
+            emails={user_id: email.value for user_id, email in result.emails.items()},
+        )

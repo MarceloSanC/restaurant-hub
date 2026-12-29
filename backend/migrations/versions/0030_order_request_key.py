@@ -5,7 +5,7 @@ dela por atendimento: é o que impede o envio repetido de virar outro pedido, ta
 escritor que contorne o lock. Nulo não conflita com nulo.
 
 Revision ID: 0030
-Revises: 0023
+Revises: 0029
 Create Date: 2026-12-28
 """
 
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0030"
-down_revision: str | None = "0023"
+down_revision: str | None = "0029"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

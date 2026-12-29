@@ -12,6 +12,7 @@ from httpx import Response
 
 from restaurant_hub.features.inventory.adapters.inbound.http import (
     invoices_router,
+    replenishment_router,
     sales_depletions_router,
 )
 from restaurant_hub.features.inventory.adapters.inbound.http import router as router_module
@@ -139,6 +140,30 @@ _ROUTES: dict[str, tuple[str, str, Any, HTTPStatus, list[str]]] = {
         HTTPStatus.OK,
         _RECIPE_CALLS,
     ),
+    # Stage 9.7.
+    "list_reorder_points": ("GET", "/units/u1/reorder-points", None, HTTPStatus.OK, _UNIT_CALLS),
+    "set_reorder_point": (
+        "PUT",
+        f"{_STOCK}/reorder-point",
+        {"quantity": "1"},
+        HTTPStatus.OK,
+        _UNIT_CALLS,
+    ),
+    "clear_reorder_point": (
+        "DELETE",
+        f"{_STOCK}/reorder-point",
+        None,
+        HTTPStatus.NO_CONTENT,
+        _UNIT_CALLS,
+    ),
+    "get_stock_alert": ("GET", "/units/u1/stock-alert", None, HTTPStatus.OK, _UNIT_CALLS),
+    "set_stock_alert": (
+        "PUT",
+        "/units/u1/stock-alert",
+        {"enabled": True},
+        HTTPStatus.OK,
+        _UNIT_CALLS,
+    ),
 }
 
 
@@ -157,10 +182,11 @@ def client(world: World) -> Iterator[TestClient]:
     app.include_router(router_module.router)
     app.include_router(invoices_router.router)
     app.include_router(sales_depletions_router.router)
+    app.include_router(replenishment_router.router)
     register_inventory_error_handlers(app)
     app.dependency_overrides[get_access_guard] = lambda: world.guard
     for name, use_case in world.use_cases().items():
-        modules = (router_module, invoices_router, sales_depletions_router)
+        modules = (router_module, invoices_router, sales_depletions_router, replenishment_router)
         provider = next(getattr(m, f"_get_{name}") for m in modules if hasattr(m, f"_get_{name}"))
         app.dependency_overrides[provider] = _provides(use_case)
     with TestClient(app) as test_client:
@@ -188,7 +214,7 @@ def _post(client: TestClient, path: str, body: dict[str, Any]) -> Response:
 
 
 def test_a_tabela_cobre_o_router_inteiro() -> None:
-    modulos = (router_module, invoices_router, sales_depletions_router)
+    modulos = (router_module, invoices_router, sales_depletions_router, replenishment_router)
     todas = [rota for modulo in modulos for rota in modulo.router.routes]
     routes = {r.name for r in todas if isinstance(r, APIRoute)}
 
@@ -233,6 +259,8 @@ def test_sem_credencial_ou_sem_permissao_a_recusa_sobe_e_nada_e_gravado(
     assert [i.name for i in world.ingredients.list_all("t1")] == ["Tomate"]  # type: ignore[arg-type]
     assert world.ingredients.ledger == {}
     assert world.ingredients.recipes == {}
+    assert world.points.list_by_unit("t1", "u1") == ()  # type: ignore[arg-type]
+    assert world.alerts.list_subscribers("t1", "u1") == frozenset()  # type: ignore[arg-type]
 
 
 def test_o_fluxo_pela_borda(client: TestClient) -> None:
@@ -572,3 +600,63 @@ def test_dia_que_nao_existe_ou_nao_foi_importado_nunca_e_500(client: TestClient,
 def test_a_recusa_do_acesso_vem_antes_da_do_dia(client: TestClient, method: str) -> None:
     with pytest.raises(FakeAuthorizationRejected):
         client.request(method, "/units/u2/sales-depletions/ontem", headers=_ANA)
+
+
+# ---------------------------------------------------------------------------
+# Ponto de reposição e aviso (Stage 9.7)
+# ---------------------------------------------------------------------------
+
+
+def test_o_ponto_de_reposicao_pela_borda(client: TestClient) -> None:
+    _post(client, "receipts", {"quantity": "2"})
+
+    definido = client.put(f"{_STOCK}/reorder-point", json={"quantity": "2.5"}, headers=_ANA).json()
+
+    assert definido == {
+        "ingredient_id": "i1",
+        "name": "Tomate",
+        "measure": "kg",
+        "reorder_point": "2.500",
+        "balance": "2.000",
+        "shortfall": "0.500",
+        "reached": True,
+    }
+    lista = client.get("/units/u1/reorder-points?only_reached=true", headers=_ANA).json()
+    assert lista == [definido]
+    _post(client, "receipts", {"quantity": "1"})
+    assert client.get("/units/u1/reorder-points?only_reached=true", headers=_ANA).json() == []
+    assert [p["reached"] for p in client.get("/units/u1/reorder-points", headers=_ANA).json()] == [
+        False
+    ]
+
+
+@pytest.mark.parametrize(
+    ("corpo", "codigo"),
+    [
+        ({"quantity": "-1"}, "invalid_quantity"),
+        ({"quantity": "0.0001"}, "invalid_quantity"),
+        ({"quantity": "NaN"}, "invalid_quantity"),
+    ],
+)
+def test_ponto_que_nao_e_quantidade_e_422(
+    client: TestClient, corpo: dict[str, Any], codigo: str
+) -> None:
+    resposta = client.put(f"{_STOCK}/reorder-point", json=corpo, headers=_ANA)
+
+    assert (resposta.status_code, resposta.json()["code"]) == (422, codigo)
+
+
+@pytest.mark.parametrize("corpo", [{}, {"enabled": "sim"}, {"enabled": 1}, {"enabled": None}])
+def test_o_aviso_so_aceita_booleano(client: TestClient, corpo: dict[str, Any]) -> None:
+    resposta = client.put("/units/u1/stock-alert", json=corpo, headers=_ANA)
+
+    assert resposta.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+def test_o_aviso_nasce_desligado_e_volta_como_foi_deixado(client: TestClient) -> None:
+    estados = [client.get("/units/u1/stock-alert", headers=_ANA).json()]
+    for ligado in (True, True, False):
+        client.put("/units/u1/stock-alert", json={"enabled": ligado}, headers=_ANA)
+        estados.append(client.get("/units/u1/stock-alert", headers=_ANA).json())
+
+    assert estados == [{"enabled": e} for e in (False, True, True, False)]

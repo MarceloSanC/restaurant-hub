@@ -47,7 +47,7 @@ _LIVRO = at("i1")
 @pytest.fixture
 def entries(banco_limpo: Engine) -> PostgresStockEntryRepository:
     PostgresIngredientRepository(banco_limpo).add(ingredient("i1"))
-    return PostgresStockEntryRepository(banco_limpo)
+    return PostgresStockEntryRepository(banco_limpo, lambda _entries: None)
 
 
 def _livro(entries: PostgresStockEntryRepository) -> list[StockEntry]:

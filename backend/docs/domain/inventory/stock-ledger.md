@@ -17,6 +17,7 @@ references:
   - ../../adr/9_6_0001-redoing-a-sales-day-replaces-its-depletion-and-a-count-closes-the-ingredient.md
   - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
   - ./recipes.md
+  - ./replenishment.md
 ---
 
 # Domínio inventory/stock-ledger — insumos, lançamentos e saldo
@@ -145,3 +146,6 @@ O admin da plataforma alcança o estoque quando entra no restaurante como dono.
 6. O que foi vendido sem produto ligado ao código, ou sem ficha, não baixa e **vem listado com o
    motivo**. Não derruba o dia.
 7. Dia que ninguém importou não se baixa. Dia importado sem venda desfaz a baixa que houver.
+8. A baixa conta para o aviso de reposição ([`replenishment.md`](./replenishment.md) §4), como todo tipo
+   de lançamento. O estorno e a baixa nova de um dia refeito vão na mesma gravação, e avisam uma vez.
+

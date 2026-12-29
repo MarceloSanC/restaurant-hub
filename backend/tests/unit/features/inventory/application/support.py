@@ -27,6 +27,12 @@ from restaurant_hub.features.inventory.application.ports.out.access_guard import
     PERMISSION_MANAGE_STOCK,
     PERMISSION_MANAGE_TENANT,
 )
+from restaurant_hub.features.inventory.application.use_cases._replenishment_notice import (
+    ReplenishmentNotifier,
+)
+from restaurant_hub.features.inventory.application.use_cases.clear_reorder_point import (
+    ClearReorderPointUseCase,
+)
 from restaurant_hub.features.inventory.application.use_cases.create_ingredient import (
     CreateIngredientUseCase,
 )
@@ -40,6 +46,9 @@ from restaurant_hub.features.inventory.application.use_cases.get_recipe import G
 from restaurant_hub.features.inventory.application.use_cases.get_sales_depletion import (
     GetSalesDepletionUseCase,
 )
+from restaurant_hub.features.inventory.application.use_cases.get_stock_alert import (
+    GetStockAlertUseCase,
+)
 from restaurant_hub.features.inventory.application.use_cases.link_supplier_item import (
     LinkSupplierItemUseCase,
 )
@@ -48,6 +57,9 @@ from restaurant_hub.features.inventory.application.use_cases.list_invoices impor
 )
 from restaurant_hub.features.inventory.application.use_cases.list_products_without_recipe import (
     ListProductsWithoutRecipeUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.list_reorder_points import (
+    ListReorderPointsUseCase,
 )
 from restaurant_hub.features.inventory.application.use_cases.list_stock import ListStockUseCase
 from restaurant_hub.features.inventory.application.use_cases.list_stock_entries import (
@@ -76,6 +88,12 @@ from restaurant_hub.features.inventory.application.use_cases.reverse_invoice imp
     ReverseInvoiceUseCase,
 )
 from restaurant_hub.features.inventory.application.use_cases.save_recipe import SaveRecipeUseCase
+from restaurant_hub.features.inventory.application.use_cases.set_reorder_point import (
+    SetReorderPointUseCase,
+)
+from restaurant_hub.features.inventory.application.use_cases.set_stock_alert import (
+    SetStockAlertUseCase,
+)
 from restaurant_hub.features.inventory.domain.entities.ingredient import Ingredient
 from restaurant_hub.features.inventory.domain.value_objects.identifiers import (
     IngredientId,
@@ -98,6 +116,9 @@ from restaurant_hub.features.pos.domain.value_objects.sold_product import (
 from tests.fakes.features.catalog.in_memory_menu_repository import InMemoryMenuRepository
 from tests.fakes.features.catalog.in_memory_product_repository import InMemoryProductRepository
 from tests.fakes.features.inventory.in_memory_access_guard import InMemoryAccessGuard
+from tests.fakes.features.inventory.in_memory_alert_audience_directory import (
+    InMemoryAlertAudienceDirectory,
+)
 from tests.fakes.features.inventory.in_memory_ingredient_repository import (
     InMemoryIngredientRepository,
 )
@@ -105,8 +126,14 @@ from tests.fakes.features.inventory.in_memory_invoice_repository import InMemory
 from tests.fakes.features.inventory.in_memory_recipe_repository import (
     InMemoryRecipeRepository,
 )
+from tests.fakes.features.inventory.in_memory_reorder_point_repository import (
+    InMemoryReorderPointRepository,
+)
 from tests.fakes.features.inventory.in_memory_sales_depletion_repository import (
     InMemorySalesDepletionRepository,
+)
+from tests.fakes.features.inventory.in_memory_stock_alert_repository import (
+    InMemoryStockAlertRepository,
 )
 from tests.fakes.features.inventory.in_memory_stock_entry_repository import (
     InMemoryStockEntryRepository,
@@ -118,6 +145,7 @@ from tests.fakes.features.inventory.in_memory_unit_timezones import InMemoryUnit
 from tests.fakes.features.pos.in_memory_sales_day_repository import InMemorySalesDayRepository
 from tests.fakes.shared.fake_clock import FakeClock
 from tests.fakes.shared.fake_id_generator import FakeIdGenerator
+from tests.fakes.shared.recording_email_sender import RecordingEmailSender
 
 T1, U1, I1 = TenantId("t1"), UnitId("u1"), IngredientId("i1")
 P1 = ProductId("p1")
@@ -140,7 +168,18 @@ class World:
     actor: Any = None
 
     def __post_init__(self) -> None:
-        self.entries = InMemoryStockEntryRepository(self.ingredients)
+        # O aviso de reposição ouve o livro, como no composition root (Stage 9.7).
+        self.points = InMemoryReorderPointRepository(self.ingredients)
+        self.alerts = InMemoryStockAlertRepository()
+        self.audience = InMemoryAlertAudienceDirectory()
+        self.audience.add_unit(T1, U1, "Filial Centro", {"ana": "ana@cantina.com"})
+        self.inbox = RecordingEmailSender()
+        self.notifier = ReplenishmentNotifier(
+            self.points, self.alerts, self.ingredients, self.audience, self.inbox
+        )
+        self.entries = InMemoryStockEntryRepository(
+            self.ingredients, self.notifier.entries_recorded
+        )
         self.invoices = InMemoryInvoiceRepository(self.ingredients, self.entries)
         self.links = InMemorySupplierItemLinkRepository(self.ingredients)
         self.recipes = InMemoryRecipeRepository(self.ingredients)
@@ -226,4 +265,9 @@ class World:
             "reverse_entry": ReverseEntryUseCase(ing, ent, clock, guard),
             "reverse_invoice": ReverseInvoiceUseCase(inv, clock, guard),
             "save_recipe": SaveRecipeUseCase(rec, ing, products, guard),
+            "clear_reorder_point": ClearReorderPointUseCase(self.points, ing, guard),
+            "get_stock_alert": GetStockAlertUseCase(self.alerts, guard),
+            "list_reorder_points": ListReorderPointsUseCase(self.points, ing, ent, guard),
+            "set_reorder_point": SetReorderPointUseCase(self.points, ing, ent, guard),
+            "set_stock_alert": SetStockAlertUseCase(self.alerts, guard),
         }

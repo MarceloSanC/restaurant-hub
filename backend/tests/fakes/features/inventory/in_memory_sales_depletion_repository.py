@@ -49,6 +49,8 @@ class InMemorySalesDepletionRepository:
         for entry in depleted.entries:
             self._ingredients.ledger.setdefault(entry.address, []).append(entry)
         self.days[address] = depleted.depletion
+        if depleted.entries:
+            self._entries.on_recorded(tuple(depleted.entries))
         return depleted
 
     def find_day(

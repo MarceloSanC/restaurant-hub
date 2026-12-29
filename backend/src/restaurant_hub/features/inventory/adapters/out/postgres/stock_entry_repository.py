@@ -1,4 +1,4 @@
-"""Adapter Postgres de `StockEntryRepository` — L-SE1 a L-SE6 (ADR 9.2.0001).
+"""Adapter Postgres de `StockEntryRepository` — L-SE1 a L-SE7 (ADR 9.2.0001).
 
 **Gravar é uma transação com o livro do endereço travado** (`pg_advisory_xact_lock`, a forma
 do ADR 4.4.0003): o lock vem antes de ler a posição, e em `READ COMMITTED` a leitura seguinte
@@ -18,6 +18,7 @@ from sqlalchemy.exc import IntegrityError
 
 from restaurant_hub.features.inventory.adapters.out.postgres import mappers
 from restaurant_hub.features.inventory.adapters.out.postgres.integrity_errors import violates
+from restaurant_hub.features.inventory.adapters.out.postgres.ledger_writer import LedgerWriter
 from restaurant_hub.features.inventory.adapters.out.postgres.tables import (
     FK_STOCK_ENTRIES_INGREDIENT,
     ingredients,
@@ -26,6 +27,9 @@ from restaurant_hub.features.inventory.adapters.out.postgres.tables import (
 from restaurant_hub.features.inventory.application.errors import (
     IngredientNotFoundError,
     StockEntryNotFoundError,
+)
+from restaurant_hub.features.inventory.application.ports.out.stock_entry_repository import (
+    OnRecorded,
 )
 from restaurant_hub.features.inventory.domain.entities.stock_entry import EntryKind, StockEntry
 from restaurant_hub.features.inventory.domain.entities.stock_position import (
@@ -122,8 +126,9 @@ def entry_history(connection: Connection, address: StockAddress, number: int) ->
 class PostgresStockEntryRepository:
     """Implementação PostgreSQL do port `StockEntryRepository`."""
 
-    def __init__(self, engine: Engine) -> None:
+    def __init__(self, engine: Engine, on_recorded: OnRecorded) -> None:
         self._engine = engine
+        self._ledger = LedgerWriter(engine, on_recorded)
 
     # ---- escrita ----------------------------------------------------------
 
@@ -191,9 +196,9 @@ class PostgresStockEntryRepository:
         self, address: StockAddress, build: Callable[[Connection], StockEntry]
     ) -> StockEntry:
         try:
-            with self._engine.begin() as connection:
-                entry = build(connection)
-                connection.execute(stock_entries.insert().values(mappers.entry_to_row(entry)))
+            with self._ledger.transaction() as ledger:
+                entry = build(ledger.connection)
+                ledger.append((entry,))
         except IntegrityError as error:
             if violates(error, FK_STOCK_ENTRIES_INGREDIENT):
                 raise IngredientNotFoundError(address.ingredient_id) from error

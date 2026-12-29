@@ -43,12 +43,12 @@ def dias(banco_limpo: Engine) -> PostgresSalesDepletionRepository:
     cadastro = PostgresIngredientRepository(banco_limpo)
     for id_ in ("i1", "i2"):
         cadastro.add(ingredient(id_))
-    return PostgresSalesDepletionRepository(banco_limpo)
+    return PostgresSalesDepletionRepository(banco_limpo, lambda _entries: None)
 
 
 @pytest.fixture
 def livro(banco_limpo: Engine) -> PostgresStockEntryRepository:
-    return PostgresStockEntryRepository(banco_limpo)
+    return PostgresStockEntryRepository(banco_limpo, lambda _entries: None)
 
 
 def _juntos(*tarefas: Callable[[], object]) -> None:
@@ -100,7 +100,7 @@ def test_dois_pedidos_do_mesmo_dia_baixam_uma_vez_so(
 def test_dias_e_notas_com_os_mesmos_insumos_nao_travam_um_ao_outro(
     banco_limpo: Engine, dias: PostgresSalesDepletionRepository, livro: PostgresStockEntryRepository
 ) -> None:
-    notas = PostgresInvoiceRepository(banco_limpo)
+    notas = PostgresInvoiceRepository(banco_limpo, lambda _entries: None)
     vezes = 10
 
     def baixa(dia: date) -> Callable[[], None]:

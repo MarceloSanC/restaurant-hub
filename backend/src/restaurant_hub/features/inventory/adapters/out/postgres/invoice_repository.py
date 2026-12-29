@@ -15,6 +15,7 @@ from sqlalchemy.exc import IntegrityError
 
 from restaurant_hub.features.inventory.adapters.out.postgres import mappers
 from restaurant_hub.features.inventory.adapters.out.postgres.integrity_errors import violates
+from restaurant_hub.features.inventory.adapters.out.postgres.ledger_writer import LedgerWriter
 from restaurant_hub.features.inventory.adapters.out.postgres.stock_entry_repository import (
     entry_history,
     hold_ingredients,
@@ -33,8 +34,10 @@ from restaurant_hub.features.inventory.application.ports.out.invoice_repository 
     DecideReceipt,
     DecideReversal,
 )
+from restaurant_hub.features.inventory.application.ports.out.stock_entry_repository import (
+    OnRecorded,
+)
 from restaurant_hub.features.inventory.domain.entities.received_invoice import ReceivedInvoice
-from restaurant_hub.features.inventory.domain.entities.stock_entry import StockEntry
 from restaurant_hub.features.inventory.domain.entities.stock_position import StockPosition
 from restaurant_hub.features.inventory.domain.value_objects.identifiers import (
     IngredientId,
@@ -49,8 +52,9 @@ from restaurant_hub.features.inventory.domain.value_objects.stock_address import
 class PostgresInvoiceRepository:
     """Implementação PostgreSQL do port `InvoiceRepository`."""
 
-    def __init__(self, engine: Engine) -> None:
+    def __init__(self, engine: Engine, on_recorded: OnRecorded) -> None:
         self._engine = engine
+        self._ledger = LedgerWriter(engine, on_recorded)
 
     # ---- escrita ----------------------------------------------------------
 
@@ -62,10 +66,11 @@ class PostgresInvoiceRepository:
     ) -> None:
         """L-NF1, L-NF2 e L-NF3."""
         try:
-            with self._engine.begin() as connection:
+            with self._ledger.transaction() as ledger:
+                connection = ledger.connection
                 connection.execute(invoices.insert().values(mappers.invoice_to_row(invoice)))
                 hold_ingredients(connection, invoice.tenant_id, ingredient_ids)
-                _append(connection, decide(_positions(connection, invoice, ingredient_ids)))
+                ledger.append(decide(_positions(connection, invoice, ingredient_ids)))
         except IntegrityError as error:
             if violates(error, UQ_INVOICES_ACTIVE_ACCESS_KEY):
                 raise InvoiceAlreadyReceivedError(invoice.access_key.value) from error
@@ -79,7 +84,8 @@ class PostgresInvoiceRepository:
         decide: DecideReversal,
     ) -> ReceivedInvoice:
         """L-NF2 e L-NF4 — a linha da nota travada primeiro: dois estornos entram em fila."""
-        with self._engine.begin() as connection:
+        with self._ledger.transaction() as ledger:
+            connection = ledger.connection
             row = connection.execute(
                 select(invoices)
                 .where(
@@ -107,7 +113,7 @@ class PostgresInvoiceRepository:
                 for e in entered
             )
             reversed_invoice, entries = decide(invoice, histories, positions)
-            _append(connection, entries)
+            ledger.append(entries)
             values = mappers.invoice_to_row(reversed_invoice)
             connection.execute(
                 invoices.update()
@@ -161,7 +167,3 @@ def _positions(
         )
         for ingredient_id in sorted(ingredient_ids)
     }
-
-
-def _append(connection: Connection, entries: tuple[StockEntry, ...]) -> None:
-    connection.execute(stock_entries.insert(), [mappers.entry_to_row(entry) for entry in entries])

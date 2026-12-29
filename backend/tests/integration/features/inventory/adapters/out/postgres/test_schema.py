@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from sqlalchemy import Connection, Engine, text
+from sqlalchemy import CheckConstraint, Connection, Engine, text
 from sqlalchemy.exc import IntegrityError
 
 from restaurant_hub.features.inventory.adapters.out.postgres.ingredient_repository import (
@@ -21,7 +21,9 @@ from restaurant_hub.features.inventory.adapters.out.postgres.tables import (
     invoices,
     recipe_items,
     recipes,
+    reorder_points,
     sales_depletions,
+    stock_alert_subscriptions,
     stock_entries,
     supplier_item_links,
 )
@@ -143,7 +145,7 @@ def test_as_check_do_banco_sao_as_de_tables_py(banco_limpo: Engine) -> None:
             declaradas = _definicoes(conexao, f"espelho.{tabela.name}")
             conexao.rollback()
             assert do_banco == declaradas
-            assert do_banco
+            assert bool(do_banco) == any(isinstance(c, CheckConstraint) for c in tabela.constraints)
 
 
 def _grava(conexao: Connection, *linhas: dict[str, Any]) -> None:
@@ -371,6 +373,49 @@ def test_o_dia_baixado_e_protegido_pelo_banco(
         _grava(conexao, _VENDA)
 
     with pytest.raises(IntegrityError) as excinfo, banco_limpo.begin() as conexao:
+        operacao(conexao)
+
+    assert violates(excinfo.value, constraint), excinfo.value
+
+
+_PONTO: dict[str, Any] = {
+    "tenant_id": "t1",
+    "unit_id": "u1",
+    "ingredient_id": "i1",
+    "quantity": Decimal(0),
+}
+_AVISO: dict[str, Any] = {"tenant_id": "t1", "unit_id": "u1", "user_id": "ana"}
+
+
+@pytest.mark.parametrize(
+    ("operacao", "constraint"),
+    [
+        (
+            lambda c: c.execute(reorder_points.insert().values([_PONTO, _PONTO])),
+            "pk_reorder_points",
+        ),
+        (
+            lambda c: c.execute(
+                reorder_points.insert().values({**_PONTO, "quantity": Decimal("-0.001")})
+            ),
+            "ck_reorder_points_quantity_not_negative",
+        ),
+        # Ponto de um restaurante sobre insumo de outro é irrepresentável.
+        (
+            lambda c: c.execute(reorder_points.insert().values({**_PONTO, "tenant_id": "t2"})),
+            "fk_reorder_points_ingredient",
+        ),
+        (
+            lambda c: c.execute(stock_alert_subscriptions.insert().values([_AVISO, _AVISO])),
+            "pk_stock_alert_subscriptions",
+        ),
+    ],
+)
+def test_o_ponto_e_o_aviso_sao_protegidos_pelo_banco(
+    banco_limpo: Engine, operacao: Callable[[Connection], object], constraint: str
+) -> None:
+    with pytest.raises(IntegrityError) as excinfo, banco_limpo.begin() as conexao:
+        _grava(conexao)
         operacao(conexao)
 
     assert violates(excinfo.value, constraint), excinfo.value

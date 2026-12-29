@@ -642,6 +642,7 @@ _EXCLUSOES: dict[str, str] = {
     "read_module_settings": (
         "só a fachada o chama; o consumidor já tem o restaurante, da mesa gravada (ADR 11.4.0001)"
     ),
+    "read_unit_audience": "só a fachada o chama; o consumidor autoriza (ADR 9.7.0001 §4)",
     "get_my_account": (
         "o token verificado é a autoridade; o único alvo é o próprio ator (ADR 0.0.0026 §4)"
     ),
@@ -666,6 +667,8 @@ _FACADE_ONLY = frozenset(
         "open_restaurant",
         # Stage 11.4 (ADR 11.4.0001).
         "read_module_settings",
+        # Stage 9.7 (ADR 9.7.0001 §4).
+        "read_unit_audience",
     }
 )
 _IMPORTADORES_PERMITIDOS = frozenset(

@@ -555,3 +555,17 @@ class ReadModuleSettingsCommand:
     """
 
     tenant_id: RestaurantId
+
+
+@dataclass(frozen=True)
+class ReadUnitAudienceCommand:
+    """Quais das contas pedidas ainda alcançam a unidade (Stage 9.7, ADR 9.7.0001 §4).
+
+    Quem pergunta é a fachada, a serviço do aviso de estoque. O endereço é o par (tenant,
+    unidade), como em `GetUnitTimezoneCommand`.
+    """
+
+    tenant_id: RestaurantId
+    unit_id: UnitId
+    permission: Permission
+    user_ids: frozenset[UserId]

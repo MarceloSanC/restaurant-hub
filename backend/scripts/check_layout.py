@@ -676,6 +676,7 @@ NON_WRITING_PORTS: dict[str, str] = {
     "InvoiceReader": "inventory lê o XML da nota em memória (Stage 9.3); não grava",
     "SalesFeed": "pos lê a venda no PDV do restaurante (Stage 10.2); não grava",
     "SalesReadPort": "inventory lê a venda do dia pela fachada de pos (Stage 9.6); não grava",
+    "AlertAudienceDirectory": "inventory lê de identity para quem vai o aviso (Stage 9.7)",
     "Clock": "lê a hora; não grava",
     "IdGenerator": "gera o identificador em memória; não grava",
     "EmailSender": (

@@ -16,6 +16,7 @@ from sqlalchemy import Connection, Engine, Executable, func, select
 from sqlalchemy.dialects.postgresql import insert
 
 from restaurant_hub.features.inventory.adapters.out.postgres import mappers
+from restaurant_hub.features.inventory.adapters.out.postgres.ledger_writer import LedgerWriter
 from restaurant_hub.features.inventory.adapters.out.postgres.stock_entry_repository import (
     entry_history,
     hold_ingredients,
@@ -28,6 +29,9 @@ from restaurant_hub.features.inventory.adapters.out.postgres.tables import (
 )
 from restaurant_hub.features.inventory.application.ports.out.sales_depletion_repository import (
     DecideDepletion,
+)
+from restaurant_hub.features.inventory.application.ports.out.stock_entry_repository import (
+    OnRecorded,
 )
 from restaurant_hub.features.inventory.domain.entities.sales_depletion import (
     DayLedger,
@@ -56,8 +60,9 @@ def day_lock_statement(address: SalesDayAddress) -> Executable:
 class PostgresSalesDepletionRepository:
     """Implementação PostgreSQL do port `SalesDepletionRepository`."""
 
-    def __init__(self, engine: Engine) -> None:
+    def __init__(self, engine: Engine, on_recorded: OnRecorded) -> None:
         self._engine = engine
+        self._ledger = LedgerWriter(engine, on_recorded)
 
     def replace_day(
         self,
@@ -66,7 +71,8 @@ class PostgresSalesDepletionRepository:
         decide: DecideDepletion,
     ) -> DepletedDay:
         """L-SX1 a L-SX4."""
-        with self._engine.begin() as connection:
+        with self._ledger.transaction() as ledger:
+            connection = ledger.connection
             connection.execute(day_lock_statement(address))
             hold_ingredients(connection, address.tenant_id, ingredient_ids)
             depleted = decide(
@@ -74,11 +80,7 @@ class PostgresSalesDepletionRepository:
                 _ledgers(connection, address, ingredient_ids, locked_position),
             )
             _save(connection, depleted.depletion)
-            if depleted.entries:
-                connection.execute(
-                    stock_entries.insert(),
-                    [mappers.entry_to_row(entry) for entry in depleted.entries],
-                )
+            ledger.append(depleted.entries)
         return depleted
 
     def find_day(
