@@ -16,6 +16,9 @@ from restaurant_hub.features.pos.application.use_cases.import_sales_file import 
     ImportSalesFileUseCase,
 )
 from restaurant_hub.features.pos.application.use_cases.link_unit_shop import LinkUnitShopUseCase
+from restaurant_hub.features.pos.application.use_cases.list_linked_units import (
+    ListLinkedUnitsUseCase,
+)
 from restaurant_hub.features.pos.application.use_cases.list_pos_shops import ListPosShopsUseCase
 from restaurant_hub.features.pos.application.use_cases.read_pos_connection import (
     ReadPosConnectionUseCase,
@@ -26,6 +29,9 @@ from restaurant_hub.features.pos.application.use_cases.read_sales_month import (
 )
 from restaurant_hub.features.pos.application.use_cases.save_pos_credentials import (
     SavePosCredentialsUseCase,
+)
+from restaurant_hub.features.pos.application.use_cases.sync_recent_sales import (
+    SyncRecentSalesUseCase,
 )
 from restaurant_hub.features.pos.application.use_cases.sync_sales import SyncSalesUseCase
 from restaurant_hub.features.pos.application.use_cases.unlink_unit_shop import (
@@ -113,4 +119,14 @@ class World:
                 self.clock,
                 self.guard,
             ),
+            "sync_recent_sales": SyncRecentSalesUseCase(
+                self.credentials,
+                self.links,
+                self.timezones,
+                self.feed,
+                self.sales,
+                self.clock,
+                self.guard,
+            ),
+            "list_linked_units": ListLinkedUnitsUseCase(self.links),
         }

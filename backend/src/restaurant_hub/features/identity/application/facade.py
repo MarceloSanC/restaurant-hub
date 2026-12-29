@@ -69,8 +69,8 @@ da plataforma.
 
 **A fachada do ator de sistema (`IdentitySystemActorFacade`, issue #75, ADR 0.0.0037)** é a
 quarta: como um comando sem usuário obtém o ator que os use cases exigem. Classe própria para
-que só o `composition_root` de um driver fora do HTTP a receba. Também ainda não é montada: a
-montagem entra com o primeiro comando.
+que só o `composition_root` de um driver fora do HTTP a receba: `wire_command_dependencies`, para
+os comandos de sincronização (ADR 10.4.0001).
 
 **Todo ator que chega à fachada de acesso é conferido aqui**, uma vez para todos os BCs: o que
 identity não emitiu é `ActorNotIssuedError`, e o identificador de alvo inválido é

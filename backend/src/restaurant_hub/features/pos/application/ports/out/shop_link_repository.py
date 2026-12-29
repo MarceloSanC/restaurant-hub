@@ -8,6 +8,8 @@
 - **L-SL3 — só o próprio restaurante**: outro pode ter a mesma loja (o
   identificador é de outra conta), e não vê nem apaga a ligação deste.
 - **L-SL4 — a lista vem em ordem de unidade**, por codepoint.
+- **L-SL5 — `list_linked_units` atravessa os restaurantes**, em ordem de restaurante e unidade, e
+  devolve só os endereços. Quem a chama é só o comando agendado (ADR 10.4.0001).
 """
 
 from dataclasses import dataclass
@@ -32,6 +34,14 @@ class ShopLink:
     linked_at: datetime
 
 
+@dataclass(frozen=True)
+class LinkedUnit:
+    """O endereço de uma unidade que tem loja."""
+
+    tenant_id: TenantId
+    unit_id: UnitId
+
+
 class ShopLinkRepository(Protocol):
     """Persistência de `ShopLink`."""
 
@@ -49,6 +59,10 @@ class ShopLinkRepository(Protocol):
 
     def list_links(self, tenant_id: TenantId) -> tuple[ShopLink, ...]:
         """As ligações do restaurante (L-SL4)."""
+        ...
+
+    def list_linked_units(self) -> tuple[LinkedUnit, ...]:
+        """As unidades com loja, de todos os restaurantes (L-SL5)."""
         ...
 
     def delete(self, tenant_id: TenantId, unit_id: UnitId) -> None:

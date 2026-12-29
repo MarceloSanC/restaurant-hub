@@ -42,6 +42,7 @@ from datetime import timedelta
 from typing import Any
 
 from fastapi import APIRouter, FastAPI, Request
+from sqlalchemy import Engine
 
 # --- billing (Stage 13.2) — adapters, o guard e os três use cases, num bloco próprio
 from restaurant_hub.features.billing.adapters.inbound.http import (
@@ -262,6 +263,7 @@ from restaurant_hub.features.identity.application.facade import (
     IdentityFacade,
     IdentityRestaurantFacade,
     IdentitySignupFacade,
+    IdentitySystemActorFacade,
     IdentityUnitFacade,
 )
 from restaurant_hub.features.identity.application.use_cases.authenticate_user import (
@@ -308,6 +310,9 @@ from restaurant_hub.features.identity.application.use_cases.invite_owner import 
 )
 from restaurant_hub.features.identity.application.use_cases.invite_user import (
     InviteUserUseCase,
+)
+from restaurant_hub.features.identity.application.use_cases.issue_system_actor import (
+    IssueSystemActorUseCase,
 )
 from restaurant_hub.features.identity.application.use_cases.list_platform_restaurants import (
     ListPlatformRestaurantsUseCase,
@@ -505,6 +510,7 @@ from restaurant_hub.features.ordering.application.use_cases.update_table import 
 )
 
 # --- pos (Stages 10.1 e 10.3) — adapters, o guard e os use cases, num bloco próprio
+from restaurant_hub.features.pos.adapters.inbound.cli.sales_sync_job import SalesSyncJob
 from restaurant_hub.features.pos.adapters.inbound.http import (
     dependencies as pos_dependencies_module,
 )
@@ -546,6 +552,9 @@ from restaurant_hub.features.pos.application.use_cases.import_sales_file import 
 from restaurant_hub.features.pos.application.use_cases.link_unit_shop import (
     LinkUnitShopUseCase,
 )
+from restaurant_hub.features.pos.application.use_cases.list_linked_units import (
+    ListLinkedUnitsUseCase,
+)
 from restaurant_hub.features.pos.application.use_cases.list_pos_shops import (
     ListPosShopsUseCase,
 )
@@ -558,6 +567,9 @@ from restaurant_hub.features.pos.application.use_cases.read_sales_month import (
 )
 from restaurant_hub.features.pos.application.use_cases.save_pos_credentials import (
     SavePosCredentialsUseCase,
+)
+from restaurant_hub.features.pos.application.use_cases.sync_recent_sales import (
+    SyncRecentSalesUseCase,
 )
 from restaurant_hub.features.pos.application.use_cases.sync_sales import (
     SyncSalesUseCase,
@@ -720,6 +732,10 @@ from restaurant_hub.features.staff.application.use_cases.unlink_login import (
 
 # --- timeclock (Stage 7.4) — adapters, o guard e os use cases, num bloco próprio; a borda HTTP
 # é da Stage 7.5
+from restaurant_hub.features.timeclock.adapters.inbound.cli.time_record_sync_job import (
+    ClockAddress,
+    TimeRecordSyncJob,
+)
 from restaurant_hub.features.timeclock.adapters.inbound.http import (
     dependencies as timeclock_dependencies_module,
 )
@@ -787,6 +803,7 @@ from restaurant_hub.shared.infrastructure.config.settings import Settings, get_s
 from restaurant_hub.shared.infrastructure.database.connection import build_engine
 from restaurant_hub.shared.infrastructure.database.health_check import DatabaseHealthCheck
 from restaurant_hub.shared.infrastructure.email.console_sender import ConsoleSender
+from restaurant_hub.shared.infrastructure.email.refusing_sender import RefusingSender
 from restaurant_hub.shared.infrastructure.http.write_gate import WriteGate
 from restaurant_hub.shared.infrastructure.uuid_generator.uuid4_generator import (
     Uuid4Generator,
@@ -963,6 +980,9 @@ class ApplicationDependencies:
     pos_save_pos_credentials: SavePosCredentialsUseCase
     pos_sync_sales: SyncSalesUseCase
     pos_unlink_unit_shop: UnlinkUnitShopUseCase
+    # Stage 10.4: sem rota; quem os usa é o comando agendado (`CommandDependencies`).
+    pos_list_linked_units: ListLinkedUnitsUseCase
+    pos_sync_recent_sales: SyncRecentSalesUseCase
     # Anotado com o port, como o guard dos outros BCs: é o consumido pela borda.
     pos_access_guard: PosAccessGuard
 
@@ -1038,6 +1058,18 @@ class ApplicationDependencies:
 
 
 @dataclass
+class CommandDependencies:
+    """O que os comandos sem usuário rodam (`restaurant_hub/cli.py`, ADR 10.4.0001).
+
+    Separado de `ApplicationDependencies`, que a borda HTTP recebe: aqui há ator de sistema
+    (ADR 0.0.0037 §6).
+    """
+
+    sales_sync: SalesSyncJob
+    time_record_sync: TimeRecordSyncJob
+
+
+@dataclass
 class HttpWiring:
     """O que `create_app()` registra, montado sem que ele conheça features.
 
@@ -1070,6 +1102,7 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     settings: Settings | None = None,
     *,
     email_sender: EmailSender | None = None,
+    engine: Engine | None = None,
 ) -> ApplicationDependencies:
     """Monta o grafo de dependências completo e devolve o contêiner.
 
@@ -1092,9 +1125,11 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
     atributo privado de use case depois de montado, e sem construir um segundo
     grafo (com um segundo `Engine`) só para descartar o primeiro. O default
     continua sendo o adapter de produção desta Stage.
+
+    `engine` serve a `wire_command_dependencies`, que monta mais um repositório sobre o mesmo.
     """
     cfg = settings or get_settings()
-    engine = build_engine(cfg.database_url)
+    engine = engine or build_engine(cfg.database_url)
 
     restaurants = PostgresRestaurantRepository(engine)
     units = PostgresUnitRepository(engine)
@@ -1244,6 +1279,9 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         engine, CredentialCipher(cfg.pos_credential_keys.get_secret_value())
     )
     pos_shop_links = PostgresShopLinkRepository(engine)
+    pos_timezones = PosLocalUnitTimezoneReader(
+        IdentityUnitFacade(get_unit_timezone=GetUnitTimezoneUseCase(units=units))
+    )
     pos_feed = EyemobileSalesFeed(EyemobileClient(base_url=cfg.eyemobile_base_url))
 
     # Ordering (Stage 11.2): os três repositórios sobre o **mesmo** `Engine`, e o `AccessGuard`
@@ -1769,9 +1807,17 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
         pos_sync_sales=SyncSalesUseCase(
             credentials=pos_credentials,
             links=pos_shop_links,
-            timezones=PosLocalUnitTimezoneReader(
-                IdentityUnitFacade(get_unit_timezone=GetUnitTimezoneUseCase(units=units))
-            ),
+            timezones=pos_timezones,
+            feed=pos_feed,
+            sales=pos_sales,
+            clock=clock,
+            guard=pos_access_guard,
+        ),
+        pos_list_linked_units=ListLinkedUnitsUseCase(links=pos_shop_links),
+        pos_sync_recent_sales=SyncRecentSalesUseCase(
+            credentials=pos_credentials,
+            links=pos_shop_links,
+            timezones=pos_timezones,
             feed=pos_feed,
             sales=pos_sales,
             clock=clock,
@@ -2029,6 +2075,36 @@ def wire_dependencies(  # noqa: PLR0915 — uma função por BC: issue #380
             else None
         ),
         database_health_check=DatabaseHealthCheck(cfg.database_url),
+    )
+
+
+def wire_command_dependencies(settings: Settings) -> CommandDependencies:
+    """Monta os comandos sem usuário sobre o mesmo grafo da API.
+
+    É o único lugar que recebe a `IdentitySystemActorFacade` (ADR 0.0.0037 §6): cada trabalho
+    leva só a emissão da sua finalidade.
+    """
+    engine = build_engine(settings.database_url)
+    deps = wire_dependencies(settings, email_sender=RefusingSender(), engine=engine)
+    system_actors = IdentitySystemActorFacade(
+        IssueSystemActorUseCase(PostgresRestaurantRepository(engine))
+    )
+    return CommandDependencies(
+        sales_sync=SalesSyncJob(
+            list_units=deps.pos_list_linked_units,
+            sync_sales=deps.pos_sync_recent_sales,
+            issue_actor=lambda tenant_id: system_actors.issue("sales_sync", tenant_id=tenant_id),
+        ),
+        time_record_sync=TimeRecordSyncJob(
+            clocks=tuple(
+                ClockAddress(source.tenant_id, source.unit_id, source.source_id)
+                for source in settings.timeclock_sources
+            ),
+            sync_time_records=deps.timeclock_sync_time_records,
+            issue_actor=lambda tenant_id: system_actors.issue(
+                "timeclock_sync", tenant_id=tenant_id
+            ),
+        ),
     )
 
 
