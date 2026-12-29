@@ -48,6 +48,7 @@ class DepartRunUseCase:
             RunNotFoundError: não existe na unidade.
             RunVersionConflictError: outra mudança entrou antes.
             InvalidRunStatusError: a saída não está em montagem.
+            CustomerDataErasedError: o dado do cliente já foi apagado.
             InactiveCourierError: o entregador foi desativado desde a montagem.
             EmptyRunError: a saída não tem parada.
             DeliveryVersionConflictError: alguma entrega mudou durante o pedido.

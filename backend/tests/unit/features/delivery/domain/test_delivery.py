@@ -130,11 +130,13 @@ def test_a_nova_tentativa_comeca_limpa_e_mantem_o_que_foi_digitado() -> None:
     assert dataclasses.asdict(again) == dataclasses.asdict(expected)
 
 
-def test_sem_o_dado_do_cliente_nao_ha_nova_tentativa() -> None:
+def test_sem_o_dado_do_cliente_a_entrega_nao_entra_em_saida_nem_sai() -> None:
     failed = delivery().fail(_ABSENT, ENDED)
 
     with pytest.raises(CustomerDataErasedError):
         dataclasses.replace(failed, customer=None, note=None).include_in_run()
+    with pytest.raises(CustomerDataErasedError):
+        dataclasses.replace(delivery(), customer=None, note=None).dispatch(courier(), LEFT)
 
 
 def test_cada_transicao_grava_quem_quando_e_por_que() -> None:

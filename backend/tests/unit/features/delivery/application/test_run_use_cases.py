@@ -30,6 +30,7 @@ from restaurant_hub.features.delivery.application.errors import (
     RunVersionConflictError,
 )
 from restaurant_hub.features.delivery.domain.exceptions.errors import (
+    CustomerDataErasedError,
     DeliveryNotInRunError,
     EmptyRunError,
     InactiveCourierError,
@@ -394,6 +395,20 @@ def test_quem_monta_diz_sobre_que_versao_de_cada_entrega_decidiu(world: World) -
 
     assert dataclasses.asdict(_stored(world, "d1")) == dataclasses.asdict(cancelled)
     assert _get(world, run) == run
+
+
+def test_a_entrega_apagada_na_montagem_nao_sai(world: World) -> None:
+    """O prazo venceu entre montar e sair; tirada da lista, a saída segue."""
+    run = _create(world, "d1", "d2")
+    stored = _stored(world, "d1")
+    erased = dataclasses.replace(stored, customer=None, note=None, version=stored.version + 1)
+    world.deliveries.update(erased)
+
+    with pytest.raises(CustomerDataErasedError):
+        _depart(world, run)
+
+    assert _stored(world, "d2").status is _PENDING
+    assert _depart(world, _update(world, run, "d2")).status is RunStatus.EN_ROUTE
 
 
 def test_o_desfecho_de_uma_saida_nao_alcanca_a_outra(

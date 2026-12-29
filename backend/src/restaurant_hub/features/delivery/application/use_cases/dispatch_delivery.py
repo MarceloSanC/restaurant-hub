@@ -55,6 +55,7 @@ class DispatchDeliveryUseCase:
             DeliveryVersionConflictError: outra mudança entrou antes.
             CourierNotFoundError: o entregador não existe na unidade.
             InvalidDeliveryTransitionError: a entrega não está pendente.
+            CustomerDataErasedError: o dado do cliente já foi apagado.
             InactiveCourierError: o entregador está desativado.
             DeliveryInOpenRunError: a entrega já está numa saída em montagem.
         """

@@ -135,8 +135,7 @@ class Delivery:
             CustomerDataErasedError: o prazo de guarda venceu e o endereço foi apagado.
         """
         self._require(DeliveryStatus.PENDING, DeliveryStatus.PENDING, DeliveryStatus.NOT_DELIVERED)
-        if self.customer is None:
-            raise CustomerDataErasedError
+        self._require_customer()
         return dataclasses.replace(
             self,
             status=DeliveryStatus.PENDING,
@@ -152,9 +151,11 @@ class Delivery:
 
         Raises:
             InvalidDeliveryTransitionError: não está pendente.
+            CustomerDataErasedError: o prazo de guarda venceu e o endereço foi apagado.
             InactiveCourierError: o entregador está desativado.
         """
         self._require(DeliveryStatus.EN_ROUTE, DeliveryStatus.PENDING)
+        self._require_customer()
         courier.require_active()
         return dataclasses.replace(
             self,
@@ -189,6 +190,10 @@ class Delivery:
             not_delivered_reason=reason,
             version=self.version + 1,
         )
+
+    def _require_customer(self) -> None:
+        if self.customer is None:
+            raise CustomerDataErasedError
 
     def _require(self, target: DeliveryStatus, *allowed: DeliveryStatus) -> None:
         if self.status not in allowed:
