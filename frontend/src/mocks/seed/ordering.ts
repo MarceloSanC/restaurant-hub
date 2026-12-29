@@ -1,9 +1,10 @@
 import type { OrderStatus } from '@/shared/api/schema'
-import type { MockDiningTable, MockMenuItem, MockTableOrder, MockTableService } from '../db'
+import type { MockDiningTable, MockMenuItem, MockTableOrder, MockTableService, MockTillSubmission } from '../db'
 
 /**
  * Cardápio, mesas e pedidos da demonstração (Stages 11.1 a 11.3): no Centro, três mesas ocupadas com
- * pedido em cada ponto da fila, uma desativada e um produto esgotado; no Shopping, mesas livres.
+ * pedido em cada ponto da fila, uma desativada e um produto esgotado; no Shopping, mesas livres. Na lista
+ * do caixa (Stage 11.5), um pedido em cada situação que ela mostra.
  */
 const uid = (prefix: string, n: number) => `${prefix}-0000-4000-8000-${String(n).padStart(12, '0')}`
 const product = (n: number) => uid('11000000', n)
@@ -39,6 +40,7 @@ export function seedOrdering(ids: SeedIds): {
   diningTables: MockDiningTable[]
   tableServices: MockTableService[]
   tableOrders: MockTableOrder[]
+  tillSubmissions: MockTillSubmission[]
 } {
   const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
   const table = (n: number, unit: string, name: string, active = true): MockDiningTable => ({
@@ -48,14 +50,14 @@ export function seedOrdering(ids: SeedIds): {
     code: `demo-mesa-${String(n).padStart(12, '0')}`,
     active,
   })
-  const service = (n: number, openedMinutesAgo: number): MockTableService => ({
+  const service = (n: number, openedMinutesAgo: number, closedMinutesAgo?: number): MockTableService => ({
     service_id: uid('14000000', n),
     table_id: uid('13000000', n),
     unit_id: ids.centro,
     opened_by: ids.users.employee,
     opened_at: minutesAgo(openedMinutesAgo),
-    closed_by: null,
-    closed_at: null,
+    closed_by: closedMinutesAgo === undefined ? null : ids.users.manager,
+    closed_at: closedMinutesAgo === undefined ? null : minutesAgo(closedMinutesAgo),
   })
   let orders = 0
   const order = (
@@ -83,6 +85,19 @@ export function seedOrdering(ids: SeedIds): {
       version,
     }
   }
+  const submission = (orderNumber: number, over: Partial<MockTillSubmission>): MockTillSubmission => ({
+    order_id: uid('15000000', orderNumber),
+    unit_id: ids.centro,
+    state: 'failed',
+    due_at: null,
+    attempts: 1,
+    problem: null,
+    left_out: [],
+    till_order_id: null,
+    settled_task: null,
+    version: 3,
+    ...over,
+  })
   return {
     menuItems: MENU.map(([n, price, description], i) => ({
       product_id: product(n),
@@ -98,13 +113,24 @@ export function seedOrdering(ids: SeedIds): {
       table(13, ids.centro, 'Salão dos fundos', false),
       ...['1', '2', '3'].map((name, i) => table(i + 21, ids.shopping, name)),
     ],
-    tableServices: [service(2, 65), service(5, 24), service(11, 6)],
+    tableServices: [service(2, 65), service(5, 24), service(11, 6), service(7, 100, 70)],
     tableOrders: [
       order(2, 60, 'delivered', [[7, 2], [6, 1]]),
       order(2, 22, 'ready', [[4, 1], [1, 1]]),
       order(5, 18, 'preparing', [[1, 1, 'Metade sem manjericão'], [6, 3]]),
       order(5, 15, 'cancelled', [[2, 1]]),
       order(11, 4, 'received', [[2, 2, 'Sem cebola'], [7, 2]]),
+      order(7, 95, 'delivered', [[1, 1], [6, 2]]),
+      order(7, 90, 'delivered', [[4, 2]]),
+    ],
+    tillSubmissions: [
+      submission(1, { state: 'sent', problem: 'no_pos_code', left_out: [1], till_order_id: 'EM-4101' }),
+      submission(2, { problem: 'refused' }),
+      submission(3, { state: 'pending', problem: 'unavailable', attempts: 4, due_at: minutesAgo(-3), version: 9 }),
+      submission(4, { state: 'sent', till_order_id: 'EM-4102' }),
+      submission(5, { state: 'uncertain', problem: 'answer_lost', left_out: [2] }),
+      submission(6, { problem: 'held', attempts: 2 }),
+      submission(7, { state: 'pending', attempts: 0, due_at: minutesAgo(90), version: 1 }),
     ],
   }
 }

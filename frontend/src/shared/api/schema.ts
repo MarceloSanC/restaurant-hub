@@ -370,6 +370,14 @@ export type PlaceOrderRequest = Schemas['PlaceOrderRequest']
 export type ChangeOrderStatusRequest = Schemas['ChangeOrderStatusRequest']
 export type QueuedOrder = Schemas['QueuedOrderResponse']
 
+// ── ordering: a lista do caixa (Stage 11.5 do backend) ──────────────────────
+/** Um pedido que não está no caixa como devia; `version` volta em cada ação como `expected_version`. */
+export type TillOrder = Schemas['TillOrderResponse']
+export type TillTask = Schemas['TillTask']
+export type TillProblem = Schemas['TillProblem']
+export type SettleTillOrderRequest = Schemas['SettleTillOrderRequest']
+export type SeenTillOrderRequest = Schemas['SeenTillOrderRequest']
+
 // ── ordering: o cliente na mesa, sem login (Stage 11.4 do backend) ──────────
 /** `visit_id` é o atendimento aberto e volta no pedido; nulo enquanto a equipe não abre a mesa. */
 export type CustomerMenu = Schemas['CustomerMenuResponse']
