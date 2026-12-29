@@ -81,8 +81,8 @@ export function buildNavigation({ role, unitId, unitName, modules, impersonating
     if (can(role, 'view_schedule') && moduleOn(modules, 'scheduling')) {
       items.push({ to: `${u}/escala`, label: 'Escala', icon: CalendarRange })
     }
-    if (can(role, 'view_timeclock') && moduleOn(modules, 'timeclock')) {
-      items.push({ to: `${u}/ponto`, label: 'Ponto', icon: Fingerprint, badge: 'Prévia' })
+    if (can(role, 'manage_attendance') && moduleOn(modules, 'timeclock')) {
+      items.push({ to: `${u}/ponto`, label: 'Ponto', icon: Fingerprint })
     }
     if (can(role, 'manage_stock') && moduleOn(modules, 'inventory')) {
       items.push({ to: `${u}/estoque`, label: 'Estoque', icon: Package })
@@ -108,7 +108,7 @@ export function buildNavigation({ role, unitId, unitName, modules, impersonating
       items.push({ to: '/produtos', label: 'Produtos', icon: Tag })
     }
     if (can(role, 'view_hub') && moduleOn(modules, 'hub')) {
-      items.push({ to: '/hub', label: 'Hub de análise', icon: BarChart3, badge: 'Prévia' })
+      items.push({ to: '/hub', label: 'Hub de análise', icon: BarChart3 })
     }
     if (items.length) sections.push({ title: 'Restaurante', items })
   }

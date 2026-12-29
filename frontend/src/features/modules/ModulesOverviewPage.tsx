@@ -40,7 +40,7 @@ function ModuleCard({ module, enabled }: { module: ProductModule; enabled: boole
   )
 }
 
-/** `/modulos` — o roteiro do produto para quem usa: o que existe, o que é prévia e o que vem. */
+/** `/modulos` — o roteiro do produto para quem usa: o que existe e o que vem. */
 export function ModulesOverviewPage() {
   const { tenantId, can } = useSession()
   const { preferences, loading } = useModules(tenantId)
@@ -49,7 +49,7 @@ export function ModulesOverviewPage() {
     <Page>
       <PageHeader
         title="Módulos"
-        description="O que o Restaurant Hub já faz pelo restaurante, o que está em prévia e o que chega nos próximos Steps do produto."
+        description="O que o Restaurant Hub já faz pelo restaurante e o que chega nos próximos Steps do produto."
         actions={
           can('manage_tenant') && (
             <Button asChild variant="outline">
@@ -69,6 +69,8 @@ export function ModulesOverviewPage() {
 
       {GROUPS.map((availability) => {
         const modules = MODULES.filter((m) => m.availability === availability)
+        // Estágio sem módulo não aparece: um título com "nenhum" embaixo não ajuda quem lê.
+        if (modules.length === 0) return null
         const headingId = `modules-${availability}`
         return (
           <section key={availability} aria-labelledby={headingId} className="flex flex-col gap-3">
@@ -78,18 +80,11 @@ export function ModulesOverviewPage() {
               </h2>
               <p className="max-w-3xl text-sm text-muted-foreground">{AVAILABILITY_INFO[availability].description}</p>
             </div>
-            {modules.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-border bg-card px-5 py-4 text-sm text-muted-foreground">
-                Nenhum módulo neste estágio ainda. O núcleo do sistema — unidades, usuários, funções e equipe — já funciona com
-                dados reais e não depende de módulo.
-              </p>
-            ) : (
-              <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {modules.map((module) => (
-                  <ModuleCard key={module.id} module={module} enabled={tenantId && !loading ? preferences[module.id] : null} />
-                ))}
-              </ul>
-            )}
+            <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {modules.map((module) => (
+                <ModuleCard key={module.id} module={module} enabled={tenantId && !loading ? preferences[module.id] : null} />
+              ))}
+            </ul>
           </section>
         )
       })}

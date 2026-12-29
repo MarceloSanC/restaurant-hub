@@ -32,6 +32,7 @@ const EmployeeDetailPage = page(() => import('@/features/employees'), 'EmployeeD
 const SchedulePage = page(() => import('@/features/schedules'), 'SchedulePage')
 const SchedulePrintPage = page(() => import('@/features/schedules'), 'SchedulePrintPage')
 const MySchedulePage = page(() => import('@/features/my-schedule'), 'MySchedulePage')
+const ClockPeoplePage = page(() => import('@/features/timeclock'), 'ClockPeoplePage')
 const TimeclockPage = page(() => import('@/features/timeclock'), 'TimeclockPage')
 const StockPage = page(() => import('@/features/stock'), 'StockPage')
 const StockCountPage = page(() => import('@/features/stock'), 'StockCountPage')
@@ -140,7 +141,10 @@ export const routes = [
           {
             path: 'ponto',
             element: <ModuleRoute id="timeclock" />,
-            children: [{ index: true, element: <TimeclockPage /> }],
+            children: [
+              { index: true, element: <TimeclockPage /> },
+              { path: 'pessoas', element: <ClockPeoplePage /> },
+            ],
           },
           {
             path: 'estoque',

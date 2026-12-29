@@ -209,6 +209,7 @@ describe('módulo desligado', () => {
     [`u/${IDS.centro}/estoque`, 'Estoque', 'inventory'],
     [`u/${IDS.centro}/estoque/contagem`, 'Estoque', 'inventory'],
     [`u/${IDS.centro}/ponto`, 'Ponto', 'timeclock'],
+    [`u/${IDS.centro}/ponto/pessoas`, 'Ponto', 'timeclock'],
     ['configuracoes/ponto', 'Ponto', 'timeclock'],
     ['hub', 'Hub de análise', 'hub'],
   ])('/%s explica que o módulo %s está desligado, e o dono tem como ligar', async (path, label, module) => {
