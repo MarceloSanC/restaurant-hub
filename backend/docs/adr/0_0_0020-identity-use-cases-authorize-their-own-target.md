@@ -409,3 +409,14 @@ por um ator e **autorizam o próprio alvo** como primeira instrução, com `view
 `manage_tenant` no restaurante do command. Os dois entram em `CENARIOS`, `_MATRIZ_R3` e `_FORMA_R3`
 de `test_use_cases_authorize.py`. O inventário passa a vinte e sete use cases na pasta, treze
 afetados e catorze exclusões nomeadas. Nota *append-only*; o corpo acima não foi editado.
+
+## Nota — `ReadUnitAudienceUseCase` entra no inventário como facade-only
+
+**2026-12-28 — Stage 9.7 ([ADR 9.7.0001](./9_7_0001-reorder-alert-is-derived-from-the-ledger-entry-and-sent-after-commit.md)).**
+A leitura de quais contas, entre as pedidas, ainda têm uma permissão numa unidade, com o e-mail de
+cada uma, atrás de `IdentityAudienceFacade`, para inventory avisar do ponto de reposição. Fica
+**fora**, facade-only, pela mesma razão das anteriores; e nesta leitura nem há ator: quem a pede é o
+livro de estoque, depois do commit, com as contas que ligaram o aviso. O inventário passa a vinte e
+nove use cases na pasta, treze afetados e dezesseis exclusões nomeadas (recontado na pasta: as notas
+das Stages 13.2 e 13.6 foram escritas em paralelo, e a segunda não conta a exclusão da primeira).
+Nota *append-only*; o corpo acima não foi editado.

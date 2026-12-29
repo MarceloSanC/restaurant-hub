@@ -234,7 +234,7 @@ graph LR
 | `9.4-invoice-receiving` | Entrada de estoque pela nota de compra | vertical (inventory) | done | `9.2-inventory-ledger`, `9.3-nfe-xml-reader` |
 | `9.5-recipes` | Ficha técnica dos produtos | vertical (inventory) + catalog (fachada) | done | `9.1-catalog-products`, `9.2-inventory-ledger` |
 | `9.6-sales-depletion` | Baixa do estoque pela venda do dia | vertical (inventory) + catalog, pos (fachadas) | draft | `9.5-recipes`, `10.1-daily-sales-import` |
-| `9.7-replenishment-alerts` | Ponto de reposição e avisos | vertical (inventory) | draft | `9.2-inventory-ledger` |
+| `9.7-replenishment-alerts` | Ponto de reposição e avisos | vertical (inventory) + identity (fachada) | done | `9.2-inventory-ledger` |
 | `10.1-daily-sales-import` | Venda diária por arquivo, com totais do dia e do mês | vertical (pos) | done | `2.7-identity-application-authorization` |
 | `10.2-eyemobile-adapter` | Cliente da API do Eyemobile | adapters/out/eyemobile (pos) | draft | `10.1-daily-sales-import` |
 | `10.3-eyemobile-connection` | Chaves, loja por unidade e sincronização manual | vertical (pos) | draft | `10.2-eyemobile-adapter` |
@@ -619,6 +619,7 @@ esses módulos; com o Eyemobile ligado, vale o preço dele, porque é ele que em
 | 2026-12-28 | Stage `9.4-invoice-receiving` concluída (`done`): prévia, ligação do item do fornecedor ao insumo com fator lembrado por unidade, entrada da nota inteira uma vez no restaurante e estorno da nota inteira (ADRs 9.4.0001 e 9.4.0002, migration `0015`); doc de domínio `inventory/stock-ledger.md` §8 | Execução da Stage 9.4 — issue #352 |
 | 2026-12-28 | Stage `13.6-module-settings` concluída (`done`): módulos ligados por restaurante em `identity`, com leitura por todo papel, troca só pelo dono sobre a versão esperada e default no código; migration `0023` e ADR 13.6.0001 | Execução da Stage 13.6 — issue #358 |
 | 2026-12-28 | Stage `9.5-recipes` concluída (`done`): ficha técnica por produto em `inventory`, gravada inteira sob versão, lista dos produtos ativos sem ficha, cálculo do consumo pela venda e recusa de apagar insumo em ficha; o produto vem da fachada de `catalog`; doc de domínio `inventory/recipes.md`, ADR 9.5.0001, migration `0022` | Execução da Stage 9.5 — issue #359 |
+| 2026-12-28 | Stage `9.7-replenishment-alerts` concluída (`done`): ponto de reposição por insumo e unidade, lista do que está no ponto ou abaixo e e-mail por cruzamento, desligado de início e ligado por pessoa; o cruzamento sai da única porta de escrita do livro, depois do commit; `IdentityAudienceFacade` em identity; doc de domínio `inventory/replenishment.md`, ADR 9.7.0001, migration `0029` | Execução da Stage 9.7 — issue #384 |
 
 ## Próxima revisão de roadmap
 

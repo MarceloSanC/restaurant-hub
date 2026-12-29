@@ -16,6 +16,7 @@ references:
   - ../../adr/9_4_0002-supplier-item-link-belongs-to-the-unit.md
   - ../../adr/0_0_0034-module-map-and-data-ownership-for-steps-9-to-13.md
   - ./recipes.md
+  - ./replenishment.md
 ---
 
 # Domínio inventory/stock-ledger — insumos, lançamentos e saldo
@@ -124,4 +125,5 @@ O admin da plataforma alcança o estoque quando entra no restaurante como dono.
 
 A venda do dia também vai virar lançamento, com o próprio tipo e a chave que impede o mesmo dia de
 entrar duas vezes. Refazer um dia é estornar e lançar de novo, e a Stage que o fizer decide o que
-acontece quando houve contagem no meio (§5.3).
+acontece quando houve contagem no meio (§5.3). As duas coisas vão na mesma gravação, e todo tipo novo
+conta para o aviso de reposição ([`replenishment.md`](./replenishment.md) §4).
