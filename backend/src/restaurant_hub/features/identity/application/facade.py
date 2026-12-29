@@ -68,7 +68,7 @@ mais de um restaurante, e por isso o consumidor só a chama inteira depois de au
 da plataforma.
 
 **A fachada do ator de sistema (`IdentitySystemActorFacade`, issue #75, ADR 0.0.0037)** é a
-quarta: como um comando sem usuário obtém o ator que os use cases exigem. Classe própria para
+quinta: como um comando sem usuário obtém o ator que os use cases exigem. Classe própria para
 que só o `composition_root` de um driver fora do HTTP a receba. Também ainda não é montada: a
 montagem entra com o primeiro comando.
 
@@ -77,17 +77,17 @@ identity não emitiu é `ActorNotIssuedError`, e o identificador de alvo inváli
 `InvalidIdentifierError`, os dois antes de qualquer repositório (issues #75 e #76). O tradutor de
 cada BC não repete a regra.
 
-**A fachada do cadastro (`IdentitySignupFacade`, Stage 13.5, ADR 13.5.0001)** é a quinta, e a
+**A fachada do cadastro (`IdentitySignupFacade`, Stage 13.5, ADR 13.5.0001)** é a sexta, e a
 única que cria conta de **dono**. A propriedade 3 vale de outro modo: billing também não autoriza,
 porque a rota é pública. A autoridade é o link que chegou ao e-mail do dono, conferido por billing
 antes de chamar. Re-exporta `RestaurantAlreadyExistsError`, que o consumidor traduz: é o que recebe
 o segundo de dois cliques simultâneos no mesmo link.
 
-**A fachada dos módulos (`IdentityModuleFacade`, Stage 11.4, ADR 11.4.0001)** é a sexta: diz se um
+**A fachada dos módulos (`IdentityModuleFacade`, Stage 11.4, ADR 11.4.0001)** é a sétima: diz se um
 módulo está ligado num restaurante, para a rota sem login de ordering fechar quando ele está
 desligado. Classe própria e com as mesmas três propriedades.
 
-**A fachada dos destinatários (`IdentityAudienceFacade`, Stage 9.7, ADR 9.7.0001)** é a quinta: das
+**A fachada dos destinatários (`IdentityAudienceFacade`, Stage 9.7, ADR 9.7.0001)** é a oitava: das
 contas que pediram um aviso de uma unidade, quais ainda a alcançam, com o e-mail e o nome da
 unidade. Quem pergunta é inventory. Valem as mesmas três propriedades.
 
