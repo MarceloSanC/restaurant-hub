@@ -506,7 +506,8 @@ def test_o_item_que_nao_e_estoque_pela_borda(client: TestClient) -> None:
             "total": "35.00",
         }
     ]
-    assert client.get(_INVOICES, headers=_ANA).json() == [recebida]
+    listada = {**recebida, "received_by_name": "Ana", "reversed_by_name": None}
+    assert client.get(_INVOICES, headers=_ANA).json() == [listada]
 
 
 @pytest.mark.parametrize(
