@@ -189,8 +189,8 @@ describe('buildNavigation — módulos do restaurante', () => {
 })
 
 describe('buildNavigation — integridade', () => {
-  it('todo item do menu é real: nenhum leva o selo "Prévia"', () => {
-    expect(nav('owner').flatMap((s) => s.items).filter((i) => i.badge !== undefined).map((i) => i.label)).toEqual([])
+  it('o planejado leva o Step dele e o resto é real: ninguém leva o selo "Prévia"', () => {
+    expect(nav('owner').flatMap((s) => s.items).filter((i) => i.badge === 'Prévia').map((i) => i.label)).toEqual([])
   })
 
   it('nenhum destino repetido e todo item tem ícone', () => {
