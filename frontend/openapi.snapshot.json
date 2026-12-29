@@ -459,6 +459,41 @@
     }
    }
   },
+  "/api/v1/me/name": {
+   "put": {
+    "tags": [
+     "identity"
+    ],
+    "summary": "Change My Name",
+    "description": "A pessoa troca ou apaga o pr\u00f3prio nome (issue #437, ADR 0.0.0039).\n\n**Autentica e n\u00e3o autoriza**, como `GET /me`: o alvo \u00e9 o pr\u00f3prio ator, e n\u00e3o h\u00e1 como nomear\noutra conta. O nome vai no corpo, nunca no endere\u00e7o, que fica nos logs de acesso.",
+    "operationId": "change_my_name_api_v1_me_name_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChangeMyNameRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/users": {
    "get": {
     "tags": [
@@ -3278,7 +3313,7 @@
         "schema": {
          "type": "array",
          "items": {
-          "$ref": "#/components/schemas/StockEntryResponse"
+          "$ref": "#/components/schemas/ListedStockEntryResponse"
          },
          "title": "Response List Stock Entries Api V1 Units  Unit Id  Stock  Ingredient Id  Entries Get"
         }
@@ -6501,7 +6536,7 @@
         "schema": {
          "type": "array",
          "items": {
-          "$ref": "#/components/schemas/ReceivedInvoiceResponse"
+          "$ref": "#/components/schemas/ListedInvoiceResponse"
          },
          "title": "Response List Invoices Api V1 Units  Unit Id  Invoices Get"
         }
@@ -8179,6 +8214,28 @@
     "title": "ChangeDemandQuantityOperation",
     "description": "Troca a quantidade-alvo da demanda."
    },
+   "ChangeMyNameRequest": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name",
+      "description": "O nome da pessoa, com at\u00e9 120 caracteres."
+     }
+    },
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "title": "ChangeMyNameRequest",
+    "description": "`PUT /me/name` \u2014 o nome da pr\u00f3pria conta; `null` apaga. O campo \u00e9 obrigat\u00f3rio."
+   },
    "ChangeOrderStatusRequest": {
     "properties": {
      "status": {
@@ -8669,6 +8726,18 @@
    },
    "CreateCourierRequest": {
     "properties": {
+     "request_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Request Id"
+     },
      "name": {
       "type": "string",
       "title": "Name"
@@ -8685,10 +8754,22 @@
      "phone"
     ],
     "title": "CreateCourierRequest",
-    "description": "Cadastro de entregador, que nasce ativo."
+    "description": "Cadastro de entregador, que nasce ativo. `request_id` \u00e9 um UUID deste envio: repeti-lo\ndevolve o entregador j\u00e1 cadastrado."
    },
    "CreateDeliveryRequest": {
     "properties": {
+     "request_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Request Id"
+     },
      "customer_name": {
       "type": "string",
       "title": "Customer Name"
@@ -8732,7 +8813,7 @@
      "amount_due"
     ],
     "title": "CreateDeliveryRequest",
-    "description": "Uma entrega digitada; `amount_due` \u00e9 o que cobrar na porta (`\"0\"` se j\u00e1 foi pago)."
+    "description": "Uma entrega digitada; `amount_due` \u00e9 o que cobrar na porta (`\"0\"` se j\u00e1 foi pago).\n`request_id` \u00e9 um UUID deste envio: repeti-lo devolve a entrega j\u00e1 criada."
    },
    "CreateEmployeeRequest": {
     "properties": {
@@ -8996,6 +9077,18 @@
       },
       "type": "array",
       "title": "Unit Ids"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name",
+      "description": "O nome da pessoa, com at\u00e9 120 caracteres."
      }
     },
     "type": "object",
@@ -10688,6 +10781,18 @@
      "email": {
       "type": "string",
       "title": "Email"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name",
+      "description": "O nome da pessoa, com at\u00e9 120 caracteres."
      }
     },
     "type": "object",
@@ -10714,6 +10819,18 @@
       },
       "type": "array",
       "title": "Unit Ids"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name",
+      "description": "O nome da pessoa, com at\u00e9 120 caracteres."
      }
     },
     "type": "object",
@@ -11036,6 +11153,318 @@
     "title": "LinkUnitShopRequest",
     "description": "A loja do PDV que \u00e9 esta unidade."
    },
+   "ListedInvoiceResponse": {
+    "properties": {
+     "invoice_id": {
+      "type": "string",
+      "title": "Invoice Id"
+     },
+     "access_key": {
+      "type": "string",
+      "title": "Access Key"
+     },
+     "series": {
+      "type": "integer",
+      "title": "Series"
+     },
+     "number": {
+      "type": "integer",
+      "title": "Number"
+     },
+     "supplier_tax_id": {
+      "type": "string",
+      "title": "Supplier Tax Id"
+     },
+     "supplier_name": {
+      "type": "string",
+      "title": "Supplier Name"
+     },
+     "issued_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Issued At"
+     },
+     "received_by": {
+      "type": "string",
+      "title": "Received By"
+     },
+     "received_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Received At"
+     },
+     "reversed_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reversed By"
+     },
+     "reversed_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reversed At"
+     },
+     "received_by_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Received By Name"
+     },
+     "reversed_by_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reversed By Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "invoice_id",
+     "access_key",
+     "series",
+     "number",
+     "supplier_tax_id",
+     "supplier_name",
+     "issued_at",
+     "received_by",
+     "received_at",
+     "reversed_by",
+     "reversed_at"
+    ],
+    "title": "ListedInvoiceResponse",
+    "description": "Uma nota da lista; os nomes s\u00e3o nulos quando a conta n\u00e3o tem nome."
+   },
+   "ListedOrderResponse": {
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "title": "Order Id"
+     },
+     "service_id": {
+      "type": "string",
+      "title": "Service Id"
+     },
+     "table_id": {
+      "type": "string",
+      "title": "Table Id"
+     },
+     "author_kind": {
+      "$ref": "#/components/schemas/AuthorKind"
+     },
+     "author_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Author Id"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/OrderItemResponse"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "type": "string",
+      "title": "Total"
+     },
+     "placed_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Placed At"
+     },
+     "status": {
+      "$ref": "#/components/schemas/OrderStatus"
+     },
+     "status_changed_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status Changed By"
+     },
+     "status_changed_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status Changed At"
+     },
+     "version": {
+      "type": "integer",
+      "title": "Version"
+     },
+     "author_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Author Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "order_id",
+     "service_id",
+     "table_id",
+     "author_kind",
+     "author_id",
+     "items",
+     "total",
+     "placed_at",
+     "status",
+     "status_changed_by",
+     "status_changed_at",
+     "version"
+    ],
+    "title": "ListedOrderResponse",
+    "description": "Um pedido lido; `author_name` \u00e9 nulo quando foi a mesa ou a conta n\u00e3o tem nome."
+   },
+   "ListedStockEntryResponse": {
+    "properties": {
+     "number": {
+      "type": "integer",
+      "title": "Number"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "delta": {
+      "type": "string",
+      "title": "Delta"
+     },
+     "balance_after": {
+      "type": "string",
+      "title": "Balance After"
+     },
+     "negative": {
+      "type": "boolean",
+      "title": "Negative"
+     },
+     "recorded_by": {
+      "type": "string",
+      "title": "Recorded By"
+     },
+     "recorded_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Recorded At"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "reverses": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reverses"
+     },
+     "invoice_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Invoice Id"
+     },
+     "sales_day": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sales Day"
+     },
+     "recorded_by_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Recorded By Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "number",
+     "kind",
+     "delta",
+     "balance_after",
+     "negative",
+     "recorded_by",
+     "recorded_at",
+     "note",
+     "reverses",
+     "invoice_id",
+     "sales_day"
+    ],
+    "title": "ListedStockEntryResponse",
+    "description": "Um lan\u00e7amento do hist\u00f3rico; `recorded_by_name` \u00e9 nulo quando a conta n\u00e3o tem nome."
+   },
    "LoginRequest": {
     "properties": {
      "email": {
@@ -11083,6 +11512,17 @@
       "type": "string",
       "title": "Email"
      },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
      "role": {
       "type": "string",
       "title": "Role"
@@ -11125,7 +11565,7 @@
      "impersonated_by"
     ],
     "title": "MeResponse",
-    "description": "A conta autenticada, o restaurante e as unidades que ela enxerga (ADR 0.0.0026).\n\n`restaurant` \u00e9 `null` para `platform_admin`, que n\u00e3o tem tenant; `units` vem em\nordem de nome e id. Enxergar a unidade n\u00e3o \u00e9 ter registro de funcion\u00e1rio nela.\n\n`impersonated_by` \u00e9 sempre presente (issue #282, ADR 0.0.0029): `null` numa sess\u00e3o\nnormal; na sess\u00e3o de acesso, o admin que age como dono \u2014 e ent\u00e3o `role` \u00e9\n`owner`, e `restaurant` e `units` s\u00e3o os do restaurante do acesso."
+    "description": "A conta autenticada, o restaurante e as unidades que ela enxerga (ADR 0.0.0026).\n\n`restaurant` \u00e9 `null` para `platform_admin`, que n\u00e3o tem tenant; `units` vem em\nordem de nome e id. Enxergar a unidade n\u00e3o \u00e9 ter registro de funcion\u00e1rio nela.\n\n`impersonated_by` \u00e9 sempre presente (issue #282, ADR 0.0.0029): `null` numa sess\u00e3o\nnormal; na sess\u00e3o de acesso, o admin que age como dono \u2014 e ent\u00e3o `role` \u00e9\n`owner`, e `restaurant` e `units` s\u00e3o os do restaurante do acesso.\n\n`name` \u00e9 `null` na conta sem nome (issue #437)."
    },
    "Measure": {
     "type": "string",
@@ -12505,7 +12945,7 @@
       "title": "Table Name"
      },
      "order": {
-      "$ref": "#/components/schemas/OrderResponse"
+      "$ref": "#/components/schemas/ListedOrderResponse"
      }
     },
     "type": "object",
@@ -13195,6 +13635,17 @@
       ],
       "title": "Imported By"
      },
+     "imported_by_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Imported By Name"
+     },
      "imported_at": {
       "type": "string",
       "format": "date-time",
@@ -13222,7 +13673,7 @@
      "products"
     ],
     "title": "SalesDayResponse",
-    "description": "A venda do dia, em ordem de c\u00f3digo do produto."
+    "description": "A venda do dia, em ordem de c\u00f3digo do produto.\n\n`imported_by_name` \u00e9 nulo quando ningu\u00e9m pediu a importa\u00e7\u00e3o ou a conta n\u00e3o tem nome."
    },
    "SalesDayTotalResponse": {
     "properties": {
@@ -14404,7 +14855,7 @@
      },
      "orders": {
       "items": {
-       "$ref": "#/components/schemas/OrderResponse"
+       "$ref": "#/components/schemas/ListedOrderResponse"
       },
       "type": "array",
       "title": "Orders"
@@ -15192,6 +15643,17 @@
       "type": "string",
       "title": "Email"
      },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
      "role": {
       "type": "string",
       "title": "Role"
@@ -15224,7 +15686,7 @@
      "unit_ids"
     ],
     "title": "UserResponse",
-    "description": "Usu\u00e1rio criado.\n\nCarrega `tenant_id` porque o cliente precisa saber em que tenant a conta\nnasceu \u2014 mas o valor \u00e9 o que o servidor **decidiu**, n\u00e3o o que o request\npediu."
+    "description": "Usu\u00e1rio criado.\n\nCarrega `tenant_id` porque o cliente precisa saber em que tenant a conta\nnasceu \u2014 mas o valor \u00e9 o que o servidor **decidiu**, n\u00e3o o que o request\npediu. `name` \u00e9 `null` na conta sem nome (issue #437)."
    },
    "UserSummaryResponse": {
     "properties": {
@@ -15235,6 +15697,17 @@
      "email": {
       "type": "string",
       "title": "Email"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
      },
      "role": {
       "type": "string",

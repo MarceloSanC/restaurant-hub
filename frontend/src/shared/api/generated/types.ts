@@ -321,6 +321,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change My Name
+         * @description A pessoa troca ou apaga o próprio nome (issue #437, ADR 0.0.0039).
+         *
+         *     **Autentica e não autoriza**, como `GET /me`: o alvo é o próprio ator, e não há como nomear
+         *     outra conta. O nome vai no corpo, nunca no endereço, que fica nos logs de acesso.
+         */
+        put: operations["change_my_name_api_v1_me_name_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -3038,6 +3061,17 @@ export interface components {
             quantity: number;
         };
         /**
+         * ChangeMyNameRequest
+         * @description `PUT /me/name` — o nome da própria conta; `null` apaga. O campo é obrigatório.
+         */
+        ChangeMyNameRequest: {
+            /**
+             * Name
+             * @description O nome da pessoa, com até 120 caracteres.
+             */
+            name: string | null;
+        };
+        /**
          * ChangeOrderStatusRequest
          * @description O estado novo, sobre a versão que a pessoa viu.
          */
@@ -3245,9 +3279,12 @@ export interface components {
         };
         /**
          * CreateCourierRequest
-         * @description Cadastro de entregador, que nasce ativo.
+         * @description Cadastro de entregador, que nasce ativo. `request_id` é um UUID deste envio: repeti-lo
+         *     devolve o entregador já cadastrado.
          */
         CreateCourierRequest: {
+            /** Request Id */
+            request_id?: string | null;
             /** Name */
             name: string;
             /** Phone */
@@ -3256,8 +3293,11 @@ export interface components {
         /**
          * CreateDeliveryRequest
          * @description Uma entrega digitada; `amount_due` é o que cobrar na porta (`"0"` se já foi pago).
+         *     `request_id` é um UUID deste envio: repeti-lo devolve a entrega já criada.
          */
         CreateDeliveryRequest: {
+            /** Request Id */
+            request_id?: string | null;
             /** Customer Name */
             customer_name: string;
             /** Address */
@@ -3415,6 +3455,11 @@ export interface components {
             role: string;
             /** Unit Ids */
             unit_ids?: string[];
+            /**
+             * Name
+             * @description O nome da pessoa, com até 120 caracteres.
+             */
+            name?: string | null;
         };
         /**
          * CustomerMenuGroupResponse
@@ -4153,6 +4198,11 @@ export interface components {
         InviteOwnerRequest: {
             /** Email */
             email: string;
+            /**
+             * Name
+             * @description O nome da pessoa, com até 120 caracteres.
+             */
+            name?: string | null;
         };
         /**
          * InviteUserRequest
@@ -4171,6 +4221,11 @@ export interface components {
             role: string;
             /** Unit Ids */
             unit_ids?: string[];
+            /**
+             * Name
+             * @description O nome da pessoa, com até 120 caracteres.
+             */
+            name?: string | null;
         };
         /**
          * InvoiceItemPreviewResponse
@@ -4316,6 +4371,110 @@ export interface components {
             shop_id: string;
         };
         /**
+         * ListedInvoiceResponse
+         * @description Uma nota da lista; os nomes são nulos quando a conta não tem nome.
+         */
+        ListedInvoiceResponse: {
+            /** Invoice Id */
+            invoice_id: string;
+            /** Access Key */
+            access_key: string;
+            /** Series */
+            series: number;
+            /** Number */
+            number: number;
+            /** Supplier Tax Id */
+            supplier_tax_id: string;
+            /** Supplier Name */
+            supplier_name: string;
+            /**
+             * Issued At
+             * Format: date-time
+             */
+            issued_at: string;
+            /** Received By */
+            received_by: string;
+            /**
+             * Received At
+             * Format: date-time
+             */
+            received_at: string;
+            /** Reversed By */
+            reversed_by: string | null;
+            /** Reversed At */
+            reversed_at: string | null;
+            /** Received By Name */
+            received_by_name?: string | null;
+            /** Reversed By Name */
+            reversed_by_name?: string | null;
+        };
+        /**
+         * ListedOrderResponse
+         * @description Um pedido lido; `author_name` é nulo quando foi a mesa ou a conta não tem nome.
+         */
+        ListedOrderResponse: {
+            /** Order Id */
+            order_id: string;
+            /** Service Id */
+            service_id: string;
+            /** Table Id */
+            table_id: string;
+            author_kind: components["schemas"]["AuthorKind"];
+            /** Author Id */
+            author_id: string | null;
+            /** Items */
+            items: components["schemas"]["OrderItemResponse"][];
+            /** Total */
+            total: string;
+            /**
+             * Placed At
+             * Format: date-time
+             */
+            placed_at: string;
+            status: components["schemas"]["OrderStatus"];
+            /** Status Changed By */
+            status_changed_by: string | null;
+            /** Status Changed At */
+            status_changed_at: string | null;
+            /** Version */
+            version: number;
+            /** Author Name */
+            author_name?: string | null;
+        };
+        /**
+         * ListedStockEntryResponse
+         * @description Um lançamento do histórico; `recorded_by_name` é nulo quando a conta não tem nome.
+         */
+        ListedStockEntryResponse: {
+            /** Number */
+            number: number;
+            /** Kind */
+            kind: string;
+            /** Delta */
+            delta: string;
+            /** Balance After */
+            balance_after: string;
+            /** Negative */
+            negative: boolean;
+            /** Recorded By */
+            recorded_by: string;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Note */
+            note: string | null;
+            /** Reverses */
+            reverses: number | null;
+            /** Invoice Id */
+            invoice_id: string | null;
+            /** Sales Day */
+            sales_day: string | null;
+            /** Recorded By Name */
+            recorded_by_name?: string | null;
+        };
+        /**
          * LoginRequest
          * @description Credenciais de login.
          */
@@ -4349,12 +4508,16 @@ export interface components {
          *     `impersonated_by` é sempre presente (issue #282, ADR 0.0.0029): `null` numa sessão
          *     normal; na sessão de acesso, o admin que age como dono — e então `role` é
          *     `owner`, e `restaurant` e `units` são os do restaurante do acesso.
+         *
+         *     `name` é `null` na conta sem nome (issue #437).
          */
         MeResponse: {
             /** User Id */
             user_id: string;
             /** Email */
             email: string;
+            /** Name */
+            name?: string | null;
             /** Role */
             role: string;
             restaurant: components["schemas"]["MyRestaurantResponse"] | null;
@@ -4959,7 +5122,7 @@ export interface components {
         QueuedOrderResponse: {
             /** Table Name */
             table_name: string;
-            order: components["schemas"]["OrderResponse"];
+            order: components["schemas"]["ListedOrderResponse"];
         };
         /**
          * ReceivedInvoiceResponse
@@ -5268,6 +5431,8 @@ export interface components {
         /**
          * SalesDayResponse
          * @description A venda do dia, em ordem de código do produto.
+         *
+         *     `imported_by_name` é nulo quando ninguém pediu a importação ou a conta não tem nome.
          */
         SalesDayResponse: {
             /**
@@ -5279,6 +5444,8 @@ export interface components {
             source: string;
             /** Imported By */
             imported_by: string | null;
+            /** Imported By Name */
+            imported_by_name?: string | null;
             /**
              * Imported At
              * Format: date-time
@@ -5835,7 +6002,7 @@ export interface components {
             /** Table Name */
             table_name: string;
             /** Orders */
-            orders: components["schemas"]["OrderResponse"][];
+            orders: components["schemas"]["ListedOrderResponse"][];
             /** Total */
             total: string;
         };
@@ -6197,13 +6364,15 @@ export interface components {
          *
          *     Carrega `tenant_id` porque o cliente precisa saber em que tenant a conta
          *     nasceu — mas o valor é o que o servidor **decidiu**, não o que o request
-         *     pediu.
+         *     pediu. `name` é `null` na conta sem nome (issue #437).
          */
         UserResponse: {
             /** Id */
             id: string;
             /** Email */
             email: string;
+            /** Name */
+            name?: string | null;
             /** Role */
             role: string;
             /** Tenant Id */
@@ -6225,6 +6394,8 @@ export interface components {
             id: string;
             /** Email */
             email: string;
+            /** Name */
+            name?: string | null;
             /** Role */
             role: string;
             /** Tenant Id */
@@ -6681,6 +6852,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+        };
+    };
+    change_my_name_api_v1_me_name_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeMyNameRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -8490,7 +8692,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StockEntryResponse"][];
+                    "application/json": components["schemas"]["ListedStockEntryResponse"][];
                 };
             };
             /** @description Validation Error */
@@ -10477,7 +10679,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReceivedInvoiceResponse"][];
+                    "application/json": components["schemas"]["ListedInvoiceResponse"][];
                 };
             };
             /** @description Validation Error */
