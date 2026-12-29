@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 
 from restaurant_hub.features.inventory.application.errors import (
     DuplicateIngredientNameError,
+    EntryRequestReusedError,
     IngredientInRecipeError,
     IngredientInUseError,
     IngredientNotFoundError,
@@ -101,6 +102,8 @@ INVENTORY_ERROR_STATUS: Final[dict[type[InventoryFailure], int]] = {
     SalesDayNotImportedError: HTTP_NOT_FOUND,
     UnitTimezoneUnavailableError: HTTP_CONFLICT,
     EntryBelongsToSalesDayError: HTTP_CONFLICT,
+    # Issue #426 — a chave do envio.
+    EntryRequestReusedError: HTTP_CONFLICT,
 }
 
 _CAMEL_BOUNDARY: Final = re.compile(r"(?<!^)(?=[A-Z])")

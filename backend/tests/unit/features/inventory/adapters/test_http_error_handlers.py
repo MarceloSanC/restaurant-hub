@@ -48,6 +48,7 @@ _FAIXAS = {
         "ingredient_in_recipe",
         "entry_belongs_to_sales_day",
         "unit_timezone_unavailable",
+        "entry_request_reused",
     },
     413: {"invoice_too_large"},
     422: {

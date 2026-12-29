@@ -297,6 +297,7 @@ def record_receipt(  # noqa: PLR0913 — endereço (2) + corpo + ator, guard e u
             ingredient_id=IngredientId(ingredient),
             quantity=to_quantity(payload.quantity),
             note=payload.note,
+            request_key=payload.request_key,
         )
     )
     return StockEntryResponse.from_result(result)
@@ -327,6 +328,7 @@ def record_loss(  # noqa: PLR0913 — endereço (2) + corpo + ator, guard e use 
             ingredient_id=IngredientId(ingredient),
             quantity=to_quantity(payload.quantity),
             note=payload.note,
+            request_key=payload.request_key,
         )
     )
     return StockEntryResponse.from_result(result)

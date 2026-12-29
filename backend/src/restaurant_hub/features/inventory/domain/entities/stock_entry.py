@@ -21,6 +21,7 @@ from restaurant_hub.features.inventory.domain.value_objects.sales_day_origin imp
 from restaurant_hub.features.inventory.domain.value_objects.stock_address import StockAddress
 
 MAX_NOTE_LENGTH: Final = 500
+MAX_REQUEST_KEY_LENGTH: Final = 64
 
 
 class EntryKind(StrEnum):
@@ -82,6 +83,8 @@ class StockEntry:
         reverses: no estorno, o número do lançamento desfeito; nos outros, `None`.
         invoice: na entrada por nota, a nota e o item; nos outros, `None`.
         sales: na baixa pela venda, o dia vendido; nos outros, `None`.
+        request_key: a chave que o cliente deu ao envio da entrada ou da perda, para a repetição
+            dele não virar outro lançamento; `None` se ele não deu, e nos outros tipos.
     """
 
     address: StockAddress
@@ -93,6 +96,7 @@ class StockEntry:
     reverses: int | None = None
     invoice: InvoiceOrigin | None = None
     sales: SalesDayOrigin | None = None
+    request_key: str | None = None
 
     def __post_init__(self) -> None:
         if self.number < 1:
@@ -107,6 +111,12 @@ class StockEntry:
             raise InvalidStockEntryError("só a entrada por nota, e toda ela, aponta uma nota")
         if (self.kind is EntryKind.SALE) != (self.sales is not None):
             raise InvalidStockEntryError("só a baixa pela venda, e toda ela, aponta um dia")
+        if self.request_key is not None and (
+            not self.request_key.strip()
+            or "\x00" in self.request_key
+            or len(self.request_key) > MAX_REQUEST_KEY_LENGTH
+        ):
+            raise InvalidStockEntryError("a chave do envio é vazia, longa demais ou traz NUL")
         if not self._delta_matches_kind():
             raise InvalidStockEntryError(f"variação incoerente com o tipo {self.kind.value!r}")
 

@@ -46,7 +46,10 @@ class DeleteIngredientCommand:
 
 @dataclass(frozen=True)
 class RecordReceiptCommand:
-    """Entrada manual de `quantity` do insumo na unidade."""
+    """Entrada manual de `quantity` do insumo na unidade.
+
+    `request_key` é a chave que o cliente deu ao envio e repete se precisar reenviá-lo.
+    """
 
     actor: Actor
     tenant_id: TenantId
@@ -54,11 +57,15 @@ class RecordReceiptCommand:
     ingredient_id: IngredientId
     quantity: Decimal
     note: str | None = None
+    request_key: str | None = None
 
 
 @dataclass(frozen=True)
 class RecordLossCommand:
-    """Perda de `quantity` do insumo na unidade."""
+    """Perda de `quantity` do insumo na unidade.
+
+    `request_key` é a chave que o cliente deu ao envio e repete se precisar reenviá-lo.
+    """
 
     actor: Actor
     tenant_id: TenantId
@@ -66,6 +73,7 @@ class RecordLossCommand:
     ingredient_id: IngredientId
     quantity: Decimal
     note: str | None = None
+    request_key: str | None = None
 
 
 @dataclass(frozen=True)

@@ -31,6 +31,13 @@ class StockEntryNotFoundError(InventoryApplicationError):
         super().__init__(f"lançamento não encontrado: {number}")
 
 
+class EntryRequestReusedError(InventoryApplicationError):
+    """A chave do envio já serviu a um lançamento de conteúdo diferente neste livro."""
+
+    def __init__(self) -> None:
+        super().__init__("esta chave de envio já foi usada em outro lançamento")
+
+
 class InvalidStockRequestError(InventoryApplicationError):
     """Pedido malformado: recorte do histórico fora da faixa."""
 

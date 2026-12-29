@@ -1,5 +1,6 @@
 """Os use cases de insumo e de lançamento sobre os fakes; os da ficha têm o seu módulo."""
 
+import dataclasses
 from collections.abc import Callable
 from datetime import timedelta
 from decimal import Decimal
@@ -27,6 +28,7 @@ from restaurant_hub.features.inventory.application.dtos.results import (
 )
 from restaurant_hub.features.inventory.application.errors import (
     DuplicateIngredientNameError,
+    EntryRequestReusedError,
     IngredientInUseError,
     IngredientNotFoundError,
     InvalidStockRequestError,
@@ -210,3 +212,40 @@ def test_recorte_fora_da_faixa_e_recusado(world: World, before: int | None, limi
 
     with pytest.raises(InvalidStockRequestError):
         _run(world, "list_stock_entries", query)
+
+
+_ENVIOS: dict[str, type[RecordReceiptCommand] | type[RecordLossCommand]] = {
+    "record_receipt": RecordReceiptCommand,
+    "record_loss": RecordLossCommand,
+}
+
+
+@pytest.mark.parametrize("name", sorted(_ENVIOS))
+def test_repetir_o_envio_devolve_o_mesmo_lancamento(world: World, name: str) -> None:
+    command = _ENVIOS[name](world.actor, T1, U1, I1, Decimal("2.5"), "feira", "k1")
+    primeiro = _run(world, name, command)
+    saldo = _stock(world)
+    world.clock.advance(timedelta(minutes=1))
+
+    # `2.500` e `2.5` são a mesma quantidade.
+    repetido = _run(world, name, dataclasses.replace(command, quantity=Decimal("2.500")))
+
+    assert repetido == primeiro
+    assert _stock(world) == saldo
+
+
+@pytest.mark.parametrize("name", sorted(_ENVIOS))
+def test_a_mesma_chave_com_outro_conteudo_e_recusada(world: World, name: str) -> None:
+    command = _ENVIOS[name](world.actor, T1, U1, I1, Decimal("2.5"), "feira", "k1")
+    _run(world, name, command)
+    saldo = _stock(world)
+    (outro,) = set(_ENVIOS) - {name}
+
+    for nome, diferente in (
+        (name, dataclasses.replace(command, quantity=Decimal(2))),
+        (name, dataclasses.replace(command, note=None)),
+        (outro, _ENVIOS[outro](world.actor, T1, U1, I1, Decimal("2.5"), "feira", "k1")),
+    ):
+        with pytest.raises(EntryRequestReusedError):
+            _run(world, nome, diferente)
+    assert _stock(world) == saldo

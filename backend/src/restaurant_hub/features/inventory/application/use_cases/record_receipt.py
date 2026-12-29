@@ -18,7 +18,10 @@ from restaurant_hub.features.inventory.application.ports.out.stock_entry_reposit
 from restaurant_hub.features.inventory.application.use_cases._ingredients import (
     existing_ingredient,
 )
-from restaurant_hub.features.inventory.domain.entities.stock_entry import EntryStamp
+from restaurant_hub.features.inventory.application.use_cases._request_key import (
+    refuse_reused_key,
+)
+from restaurant_hub.features.inventory.domain.entities.stock_entry import EntryKind, EntryStamp
 from restaurant_hub.features.inventory.domain.value_objects.measure import Quantity
 from restaurant_hub.features.inventory.domain.value_objects.stock_address import StockAddress
 from restaurant_hub.shared.application.ports.out.clock import Clock
@@ -40,12 +43,13 @@ class RecordReceiptUseCase:
         self._guard = guard
 
     def execute(self, command: RecordReceiptCommand) -> StockEntryResult:
-        """Lança e devolve o lançamento com o saldo que ele deixou.
+        """Lança e devolve o lançamento com o saldo que ele deixou; o envio repetido, o já gravado.
 
         Raises:
             IngredientNotFoundError: o insumo não existe no restaurante.
             InvalidQuantityError: zero, negativa, não numérica ou com casas demais.
             InvalidEntryNoteError: observação vazia, longa demais ou com o byte NUL.
+            EntryRequestReusedError: a chave já serviu a um lançamento diferente.
         """
         # Autorização do alvo antes de tudo (ADR 0.0.0020).
         scope = self._guard.authorize(
@@ -61,6 +65,7 @@ class RecordReceiptUseCase:
         stamp = EntryStamp(scope.user_id, self._clock.now(), command.note)
         entry = self._entries.record(
             StockAddress(command.tenant_id, command.unit_id, ingredient.id),
-            lambda position: position.receive(quantity, stamp),
+            lambda position: position.receive(quantity, stamp, command.request_key),
         )
+        refuse_reused_key(entry, EntryKind.RECEIPT, quantity, command.note)
         return to_stock_entry_result(entry, ingredient.measure)

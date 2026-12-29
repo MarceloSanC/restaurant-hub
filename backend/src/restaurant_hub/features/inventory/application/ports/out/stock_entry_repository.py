@@ -25,6 +25,8 @@ chama o port.
 - **L-SE7** — todo repositório que lança no livro, este e os outros, chama o `OnRecorded` que
   recebeu uma vez por gravação, **depois** do commit, com todos os lançamentos dela, que são de
   uma unidade só. Gravação recusada, ou sem lançamento, não chama. Quem recebe não levanta.
+- **L-SE8** — um endereço tem no máximo um lançamento por `request_key`, também sob concorrência:
+  `record` com chave já gravada nele não grava, não avisa, e devolve o lançamento que a tem.
 """
 
 from collections.abc import Callable, Mapping
@@ -52,7 +54,7 @@ class StockEntryRepository(Protocol):
     def record(
         self, address: StockAddress, decide: Callable[[StockPosition], StockEntry]
     ) -> StockEntry:
-        """Grava o lançamento que `decide` devolve para a posição atual (L-SE1).
+        """Grava o que `decide` devolve para a posição atual (L-SE1), ou devolve o repetido (L-SE8).
 
         Raises:
             IngredientNotFoundError: o insumo não existe no restaurante (L-SE4).
