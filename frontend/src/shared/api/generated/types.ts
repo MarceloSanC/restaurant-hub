@@ -539,6 +539,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/module-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Module Settings
+         * @description Os módulos do restaurante do **ator** e se cada um está ligado — todo papel lê.
+         *
+         *     Restaurante que nunca gravou recebe o default, na versão 0.
+         */
+        get: operations["get_module_settings_api_v1_module_settings_get"];
+        /**
+         * Update Module Settings
+         * @description O dono liga e desliga os módulos; 409 se outra edição entrou antes.
+         *
+         *     Desligar tira o módulo do menu e só: as rotas do módulo continuam respondendo.
+         */
+        put: operations["update_module_settings_api_v1_module_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/job-functions": {
         parameters: {
             query?: never;
@@ -1119,6 +1147,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/menu/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Menu Items
+         * @description Os dados de cardápio dos produtos, por nome, inclusive dos que ainda não têm nenhum.
+         */
+        get: operations["list_menu_items_api_v1_menu_items_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/menu/items/{product_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit Menu Item
+         * @description Preço, descrição, ordem e presença no cardápio, para todas as unidades; 409 se mudou.
+         */
+        put: operations["edit_menu_item_api_v1_menu_items__product_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/menu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Unit Menu
+         * @description O que está à venda na unidade, agrupado, com o esgotado marcado.
+         */
+        get: operations["get_unit_menu_api_v1_units__unit_id__menu_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/menu/{product_id}/sold-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Sold Out
+         * @description Marca ou desmarca o produto como esgotado, só nesta unidade; repetir não muda nada.
+         */
+        put: operations["set_sold_out_api_v1_units__unit_id__menu__product_id__sold_out_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/units/{unit_id}/ingredients": {
         parameters: {
             query?: never;
@@ -1299,6 +1407,588 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/products/{product_id}/recipe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Recipe
+         * @description A ficha técnica do produto; sem ficha, `version` zero e nenhum item.
+         */
+        get: operations["get_recipe_api_v1_products__product_id__recipe_get"];
+        /**
+         * Save Recipe
+         * @description Substitui a ficha inteira; 409 se outra gravação entrou antes.
+         */
+        put: operations["save_recipe_api_v1_products__product_id__recipe_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products-without-recipe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Products Without Recipe
+         * @description Os produtos ativos cuja venda ainda não daria baixa em nada.
+         */
+        get: operations["list_products_without_recipe_api_v1_products_without_recipe_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/sales/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Sales File
+         * @description Grava a venda dos dias do arquivo; o dia que já existia é substituído.
+         *
+         *     200, e não 201: enviar o mesmo arquivo de novo deixa a mesma venda.
+         */
+        post: operations["import_sales_file_api_v1_units__unit_id__sales_imports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/sales/days/{day}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Sales Day
+         * @description O que foi vendido no dia e o total; 404 se ninguém importou o dia.
+         */
+        get: operations["read_sales_day_api_v1_units__unit_id__sales_days__day__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Sales Month
+         * @description O total do mês e o de cada dia importado.
+         */
+        get: operations["read_sales_month_api_v1_units__unit_id__sales_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/tables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Tables
+         * @description As mesas da unidade, inclusive as desativadas, e quais estão ocupadas.
+         */
+        get: operations["list_tables_api_v1_units__unit_id__tables_get"];
+        put?: never;
+        /**
+         * Create Table
+         * @description Cadastra a mesa, já com o código do QR code.
+         */
+        post: operations["create_table_api_v1_units__unit_id__tables_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/tables/{table_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Table
+         * @description Renomeia, desativa ou reativa a mesa.
+         */
+        patch: operations["update_table_api_v1_units__unit_id__tables__table_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/tables/{table_id}/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate Table Code
+         * @description Troca o código da mesa; o QR code impresso deixa de valer.
+         */
+        post: operations["rotate_table_code_api_v1_units__unit_id__tables__table_id__code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/tables/{table_id}/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Table Service
+         * @description Abre o atendimento da mesa; se já há um aberto, 409.
+         */
+        post: operations["open_table_service_api_v1_units__unit_id__tables__table_id__services_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/table-services/{service_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Table Service
+         * @description O atendimento, os pedidos dele e o total da conta.
+         */
+        get: operations["get_table_service_api_v1_units__unit_id__table_services__service_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/table-services/{service_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close Table Service
+         * @description Encerra o atendimento; com pedido por entregar, 409.
+         */
+        post: operations["close_table_service_api_v1_units__unit_id__table_services__service_id__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/table-services/{service_id}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Place Order
+         * @description Lança um pedido em nome do atendente.
+         */
+        post: operations["place_order_api_v1_units__unit_id__table_services__service_id__orders_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/kitchen-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Kitchen Queue
+         * @description Os pedidos por entregar da unidade, do mais antigo para o mais novo.
+         */
+        get: operations["list_kitchen_queue_api_v1_units__unit_id__kitchen_queue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/orders/{order_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change Order Status
+         * @description Passa o pedido adiante ou o cancela; se outra pessoa o mudou antes, 409.
+         */
+        patch: operations["change_order_status_api_v1_units__unit_id__orders__order_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Subscription
+         * @description A assinatura do restaurante do dono.
+         */
+        get: operations["get_subscription_api_v1_subscription_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Subscriptions
+         * @description A assinatura de todos os restaurantes, por nome.
+         */
+        get: operations["list_subscriptions_api_v1_platform_subscriptions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/subscriptions/{tenant_id}/payments/{period_starts_on}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record Payment
+         * @description Marca o pagamento recebido por fora; 409 se o período já foi pago ou não é o próximo.
+         */
+        put: operations["record_payment_api_v1_platform_subscriptions__tenant_id__payments__period_starts_on__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/couriers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Couriers
+         * @description Os entregadores da unidade, por nome; os desativados só com `include_inactive`.
+         */
+        get: operations["list_couriers_api_v1_units__unit_id__couriers_get"];
+        put?: never;
+        /**
+         * Create Courier
+         * @description Cadastra um entregador.
+         */
+        post: operations["create_courier_api_v1_units__unit_id__couriers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/couriers/{courier_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Courier
+         * @description Substitui o cadastro; é também como se desativa e se reativa.
+         */
+        put: operations["update_courier_api_v1_units__unit_id__couriers__courier_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Deliveries
+         * @description As entregas digitadas no dia, por hora; sem `day`, hoje no relógio da unidade.
+         */
+        get: operations["list_deliveries_api_v1_units__unit_id__deliveries_get"];
+        put?: never;
+        /**
+         * Create Delivery
+         * @description Digita uma entrega, que nasce pendente.
+         */
+        post: operations["create_delivery_api_v1_units__unit_id__deliveries_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/deliveries/{delivery_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Delivery
+         * @description Corrige os dados de uma entrega que ainda não foi encerrada.
+         */
+        put: operations["update_delivery_api_v1_units__unit_id__deliveries__delivery_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/deliveries/{delivery_id}/dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dispatch Delivery
+         * @description Pendente → em rota.
+         */
+        post: operations["dispatch_delivery_api_v1_units__unit_id__deliveries__delivery_id__dispatch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/deliveries/{delivery_id}/completion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete Delivery
+         * @description Em rota → entregue.
+         */
+        post: operations["complete_delivery_api_v1_units__unit_id__deliveries__delivery_id__completion_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/deliveries/{delivery_id}/failure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fail Delivery
+         * @description Pendente ou em rota → não entregue, com o motivo.
+         */
+        post: operations["fail_delivery_api_v1_units__unit_id__deliveries__delivery_id__failure_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/invoices/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Invoice
+         * @description Lê o XML da NF-e e mostra o que entraria e o que falta ligar; não grava nada.
+         */
+        post: operations["preview_invoice_api_v1_units__unit_id__invoices_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Invoices
+         * @description As notas da unidade, da mais recente; `before` é a última nota da página anterior.
+         */
+        get: operations["list_invoices_api_v1_units__unit_id__invoices_get"];
+        put?: never;
+        /**
+         * Receive Invoice
+         * @description Dá entrada na nota inteira; com item pendente, ou nota repetida, 409 e nada entra.
+         */
+        post: operations["receive_invoice_api_v1_units__unit_id__invoices_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/invoices/{invoice_id}/reversals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reverse Invoice
+         * @description Estorna a nota inteira; com contagem de um insumo dela depois da entrada, 409.
+         */
+        post: operations["reverse_invoice_api_v1_units__unit_id__invoices__invoice_id__reversals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/units/{unit_id}/supplier-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Link Supplier Item
+         * @description Liga o item do fornecedor a um insumo; a ligação anterior do mesmo item é substituída.
+         */
+        put: operations["link_supplier_item_api_v1_units__unit_id__supplier_items_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1376,6 +2066,12 @@ export interface components {
             worked_minutes: number;
         };
         /**
+         * AuthorKind
+         * @description De onde o pedido veio.
+         * @enum {string}
+         */
+        AuthorKind: "attendant" | "table";
+        /**
          * AutofillPreviewResponse
          * @description A proposta de auto-preenchimento (Stage 5.2, ADR 5.2.0001).
          */
@@ -1417,6 +2113,22 @@ export interface components {
             demands: components["schemas"]["DemandResponse"][];
         };
         /**
+         * BillingPeriodResponse
+         * @description Um período, com os dois dias incluídos.
+         */
+        BillingPeriodResponse: {
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+            /**
+             * Ends On
+             * Format: date
+             */
+            ends_on: string;
+        };
+        /**
          * CalendarResponse
          * @description As escalas que cruzam o recorte e as faixas cujo dia operacional cai nele.
          */
@@ -1452,6 +2164,15 @@ export interface components {
             quantity: number;
         };
         /**
+         * ChangeOrderStatusRequest
+         * @description O estado novo, sobre a versão que a pessoa viu.
+         */
+        ChangeOrderStatusRequest: {
+            status: components["schemas"]["OrderStatus"];
+            /** Expected Version */
+            expected_version: number;
+        };
+        /**
          * ChangeUnitTimezoneRequest
          * @description Alteração do fuso de uma unidade já criada (issue #236).
          *
@@ -1476,6 +2197,14 @@ export interface components {
             workload_profile: components["schemas"]["FixedSchedulePayload"] | components["schemas"]["OnDemandPayload"];
         };
         /**
+         * CompleteDeliveryRequest
+         * @description Entrega feita.
+         */
+        CompleteDeliveryRequest: {
+            /** Expected Version */
+            expected_version: number;
+        };
+        /**
          * CopyEmployeeRequest
          * @description Cópia do funcionário para outra unidade.
          *
@@ -1487,6 +2216,48 @@ export interface components {
         CopyEmployeeRequest: {
             /** Target Unit Id */
             target_unit_id: string;
+        };
+        /**
+         * CourierResponse
+         * @description O cadastro de um entregador.
+         */
+        CourierResponse: {
+            /** Courier Id */
+            courier_id: string;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string;
+            /** Active */
+            active: boolean;
+            /** Version */
+            version: number;
+        };
+        /**
+         * CreateCourierRequest
+         * @description Cadastro de entregador, que nasce ativo.
+         */
+        CreateCourierRequest: {
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string;
+        };
+        /**
+         * CreateDeliveryRequest
+         * @description Uma entrega digitada; `amount_due` é o que cobrar na porta (`"0"` se já foi pago).
+         */
+        CreateDeliveryRequest: {
+            /** Customer Name */
+            customer_name: string;
+            /** Address */
+            address: string;
+            /** Customer Phone */
+            customer_phone?: string | null;
+            /** Amount Due */
+            amount_due: string;
+            /** Note */
+            note?: string | null;
         };
         /**
          * CreateEmployeeRequest
@@ -1577,6 +2348,14 @@ export interface components {
             first_day: string;
         };
         /**
+         * CreateTableRequest
+         * @description Cadastro de mesa; o código é sorteado aqui.
+         */
+        CreateTableRequest: {
+            /** Name */
+            name: string;
+        };
+        /**
          * CreateUnitRequest
          * @description Criação de unidade sob um restaurante.
          *
@@ -1615,6 +2394,18 @@ export interface components {
             role: string;
             /** Unit Ids */
             unit_ids?: string[];
+        };
+        /**
+         * CustomerResponse
+         * @description Quem recebe a entrega.
+         */
+        CustomerResponse: {
+            /** Name */
+            name: string;
+            /** Address */
+            address: string;
+            /** Phone */
+            phone: string | null;
         };
         /**
          * DeclareAllocationBreakOperation
@@ -1679,6 +2470,53 @@ export interface components {
             counts: boolean;
         };
         /**
+         * DeliveryDayResponse
+         * @description As entregas digitadas num dia da unidade; `day` diz qual, no calendário dela.
+         */
+        DeliveryDayResponse: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Deliveries */
+            deliveries: components["schemas"]["DeliveryResponse"][];
+        };
+        /**
+         * DeliveryResponse
+         * @description Uma entrega; `customer` nulo é o dado apagado pelo prazo de guarda.
+         */
+        DeliveryResponse: {
+            /** Delivery Id */
+            delivery_id: string;
+            status: components["schemas"]["DeliveryStatus"];
+            customer: components["schemas"]["CustomerResponse"] | null;
+            /** Amount Due */
+            amount_due: string;
+            /** Note */
+            note: string | null;
+            /** Courier Id */
+            courier_id: string | null;
+            not_delivered_reason: components["schemas"]["NotDeliveredReason"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Dispatched At */
+            dispatched_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Version */
+            version: number;
+        };
+        /**
+         * DeliveryStatus
+         * @description Pendente → em rota → entregue ou não entregue; as duas últimas são finais.
+         * @enum {string}
+         */
+        DeliveryStatus: "pending" | "en_route" | "delivered" | "not_delivered";
+        /**
          * DemandResponse
          * @description Uma demanda; `function_enabled_in_unit` falso é a demanda órfã (ADR 4.3.0005).
          */
@@ -1697,6 +2535,20 @@ export interface components {
             assignments: components["schemas"]["AssignmentResponse"][];
         };
         /**
+         * DiningTableResponse
+         * @description A mesa; `code` é o que o QR code dela carrega.
+         */
+        DiningTableResponse: {
+            /** Table Id */
+            table_id: string;
+            /** Name */
+            name: string;
+            /** Code */
+            code: string;
+            /** Active */
+            active: boolean;
+        };
+        /**
          * DisableBandOperation
          * @description Desabilita a faixa.
          */
@@ -1708,6 +2560,34 @@ export interface components {
             op: "disable_band";
             /** Band Id */
             band_id: string;
+        };
+        /**
+         * DispatchDeliveryRequest
+         * @description Saída para entrega, com quem leva.
+         */
+        DispatchDeliveryRequest: {
+            /** Courier Id */
+            courier_id: string;
+            /** Expected Version */
+            expected_version: number;
+        };
+        /**
+         * EditMenuItemRequest
+         * @description `PUT /menu/items/{product_id}` — os dados de cardápio inteiros sobre a versão vista.
+         *
+         *     `expected_version` é 0 para o produto cujo cardápio ninguém gravou ainda.
+         */
+        EditMenuItemRequest: {
+            /** Price */
+            price: string | null;
+            /** Description */
+            description: string | null;
+            /** Position */
+            position: number;
+            /** On Menu */
+            on_menu: boolean;
+            /** Expected Version */
+            expected_version: number;
         };
         /**
          * EmployeeLoginResponse
@@ -1813,6 +2693,15 @@ export interface components {
             email: string;
         };
         /**
+         * FailDeliveryRequest
+         * @description Entrega que não aconteceu, e por quê.
+         */
+        FailDeliveryRequest: {
+            reason: components["schemas"]["NotDeliveredReason"];
+            /** Expected Version */
+            expected_version: number;
+        };
+        /**
          * FixedSchedulePayload
          * @description Jornada fixa no fio — `{"type": "fixed", "weekly_hours": "40.0"}`.
          *
@@ -1881,6 +2770,31 @@ export interface components {
             email: string;
         };
         /**
+         * ImportSalesFileResponse
+         * @description Os dias que o arquivo gravou, em ordem.
+         */
+        ImportSalesFileResponse: {
+            /** Days */
+            days: components["schemas"]["ImportedDayResponse"][];
+        };
+        /**
+         * ImportedDayResponse
+         * @description Um dia gravado; `replaced` diz que a venda anterior dele foi substituída.
+         */
+        ImportedDayResponse: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Replaced */
+            replaced: boolean;
+            /** Product Count */
+            product_count: number;
+            /** Amount */
+            amount: string;
+        };
+        /**
          * IngredientResponse
          * @description O insumo cadastrado.
          */
@@ -1931,6 +2845,56 @@ export interface components {
             unit_ids?: string[];
         };
         /**
+         * InvoiceItemPreviewResponse
+         * @description Um item da nota; `pending` diz que falta ligá-lo, ou ligá-lo com um fator que sirva.
+         */
+        InvoiceItemPreviewResponse: {
+            /** Item Number */
+            item_number: number;
+            /** Item Code */
+            item_code: string;
+            /** Description */
+            description: string;
+            /** Item Unit */
+            item_unit: string;
+            /** Sold Quantity */
+            sold_quantity: string;
+            /** Total */
+            total: string;
+            ingredient: components["schemas"]["IngredientResponse"] | null;
+            /** Factor */
+            factor: string | null;
+            /** Quantity */
+            quantity: string | null;
+            /** Pending */
+            pending: boolean;
+        };
+        /**
+         * InvoicePreviewResponse
+         * @description A nota lida, sem nada gravado.
+         */
+        InvoicePreviewResponse: {
+            /** Access Key */
+            access_key: string;
+            /** Series */
+            series: number;
+            /** Number */
+            number: number;
+            /** Supplier Tax Id */
+            supplier_tax_id: string;
+            /** Supplier Name */
+            supplier_name: string;
+            /**
+             * Issued At
+             * Format: date-time
+             */
+            issued_at: string;
+            /** Already Received */
+            already_received: boolean;
+            /** Items */
+            items: components["schemas"]["InvoiceItemPreviewResponse"][];
+        };
+        /**
          * JobFunctionResponse
          * @description Função de trabalho no fio. Sem campo de estado — ela não tem ciclo de vida.
          */
@@ -1945,6 +2909,22 @@ export interface components {
             all_units: boolean;
             /** Unit Ids */
             unit_ids: string[];
+        };
+        /**
+         * LinkSupplierItemRequest
+         * @description Ligação de um item da nota a um insumo; os três primeiros vêm da prévia, sem mudança.
+         */
+        LinkSupplierItemRequest: {
+            /** Supplier Tax Id */
+            supplier_tax_id: string;
+            /** Item Code */
+            item_code: string;
+            /** Item Unit */
+            item_unit: string;
+            /** Ingredient Id */
+            ingredient_id: string;
+            /** Factor */
+            factor: string;
         };
         /**
          * LoginRequest
@@ -1999,6 +2979,62 @@ export interface components {
          * @enum {string}
          */
         Measure: "kg" | "g" | "l" | "ml" | "piece";
+        /**
+         * MenuGroupResponse
+         * @description Um grupo do cardápio; `name` nulo reúne os produtos sem grupo.
+         */
+        MenuGroupResponse: {
+            /** Name */
+            name: string | null;
+            /** Products */
+            products: components["schemas"]["OfferedProductResponse"][];
+        };
+        /**
+         * MenuItemPageResponse
+         * @description Uma página de dados de cardápio.
+         */
+        MenuItemPageResponse: {
+            /** Items */
+            items: components["schemas"]["MenuItemResponse"][];
+            /** Has More */
+            has_more: boolean;
+        };
+        /**
+         * MenuItemResponse
+         * @description Os dados de cardápio de um produto, para quem edita.
+         */
+        MenuItemResponse: {
+            /** Product Id */
+            product_id: string;
+            /** Name */
+            name: string;
+            /** Group */
+            group: string | null;
+            /** Active */
+            active: boolean;
+            /** Price */
+            price: string | null;
+            /** Description */
+            description: string | null;
+            /** Position */
+            position: number;
+            /** On Menu */
+            on_menu: boolean;
+            /** Version */
+            version: number;
+        };
+        /**
+         * ModuleSettingsResponse
+         * @description Os módulos do restaurante; `version` volta na edição como `expected_version`.
+         */
+        ModuleSettingsResponse: {
+            /** Modules */
+            modules: {
+                [key: string]: boolean;
+            };
+            /** Version */
+            version: number;
+        };
         /**
          * MyRestaurantResponse
          * @description O restaurante da conta autenticada (issue #258).
@@ -2077,6 +3113,28 @@ export interface components {
             timezone: string;
         };
         /**
+         * NotDeliveredReason
+         * @description Por que não foi entregue. Lista fechada: texto livre guardaria dado do cliente.
+         * @enum {string}
+         */
+        NotDeliveredReason: "customer_absent" | "address_not_found" | "customer_refused" | "cancelled" | "other";
+        /**
+         * OfferedProductResponse
+         * @description Um produto no cardápio da unidade.
+         */
+        OfferedProductResponse: {
+            /** Product Id */
+            product_id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string | null;
+            /** Price */
+            price: string;
+            /** Sold Out */
+            sold_out: boolean;
+        };
+        /**
          * OnDemandPayload
          * @description Jornada sob demanda no fio — `{"type": "on_demand"}`, e nada mais.
          *
@@ -2100,6 +3158,85 @@ export interface components {
             week_start: string;
             /** Day Cutoff */
             day_cutoff: string;
+        };
+        /**
+         * OrderItemRequest
+         * @description Um item do pedido; `name` e `unit_price` passam a vir do cardápio na Stage 11.4.
+         */
+        OrderItemRequest: {
+            /** Product Id */
+            product_id: string;
+            /** Name */
+            name: string;
+            /** Unit Price */
+            unit_price: string;
+            /** Quantity */
+            quantity: number;
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * OrderItemResponse
+         * @description Um item, com o nome e o preço do instante do pedido.
+         */
+        OrderItemResponse: {
+            /** Product Id */
+            product_id: string;
+            /** Name */
+            name: string;
+            /** Unit Price */
+            unit_price: string;
+            /** Quantity */
+            quantity: number;
+            /** Note */
+            note: string | null;
+            /** Total */
+            total: string;
+        };
+        /**
+         * OrderResponse
+         * @description Um pedido; `author_id` é nulo quando quem pediu foi a mesa.
+         */
+        OrderResponse: {
+            /** Order Id */
+            order_id: string;
+            /** Service Id */
+            service_id: string;
+            /** Table Id */
+            table_id: string;
+            author_kind: components["schemas"]["AuthorKind"];
+            /** Author Id */
+            author_id: string | null;
+            /** Items */
+            items: components["schemas"]["OrderItemResponse"][];
+            /** Total */
+            total: string;
+            /**
+             * Placed At
+             * Format: date-time
+             */
+            placed_at: string;
+            status: components["schemas"]["OrderStatus"];
+            /** Status Changed By */
+            status_changed_by: string | null;
+            /** Status Changed At */
+            status_changed_at: string | null;
+            /** Version */
+            version: number;
+        };
+        /**
+         * OrderStatus
+         * @description Estado do pedido.
+         * @enum {string}
+         */
+        OrderStatus: "received" | "preparing" | "ready" | "delivered" | "cancelled";
+        /**
+         * PlaceOrderRequest
+         * @description O que a mesa pediu desta vez.
+         */
+        PlaceOrderRequest: {
+            /** Items */
+            items: components["schemas"]["OrderItemRequest"][];
         };
         /**
          * PlatformRestaurantResponse
@@ -2172,6 +3309,16 @@ export interface components {
             version: number;
         };
         /**
+         * ProductWithoutRecipeResponse
+         * @description Um produto ativo sem ficha.
+         */
+        ProductWithoutRecipeResponse: {
+            /** Product Id */
+            product_id: string;
+            /** Name */
+            name: string;
+        };
+        /**
          * ProposedAssignmentResponse
          * @description Uma alocação proposta, na forma da operação `assign_employee`: volta como veio no S4.
          */
@@ -2228,6 +3375,84 @@ export interface components {
             acknowledgements?: components["schemas"]["AcknowledgementPayload"][];
         };
         /**
+         * QueuedOrderResponse
+         * @description Um pedido na fila da cozinha e a mesa a que vai.
+         */
+        QueuedOrderResponse: {
+            /** Table Name */
+            table_name: string;
+            order: components["schemas"]["OrderResponse"];
+        };
+        /**
+         * ReceivedInvoiceResponse
+         * @description Uma nota no estoque da unidade; estornada, traz quem estornou e quando.
+         */
+        ReceivedInvoiceResponse: {
+            /** Invoice Id */
+            invoice_id: string;
+            /** Access Key */
+            access_key: string;
+            /** Series */
+            series: number;
+            /** Number */
+            number: number;
+            /** Supplier Tax Id */
+            supplier_tax_id: string;
+            /** Supplier Name */
+            supplier_name: string;
+            /**
+             * Issued At
+             * Format: date-time
+             */
+            issued_at: string;
+            /** Received By */
+            received_by: string;
+            /**
+             * Received At
+             * Format: date-time
+             */
+            received_at: string;
+            /** Reversed By */
+            reversed_by: string | null;
+            /** Reversed At */
+            reversed_at: string | null;
+        };
+        /**
+         * RecipeItemRequest
+         * @description Um insumo da ficha; `quantity` é por porção vendida, na unidade de medida do insumo.
+         */
+        RecipeItemRequest: {
+            /** Ingredient Id */
+            ingredient_id: string;
+            /** Quantity */
+            quantity: string;
+        };
+        /**
+         * RecipeItemResponse
+         * @description Um insumo da ficha.
+         */
+        RecipeItemResponse: {
+            /** Ingredient Id */
+            ingredient_id: string;
+            /** Name */
+            name: string;
+            measure: components["schemas"]["Measure"];
+            /** Quantity */
+            quantity: string;
+        };
+        /**
+         * RecipeResponse
+         * @description A ficha do produto; `version` volta na gravação como `expected_version`.
+         */
+        RecipeResponse: {
+            /** Product Id */
+            product_id: string;
+            /** Version */
+            version: number;
+            /** Items */
+            items: components["schemas"]["RecipeItemResponse"][];
+        };
+        /**
          * RecordCountRequest
          * @description Contagem: o que há na prateleira.
          */
@@ -2246,6 +3471,19 @@ export interface components {
             quantity: string;
             /** Note */
             note?: string | null;
+        };
+        /**
+         * RecordPaymentRequest
+         * @description O pagamento recebido por fora; o período pago está no endereço.
+         */
+        RecordPaymentRequest: {
+            /** Amount */
+            amount: string;
+            /**
+             * Received On
+             * Format: date
+             */
+            received_on: string;
         };
         /**
          * RedeclareBandBreakOperation
@@ -2358,6 +3596,82 @@ export interface components {
             note?: string | null;
         };
         /**
+         * ReverseInvoiceRequest
+         * @description Estorno da nota inteira.
+         */
+        ReverseInvoiceRequest: {
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * SalesDayResponse
+         * @description A venda do dia, em ordem de código do produto.
+         */
+        SalesDayResponse: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Source */
+            source: string;
+            /** Imported By */
+            imported_by: string | null;
+            /**
+             * Imported At
+             * Format: date-time
+             */
+            imported_at: string;
+            /** Amount */
+            amount: string;
+            /** Products */
+            products: components["schemas"]["SoldProductResponse"][];
+        };
+        /**
+         * SalesDayTotalResponse
+         * @description O total de um dia importado.
+         */
+        SalesDayTotalResponse: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Source */
+            source: string;
+            /**
+             * Imported At
+             * Format: date-time
+             */
+            imported_at: string;
+            /** Product Count */
+            product_count: number;
+            /** Amount */
+            amount: string;
+        };
+        /**
+         * SalesMonthResponse
+         * @description Os totais do mês; o dia que não está em `days` não foi importado.
+         */
+        SalesMonthResponse: {
+            /** Month */
+            month: string;
+            /** Amount */
+            amount: string;
+            /** Days */
+            days: components["schemas"]["SalesDayTotalResponse"][];
+        };
+        /**
+         * SaveRecipeRequest
+         * @description A ficha inteira sobre a versão vista; `expected_version` zero é "não havia ficha".
+         */
+        SaveRecipeRequest: {
+            /** Items */
+            items: components["schemas"]["RecipeItemRequest"][];
+            /** Expected Version */
+            expected_version: number;
+        };
+        /**
          * ScheduleResponse
          * @description A escala com faixas e as violações atuais.
          */
@@ -2441,6 +3755,28 @@ export interface components {
             password: string;
         };
         /**
+         * SetSoldOutRequest
+         * @description `PUT /units/{unit_id}/menu/{product_id}/sold-out` — o estado pedido.
+         */
+        SetSoldOutRequest: {
+            /** Sold Out */
+            sold_out: boolean;
+        };
+        /**
+         * SoldProductResponse
+         * @description Um produto vendido; `amount` é o total cobrado, não o preço unitário.
+         */
+        SoldProductResponse: {
+            /** Product Code */
+            product_code: string;
+            /** Product Name */
+            product_name: string;
+            /** Quantity */
+            quantity: string;
+            /** Amount */
+            amount: string;
+        };
+        /**
          * StaffLoadResponse
          * @description A semana de um registro ativo com a proposta aplicada.
          */
@@ -2482,6 +3818,8 @@ export interface components {
             note: string | null;
             /** Reverses */
             reverses: number | null;
+            /** Invoice Id */
+            invoice_id: string | null;
         };
         /**
          * StockItemResponse
@@ -2497,6 +3835,108 @@ export interface components {
             balance: string;
             /** Negative */
             negative: boolean;
+        };
+        /**
+         * SubscriptionResponse
+         * @description A assinatura hoje.
+         *
+         *     `next_period.starts_on` é o que vai no endereço para marcar o próximo pagamento.
+         *     `unit_price` e `monthly_amount` são `null` enquanto o preço não foi configurado.
+         */
+        SubscriptionResponse: {
+            /** Tenant Id */
+            tenant_id: string;
+            /** Restaurant Name */
+            restaurant_name: string;
+            status: components["schemas"]["SubscriptionStatus"];
+            /** Trial Ends On */
+            trial_ends_on: string | null;
+            /** Paid Through */
+            paid_through: string | null;
+            /** Suspends On */
+            suspends_on: string | null;
+            /** Cancelled On */
+            cancelled_on: string | null;
+            next_period: components["schemas"]["BillingPeriodResponse"];
+            /** Unit Count */
+            unit_count: number;
+            /** Unit Price */
+            unit_price: string | null;
+            /** Monthly Amount */
+            monthly_amount: string | null;
+        };
+        /**
+         * SubscriptionStatus
+         * @description Conjunto fechado dos estados.
+         *
+         *     `SUSPENDED` diz só que a tolerância acabou. O que cada estado permite fazer é da Stage
+         *     13.4; nada aqui bloqueia acesso.
+         * @enum {string}
+         */
+        SubscriptionStatus: "trial" | "active" | "overdue" | "suspended" | "cancelled";
+        /**
+         * SupplierItemLinkResponse
+         * @description A ligação gravada.
+         */
+        SupplierItemLinkResponse: {
+            /** Supplier Tax Id */
+            supplier_tax_id: string;
+            /** Item Code */
+            item_code: string;
+            /** Item Unit */
+            item_unit: string;
+            ingredient: components["schemas"]["IngredientResponse"];
+            /** Factor */
+            factor: string;
+        };
+        /**
+         * TableOverviewResponse
+         * @description A mesa na lista da unidade, com o atendimento aberto nela, se houver.
+         */
+        TableOverviewResponse: {
+            /** Table Id */
+            table_id: string;
+            /** Name */
+            name: string;
+            /** Code */
+            code: string;
+            /** Active */
+            active: boolean;
+            open_service: components["schemas"]["TableServiceResponse"] | null;
+        };
+        /**
+         * TableServiceDetailResponse
+         * @description O atendimento com os pedidos; `total` é a conta, sem os cancelados.
+         */
+        TableServiceDetailResponse: {
+            service: components["schemas"]["TableServiceResponse"];
+            /** Table Name */
+            table_name: string;
+            /** Orders */
+            orders: components["schemas"]["OrderResponse"][];
+            /** Total */
+            total: string;
+        };
+        /**
+         * TableServiceResponse
+         * @description O atendimento; `closed_by` e `closed_at` nulos enquanto aberto.
+         */
+        TableServiceResponse: {
+            /** Service Id */
+            service_id: string;
+            /** Table Id */
+            table_id: string;
+            /** Opened By */
+            opened_by: string;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /** Closed By */
+            closed_by: string | null;
+            /** Closed At */
+            closed_at: string | null;
         };
         /**
          * TokenResponse
@@ -2581,6 +4021,14 @@ export interface components {
             impediments: components["schemas"]["ImpedimentResponse"][];
         };
         /**
+         * UnitMenuResponse
+         * @description O cardápio de uma unidade, na ordem de exibição.
+         */
+        UnitMenuResponse: {
+            /** Groups */
+            groups: components["schemas"]["MenuGroupResponse"][];
+        };
+        /**
          * UnitResponse
          * @description Unidade criada, ou como ficou depois de alterada.
          */
@@ -2593,6 +4041,65 @@ export interface components {
             name: string;
             /** Timezone */
             timezone: string;
+        };
+        /**
+         * UpdateCourierRequest
+         * @description O cadastro inteiro; `active: false` desativa, sem apagar o histórico.
+         */
+        UpdateCourierRequest: {
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string;
+            /** Active */
+            active: boolean;
+            /** Expected Version */
+            expected_version: number;
+        };
+        /**
+         * UpdateDeliveryRequest
+         * @description Os dados inteiros da entrega, corrigidos; telefone ou observação ausente é apagado.
+         */
+        UpdateDeliveryRequest: {
+            /** Customer Name */
+            customer_name: string;
+            /** Address */
+            address: string;
+            /** Customer Phone */
+            customer_phone?: string | null;
+            /** Amount Due */
+            amount_due: string;
+            /** Note */
+            note?: string | null;
+            /** Expected Version */
+            expected_version: number;
+        };
+        /**
+         * UpdateModuleSettingsRequest
+         * @description `PUT /module-settings` — a escolha inteira sobre a versão lida (0: nunca gravada).
+         *
+         *     `modules` traz **todos** os módulos que o `GET` devolveu: módulo desconhecido ou faltando é
+         *     recusado pelo domínio (422).
+         */
+        UpdateModuleSettingsRequest: {
+            /**
+             * Modules
+             * @description Cada módulo do produto e se fica ligado.
+             * @example {
+             *       "delivery": false,
+             *       "hub": true,
+             *       "inventory": true,
+             *       "ordering": false,
+             *       "pos": false,
+             *       "scheduling": true,
+             *       "timeclock": true
+             *     }
+             */
+            modules: {
+                [key: string]: boolean;
+            };
+            /** Expected Version */
+            expected_version: number;
         };
         /**
          * UpdateProductRequest
@@ -2623,6 +4130,16 @@ export interface components {
             notify_on_publish: boolean;
             /** Expected Version */
             expected_version: number;
+        };
+        /**
+         * UpdateTableRequest
+         * @description O que muda na mesa; campo ausente ou nulo fica como está.
+         */
+        UpdateTableRequest: {
+            /** Name */
+            name?: string | null;
+            /** Active */
+            active?: boolean | null;
         };
         /**
          * UpdateUserAccessRequest
@@ -3367,6 +4884,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_module_settings_api_v1_module_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleSettingsResponse"];
+                };
+            };
+        };
+    };
+    update_module_settings_api_v1_module_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateModuleSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleSettingsResponse"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -4546,6 +6116,139 @@ export interface operations {
             };
         };
     };
+    list_menu_items_api_v1_menu_items_get: {
+        parameters: {
+            query?: {
+                include_inactive?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MenuItemPageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_menu_item_api_v1_menu_items__product_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditMenuItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MenuItemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_unit_menu_api_v1_units__unit_id__menu_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitMenuResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_sold_out_api_v1_units__unit_id__menu__product_id__sold_out_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetSoldOutRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_ingredient_api_v1_units__unit_id__ingredients_post: {
         parameters: {
             query?: never;
@@ -4843,6 +6546,1092 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockEntryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_recipe_api_v1_products__product_id__recipe_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_recipe_api_v1_products__product_id__recipe_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveRecipeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_products_without_recipe_api_v1_products_without_recipe_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductWithoutRecipeResponse"][];
+                };
+            };
+        };
+    };
+    import_sales_file_api_v1_units__unit_id__sales_imports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "text/csv": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportSalesFileResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_sales_day_api_v1_units__unit_id__sales_days__day__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                day: string;
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDayResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_sales_month_api_v1_units__unit_id__sales_get: {
+        parameters: {
+            query: {
+                month: string;
+            };
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesMonthResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_tables_api_v1_units__unit_id__tables_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableOverviewResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_table_api_v1_units__unit_id__tables_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTableRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiningTableResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_table_api_v1_units__unit_id__tables__table_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                table_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTableRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiningTableResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rotate_table_code_api_v1_units__unit_id__tables__table_id__code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                table_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiningTableResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_table_service_api_v1_units__unit_id__tables__table_id__services_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                table_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableServiceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_table_service_api_v1_units__unit_id__table_services__service_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                service_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableServiceDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_table_service_api_v1_units__unit_id__table_services__service_id__close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                service_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableServiceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    place_order_api_v1_units__unit_id__table_services__service_id__orders_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                service_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_kitchen_queue_api_v1_units__unit_id__kitchen_queue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueuedOrderResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_order_status_api_v1_units__unit_id__orders__order_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeOrderStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_subscription_api_v1_subscription_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionResponse"];
+                };
+            };
+        };
+    };
+    list_subscriptions_api_v1_platform_subscriptions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionResponse"][];
+                };
+            };
+        };
+    };
+    record_payment_api_v1_platform_subscriptions__tenant_id__payments__period_starts_on__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+                period_starts_on: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordPaymentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_couriers_api_v1_units__unit_id__couriers_get: {
+        parameters: {
+            query?: {
+                include_inactive?: boolean;
+            };
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourierResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_courier_api_v1_units__unit_id__couriers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCourierRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourierResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_courier_api_v1_units__unit_id__couriers__courier_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                courier_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCourierRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourierResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_deliveries_api_v1_units__unit_id__deliveries_get: {
+        parameters: {
+            query?: {
+                day?: string | null;
+            };
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryDayResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_delivery_api_v1_units__unit_id__deliveries_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDeliveryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_delivery_api_v1_units__unit_id__deliveries__delivery_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                delivery_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDeliveryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dispatch_delivery_api_v1_units__unit_id__deliveries__delivery_id__dispatch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                delivery_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispatchDeliveryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    complete_delivery_api_v1_units__unit_id__deliveries__delivery_id__completion_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                delivery_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteDeliveryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fail_delivery_api_v1_units__unit_id__deliveries__delivery_id__failure_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                delivery_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FailDeliveryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_invoice_api_v1_units__unit_id__invoices_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/xml": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoicePreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_invoices_api_v1_units__unit_id__invoices_get: {
+        parameters: {
+            query?: {
+                before?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivedInvoiceResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    receive_invoice_api_v1_units__unit_id__invoices_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/xml": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivedInvoiceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reverse_invoice_api_v1_units__unit_id__invoices__invoice_id__reversals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseInvoiceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivedInvoiceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    link_supplier_item_api_v1_units__unit_id__supplier_items_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkSupplierItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierItemLinkResponse"];
                 };
             };
             /** @description Validation Error */

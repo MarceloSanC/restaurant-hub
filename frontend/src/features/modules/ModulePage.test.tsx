@@ -114,7 +114,7 @@ describe('ModulePage', () => {
     expect(linkTargets(await screens())).toEqual(['/minha-escala'])
   })
 
-  it('Estoque: leva ao saldo, à contagem e aos produtos; só promete o que já funciona', async () => {
+  it('Estoque: leva ao saldo, à contagem, às notas e aos produtos; só promete o que já funciona', async () => {
     await renderModule('inventory', 'manager')
     expect(screen.getByRole('heading', { level: 1, name: 'Estoque' })).toBeInTheDocument()
     expect(screen.getByText('Step 9 do roteiro')).toBeInTheDocument()
@@ -122,7 +122,12 @@ describe('ModulePage', () => {
     expect(screen.queryByText('Ainda não decomposto no backend')).not.toBeInTheDocument()
     const card = await screens()
     await within(card).findByText(/abrem em Centro/)
-    expect(linkTargets(card)).toEqual([`/u/${IDS.centro}/estoque`, `/u/${IDS.centro}/estoque/contagem`, '/produtos'])
+    expect(linkTargets(card)).toEqual([
+      `/u/${IDS.centro}/estoque`,
+      `/u/${IDS.centro}/estoque/contagem`,
+      `/u/${IDS.centro}/estoque/notas`,
+      '/produtos',
+    ])
   })
 
   it('Estoque para o RH: sem tela disponível para o papel', async () => {

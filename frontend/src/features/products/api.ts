@@ -1,5 +1,13 @@
 import { apiFetch } from '@/shared/api/client'
-import type { CreateProductRequest, Product, ProductPage, UpdateProductRequest } from '@/shared/api/schema'
+import type {
+  CreateProductRequest,
+  Product,
+  ProductPage,
+  ProductWithoutRecipe,
+  Recipe,
+  SaveRecipeRequest,
+  UpdateProductRequest,
+} from '@/shared/api/schema'
 
 /** O teto de uma página no backend (`MAX_PAGE_SIZE`). */
 const PAGE_SIZE = 200
@@ -24,7 +32,9 @@ async function reread(productId: string): Promise<Product> {
   return product
 }
 
-/** Produtos vendidos (Stage 9.1 do backend): `manage_products`, do restaurante inteiro. */
+const recipePath = (productId: string) => `/products/${encodeURIComponent(productId)}/recipe`
+
+/** Produtos vendidos (Stage 9.1 do backend) e a ficha técnica deles (9.5): `manage_products`, do restaurante inteiro. */
 export const productsApi = {
   listAll,
   reread,
@@ -32,9 +42,17 @@ export const productsApi = {
   /** Grava o cadastro inteiro sobre a versão lida; 409 se outra edição entrou antes. */
   update: (productId: string, body: UpdateProductRequest) =>
     apiFetch<Product>(`/products/${encodeURIComponent(productId)}`, { method: 'PUT', body }),
+  /** Produto que nunca teve ficha responde versão zero, sem itens. */
+  recipe: (productId: string) => apiFetch<Recipe>(recipePath(productId)),
+  /** Troca a ficha inteira sobre a versão lida; 409 se outra edição entrou antes. */
+  saveRecipe: (productId: string, body: SaveRecipeRequest) => apiFetch<Recipe>(recipePath(productId), { method: 'PUT', body }),
+  /** Só os produtos à venda; ficha esvaziada conta como sem ficha. */
+  withoutRecipe: () => apiFetch<ProductWithoutRecipe[]>('/products-without-recipe'),
 }
 
 export const productsKeys = {
   all: ['products'] as const,
   list: (includeInactive: boolean) => ['products', 'list', includeInactive] as const,
+  recipe: (productId: string) => ['products', 'recipe', productId] as const,
+  withoutRecipe: () => ['products', 'without-recipe'] as const,
 }

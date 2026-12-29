@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { apiFetch } from '@/shared/api/client'
-import type { Product, ProductPage } from '@/shared/api/schema'
+import type { Product, ProductPage, ProductWithoutRecipe } from '@/shared/api/schema'
 import { renderPage, type TestAccount } from '@/test/render'
 import { ProductsPage } from './ProductsPage'
 
@@ -86,6 +86,34 @@ describe('ProductsPage — lista', () => {
     await render(role)
     expect(await screen.findByText('Acesso negado')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Novo produto' })).toBeNull()
+  })
+})
+
+describe('ProductsPage — ficha técnica', () => {
+  const names = () => screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
+
+  it('marca e filtra os sem ficha; o link da ficha leva o filtro para a volta', async () => {
+    const user = await render()
+    await ready()
+    expect(await within(card('Pizza calabresa')).findByText('Sem ficha')).toBeInTheDocument()
+    expect(within(card('Pizza margherita')).queryByText('Sem ficha')).toBeNull()
+    await user.click(screen.getByRole('switch', { name: 'Só sem ficha (5)' }))
+    expect(names()).toEqual(['Refrigerante lata', 'Suco de laranja', 'Pizza calabresa', expect.stringContaining('quatro queijos'), 'Tiramisù'])
+    const link = screen.getByRole('link', { name: 'Ficha técnica de Pizza calabresa' })
+    expect(link).toHaveAttribute('href', '/produtos/11000000-0000-4000-8000-000000000002/ficha')
+  })
+
+  it('com todas as fichas prontas, o filtro diz isso', async () => {
+    await render('manager', { route: '/produtos?sem-ficha=1' })
+    await screen.findByRole('heading', { level: 3, name: 'Pizza calabresa' })
+    const item = { ingredient_id: '12000000-0000-4000-8000-000000000001', quantity: '0.1' }
+    for (const { product_id } of await apiFetch<ProductWithoutRecipe[]>('/products-without-recipe')) {
+      await apiFetch(`/products/${product_id}/recipe`, { method: 'PUT', body: { items: [item], expected_version: 0 } })
+    }
+    // Qualquer gravação de produto relê as duas listas.
+    await userEvent.click(screen.getByRole('button', { name: 'Desativar Tiramisù' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Desativar produto' }))
+    expect(await screen.findByText('Todo produto à venda tem ficha técnica')).toBeInTheDocument()
   })
 })
 

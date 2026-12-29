@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
 import { fetchTransport, setTransport } from '@/shared/api/transport'
 import { IDS, installMock, loginAs, Providers, TEST_ACCOUNTS, type TestAccount } from '@/test/render'
+import { setModuleEnabled } from '@/entities/modules'
 import { routes } from './router'
 
 /**
@@ -131,6 +132,7 @@ describe('rotas do shell', () => {
     'funcoes',
     'minha-escala',
     'produtos',
+    'produtos/11000000-0000-4000-8000-000000000001/ficha',
     'hub',
     'modulos',
     'modulos/inventory',
@@ -143,6 +145,8 @@ describe('rotas do shell', () => {
     `u/${IDS.centro}/ponto`,
     `u/${IDS.centro}/estoque`,
     `u/${IDS.centro}/estoque/contagem`,
+    `u/${IDS.centro}/estoque/notas`,
+    `u/${IDS.centro}/estoque/notas/nova`,
     'configuracoes/unidades',
     'configuracoes/usuarios',
     'configuracoes/escala',
@@ -157,6 +161,26 @@ describe('rotas do shell', () => {
     await settle(() => expect(screen.queryByLabelText('Carregando')).toBeNull())
     expect(screen.queryByRole('heading', { name: 'Página não encontrada' })).toBeNull()
     expect(router.state.location.pathname).toBe(`/${path}`)
+  })
+})
+
+describe('módulo desligado', () => {
+  it.each(['produtos', 'produtos/11000000-0000-4000-8000-000000000001/ficha', `u/${IDS.centro}/estoque`, `u/${IDS.centro}/estoque/contagem`])(
+    '/%s explica que o módulo está desligado, e o dono tem como ligar',
+    async (path) => {
+      setModuleEnabled(IDS.restaurant, 'inventory', false)
+      const router = await renderApp(`/${path}`, 'owner')
+      expect(await screen.findByText('O módulo Estoque está desligado', undefined, SLOW)).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Abrir Configurações › Módulos' })).toHaveAttribute('href', '/configuracoes/modulos')
+      expect(router.state.location.pathname).toBe(`/${path}`)
+    },
+  )
+
+  it('o gerente, que não liga módulo, é mandado ao dono', async () => {
+    setModuleEnabled(IDS.restaurant, 'inventory', false)
+    await renderApp('/produtos', 'manager')
+    expect(await screen.findByText('Quem liga e desliga os módulos é o dono do restaurante.', undefined, SLOW)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Abrir Configurações › Módulos' })).toBeNull()
   })
 })
 

@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import type { Measure, StockItem } from '@/shared/api/schema'
+import type { IngredientResponse, Measure, StockItem } from '@/shared/api/schema'
 import { Button } from '@/shared/ui/button'
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog'
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTrigger } from '@/shared/ui/dialog'
@@ -11,10 +11,9 @@ import { Field, FieldGroup, FormError } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
 import { toast } from '@/shared/ui/misc'
 import { Select } from '@/shared/ui/select'
+import { MEASURES, useRefreshStock } from '@/entities/inventory'
 import { stockApi } from '../api'
-import { useRefreshStock } from '../hooks'
 import { stockErrorMessage } from '../lib/messages'
-import { MEASURES } from '../lib/quantity'
 import {
   INGREDIENT_NAME_MAX,
   newIngredientSchema,
@@ -24,24 +23,38 @@ import {
 } from '../schemas'
 
 /** Cadastra um insumo do restaurante. A medida não muda depois: ela dá sentido a todo o histórico. */
-export function NewIngredientDialog({ unitId }: { unitId: string }) {
+export function NewIngredientDialog({
+  unitId,
+  variant = 'default',
+  onCreated,
+}: {
+  unitId: string
+  variant?: 'default' | 'outline'
+  onCreated?: (ingredient: IngredientResponse) => void
+}) {
   const [open, setOpen] = useState(false)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>
+        <Button variant={variant}>
           <Plus aria-hidden />
           Novo insumo
         </Button>
       </DialogTrigger>
       <DialogContent size="sm">
-        <NewIngredientForm unitId={unitId} onDone={() => setOpen(false)} />
+        <NewIngredientForm
+          unitId={unitId}
+          onDone={(ingredient) => {
+            setOpen(false)
+            onCreated?.(ingredient)
+          }}
+        />
       </DialogContent>
     </Dialog>
   )
 }
 
-function NewIngredientForm({ unitId, onDone }: { unitId: string; onDone: () => void }) {
+function NewIngredientForm({ unitId, onDone }: { unitId: string; onDone: (ingredient: IngredientResponse) => void }) {
   const refresh = useRefreshStock()
   const form = useForm<NewIngredientValues>({ resolver: zodResolver(newIngredientSchema), defaultValues: { name: '', measure: '' } })
   const { errors } = form.formState
@@ -54,7 +67,7 @@ function NewIngredientForm({ unitId, onDone }: { unitId: string; onDone: () => v
     create.mutate(values, {
       onSuccess: (ingredient) => {
         toast.success(`Insumo ${ingredient.name} cadastrado.`)
-        onDone()
+        onDone(ingredient)
       },
     })
   }

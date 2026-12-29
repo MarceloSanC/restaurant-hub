@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Measure } from '@/shared/api/schema'
-import { addQuantities, formatQuantity, parseQuantity } from './quantity'
+import { addQuantities, convertSold, fitsLedger, formatQuantity, parseFactor, parseQuantity } from './quantity'
 
 const value = (raw: string, measure: Measure = 'kg', zeroAllowed = false) => {
   const parsed = parseQuantity(raw, measure, { zeroAllowed })
@@ -77,4 +77,27 @@ describe('addQuantities', () => {
     expect(addQuantities('5', '6.25', -1)).toBe(-1.25)
     expect(addQuantities('0.3', '0.3', -1)).toBe(0)
   })
+})
+
+describe('parseFactor e convertSold', () => {
+  it('o fator aceita seis casas em qualquer medida, sempre maior que zero', () => {
+    expect(parseFactor('0,333333')).toEqual({ ok: true, value: '0.333333' })
+    expect(parseFactor('0,1234567')).toEqual({ ok: false, problem: 'Use até 6 casas depois da vírgula.' })
+    expect(parseFactor('0')).toEqual({ ok: false, problem: 'A quantidade precisa ser maior que zero.' })
+    expect(parseFactor('1000000')).toEqual({ ok: false, problem: 'O máximo é 999.999.' })
+  })
+
+  it('converte o vendido na escala da medida do insumo', () => {
+    expect(convertSold('2.0000', '20', 'kg')).toBe('40.000')
+    expect(convertSold('2.0000', '0.1', 'g')).toBe('0')
+  })
+})
+
+describe('fitsLedger', () => {
+  it.each([
+    ['40.000', true],
+    ['99999999.000', true],
+    ['100000000.000', false],
+    ['0.000', false],
+  ])('%s → %s', (value, fits) => expect(fitsLedger(value)).toBe(fits))
 })

@@ -7,12 +7,10 @@ import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader } from '
 import { Field, FieldGroup, FormError } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
 import { toast } from '@/shared/ui/misc'
+import { addQuantities, formatQuantity, parseQuantity, QuantityInput, useRefreshStock } from '@/entities/inventory'
 import { stockApi } from '../api'
-import { useRefreshStock } from '../hooks'
 import { movementErrorMessage, stockErrorMessage } from '../lib/messages'
-import { addQuantities, formatQuantity, parseQuantity } from '../lib/quantity'
 import { NOTE_MAX } from '../schemas'
-import { QuantityInput } from './QuantityInput'
 
 export type MovementKind = 'receipt' | 'loss' | 'count'
 

@@ -19,7 +19,7 @@ para o modelo de negócio compartilhado entre features ([ADR 0.0.0001](adr/0_0_0
 src/
   app/          composição: providers, router, shell, navegação, seções de configuração
   features/     uma pasta por fluxo de usuário (telas + mutações + componentes próprios)
-  entities/     modelo de negócio compartilhado: session, workspace, staff, schedule, modules
+  entities/     modelo de negócio compartilhado: session, workspace, staff, schedule, modules, inventory
   shared/       base sem domínio: api (cliente, erros, contratos), ui, lib, theme, config
   mocks/        servidor HTTP em memória (modo demo/QA) — instalado pelo app, fora do bundle de produção
   test/         setup do Vitest

@@ -84,6 +84,12 @@ export function formatDecimal(value: string | number, maxDigits = 3, signed = fa
   return n.toLocaleString(LOCALE, { maximumFractionDigits: maxDigits, signDisplay: signed ? 'exceptZero' : 'auto' })
 }
 
+/** Decimal do fio (`"180.00"`) → `R$ 180,00`. */
+export function formatMoney(value: string): string {
+  const n = value.trim() === '' ? Number.NaN : Number(value)
+  return Number.isFinite(n) ? n.toLocaleString(LOCALE, { style: 'currency', currency: 'BRL' }) : DASH
+}
+
 /** Fração → `12,5%`. */
 export function formatPercent(fraction: number | null | undefined, digits = 0): string {
   if (fraction === null || fraction === undefined || !Number.isFinite(fraction)) return DASH

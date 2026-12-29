@@ -77,18 +77,19 @@ export const MODULES: readonly ProductModule[] = [
   {
     id: 'inventory',
     label: 'Estoque',
-    description: 'Quanto há de cada insumo em cada unidade, com entradas, perdas e contagens, e o cadastro dos produtos vendidos.',
+    description: 'Quanto há de cada insumo em cada unidade, com nota de compra, perdas e contagens, e os produtos vendidos com a ficha técnica.',
     icon: Package,
     step: 9,
-    // Insumos, lançamentos e contagem (Stage 9.2) e produtos (Stage 9.1) são reais. As entregas
-    // que faltam (nota de compra, ficha técnica, baixa pela venda, reposição) entram aqui com a tela.
+    // Produtos, insumos, lançamentos, contagem, nota de compra e ficha técnica (Stages 9.1 a 9.5) são
+    // reais. As entregas que faltam (baixa pela venda, reposição) entram aqui com a tela.
     availability: 'live',
     optional: true,
     capabilities: [
       'Saldo de cada insumo por unidade',
       'Entrada, perda e contagem, com quem lançou e quando',
       'Estorno do que foi lançado errado',
-      'Cadastro dos produtos vendidos, com o código do caixa',
+      'Nota de compra pelo XML do fornecedor, com caixa virando quilo ou peça',
+      'Cadastro dos produtos vendidos, com o código do caixa e a ficha técnica',
     ],
   },
   {

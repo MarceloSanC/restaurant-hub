@@ -153,9 +153,9 @@ export const MODULE_DETAILS: Record<ModuleId, ModuleDetails> = {
   },
   inventory: {
     summary:
-      'O estoque de insumos de cada unidade: o que chegou, o que se perdeu e o que há na prateleira, com quem lançou e quando. A contagem pode ser feita no celular, um insumo por linha. O cadastro de produtos vendidos fica ao lado, com o mesmo código do caixa.',
+      'O estoque de insumos de cada unidade: o que chegou, o que se perdeu e o que há na prateleira, com quem lançou e quando. A compra entra pelo XML da nota do fornecedor. A contagem pode ser feita no celular, um insumo por linha. O cadastro de produtos vendidos fica ao lado, com o mesmo código do caixa e a ficha técnica de cada um.',
     businessResult: 'O restaurante sabe quanto há de cada insumo, em cada unidade, e por que há essa quantidade.',
-    stages: 'Stages 9.1 e 9.2; nota de compra, ficha técnica, baixa pela venda e reposição vêm nas 9.3 → 9.7',
+    stages: 'Stages 9.1 → 9.5; baixa pela venda e reposição vêm nas 9.6 e 9.7',
     dependencies: [],
     links: [
       {
@@ -173,8 +173,15 @@ export const MODULE_DETAILS: Record<ModuleId, ModuleDetails> = {
         permission: 'manage_stock',
       },
       {
+        label: 'Notas de compra',
+        description: 'O XML do fornecedor vira entrada no estoque.',
+        to: (unitId) => `/u/${unitId}/estoque/notas`,
+        needsUnit: true,
+        permission: 'manage_stock',
+      },
+      {
         label: 'Produtos',
-        description: 'O que o restaurante vende, com grupo e código do caixa.',
+        description: 'O que o restaurante vende, com grupo, código do caixa e ficha técnica.',
         to: () => '/produtos',
         needsUnit: false,
         permission: 'manage_products',

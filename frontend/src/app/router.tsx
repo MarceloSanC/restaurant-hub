@@ -5,6 +5,7 @@ import { PageSkeleton } from '@/shared/ui/skeleton'
 import { RedirectIfAuthenticated, RequireAuth, useSession } from '@/entities/session'
 import { rememberUnit } from '@/entities/workspace'
 import { AppShell } from './layout/AppShell'
+import { ModuleRoute } from './ModuleRoute'
 import { SETTINGS_SECTIONS } from './settings-sections'
 
 /** Lazy por página: cada feature vira um chunk (`page('features/x/XPage', 'XPage')`). */
@@ -30,7 +31,10 @@ const MySchedulePage = page(() => import('@/features/my-schedule'), 'MyScheduleP
 const TimeclockPage = page(() => import('@/features/timeclock'), 'TimeclockPage')
 const StockPage = page(() => import('@/features/stock'), 'StockPage')
 const StockCountPage = page(() => import('@/features/stock'), 'StockCountPage')
+const InvoicesPage = page(() => import('@/features/stock'), 'InvoicesPage')
+const ReceiveInvoicePage = page(() => import('@/features/stock'), 'ReceiveInvoicePage')
 const ProductsPage = page(() => import('@/features/products'), 'ProductsPage')
+const RecipePage = page(() => import('@/features/products'), 'RecipePage')
 const HubPage = page(() => import('@/features/hub'), 'HubPage')
 const ModulesOverviewPage = page(() => import('@/features/modules'), 'ModulesOverviewPage')
 const ModulePage = page(() => import('@/features/modules'), 'ModulePage')
@@ -83,7 +87,13 @@ export const routes = [
       { path: 'funcoes', element: <JobFunctionsPage /> },
       // Path FIXO: é o link do e-mail de publicação (`{APP_BASE_URL}/minha-escala?semana=`).
       { path: 'minha-escala', element: <MySchedulePage /> },
-      { path: 'produtos', element: <ProductsPage /> },
+      {
+        element: <ModuleRoute id="inventory" />,
+        children: [
+          { path: 'produtos', element: <ProductsPage /> },
+          { path: 'produtos/:productId/ficha', element: <RecipePage /> },
+        ],
+      },
       { path: 'hub', element: <HubPage /> },
       { path: 'modulos', element: <ModulesOverviewPage /> },
       { path: 'modulos/:moduleId', element: <ModulePage /> },
@@ -102,8 +112,16 @@ export const routes = [
           { path: 'escalas/*', element: <ToSchedule /> },
           { path: 'calendario', element: <ToSchedule /> },
           { path: 'ponto', element: <TimeclockPage /> },
-          { path: 'estoque', element: <StockPage /> },
-          { path: 'estoque/contagem', element: <StockCountPage /> },
+          {
+            path: 'estoque',
+            element: <ModuleRoute id="inventory" />,
+            children: [
+              { index: true, element: <StockPage /> },
+              { path: 'contagem', element: <StockCountPage /> },
+              { path: 'notas', element: <InvoicesPage /> },
+              { path: 'notas/nova', element: <ReceiveInvoicePage /> },
+            ],
+          },
         ],
       },
       {
