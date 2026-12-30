@@ -5,7 +5,7 @@ when-use: Reference before letting scheduling read staff any other way, before a
 keywords: [adr, scheduling, staff, facade, gateway, bc-independence, import-linter, staff-read-port, user-id, reverse-guard, cross-bc]
 status: accepted
 created_at: 2026-11-16
-updated_at: 2026-11-23
+updated_at: 2026-12-29
 adr_id: 4.4.0004
 decision: 'features/staff/application/facade.py exposes StaffReadFacade, an in-process open host service with four read methods in primitive types built over EmployeeRepository and JobFunctionRepository, which does not authorize; scheduling implements StaffReadPort in features/scheduling/adapters/out/staff/local_staff_read_adapter.py importing only that facade, under a second named ignore_imports pair pinned by test; the records linked to a login are found by filtering the unit listing, with no new port method and no index; the reverse delete guard of ADR 4.1.0006 is a staff deliverable and is left to issue #194.'
 context_stage: 4.4-scheduling-persistence
@@ -15,6 +15,8 @@ bounded_context: scheduling
 # ADR 4.4.0004 — Staff read facade, the scheduling → staff edge, and the reverse guard left out
 
 > ADRs are written and consumed in **English**, even when the rest of the project docs are in Portuguese.
+
+> **Note (2026-12-29) — issue #194:** the reverse guard left out here is built ([ADR 0.0.0043](./0_0_0043-a-staff-record-that-another-module-cites-is-not-deleted.md)); the consequence "until issue #194 lands" no longer holds.
 
 ## Status
 

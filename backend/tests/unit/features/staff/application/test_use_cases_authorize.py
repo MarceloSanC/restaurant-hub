@@ -167,6 +167,7 @@ from restaurant_hub.features.staff.domain.value_objects.workload_profile import 
 )
 from tests.fakes.features.staff.in_memory_access_guard import InMemoryAccessGuard
 from tests.fakes.features.staff.in_memory_identity_gateway import InMemoryIdentityGateway
+from tests.fakes.features.staff.in_memory_record_references import InMemoryRecordReferences
 from tests.fakes.features.staff.in_memory_staff_store import StaffFakes, staff_repositories
 from tests.fakes.features.staff.stub_access_guards import (
     TEST_ACTOR,
@@ -280,6 +281,8 @@ def _montar(classe: type, guard: AccessGuard) -> Montagem:
     )
     ids = FakeIdGenerator()
     disponiveis: dict[str, object] = {
+        "references": (InMemoryRecordReferences(),),
+        "schedule_references": InMemoryRecordReferences(),
         "employees": fakes.employees,
         "job_functions": fakes.job_functions,
         "id_generator": ids,

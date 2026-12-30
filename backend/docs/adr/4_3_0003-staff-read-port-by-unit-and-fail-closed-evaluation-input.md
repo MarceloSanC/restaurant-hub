@@ -5,7 +5,7 @@ when-use: Reference before changing what scheduling reads from staff, how the st
 keywords: [adr, scheduling, staff, read-port, facade, fail-closed, roster, reconciliation, inactive, unavailability, staff-induced-violation]
 status: accepted
 created_at: 2026-11-01
-updated_at: 2026-11-23
+updated_at: 2026-12-29
 adr_id: 4.3.0003
 decision: StaffReadPort has four batch reads — the active roster of a unit, given records of a unit (active or not), the unit's records linked to a login, and the tenant's job-function catalogue — returning a scheduling-owned StaffMember DTO; the 4.4 adapter serves it from a staff facade that does not authorize (the scheduling use case already did); the evaluator input is the whole active roster plus every allocated record, and an allocated record staff does not return is refused fail-closed, never turned into inactive; staff changes that make the live schedule violate are not guarded in staff but shown live for the manager to fix.
 context_stage: 4.3-scheduling-application
@@ -17,6 +17,8 @@ bounded_context: scheduling
 > ADRs are written and consumed in **English**, even when the rest of the project docs are in Portuguese.
 
 > ⚠️ **Errata (2026-11-16):** §Decision 3 — "the reverse guard that makes the state unreachable is Stage 4.4's" and "a repair use case is a 4.4 finding" no longer hold: both moved to issue #194 (ADR 4.4.0004, concept 4.4 §7 D-REVERSE). And the `find_by_user_id` with its index that this ADR expected from Step 4 was not added: Stage 4.4 serves L-ST4 by unit, filtering the unit listing in the staff facade (concept 4.4 §7 D-USERID). Pointer only for the rest of the decision — ver ADR 4.4.0004 e issue #194
+
+> **Note (2026-12-29) — issue #194:** §Decision 3 — the guard is built, so deleting no longer produces the missing record; the fail-closed refusal stays for the race that [ADR 0.0.0043](./0_0_0043-a-staff-record-that-another-module-cites-is-not-deleted.md) declares, and no repair was built.
 
 ## Status
 

@@ -1,4 +1,4 @@
-"""Leis L-SC1…L-SC8 do `ScheduleRepository` (concept 4.3 §4; CA21, CA02).
+"""Leis L-SC1…L-SC12 do `ScheduleRepository` (concept 4.3 §4; CA21, CA02).
 
 Parametrizada pela fixture `schedule_repo` (conftest): o mesmo corpo para cada
 implementação. A semeadura usa o próprio port (`add`/`save`).
@@ -694,3 +694,54 @@ def test_l_sc9_ordem_versao_vizinhas_ids_e_anterior_antes_da_seguinte(
     # vizinhas como lidas ⇒ chega aos ids
     with pytest.raises(IdentifierInUseError):
         schedule_repo.save(colide_id, 1, neighbours_now(schedule_repo, meio), _mudanca(1))
+
+
+# --- L-SC11 e L-SC12: o que staff pergunta antes de apagar (issue #194) -------
+
+
+def test_l_sc11_registro_alocado_conta_em_escala_de_qualquer_data(
+    schedule_repo: ScheduleRepository,
+) -> None:
+    antiga = _escala_com_internos(
+        "s1", _SEG - 100 * _SEMANA, band="f1", demand="d1", assignment="a1"
+    )
+    schedule_repo.add(antiga, _mudanca())
+    schedule_repo.add(_escala("s2"), _mudanca())
+    assert schedule_repo.exists_by_employee(_T, _U, EmployeeId("ana")) is True
+
+
+@pytest.mark.parametrize(
+    ("tenant", "unit", "employee"), [("t2", _U, "ana"), (_T, "u2", "ana"), (_T, _U, "bia")]
+)
+def test_l_sc11_so_conta_o_registro_no_seu_endereco(
+    schedule_repo: ScheduleRepository, tenant: str, unit: str, employee: str
+) -> None:
+    schedule_repo.add(
+        _escala_com_internos("s1", _SEG, band="f1", demand="d1", assignment="a1"), _mudanca()
+    )
+    assert (
+        schedule_repo.exists_by_employee(TenantId(tenant), UnitId(unit), EmployeeId(employee))
+        is False
+    )
+
+
+def test_l_sc11_alocacao_retirada_deixa_de_contar(schedule_repo: ScheduleRepository) -> None:
+    """A trilha ainda a cita, e não conta: a escala relida já não aloca ninguém."""
+    escala = _escala_com_internos("s1", _SEG, band="f1", demand="d1", assignment="a1")
+    schedule_repo.add(escala, _mudanca())
+    sem_ana = escala.unassign(AssignmentId("a1"))
+    save_as_read(schedule_repo, sem_ana, escala.version, _mudanca(escala.version))
+    assert schedule_repo.exists_by_employee(_T, _U, EmployeeId("ana")) is False
+
+
+@pytest.mark.parametrize("unit", [_U, "u2"])
+def test_l_sc12_funcao_pedida_conta_em_qualquer_unidade_mesmo_com_quantidade_zero(
+    schedule_repo: ScheduleRepository, unit: str
+) -> None:
+    escala = _com_faixa(_escala("s1", _SEG - 100 * _SEMANA, unit=unit)).declare_demand(
+        ShiftDemandId("d1"), ShiftBandId("f1"), JobFunctionId("c"), DemandQuantity(0)
+    )
+    schedule_repo.add(escala, _mudanca())
+    assert schedule_repo.exists_by_job_function(_T, JobFunctionId("c")) is True
+    assert schedule_repo.exists_by_job_function(_T, JobFunctionId("outra")) is False
+    assert schedule_repo.exists_by_job_function(TenantId("t2"), JobFunctionId("c")) is False

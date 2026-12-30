@@ -15,6 +15,9 @@ export function saveNameErrorMessage(error: unknown): string {
 
 export function deleteErrorMessage(error: unknown): string {
   if (isApiError(error)) {
+    if (error.isConflict && error.detail?.includes('pedida em alguma escala')) {
+      return 'Esta função é pedida em alguma escala do restaurante — as antigas também contam — e não pode ser apagada. Para uma unidade deixar de usá-la, edite as unidades da função e tire a unidade: as escalas continuam como estão.'
+    }
     if (error.isConflict) {
       return 'Esta função ainda está em uso por algum funcionário — os desligados também contam. Troque a função desses funcionários na tela da equipe e apague de novo.'
     }

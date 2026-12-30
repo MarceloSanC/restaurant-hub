@@ -399,7 +399,7 @@ def delete_job_function(
     guard: StaffAccessGuard,
     use_case: Annotated[DeleteJobFunctionUseCase, Depends(_get_delete_job_function)],
 ) -> Response:
-    """Remove uma função do catálogo; 409 se algum funcionário ainda a usa."""
+    """Remove uma função do catálogo; 409 se algum funcionário ou alguma escala ainda a usa."""
     identifier = validate_identifier(job_function_id, entity=_JOB_FUNCTION)
     scope = guard.authorize(actor, MANAGE_JOB_FUNCTIONS_ACCESS.permission)
     use_case.execute(
@@ -571,7 +571,7 @@ def delete_employee(
     guard: StaffAccessGuard,
     use_case: Annotated[DeleteEmployeeUseCase, Depends(_get_delete_employee)],
 ) -> Response:
-    """Remove o registro do funcionário endereçado."""
+    """Remove o registro do funcionário; 409 se ele tem login ou se a escala ou o ponto o cita."""
     unit = validate_identifier(unit_id, entity=_UNIT)
     employee = validate_identifier(employee_id, entity=_EMPLOYEE)
     scope = guard.authorize(actor, MANAGE_STAFF_IN_UNIT_ACCESS.permission, unit_id=unit)

@@ -5,7 +5,7 @@ when-use: Consultar antes de escrever o concept.md de qualquer Stage do Step 3 (
 keywords: [domain, staff, workforce, funcionario, funcao, jornada, sob-demanda, intermitente, preferencia-turno, indisponibilidade, copia-unidade, identity-gateway, lingua-ubiqua, ciclo-de-vida, desligamento, recontratacao, cadastro-minimo, homonimos, wall-clock, fuso-da-unidade, rbac]
 status: accepted
 created_at: 2026-07-23
-updated_at: 2026-11-23
+updated_at: 2026-12-29
 bounded_context: staff
 subdomain: workforce
 references:
@@ -39,6 +39,7 @@ references:
   - ../../adr/3_11_0001-job-function-unit-enablement-model.md
   - ../../adr/3_11_0002-employee-holds-only-functions-enabled-in-its-unit.md
   - ../../adr/0_0_0023-rename-and-delete-job-function-need-reach-over-its-units.md
+  - ../../adr/0_0_0043-a-staff-record-that-another-module-cites-is-not-deleted.md
   - ../../adr/4_1_0003-v1-validation-policy-set-defaults-and-modes.md
   - ../../adr/4_1_0004-hr-reads-schedules-in-member-units.md
   - ../../adr/4_1_0005-unit-timezone-owned-by-identity.md
@@ -176,6 +177,8 @@ válidas para **nome**, não para regra) e pelas decisões de kickoff:
 - Todo registro está em exatamente um dos dois estados; nasce **ativo**.
 - Nenhuma operação de edição do registro altera o estado — só as duas transições o alteram.
 - Remoção definitiva é recusada enquanto houver referência ao registro ou login vinculado a ele.
+  Contam a alocação em qualquer escala e o vínculo com o ponto (issue #194,
+  [ADR 0.0.0043](../../adr/0_0_0043-a-staff-record-that-another-module-cites-is-not-deleted.md)).
 
 **Atributos cadastrais mínimos do registro**
 ([ADR 3.1.0002](../../adr/3_1_0002-minimal-employee-record-attributes.md); conjunto de funções:
@@ -246,8 +249,8 @@ desligado** (§3.1), porque o registro dele sobrevive ao desligamento.
 **Invariantes:**
 - Nome de função é único dentro do tenant (comparação verbatim).
 - A função não carrega estado de ciclo de vida.
-- Remoção de função referenciada por qualquer funcionário do tenant (ativo ou desligado) é
-  recusada.
+- Remoção de função referenciada por qualquer funcionário do tenant (ativo ou desligado), ou
+  pedida em qualquer escala dele, é recusada.
 
 > **Lacuna fechada (2026-08-09) —
 > [ADR 3.2.0005](../../adr/3_2_0005-job-function-has-no-lifecycle-state.md):** o **ciclo de vida

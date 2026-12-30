@@ -1,4 +1,4 @@
-"""Adapter Postgres de `ScheduleRepository` — L-SC1 a L-SC8, com a trilha na mesma transação.
+"""Adapter Postgres de `ScheduleRepository` — L-SC1 a L-SC12, com a trilha na mesma transação.
 
 **Protocolo de escrita** (ADR 4.4.0003; concept 4.4 §5.2–§5.5). `add` e `save` abrem **uma**
 transação e, nela:
@@ -36,7 +36,7 @@ from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import ColumnElement, Connection, Engine, Executable, func, select, true
+from sqlalchemy import ColumnElement, Connection, Engine, Executable, exists, func, select, true
 from sqlalchemy.exc import IntegrityError
 
 from restaurant_hub.features.scheduling.adapters.out.postgres import mappers
@@ -65,6 +65,8 @@ from restaurant_hub.features.scheduling.application.ports.out.schedule_repositor
 )
 from restaurant_hub.features.scheduling.domain.entities.schedule import Schedule
 from restaurant_hub.features.scheduling.domain.value_objects.identifiers import (
+    EmployeeId,
+    JobFunctionId,
     ScheduleId,
     TenantId,
     UnitId,
@@ -331,7 +333,28 @@ class PostgresScheduleRepository:
             ).all()
             return self._build(connection, tenant_id, unit_id, roots)
 
+    def exists_by_employee(
+        self, tenant_id: TenantId, unit_id: UnitId, employee_id: EmployeeId
+    ) -> bool:
+        """L-SC11."""
+        return self._exists(
+            schedule_assignments.c.tenant_id == tenant_id,
+            schedule_assignments.c.unit_id == unit_id,
+            schedule_assignments.c.employee_id == employee_id,
+        )
+
+    def exists_by_job_function(self, tenant_id: TenantId, job_function_id: JobFunctionId) -> bool:
+        """L-SC12: sem filtro de unidade, a função é do restaurante."""
+        return self._exists(
+            schedule_demands.c.tenant_id == tenant_id,
+            schedule_demands.c.job_function_id == job_function_id,
+        )
+
     # ---- núcleo -----------------------------------------------------------
+
+    def _exists(self, *conditions: ColumnElement[bool]) -> bool:
+        with self._engine.connect() as connection:
+            return bool(connection.execute(select(exists().where(*conditions))).scalar_one())
 
     @staticmethod
     def _check_neighbours(

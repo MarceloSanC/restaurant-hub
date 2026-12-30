@@ -170,6 +170,16 @@ _PAR_DE_ORDERING_POS = (
     "restaurant_hub.features.ordering.adapters.out.pos.* -> "
     "restaurant_hub.features.pos.application.facade"
 )
+# Issue #194 (ADR 0.0.0043): staff pergunta à escala e ao ponto o que está em uso, antes de apagar.
+_VIZINHOS_QUE_CITAM_STAFF = {
+    "scheduling": "adapters/out/scheduling/local_schedule_references.py",
+    "timeclock": "adapters/out/timeclock/local_clock_link_references.py",
+}
+_PARES_DE_USO = [
+    f"restaurant_hub.features.staff.adapters.out.{vizinho}.* -> "
+    f"restaurant_hub.features.{vizinho}.application.facade"
+    for vizinho in _VIZINHOS_QUE_CITAM_STAFF
+]
 _GATEWAY = _STAFF / "adapters" / "out" / "identity" / "local_identity_gateway.py"
 # Issue #47 (ADR 0.0.0016): o segundo consumidor da mesma aresta — o `AccessGuard`
 # que até ali era `_IdentityAccessGuard`, no composition root.
@@ -292,6 +302,22 @@ def test_ca12_so_o_gateway_importa_identity_e_importa_so_a_fachada() -> None:
     }, f"importadores de identity em staff: {sorted(importadores)}"
 
 
+def test_so_um_adapter_por_vizinho_pergunta_o_que_esta_em_uso() -> None:
+    """Issue #194: a escala e o ponto entram cada um por um módulo, e só pela fachada."""
+    importados = {
+        (arquivo.relative_to(_STAFF).as_posix(), alvo)
+        for arquivo in _modulos_de_staff()
+        for alvo in _alvos_de_import(ast.parse(arquivo.read_text(encoding="utf-8")))
+        if alvo.startswith(_PREFIXO_DE_FEATURE)
+        and not alvo.startswith((_MODULO_STAFF, _MODULO_IDENTITY))
+    }
+
+    assert importados == {
+        (caminho, f"{_PREFIXO_DE_FEATURE}{vizinho}.application.facade")
+        for vizinho, caminho in _VIZINHOS_QUE_CITAM_STAFF.items()
+    }
+
+
 def test_ca12_nenhum_modulo_de_staff_nomeia_role_nem_permission() -> None:
     """Mais estreito que não importar — e é a metade que o import-linter não vê.
 
@@ -353,6 +379,7 @@ def test_ca13_o_contrato_bc_independence_tem_exatamente_os_pares_das_fachadas() 
         *_PARES_DE_HUB,
         _PAR_DE_DELIVERY_POS,
         _PAR_DE_ORDERING_POS,
+        *_PARES_DE_USO,
     ], (
         f"o contrato `bc-independence` tem outra lista de supressões: {pares}. "
         "As arestas entre os BCs são `staff.adapters.out.identity.* -> "

@@ -23,7 +23,10 @@ from restaurant_hub.features.scheduling.adapters.out.postgres.schedule_repositor
 from restaurant_hub.features.scheduling.adapters.out.staff.local_staff_read_adapter import (
     LocalStaffReadAdapter,
 )
-from restaurant_hub.features.scheduling.application.facade import ScheduleReadFacade
+from restaurant_hub.features.scheduling.application.facade import (
+    ScheduleReadFacade,
+    ScheduleUsageFacade,
+)
 from restaurant_hub.features.scheduling.application.ports.out.access_guard import AccessGuard
 from restaurant_hub.features.scheduling.application.use_cases.create_schedule import (
     CreateScheduleUseCase,
@@ -156,6 +159,11 @@ def wire_scheduling(
     return SchedulingModule(
         container=container, read=ScheduleReadFacade(schedules=schedules, config=settings)
     )
+
+
+def wire_scheduling_usage(common: Common) -> ScheduleUsageFacade:
+    """O que staff pergunta antes de apagar. Montada à parte e antes: scheduling já lê staff."""
+    return ScheduleUsageFacade(PostgresScheduleRepository(common.engine))
 
 
 def wire_scheduling_http(deps: SchedulingDependencies) -> ModuleHttp:

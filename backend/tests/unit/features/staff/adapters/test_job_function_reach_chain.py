@@ -65,6 +65,7 @@ from restaurant_hub.features.staff.domain.value_objects.identifiers import (
     UnitId,
 )
 from restaurant_hub.features.staff.domain.value_objects.unit_enablement import UnitEnablement
+from tests.fakes.features.staff.in_memory_record_references import InMemoryRecordReferences
 from tests.fakes.features.staff.in_memory_staff_store import StaffFakes, staff_repositories
 from tests.unit.features.staff.adapters.test_application_authorization_chain import (
     Identidade,
@@ -200,9 +201,9 @@ def _renomear(fakes: StaffFakes, identidade: Identidade, ator: object) -> None:
 
 
 def _apagar(fakes: StaffFakes, identidade: Identidade, ator: object) -> None:
-    DeleteJobFunctionUseCase(fakes.job_functions, fakes.employees, guard=identidade.guard).execute(
-        DeleteJobFunctionCommand(actor=ator, tenant_id=TenantId(_TENANT), job_function_id=_F)
-    )
+    DeleteJobFunctionUseCase(
+        fakes.job_functions, fakes.employees, InMemoryRecordReferences(), guard=identidade.guard
+    ).execute(DeleteJobFunctionCommand(actor=ator, tenant_id=TenantId(_TENANT), job_function_id=_F))
 
 
 # --- guardas do domínio --------------------------------------------------------

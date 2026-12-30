@@ -290,7 +290,7 @@ composition root ([ADR 2.6.0001](./adr/2_6_0001-identity-unit-of-work-port-and-a
 | Arquivo | O que faz | O que importa |
 |---|---|---|
 | `composition/common.py` | monta uma vez o que todos dividem (`Common`: configuração, engine, clock, id generator, e-mail) | `shared/` e fachadas |
-| `composition/<módulo>.py` | instancia os adapters e os use cases do módulo e as fachadas que ele oferece (`wire_<módulo>`), liga as rotas (`wire_<módulo>_http`) e, se houver, o trabalho agendado (`wire_<módulo>_command`) | o próprio módulo, `common.py` e a `application/facade.py` dos outros |
+| `composition/<módulo>.py` | instancia os adapters e os use cases do módulo e as fachadas que ele oferece (`wire_<módulo>`), liga as rotas (`wire_<módulo>_http`) e, se houver, o trabalho agendado (`wire_<módulo>_command`) e a fachada que diz a staff o que está em uso (`wire_<módulo>_usage`, montada antes dele; [ADR 0.0.0043](./adr/0_0_0043-a-staff-record-that-another-module-cites-is-not-deleted.md)) | o próprio módulo, `common.py` e a `application/facade.py` dos outros |
 | `composition_root.py` | chama os módulos na ordem, passa a um a fachada do outro e devolve o contêiner agrupado por módulo (`deps.staff.create_employee`) | `composition/`; feature nenhuma |
 
 **Módulo novo:** um arquivo em `composition/` e, no `composition_root.py`, o campo em

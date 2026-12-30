@@ -7,6 +7,11 @@ const staff = (status: number, detail: string) => new ApiError({ status, type: '
 describe('employeeErrorMessage', () => {
   it.each([
     [409, "funcionário com login não pode ser removido; desligue-o: 'e1'", /desligue em vez de apagar/i],
+    [
+      409,
+      "funcionário citado na escala ou no ponto não pode ser removido; desligue-o: 'e1'",
+      /numa escala ou ligado ao relógio de ponto.*desligue em vez de apagar/i,
+    ],
     [409, "funcionário já tem login vinculado: 'e1'", /já tem login vinculado/i],
     [409, "funcionário desligado não pode receber login: 'e1'", /recontrate antes de criar o acesso/i],
     [409, "e-mail já usado como login: 'a@b.co'", /já é o login de outra conta/i],

@@ -14,6 +14,10 @@ cobertura, então recebe as vagas de cada dia com quem as ocupa. O ponto segue s
 
 O pedido do hub passa pelos dois métodos, o do hub e o do ponto. Dentro de `single_reading` a escala
 sai do banco uma vez só, e nenhum dos dois módulos sabe do outro (issue #453).
+
+O terceiro é staff (issue #194, ADR 0.0.0043), por uma fachada à parte, a `ScheduleUsageFacade`:
+ele só pergunta se o registro ou a função está em uso, e não vê escala nenhuma. Ela não lê staff, e
+por isso a montagem a cria antes dos dois módulos.
 """
 
 from collections.abc import Iterator
@@ -31,7 +35,12 @@ from restaurant_hub.features.scheduling.application.ports.out.schedule_repositor
     only_days,
 )
 from restaurant_hub.features.scheduling.application.use_cases._inputs import settings_of
-from restaurant_hub.features.scheduling.domain.value_objects.identifiers import TenantId, UnitId
+from restaurant_hub.features.scheduling.domain.value_objects.identifiers import (
+    EmployeeId,
+    JobFunctionId,
+    TenantId,
+    UnitId,
+)
 
 
 @dataclass(frozen=True)
@@ -207,6 +216,25 @@ class ScheduleReadFacade:
             demands=tuple(
                 demand for schedule in schedules for demand in _staffed_demands(schedule)
             ),
+        )
+
+
+class ScheduleUsageFacade:
+    """Se a escala ainda cita um registro ou uma função, para quem quer apagá-los."""
+
+    def __init__(self, schedules: ScheduleRepository) -> None:
+        self._schedules = schedules
+
+    def is_employee_scheduled(self, tenant_id: str, unit_id: str, employee_id: str) -> bool:
+        """Se o registro está alocado em alguma escala da unidade, de qualquer data."""
+        return self._schedules.exists_by_employee(
+            TenantId(tenant_id), UnitId(unit_id), EmployeeId(employee_id)
+        )
+
+    def is_job_function_demanded(self, tenant_id: str, job_function_id: str) -> bool:
+        """Se alguma escala do restaurante, em qualquer unidade e data, pede a função."""
+        return self._schedules.exists_by_job_function(
+            TenantId(tenant_id), JobFunctionId(job_function_id)
         )
 
 

@@ -33,6 +33,13 @@ const INSTANT_RE = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?)(Z|[+-]\d{2}:?\d{
 
 const byName = <T extends { name: string; id: string }>(a: T, b: T) => compareBytes(a.name, b.name) || compareBytes(a.id, b.id)
 
+/** As vagas de toda escala do restaurante, de qualquer data; com `unitId`, só as da unidade. */
+function tenantDemands(tenantId: string, unitId?: string) {
+  return getDb()
+    .schedules.filter((s) => s.summary.tenant_id === tenantId && (unitId === undefined || s.summary.unit_id === unitId))
+    .flatMap((s) => s.bands.flatMap((b) => b.demands))
+}
+
 function checkName(name: string, entity: 'funcionário' | 'função de trabalho'): void {
   if (name.trim() === '') throw unprocessable('staff_error', `nome de ${entity} não pode ser vazio`)
   if (name.includes('\u0000')) throw unprocessable('staff_error', `nome de ${entity} não pode conter o byte NUL`)
@@ -267,6 +274,9 @@ export function registerStaffHandlers(router: MockRouter): void {
     if (db.employees.some((e) => e.tenant_id === tenant && e.job_function_ids.includes(id))) {
       throw conflict('staff_error', `função de trabalho em uso por algum funcionário: '${id}'`)
     }
+    if (tenantDemands(tenant).some((d) => d.job_function_id === id)) {
+      throw conflict('staff_error', `função de trabalho pedida em alguma escala: '${id}'`)
+    }
     db.jobFunctions = db.jobFunctions.filter((f) => f.id !== id)
     return noContent()
   })
@@ -374,6 +384,13 @@ export function registerStaffHandlers(router: MockRouter): void {
       throw conflict('staff_error', `funcionário com login não pode ser removido; desligue-o: '${employee.id}'`)
     }
     const db = getDb()
+    const scheduled = tenantDemands(employee.tenant_id, employee.unit_id).some((d) =>
+      d.assignments.some((a) => a.employee_id === employee.id),
+    )
+    const onTheClock = db.clockLinks.some((l) => l.unit_id === employee.unit_id && l.employee_id === employee.id)
+    if (scheduled || onTheClock) {
+      throw conflict('staff_error', `funcionário citado na escala ou no ponto não pode ser removido; desligue-o: '${employee.id}'`)
+    }
     db.employees = db.employees.filter((e) => e.id !== employee.id)
     return noContent()
   })

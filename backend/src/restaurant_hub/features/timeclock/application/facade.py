@@ -7,12 +7,18 @@ tolerância e pessoa do relógio ficam de fora.
 **A conta é a do `GetAttendanceUseCase`, sem cópia**, e por isso esta fachada recebe o ator, ao
 contrário das de staff e de scheduling: o use case autoriza `manage_attendance` na unidade, além do
 que o consumidor já autorizou. O ator é opaco aqui, e as exceções sobem sem tradução.
+
+Staff pergunta outra coisa, pela `ClockLinkUsageFacade`: se o registro está ligado a uma pessoa do
+relógio, antes de apagá-lo (issue #194, ADR 0.0.0043). Essa não autoriza: quem consome já o fez.
 """
 
 from dataclasses import dataclass
 from datetime import date, datetime
 
 from restaurant_hub.features.timeclock.application.dtos.queries import GetAttendanceQuery
+from restaurant_hub.features.timeclock.application.ports.out.clock_person_link_repository import (
+    ClockPersonLinkRepository,
+)
 from restaurant_hub.features.timeclock.application.use_cases.get_attendance import (
     GetAttendanceUseCase,
 )
@@ -95,3 +101,18 @@ class AttendanceReadFacade:
             covered_until=result.covered_until,
             last_synced_at=max(synced, default=None),
         )
+
+
+class ClockLinkUsageFacade:
+    """Se o ponto ainda cita um registro, para quem quer apagá-lo.
+
+    O vínculo é o único caminho entre os dois: a marcação guarda só a pessoa do relógio.
+    """
+
+    def __init__(self, links: ClockPersonLinkRepository) -> None:
+        self._links = links
+
+    def is_employee_linked(self, tenant_id: str, unit_id: str, employee_id: str) -> bool:
+        """Se o registro está ligado a uma pessoa do relógio na unidade."""
+        links = self._links.list_links(TenantId(tenant_id), UnitId(unit_id))
+        return any(link.employee_id == employee_id for link in links)

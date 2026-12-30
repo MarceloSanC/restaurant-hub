@@ -55,6 +55,7 @@ from restaurant_hub.features.staff.adapters.inbound.http import (
     error_handlers as error_handlers_module,
 )
 from restaurant_hub.features.staff.adapters.inbound.http import router as router_module
+from tests.e2e.features.scheduling.conftest import SEGUNDA, criar_escala
 from tests.e2e.features.staff.conftest import API, Cenario, auth
 from tests.e2e.features.staff.test_staff_authorization import (
     ROTAS,
@@ -104,6 +105,10 @@ _VALORES_ADVERSARIAIS: Final = (
     # Stage 3.5 (D8): e-mail bem-formado para a regex com NUL no meio — era 500.
     "nul\x00@dentro.com",
 )
+
+_FAIXA_DA_ESCALA: Final = "00000000-0000-4000-8000-0000000000f1"
+_VAGA_DA_ESCALA: Final = "00000000-0000-4000-8000-0000000000d1"
+_ALOCACAO: Final = "00000000-0000-4000-8000-0000000000a1"
 
 _NOME_COM_NUL: Final = "Ana\x00Souza"
 
@@ -377,6 +382,45 @@ async def _funcao_em_uso(
     return await _cenario_409(client, cabecalho, recursos)
 
 
+async def _funcionario_alocado(
+    client: AsyncClient, cabecalho: dict[str, str], recursos: Recursos
+) -> Response:
+    """`EmployeeInUseError` — R15 sobre o registro que uma escala aloca (issue #194)."""
+    escala = await criar_escala(client, cabecalho, recursos.unidade)
+    publicada = await client.post(
+        f"{API}/units/{recursos.unidade}/schedules/{escala}/publications",
+        json={
+            "expected_version": 1,
+            "operations": [
+                {
+                    "op": "enable_band",
+                    "band_id": _FAIXA_DA_ESCALA,
+                    "start": f"{SEGUNDA}T10:00:00",
+                    "end": f"{SEGUNDA}T16:00:00",
+                },
+                {
+                    "op": "declare_demand",
+                    "demand_id": _VAGA_DA_ESCALA,
+                    "band_id": _FAIXA_DA_ESCALA,
+                    "job_function_id": recursos.job_function_id,
+                    "quantity": 1,
+                },
+                {
+                    "op": "assign_employee",
+                    "assignment_id": _ALOCACAO,
+                    "demand_id": _VAGA_DA_ESCALA,
+                    "employee_id": recursos.employee_id,
+                },
+            ],
+        },
+        headers=cabecalho,
+    )
+    assert publicada.status_code == HTTPStatus.OK, publicada.text
+    return await client.delete(
+        f"{API}/units/{recursos.unidade}/employees/{recursos.employee_id}", headers=cabecalho
+    )
+
+
 async def _identificador_em_branco(
     client: AsyncClient, cabecalho: dict[str, str], recursos: Recursos
 ) -> Response:
@@ -599,7 +643,6 @@ async def _trocar_por_conta_de_outro_registro(
 # `error_handlers.py` — este é o outro lado daquela declaração, e é o que faz dela
 # uma afirmação verificada em vez de uma nota de rodapé:
 #
-# - `EmployeeInUseError` — sem produtor em v1; nasce com o Step 4 (alocação);
 # - `EmployeeRelocationError` — nenhuma rota permite enviar `unit_id` num update;
 # - as duas colisões de **id** — o id é UUID gerado dentro do use case, nunca
 #   enviado pelo cliente, e produzi-las exigiria dois UUID4 iguais;
@@ -618,7 +661,6 @@ async def _trocar_por_conta_de_outro_registro(
 # módulo precisa poder acusar.
 INALCANCAVEIS_POR_HTTP: Final = frozenset(
     {
-        "EmployeeInUseError",
         "EmployeeRelocationError",
         "JobFunctionAlreadyExistsError",
         "EmployeeAlreadyExistsError",
@@ -643,6 +685,7 @@ CENARIOS_POR_EXCECAO: dict[str, tuple[CenarioDeExcecao, str]] = {
         "nome de função de trabalho já usado no restaurante",
     ),
     "JobFunctionInUseError": (_funcao_em_uso, "função de trabalho em uso por algum funcionário"),
+    "EmployeeInUseError": (_funcionario_alocado, "funcionário citado na escala ou no ponto"),
     "InvalidIdentifierError": (_identificador_em_branco, "identificador de unidade"),
     "InvalidNameError": (_nome_com_byte_nul, "nome de função não pode conter o byte NUL"),
     "InvalidWeeklyHoursError": (

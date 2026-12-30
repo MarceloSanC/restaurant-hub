@@ -11,9 +11,13 @@ restaurante, não da unidade (workforce §3.2) — e conta registros **ativos e
 inativos**: o desligado sobrevive com a história e ainda aponta para a função
 (ADR 3.2.0006).
 
-**Limite honesto:** aqui a guarda é *check-then-act*. Quem a fecha de verdade é
-a FK `RESTRICT` da 3.3; nesta Stage o par de fakes a simula por construção —
-fiel em comportamento, não em atomicidade (tabela ao final do concept §5).
+**Limite honesto:** aqui a guarda é *check-then-act*. Para o cadastro, quem a fecha
+de verdade é a FK `RESTRICT` da 3.3.
+
+**A função pedida numa escala também está em uso** (issue #194, ADR 0.0.0043), em
+qualquer unidade e data: sem ela, a demanda ficaria sem nome. O id mora em outro
+módulo, sem chave estrangeira, então a pergunta vai pelo port
+`JobFunctionReferences`, e a janela que sobra está declarada no ADR.
 
 **Quem pode: alcance sobre onde a função vale** (issue #207, ADR 0.0.0023). Apagar
 tira a função de toda unidade em que ela vale — e, apagada, o nome fica livre para
@@ -39,6 +43,9 @@ from restaurant_hub.features.staff.application.ports.out.employee_repository imp
 from restaurant_hub.features.staff.application.ports.out.job_function_repository import (
     JobFunctionRepository,
 )
+from restaurant_hub.features.staff.application.ports.out.record_references import (
+    JobFunctionReferences,
+)
 from restaurant_hub.features.staff.application.use_cases._unit_enablement import (
     authorize_enablement,
     named_units,
@@ -52,10 +59,12 @@ class DeleteJobFunctionUseCase:
         self,
         job_functions: JobFunctionRepository,
         employees: EmployeeRepository,
+        schedule_references: JobFunctionReferences,
         guard: AccessGuard,
     ) -> None:
         self._job_functions = job_functions
         self._employees = employees
+        self._schedule_references = schedule_references
         self._guard = guard
 
     def execute(self, command: DeleteJobFunctionCommand) -> None:
@@ -72,7 +81,8 @@ class DeleteJobFunctionUseCase:
         Raises:
             JobFunctionNotFoundError: id inexistente **no tenant**.
             JobFunctionInUseError: algum funcionário do tenant — em **qualquer**
-                unidade, **ativo ou inativo** — referencia a função.
+                unidade, **ativo ou inativo** — referencia a função, ou alguma
+                escala do restaurante a pede.
             JobFunctionEnablementChangedError: a habilitação gravada mudou entre a
                 leitura e a remoção (L-JF3 revisada, issue #207); nada é apagado.
 
@@ -98,6 +108,10 @@ class DeleteJobFunctionUseCase:
         # (2) Guarda de referências.
         if self._employees.exists_by_job_function(command.tenant_id, command.job_function_id):
             raise JobFunctionInUseError(command.job_function_id)
+        if self._schedule_references.is_job_function_referenced(
+            command.tenant_id, command.job_function_id
+        ):
+            raise JobFunctionInUseError(command.job_function_id, by_schedule=True)
         # (3) Remoção — condicional à habilitação lida (L-JF3 revisada, issue #207).
         self._job_functions.delete(
             command.tenant_id, command.job_function_id, expected=job_function.unit_enablement

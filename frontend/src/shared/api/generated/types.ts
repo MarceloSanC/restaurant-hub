@@ -693,7 +693,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Job Function
-         * @description Remove uma função do catálogo; 409 se algum funcionário ainda a usa.
+         * @description Remove uma função do catálogo; 409 se algum funcionário ou alguma escala ainda a usa.
          */
         delete: operations["delete_job_function_api_v1_job_functions__job_function_id__delete"];
         options?: never;
@@ -785,7 +785,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Employee
-         * @description Remove o registro do funcionário endereçado.
+         * @description Remove o registro do funcionário; 409 se ele tem login ou se a escala ou o ponto o cita.
          */
         delete: operations["delete_employee_api_v1_units__unit_id__employees__employee_id__delete"];
         options?: never;

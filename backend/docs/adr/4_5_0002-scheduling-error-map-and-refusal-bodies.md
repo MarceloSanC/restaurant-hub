@@ -5,7 +5,7 @@ when-use: Reference before adding a scheduling error, before changing a status o
 keywords: [adr, scheduling, http, error-map, status, 409, 422, optimistic-locking, changed_neighbour_id, refusal-body]
 status: accepted
 created_at: 2026-11-23
-updated_at: 2026-11-23
+updated_at: 2026-12-29
 adr_id: 4.5.0002
 decision: 'The scheduling error map lives in the inbound HTTP adapter, registered on both roots, with the staff band definitions (404 addressed resource absent, 409 conflict with stored state, 422 content that violates an invariant); the optimistic refusal is 409 with expected_version, current_version and changed_neighbour_id; blocking and unacknowledged violations are 422 with the violations; every scheduling error body carries type=scheduling_error and a code derived from the class name.'
 context_stage: 4.5-scheduling-http
@@ -15,6 +15,8 @@ bounded_context: scheduling
 # ADR 4.5.0002 — Scheduling error map and refusal bodies
 
 > ADRs are written and consumed in **English**, even when the rest of the project docs are in Portuguese.
+
+> **Note (2026-12-29) — issue #194:** closed. Only the race declared in [ADR 0.0.0043](./0_0_0043-a-staff-record-that-another-module-cites-is-not-deleted.md) still produces `MissingStaffRecordsError`.
 
 ## Status
 

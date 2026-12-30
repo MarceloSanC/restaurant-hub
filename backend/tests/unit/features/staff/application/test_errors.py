@@ -84,8 +84,7 @@ def test_modulo_declara_exatamente_as_excecoes_esperadas() -> None:
         "JobFunctionNameAlreadyExistsError",
         "JobFunctionAlreadyExistsError",
         "EmployeeAlreadyExistsError",
-        # Guardas de remoção. `EmployeeInUseError` nasce SEM produtor em v1
-        # (L-E5): publicada agora para o Step 4 não retroagir o contrato.
+        # Guardas de remoção: o que o cadastro, a escala ou o ponto ainda cita (issue #194).
         "JobFunctionInUseError",
         "EmployeeInUseError",
         # Localização imutável (L-E3) e destino da cópia igual à origem.

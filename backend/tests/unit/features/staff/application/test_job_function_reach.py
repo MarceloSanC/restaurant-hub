@@ -48,6 +48,7 @@ from tests.fakes.features.staff.in_memory_access_guard import InMemoryAccessGuar
 from tests.fakes.features.staff.in_memory_job_function_repository import (
     InMemoryJobFunctionRepository,
 )
+from tests.fakes.features.staff.in_memory_record_references import InMemoryRecordReferences
 from tests.fakes.features.staff.in_memory_staff_store import StaffFakes, staff_repositories
 from tests.fakes.features.staff.stub_access_guards import TEST_ACTOR
 
@@ -116,9 +117,9 @@ def _executar(  # noqa: PLR0913 — operação, mundo, guard e os três eixos qu
             )
         )
     else:
-        DeleteJobFunctionUseCase(repositorio, fakes.employees, guard=guard).execute(
-            DeleteJobFunctionCommand(actor=TEST_ACTOR, tenant_id=_T, job_function_id=funcao)
-        )
+        DeleteJobFunctionUseCase(
+            repositorio, fakes.employees, InMemoryRecordReferences(), guard=guard
+        ).execute(DeleteJobFunctionCommand(actor=TEST_ACTOR, tenant_id=_T, job_function_id=funcao))
 
 
 def _intacta(fakes: StaffFakes, habilitacao: UnitEnablement) -> bool:

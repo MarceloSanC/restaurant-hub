@@ -5,13 +5,14 @@ when-use: Consultar antes de escrever o concept.md de qualquer Stage do Step 4 (
 keywords: [domain, scheduling, shift-scheduling, escala, semana, dia-operacional, horario-de-corte, faixa, turno, intervalo, demanda, vaga, alocacao, excecao-de-funcao, sobre-cobertura, reconciliacao-na-leitura, desligamento, escala-vigente, publicacao, auditoria, versao, concorrencia, validacao, block, warn, aceite-consciente, sobreposicao, interjornada, teto-de-horas, carga-contratada, conta-para-a-carga, indisponibilidade, calendario, minha-escala, notificacao, imagem, fuso-horario, clt, lingua-ubiqua]
 status: accepted
 created_at: 2026-09-13
-updated_at: 2026-12-28
+updated_at: 2026-12-29
 bounded_context: scheduling
 subdomain: shift-scheduling
 references:
   - ../staff/workforce.md
   - ../../adr/0_0_0003-formalize-domain-and-audits-doc-categories.md
   - ../../adr/0_0_0005-tenant-comes-from-the-token-unless-it-is-the-resource.md
+  - ../../adr/0_0_0043-a-staff-record-that-another-module-cites-is-not-deleted.md
   - ../../adr/2_1_0001-identity-aggregates-and-membership.md
   - ../../adr/2_2_0002-authorization-two-axes-fail-closed.md
   - ../../adr/2_4_0003-authorization-composition-at-boundary.md
@@ -270,11 +271,10 @@ da demanda** e pertence a scheduling (`workforce.md` §3.2).
   **`N` é alvo, não teto:** cobertura **> 100%** também é legítima — a alocação excedente é
   permitida com aviso e aceite consciente (política de sobre-cobertura, §3.6.8; decisão do
   sponsor, 2026-09-26).
-- **Remoção de função referenciada por demanda.** A guarda de staff conta **só referências de
-  funcionário** (`workforce.md` §3.2); uma demanda **não** a protege hoje. O mecanismo decidido
-  para a guarda de funcionário — port de consulta reverso em staff, implementado fora de staff
-  sobre uma query de scheduling (ADR 4.1.0006) — **generaliza** para a função demandada
-  (`JobFunctionInUseError`); em que Stage staff passa a consultá-lo é lacuna (§6).
+- **Função pedida por demanda não se apaga** (issue #194,
+  [ADR 0.0.0043](../../adr/0_0_0043-a-staff-record-that-another-module-cites-is-not-deleted.md)): basta uma demanda gravada, em
+  qualquer unidade e data do restaurante (`JobFunctionInUseError`). Tirar a função de uma unidade
+  continua permitido: a demanda fica, sinalizada (nota de 2026-11-23, acima).
 
 **Invariantes:** `N ≥ 0`; uma demanda referencia exatamente **uma função** do tenant e **uma
 faixa** de **um dia** do período.
@@ -354,6 +354,9 @@ realiza-se assim:
   ADR 3.3.0002); generaliza
   para a função demandada (§3.3). Os ADRs 3.2.0006 e 3.4.0002, que assumiam uma FK, ganham
   errata **neste PR**.
+  **Nota (2026-12-29, issue #194):** construído. Conta toda alocação gravada, de qualquer data; a
+  retirada da escala libera o registro. A janela entre a consulta e a remoção está declarada no
+  [ADR 0.0.0043](../../adr/0_0_0043-a-staff-record-that-another-module-cites-is-not-deleted.md).
 - **Pesquisa de arquitetura (2026-09-13)**, pedida pelo sponsor para F7: as alternativas A
   (evento na mesma transação), B (evento de domínio in-process pós-commit — a **recomendada**
   pela pesquisa), C (port-gancho direto) e E (FK/trigger) foram **descartadas pelo sponsor** pela
@@ -1158,7 +1161,7 @@ F10 (sobre-cobertura) decidida em 2026-09-26, durante o tratamento dos findings 
 | **4.3** | DTO próprio do `StaffReadPort` (§3.10.1) — *fechada pela Stage 4.3: `StaffMember` (ADR 4.3.0003; concept 4.3 §7 D-STAFFPORT)* |
 | **4.3** | limpar ou não as alocações futuras no desligamento — a recontratação as reexibe (limite (4) de F7, §3.4) — *fechada pela Stage 4.3: não limpar (concept 4.3 §7 D-TERM; ADR 4.1.0006)* |
 | **4.3 / 4.4** | consulta em lote ao `StaffReadPort` para a reconciliação na leitura (custo por leitura — limite (5) de F7, §3.4) — *fechada pela Stage 4.3: o port só tem leituras em lote (ADR 4.3.0003; concept 4.3 §7 D-STAFFPORT); fechada pela Stage 4.4: o `LocalStaffReadAdapter` as serve sobre a `StaffReadFacade` (ADR 4.4.0004)* |
-| **4.3 / 4.4** | Stage em que staff passa a consultar o port de consulta reverso — funcionário e função demandada (§3.3, §3.4) — *fechada pela Stage 4.3: era a 4.4, dona da consulta e do wiring (concept 4.3 §7 D-REVERSE); fechada pela Stage 4.4: a ligação saiu dela e foi reendereçada à issue #194, com o reparo do registro ausente (ADR 4.4.0004; concept 4.4 §7 D-REVERSE); até lá registro removido é "ausente", fail-closed* |
+| **4.3 / 4.4** | Stage em que staff passa a consultar o port de consulta reverso — funcionário e função demandada (§3.3, §3.4) — *fechada pela Stage 4.3: era a 4.4, dona da consulta e do wiring (concept 4.3 §7 D-REVERSE); fechada pela Stage 4.4: a ligação saiu dela e foi reendereçada à issue #194, com o reparo do registro ausente (ADR 4.4.0004; concept 4.4 §7 D-REVERSE); fechada pela issue #194: staff consulta escala e ponto antes de apagar, e o reparo não foi construído porque não há produção (ADR 0.0.0043)* |
 | **4.4** | granularidade e retenção da auditoria; o que o funcionário vê quando muda (§3.5) — *fechada pela Stage 4.4: uma linha por mudança, sem expurgo na v1, o funcionário vê a escala vigente (ADR 4.4.0002)* |
 | **4.4 / 4.5** | versão da escala + checagem otimista (4.4); status/corpo da recusa (4.5) (§3.5) — *fechada pela Stage 4.4: a versão é comparada dentro do lock transacional da unidade (ADR 4.4.0003); o status e o corpo da recusa ficam com a 4.5; fechada pela Stage 4.5: 409 com as versões e `changed_neighbour_id` (ADR 4.5.0002)* |
 | **4.4 / 4.5** | representação persistida dos dois regimes de tempo; forma na borda HTTP (§3.9) — *fechada pela Stage 4.4: `TIMESTAMP` sem fuso nas faixas, `TIMESTAMP WITH TIME ZONE` na trilha (ADR 4.4.0001); a forma na borda fica com a 4.5; fechada pela Stage 4.5: ISO 8601 sem offset, offset recusado (ADR 4.5.0003)* |

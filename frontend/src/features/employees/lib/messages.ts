@@ -11,6 +11,10 @@ const KNOWN: ReadonlyArray<readonly [fragment: string, message: string]> = [
     'funcionário com login não pode ser removido',
     'Este cadastro tem login vinculado e não pode ser apagado. Desligue em vez de apagar: o registro fica no histórico e o acesso é encerrado.',
   ],
+  [
+    'citado na escala ou no ponto',
+    'Este cadastro está numa escala ou ligado ao relógio de ponto e não pode ser apagado. Desligue em vez de apagar: ele sai das novas escalas e o histórico fica.',
+  ],
   ['já tem login vinculado', 'Este funcionário já tem login vinculado. Atualize a página para ver o vínculo.'],
   ['desligado não pode receber login', 'Funcionário desligado não pode receber login. Recontrate antes de criar o acesso.'],
   [

@@ -344,12 +344,10 @@ class PostgresEmployeeRepository:
         o lock a linha não some entre o lookup e a escrita, e o `rowcount` deixou
         de carregar informação.
 
-        **`EmployeeInUseError` não tem produtor em v1** e isso é declarado, não
-        esquecido: nada no escopo atual referencia o registro de funcionário.
-        Quem passa a produzi-lo é o Step 4 (alocação), pela FK que ele
-        acrescentar — e é lá que um `ON_DELETE_EMPLOYEE` entra neste arquivo.
-        Por isso não há tradução aqui: uma `IntegrityError` neste `DELETE` hoje
-        é bug, e vesti-la de erro de negócio esconderia o defeito.
+        **`EmployeeInUseError` não sai daqui**: quem a levanta é o use case
+        (issue #194), porque a citação mora em outro módulo, sem FK
+        (ADR 3.3.0002). Por isso não há tradução: uma `IntegrityError` neste
+        `DELETE` é bug, e vesti-la de erro de negócio esconderia o defeito.
         """
         with self._engine.begin() as connection:
             row = connection.execute(

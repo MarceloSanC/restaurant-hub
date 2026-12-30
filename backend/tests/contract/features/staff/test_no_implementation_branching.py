@@ -30,8 +30,10 @@ from restaurant_hub.features.staff.adapters.out.postgres.job_function_repository
     PostgresJobFunctionRepository,
 )
 from tests.contract.features.staff.conftest import (
+    EMPLOYEE_REFERENCES,
     IMPLEMENTACOES,
     IMPLEMENTACOES_DO_GATEWAY,
+    JOB_FUNCTION_REFERENCES,
     RepositoriosDeStaff,
 )
 
@@ -60,6 +62,8 @@ _MODULOS_DE_LEI: dict[str, str] = {
     "test_job_function_repository_laws.py": "repos",
     "test_employee_repository_laws.py": "repos",
     "test_identity_gateway_laws.py": "gateway",
+    "test_employee_references_laws.py": "employee_references",
+    "test_job_function_references_laws.py": "job_function_references",
 }
 
 # O padrão que nomeia uma suíte de lei promovida. É a fonte da verdade contra a
@@ -71,11 +75,11 @@ _PADRAO_DE_MODULO_DE_LEI = "test_*laws*.py"
 # a fixture crua (o `engine`), que é a porta dos fundos para o mesmo efeito.
 _NOMES_PROIBIDOS = frozenset({"request", "param", "getfixturevalue"})
 
-# Os ids dos parâmetros das fixtures — das duas (`repos`: fake/postgres;
-# `gateway`: fake/real). Comparação **exata**: uma docstring que contenha a
+# Os ids dos parâmetros das fixtures (`repos`: fake/postgres; `gateway`: fake/real; as duas de
+# consulta reversa: fake e o nome do vizinho). Comparação **exata**: uma docstring que contenha a
 # palavra não é uma ramificação, e confundir as duas coisas é o falso positivo
 # que motivou usar AST em vez de grep.
-_LITERAIS_PROIBIDOS = frozenset({"fake", "postgres", "real"})
+_LITERAIS_PROIBIDOS = frozenset({"fake", "postgres", "real", "scheduling", "timeclock"})
 
 
 # `async def` é `ast.AsyncFunctionDef`, uma classe **distinta** de
@@ -257,6 +261,12 @@ def test_a_suite_do_gateway_roda_sobre_o_fake_e_sobre_o_real() -> None:
     **e** para o `LocalIdentityGateway` sobre a fachada — uma implementação só
     seria lei não verificada (ADR 2.3.0003)."""
     assert set(IMPLEMENTACOES_DO_GATEWAY) == {"fake", "real"}
+
+
+def test_a_consulta_reversa_roda_sobre_cada_vizinho_que_guarda_o_id() -> None:
+    """Issue #194: módulo novo que guarde o id entra aqui e no `wire_staff`."""
+    assert set(EMPLOYEE_REFERENCES) == {"fake", "scheduling", "timeclock"}
+    assert set(JOB_FUNCTION_REFERENCES) == {"fake", "scheduling"}
 
 
 @pytest.mark.parametrize("repos", ["postgres"], indirect=True)

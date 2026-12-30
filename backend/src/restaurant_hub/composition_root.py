@@ -66,6 +66,7 @@ from restaurant_hub.composition.scheduling import (
     SchedulingDependencies,
     wire_scheduling,
     wire_scheduling_http,
+    wire_scheduling_usage,
 )
 from restaurant_hub.composition.staff import StaffDependencies, wire_staff, wire_staff_http
 from restaurant_hub.composition.timeclock import (
@@ -74,6 +75,7 @@ from restaurant_hub.composition.timeclock import (
     wire_timeclock,
     wire_timeclock_command,
     wire_timeclock_http,
+    wire_timeclock_usage,
 )
 from restaurant_hub.shared.application.ports.out.email_sender import EmailSender
 from restaurant_hub.shared.infrastructure.config.settings import Settings, get_settings
@@ -160,7 +162,14 @@ def wire_dependencies(
     common = wire_common(cfg, email_sender=email_sender, engine=engine)
     identity = wire_identity(common)
     shared = identity.facades
-    staff = wire_staff(common, shared)
+    # Staff pergunta à escala e ao ponto antes de apagar, e os dois leem staff: a fachada que
+    # responde não depende dele, e por isso é montada antes (ADR 0.0.0043).
+    staff = wire_staff(
+        common,
+        shared,
+        schedule_usage=wire_scheduling_usage(common),
+        clock_usage=wire_timeclock_usage(common),
+    )
     scheduling = wire_scheduling(common, shared, staff=staff.read)
     pos = wire_pos(common, shared)
     catalog = wire_catalog(common, shared, pos_catalog=pos.products)

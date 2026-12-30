@@ -119,7 +119,8 @@ SCHEDULING_ERROR_STATUS: Final[dict[type[SchedulingFailure], int]] = {
     ShiftDemandInUseError: HTTP_CONFLICT,
     InactiveAllocationsInUseError: HTTP_CONFLICT,
     # Registro alocado que staff não devolve (ADR 4.3.0003 §3). Sai também das leituras, e
-    # nenhuma ação do cliente o resolve: o reparo é da issue #194 (ADR 4.5.0002).
+    # nenhuma ação do cliente o resolve. Staff não apaga registro alocado, então só uma corrida
+    # entre a alocação e a remoção a produz (ADR 0.0.0043).
     MissingStaffRecordsError: HTTP_CONFLICT,
     # 422 — pedido ou conteúdo que viola invariante.
     BlockingViolationsError: HTTP_UNPROCESSABLE,

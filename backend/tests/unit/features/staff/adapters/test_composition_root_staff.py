@@ -74,6 +74,12 @@ from restaurant_hub.features.staff.adapters.out.postgres.employee_repository imp
 from restaurant_hub.features.staff.adapters.out.postgres.job_function_repository import (
     PostgresJobFunctionRepository,
 )
+from restaurant_hub.features.staff.adapters.out.scheduling.local_schedule_references import (
+    LocalScheduleReferences,
+)
+from restaurant_hub.features.staff.adapters.out.timeclock.local_clock_link_references import (
+    LocalClockLinkReferences,
+)
 from restaurant_hub.features.staff.application.ports.out.access_guard import (
     AccessGuard,
 )
@@ -218,6 +224,17 @@ def test_os_dois_ports_cruzados_compartilham_a_mesma_instancia_de_repositorio() 
         deps.staff.create_employee._job_functions is deps.staff.delete_job_function._job_functions
     )
     assert deps.staff.delete_job_function._employees is deps.staff.list_employees._employees
+
+
+def test_antes_de_apagar_staff_pergunta_a_todo_modulo_que_guarda_o_id() -> None:
+    """Issue #194: a escala e o ponto para o funcionário, a escala para a função."""
+    deps = _dependencias()
+
+    assert [type(source) for source in deps.staff.delete_employee._references] == [
+        LocalScheduleReferences,
+        LocalClockLinkReferences,
+    ]
+    assert isinstance(deps.staff.delete_job_function._schedule_references, LocalScheduleReferences)
 
 
 def test_duas_chamadas_devolvem_grafos_de_staff_independentes() -> None:

@@ -24,6 +24,10 @@ desligado — de uma unidade que sairia detém a função é recusado, com o mes
 da remoção guardada. É *check-then-act*: nenhuma constraint fecha a corrida com uma
 atribuição concorrente (limite declarado no ADR).
 
+**A escala que pede a função não impede o estreitamento** (ADR 4.3.0005 §Decision 2,
+ADR 0.0.0043). A função continua no catálogo, então a escala segue abrindo, com nome, e
+marca a demanda como fora da unidade. Só apagar a função a deixaria sem nome.
+
 **A escrita é condicional à habilitação lida** (issue #206). A diferença é
 autorizada contra o que foi lido; se outra alteração de unidades comitar entre a
 leitura e a escrita, o port recusa com `JobFunctionEnablementChangedError` em vez

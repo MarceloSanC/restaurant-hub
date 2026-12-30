@@ -151,10 +151,10 @@ COMPOSITION_ROOT_ANCHOR = "/restaurant_hub/composition_root.py"
 
 # A montagem de cada módulo (ADR 0.0.0042). O charter vale igual lá: dividir o arquivo não abre
 # lugar para decisão. As funções de `<módulo>.py` têm o nome dele: `wire_<módulo>`,
-# `wire_<módulo>_http` e `wire_<módulo>_command`.
+# `wire_<módulo>_http`, `wire_<módulo>_command` e `wire_<módulo>_usage` (ADR 0.0.0043).
 COMPOSITION_PACKAGE_ANCHOR = "/restaurant_hub/composition/"
 COMPOSITION_COMMON = "common"
-COMPOSITION_FUNCTION_SUFFIXES = ("", "_http", "_command")
+COMPOSITION_FUNCTION_SUFFIXES = ("", "_http", "_command", "_usage")
 
 # LAYOUT §6 lista o que o composition root faz: ler `Settings`, instanciar
 # infraestrutura, instanciar repositórios, injetar e expor. Nada disso decide
@@ -782,6 +782,8 @@ NON_WRITING_PORTS: dict[str, str] = {
     "ProductCodes": "ordering lê o código do produto no PDV pela fachada de catalog; não grava",
     "TableCodeGenerator": "sorteia o código da mesa em memória; não grava",
     "ClockSourceCatalog": "timeclock lê da configuração os relógios da unidade (Stage 7.4)",
+    "EmployeeReferences": "staff pergunta à escala e ao ponto se citam o registro (issue #194)",
+    "JobFunctionReferences": "staff pergunta à escala se a função está em uso (issue #194)",
     "ScheduleReadPort": "timeclock lê a escala pela fachada de scheduling (Stage 7.4)",
     "UnitTimezonePort": "timeclock lê o fuso da unidade pela fachada de identity (Stage 7.4)",
     "UnitTimezoneReader": "delivery, pos e inventory leem o fuso da unidade em identity; não grava",

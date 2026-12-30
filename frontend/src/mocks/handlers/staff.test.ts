@@ -182,6 +182,16 @@ describe('DELETE /job-functions/{id}', () => {
     expect(await apiFailure(del(`/job-functions/${FN(6)}`))).toMatchObject(taken(`função de trabalho em uso por algum funcionário: '${FN(6)}'`))
   })
 
+  it('409 se só uma escala do restaurante a pede; tirá-la da unidade continua permitido', async () => {
+    await loginAs('owner')
+    const role = await post<JobFunctionResponse>('/job-functions', { name: 'Sommelier' })
+    const demand = getDb().schedules[0]?.bands[0]?.demands[0]
+    if (!demand) throw new Error('a semente não tem escala')
+    demand.job_function_id = role.id
+    expect(await apiFailure(del(`/job-functions/${role.id}`))).toMatchObject(taken(`função de trabalho pedida em alguma escala: '${role.id}'`))
+    await expect(put(`/job-functions/${role.id}/units`, { unit_ids: [IDS.shopping] })).resolves.toMatchObject({ unit_ids: [IDS.shopping] })
+  })
+
   it('409 também quando só um DESLIGADO a tem (o desligado continua contando como uso)', async () => {
     await loginAs('owner')
     const role = await post<JobFunctionResponse>('/job-functions', { name: 'Sommelier' })
@@ -385,9 +395,23 @@ describe('PATCH e DELETE /units/{unit}/employees/{id}', () => {
 
   it('DELETE: 204 para cadastro sem login; depois 404', async () => {
     await loginAs('manager')
-    await expect(del(`${CENTRO}/${BRUNO}`)).resolves.toBeUndefined()
-    expect(await find(BRUNO)).toBeUndefined()
-    expect(await apiFailure(del(`${CENTRO}/${BRUNO}`))).toMatchObject(missing(`funcionário não encontrado: '${BRUNO}'`))
+    const { id } = await post<Employee>(CENTRO, newEmployee())
+    await expect(del(`${CENTRO}/${id}`)).resolves.toBeUndefined()
+    expect(await find(id)).toBeUndefined()
+    expect(await apiFailure(del(`${CENTRO}/${id}`))).toMatchObject(missing(`funcionário não encontrado: '${id}'`))
+  })
+
+  it('DELETE: 409 se uma escala o aloca, de qualquer data, ou se está ligado ao ponto', async () => {
+    await loginAs('manager')
+    const inUse = (id: string) => taken(`funcionário citado na escala ou no ponto não pode ser removido; desligue-o: '${id}'`)
+    const db = getDb()
+    db.clockLinks = db.clockLinks.filter((l) => l.employee_id !== BRUNO)
+    expect(await apiFailure(del(`${CENTRO}/${BRUNO}`))).toMatchObject(inUse(BRUNO))
+
+    const { id } = await post<Employee>(CENTRO, newEmployee())
+    db.clockLinks.push({ unit_id: IDS.centro, person_ref: 'pessoa-nova', employee_id: id })
+    expect(await apiFailure(del(`${CENTRO}/${id}`))).toMatchObject(inUse(id))
+    expect(await find(id)).toBeDefined()
   })
 
   it('DELETE: 409 se o registro tem login — inclusive depois de desligado', async () => {
@@ -401,7 +425,9 @@ describe('PATCH e DELETE /units/{unit}/employees/{id}', () => {
 
   it('DELETE: desligado SEM login pode ser apagado; 403 fora da unidade', async () => {
     await loginAs('manager')
-    await expect(del(`${CENTRO}/${KARINA}`)).resolves.toBeUndefined()
+    const { id } = await post<Employee>(CENTRO, newEmployee())
+    await post(`${CENTRO}/${id}/termination`)
+    await expect(del(`${CENTRO}/${id}`)).resolves.toBeUndefined()
     expect(await apiFailure(del(`${SHOPPING}/${LARISSA}`))).toMatchObject(FORBIDDEN)
   })
 })
@@ -964,8 +990,8 @@ describe('vínculo de login com conta existente (Stage 3.10)', () => {
     await loginAs('manager')
     expect(await del<Employee>(link(CENTRO, ANA))).toMatchObject({ id: ANA, user_id: null })
     expect(await apiFailure(del(link(CENTRO, ANA)))).toMatchObject(taken(/não tem login vinculado/))
-    // Sem login, o cadastro volta a poder ser apagado.
-    await expect(del(`${CENTRO}/${ANA}`)).resolves.toBeUndefined()
+    // Sem login, o que ainda impede de apagar é a escala.
+    expect(await apiFailure(del(`${CENTRO}/${ANA}`))).toMatchObject(taken(/citado na escala ou no ponto/))
   })
 
   it('as três exigem manage_staff e manage_users na unidade do registro', async () => {

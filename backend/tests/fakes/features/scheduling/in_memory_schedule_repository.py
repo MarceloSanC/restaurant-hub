@@ -1,4 +1,4 @@
-"""Fake in-memory do `ScheduleRepository` — obedece L-SC1…L-SC10.
+"""Fake in-memory do `ScheduleRepository` — obedece L-SC1…L-SC12.
 
 No `save` troca o objeto inteiro: período e calendário são da criação e uma escala que os
 traga diferentes está fora do contrato do port (Stage 4.4), então o fake não os confere.
@@ -30,6 +30,8 @@ from restaurant_hub.features.scheduling.application.ports.out.schedule_repositor
 )
 from restaurant_hub.features.scheduling.domain.entities.schedule import Schedule
 from restaurant_hub.features.scheduling.domain.value_objects.identifiers import (
+    EmployeeId,
+    JobFunctionId,
     ScheduleId,
     TenantId,
     UnitId,
@@ -187,6 +189,28 @@ class InMemoryScheduleRepository:
         anteriores = [e for e in self._da_unidade(tenant_id, unit_id) if e.period.last_day < before]
         anteriores.sort(key=lambda e: e.period.first_day, reverse=True)
         return tuple(anteriores[:limit])
+
+    def exists_by_employee(
+        self, tenant_id: TenantId, unit_id: UnitId, employee_id: EmployeeId
+    ) -> bool:
+        self.calls.append("exists_by_employee")
+        return any(
+            alocacao.employee_id == employee_id
+            for escala in self._da_unidade(tenant_id, unit_id)
+            for faixa in escala.bands
+            for demanda in faixa.demands
+            for alocacao in demanda.assignments
+        )
+
+    def exists_by_job_function(self, tenant_id: TenantId, job_function_id: JobFunctionId) -> bool:
+        self.calls.append("exists_by_job_function")
+        return any(
+            demanda.job_function_id == job_function_id
+            for (tenant, _, _), escala in self._schedules.items()
+            if tenant == tenant_id
+            for faixa in escala.bands
+            for demanda in faixa.demands
+        )
 
 
 _conforms: ScheduleRepository = InMemoryScheduleRepository()
