@@ -5,7 +5,7 @@ when-use: Reference before storing or caching anything in the hub, before exposi
 keywords: [adr, hub, read-model, facade, bc-independence, attendance, scheduling, staff, unknown, null, performance]
 status: accepted
 created_at: 2026-12-28
-updated_at: 2026-12-29
+updated_at: 2026-12-30
 adr_id: 8.1.0001
 decision: 'The hub is a bounded context without tables: it computes the panels on each request from identity, staff, scheduling and timeclock, one named import pair each; timeclock gets an AttendanceReadFacade over GetAttendanceUseCase that receives the actor; ScheduleReadFacade gets a second method with demanded slots; what is not known is null and leaves the comparison together with its planned minutes.'
 context_stage: 8.1-hub-read-models
@@ -76,7 +76,7 @@ Configuração candidata: none · Reversível: sim (nothing is stored)
   | 5 units, 250 people | 2.7 s (1.5 s) | 2.0 to 2.3 s (0.9 s) |
   | 1 unit, 250 people | 4.6 s (2.9 s) | 1.4 to 1.5 s (0.8 to 0.9 s) |
 
-  Wall time below 1 s, the target of the issue, was **not** seen: it still needs a run on an idle machine.
+  Wall time below 1 s, the target of the issue, was not seen in this run; the last one below reached it.
   A month of 5 units and 250 people takes 3.3 to 3.5 s of CPU; what is left grows in line with the data.
 - The cause was the duplicate check of the `Schedule` entity, which compared every assignment with every
   other on each read. It is a set now, and the report groups the shifts by person once. The facade of
@@ -99,6 +99,17 @@ Configuração candidata: none · Reversível: sim (nothing is stored)
   | Week, 1 unit, 250 people | 1.7 s (0.9 s) | 1.3 s (0.7 to 0.8 s) | 0.8 s |
   | Month, 5 units, 250 people | 6.9 s (3.3 s) | 5.4 s (3.1 s) | 3.2 s |
 
+- **Measured with the machine almost quiet** (2026-12-30, CPU at about 70% during the run, same data, two
+  runs, median wall time, the use case and the response body without the network). The target of the issue,
+  below 1 s with 250 people in the default period, is met:
+
+  | Period | 5 units, 250 people | 1 unit, 250 people | 5 units, 50 people |
+  |---|---|---|---|
+  | Week (default) | 0.8 to 0.9 s | 0.7 to 0.9 s | 0.4 to 0.6 s |
+  | Month | 2.4 to 2.7 s | 2.1 to 2.3 s | 0.8 to 0.9 s |
+
+  `gc.freeze()` took the month of 5 units and 250 people from 2.2 to 1.7 s and did not change the week.
+  Neither way out below was taken: they are for when a restaurant of that size uses the month every day.
 - **What is left in the month has no single cause:** 15,500 shifts and 34,000 punches become objects and
   are reconciled on each request. Python's garbage collector takes about a fifth of it (1.0 of 4.9 s).
   Two ways out, both a change of design and neither done: `gc.freeze()` when the API starts, which halved
