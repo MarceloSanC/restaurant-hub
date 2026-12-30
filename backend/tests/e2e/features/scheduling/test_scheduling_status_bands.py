@@ -14,6 +14,7 @@ from http import HTTPStatus
 
 import pytest
 from httpx import AsyncClient, Response
+from sqlalchemy import Engine, text
 
 from restaurant_hub.features.scheduling.adapters.inbound.http.error_handlers import (
     SCHEDULING_ERROR_STATUS,
@@ -76,8 +77,8 @@ def _alocacao(aid: str, funcionario: str, did: str = _D1) -> dict:
 class _Contexto:
     """O cenário de cada teste: a escala criada, o gerente e os atalhos de publicação."""
 
-    def __init__(self, client: AsyncClient, escala: Escala, sid: str) -> None:
-        self.client, self.escala, self.sid = client, escala, sid
+    def __init__(self, client: AsyncClient, escala: Escala, sid: str, engine: Engine) -> None:
+        self.client, self.escala, self.sid, self.engine = client, escala, sid, engine
         self.gerente = auth(escala.base.manager)
         self.versao = 1
 
@@ -187,14 +188,15 @@ async def _alocacoes_inativas(ctx: _Contexto) -> Response:
 
 
 async def _registros_ausentes(ctx: _Contexto) -> Response:
+    """O registro sai pelo banco: a API recusa apagar quem está na escala, e o que resta é a
+    corrida declarada no ADR 0.0.0043."""
     dani = await criar_funcionario(
         ctx.client, ctx.gerente, ctx.escala.unidade, "Dani", ctx.escala.funcao
     )
     await ctx.preparar([_faixa(_F1), _demanda(_D1, ctx.escala.funcao), _alocacao(_A1, dani)])
-    removido = await ctx.client.delete(
-        f"{API}/units/{ctx.escala.unidade}/employees/{dani}", headers=ctx.gerente
-    )
-    assert removido.status_code == HTTPStatus.NO_CONTENT, removido.text
+    with ctx.engine.begin() as conexao:
+        removidos = conexao.execute(text("DELETE FROM employees WHERE id = :id"), {"id": dani})
+    assert removidos.rowcount == 1
     return await ctx.client.get(
         f"{API}/units/{ctx.escala.unidade}/schedules/{ctx.sid}", headers=ctx.gerente
     )
@@ -386,11 +388,11 @@ def test_o_status_do_cenario_e_o_do_mapa() -> None:
 
 @pytest.mark.parametrize("code", sorted(CENARIOS))
 async def test_cada_erro_alcancavel_atravessa_a_api_real(
-    client: AsyncClient, escala: Escala, code: str
+    client: AsyncClient, escala: Escala, engine: Engine, code: str
 ) -> None:
     sid = await criar_escala(client, auth(escala.base.manager), escala.unidade)
     status, cenario = CENARIOS[code]
-    resposta = await cenario(_Contexto(client, escala, sid))
+    resposta = await cenario(_Contexto(client, escala, sid, engine))
     assert resposta.status_code == status, resposta.text
     assert (resposta.json()["type"], resposta.json()["code"]) == ("scheduling_error", code)
 
